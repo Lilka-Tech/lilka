@@ -1,5 +1,9 @@
 import { Input, Query, Router } from 'nestjs-trpc';
-import { QueryToolByIdInput, QueryToolByIdOutput, QueryToolsOutput } from '@/server/modules/tools/inbound/dtos/tool.dtos';
+import {
+  QueryToolByIdInput,
+  QueryToolByIdOutput,
+  QueryToolsOutput,
+} from '@/server/modules/tools/inbound/dtos/tool.dtos';
 import { ToolService } from '../../domain/services/tool.service';
 
 @Router()

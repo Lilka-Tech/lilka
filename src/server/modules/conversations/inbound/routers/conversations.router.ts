@@ -1,7 +1,9 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
-  MutationCreateConversationInput, MutationCreateConversationOutput,
-  QueryConversationByIdInput, QueryConversationByIdOutput,
+  MutationCreateConversationInput,
+  MutationCreateConversationOutput,
+  QueryConversationByIdInput,
+  QueryConversationByIdOutput,
   QueryConversationsOutput,
 } from '@/server/modules/conversations/inbound/dtos/conversations.dtos';
 import { ConversationsService } from '../../domain/services/conversations.service';

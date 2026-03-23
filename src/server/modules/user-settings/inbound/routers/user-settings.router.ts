@@ -1,11 +1,16 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type AddModelPreferenceInput,
-  MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput,
-  MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput,
-  MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput,
-  QueryModelPreferencesInput, QueryModelPreferencesOutput,
-  QueryUserSettingsInput, QueryUserSettingsOutput,
+  MutationAddModelPreferenceInput,
+  MutationAddModelPreferenceOutput,
+  MutationRemoveModelPreferenceInput,
+  MutationRemoveModelPreferenceOutput,
+  MutationUpdateUserSettingsInput,
+  MutationUpdateUserSettingsOutput,
+  QueryModelPreferencesInput,
+  QueryModelPreferencesOutput,
+  QueryUserSettingsInput,
+  QueryUserSettingsOutput,
   type RemoveModelPreferenceInput,
   type UpdateUserSettingsInput,
 } from '@/server/modules/user-settings/inbound/dtos/user-settings.dtos';

@@ -44,9 +44,7 @@ export class ModelsSeed {
         this.logger.debug(`Created model: ${model.id}`);
       }
 
-      this.logger.info(
-        `Successfully seeded ${models.length} models for '${providerConfig.name}'.`,
-      );
+      this.logger.info(`Successfully seeded ${models.length} models for '${providerConfig.name}'.`);
     } catch (error) {
       this.logger.error({ error }, `Failed to fetch models from ${providerConfig.name} API.`);
     }

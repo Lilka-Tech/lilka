@@ -2,10 +2,14 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { TriggerService } from '../../domain/services/trigger.service';
 import {
   type CreateTriggerInput,
-  MutationCreateTriggerInput, MutationCreateTriggerOutput,
-  MutationDeleteTriggerInput, MutationDeleteTriggerOutput,
-  MutationUpdateTriggerInput, MutationUpdateTriggerOutput,
-  QueryTriggerByIdInput, QueryTriggerByIdOutput,
+  MutationCreateTriggerInput,
+  MutationCreateTriggerOutput,
+  MutationDeleteTriggerInput,
+  MutationDeleteTriggerOutput,
+  MutationUpdateTriggerInput,
+  MutationUpdateTriggerOutput,
+  QueryTriggerByIdInput,
+  QueryTriggerByIdOutput,
   QueryTriggersOutput,
   type UpdateTriggerInput,
 } from '../../inbound/dtos/trigger.dtos';

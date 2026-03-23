@@ -33,7 +33,9 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
     const missingPurposes = defaultPurposes.filter((p) => !existingPurposes.includes(p));
 
     if (missingPurposes.length > 0) {
-      this.logger.info(`Adding ${missingPurposes.length} missing model preferences to UserSettings ID: ${settings.id}`);
+      this.logger.info(
+        `Adding ${missingPurposes.length} missing model preferences to UserSettings ID: ${settings.id}`,
+      );
 
       const preferencesToCreate = missingPurposes.map((purpose) => {
         return this.preferenceRepository.create({
@@ -55,7 +57,9 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
     let settingsList = await this.settingsRepository.find({ relations: ['modelPreferences'] });
 
     if (settingsList.length === 0) {
-      this.logger.info('No UserSettings found. Creating a default one for seeding model preferences.');
+      this.logger.info(
+        'No UserSettings found. Creating a default one for seeding model preferences.',
+      );
 
       const newSettings = this.settingsRepository.create({
         toolExecutionMode: 'auto',

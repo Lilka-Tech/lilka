@@ -1,8 +1,8 @@
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelsSeed } from '@/server/modules/models/outbound/seed/models.seed';
 import { ProviderService } from '../../domain/services/provider.service';
 import { OPENCODE_CONFIG, OPENROUTER_CONFIG } from './configs/providers.config';
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 
 @Injectable()
 export class ProvidersSeed implements OnApplicationBootstrap {
