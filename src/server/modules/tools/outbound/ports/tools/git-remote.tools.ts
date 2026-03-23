@@ -1,5 +1,5 @@
 import type { ToolDefinition } from './types/tool.type';
-import { runBash } from './utils/bash.util';
+import { runBashWithArgs } from './utils/bash.util';
 import { sanitizeBranchName, sanitizeRemoteName } from './utils/git.util';
 
 export const GitRemoteTools: Record<string, ToolDefinition> = {
@@ -11,7 +11,11 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
       properties: { remote: { type: 'string' }, branch: { type: 'string' } },
     },
     async execute({ remote = 'origin', branch = 'main' }: { remote?: string; branch?: string }) {
-      return runBash(`git push "${sanitizeRemoteName(remote)}" "${sanitizeBranchName(branch)}"`);
+      return runBashWithArgs('git', [
+        'push',
+        sanitizeRemoteName(remote),
+        sanitizeBranchName(branch),
+      ]);
     },
   },
   git_pull: {
@@ -22,7 +26,11 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
       properties: { remote: { type: 'string' }, branch: { type: 'string' } },
     },
     async execute({ remote = 'origin', branch = 'main' }: { remote?: string; branch?: string }) {
-      return runBash(`git pull "${sanitizeRemoteName(remote)}" "${sanitizeBranchName(branch)}"`);
+      return runBashWithArgs('git', [
+        'pull',
+        sanitizeRemoteName(remote),
+        sanitizeBranchName(branch),
+      ]);
     },
   },
   git_fetch: {
@@ -33,7 +41,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
       properties: { remote: { type: 'string' } },
     },
     async execute({ remote = 'origin' }: { remote?: string }) {
-      return runBash(`git fetch "${sanitizeRemoteName(remote)}"`);
+      return runBashWithArgs('git', ['fetch', sanitizeRemoteName(remote)]);
     },
   },
   git_remote_list: {
@@ -41,7 +49,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
     description: 'List all remotes',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git remote -v');
+      return runBashWithArgs('git', ['remote', '-v']);
     },
   },
   git_clone: {
@@ -57,7 +65,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
         throw new Error('Invalid repository URL');
       }
       const safePath = path ? sanitizeBranchName(path) : '';
-      return runBash(safePath ? `git clone "${repo}" "${safePath}"` : `git clone "${repo}"`);
+      return runBashWithArgs('git', safePath ? ['clone', repo, safePath] : ['clone', repo]);
     },
   },
 };

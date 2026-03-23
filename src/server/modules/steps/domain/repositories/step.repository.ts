@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
 import type { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
 import type { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import type { CreateStepInput, UpdateStepInput } from '../../inbound/dtos/step.dtos';
@@ -41,7 +41,7 @@ export class StepRepository {
 
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
     return this.repository.find({
-      where: { agency: { id: agencyId } },
+      where: { agency: { id: agencyId }, parent: IsNull() },
       relations: ['agent', 'parent', 'subAgency', 'parallelChildren'],
       order: { order: 'ASC' },
     });
