@@ -1,0 +1,32 @@
+.lilka-card {
+  padding: var(--spacing-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.card-var-outlined {
+  background: transparent;
+  border: 1px solid var(--outline-variant);
+}
+
+.card-var-elevated {
+  background: var(--surface-container-high);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.card-clickable {
+  cursor: pointer;
+}
+
+.card-clickable:hover {
+  background: var(--surface-container-high);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.card-clickable.card-var-outlined:hover {
+  background: rgba(255, 255, 255, 0.02);
+}

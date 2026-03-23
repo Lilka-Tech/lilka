@@ -1,0 +1,166 @@
+import type React from 'react';
+import { useState } from 'react';
+import { trpc } from '../../../service';
+import { Button } from '../../atoms/Button/Button';
+import { Typography } from '../../atoms/Typography/Typography';
+import { FormField } from '../../molecules/FormField/FormField';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import './CreateAgencyPage.css';
+
+export const CreateAgencyPage: React.FC = () => {
+  const { setActivePanel } = useWorkspace();
+  const utils = trpc.useUtils();
+  const { toast, showError, hideToast } = useToast();
+  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
+  const createAgency = trpc.agencyRouter.createAgency.useMutation({
+    onSuccess: () => {
+      utils.agencyRouter.queryAgencies.invalidate();
+      setActivePanel('AGENCIES_DASHBOARD');
+    },
+    onError: (error: unknown) => {
+      console.error('Failed to create agency:', error);
+      const message = error instanceof Error ? error.message : 'Erro desconhecido';
+      showError(`Failed to create agency: ${message}`);
+    },
+  });
+
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    outputPath: '',
+    parentAgencyId: '',
+    triggerFolder: '',
+    enableDirectChat: false,
+  });
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) => {
+    const { id, value, type } = e.target;
+    if (type === 'checkbox') {
+      setFormData((prev) => ({ ...prev, [id]: (e.target as HTMLInputElement).checked }));
+    } else {
+      setFormData((prev) => ({ ...prev, [id]: value }));
+    }
+  };
+
+  const handleCreate = () => {
+    if (!formData.name || !formData.description || !formData.outputPath) {
+      showError('Por favor, preencha todos os campos: nome, descrição e caminho de saída.');
+      return;
+    }
+
+    createAgency.mutate({
+      name: formData.name,
+      description: formData.description,
+      outputPath: formData.outputPath,
+      parentAgencyId: formData.parentAgencyId || undefined,
+      triggerFolder: formData.triggerFolder || undefined,
+      enableDirectChat: formData.enableDirectChat,
+    } as any);
+  };
+
+  return (
+    <div className="lilka-create-agency-page">
+      <PanelHeader title="Criar Nova Agência" icon="folder" />
+      <div className="create-agency-content">
+        <Typography variant="body" color="surface-variant" className="create-agency-desc">
+          Configure as informações da sua nova agência de aplicativos.
+        </Typography>
+
+        <div className="create-agency-form">
+          <Typography variant="title">Informações Básicas</Typography>
+
+          <FormField
+            id="name"
+            label="Nome da Agência"
+            placeholder="Ex: Agencia de Processamento de Imagens"
+            value={formData.name}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <FormField
+            id="description"
+            label="Descrição"
+            placeholder="O que esta agência faz?"
+            value={formData.description}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <FormField
+            id="outputPath"
+            label="Caminho de Saída"
+            placeholder="Ex: /output/agencies/images"
+            value={formData.outputPath}
+            onChange={handleChange}
+            fullWidth
+          />
+        </div>
+
+        <div className="create-agency-form">
+          <Typography variant="title">Configurações</Typography>
+
+          <div className="lilka-form-field field-full">
+            <label htmlFor="parentAgencyId">
+              <Typography variant="label" className="field-label">
+                Agência Pai (Opcional)
+              </Typography>
+            </label>
+            <select
+              id="parentAgencyId"
+              className="lilka-input"
+              value={formData.parentAgencyId}
+              onChange={handleChange}
+            >
+              <option value="">Nenhuma (Agência raiz)</option>
+              {agencies?.map((agency: any) => (
+                <option key={agency.id} value={agency.id}>
+                  {agency.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <FormField
+            id="triggerFolder"
+            label="Pasta de Trigger (Opcional)"
+            placeholder="Ex: /watch/input"
+            helperText="Quando arquivos forem adicionados nesta pasta, a agência será executada automaticamente"
+            value={formData.triggerFolder}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <div className="lilka-form-field field-checkbox">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                id="enableDirectChat"
+                checked={formData.enableDirectChat}
+                onChange={handleChange}
+              />
+              <Typography variant="body">Habilitar Chat Direto</Typography>
+            </label>
+            <Typography variant="label" color="surface-variant" className="field-helper">
+              Permite que o usuário envie mensagens diretamente para esta agência
+            </Typography>
+          </div>
+        </div>
+
+        <div className="create-agency-actions">
+          <Button variant="ghost" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={handleCreate} disabled={createAgency.isPending}>
+            {createAgency.isPending ? 'Criando...' : 'Criar Agência'}
+          </Button>
+        </div>
+      </div>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+    </div>
+  );
+};

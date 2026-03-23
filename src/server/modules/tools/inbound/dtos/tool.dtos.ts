@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export const ToolSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string().min(1),
+    description: z.string().min(1),
+    source: z.string().min(1),
+    parametersSchema: z.record(z.string(), z.any()).nullable().optional(),
+    isActive: z.boolean().optional(),
+    version: z.string().nullable().optional(),
+  })
+  .loose();
+
+export type ToolDto = z.infer<typeof ToolSchema>;
+
+export const QueryTools = {
+  output: z.array(ToolSchema),
+};
+
+export const QueryToolById = {
+  input: z.string(),
+  output: ToolSchema.nullable(),
+};

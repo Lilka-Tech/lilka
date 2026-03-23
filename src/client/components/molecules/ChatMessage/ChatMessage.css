@@ -1,0 +1,33 @@
+.lilka-chat-message {
+  display: flex;
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-4);
+  align-items: flex-start;
+}
+
+.chat-bubble {
+  padding: var(--spacing-3);
+  border-radius: var(--radius-md);
+  max-width: 85%;
+  line-height: 1.5;
+}
+
+.agent-msg .chat-bubble {
+  background: var(--surface-variant);
+  color: var(--on-primary-container);
+  border-top-left-radius: 0;
+}
+
+.agent-msg .agent-text {
+  color: var(--on-primary-container);
+}
+
+.user-msg {
+  flex-direction: row-reverse;
+}
+
+.user-msg .chat-bubble {
+  background: rgba(125, 90, 220, 0.4); /* primary-container with opacity */
+  border-top-right-radius: 0;
+  backdrop-filter: blur(10px);
+}

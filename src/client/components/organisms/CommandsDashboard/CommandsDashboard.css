@@ -1,0 +1,72 @@
+.lilka-commands-dashboard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  height: 100%;
+}
+
+.commands-content {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.commands-header-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.commands-desc {
+  max-width: 600px;
+}
+
+.commands-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.command-card {
+  padding: 16px;
+  border: 1px solid var(--surface-variant);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.command-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.command-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.command-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.command-card-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.command-card-empty {
+  padding: 32px;
+  text-align: center;
+  border: 1px dashed var(--surface-variant);
+  border-radius: 8px;
+}

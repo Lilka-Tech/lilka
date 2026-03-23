@@ -1,0 +1,26 @@
+.lilka-file-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.lilka-file-item:hover {
+  background: var(--surface-container-high);
+}
+
+.lilka-file-item.active {
+  background: var(--surface-bright, #37393b);
+}
+
+.lilka-file-item .file-icon {
+  color: var(--secondary);
+}
+
+.lilka-file-item .file-name {
+  color: var(--on-surface);
+}

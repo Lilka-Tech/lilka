@@ -1,0 +1,39 @@
+.lilka-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  overflow: hidden;
+  font-family: var(--font-family-base);
+  font-weight: 600;
+}
+
+.lilka-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-sm {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-xs);
+}
+.avatar-md {
+  width: 40px;
+  height: 40px;
+  font-size: var(--text-sm);
+}
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-base);
+}
+
+.avatar-mascot {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  box-shadow: 0 0 12px rgba(206, 189, 255, 0.3);
+}

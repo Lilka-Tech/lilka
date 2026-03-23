@@ -1,0 +1,151 @@
+import type React from 'react';
+import { useState } from 'react';
+import { trpc } from '../../../service';
+import { Button } from '../../atoms/Button/Button';
+import { Typography } from '../../atoms/Typography/Typography';
+import { FormField } from '../../molecules/FormField/FormField';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import './CreateAgentPage.css';
+
+export const CreateAgentPage: React.FC = () => {
+  const { setActivePanel } = useWorkspace();
+  const utils = trpc.useUtils();
+  const { toast, showError, hideToast } = useToast();
+  const createAgent = trpc.agentRouter.createAgent.useMutation({
+    onSuccess: () => {
+      utils.agentRouter.queryAgents.invalidate();
+      setActivePanel('AGENTS_DASHBOARD');
+    },
+    onError: (error: unknown) => {
+      console.error('Failed to create agent:', error);
+      const message = error instanceof Error ? error.message : 'Erro desconhecido';
+      showError(`Failed to create agent: ${message}`);
+    },
+  });
+
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    systemPrompt: '',
+    modelId: '',
+    temperature: 0.7,
+    maxTokens: '',
+    topP: 1,
+  });
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { id, value } = e.target;
+    setFormData((prev) => ({ ...prev, [id]: value }));
+  };
+
+  const handleCreate = () => {
+    if (!formData.name || !formData.description || !formData.systemPrompt) {
+      showError('Please fill in the required fields: name, description, and system prompt.');
+      return;
+    }
+
+    createAgent.mutate({
+      name: formData.name,
+      description: formData.description,
+      systemPrompt: formData.systemPrompt,
+      ...(formData.modelId && { modelId: formData.modelId }),
+      ...(formData.maxTokens && { maxTokens: parseInt(formData.maxTokens, 10) }),
+      ...(formData.temperature && { temperature: Number(formData.temperature) }),
+      ...(formData.topP && { topP: Number(formData.topP) }),
+    });
+  };
+
+  return (
+    <div className="lilka-create-agent-page">
+      <PanelHeader title="Criar Novo Agente" icon="sparkles" />
+      <div className="create-agent-content">
+        <Typography variant="body" color="surface-variant" className="create-agent-desc">
+          Configure as regras, personalidade e modelo do seu novo agente.
+        </Typography>
+
+        <div className="create-agent-form">
+          <Typography variant="title">Informações Básicas</Typography>
+
+          <FormField
+            id="name"
+            label="Nome do Agente"
+            placeholder="Ex: Assistente de Código"
+            value={formData.name}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <FormField
+            id="description"
+            label="Descrição"
+            placeholder="Para que serve este agente?"
+            value={formData.description}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <div className="lilka-form-field field-full">
+            <label htmlFor="systemPrompt">
+              <Typography variant="label" className="field-label">
+                System Prompt
+              </Typography>
+            </label>
+            <textarea
+              id="systemPrompt"
+              className="lilka-input create-agent-textarea"
+              placeholder="Instruções e personalidade do agente..."
+              value={formData.systemPrompt}
+              onChange={handleChange}
+            />
+          </div>
+        </div>
+
+        <div className="create-agent-form">
+          <Typography variant="title">Configurações Avançadas</Typography>
+
+          <FormField
+            id="modelId"
+            label="Model ID (Opcional)"
+            placeholder="Deixe em branco para o padrão"
+            value={formData.modelId}
+            onChange={handleChange}
+            fullWidth
+          />
+
+          <div className="form-row">
+            <FormField
+              id="temperature"
+              label="Temperatura (0 - 2)"
+              type="number"
+              step="0.1"
+              min="0"
+              max="2"
+              value={formData.temperature}
+              onChange={handleChange}
+            />
+            <FormField
+              id="maxTokens"
+              label="Max Tokens (Opcional)"
+              type="number"
+              placeholder="Ex: 4096"
+              value={formData.maxTokens}
+              onChange={handleChange}
+            />
+          </div>
+        </div>
+
+        <div className="create-agent-actions">
+          <Button variant="ghost" onClick={() => setActivePanel('AGENTS_DASHBOARD')}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={handleCreate} disabled={createAgent.isPending}>
+            {createAgent.isPending ? 'Criando...' : 'Criar Agente'}
+          </Button>
+        </div>
+      </div>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+    </div>
+  );
+};

@@ -1,0 +1,58 @@
+.lilka-file-explorer {
+  width: 240px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-6);
+  gap: var(--spacing-8);
+  border-right: 1px solid transparent; /* Ghost border logic handled by layout if needed */
+  overflow-y: auto;
+}
+
+.lilka-file-sidebar {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-6);
+  overflow-y: auto;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-6);
+}
+
+.sidebar-settings-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--on-surface-variant);
+  padding: var(--spacing-1);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.sidebar-settings-btn:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.explorer-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1-5);
+}
+
+.section-title {
+  padding-left: var(--spacing-3);
+  margin-bottom: var(--spacing-2);
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}

@@ -1,0 +1,83 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { TextStreamPart, ToolSet } from 'ai';
+import { DeleteResult, Repository } from 'typeorm';
+import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
+import { MessageService } from '@/server/modules/messages/domain/services/message.service';
+import {
+  CreateCommandInput,
+  ExecuteCommandInput,
+  UpdateCommandInput,
+} from '../../inbound/dtos/command.dtos';
+import { CommandEntity } from '../entities/command.entity';
+
+@Injectable()
+export class CommandService {
+  constructor(
+    @InjectRepository(CommandEntity)
+    private readonly repository: Repository<CommandEntity>,
+    private readonly messageService: MessageService,
+    private readonly executionService: ExecutionService,
+  ) {}
+
+  async queryCommands(): Promise<CommandEntity[]> {
+    return this.repository.find({ relations: ['agent'] });
+  }
+
+  async queryCommandById(id: string): Promise<CommandEntity | null> {
+    return this.repository.findOne({ where: { id }, relations: ['agent'] });
+  }
+
+  async queryCommandsByAgent(agentId: string): Promise<CommandEntity[]> {
+    return this.repository.find({ where: { agent: { id: agentId } } });
+  }
+
+  async createCommand(data: CreateCommandInput): Promise<CommandEntity> {
+    const command = this.repository.create({
+      name: data.name,
+      description: data.description,
+      agent: { id: data.agentId } as unknown as CommandEntity['agent'],
+      inputTemplate: data.inputTemplate,
+    });
+
+    return this.repository.save(command);
+  }
+
+  async updateCommand(data: UpdateCommandInput): Promise<CommandEntity | null> {
+    await this.repository.update(data.id, data);
+    return this.queryCommandById(data.id);
+  }
+
+  async deleteCommand(id: string): Promise<DeleteResult> {
+    return await this.repository.delete(id);
+  }
+
+  async *executeCommand(data: ExecuteCommandInput): AsyncGenerator<TextStreamPart<ToolSet>> {
+    const command = await this.queryCommandById(data.commandId);
+    if (!command) throw new Error(`Command ${data.commandId} not found`);
+
+    let input = data.input;
+    if (command.inputTemplate) {
+      if (command.inputTemplate.includes('{{input}}')) {
+        input = command.inputTemplate.replace('{{input}}', data.input);
+      } else {
+        input = `${command.inputTemplate}\n${data.input}`;
+      }
+    }
+
+    const response = this.messageService.generateStream(command.agent, {
+      userPrompt: input,
+      conversationId: randomUUID(),
+    });
+
+    const output = yield* response;
+
+    await this.executionService.createExecution({
+      type: 'command',
+      commandId: command.id,
+      input,
+      output,
+    });
+  }
+}

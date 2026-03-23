@@ -1,0 +1,37 @@
+.lilka-settings-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface-container);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.settings-content {
+  padding: var(--spacing-6);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.settings-desc {
+  margin-bottom: var(--spacing-6);
+}
+
+.settings-section {
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-6);
+  margin-bottom: var(--spacing-6);
+}
+
+.settings-section .typography-title {
+  margin-bottom: var(--spacing-4);
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-4);
+}

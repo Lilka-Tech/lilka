@@ -1,0 +1,91 @@
+:root {
+  /* Surface Layers (Depth & Glassmorphism) */
+  --surface-basis: #181818; /* absolute background */
+  --surface-container-lowest: #1e1e1e; /* code editor bg */
+  --surface-container-low: #222222; /* subtle differences */
+  --surface-container: #252526; /* sidebars (Cursor style) */
+  --surface-container-high: #2d2d2d; /* hover states */
+  --surface-container-highest: #333333; /* selected states */
+
+  /* Cursor / Finder Sleek Monochrome Theme */
+  --primary: #d4d4d4; /* text color primary */
+  --on-primary: #1e1e1e; /* background on primary */
+  --primary-container: #2d2d2d;
+  --on-primary-container: #ffffff;
+
+  /* Secondary Actions (Teal/Cyan) */
+  --secondary: #a0a0a0; /* text color secondary */
+  --secondary-container: #1ea296; /* Keeping old value as no new one provided */
+  --on-secondary: #000000;
+  --on-secondary-container: #00302b; /* Keeping old value as no new one provided */
+
+  /* Text & Content */
+  --on-surface: #cccccc; /* default text */
+  --on-surface-variant: #808080; /* muted text */
+
+  /* Status / Utility */
+  --error: #f48771;
+  --error-container: #93000a;
+  --outline: #3c3c3c; /* strong borders */
+  --outline-variant: #2b2b2b; /* subtle borders */
+
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-container));
+  --gradient-secondary: linear-gradient(135deg, var(--secondary), var(--secondary-container));
+
+  /* Spacing */
+  --spacing-1: 0.25rem;
+  --spacing-1-5: 0.375rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-10: 2.5rem;
+
+  /* Rounding */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-full: 9999px;
+
+  /* Type Scale */
+  --font-family-base: "Inter", system-ui, -apple-system, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+}
+
+/* Base Body Styles */
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-family-base);
+  background-color: var(--surface-basis);
+  color: var(--on-surface);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Glassmorphism Utilities */
+.glass-pane {
+  background: var(--surface-container-low);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.ghost-border {
+  border: 1px solid var(--outline-variant);
+}
+
+.spark-glow {
+  box-shadow: 0 0 16px var(--secondary);
+}
+
+/* Ambient Floating Layers */
+.floating-layer {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}

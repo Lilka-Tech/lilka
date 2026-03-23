@@ -1,0 +1,43 @@
+.lilka-agencies-dashboard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  height: 100%;
+}
+
+.agencies-content {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.agencies-header-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.agencies-desc {
+  max-width: 600px;
+}
+
+.agencies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.agency-card-empty {
+  padding: 32px;
+  text-align: center;
+  border: 1px dashed var(--surface-variant);
+  border-radius: 8px;
+}
+
+.agency-card:hover {
+  background-color: var(--surface-container-high);
+}

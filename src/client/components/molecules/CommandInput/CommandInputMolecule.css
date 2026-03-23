@@ -1,0 +1,50 @@
+.lilka-cmd-input-wrapper {
+  display: flex;
+  align-items: center;
+  background: var(--surface-container-lowest);
+  border-radius: var(--radius-full);
+  padding: var(--spacing-4) var(--spacing-6);
+  gap: var(--spacing-4);
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.lilka-cmd-input-wrapper:focus-within {
+  box-shadow:
+    0 0 0 4px rgba(206, 189, 255, 0.1),
+    0 0 20px rgba(0, 0, 0, 0.5);
+  background: var(--surface-basis);
+}
+
+.cmd-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.cmd-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-xl);
+  outline: none;
+}
+
+.cmd-input::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.5;
+}
+
+.cmd-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-container-high);
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  font-size: var(--text-lg);
+  font-weight: bold;
+}

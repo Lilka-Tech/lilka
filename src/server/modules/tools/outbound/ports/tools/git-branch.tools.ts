@@ -1,0 +1,62 @@
+import type { ToolDefinition } from './types/tool.type';
+import { runBash } from './utils/bash.util';
+import { sanitizeBranchName } from './utils/git.util';
+
+export const GitBranchTools: Record<string, ToolDefinition> = {
+  git_branch_list: {
+    name: 'git_branch_list',
+    description: 'List all branches',
+    parametersSchema: { type: 'object', properties: {} },
+    async execute() {
+      return runBash('git branch -a');
+    },
+  },
+  git_branch_create: {
+    name: 'git_branch_create',
+    description: 'Create a new branch',
+    parametersSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+      required: ['name'],
+    },
+    async execute({ name }: { name: string }) {
+      return runBash(`git branch "${sanitizeBranchName(name)}"`);
+    },
+  },
+  git_branch_checkout: {
+    name: 'git_branch_checkout',
+    description: 'Switch to a different branch',
+    parametersSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+      required: ['name'],
+    },
+    async execute({ name }: { name: string }) {
+      return runBash(`git checkout "${sanitizeBranchName(name)}"`);
+    },
+  },
+  git_branch_delete: {
+    name: 'git_branch_delete',
+    description: 'Delete a branch',
+    parametersSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+      required: ['name'],
+    },
+    async execute({ name }: { name: string }) {
+      return runBash(`git branch -d "${sanitizeBranchName(name)}"`);
+    },
+  },
+  git_branch_merge: {
+    name: 'git_branch_merge',
+    description: 'Merge a branch into current branch',
+    parametersSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+      required: ['name'],
+    },
+    async execute({ name }: { name: string }) {
+      return runBash(`git merge "${sanitizeBranchName(name)}"`);
+    },
+  },
+};

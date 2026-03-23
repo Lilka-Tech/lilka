@@ -1,0 +1,63 @@
+.lilka-main-layout {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-basis);
+}
+
+.layout-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: radial-gradient(
+    circle at 50% 150%,
+    var(--primary-container) 0%,
+    transparent 60%
+  );
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+.layout-content {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.layout-left {
+  width: 240px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--outline-variant);
+}
+
+.layout-center {
+  flex: 1;
+  min-width: 0;
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-right {
+  width: 320px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--outline-variant);
+}
+
+.layout-overlays {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9000;
+  pointer-events: none;
+}
+.layout-overlays > * {
+  pointer-events: auto;
+}

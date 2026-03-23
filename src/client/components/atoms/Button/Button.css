@@ -1,0 +1,72 @@
+.lilka-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  font-family: var(--font-family-base);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  gap: var(--spacing-2);
+}
+
+.lilka-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Variants */
+.btn-var-primary {
+  background: var(--gradient-primary);
+  color: #fff;
+  border-radius: var(--radius-md);
+}
+.btn-var-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow: 0 4px 12px rgba(206, 189, 255, 0.2);
+}
+
+.btn-var-secondary {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  border-radius: var(--radius-md);
+}
+.btn-var-secondary:hover:not(:disabled) {
+  background: var(--surface-bright, #37393b);
+}
+
+.btn-var-ghost {
+  background: transparent;
+  color: var(--secondary);
+  border-radius: var(--radius-sm);
+}
+.btn-var-ghost:hover:not(:disabled) {
+  background: var(--surface-container-high);
+}
+
+.btn-var-danger {
+  background: var(--error-container);
+  color: var(--on-error-container);
+  border-radius: var(--radius-md);
+}
+.btn-var-danger:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* Sizes */
+.btn-size-sm {
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-sm);
+}
+.btn-size-md {
+  padding: var(--spacing-2) var(--spacing-4);
+  font-size: var(--text-base);
+}
+.btn-size-lg {
+  padding: var(--spacing-3) var(--spacing-6);
+  font-size: var(--text-lg);
+}
+
+.btn-full {
+  width: 100%;
+}

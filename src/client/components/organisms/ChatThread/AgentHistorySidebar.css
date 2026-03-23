@@ -1,0 +1,34 @@
+.lilka-agent-sidebar {
+  width: 320px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-container-high);
+  border-left: 1px solid var(--outline-variant);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: var(--spacing-6);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.agent-selector {
+  padding: var(--spacing-4) var(--spacing-6);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.chat-thread {
+  flex: 1;
+  padding: var(--spacing-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-input-area {
+  padding: var(--spacing-6);
+  border-top: 1px solid var(--outline-variant);
+}
