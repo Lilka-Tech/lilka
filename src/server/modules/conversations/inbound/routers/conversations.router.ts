@@ -1,8 +1,8 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
-  MutationCreateConversation,
-  QueryConversationById,
-  QueryConversations,
+  MutationCreateConversationInput, MutationCreateConversationOutput,
+  QueryConversationByIdInput, QueryConversationByIdOutput,
+  QueryConversationsOutput,
 } from '@/server/modules/conversations/inbound/dtos/conversations.dtos';
 import { ConversationsService } from '../../domain/services/conversations.service';
 
@@ -11,23 +11,23 @@ export class ConversationsRouter {
   constructor(private readonly conversationsService: ConversationsService) {}
 
   @Query({
-    output: QueryConversations.output,
+    output: QueryConversationsOutput,
   })
   queryConversations() {
     return this.conversationsService.queryConversations();
   }
 
   @Query({
-    input: QueryConversationById.input,
-    output: QueryConversationById.output,
+    input: QueryConversationByIdInput,
+    output: QueryConversationByIdOutput,
   })
   queryConversationById(@Input() id: string) {
     return this.conversationsService.queryConversationById(id);
   }
 
   @Mutation({
-    input: MutationCreateConversation.input,
-    output: MutationCreateConversation.output,
+    input: MutationCreateConversationInput,
+    output: MutationCreateConversationOutput,
   })
   createConversation() {
     return this.conversationsService.createConversation({});

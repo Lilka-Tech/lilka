@@ -1,14 +1,14 @@
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
-  MutationCreateTasks,
-  MutationDeleteTask,
-  MutationUpdateTask,
-  QueryTaskById,
-  QueryTasks,
-  QueryTasksByAgency,
-  QueryTasksByStatus,
-  SubscriptionTasksUpdated,
+  MutationCreateTasksInput, MutationCreateTasksOutput,
+  MutationDeleteTaskInput, MutationDeleteTaskOutput,
+  MutationUpdateTaskInput, MutationUpdateTaskOutput,
+  QueryTaskByIdInput, QueryTaskByIdOutput,
+  QueryTasksOutput,
+  QueryTasksByAgencyInput, QueryTasksByAgencyOutput,
+  QueryTasksByStatusInput, QueryTasksByStatusOutput,
+  SubscriptionTasksUpdatedInput, SubscriptionTasksUpdatedOutput,
   type UpdateTaskInput,
 } from '@/server/modules/tasks/inbound/dtos/task.dtos';
 import { TaskRepository } from '../../domain/repositories/task.repository';
@@ -24,31 +24,31 @@ export class TasksRouter {
   ) {}
 
   @Query({
-    output: QueryTasks.output,
+    output: QueryTasksOutput,
   })
   queryTasks() {
     return this.repo.findAll();
   }
 
   @Query({
-    input: QueryTaskById.input,
-    output: QueryTaskById.output,
+    input: QueryTaskByIdInput,
+    output: QueryTaskByIdOutput,
   })
   queryTaskById(@Input() id: string) {
     return this.repo.findById(id);
   }
 
   @Query({
-    input: QueryTasksByAgency.input,
-    output: QueryTasksByAgency.output,
+    input: QueryTasksByAgencyInput,
+    output: QueryTasksByAgencyOutput,
   })
   queryTasksByAgency(@Input() agencyId: string) {
     return this.repo.findByAgencyId(agencyId);
   }
 
   @Query({
-    input: QueryTasksByStatus.input,
-    output: QueryTasksByStatus.output,
+    input: QueryTasksByStatusInput,
+    output: QueryTasksByStatusOutput,
   })
   queryTasksByStatus(
     @Input()
@@ -58,8 +58,8 @@ export class TasksRouter {
   }
 
   @Mutation({
-    input: MutationCreateTasks.input,
-    output: MutationCreateTasks.output,
+    input: MutationCreateTasksInput,
+    output: MutationCreateTasksOutput,
   })
   async createTasks(@Input() data: CreateTaskInput[]) {
     const tasks = await this.repo.createMany(data);
@@ -68,24 +68,24 @@ export class TasksRouter {
   }
 
   @Mutation({
-    input: MutationUpdateTask.input,
-    output: MutationUpdateTask.output,
+    input: MutationUpdateTaskInput,
+    output: MutationUpdateTaskOutput,
   })
   updateTask(@Input() data: UpdateTaskInput) {
     return this.repo.update(data);
   }
 
   @Mutation({
-    input: MutationDeleteTask.input,
-    output: MutationDeleteTask.output,
+    input: MutationDeleteTaskInput,
+    output: MutationDeleteTaskOutput,
   })
   deleteTask(@Input() id: string) {
     return this.repo.delete(id);
   }
 
   @Subscription({
-    input: SubscriptionTasksUpdated.input,
-    output: SubscriptionTasksUpdated.output,
+    input: SubscriptionTasksUpdatedInput,
+    output: SubscriptionTasksUpdatedOutput,
   })
   subscribeToTasks() {
     return this.stream.subscribe();

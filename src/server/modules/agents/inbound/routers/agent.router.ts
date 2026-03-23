@@ -2,12 +2,12 @@ import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateAgentInput,
   type ExecuteAgentInput,
-  MutationCreateAgent,
-  MutationDeleteAgent,
-  MutationUpdateAgent,
-  QueryAgentById,
-  QueryAgents,
-  SubscriptionOnAgentExecute,
+  MutationCreateAgentInput, MutationCreateAgentOutput,
+  MutationDeleteAgentInput, MutationDeleteAgentOutput,
+  MutationUpdateAgentInput, MutationUpdateAgentOutput,
+  QueryAgentByIdInput, QueryAgentByIdOutput,
+  QueryAgentsOutput,
+  SubscriptionOnAgentExecuteInput,
   type UpdateAgentInput,
 } from '@/server/modules/agents/inbound/dtos/agent.dtos';
 import { AgentService } from '../../domain/services/agent.service';
@@ -17,22 +17,22 @@ export class AgentRouter {
   constructor(private readonly agentService: AgentService) {}
 
   @Subscription({
-    input: SubscriptionOnAgentExecute.input,
+    input: SubscriptionOnAgentExecuteInput,
   })
   async *onExecute(@Input() input: ExecuteAgentInput) {
     yield* this.agentService.execute(input);
   }
 
   @Query({
-    output: QueryAgents.output,
+    output: QueryAgentsOutput,
   })
   queryAgents() {
     return this.agentService.queryAgents();
   }
 
   @Query({
-    input: QueryAgentById.input,
-    output: QueryAgentById.output,
+    input: QueryAgentByIdInput,
+    output: QueryAgentByIdOutput,
   })
   queryAgentById(
     @Input()
@@ -42,8 +42,8 @@ export class AgentRouter {
   }
 
   @Mutation({
-    input: MutationCreateAgent.input,
-    output: MutationCreateAgent.output,
+    input: MutationCreateAgentInput,
+    output: MutationCreateAgentOutput,
   })
   createAgent(
     @Input()
@@ -53,8 +53,8 @@ export class AgentRouter {
   }
 
   @Mutation({
-    input: MutationUpdateAgent.input,
-    output: MutationUpdateAgent.output,
+    input: MutationUpdateAgentInput,
+    output: MutationUpdateAgentOutput,
   })
   updateAgent(
     @Input()
@@ -64,8 +64,8 @@ export class AgentRouter {
   }
 
   @Mutation({
-    input: MutationDeleteAgent.input,
-    output: MutationDeleteAgent.output,
+    input: MutationDeleteAgentInput,
+    output: MutationDeleteAgentOutput,
   })
   deleteAgent(
     @Input()

@@ -50,29 +50,19 @@ export const AgentSchema = CreateAgentSchema.extend({
 
 export type AgentDto = z.infer<typeof AgentSchema>;
 
-export const MutationCreateAgent = {
-  input: CreateAgentSchema,
-  output: AgentSchema,
-};
+export const MutationCreateAgentInput = CreateAgentSchema;
+export const MutationCreateAgentOutput = AgentSchema;
 
-export const MutationUpdateAgent = {
-  input: UpdateAgentSchema,
-  output: AgentSchema,
-};
+export const MutationUpdateAgentInput = UpdateAgentSchema;
+export const MutationUpdateAgentOutput = AgentSchema;
 
-export const MutationDeleteAgent = {
-  input: z.string(),
-  output: AgentSchema,
-};
+export const MutationDeleteAgentInput = z.string();
+export const MutationDeleteAgentOutput = AgentSchema;
 
-export const QueryAgents = {
-  output: z.array(AgentSchema),
-};
+export const QueryAgentsOutput = z.array(AgentSchema);
 
-export const QueryAgentById = {
-  input: z.string(),
-  output: AgentSchema,
-};
+export const QueryAgentByIdInput = z.string();
+export const QueryAgentByIdOutput = AgentSchema;
 
 export const ExecuteAgentSchema = z.object({
   agentId: z.uuid(),
@@ -85,6 +75,4 @@ export const ExecuteAgentSchema = z.object({
 
 export type ExecuteAgentInput = z.infer<typeof ExecuteAgentSchema>;
 
-export const SubscriptionOnAgentExecute = {
-  input: ExecuteAgentSchema,
-};
+export const SubscriptionOnAgentExecuteInput = ExecuteAgentSchema;

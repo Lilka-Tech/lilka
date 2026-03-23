@@ -29,26 +29,16 @@ export const TriggerSchema = CreateTriggerSchema.extend({
 
 export type TriggerDto = z.infer<typeof TriggerSchema>;
 
-export const MutationCreateTrigger = {
-  input: CreateTriggerSchema,
-  output: TriggerSchema,
-};
+export const MutationCreateTriggerInput = CreateTriggerSchema;
+export const MutationCreateTriggerOutput = TriggerSchema;
 
-export const MutationUpdateTrigger = {
-  input: UpdateTriggerSchema,
-  output: TriggerSchema,
-};
+export const MutationUpdateTriggerInput = UpdateTriggerSchema;
+export const MutationUpdateTriggerOutput = TriggerSchema;
 
-export const MutationDeleteTrigger = {
-  input: z.string(),
-  output: TriggerSchema,
-};
+export const MutationDeleteTriggerInput = z.string();
+export const MutationDeleteTriggerOutput = TriggerSchema;
 
-export const QueryTriggers = {
-  output: TriggerSchema,
-};
+export const QueryTriggersOutput = TriggerSchema;
 
-export const QueryTriggerById = {
-  input: z.string(),
-  output: TriggerSchema,
-};
+export const QueryTriggerByIdInput = z.string();
+export const QueryTriggerByIdOutput = TriggerSchema;

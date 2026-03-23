@@ -1,14 +1,14 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateSkillInput,
-  DeleteSkillFileMutation,
-  FindOnlineSkillsQuery,
-  InstallSkillMutation,
-  MutationCreateSkill,
-  MutationDeleteSkill,
-  MutationUpdateSkill,
-  QuerySkillById,
-  QuerySkills,
+  DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput,
+  FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput,
+  InstallSkillMutationInput, InstallSkillMutationOutput,
+  MutationCreateSkillInput, MutationCreateSkillOutput,
+  MutationDeleteSkillInput, MutationDeleteSkillOutput,
+  MutationUpdateSkillInput, MutationUpdateSkillOutput,
+  QuerySkillByIdInput, QuerySkillByIdOutput,
+  QuerySkillsOutput,
   type UpdateSkillInput,
 } from '@/server/modules/skills/inbound/dtos/skill.dtos';
 import { SkillService } from '../../domain/services/skill.service';
@@ -18,55 +18,55 @@ export class SkillRouter {
   constructor(private readonly skillService: SkillService) {}
 
   @Query({
-    output: QuerySkills.output,
+    output: QuerySkillsOutput,
   })
   querySkills() {
     return this.skillService.findAll();
   }
 
   @Query({
-    input: QuerySkillById.input,
-    output: QuerySkillById.output,
+    input: QuerySkillByIdInput,
+    output: QuerySkillByIdOutput,
   })
   querySkillById(@Input() id: string) {
     return this.skillService.findById(id);
   }
 
   @Query({
-    input: FindOnlineSkillsQuery.input,
-    output: FindOnlineSkillsQuery.output,
+    input: FindOnlineSkillsQueryInput,
+    output: FindOnlineSkillsQueryOutput,
   })
   findOnlineSkills(@Input() input: { query: string }) {
     return this.skillService.findOnline(input.query);
   }
 
   @Mutation({
-    input: MutationCreateSkill.input,
-    output: MutationCreateSkill.output,
+    input: MutationCreateSkillInput,
+    output: MutationCreateSkillOutput,
   })
   createSkill(@Input() data: CreateSkillInput) {
     return this.skillService.create(data);
   }
 
   @Mutation({
-    input: MutationUpdateSkill.input,
-    output: MutationUpdateSkill.output,
+    input: MutationUpdateSkillInput,
+    output: MutationUpdateSkillOutput,
   })
   updateSkill(@Input() data: UpdateSkillInput) {
     return this.skillService.update(data);
   }
 
   @Mutation({
-    input: MutationDeleteSkill.input,
-    output: MutationDeleteSkill.output,
+    input: MutationDeleteSkillInput,
+    output: MutationDeleteSkillOutput,
   })
   deleteSkill(@Input() id: string) {
     return this.skillService.delete(id);
   }
 
   @Mutation({
-    input: InstallSkillMutation.input,
-    output: InstallSkillMutation.output,
+    input: InstallSkillMutationInput,
+    output: InstallSkillMutationOutput,
   })
   async installSkill(@Input() input: { repo: string; skillName?: string }) {
     await this.skillService.install(input.repo, input.skillName);
@@ -74,8 +74,8 @@ export class SkillRouter {
   }
 
   @Mutation({
-    input: DeleteSkillFileMutation.input,
-    output: DeleteSkillFileMutation.output,
+    input: DeleteSkillFileMutationInput,
+    output: DeleteSkillFileMutationOutput,
   })
   async deleteSkillFile(@Input() input: { id: string }) {
     await this.skillService.deleteWithFile(input.id);

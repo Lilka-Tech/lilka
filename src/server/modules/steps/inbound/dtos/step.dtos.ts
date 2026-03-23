@@ -30,34 +30,22 @@ export const StepSchema = CreateStepSchema.extend({
 
 export type StepDto = z.infer<typeof StepSchema>;
 
-export const MutationCreateStep = {
-  input: CreateStepSchema,
-  output: StepSchema,
-};
+export const MutationCreateStepInput = CreateStepSchema;
+export const MutationCreateStepOutput = StepSchema;
 
-export const MutationUpdateStep = {
-  input: UpdateStepSchema,
-  output: StepSchema,
-};
+export const MutationUpdateStepInput = UpdateStepSchema;
+export const MutationUpdateStepOutput = StepSchema;
 
-export const MutationDeleteStep = {
-  input: z.string(),
-  output: StepSchema,
-};
+export const MutationDeleteStepInput = z.string();
+export const MutationDeleteStepOutput = StepSchema;
 
-export const QuerySteps = {
-  output: StepSchema,
-};
+export const QueryStepsOutput = StepSchema;
 
-export const QueryStepById = {
-  input: z.string(),
-  output: StepSchema,
-};
+export const QueryStepByIdInput = z.string();
+export const QueryStepByIdOutput = StepSchema;
 
-export const QueryStepsByAgency = {
-  input: z.string(),
-  output: StepSchema,
-};
+export const QueryStepsByAgencyInput = z.string();
+export const QueryStepsByAgencyOutput = StepSchema;
 
 export const ExecuteStepSequenceSchema = z.object({
   agencyId: z.uuid(),
@@ -66,7 +54,5 @@ export const ExecuteStepSequenceSchema = z.object({
 
 export type ExecuteStepSequenceInput = z.infer<typeof ExecuteStepSequenceSchema>;
 
-export const MutationExecuteStepSequence = {
-  input: ExecuteStepSequenceSchema,
-  output: z.string(),
-};
+export const MutationExecuteStepSequenceInput = ExecuteStepSequenceSchema;
+export const MutationExecuteStepSequenceOutput = z.string();

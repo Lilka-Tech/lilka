@@ -34,26 +34,16 @@ export const McpSchema = z.object({
 export type CreateMcpInput = z.infer<typeof CreateMcpSchema>;
 export type UpdateMcpInput = z.infer<typeof UpdateMcpSchema>;
 
-export const QueryMcps = {
-  output: z.array(McpSchema),
-};
+export const QueryMcpsOutput = z.array(McpSchema);
 
-export const QueryMcpById = {
-  input: z.uuid(),
-  output: McpSchema,
-};
+export const QueryMcpByIdInput = z.uuid();
+export const QueryMcpByIdOutput = McpSchema;
 
-export const MutationCreateMcp = {
-  input: CreateMcpSchema,
-  output: McpSchema,
-};
+export const MutationCreateMcpInput = CreateMcpSchema;
+export const MutationCreateMcpOutput = McpSchema;
 
-export const MutationUpdateMcp = {
-  input: UpdateMcpSchema,
-  output: McpSchema,
-};
+export const MutationUpdateMcpInput = UpdateMcpSchema;
+export const MutationUpdateMcpOutput = McpSchema;
 
-export const MutationDeleteMcp = {
-  input: z.object({ id: z.uuid() }),
-  output: z.any(),
-};
+export const MutationDeleteMcpInput = z.object({ id: z.uuid() });
+export const MutationDeleteMcpOutput = z.any();

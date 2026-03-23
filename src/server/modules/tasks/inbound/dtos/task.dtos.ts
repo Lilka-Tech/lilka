@@ -26,41 +26,25 @@ export const TaskSchema = CreateTaskSchema.extend({
 
 export type TaskDto = z.infer<typeof TaskSchema>;
 
-export const MutationCreateTasks = {
-  input: z.array(CreateTaskSchema),
-  output: z.array(TaskSchema),
-};
+export const MutationCreateTasksInput = z.array(CreateTaskSchema);
+export const MutationCreateTasksOutput = z.array(TaskSchema);
 
-export const MutationUpdateTask = {
-  input: UpdateTaskSchema,
-  output: TaskSchema,
-};
+export const MutationUpdateTaskInput = UpdateTaskSchema;
+export const MutationUpdateTaskOutput = TaskSchema;
 
-export const MutationDeleteTask = {
-  input: z.string(),
-  output: TaskSchema,
-};
+export const MutationDeleteTaskInput = z.string();
+export const MutationDeleteTaskOutput = TaskSchema;
 
-export const QueryTasks = {
-  output: TaskSchema,
-};
+export const QueryTasksOutput = TaskSchema;
 
-export const QueryTaskById = {
-  input: z.string(),
-  output: TaskSchema,
-};
+export const QueryTaskByIdInput = z.string();
+export const QueryTaskByIdOutput = TaskSchema;
 
-export const QueryTasksByAgency = {
-  input: z.string(),
-  output: TaskSchema,
-};
+export const QueryTasksByAgencyInput = z.string();
+export const QueryTasksByAgencyOutput = TaskSchema;
 
-export const QueryTasksByStatus = {
-  input: z.enum(['pending', 'running', 'completed', 'failed']),
-  output: TaskSchema,
-};
+export const QueryTasksByStatusInput = z.enum(['pending', 'running', 'completed', 'failed']);
+export const QueryTasksByStatusOutput = TaskSchema;
 
-export const SubscriptionTasksUpdated = {
-  input: z.string(),
-  output: TaskSchema,
-};
+export const SubscriptionTasksUpdatedInput = z.string();
+export const SubscriptionTasksUpdatedOutput = TaskSchema;

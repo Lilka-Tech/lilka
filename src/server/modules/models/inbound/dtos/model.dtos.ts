@@ -25,31 +25,19 @@ export const ModelSchema = CreateModelSchema.extend({
 
 export type ModelDto = z.infer<typeof ModelSchema>;
 
-export const MutationCreateModel = {
-  input: CreateModelSchema,
-  output: ModelSchema,
-};
+export const MutationCreateModelInput = CreateModelSchema;
+export const MutationCreateModelOutput = ModelSchema;
 
-export const MutationUpdateModel = {
-  input: UpdateModelSchema,
-  output: ModelSchema,
-};
+export const MutationUpdateModelInput = UpdateModelSchema;
+export const MutationUpdateModelOutput = ModelSchema;
 
-export const MutationDeleteModel = {
-  input: z.string(),
-  output: ModelSchema,
-};
+export const MutationDeleteModelInput = z.string();
+export const MutationDeleteModelOutput = ModelSchema;
 
-export const QueryModels = {
-  output: z.array(ModelSchema),
-};
+export const QueryModelsOutput = z.array(ModelSchema);
 
-export const QueryModelById = {
-  input: z.string(),
-  output: ModelSchema,
-};
+export const QueryModelByIdInput = z.string();
+export const QueryModelByIdOutput = ModelSchema;
 
-export const QueryModelsByProvider = {
-  input: z.string(),
-  output: z.array(ModelSchema),
-};
+export const QueryModelsByProviderInput = z.string();
+export const QueryModelsByProviderOutput = z.array(ModelSchema);

@@ -23,34 +23,22 @@ export const CommandSchema = CreateCommandSchema.extend({
 
 export type CommandDto = z.infer<typeof CommandSchema>;
 
-export const MutationCreateCommand = {
-  input: CreateCommandSchema,
-  output: CommandSchema,
-};
+export const MutationCreateCommandInput = CreateCommandSchema;
+export const MutationCreateCommandOutput = CommandSchema;
 
-export const MutationUpdateCommand = {
-  input: UpdateCommandSchema,
-  output: CommandSchema,
-};
+export const MutationUpdateCommandInput = UpdateCommandSchema;
+export const MutationUpdateCommandOutput = CommandSchema;
 
-export const MutationDeleteCommand = {
-  input: z.string(),
-  output: CommandSchema,
-};
+export const MutationDeleteCommandInput = z.string();
+export const MutationDeleteCommandOutput = CommandSchema;
 
-export const QueryCommands = {
-  output: z.array(CommandSchema),
-};
+export const QueryCommandsOutput = z.array(CommandSchema);
 
-export const QueryCommandById = {
-  input: z.string(),
-  output: CommandSchema,
-};
+export const QueryCommandByIdInput = z.string();
+export const QueryCommandByIdOutput = CommandSchema;
 
-export const QueryCommandsByAgent = {
-  input: z.string(),
-  output: z.array(CommandSchema),
-};
+export const QueryCommandsByAgentInput = z.string();
+export const QueryCommandsByAgentOutput = z.array(CommandSchema);
 
 export const ExecuteCommandSchema = z.object({
   commandId: z.uuid(),
@@ -59,7 +47,5 @@ export const ExecuteCommandSchema = z.object({
 
 export type ExecuteCommandInput = z.infer<typeof ExecuteCommandSchema>;
 
-export const MutationExecuteCommand = {
-  input: ExecuteCommandSchema,
-  output: z.string(),
-};
+export const MutationExecuteCommandInput = ExecuteCommandSchema;
+export const MutationExecuteCommandOutput = z.string();

@@ -22,41 +22,25 @@ export const SkillSchema = CreateSkillSchema.extend({
 
 export type SkillDto = z.infer<typeof SkillSchema>;
 
-export const MutationCreateSkill = {
-  input: CreateSkillSchema,
-  output: SkillSchema,
-};
+export const MutationCreateSkillInput = CreateSkillSchema;
+export const MutationCreateSkillOutput = SkillSchema;
 
-export const MutationUpdateSkill = {
-  input: UpdateSkillSchema,
-  output: SkillSchema,
-};
+export const MutationUpdateSkillInput = UpdateSkillSchema;
+export const MutationUpdateSkillOutput = SkillSchema;
 
-export const MutationDeleteSkill = {
-  input: z.string(),
-  output: SkillSchema,
-};
+export const MutationDeleteSkillInput = z.string();
+export const MutationDeleteSkillOutput = SkillSchema;
 
-export const QuerySkills = {
-  output: z.array(SkillSchema),
-};
+export const QuerySkillsOutput = z.array(SkillSchema);
 
-export const QuerySkillById = {
-  input: z.string(),
-  output: SkillSchema,
-};
+export const QuerySkillByIdInput = z.string();
+export const QuerySkillByIdOutput = SkillSchema;
 
-export const FindOnlineSkillsQuery = {
-  input: z.object({ query: z.string().min(1) }),
-  output: z.any(),
-};
+export const FindOnlineSkillsQueryInput = z.object({ query: z.string().min(1) });
+export const FindOnlineSkillsQueryOutput = z.any();
 
-export const InstallSkillMutation = {
-  input: z.object({ repo: z.string().min(1), skillName: z.string().optional() }),
-  output: z.any(),
-};
+export const InstallSkillMutationInput = z.object({ repo: z.string().min(1), skillName: z.string().optional() });
+export const InstallSkillMutationOutput = z.any();
 
-export const DeleteSkillFileMutation = {
-  input: z.object({ id: z.string().min(1) }),
-  output: z.any(),
-};
+export const DeleteSkillFileMutationInput = z.object({ id: z.string().min(1) });
+export const DeleteSkillFileMutationOutput = z.any();

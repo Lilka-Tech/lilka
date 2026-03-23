@@ -3,12 +3,12 @@ import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
   type ExecuteAgencyInput,
-  MutationCreateAgency,
-  MutationDeleteAgency,
-  MutationExecuteAgency,
-  MutationUpdateAgency,
-  QueryAgencies,
-  QueryAgencyById,
+  MutationCreateAgencyInput, MutationCreateAgencyOutput,
+  MutationDeleteAgencyInput, MutationDeleteAgencyOutput,
+  MutationExecuteAgencyInput,
+  MutationUpdateAgencyInput, MutationUpdateAgencyOutput,
+  QueryAgenciesOutput,
+  QueryAgencyByIdInput, QueryAgencyByIdOutput,
   type UpdateAgencyInput,
 } from '@/server/modules/agencies/inbound/dtos/agency.dtos';
 import { AgencyService } from '../../domain/services/agency.service';
@@ -18,15 +18,15 @@ export class AgencyRouter {
   constructor(private readonly agencyService: AgencyService) {}
 
   @Query({
-    output: QueryAgencies.output,
+    output: QueryAgenciesOutput,
   })
   queryAgencies() {
     return this.agencyService.queryAgencies();
   }
 
   @Query({
-    input: QueryAgencyById.input,
-    output: QueryAgencyById.output,
+    input: QueryAgencyByIdInput,
+    output: QueryAgencyByIdOutput,
   })
   queryAgencyById(
     @Input()
@@ -36,8 +36,8 @@ export class AgencyRouter {
   }
 
   @Mutation({
-    input: MutationCreateAgency.input,
-    output: MutationCreateAgency.output,
+    input: MutationCreateAgencyInput,
+    output: MutationCreateAgencyOutput,
   })
   createAgency(
     @Input()
@@ -47,8 +47,8 @@ export class AgencyRouter {
   }
 
   @Mutation({
-    input: MutationUpdateAgency.input,
-    output: MutationUpdateAgency.output,
+    input: MutationUpdateAgencyInput,
+    output: MutationUpdateAgencyOutput,
   })
   updateAgency(
     @Input()
@@ -58,8 +58,8 @@ export class AgencyRouter {
   }
 
   @Mutation({
-    input: MutationDeleteAgency.input,
-    output: MutationDeleteAgency.output,
+    input: MutationDeleteAgencyInput,
+    output: MutationDeleteAgencyOutput,
   })
   deleteAgency(
     @Input()
@@ -69,7 +69,7 @@ export class AgencyRouter {
   }
 
   @Subscription({
-    input: MutationExecuteAgency.input,
+    input: MutationExecuteAgencyInput,
   })
   executeAgency(
     @Input()

@@ -2,12 +2,12 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { ModelType } from '@/server/common/enums/model-type.enum';
 import {
   type CreateModelInput,
-  MutationCreateModel,
-  MutationDeleteModel,
-  MutationUpdateModel,
-  QueryModelById,
-  QueryModels,
-  QueryModelsByProvider,
+  MutationCreateModelInput, MutationCreateModelOutput,
+  MutationDeleteModelInput, MutationDeleteModelOutput,
+  MutationUpdateModelInput, MutationUpdateModelOutput,
+  QueryModelByIdInput, QueryModelByIdOutput,
+  QueryModelsOutput,
+  QueryModelsByProviderInput, QueryModelsByProviderOutput,
 } from '@/server/modules/models/inbound/dtos/model.dtos';
 import { ModelService } from '../../domain/services/model.service';
 
@@ -16,47 +16,47 @@ export class ModelRouter {
   constructor(private readonly modelService: ModelService) {}
 
   @Query({
-    output: QueryModels.output,
+    output: QueryModelsOutput,
   })
   queryModels() {
     return this.modelService.queryModels();
   }
 
   @Query({
-    input: QueryModelById.input,
-    output: QueryModelById.output,
+    input: QueryModelByIdInput,
+    output: QueryModelByIdOutput,
   })
   queryModelById(@Input() id: string) {
     return this.modelService.queryModelById(id);
   }
 
   @Query({
-    input: QueryModelsByProvider.input,
-    output: QueryModelsByProvider.output,
+    input: QueryModelsByProviderInput,
+    output: QueryModelsByProviderOutput,
   })
   queryModelsByProvider(@Input() providerId: string) {
     return this.modelService.queryModelsByProvider(providerId);
   }
 
   @Mutation({
-    input: MutationCreateModel.input,
-    output: MutationCreateModel.output,
+    input: MutationCreateModelInput,
+    output: MutationCreateModelOutput,
   })
   createModel(@Input() data: CreateModelInput) {
     return this.modelService.createModel(data);
   }
 
   @Mutation({
-    input: MutationUpdateModel.input,
-    output: MutationUpdateModel.output,
+    input: MutationUpdateModelInput,
+    output: MutationUpdateModelOutput,
   })
   updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
     return this.modelService.updateModel(data.id, data);
   }
 
   @Mutation({
-    input: MutationDeleteModel.input,
-    output: MutationDeleteModel.output,
+    input: MutationDeleteModelInput,
+    output: MutationDeleteModelOutput,
   })
   deleteModel(@Input() id: string) {
     return this.modelService.deleteModel(id);

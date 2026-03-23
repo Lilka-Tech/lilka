@@ -1,11 +1,11 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type MakeExecutionInput,
-  MutationMakeExecution,
-  QueryExecutionByAgency,
-  QueryExecutionById,
-  QueryExecutionByType,
-  QueryExecutionHistories,
+  MutationMakeExecutionInput, MutationMakeExecutionOutput,
+  QueryExecutionByAgencyInput, QueryExecutionByAgencyOutput,
+  QueryExecutionByIdInput, QueryExecutionByIdOutput,
+  QueryExecutionByTypeInput, QueryExecutionByTypeOutput,
+  QueryExecutionHistoriesInput, QueryExecutionHistoriesOutput,
 } from '@/server/modules/execution/inbound/dtos/execution.dtos';
 import { ExecutionService } from '../../domain/services/execution.service';
 
@@ -14,24 +14,24 @@ export class ExecutionRouter {
   constructor(private readonly executionService: ExecutionService) {}
 
   @Query({
-    input: QueryExecutionHistories.input,
-    output: QueryExecutionHistories.output,
+    input: QueryExecutionHistoriesInput,
+    output: QueryExecutionHistoriesOutput,
   })
   queryExecutionHistories(@Input() input: { take: number; offset: number }) {
     return this.executionService.queryExecutionHistories(input.take, input.offset);
   }
 
   @Query({
-    input: QueryExecutionById.input,
-    output: QueryExecutionById.output,
+    input: QueryExecutionByIdInput,
+    output: QueryExecutionByIdOutput,
   })
   queryExecutionById(@Input() id: string) {
     return this.executionService.queryExecutionById(id);
   }
 
   @Query({
-    input: QueryExecutionByAgency.input,
-    output: QueryExecutionByAgency.output,
+    input: QueryExecutionByAgencyInput,
+    output: QueryExecutionByAgencyOutput,
   })
   queryExecutionHistoriesByAgency(
     @Input() input: { agencyId: string; take: number; offset: number },
@@ -44,8 +44,8 @@ export class ExecutionRouter {
   }
 
   @Query({
-    input: QueryExecutionByType.input,
-    output: QueryExecutionByType.output,
+    input: QueryExecutionByTypeInput,
+    output: QueryExecutionByTypeOutput,
   })
   queryExecutionHistoriesByType(
     @Input()
@@ -59,8 +59,8 @@ export class ExecutionRouter {
   }
 
   @Mutation({
-    input: MutationMakeExecution.input,
-    output: MutationMakeExecution.output,
+    input: MutationMakeExecutionInput,
+    output: MutationMakeExecutionOutput,
   })
   makeExecution(@Input() data: MakeExecutionInput) {
     return this.executionService.createExecution(data);

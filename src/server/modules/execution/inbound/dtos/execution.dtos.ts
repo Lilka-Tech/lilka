@@ -37,38 +37,28 @@ export const ExecutionSchema = MakeExecutionSchema.extend({
 
 export type ExecutionDto = z.infer<typeof ExecutionSchema>;
 
-export const MutationMakeExecution = {
-  input: MakeExecutionSchema,
-  output: ExecutionSchema,
-};
+export const MutationMakeExecutionInput = MakeExecutionSchema;
+export const MutationMakeExecutionOutput = ExecutionSchema;
 
-export const QueryExecutionHistories = {
-  input: z.object({
+export const QueryExecutionHistoriesInput = z.object({
     take: z.number().optional().default(20),
     offset: z.number().optional().default(0),
-  }),
-  output: ExecutionSchema.array(),
-};
+  });
+export const QueryExecutionHistoriesOutput = ExecutionSchema.array();
 
-export const QueryExecutionById = {
-  input: z.uuid(),
-  output: ExecutionSchema,
-};
+export const QueryExecutionByIdInput = z.uuid();
+export const QueryExecutionByIdOutput = ExecutionSchema;
 
-export const QueryExecutionByAgency = {
-  input: z.object({
+export const QueryExecutionByAgencyInput = z.object({
     agencyId: z.uuid(),
     take: z.number().optional().default(20),
     offset: z.number().optional().default(0),
-  }),
-  output: ExecutionSchema.array(),
-};
+  });
+export const QueryExecutionByAgencyOutput = ExecutionSchema.array();
 
-export const QueryExecutionByType = {
-  input: z.object({
+export const QueryExecutionByTypeInput = z.object({
     type: z.enum(['agency', 'step', 'command', 'raw']),
     take: z.number().optional().default(20),
     offset: z.number().optional().default(0),
-  }),
-  output: ExecutionSchema.array(),
-};
+  });
+export const QueryExecutionByTypeOutput = ExecutionSchema.array();

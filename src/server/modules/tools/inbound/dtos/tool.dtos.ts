@@ -14,11 +14,7 @@ export const ToolSchema = z
 
 export type ToolDto = z.infer<typeof ToolSchema>;
 
-export const QueryTools = {
-  output: z.array(ToolSchema),
-};
+export const QueryToolsOutput = z.array(ToolSchema);
 
-export const QueryToolById = {
-  input: z.string(),
-  output: ToolSchema.nullable(),
-};
+export const QueryToolByIdInput = z.string();
+export const QueryToolByIdOutput = ToolSchema.nullable();

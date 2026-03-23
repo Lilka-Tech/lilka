@@ -23,26 +23,16 @@ export const ProviderSchema = CreateProviderSchema.extend({
 
 export type ProviderDto = z.infer<typeof ProviderSchema>;
 
-export const MutationCreateProvider = {
-  input: CreateProviderSchema,
-  output: ProviderSchema,
-};
+export const MutationCreateProviderInput = CreateProviderSchema;
+export const MutationCreateProviderOutput = ProviderSchema;
 
-export const MutationUpdateProvider = {
-  input: UpdateProviderSchema,
-  output: ProviderSchema,
-};
+export const MutationUpdateProviderInput = UpdateProviderSchema;
+export const MutationUpdateProviderOutput = ProviderSchema;
 
-export const MutationDeleteProvider = {
-  input: z.string(),
-  output: ProviderSchema,
-};
+export const MutationDeleteProviderInput = z.string();
+export const MutationDeleteProviderOutput = ProviderSchema;
 
-export const QueryProviders = {
-  output: z.array(ProviderSchema),
-};
+export const QueryProvidersOutput = z.array(ProviderSchema);
 
-export const QueryProviderById = {
-  input: z.string(),
-  output: ProviderSchema,
-};
+export const QueryProviderByIdInput = z.string();
+export const QueryProviderByIdOutput = ProviderSchema;

@@ -1,11 +1,11 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type AddModelPreferenceInput,
-  MutationAddModelPreference,
-  MutationRemoveModelPreference,
-  MutationUpdateUserSettings,
-  QueryModelPreferences,
-  QueryUserSettings,
+  MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput,
+  MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput,
+  MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput,
+  QueryModelPreferencesInput, QueryModelPreferencesOutput,
+  QueryUserSettingsInput, QueryUserSettingsOutput,
   type RemoveModelPreferenceInput,
   type UpdateUserSettingsInput,
 } from '@/server/modules/user-settings/inbound/dtos/user-settings.dtos';
@@ -16,40 +16,40 @@ export class UserSettingsRouter {
   constructor(private readonly userSettingsService: UserSettingsService) {}
 
   @Query({
-    input: QueryUserSettings.input,
-    output: QueryUserSettings.output,
+    input: QueryUserSettingsInput,
+    output: QueryUserSettingsOutput,
   })
   queryUserSettings(@Input() id?: string) {
     return this.userSettingsService.queryUserSettings(id);
   }
 
   @Mutation({
-    input: MutationUpdateUserSettings.input,
-    output: MutationUpdateUserSettings.output,
+    input: MutationUpdateUserSettingsInput,
+    output: MutationUpdateUserSettingsOutput,
   })
   updateUserSettings(@Input() data: UpdateUserSettingsInput) {
     return this.userSettingsService.updateUserSettings(data);
   }
 
   @Mutation({
-    input: MutationAddModelPreference.input,
-    output: MutationAddModelPreference.output,
+    input: MutationAddModelPreferenceInput,
+    output: MutationAddModelPreferenceOutput,
   })
   addModelPreference(@Input() data: AddModelPreferenceInput) {
     return this.userSettingsService.addModelPreference(data);
   }
 
   @Mutation({
-    input: MutationRemoveModelPreference.input,
-    output: MutationRemoveModelPreference.output,
+    input: MutationRemoveModelPreferenceInput,
+    output: MutationRemoveModelPreferenceOutput,
   })
   removeModelPreference(@Input() data: RemoveModelPreferenceInput) {
     return this.userSettingsService.removeModelPreference(data);
   }
 
   @Query({
-    input: QueryModelPreferences.input,
-    output: QueryModelPreferences.output,
+    input: QueryModelPreferencesInput,
+    output: QueryModelPreferencesOutput,
   })
   queryModelPreferences(@Input() settingsId: string) {
     return this.userSettingsService.queryModelPreferences(settingsId);

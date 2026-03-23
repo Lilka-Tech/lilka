@@ -41,30 +41,18 @@ export const AgencySchema = CreateAgencySchema.extend({
 
 export type AgencyDto = z.infer<typeof AgencySchema>;
 
-export const MutationCreateAgency = {
-  input: CreateAgencySchema,
-  output: AgencySchema,
-};
+export const MutationCreateAgencyInput = CreateAgencySchema;
+export const MutationCreateAgencyOutput = AgencySchema;
 
-export const MutationUpdateAgency = {
-  input: UpdateAgencySchema,
-  output: AgencySchema,
-};
+export const MutationUpdateAgencyInput = UpdateAgencySchema;
+export const MutationUpdateAgencyOutput = AgencySchema;
 
-export const MutationDeleteAgency = {
-  input: z.string(),
-  output: AgencySchema,
-};
+export const MutationDeleteAgencyInput = z.string();
+export const MutationDeleteAgencyOutput = AgencySchema;
 
-export const QueryAgencies = {
-  output: z.array(AgencySchema),
-};
+export const QueryAgenciesOutput = z.array(AgencySchema);
 
-export const QueryAgencyById = {
-  input: z.string(),
-  output: AgencySchema,
-};
+export const QueryAgencyByIdInput = z.string();
+export const QueryAgencyByIdOutput = AgencySchema;
 
-export const MutationExecuteAgency = {
-  input: ExecuteAgencySchema,
-};
+export const MutationExecuteAgencyInput = ExecuteAgencySchema;

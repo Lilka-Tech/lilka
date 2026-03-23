@@ -49,27 +49,17 @@ export const ModelPreferenceSchema = z.object({
 export type UserSettingsDto = z.infer<typeof UserSettingsSchema>;
 export type ModelPreferenceDto = z.infer<typeof ModelPreferenceSchema>;
 
-export const QueryUserSettings = {
-  input: z.uuid().optional(),
-  output: UserSettingsSchema,
-};
+export const QueryUserSettingsInput = z.uuid().optional();
+export const QueryUserSettingsOutput = UserSettingsSchema;
 
-export const MutationUpdateUserSettings = {
-  input: UpdateUserSettingsSchema,
-  output: UserSettingsSchema,
-};
+export const MutationUpdateUserSettingsInput = UpdateUserSettingsSchema;
+export const MutationUpdateUserSettingsOutput = UserSettingsSchema;
 
-export const MutationAddModelPreference = {
-  input: AddModelPreferenceSchema,
-  output: ModelPreferenceSchema,
-};
+export const MutationAddModelPreferenceInput = AddModelPreferenceSchema;
+export const MutationAddModelPreferenceOutput = ModelPreferenceSchema;
 
-export const MutationRemoveModelPreference = {
-  input: RemoveModelPreferenceSchema,
-  output: z.boolean(),
-};
+export const MutationRemoveModelPreferenceInput = RemoveModelPreferenceSchema;
+export const MutationRemoveModelPreferenceOutput = z.boolean();
 
-export const QueryModelPreferences = {
-  input: z.string(),
-  output: ModelPreferenceSchema.array(),
-};
+export const QueryModelPreferencesInput = z.string();
+export const QueryModelPreferencesOutput = ModelPreferenceSchema.array();
