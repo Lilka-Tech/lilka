@@ -1,10 +1,14 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateMcpInput,
-  MutationCreateMcpInput, MutationCreateMcpOutput,
-  MutationDeleteMcpInput, MutationDeleteMcpOutput,
-  MutationUpdateMcpInput, MutationUpdateMcpOutput,
-  QueryMcpByIdInput, QueryMcpByIdOutput,
+  MutationCreateMcpInput,
+  MutationCreateMcpOutput,
+  MutationDeleteMcpInput,
+  MutationDeleteMcpOutput,
+  MutationUpdateMcpInput,
+  MutationUpdateMcpOutput,
+  QueryMcpByIdInput,
+  QueryMcpByIdOutput,
   QueryMcpsOutput,
   type UpdateMcpInput,
 } from '@/server/modules/mcp/inbound/dtos/mcp.dtos';

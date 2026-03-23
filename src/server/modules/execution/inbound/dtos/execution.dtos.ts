@@ -41,24 +41,24 @@ export const MutationMakeExecutionInput = MakeExecutionSchema;
 export const MutationMakeExecutionOutput = ExecutionSchema;
 
 export const QueryExecutionHistoriesInput = z.object({
-    take: z.number().optional().default(20),
-    offset: z.number().optional().default(0),
-  });
+  take: z.number().optional().default(20),
+  offset: z.number().optional().default(0),
+});
 export const QueryExecutionHistoriesOutput = ExecutionSchema.array();
 
 export const QueryExecutionByIdInput = z.uuid();
 export const QueryExecutionByIdOutput = ExecutionSchema;
 
 export const QueryExecutionByAgencyInput = z.object({
-    agencyId: z.uuid(),
-    take: z.number().optional().default(20),
-    offset: z.number().optional().default(0),
-  });
+  agencyId: z.uuid(),
+  take: z.number().optional().default(20),
+  offset: z.number().optional().default(0),
+});
 export const QueryExecutionByAgencyOutput = ExecutionSchema.array();
 
 export const QueryExecutionByTypeInput = z.object({
-    type: z.enum(['agency', 'step', 'command', 'raw']),
-    take: z.number().optional().default(20),
-    offset: z.number().optional().default(0),
-  });
+  type: z.enum(['agency', 'step', 'command', 'raw']),
+  take: z.number().optional().default(20),
+  offset: z.number().optional().default(0),
+});
 export const QueryExecutionByTypeOutput = ExecutionSchema.array();

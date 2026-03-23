@@ -1,10 +1,14 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateProviderInput,
-  MutationCreateProviderInput, MutationCreateProviderOutput,
-  MutationDeleteProviderInput, MutationDeleteProviderOutput,
-  MutationUpdateProviderInput, MutationUpdateProviderOutput,
-  QueryProviderByIdInput, QueryProviderByIdOutput,
+  MutationCreateProviderInput,
+  MutationCreateProviderOutput,
+  MutationDeleteProviderInput,
+  MutationDeleteProviderOutput,
+  MutationUpdateProviderInput,
+  MutationUpdateProviderOutput,
+  QueryProviderByIdInput,
+  QueryProviderByIdOutput,
   QueryProvidersOutput,
   type UpdateProviderInput,
 } from '@/server/modules/providers/inbound/dtos/provider.dtos';

@@ -2,12 +2,17 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { ModelType } from '@/server/common/enums/model-type.enum';
 import {
   type CreateModelInput,
-  MutationCreateModelInput, MutationCreateModelOutput,
-  MutationDeleteModelInput, MutationDeleteModelOutput,
-  MutationUpdateModelInput, MutationUpdateModelOutput,
-  QueryModelByIdInput, QueryModelByIdOutput,
+  MutationCreateModelInput,
+  MutationCreateModelOutput,
+  MutationDeleteModelInput,
+  MutationDeleteModelOutput,
+  MutationUpdateModelInput,
+  MutationUpdateModelOutput,
+  QueryModelByIdInput,
+  QueryModelByIdOutput,
+  QueryModelsByProviderInput,
+  QueryModelsByProviderOutput,
   QueryModelsOutput,
-  QueryModelsByProviderInput, QueryModelsByProviderOutput,
 } from '@/server/modules/models/inbound/dtos/model.dtos';
 import { ModelService } from '../../domain/services/model.service';
 

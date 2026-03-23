@@ -3,12 +3,16 @@ import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
   type ExecuteAgencyInput,
-  MutationCreateAgencyInput, MutationCreateAgencyOutput,
-  MutationDeleteAgencyInput, MutationDeleteAgencyOutput,
+  MutationCreateAgencyInput,
+  MutationCreateAgencyOutput,
+  MutationDeleteAgencyInput,
+  MutationDeleteAgencyOutput,
   MutationExecuteAgencyInput,
-  MutationUpdateAgencyInput, MutationUpdateAgencyOutput,
+  MutationUpdateAgencyInput,
+  MutationUpdateAgencyOutput,
   QueryAgenciesOutput,
-  QueryAgencyByIdInput, QueryAgencyByIdOutput,
+  QueryAgencyByIdInput,
+  QueryAgencyByIdOutput,
   type UpdateAgencyInput,
 } from '@/server/modules/agencies/inbound/dtos/agency.dtos';
 import { AgencyService } from '../../domain/services/agency.service';

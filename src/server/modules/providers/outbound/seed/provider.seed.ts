@@ -1,8 +1,9 @@
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ProviderName } from '@/server/common/enums/provider-name.enum';
 import { ModelsSeed } from '@/server/modules/models/outbound/seed/models.seed';
 import { ProviderService } from '../../domain/services/provider.service';
-import { OPENCODE_CONFIG, OPENROUTER_CONFIG } from './configs/providers.config';
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { ALL_PROVIDER_CONFIGS } from './configs/providers.config';
 
 @Injectable()
 export class ProvidersSeed implements OnApplicationBootstrap {
@@ -17,47 +18,29 @@ export class ProvidersSeed implements OnApplicationBootstrap {
   }
 
   async seed(): Promise<void> {
-    await this.seedOpenCodeProvider();
-    await this.seedOpenRouterProvider();
-  }
-
-  private async seedOpenCodeProvider(): Promise<void> {
-    this.logger.info(`Seeding ${OPENCODE_CONFIG.name} provider`);
-
     const existingProviders = await this.providersService.queryProviders();
-    const existingProvider = existingProviders.find((p) => p.name === OPENCODE_CONFIG.name);
-    if (existingProvider) {
-      this.logger.info(`Provider '${OPENCODE_CONFIG.name}' already exists, skipping creation.`);
-      return;
+
+    for (const config of ALL_PROVIDER_CONFIGS) {
+      this.logger.info(`Seeding ${config.name} provider`);
+      const existingProvider = existingProviders.find((p) => p.name === config.name);
+
+      let providerId: string;
+      if (existingProvider) {
+        this.logger.info(`Provider '${config.name}' already exists, skipping creation.`);
+        providerId = existingProvider.id;
+      } else {
+        const provider = await this.providersService.createProvider({
+          name: config.name as any,
+          baseUrl: config.baseUrl,
+        });
+        this.logger.info(`Created provider '${provider.name}' with ID: ${provider.id}`);
+        providerId = provider.id;
+      }
+
+      // Only seed models automatically on startup for unauthenticated endpoints
+      if (config.name === ProviderName.OPENCODE || config.name === ProviderName.OPENROUTER) {
+        await this.modelsSeed.seedModels(providerId, config);
+      }
     }
-    const provider = await this.providersService.createProvider({
-      name: OPENCODE_CONFIG.name,
-      baseUrl: OPENCODE_CONFIG.baseUrl,
-    });
-
-    this.logger.info(`Created provider '${provider.name}' with ID: ${provider.id}`);
-
-    await this.modelsSeed.seedModels(provider.id, OPENCODE_CONFIG);
-  }
-
-  private async seedOpenRouterProvider(): Promise<void> {
-    this.logger.info(`Seeding ${OPENROUTER_CONFIG.name} provider`);
-
-    const existingProviders = await this.providersService.queryProviders();
-    const existingProvider = existingProviders.find((p) => p.name === OPENROUTER_CONFIG.name);
-
-    if (existingProvider) {
-      this.logger.info(`Provider '${OPENROUTER_CONFIG.name}' already exists, skipping creation.`);
-      return;
-    }
-
-    const provider = await this.providersService.createProvider({
-      name: OPENROUTER_CONFIG.name,
-      baseUrl: OPENROUTER_CONFIG.baseUrl,
-    });
-
-    this.logger.info(`Created provider '${provider.name}' with ID: ${provider.id}`);
-
-    await this.modelsSeed.seedModels(provider.id, OPENROUTER_CONFIG);
   }
 }

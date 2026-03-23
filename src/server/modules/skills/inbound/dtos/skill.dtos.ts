@@ -39,7 +39,10 @@ export const QuerySkillByIdOutput = SkillSchema;
 export const FindOnlineSkillsQueryInput = z.object({ query: z.string().min(1) });
 export const FindOnlineSkillsQueryOutput = z.any();
 
-export const InstallSkillMutationInput = z.object({ repo: z.string().min(1), skillName: z.string().optional() });
+export const InstallSkillMutationInput = z.object({
+  repo: z.string().min(1),
+  skillName: z.string().optional(),
+});
 export const InstallSkillMutationOutput = z.any();
 
 export const DeleteSkillFileMutationInput = z.object({ id: z.string().min(1) });

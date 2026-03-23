@@ -1,3 +1,5 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { Logger, type LoggerService, Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -17,8 +19,6 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { ToolsModule } from './modules/tools/tools.module';
 import { TriggersModule } from './modules/triggers/triggers.module';
 import { UserSettingsModule } from './modules/user-settings/user-settings.module';
-import * as os from 'node:os';
-import * as path from 'node:path';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
