@@ -46,7 +46,8 @@
     }
   },
   "files": {
-    "ignoreUnknown": true
+    "ignoreUnknown": true,
+    "includes": ["**", "!dist", "!node_modules"]
   },
   "overrides": [
     {

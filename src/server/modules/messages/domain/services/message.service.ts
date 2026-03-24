@@ -27,10 +27,9 @@ export class MessageService {
     const userSettings = await this.getUserSettings();
 
     const parsedPrompt = this.messageMapper.parseUserPromptFilesParts(options.userPrompt);
+    const history = await this.getMessageHistory(options.conversationId);
 
     await this.saveMessageEntity(parsedPrompt, options.conversationId);
-
-    const history = await this.getMessageHistory(options.conversationId);
 
     const modelMessages = this.messageMapper.toModelMessages(parsedPrompt, history);
 

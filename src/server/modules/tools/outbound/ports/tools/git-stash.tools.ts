@@ -1,5 +1,5 @@
 import type { ToolDefinition } from './types/tool.type';
-import { runBash } from './utils/bash.util';
+import { runBashWithArgs } from './utils/bash.util';
 import { sanitizeCommitMessage } from './utils/git.util';
 
 export const GitStashTools: Record<string, ToolDefinition> = {
@@ -12,7 +12,10 @@ export const GitStashTools: Record<string, ToolDefinition> = {
     },
     async execute({ message }: { message?: string }) {
       const safeMessage = message ? sanitizeCommitMessage(message) : '';
-      return runBash(safeMessage ? `git stash push -m "${safeMessage}"` : 'git stash push');
+      return runBashWithArgs(
+        'git',
+        safeMessage ? ['stash', 'push', '-m', safeMessage] : ['stash', 'push'],
+      );
     },
   },
   git_stash_list: {
@@ -20,7 +23,7 @@ export const GitStashTools: Record<string, ToolDefinition> = {
     description: 'List all stashes',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git stash list');
+      return runBashWithArgs('git', ['stash', 'list']);
     },
   },
   git_stash_pop: {
@@ -28,7 +31,7 @@ export const GitStashTools: Record<string, ToolDefinition> = {
     description: 'Apply the last stash and remove it from the stash list',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git stash pop');
+      return runBashWithArgs('git', ['stash', 'pop']);
     },
   },
   git_stash_apply: {
@@ -36,7 +39,7 @@ export const GitStashTools: Record<string, ToolDefinition> = {
     description: 'Apply the last stash without removing it',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git stash apply');
+      return runBashWithArgs('git', ['stash', 'apply']);
     },
   },
   git_stash_drop: {
@@ -44,7 +47,7 @@ export const GitStashTools: Record<string, ToolDefinition> = {
     description: 'Remove the last stash',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git stash drop');
+      return runBashWithArgs('git', ['stash', 'drop']);
     },
   },
 };
