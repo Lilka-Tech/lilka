@@ -39,13 +39,13 @@ export const MutationUpdateStepOutput = StepSchema;
 export const MutationDeleteStepInput = z.string();
 export const MutationDeleteStepOutput = StepSchema;
 
-export const QueryStepsOutput = StepSchema;
+export const QueryStepsOutput = z.array(StepSchema);
 
 export const QueryStepByIdInput = z.string();
 export const QueryStepByIdOutput = StepSchema;
 
 export const QueryStepsByAgencyInput = z.string();
-export const QueryStepsByAgencyOutput = StepSchema;
+export const QueryStepsByAgencyOutput = z.array(StepSchema);
 
 export const ExecuteStepSequenceSchema = z.object({
   agencyId: z.uuid(),

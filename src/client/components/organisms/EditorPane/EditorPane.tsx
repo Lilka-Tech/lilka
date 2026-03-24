@@ -1,7 +1,5 @@
 import type React from 'react';
 
-export type EditorPaneProps = Record<keyof any, never>;
-
-export const EditorPane: React.FC<EditorPaneProps> = () => {
+export const EditorPane: React.FC = () => {
   return <div>EditorPane Component</div>;
 };

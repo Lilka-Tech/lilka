@@ -22,7 +22,7 @@ export const CreateAgentSchema = z.object({
 });
 
 export const UpdateAgentSchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   systemPrompt: z.string().min(1).optional(),

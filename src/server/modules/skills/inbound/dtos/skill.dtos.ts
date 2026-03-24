@@ -7,7 +7,7 @@ export const CreateSkillSchema = z.object({
 });
 
 export const UpdateSkillSchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   promptTemplate: z.string().min(1).optional(),
@@ -36,14 +36,21 @@ export const QuerySkillsOutput = z.array(SkillSchema);
 export const QuerySkillByIdInput = z.string();
 export const QuerySkillByIdOutput = SkillSchema;
 
+export const OnlineSkillSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  repo: z.string(),
+});
+
 export const FindOnlineSkillsQueryInput = z.object({ query: z.string().min(1) });
-export const FindOnlineSkillsQueryOutput = z.any();
+export const FindOnlineSkillsQueryOutput = z.array(OnlineSkillSchema);
 
 export const InstallSkillMutationInput = z.object({
   repo: z.string().min(1),
   skillName: z.string().optional(),
 });
-export const InstallSkillMutationOutput = z.any();
+
+export const InstallSkillMutationOutput = z.object({ success: z.boolean() });
 
 export const DeleteSkillFileMutationInput = z.object({ id: z.string().min(1) });
-export const DeleteSkillFileMutationOutput = z.any();
+export const DeleteSkillFileMutationOutput = z.object({ success: z.boolean() });

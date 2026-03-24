@@ -46,4 +46,4 @@ export const MutationUpdateMcpInput = UpdateMcpSchema;
 export const MutationUpdateMcpOutput = McpSchema;
 
 export const MutationDeleteMcpInput = z.object({ id: z.uuid() });
-export const MutationDeleteMcpOutput = z.any();
+export const MutationDeleteMcpOutput = McpSchema;

@@ -2,16 +2,7 @@ import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
-
-interface McpListItem {
-  id: string;
-  name: string;
-  transport?: string | null;
-  command?: string | string[] | null;
-  args?: string | string[] | null;
-  url?: string | null;
-  envData?: Record<string, string> | null;
-}
+import type { McpListItem } from './types';
 
 interface McpSettingsProps {
   mcps: McpListItem[] | undefined;

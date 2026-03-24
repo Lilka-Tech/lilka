@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { AgenciesDashboard } from '../../organisms/AgenciesDashboard/AgenciesDashboard';
-import { AgencyDashboard } from '../../organisms/AgencyDashboard/AgencyDashboard';
 import { AgencyDetailPage } from '../../organisms/AgencyDetail/AgencyDetailPage';
 import { AgentsDashboard } from '../../organisms/AgentsDashboard/AgentsDashboard';
 import { AgentHistorySidebar } from '../../organisms/ChatThread/AgentHistorySidebar';
@@ -48,8 +47,8 @@ export const WorkspaceContent: React.FC = () => {
     <MainLayout
       leftSidebar={isLeftSidebarOpen ? <FileExplorerSidebar /> : null}
       centerWorkspace={
-        activePanel === 'AGENCY_DASHBOARD' ? (
-          <AgencyDashboard />
+        activePanel === 'AGENCY_DASHBOARD' || activePanel === 'AGENCIES_DASHBOARD' ? (
+          <AgenciesDashboard />
         ) : activePanel === 'CODE_EDITOR' ? (
           <CodeEditorArea codeString="export const app = 'Lilka Desktop';\n\n// Try pressing CMD+K or navigating the sidebar" />
         ) : activePanel === 'SETTINGS' ? (
@@ -66,8 +65,6 @@ export const WorkspaceContent: React.FC = () => {
           <AgentsDashboard />
         ) : activePanel === 'CREATE_AGENT' ? (
           <CreateAgentPage />
-        ) : activePanel === 'AGENCIES_DASHBOARD' ? (
-          <AgenciesDashboard />
         ) : activePanel === 'CREATE_AGENCY' ? (
           <CreateAgencyPage />
         ) : activePanel === 'AGENCY_DETAIL' ? (

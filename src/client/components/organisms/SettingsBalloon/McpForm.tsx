@@ -3,16 +3,7 @@ import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
-
-interface McpFormState {
-  name: string;
-  transport: 'sse' | 'stdio';
-  command: string;
-  args: string;
-  url: string;
-  envData: string;
-  jsonRaw: string;
-}
+import type { McpFormState } from './types';
 
 interface McpFormProps {
   editingId: string | null;
