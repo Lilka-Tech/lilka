@@ -32,6 +32,6 @@ export class ConversationsRouter {
     output: MutationCreateConversationOutput,
   })
   createConversation() {
-    return this.conversationsService.createConversation({});
+    return this.conversationsService.createConversation();
   }
 }

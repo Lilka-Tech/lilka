@@ -10,7 +10,7 @@ export const CreateAgencySchema = z.object({
 });
 
 export const UpdateAgencySchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   outputPath: z.string().min(1).optional(),

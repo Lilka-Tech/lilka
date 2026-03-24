@@ -59,7 +59,7 @@ export const CreateAgencyPage: React.FC = () => {
       parentAgencyId: formData.parentAgencyId || undefined,
       triggerFolder: formData.triggerFolder || undefined,
       enableDirectChat: formData.enableDirectChat,
-    } as any);
+    });
   };
 
   return (
@@ -117,7 +117,7 @@ export const CreateAgencyPage: React.FC = () => {
               onChange={handleChange}
             >
               <option value="">Nenhuma (Agência raiz)</option>
-              {agencies?.map((agency: any) => (
+              {agencies?.map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
                 </option>

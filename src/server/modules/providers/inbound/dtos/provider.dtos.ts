@@ -2,12 +2,12 @@ import { z } from 'zod';
 
 export const CreateProviderSchema = z.object({
   name: z.string().min(1),
-  baseUrl: z.string().url(),
+  baseUrl: z.url(),
   apiKey: z.string().optional(),
 });
 
 export const UpdateProviderSchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   name: z.string().min(1).optional(),
   baseUrl: z.url().optional(),
   apiKey: z.string().optional(),

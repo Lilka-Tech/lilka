@@ -39,7 +39,7 @@ export class SkillRouter {
     return this.skillService.findById(id);
   }
 
-  @Query({
+  @Mutation({
     input: FindOnlineSkillsQueryInput,
     output: FindOnlineSkillsQueryOutput,
   })

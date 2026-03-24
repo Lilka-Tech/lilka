@@ -1,18 +1,7 @@
 import { useCallback, useState } from 'react';
 import { trpc } from '../../../service';
 import { useToast } from '../../molecules/Toast/Toast';
-
-interface OnlineSkill {
-  name: string;
-  description?: string;
-  repo: string;
-}
-
-interface CreateSkillForm {
-  name: string;
-  description: string;
-  promptTemplate: string;
-}
+import type { CreateSkillForm, OnlineSkill } from './types';
 
 export const useSkillsDashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -25,41 +14,42 @@ export const useSkillsDashboard = () => {
   const { toast, showError, hideToast } = useToast();
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
 
+  // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
   const findOnline = (trpc.skillRouter.findOnlineSkills as any).useMutation({
-    onSuccess: (data: any) => {
+    onSuccess: (data: OnlineSkill[]) => {
       setSearchResults(data);
       setSearching(false);
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       setSearchError(err.message || 'Erro desconhecido');
     },
   });
 
-  const installSkill = (trpc.skillRouter.installSkill as any).useMutation({
+  const installSkill = trpc.skillRouter.installSkill.useMutation({
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
       setInstalling(null);
     },
-    onError: (err: any) => {
+    onError: (err) => {
       showError(`Erro ao instalar: ${err.message || 'Erro desconhecido'}`);
       setInstalling(null);
     },
   });
 
-  const createSkill = (trpc.skillRouter.createSkill as any).useMutation({
+  const createSkill = trpc.skillRouter.createSkill.useMutation({
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
     },
-    onError: (err: any) => {
+    onError: (err) => {
       showError(`Erro ao criar skill: ${err.message || 'Erro desconhecido'}`);
     },
   });
 
-  const deleteSkillFile = (trpc.skillRouter.deleteSkillFile as any).useMutation({
+  const deleteSkillFile = trpc.skillRouter.deleteSkillFile.useMutation({
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
     },
-    onError: (err: any) => {
+    onError: (err) => {
       showError(`Erro ao excluir skill: ${err.message || 'Erro desconhecido'}`);
     },
   });

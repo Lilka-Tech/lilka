@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateConversationInput } from '../../inbound/dtos/conversations.dtos';
 import { ConversationEntity } from '../entities/conversation.entity';
 
 @Injectable()
@@ -22,7 +21,7 @@ export class ConversationsService {
     });
   }
 
-  async createConversation(_data: CreateConversationInput): Promise<ConversationEntity> {
+  async createConversation(): Promise<ConversationEntity> {
     const conversation = this.repository.create({});
     return this.repository.save(conversation);
   }

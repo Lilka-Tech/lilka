@@ -3,12 +3,7 @@ import { useState } from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
-
-interface CreateSkillForm {
-  name: string;
-  description: string;
-  promptTemplate: string;
-}
+import type { CreateSkillForm } from './types';
 
 interface CreateSkillProps {
   isPending: boolean;

@@ -15,22 +15,3 @@ export interface ChatMessage {
   content: string;
   timestamp?: Date;
 }
-
-export interface Trigger {
-  id: string;
-  agencyId: string;
-  folderPath: string;
-  eventType: 'add' | 'change' | 'delete';
-  enabled: boolean;
-}
-
-export interface Step {
-  id: string;
-  name: string;
-  description: string;
-  type: 'chat' | 'execution';
-  input: string;
-  output?: string;
-  agencyId: string;
-  agentId?: string;
-}
