@@ -9,7 +9,6 @@ export const OPENROUTER_CONFIG = {
   name: ProviderName.OPENROUTER,
   baseUrl: 'https://openrouter.ai/api/v1',
 } as const;
-<<<<<<< HEAD
 
 export const OPENAI_CONFIG = {
   name: ProviderName.OPENAI,
@@ -69,5 +68,3 @@ export const ALL_PROVIDER_CONFIGS = [
   COHERE_CONFIG,
   HUGGINGFACE_CONFIG,
 ];
-=======
->>>>>>> dev

@@ -44,9 +44,6 @@ export class ProvidersSeed implements OnApplicationBootstrap {
   }
 
   private isUnauthenticatedProvider(providerName: string): boolean {
-    return (
-      providerName === ProviderName.OPENCODE
-      || providerName === ProviderName.OPENROUTER
-    );
+    return providerName === ProviderName.OPENCODE || providerName === ProviderName.OPENROUTER;
   }
 }
