@@ -59,6 +59,7 @@ export class ExecutionService {
     const execution = this.repository.create({
       type: data.type,
       input: data.input,
+      output: data.output,
     });
 
     if (data.agencyId) execution.agency = { id: data.agencyId } as AgencyEntity;

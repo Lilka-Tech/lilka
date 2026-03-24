@@ -48,7 +48,6 @@ export class StepExecutionService {
       await this.persistStepExecution(step, input, currentInput);
     } else {
       currentInput = yield* this.executeLeafStep(step, currentInput);
-      await this.persistStepExecution(step, input, currentInput);
     }
 
     if (options?.taskId) {

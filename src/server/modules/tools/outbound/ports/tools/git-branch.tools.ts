@@ -1,5 +1,5 @@
 import type { ToolDefinition } from './types/tool.type';
-import { runBash } from './utils/bash.util';
+import { runBashWithArgs } from './utils/bash.util';
 import { sanitizeBranchName } from './utils/git.util';
 
 export const GitBranchTools: Record<string, ToolDefinition> = {
@@ -8,7 +8,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
     description: 'List all branches',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git branch -a');
+      return runBashWithArgs('git', ['branch', '-a']);
     },
   },
   git_branch_create: {
@@ -20,7 +20,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
       required: ['name'],
     },
     async execute({ name }: { name: string }) {
-      return runBash(`git branch "${sanitizeBranchName(name)}"`);
+      return runBashWithArgs('git', ['branch', sanitizeBranchName(name)]);
     },
   },
   git_branch_checkout: {
@@ -32,7 +32,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
       required: ['name'],
     },
     async execute({ name }: { name: string }) {
-      return runBash(`git checkout "${sanitizeBranchName(name)}"`);
+      return runBashWithArgs('git', ['checkout', sanitizeBranchName(name)]);
     },
   },
   git_branch_delete: {
@@ -44,7 +44,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
       required: ['name'],
     },
     async execute({ name }: { name: string }) {
-      return runBash(`git branch -d "${sanitizeBranchName(name)}"`);
+      return runBashWithArgs('git', ['branch', '-d', sanitizeBranchName(name)]);
     },
   },
   git_branch_merge: {
@@ -56,7 +56,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
       required: ['name'],
     },
     async execute({ name }: { name: string }) {
-      return runBash(`git merge "${sanitizeBranchName(name)}"`);
+      return runBashWithArgs('git', ['merge', sanitizeBranchName(name)]);
     },
   },
 };
