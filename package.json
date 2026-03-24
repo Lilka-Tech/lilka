@@ -5,8 +5,8 @@
   "scripts": {
     "start:server": "bun run src/server/main.ts",
     "start:server:dev": "bun run --watch src/server/main.ts",
-    "start:client:dev": "vite",
-    "build:client:dev": "vite build",
+    "start:client:dev": "vite --config src/client/vite.config.ts",
+    "build:client:dev": "vite build --config src/client/vite.config.ts",
     "start:dev": "concurrently \"bun run start:server:dev\" \"bun run start:client:dev\"",
     "trpc:generate": "nestjs-trpc generate --entrypoint src/server/app.module.ts --output src/client/service",
     "lint": "biome check .",

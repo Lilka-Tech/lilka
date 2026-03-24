@@ -37,10 +37,16 @@ export class ProvidersSeed implements OnApplicationBootstrap {
         providerId = provider.id;
       }
 
-      // Only seed models automatically on startup for unauthenticated endpoints
-      if (config.name === ProviderName.OPENCODE || config.name === ProviderName.OPENROUTER) {
+      if (this.isUnauthenticatedProvider(config.name)) {
         await this.modelsSeed.seedModels(providerId, config);
       }
     }
+  }
+
+  private isUnauthenticatedProvider(providerName: string): boolean {
+    return (
+      providerName === ProviderName.OPENCODE
+      || providerName === ProviderName.OPENROUTER
+    );
   }
 }

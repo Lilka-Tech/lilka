@@ -19,6 +19,6 @@ export class ModelPreferenceEntity {
   )
   userSettings!: UserSettingsEntity;
 
-  @ManyToOne(() => ModelEntity)
-  model!: ModelEntity;
+  @ManyToOne(() => ModelEntity, { nullable: true })
+  model?: ModelEntity | null;
 }

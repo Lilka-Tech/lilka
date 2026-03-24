@@ -1,5 +1,5 @@
 import type { ToolDefinition } from './types/tool.type';
-import { runBash } from './utils/bash.util';
+import { runBashWithArgs } from './utils/bash.util';
 import { sanitizeBranchName, sanitizeCommitMessage } from './utils/git.util';
 
 export const GitTagTools: Record<string, ToolDefinition> = {
@@ -8,7 +8,7 @@ export const GitTagTools: Record<string, ToolDefinition> = {
     description: 'List all tags',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git tag');
+      return runBashWithArgs('git', ['tag']);
     },
   },
   git_tag_create: {
@@ -22,8 +22,9 @@ export const GitTagTools: Record<string, ToolDefinition> = {
     async execute({ name, message }: { name: string; message?: string }) {
       const safeName = sanitizeBranchName(name);
       const safeMessage = message ? sanitizeCommitMessage(message) : '';
-      return runBash(
-        safeMessage ? `git tag -a "${safeName}" -m "${safeMessage}"` : `git tag "${safeName}"`,
+      return runBashWithArgs(
+        'git',
+        safeMessage ? ['tag', '-a', safeName, '-m', safeMessage] : ['tag', safeName],
       );
     },
   },
@@ -36,7 +37,7 @@ export const GitTagTools: Record<string, ToolDefinition> = {
       required: ['name'],
     },
     async execute({ name }: { name: string }) {
-      return runBash(`git tag -d "${sanitizeBranchName(name)}"`);
+      return runBashWithArgs('git', ['tag', '-d', sanitizeBranchName(name)]);
     },
   },
 };

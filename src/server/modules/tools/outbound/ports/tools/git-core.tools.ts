@@ -1,5 +1,5 @@
 import type { ToolDefinition } from './types/tool.type';
-import { runBash } from './utils/bash.util';
+import { runBashWithArgs } from './utils/bash.util';
 import { sanitizeCommitMessage, validateFilePaths } from './utils/git.util';
 
 export const GitCoreTools: Record<string, ToolDefinition> = {
@@ -8,7 +8,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
     description: 'Get current git repository status',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git status');
+      return runBashWithArgs('git', ['status']);
     },
   },
   git_add: {
@@ -21,7 +21,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
     },
     async execute({ files }: { files: string[] }) {
       validateFilePaths(files);
-      return runBash(`git add ${files.map((f) => `"${f}"`).join(' ')}`);
+      return runBashWithArgs('git', ['add', ...files]);
     },
   },
   git_commit: {
@@ -34,7 +34,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
     },
     async execute({ message }: { message: string }) {
       const sanitized = sanitizeCommitMessage(message);
-      return runBash(`git commit -m "${sanitized}"`);
+      return runBashWithArgs('git', ['commit', '-m', sanitized]);
     },
   },
   git_log: {
@@ -45,7 +45,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
       properties: { limit: { type: 'number' } },
     },
     async execute({ limit = 10 }) {
-      return runBash(`git log -n ${limit} --oneline`);
+      return runBashWithArgs('git', ['log', '-n', String(limit), '--oneline']);
     },
   },
   git_diff: {
@@ -56,7 +56,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
       properties: { staged: { type: 'boolean' } },
     },
     async execute({ staged = false }) {
-      return runBash(staged ? 'git diff --staged' : 'git diff');
+      return runBashWithArgs('git', staged ? ['diff', '--staged'] : ['diff']);
     },
   },
   git_reset: {
@@ -72,7 +72,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
     async execute({ mode = 'mixed', commit = 'HEAD' }: { mode?: string; commit?: string }) {
       if (!['soft', 'mixed', 'hard'].includes(mode)) throw new Error('Invalid reset mode');
       if (!/^[a-zA-Z0-9._\-/]+$/.test(commit)) throw new Error('Invalid commit reference');
-      return runBash(`git reset --${mode} "${commit}"`);
+      return runBashWithArgs('git', ['reset', `--${mode}`, commit]);
     },
   },
   git_reset_hard: {
@@ -80,7 +80,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
     description: 'Reset repository to last commit (destructive)',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
-      return runBash('git reset --hard');
+      return runBashWithArgs('git', ['reset', '--hard']);
     },
   },
 };
