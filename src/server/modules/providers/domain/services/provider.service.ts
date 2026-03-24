@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, Repository } from 'typeorm';
+import { ModelsSeed } from '@/server/modules/models/outbound/seed/models.seed';
 import { CreateProviderInput, UpdateProviderInput } from '../../inbound/dtos/provider.dtos';
 import { ProviderEntity } from '../entities/provider.entity';
 
@@ -9,6 +10,7 @@ export class ProviderService {
   constructor(
     @InjectRepository(ProviderEntity)
     private readonly repository: Repository<ProviderEntity>,
+    private readonly modelsSeed: ModelsSeed,
   ) {}
 
   async queryProviders(): Promise<ProviderEntity[]> {
@@ -25,8 +27,26 @@ export class ProviderService {
   }
 
   async updateProvider(data: UpdateProviderInput): Promise<ProviderEntity | null> {
+    const existingProvider = await this.queryProviderById(data.id);
+    if (!existingProvider) return null;
+
+    const shouldSeedModels = data.apiKey && data.apiKey !== existingProvider.apiKey;
+
     await this.repository.update(data.id, data);
-    return this.queryProviderById(data.id);
+    const updatedProvider = await this.queryProviderById(data.id);
+
+    if (shouldSeedModels && updatedProvider) {
+      await this.modelsSeed.seedModels(
+        updatedProvider.id,
+        {
+          name: updatedProvider.name as any,
+          baseUrl: updatedProvider.baseUrl,
+        },
+        updatedProvider.apiKey,
+      );
+    }
+
+    return updatedProvider;
   }
 
   async deleteProvider(id: string): Promise<DeleteResult> {
