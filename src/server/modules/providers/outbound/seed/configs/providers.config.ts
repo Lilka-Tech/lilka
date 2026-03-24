@@ -52,7 +52,7 @@ export const COHERE_CONFIG = {
 
 export const HUGGINGFACE_CONFIG = {
   name: ProviderName.HUGGINGFACE,
-  baseUrl: 'https://api-inference.huggingface.co/models',
+  baseUrl: 'https://api-inference.huggingface.co',
 } as const;
 
 export const ALL_PROVIDER_CONFIGS = [
