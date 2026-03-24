@@ -1,5 +1,4 @@
 export type StreamCallback = (chunk: string) => void;
-export type CompletionCallback = () => void;
 export type ErrorCallback = (error: Error) => void;
 
 interface ExecuteStreamOptions {
@@ -7,7 +6,6 @@ interface ExecuteStreamOptions {
   procedure: string;
   input: Record<string, unknown>;
   onChunk?: StreamCallback;
-  onComplete?: CompletionCallback;
   onError?: ErrorCallback;
 }
 
@@ -16,7 +14,6 @@ export async function executeStream({
   procedure,
   input,
   onChunk,
-  onComplete,
   onError,
 }: ExecuteStreamOptions): Promise<void> {
   let response: Response;
@@ -52,9 +49,6 @@ export async function executeStream({
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Stream read error');
       onError?.(error);
-      return;
     }
   }
-
-  onComplete?.();
 }

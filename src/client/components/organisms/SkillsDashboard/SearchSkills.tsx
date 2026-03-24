@@ -2,12 +2,7 @@ import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
-
-interface OnlineSkill {
-  name: string;
-  description?: string;
-  repo: string;
-}
+import type { OnlineSkill } from './types';
 
 interface SearchSkillsProps {
   searchQuery: string;

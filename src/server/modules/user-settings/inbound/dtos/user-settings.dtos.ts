@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const UpdateUserSettingsSchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   toolExecutionMode: z.enum(['auto', 'manual']).optional(),
   enableStreaming: z.boolean().optional(),
   defaultTemperature: z.number().min(0).max(2).optional(),

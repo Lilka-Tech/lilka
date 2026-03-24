@@ -4,16 +4,16 @@ import { ModelType } from '../../../../common/enums/model-type.enum';
 export const CreateModelSchema = z.object({
   providerId: z.uuid(),
   name: z.string().min(1),
-  type: z.nativeEnum(ModelType).optional(),
+  type: z.enum(ModelType).optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
 });
 
 export const UpdateModelSchema = z.object({
-  id: z.string().min(1),
+  id: z.uuid(),
   name: z.string().min(1).optional(),
-  type: z.nativeEnum(ModelType).optional(),
+  type: z.enum(ModelType).optional(),
 });
 
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
