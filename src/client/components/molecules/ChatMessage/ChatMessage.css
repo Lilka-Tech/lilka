@@ -1,33 +1,34 @@
 .lilka-chat-message {
   display: flex;
-  gap: var(--spacing-3);
-  margin-bottom: var(--spacing-4);
-  align-items: flex-start;
+  margin-bottom: var(--spacing-3);
 }
 
 .chat-bubble {
-  padding: var(--spacing-3);
-  border-radius: var(--radius-md);
-  max-width: 85%;
+  padding: var(--spacing-3) var(--spacing-4);
+  max-width: 75%;
   line-height: 1.5;
 }
 
-.agent-msg .chat-bubble {
-  background: var(--surface-variant);
-  color: var(--on-primary-container);
-  border-top-left-radius: 0;
+.chat-bubble-text {
+  color: var(--on-surface);
 }
 
-.agent-msg .agent-text {
-  color: var(--on-primary-container);
-}
-
+/* User messages — right-aligned, purple */
 .user-msg {
-  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 
 .user-msg .chat-bubble {
-  background: rgba(125, 90, 220, 0.4); /* primary-container with opacity */
-  border-top-right-radius: 0;
-  backdrop-filter: blur(10px);
+  background: rgba(125, 90, 220, 0.35);
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-sm) var(--radius-md);
+}
+
+/* Assistant messages — left-aligned, subtle gray */
+.assistant-msg {
+  justify-content: flex-start;
+}
+
+.assistant-msg .chat-bubble {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-md) var(--radius-sm);
 }
