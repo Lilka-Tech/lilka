@@ -1,10 +1,12 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { useAgentChat } from '../../../hooks/useAgentChat';
+import { useAttachments } from '../../../hooks/useAttachments';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ChatInput } from '../../molecules/ChatInput/ChatInput';
 import { ChatMessage } from '../../molecules/ChatMessage/ChatMessage';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
@@ -37,6 +39,7 @@ export const AgentDetailPage: React.FC = () => {
   });
 
   const chat = useAgentChat({ agentId: selectedAgentId || '' });
+  const { attachments, addFileAttachment, addTextAttachment, removeAttachment, clearAttachments } = useAttachments();
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -50,15 +53,9 @@ export const AgentDetailPage: React.FC = () => {
   };
 
   const handleSend = () => {
-    if (chat.input.trim()) {
+    if (chat.input.trim() || attachments.length > 0) {
       chat.sendMessage(chat.input);
-    }
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
+      clearAttachments();
     }
   };
 
@@ -177,22 +174,17 @@ export const AgentDetailPage: React.FC = () => {
             ))}
             <div ref={chatEndRef} />
           </div>
-          <div className="agent-chat-input" onKeyDown={handleKeyPress}>
-            <textarea
-              className="agent-input-textarea"
-              value={chat.input}
-              onChange={(e) => chat.setInput(e.target.value)}
-              placeholder="Digite uma mensagem para o agente..."
-              disabled={chat.isExecuting}
-            />
-            <Button
-              variant="primary"
-              onClick={handleSend}
-              disabled={!chat.input.trim() || chat.isExecuting}
-            >
-              {chat.isExecuting ? 'Executando...' : 'Enviar'}
-            </Button>
-          </div>
+          <ChatInput
+            value={chat.input}
+            onChange={(val) => chat.setInput(val)}
+            onSend={handleSend}
+            attachments={attachments}
+            onAddFileAttachment={addFileAttachment}
+            onAddTextAttachment={addTextAttachment}
+            onRemoveAttachment={removeAttachment}
+            disabled={chat.isExecuting}
+            placeholder="Digite uma mensagem para o agente..."
+          />
         </div>
 
         {/* Actions */}
