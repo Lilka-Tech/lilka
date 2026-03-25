@@ -20,6 +20,8 @@ describe('Triggers E2E', () => {
       folderPath: '/tmp/e2e',
       agencyId: '00000000-0000-0000-0000-000000000000',
       isActive: false,
+      watchForAdditions: true,
+      watchForModifications: false,
     });
     expect(trigger.id).toBeDefined();
 

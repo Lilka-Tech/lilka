@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 describe('CreateCommandPage', () => {
   it('module exports CreateCommandPage', async () => {
-    const mod = await import('@/client/components/organisms/CreateCommand/CreateCommandPage');
+    const mod = await import('@/client/components/organisms/CreateCommand/CreateCommandPage.js');
     expect(mod.CreateCommandPage || mod.default).toBeDefined();
   });
 });
