@@ -1,4 +1,6 @@
 import type React from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './MainLayout.css';
 
 export interface MainLayoutProps {
@@ -14,15 +16,52 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   rightSidebar,
   overlays,
 }) => {
+  const { isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
+  const [rightWidth, setRightWidth] = useState(320);
+  const isDragging = useRef(false);
+
+  const handleMouseDown = useCallback(() => {
+    isDragging.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging.current) return;
+      const newWidth = window.innerWidth - e.clientX;
+      setRightWidth(Math.max(240, Math.min(600, newWidth)));
+    };
+
+    const handleMouseUp = () => {
+      isDragging.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, []);
+
   return (
     <div className="lilka-main-layout">
-      {/* Background wallpaper that bleeds through glass panels */}
       <div className="layout-background" />
 
       <div className="layout-content">
         <aside className="layout-left">{leftSidebar}</aside>
-        <main className="layout-center">{centerWorkspace}</main>
-        <aside className="layout-right">{rightSidebar}</aside>
+
+        <main className="layout-center">
+          <div className="layout-center-content">{centerWorkspace}</div>
+        </main>
+
+        {isRightSidebarOpen && (
+          <>
+            <div className="layout-resize-handle" onMouseDown={handleMouseDown} />
+            <aside className="layout-right" style={{ width: rightWidth }}>
+              {rightSidebar}
+            </aside>
+          </>
+        )}
       </div>
 
       {overlays && <div className="layout-overlays">{overlays}</div>}

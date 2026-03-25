@@ -128,7 +128,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
         <Button variant="primary" size="sm" onClick={handleSave} disabled={!form.name || isPending}>
           Salvar
         </Button>
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="cancel" size="sm" onClick={onClose}>
           Cancelar
         </Button>
       </div>

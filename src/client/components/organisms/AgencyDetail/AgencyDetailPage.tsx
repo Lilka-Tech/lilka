@@ -20,6 +20,7 @@ export const AgencyDetailPage: React.FC = () => {
 
   const [executionInput, setExecutionInput] = useState('');
   const [executionOutput, setExecutionOutput] = useState('');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const utils = trpc.useUtils();
 
@@ -52,7 +53,7 @@ export const AgencyDetailPage: React.FC = () => {
 
   const handleDelete = () => {
     if (!selectedAgencyId) return;
-    if (confirm('Tem certeza que deseja excluir esta agência?')) {
+    if (confirm('Tem certeza que deseja excluir esta agência? Essa ação não pode ser desfeita.')) {
       deleteAgency.mutate(selectedAgencyId);
     }
   };
@@ -118,43 +119,83 @@ export const AgencyDetailPage: React.FC = () => {
         title={agency.name}
         icon="folder"
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
+        onActionClick={() => setIsSettingsOpen((v) => !v)}
+        actionLabel={isSettingsOpen ? 'Fechar' : 'Gerenciar'}
       />
-      <div className="agency-detail-content">
-        <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
-        {agency.enableDirectChat && (
-          <AgencyChat
-            messages={chat.messages}
-            input={chat.input}
-            isExecuting={chat.isExecuting}
-            onInputChange={chat.setInput}
-            onSend={() => chat.sendMessage(chat.input)}
+      <div className="agency-detail-body">
+        {/* Main content */}
+        <div className="agency-detail-content">
+          <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
+
+          {agency.enableDirectChat && (
+            <AgencyChat
+              messages={chat.messages}
+              input={chat.input}
+              isExecuting={chat.isExecuting}
+              onInputChange={chat.setInput}
+              onSend={() => chat.sendMessage(chat.input)}
+            />
+          )}
+
+          <ExecutionPanel
+            input={executionInput}
+            output={executionOutput}
+            isExecuting={execution.isExecuting}
+            onInputChange={setExecutionInput}
+            onExecute={() => execution.execute(executionInput)}
           />
-        )}
+        </div>
 
-        <ExecutionPanel
-          input={executionInput}
-          output={executionOutput}
-          isExecuting={execution.isExecuting}
-          onInputChange={setExecutionInput}
-          onExecute={() => execution.execute(executionInput)}
-        />
-
-        <details className="agency-settings-collapsible">
-          <summary className="agency-settings-summary">
-            <Icon name="gear" size={16} />
-            <span>Gerenciar Agência</span>
-          </summary>
-          <div className="agency-settings-collapsible__content">
-            <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
-            <div className="agency-actions">
-              <Button variant="ghost" onClick={handleDelete} style={{ color: 'var(--error)' }}>
-                Excluir Agência
-              </Button>
+        {/* Settings lateral panel */}
+        {isSettingsOpen && (
+          <aside className="agency-settings-panel">
+            <div className="agency-settings-panel__header">
+              <Typography variant="title">Gerenciar Agência</Typography>
+              <button
+                type="button"
+                className="agency-settings-panel__close"
+                onClick={() => setIsSettingsOpen(false)}
+              >
+                <Icon name="x" size={16} />
+              </button>
             </div>
-          </div>
-        </details>
+
+            <div className="agency-settings-panel__content">
+              <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
+
+              {/* Danger Zone */}
+              <div className="agency-danger-zone">
+                <Typography variant="label" className="agency-danger-zone__title">
+                  Zona de Perigo
+                </Typography>
+                <div className="agency-danger-zone__content">
+                  <div className="agency-danger-zone__info">
+                    <Typography variant="body">Excluir esta agência</Typography>
+                    <Typography variant="label" color="surface-variant">
+                      Esta ação é permanente e não pode ser desfeita. Todos os steps e configurações
+                      serão removidos.
+                    </Typography>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleDelete}
+                    style={{
+                      color: 'var(--error)',
+                      border: '1px solid var(--error)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Excluir Agência
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
       </div>
+
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
     </div>
   );

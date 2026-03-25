@@ -81,17 +81,36 @@ export const TasksDashboard: React.FC = () => {
 
   return (
     <div className="lilka-tasks-dashboard">
-      <PanelHeader title="Tasks" icon="folder" />
-      <div className="tasks-content">
-        <div className="tasks-header-actions">
-          <Typography variant="body" color="surface-variant">
-            Gerencie e monitore as tasks de execução.
-          </Typography>
-          <Button variant="primary" onClick={() => setShowCreateForm(!showCreateForm)}>
-            {showCreateForm ? 'Cancelar' : 'Nova Task'}
-          </Button>
-        </div>
+      <PanelHeader
+        title="Tasks"
+        icon="folder"
+        onActionClick={() => setShowCreateForm(!showCreateForm)}
+        actionLabel={showCreateForm ? 'Cancelar' : 'Nova Task'}
+      >
+        <TabItem label="Todas" active={filter === 'all'} onClick={() => setFilter('all')} />
+        <TabItem
+          label="Pendentes"
+          active={filter === 'pending'}
+          onClick={() => setFilter('pending')}
+        />
+        <TabItem
+          label="Executando"
+          active={filter === 'running'}
+          onClick={() => setFilter('running')}
+        />
+        <TabItem
+          label="Concluídas"
+          active={filter === 'completed'}
+          onClick={() => setFilter('completed')}
+        />
+        <TabItem
+          label="Falhas"
+          active={filter === 'failed'}
+          onClick={() => setFilter('failed')}
+        />
+      </PanelHeader>
 
+      <div className="tasks-content">
         {showCreateForm && (
           <div className="task-create-form">
             <div className="task-form-row">
@@ -128,30 +147,6 @@ export const TasksDashboard: React.FC = () => {
           </div>
         )}
 
-        <div className="tasks-filters">
-          <TabItem label="Todas" active={filter === 'all'} onClick={() => setFilter('all')} />
-          <TabItem
-            label="Pendentes"
-            active={filter === 'pending'}
-            onClick={() => setFilter('pending')}
-          />
-          <TabItem
-            label="Executando"
-            active={filter === 'running'}
-            onClick={() => setFilter('running')}
-          />
-          <TabItem
-            label="Concluídas"
-            active={filter === 'completed'}
-            onClick={() => setFilter('completed')}
-          />
-          <TabItem
-            label="Falhas"
-            active={filter === 'failed'}
-            onClick={() => setFilter('failed')}
-          />
-        </div>
-
         <div className="tasks-list">
           {query.isLoading ? (
             <Typography variant="body" color="surface-variant">
@@ -171,18 +166,45 @@ export const TasksDashboard: React.FC = () => {
                 label: task.status,
                 variant: 'outline' as const,
               };
+              const agencyName = task.agency?.name || 'Agência desconhecida';
+              const completedCount = task.completedStepIds
+                ? task.completedStepIds.split(',').filter(Boolean).length
+                : 0;
               return (
                 <Card key={task.id} variant="outlined" className="task-card">
                   <div className="task-card-header">
-                    <Badge label={badge.label} variant={badge.variant} size="sm" />
+                    <div className="task-card-header-left">
+                      <Badge label={badge.label} variant={badge.variant} size="sm" />
+                      <Badge label={agencyName} variant="secondary" size="sm" />
+                    </div>
                     <Typography variant="label" color="surface-variant">
                       {new Date(task.createdAt).toLocaleString()}
                     </Typography>
                   </div>
-                  <Typography variant="body">
-                    {task.input?.length > 100 ? `${task.input.substring(0, 100)}...` : task.input}
+                  <Typography variant="body" className="task-card-input">
+                    {task.input}
                   </Typography>
+                  <div className="task-card-meta">
+                    {completedCount > 0 && (
+                      <Typography variant="label" color="surface-variant">
+                        {completedCount} step{completedCount > 1 ? 's' : ''} concluído{completedCount > 1 ? 's' : ''}
+                      </Typography>
+                    )}
+                    {task.targetStepId && (
+                      <Typography variant="label" color="surface-variant">
+                        Step alvo: {task.targetStepId.slice(0, 8)}...
+                      </Typography>
+                    )}
+                    {task.dependsOnTaskId && (
+                      <Typography variant="label" color="surface-variant">
+                        Depende de: {task.dependsOnTaskId.slice(0, 8)}...
+                      </Typography>
+                    )}
+                  </div>
                   <div className="task-card-footer">
+                    <Typography variant="label" color="surface-variant" className="task-card-id">
+                      {task.id.slice(0, 8)}
+                    </Typography>
                     <Button variant="ghost" size="sm" onClick={() => handleDelete(task.id)}>
                       Excluir
                     </Button>

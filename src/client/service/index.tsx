@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { httpBatchLink, httpSubscriptionLink, splitLink } from '@trpc/client';
+import { httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
 import type React from 'react';
 import { useRef, useState } from 'react';
@@ -22,7 +22,7 @@ export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({ children
         splitLink({
           condition: (op) => op.type === 'subscription',
           true: httpSubscriptionLink({ url }),
-          false: httpBatchLink({ url }),
+          false: httpLink({ url }),
         }),
       ],
     }),

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { trpc } from '../../../service';
 import { useToast } from '../../molecules/Toast/Toast';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import type { CreateSkillForm, OnlineSkill } from './types';
 
 export const useSkillsDashboard = () => {
@@ -10,8 +11,9 @@ export const useSkillsDashboard = () => {
   const [searchError, setSearchError] = useState('');
   const [installing, setInstalling] = useState<string | null>(null);
 
+  const { setActivePanel, setSelectedSkillId } = useWorkspace();
   const utils = trpc.useUtils();
-  const { toast, showError, hideToast } = useToast();
+  const { toast, showError, showSuccess, hideToast } = useToast();
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
 
   // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
@@ -21,7 +23,8 @@ export const useSkillsDashboard = () => {
       setSearching(false);
     },
     onError: (err: Error) => {
-      setSearchError(err.message || 'Erro desconhecido');
+      setSearchError(err.message || 'Erro ao buscar skills online. Verifique sua conexão.');
+      setSearching(false);
     },
   });
 
@@ -29,6 +32,7 @@ export const useSkillsDashboard = () => {
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
       setInstalling(null);
+      showSuccess('Skill instalada com sucesso!');
     },
     onError: (err) => {
       showError(`Erro ao instalar: ${err.message || 'Erro desconhecido'}`);
@@ -39,6 +43,7 @@ export const useSkillsDashboard = () => {
   const createSkill = trpc.skillRouter.createSkill.useMutation({
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
+      showSuccess('Skill criada com sucesso!');
     },
     onError: (err) => {
       showError(`Erro ao criar skill: ${err.message || 'Erro desconhecido'}`);
@@ -48,6 +53,7 @@ export const useSkillsDashboard = () => {
   const deleteSkillFile = trpc.skillRouter.deleteSkillFile.useMutation({
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
+      showSuccess('Skill excluída.');
     },
     onError: (err) => {
       showError(`Erro ao excluir skill: ${err.message || 'Erro desconhecido'}`);
@@ -82,14 +88,18 @@ export const useSkillsDashboard = () => {
   );
 
   const handleDelete = useCallback(
-    (id: string, name: string) => {
-      if (
-        confirm(`Excluir skill "${name}"?\nIsso também removerá o arquivo de ~/.agents/skills.`)
-      ) {
-        deleteSkillFile.mutate({ id });
-      }
+    (id: string, _name: string) => {
+      deleteSkillFile.mutate({ id });
     },
     [deleteSkillFile],
+  );
+
+  const handleView = useCallback(
+    (id: string) => {
+      setSelectedSkillId(id);
+      setActivePanel('SKILL_DETAIL');
+    },
+    [setSelectedSkillId, setActivePanel],
   );
 
   return {
@@ -107,6 +117,7 @@ export const useSkillsDashboard = () => {
     handleInstall,
     handleCreate,
     handleDelete,
+    handleView,
     isCreatePending: createSkill.isPending,
   };
 };
