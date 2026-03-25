@@ -1,25 +1,92 @@
 .lilka-agent-detail-page {
-  height: 100%;
+  flex: 1;
   display: flex;
   flex-direction: column;
+  height: 100%;
+}
+
+/* Tabs */
+.agent-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--outline-variant);
+  flex-shrink: 0;
+}
+
+.agent-tab {
+  flex: 1;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.agent-tab:hover {
+  color: var(--on-surface);
+  background: var(--surface-container);
+}
+
+.agent-tab-active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+/* Tab content shared */
+.agent-tab-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Definition tab — system prompt full-screen */
+.agent-definition-tab {
+  padding: var(--spacing-4);
+}
+
+.agent-system-prompt-editor {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--on-surface);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.agent-system-prompt-editor:focus {
+  border-color: var(--primary);
+}
+
+.agent-system-prompt-editor::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.6;
+}
+
+/* Config tab */
+.agent-config-tab {
+  padding: var(--spacing-4);
+  gap: var(--spacing-5);
   overflow-y: auto;
 }
 
-.agent-detail-content {
-  padding: var(--spacing-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-6);
-  flex: 1;
-}
-
-.agent-info-section {
+.agent-config-section {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-3);
   padding: var(--spacing-4);
   border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .agent-info-badges {
@@ -28,35 +95,10 @@
   flex-wrap: wrap;
 }
 
-.agent-system-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-  margin-top: var(--spacing-2);
-}
-
-.system-prompt-text {
-  background: var(--surface-container);
-  padding: var(--spacing-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  color: var(--on-surface);
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 200px;
-  overflow-y: auto;
-  margin: 0;
-}
-
-.agent-execution-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md);
+/* Test tab */
+.agent-test-tab {
   padding: var(--spacing-4);
-  flex: 1;
-  min-height: 300px;
+  gap: var(--spacing-3);
 }
 
 .agent-chat-area {
@@ -65,8 +107,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-3);
-  min-height: 200px;
-  max-height: 400px;
+  min-height: 0;
 }
 
 .agent-chat-empty {
@@ -76,6 +117,131 @@
   justify-content: center;
 }
 
+/* Permissions list (tools & skills) */
+.agent-permissions-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.agent-permission-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-container);
+}
+
+.agent-permission-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-permission-item-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.agent-permission-item-desc {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3-state tool selector */
+.tool-permission-selector {
+  display: flex;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  flex-shrink: 0;
+}
+
+.tool-permission-selector button {
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-xs);
+  border: none;
+  background: var(--surface);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.tool-permission-selector button:not(:last-child) {
+  border-right: 1px solid var(--outline-variant);
+}
+
+.tool-permission-selector button.active-denied {
+  background: var(--error);
+  color: var(--on-error, #fff);
+}
+
+.tool-permission-selector button.active-allowed {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+
+.tool-permission-selector button.active-ask {
+  background: var(--tertiary, #e8a800);
+  color: var(--on-tertiary, #fff);
+}
+
+/* Skill toggle */
+.skill-toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.skill-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.skill-toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--outline-variant);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.skill-toggle input:checked + .skill-toggle-track {
+  background: var(--primary);
+}
+
+.skill-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.skill-toggle input:checked + .skill-toggle-track::after {
+  transform: translateX(16px);
+}
+
+.agent-permissions-empty {
+  padding: var(--spacing-3);
+  text-align: center;
+}
+
+/* Actions */
 .agent-actions {
   display: flex;
   gap: var(--spacing-3);

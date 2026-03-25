@@ -4,8 +4,10 @@ import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { HistoryPanel } from '../HistoryPanel/HistoryPanel';
 import { McpForm } from './McpForm';
 import { McpSettings } from './McpSettings';
+import { ModelsSettings } from './ModelsSettings';
 import { ProvidersSettings } from './ProvidersSettings';
 import { useMcpForm } from './useMcpForm';
 import './SettingsBalloon.css';
@@ -15,7 +17,7 @@ export interface SettingsBalloonProps {
   onClose: () => void;
 }
 
-type Tab = 'providers' | 'mcps';
+type Tab = 'providers' | 'models' | 'mcps' | 'history';
 
 export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<Tab>('providers');
@@ -41,14 +43,26 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
             onClick={() => setActiveTab('providers')}
           />
           <TabItem
+            label="Modelos"
+            active={activeTab === 'models'}
+            onClick={() => setActiveTab('models')}
+          />
+          <TabItem
             label="MCPs"
             active={activeTab === 'mcps'}
             onClick={() => setActiveTab('mcps')}
+          />
+          <TabItem
+            label="Histórico"
+            active={activeTab === 'history'}
+            onClick={() => setActiveTab('history')}
           />
         </div>
 
         <div className="settings-balloon-body">
           {activeTab === 'providers' && <ProvidersSettings />}
+
+          {activeTab === 'models' && <ModelsSettings />}
 
           {activeTab === 'mcps' && (
             <div className="mcps-section">
@@ -73,6 +87,8 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
               />
             </div>
           )}
+
+          {activeTab === 'history' && <HistoryPanel />}
         </div>
       </div>
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}

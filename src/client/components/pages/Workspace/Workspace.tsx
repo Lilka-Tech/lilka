@@ -10,25 +10,21 @@ import { CommandsDashboard } from '../../organisms/CommandsDashboard/CommandsDas
 import { CreateAgencyPage } from '../../organisms/CreateAgency/CreateAgencyPage';
 import { CreateAgentPage } from '../../organisms/CreateAgent/CreateAgentPage';
 import { CreateCommandPage } from '../../organisms/CreateCommand/CreateCommandPage';
-import { CodeEditorArea } from '../../organisms/EditorPane/CodeEditorArea';
+import { FileBrowser } from '../../organisms/FileBrowser/FileBrowser';
 import { FileExplorerSidebar } from '../../organisms/FileTree/FileExplorerSidebar';
-import { HistoryPanel } from '../../organisms/HistoryPanel/HistoryPanel';
 import { QuickViewModal } from '../../organisms/QuickView/QuickViewModal';
 import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon';
-import { SettingsPanel } from '../../organisms/SettingsPanel/SettingsPanel';
+import { SkillDetailPage } from '../../organisms/SkillsDashboard/SkillDetailPage';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
 import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
+import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDashboard';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
 import { useWorkspace, WorkspaceProvider } from './WorkspaceContext';
-
-// If this were executing TRPC queries:
-// const { data: commands } = trpc.commands.list.useQuery();
 
 export const WorkspaceContent: React.FC = () => {
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
-  const { activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleSettings } =
-    useWorkspace();
+  const { activePanel, isSettingsOpen, toggleSettings } = useWorkspace();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -47,22 +43,12 @@ export const WorkspaceContent: React.FC = () => {
 
   return (
     <MainLayout
-      leftSidebar={isLeftSidebarOpen ? <FileExplorerSidebar /> : null}
+      leftSidebar={<FileExplorerSidebar />}
       centerWorkspace={
         activePanel === 'AGENCY_DASHBOARD' || activePanel === 'AGENCIES_DASHBOARD' ? (
           <AgenciesDashboard />
-        ) : activePanel === 'CODE_EDITOR' ? (
-          <CodeEditorArea codeString="export const app = 'Lilka Desktop';\n\n// Try pressing CMD+K or navigating the sidebar" />
-        ) : activePanel === 'SETTINGS' ? (
-          <SettingsPanel />
-        ) : activePanel === 'HISTORY' ? (
-          <HistoryPanel />
         ) : activePanel === 'SKILLS' ? (
           <SkillsDashboard />
-        ) : activePanel === 'DOWNLOADS' ? (
-          <div style={{ padding: '24px', color: 'var(--on-surface-variant)' }}>
-            Nenhum download recente.
-          </div>
         ) : activePanel === 'AGENTS_DASHBOARD' ? (
           <AgentsDashboard />
         ) : activePanel === 'CREATE_AGENT' ? (
@@ -79,9 +65,17 @@ export const WorkspaceContent: React.FC = () => {
           <AgentDetailPage />
         ) : activePanel === 'TASKS_DASHBOARD' ? (
           <TasksDashboard />
-        ) : null
+        ) : activePanel === 'TRIGGERS_DASHBOARD' ? (
+          <TriggersDashboard />
+        ) : activePanel === 'FILE_BROWSER' ? (
+          <FileBrowser />
+        ) : activePanel === 'SKILL_DETAIL' ? (
+          <SkillDetailPage />
+        ) : (
+          <AgentsDashboard />
+        )
       }
-      rightSidebar={isRightSidebarOpen ? <AgentHistorySidebar /> : null}
+      rightSidebar={<AgentHistorySidebar />}
       overlays={
         <>
           <CommandPaletteOverlay isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />

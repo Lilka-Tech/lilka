@@ -6,51 +6,85 @@
   font-family: var(--font-family-base);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
   gap: var(--spacing-2);
+  letter-spacing: 0.01em;
 }
 
 .lilka-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* Variants */
+/* Primary — tech blue/purple accent on dark */
 .btn-var-primary {
-  background: var(--gradient-primary);
-  color: #fff;
+  background: #0d0d0d;
+  color: #a78bfa;
+  border: 1px solid #a78bfa33;
   border-radius: var(--radius-md);
 }
 .btn-var-primary:hover:not(:disabled) {
-  filter: brightness(1.1);
-  box-shadow: 0 4px 12px rgba(206, 189, 255, 0.2);
+  background: #1a1a2e;
+  border-color: #a78bfa66;
 }
 
+/* Secondary — subtle dark */
 .btn-var-secondary {
-  background: var(--surface-container-highest);
+  background: #0d0d0d;
   color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
 }
 .btn-var-secondary:hover:not(:disabled) {
-  background: var(--surface-bright, #37393b);
+  background: #1a1a1a;
+  border-color: var(--outline);
 }
 
+/* Ghost — transparent */
 .btn-var-ghost {
   background: transparent;
-  color: var(--secondary);
+  color: var(--on-surface-variant);
+  border: none;
   border-radius: var(--radius-sm);
 }
 .btn-var-ghost:hover:not(:disabled) {
   background: var(--surface-container-high);
+  color: var(--on-surface);
 }
 
+/* Danger — tech red accent on dark */
 .btn-var-danger {
-  background: var(--error-container);
-  color: var(--on-error-container);
+  background: #0d0d0d;
+  color: #f87171;
+  border: 1px solid #f8717133;
   border-radius: var(--radius-md);
 }
 .btn-var-danger:hover:not(:disabled) {
-  filter: brightness(1.1);
+  background: #1a0a0a;
+  border-color: #f8717166;
+}
+
+/* Cancel — tech red, same as danger but semantic */
+.btn-var-cancel {
+  background: #0d0d0d;
+  color: #f87171;
+  border: 1px solid #f8717133;
+  border-radius: var(--radius-md);
+}
+.btn-var-cancel:hover:not(:disabled) {
+  background: #1a0a0a;
+  border-color: #f8717166;
+}
+
+/* Edit — tech amber/orange on dark */
+.btn-var-edit {
+  background: #0d0d0d;
+  color: #fbbf24;
+  border: 1px solid #fbbf2433;
+  border-radius: var(--radius-md);
+}
+.btn-var-edit:hover:not(:disabled) {
+  background: #1a1508;
+  border-color: #fbbf2466;
 }
 
 /* Sizes */

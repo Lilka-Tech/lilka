@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
-import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
+import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
@@ -52,88 +52,57 @@ export const CommandsDashboard: React.FC = () => {
 
   return (
     <div className="lilka-commands-dashboard">
-      <PanelHeader title="Comandos" icon="folder" />
+      <PanelHeader title="Comandos" icon="folder" onActionClick={() => setActivePanel('CREATE_COMMAND')} actionLabel="Novo Comando" />
       <div className="commands-content">
         <div className="commands-header-actions">
           <Typography variant="body" color="surface-variant" className="commands-desc">
             Gerencie os comandos disponíveis para seus agentes executarem.
           </Typography>
-          <Button variant="primary" onClick={() => setActivePanel('CREATE_COMMAND')}>
-            Novo Comando
-          </Button>
         </div>
 
         <div className="commands-list">
           {isLoading ? (
-            <div className="command-card-empty">
-              <Typography variant="body" color="surface-variant">
-                Carregando comandos...
-              </Typography>
-            </div>
+            <Typography variant="body" color="surface-variant">
+              Carregando comandos...
+            </Typography>
           ) : error ? (
-            <div className="command-card-empty">
-              <Typography variant="body" color="error">
-                Erro ao carregar comandos: {error.message}
-              </Typography>
-            </div>
+            <Typography variant="body" color="error">
+              Erro ao carregar comandos: {error.message}
+            </Typography>
           ) : commands && commands.length > 0 ? (
             commands.map((command) => (
-              <div key={command.id} className="command-card">
+              <Card key={command.id} variant="outlined" onClick={() => handleEdit(command.id)}>
                 <div className="command-card-header">
-                  <div className="command-card-title">
-                    <Icon name="code" size={16} />
-                    <Typography variant="title">{command.name}</Typography>
-                  </div>
+                  <Typography variant="title">{command.name}</Typography>
                   <div className="command-card-actions">
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() =>
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setExecutingCommand({
                           id: command.id,
                           name: command.name,
                           inputTemplate: (command as { inputTemplate?: string }).inputTemplate,
-                        })
-                      }
+                        });
+                      }}
                     >
                       Executar
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleEdit(command.id)}>
-                      Editar
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(command.id, command.name)}
-                    >
-                      Excluir
                     </Button>
                   </div>
                 </div>
                 <Typography variant="body" color="surface-variant">
                   {command.description}
                 </Typography>
-                <div className="command-card-footer">
-                  <Badge label={`Agente: ${getAgentName(command.agentId)}`} variant="secondary" />
-                  {(command as { inputTemplate?: string }).inputTemplate && (
-                    <Badge
-                      label={`Template: ${
-                        ((command as { inputTemplate?: string }).inputTemplate?.length ?? 0) > 20
-                          ? `${(command as { inputTemplate?: string }).inputTemplate?.substring(0, 20)}...`
-                          : (command as { inputTemplate?: string }).inputTemplate
-                      }`}
-                      variant="outline"
-                    />
-                  )}
+                <div className="command-card-badges">
+                  <Badge label={`Agente: ${getAgentName((command.agentId as string) || '')}`} variant="secondary" size="sm" />
                 </div>
-              </div>
+              </Card>
             ))
           ) : (
-            <div className="command-card-empty">
-              <Typography variant="body" color="surface-variant">
-                Nenhum comando encontrado. Clique em "Novo Comando" para criar um.
-              </Typography>
-            </div>
+            <Typography variant="body" color="surface-variant">
+              Nenhum comando encontrado. Clique em "Novo Comando" para criar um.
+            </Typography>
           )}
         </div>
       </div>

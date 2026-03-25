@@ -2,6 +2,7 @@ import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './PanelHeader.css';
 
 export interface PanelHeaderProps {
@@ -10,6 +11,7 @@ export interface PanelHeaderProps {
   onActionClick?: () => void;
   actionLabel?: string;
   onBack?: () => void;
+  children?: React.ReactNode;
 }
 
 export const PanelHeader: React.FC<PanelHeaderProps> = ({
@@ -18,7 +20,10 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
   onActionClick,
   actionLabel,
   onBack,
+  children,
 }) => {
+  const { isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
+
   return (
     <div className="lilka-panel-header">
       <div className="panel-title-group">
@@ -30,11 +35,22 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
         {icon && <Icon name={icon} size={20} className="panel-icon" />}
         <Typography variant="title">{title}</Typography>
       </div>
-      {onActionClick && actionLabel && (
-        <Button variant="secondary" size="sm" onClick={onActionClick}>
-          {actionLabel}
-        </Button>
-      )}
+      {children && <div className="panel-center-group">{children}</div>}
+      <div className="panel-actions-group">
+        {onActionClick && actionLabel && (
+          <Button variant="secondary" size="sm" onClick={onActionClick}>
+            {actionLabel}
+          </Button>
+        )}
+        <button
+          className="panel-sidebar-toggle"
+          onClick={toggleRightSidebar}
+          type="button"
+          aria-label={isRightSidebarOpen ? 'Recolher chat' : 'Expandir chat'}
+        >
+          <Icon name={isRightSidebarOpen ? 'panel-right' : 'menu'} size={18} />
+        </button>
+      </div>
     </div>
   );
 };

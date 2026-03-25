@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
+import { Card } from '../../molecules/Card/Card';
 import { FormField } from '../../molecules/FormField/FormField';
 import type { OnlineSkill } from './types';
 
@@ -41,7 +42,7 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
       </div>
 
       {searchError && (
-        <Typography variant="body" color="error" className="skills-search-error">
+        <Typography variant="body" color="error">
           {searchError}
         </Typography>
       )}
@@ -49,43 +50,37 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
       {searchResults.length > 0 ? (
         <div className="skills-search-results">
           {searchResults.map((skill) => (
-            <div key={skill.repo} className="search-result-item">
-              <div className="search-result-info">
-                <Typography variant="body" className="search-result-name">
-                  {skill.name}
-                </Typography>
-                <Typography variant="label" color="surface-variant">
-                  {skill.repo}
-                </Typography>
-                {skill.description && (
-                  <Typography
-                    variant="label"
-                    color="surface-variant"
-                    className="search-result-desc"
-                  >
-                    {skill.description}
+            <Card key={skill.repo} variant="outlined">
+              <div className="search-result-header">
+                <div className="search-result-info">
+                  <Typography variant="title">{skill.name}</Typography>
+                  <Typography variant="label" color="surface-variant">
+                    {skill.repo}
                   </Typography>
-                )}
+                  {skill.description && (
+                    <Typography variant="body" color="surface-variant">
+                      {skill.description}
+                    </Typography>
+                  )}
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onInstall(skill)}
+                  disabled={installing === skill.repo}
+                >
+                  {installing === skill.repo ? 'Instalando...' : 'Instalar'}
+                </Button>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onInstall(skill)}
-                disabled={installing === skill.repo}
-              >
-                {installing === skill.repo ? 'Instalando...' : 'Instalar'}
-              </Button>
-            </div>
+            </Card>
           ))}
         </div>
       ) : (
         !searching &&
         !searchError && (
-          <div className="skills-empty">
-            <Typography variant="body" color="surface-variant">
-              Digite uma palavra-chave e clique em Buscar para encontrar skills.
-            </Typography>
-          </div>
+          <Typography variant="body" color="surface-variant">
+            Digite uma palavra-chave e clique em Buscar para encontrar skills.
+          </Typography>
         )
       )}
     </div>
