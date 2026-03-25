@@ -38,7 +38,7 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
   return (
     <div className="agency-chat">
       <Typography variant="label" color="surface-variant">
-        Chat com Agencia
+        Chat com Agência
       </Typography>
       <div className="chat-messages">
         {messages.map((msg, index) => (
