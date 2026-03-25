@@ -1,0 +1,153 @@
+.lilka-chat-input-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Attachment Bar */
+.chat-attachment-bar {
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-bottom: none;
+  padding: var(--spacing-2) var(--spacing-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+  background: rgba(125, 90, 220, 0.15);
+  border: 1px solid rgba(125, 90, 220, 0.25);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-xs);
+  color: rgba(125, 90, 220, 0.85);
+}
+
+.attachment-chip-icon {
+  font-size: var(--text-sm);
+}
+
+.attachment-chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  font-size: var(--text-xs);
+  padding: 0;
+  line-height: 1;
+}
+
+.attachment-chip-remove:hover {
+  opacity: 1;
+}
+
+/* Input area */
+.chat-input-area {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-2);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  padding: var(--spacing-3);
+}
+
+.chat-input-area.has-attachments {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.chat-input-area.no-attachments {
+  border-radius: var(--radius-md);
+}
+
+.chat-input-area:focus-within {
+  border-color: var(--primary);
+}
+
+.chat-input-textarea {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  resize: none;
+  min-height: 24px;
+  max-height: 30vh;
+  overflow-y: auto;
+  outline: none;
+}
+
+.chat-input-textarea::placeholder {
+  color: var(--on-surface-variant);
+}
+
+.chat-input-textarea:disabled {
+  opacity: 0.5;
+}
+
+/* Action buttons */
+.chat-input-actions {
+  display: flex;
+  gap: var(--spacing-1-5);
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.chat-input-action-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-high);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+}
+
+.chat-input-action-btn:hover {
+  background: var(--surface-container-highest);
+}
+
+.chat-input-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chat-input-send-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: rgba(125, 90, 220, 1);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  font-size: var(--text-sm);
+}
+
+.chat-input-send-btn:hover {
+  background: rgba(125, 90, 220, 0.85);
+}
+
+.chat-input-send-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Hidden file input */
+.chat-input-file-hidden {
+  display: none;
+}
