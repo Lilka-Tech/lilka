@@ -17,9 +17,7 @@ export const SkillsDashboard: React.FC = () => {
 
   return (
     <div className="lilka-skills-dash">
-      <PanelHeader title="Skills & Ferramentas" icon="folder" />
-
-      <div className="skills-tabs">
+      <PanelHeader title="Skills" icon="sparkles">
         <TabItem
           label="Instaladas"
           active={activeTab === 'installed'}
@@ -35,14 +33,14 @@ export const SkillsDashboard: React.FC = () => {
           active={activeTab === 'create'}
           onClick={() => setActiveTab('create')}
         />
-      </div>
+      </PanelHeader>
 
       <div className="skills-body">
         {activeTab === 'installed' && (
           <InstalledSkills
             skills={skills.skills}
             isLoading={skills.isLoading}
-            onDelete={skills.handleDelete}
+            onView={skills.handleView}
           />
         )}
 

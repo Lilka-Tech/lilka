@@ -32,3 +32,84 @@
   background: rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-md) var(--radius-md) var(--radius-md) var(--radius-sm);
 }
+
+/* Error messages */
+.chat-bubble--error {
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+}
+
+.chat-bubble--error .chat-bubble-text {
+  color: #f87171;
+  font-size: var(--text-sm);
+}
+
+/* Subagent blocks */
+.subagents-container {
+  margin-top: var(--spacing-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.subagent-block {
+  border-left: 2px solid rgba(125, 90, 220, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.subagent-depth-1 {
+  margin-left: 0;
+}
+
+.subagent-depth-2 {
+  margin-left: var(--spacing-4);
+  border-left-color: rgba(96, 165, 250, 0.4);
+}
+
+.subagent-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--on-surface);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.subagent-header:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.subagent-status {
+  font-family: monospace;
+  font-size: var(--text-xs);
+  opacity: 0.7;
+}
+
+.subagent-role {
+  flex: 1;
+  font-weight: 500;
+}
+
+.subagent-toggle {
+  font-family: monospace;
+  opacity: 0.5;
+}
+
+.subagent-body {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.subagent-text {
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  opacity: 0.85;
+  white-space: pre-wrap;
+}

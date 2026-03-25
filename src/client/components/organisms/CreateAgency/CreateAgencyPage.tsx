@@ -152,7 +152,7 @@ export const CreateAgencyPage: React.FC = () => {
         </div>
 
         <div className="create-agency-actions">
-          <Button variant="ghost" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
+          <Button variant="cancel" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
             Cancelar
           </Button>
           <Button variant="primary" onClick={handleCreate} disabled={createAgency.isPending}>

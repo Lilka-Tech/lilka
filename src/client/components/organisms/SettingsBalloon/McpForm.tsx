@@ -148,7 +148,7 @@ export const McpForm: React.FC<McpFormProps> = ({
       )}
 
       <div className="mcp-form-actions">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="cancel" onClick={onCancel}>
           Cancelar
         </Button>
         <Button variant="primary" onClick={onSave} disabled={isPending}>

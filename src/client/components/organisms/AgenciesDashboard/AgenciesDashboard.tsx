@@ -1,7 +1,8 @@
 import type React from 'react';
 import { trpc } from '../../../service';
-import { Button } from '../../atoms/Button/Button';
+import { Badge } from '../../atoms/Badge/Badge';
 import { Typography } from '../../atoms/Typography/Typography';
+import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgenciesDashboard.css';
@@ -17,62 +18,50 @@ export const AgenciesDashboard: React.FC = () => {
 
   return (
     <div className="lilka-agencies-dashboard">
-      <PanelHeader title="Agências" icon="folder" />
+      <PanelHeader title="Agencias" icon="folder" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
       <div className="agencies-content">
         <div className="agencies-header-actions">
-          <Typography variant="body" color="surface-variant" className="agencies-desc">
-            Gerencie as agências de aplicativos disponíveis no sistema.
+          <Typography variant="body" color="surface-variant">
+            Gerencie as agencias de aplicativos disponiveis no sistema.
           </Typography>
-          <Button variant="primary" onClick={() => setActivePanel('CREATE_AGENCY')}>
-            Nova Agência
-          </Button>
         </div>
 
         <div className="agencies-list">
           {isLoading ? (
-            <div className="agency-card-empty">
-              <Typography variant="body" color="surface-variant">
-                Carregando agências...
-              </Typography>
-            </div>
+            <Typography variant="body" color="surface-variant">
+              Carregando agencias...
+            </Typography>
           ) : error ? (
-            <div className="agency-card-empty">
-              <Typography variant="body" color="error">
-                Erro ao carregar agências: {error.message}
-              </Typography>
-            </div>
+            <Typography variant="body" color="error">
+              Erro ao carregar agencias: {error.message}
+            </Typography>
           ) : agencies && agencies.length > 0 ? (
             agencies.map((agency) => (
-              <div
+              <Card
                 key={agency.id}
-                className="agency-card"
+                variant="outlined"
                 onClick={() => handleViewAgency(agency.id)}
-                style={{
-                  cursor: 'pointer',
-                  padding: '16px',
-                  border: '1px solid var(--surface-variant)',
-                  borderRadius: '8px',
-                }}
               >
                 <Typography variant="title">{agency.name}</Typography>
                 <Typography variant="body" color="surface-variant">
                   {agency.description}
                 </Typography>
-                <Typography
-                  variant="label"
-                  color="surface-variant"
-                  style={{ marginTop: '8px', fontSize: '12px' }}
-                >
-                  {agency.steps?.length || 0} etapa(s) • {agency.outputPath}
-                </Typography>
-              </div>
+                <div className="agency-card-badges">
+                  <Badge
+                    label={`${(agency.steps as unknown[] | undefined)?.length || 0} etapa(s)`}
+                    variant="outline"
+                    size="sm"
+                  />
+                  {agency.outputPath && (
+                    <Badge label={agency.outputPath} variant="outline" size="sm" />
+                  )}
+                </div>
+              </Card>
             ))
           ) : (
-            <div className="agency-card-empty">
-              <Typography variant="body" color="surface-variant">
-                Nenhuma agência encontrada. Clique em "Nova Agência" para criar uma.
-              </Typography>
-            </div>
+            <Typography variant="body" color="surface-variant">
+              Nenhuma agencia encontrada. Clique em "Nova Agencia" para criar uma.
+            </Typography>
           )}
         </div>
       </div>

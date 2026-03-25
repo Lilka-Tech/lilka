@@ -2,17 +2,16 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  background-color: var(--surface);
   height: 100%;
 }
 
 .create-agency-content {
   flex: 1;
-  padding: 24px;
+  padding: var(--spacing-6);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--spacing-6);
 }
 
 .create-agency-desc {
@@ -22,25 +21,25 @@
 .create-agency-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--spacing-4);
   max-width: 600px;
 }
 
 .create-agency-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-4);
 }
 
 .lilka-form-field.field-full select.lilka-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--surface-variant);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
-  background-color: var(--surface);
+  background-color: var(--surface-container-low);
   color: var(--on-surface);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .lilka-form-field.field-full select.lilka-input:focus {
@@ -51,13 +50,13 @@
 .lilka-form-field.field-checkbox {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--spacing-1);
 }
 
 .checkbox-label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--spacing-2);
   cursor: pointer;
 }
 
@@ -68,5 +67,5 @@
 }
 
 .field-helper {
-  margin-top: 4px;
+  margin-top: var(--spacing-1);
 }

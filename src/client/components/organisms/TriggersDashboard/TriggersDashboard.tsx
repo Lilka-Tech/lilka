@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
@@ -32,6 +32,7 @@ export const TriggersDashboard: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<TriggerForm>(emptyForm);
+  const formRef = useRef<HTMLDivElement>(null);
 
   const { data: triggers, isLoading, error } = trpc.triggerRouter.queryTriggers.useQuery();
   const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
@@ -91,6 +92,7 @@ export const TriggersDashboard: React.FC = () => {
       filePattern: trigger.filePattern || '',
     });
     setShowForm(true);
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
 
   const handleDelete = (id: string) => {
@@ -107,25 +109,16 @@ export const TriggersDashboard: React.FC = () => {
 
   return (
     <div className="lilka-triggers-dashboard">
-      <PanelHeader title="Triggers" icon="folder" />
+      <PanelHeader title="Triggers" icon="folder" onActionClick={() => { setShowForm(!showForm); if (showForm) resetForm(); }} actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'} />
       <div className="triggers-content">
         <div className="triggers-header-actions">
           <Typography variant="body" color="surface-variant">
             Configure watchers de arquivos que disparam agencias automaticamente.
           </Typography>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setShowForm(!showForm);
-              if (showForm) resetForm();
-            }}
-          >
-            {showForm ? 'Cancelar' : 'Novo Trigger'}
-          </Button>
         </div>
 
         {showForm && (
-          <div className="trigger-form">
+          <div ref={formRef} className={`trigger-form ${editingId ? 'trigger-form--editing' : ''}`}>
             <Typography variant="label">{editingId ? 'Editar Trigger' : 'Novo Trigger'}</Typography>
             <div className="trigger-form-fields">
               <div className="trigger-form-row">
@@ -205,7 +198,7 @@ export const TriggersDashboard: React.FC = () => {
               >
                 {editingId ? 'Salvar' : 'Criar'}
               </Button>
-              <Button variant="ghost" size="sm" onClick={resetForm}>
+              <Button variant="cancel" size="sm" onClick={resetForm}>
                 Cancelar
               </Button>
             </div>
@@ -227,7 +220,7 @@ export const TriggersDashboard: React.FC = () => {
             </Typography>
           ) : (
             triggerList.map((trigger: any) => (
-              <Card key={trigger.id} variant="outlined" className="trigger-card">
+              <Card key={trigger.id} variant="outlined" className="trigger-card" onClick={() => handleEdit(trigger)}>
                 <div className="trigger-card-header">
                   <Typography variant="body">{trigger.folderPath}</Typography>
                   <Badge
@@ -251,14 +244,6 @@ export const TriggersDashboard: React.FC = () => {
                   {trigger.filePattern && (
                     <Badge label={`Padrao: ${trigger.filePattern}`} variant="outline" size="sm" />
                   )}
-                </div>
-                <div className="trigger-card-actions">
-                  <Button variant="ghost" size="sm" onClick={() => handleEdit(trigger)}>
-                    Editar
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDelete(trigger.id)}>
-                    Excluir
-                  </Button>
                 </div>
               </Card>
             ))

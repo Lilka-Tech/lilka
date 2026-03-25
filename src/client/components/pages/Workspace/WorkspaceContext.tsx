@@ -2,12 +2,8 @@ import type React from 'react';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 type PanelType =
-  | 'CODE_EDITOR'
   | 'AGENCY_DASHBOARD'
-  | 'SETTINGS'
-  | 'HISTORY'
   | 'SKILLS'
-  | 'DOWNLOADS'
   | 'AGENTS_DASHBOARD'
   | 'CREATE_AGENT'
   | 'AGENCIES_DASHBOARD'
@@ -18,7 +14,9 @@ type PanelType =
   | 'EDIT_COMMAND'
   | 'AGENT_DETAIL'
   | 'TASKS_DASHBOARD'
-  | 'TRIGGERS_DASHBOARD';
+  | 'TRIGGERS_DASHBOARD'
+  | 'FILE_BROWSER'
+  | 'SKILL_DETAIL';
 
 interface WorkspaceContextProps {
   activePanel: PanelType;
@@ -35,18 +33,21 @@ interface WorkspaceContextProps {
   setSelectedFilePath: (path: string | null) => void;
   selectedAgentId: string | null;
   setSelectedAgentId: (id: string | null) => void;
+  selectedSkillId: string | null;
+  setSelectedSkillId: (id: string | null) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextProps | undefined>(undefined);
 
 export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [activePanel, setActivePanel] = useState<PanelType>('CODE_EDITOR');
+  const [activePanel, setActivePanel] = useState<PanelType>('AGENTS_DASHBOARD');
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
 
   const toggleLeftSidebar = useCallback(() => setIsLeftSidebarOpen((prev) => !prev), []);
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
@@ -68,6 +69,8 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       setSelectedFilePath,
       selectedAgentId,
       setSelectedAgentId,
+      selectedSkillId,
+      setSelectedSkillId,
     }),
     [
       activePanel,
@@ -80,6 +83,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       toggleSettings,
       selectedFilePath,
       selectedAgentId,
+      selectedSkillId,
     ],
   );
 

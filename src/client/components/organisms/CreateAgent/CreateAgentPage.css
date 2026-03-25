@@ -2,17 +2,16 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  background-color: var(--surface);
   height: 100%;
 }
 
 .create-agent-content {
   flex: 1;
-  padding: 24px;
+  padding: var(--spacing-6);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: var(--spacing-6);
 }
 
 .create-agent-desc {
@@ -22,20 +21,20 @@
 .create-agent-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--spacing-4);
   max-width: 600px;
 }
 
 .create-agent-textarea {
   min-height: 120px;
   resize: vertical;
-  padding: 12px;
+  padding: var(--spacing-3);
   font-family: inherit;
 }
 
 .form-row {
   display: flex;
-  gap: 16px;
+  gap: var(--spacing-4);
 }
 
 .form-row > * {
@@ -44,8 +43,8 @@
 
 .create-agent-actions {
   display: flex;
-  gap: 16px;
+  gap: var(--spacing-4);
   justify-content: flex-start;
-  margin-top: 16px;
+  margin-top: var(--spacing-4);
   max-width: 600px;
 }

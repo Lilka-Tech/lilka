@@ -60,9 +60,15 @@
 }
 
 /* Base Body Styles */
-body {
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
   padding: 0;
+}
+
+body {
   font-family: var(--font-family-base);
   background-color: var(--surface-basis);
   color: var(--on-surface);
