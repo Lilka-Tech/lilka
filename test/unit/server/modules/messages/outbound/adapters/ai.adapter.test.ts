@@ -6,6 +6,7 @@ describe('AiAdapter', () => {
     const adapter = new AiAdapter(
       { getModelInstance: () => ({}) } as any,
       { get: () => undefined, getAll: () => ({}) } as any,
+      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
     );
 
     expect(typeof adapter.generateStream).toBe('function');

@@ -1,31 +1,42 @@
 import { describe, expect, it } from 'bun:test';
 import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
 
+const makeRepoMock = (overrides: any = {}) => ({
+  find: async (args: any) => overrides.find?.(args) ?? [],
+  findOne: async (args: any) => overrides.findOne?.(args) ?? null,
+  create: (data: any) => data,
+  save: async (data: any) => overrides.save?.(data) ?? { ...data, id: 'new-id' },
+  update: async () => {},
+  delete: async () => ({ affected: 0 }),
+});
+
+const makeStepServiceMock = () => ({
+  createStep: async () => ({ id: 'step-id', name: 'Entrypoint' }),
+  executeStepSequence: async function* () {
+    yield { type: 'text-delta', textDelta: '' } as any;
+    return '';
+  },
+});
+
+const makeExecutionServiceMock = () => ({
+  createExecution: async () => ({}),
+});
+
 describe('AgencyService', () => {
   it('queries agencies with relations', async () => {
     let capturedFindArgs: any;
 
-    const repositoryMock = {
+    const repo = makeRepoMock({
       find: async (args: any) => {
         capturedFindArgs = args;
         return [];
       },
-      findOne: async () => null,
-      create: (data: any) => data,
-      save: async (data: any) => data,
-      update: async () => {},
-      delete: async () => ({ affected: 0 }),
-    };
+    });
 
     const service = new AgencyService(
-      repositoryMock as any,
-      {
-        executeStepSequence: async function* () {
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return '';
-        },
-      } as any,
-      { createExecution: async () => ({}) } as any,
+      repo as any,
+      makeStepServiceMock() as any,
+      makeExecutionServiceMock() as any,
     );
 
     await service.queryAgencies();
@@ -35,34 +46,37 @@ describe('AgencyService', () => {
   });
 
   it('creates an agency from input', async () => {
-    let createdData: any;
+    let savedData: any;
 
-    const repositoryMock = {
-      find: async () => [],
-      findOne: async () => null,
-      create: (data: any) => data,
+    const repo = makeRepoMock({
       save: async (data: any) => {
-        createdData = data;
+        savedData = data;
         return { ...data, id: 'new-id' };
       },
-      update: async () => {},
-      delete: async () => ({ affected: 0 }),
-    };
+      findOne: async () => ({
+        id: 'new-id',
+        name: 'Test',
+        description: 'desc',
+        outputPath: '/out',
+        enableDirectChat: false,
+        steps: [{ id: 'step-id', name: 'Entrypoint' }],
+      }),
+    });
 
     const service = new AgencyService(
-      repositoryMock as any,
-      {
-        executeStepSequence: async function* () {
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return '';
-        },
-      } as any,
-      { createExecution: async () => ({}) } as any,
+      repo as any,
+      makeStepServiceMock() as any,
+      makeExecutionServiceMock() as any,
     );
 
-    await service.createAgency({ name: 'Test', description: 'desc', outputPath: '/out' } as any);
+    const result = await service.createAgency({
+      name: 'Test',
+      description: 'desc',
+      outputPath: '/out',
+    } as any);
 
-    expect(createdData.name).toBe('Test');
-    expect(createdData.description).toBe('desc');
+    expect(savedData.name).toBe('Test');
+    expect(savedData.description).toBe('desc');
+    expect(result.name).toBe('Test');
   });
 });

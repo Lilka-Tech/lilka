@@ -3,7 +3,7 @@ import { TriggerRouter } from '@/server/modules/triggers/inbound/routers/trigger
 
 describe('TriggerRouter', () => {
   it('delegates queryTriggers to service', async () => {
-    const triggers = { data: [{ id: '1' }], total: 1 } as any;
+    const triggers = [{ id: '1' }] as any;
 
     const router = new TriggerRouter({
       queryTriggers: async () => triggers,

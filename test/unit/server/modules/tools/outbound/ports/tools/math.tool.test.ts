@@ -8,12 +8,12 @@ describe('MathTools', () => {
   });
 
   it('evaluates expressions', async () => {
-    const result = await MathTools.calculate.execute({ expression: '2 + 3' });
+    const result = await MathTools.calculate.execute!({ expression: '2 + 3' });
     expect(result).toBe('5');
   });
 
   it('returns error for invalid expressions', async () => {
-    const result = await MathTools.calculate.execute({ expression: 'invalid(' });
+    const result = await MathTools.calculate.execute!({ expression: 'invalid(' });
     expect(result).toContain('Error');
   });
 });
