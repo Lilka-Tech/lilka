@@ -4,10 +4,19 @@ import './AddStepButton.css';
 
 interface AddStepButtonProps {
   direction: 'right' | 'below';
-  onAdd: (type: 'step' | 'subAgency') => void;
+  onAdd: () => void;
+  onSelectSubAgency?: () => void;
+  label?: string;
+  hideSubAgency?: boolean;
 }
 
-export const AddStepButton: React.FC<AddStepButtonProps> = ({ direction, onAdd }) => {
+export const AddStepButton: React.FC<AddStepButtonProps> = ({
+  direction,
+  onAdd,
+  onSelectSubAgency,
+  label,
+  hideSubAgency = false,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -23,33 +32,53 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({ direction, onAdd }
     }
   }, [isOpen]);
 
-  const handleSelect = (type: 'step' | 'subAgency') => {
-    onAdd(type);
+  // "right" buttons — simple click, no dropdown
+  if (direction === 'right') {
+    return (
+      <div className="add-step-btn-wrapper add-step-btn-wrapper--right">
+        <button
+          type="button"
+          className="add-step-btn"
+          onClick={() => onAdd()}
+          aria-label="Adicionar step"
+        >
+          +
+        </button>
+      </div>
+    );
+  }
+
+  // "below" buttons — dropdown with Paralelizar / Sub-agência
+  const handleParallel = () => {
+    onAdd();
+    setIsOpen(false);
+  };
+
+  const handleSubAgency = () => {
+    onSelectSubAgency?.();
     setIsOpen(false);
   };
 
   return (
-    <div ref={ref} className={`add-step-btn-wrapper add-step-btn-wrapper--${direction}`}>
+    <div ref={ref} className="add-step-btn-wrapper add-step-btn-wrapper--below">
       <button
         type="button"
-        className="add-step-btn"
+        className="add-step-btn add-step-btn--text"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Adicionar step"
+        aria-label={label || 'Adicionar'}
       >
-        +
+        {label || '+ Opções'}
       </button>
       {isOpen && (
-        <div className="add-step-dropdown">
-          <button type="button" className="add-step-option" onClick={() => handleSelect('step')}>
-            Step
+        <div className="add-step-dropdown add-step-dropdown--below">
+          <button type="button" className="add-step-option" onClick={handleParallel}>
+            Paralelizar
           </button>
-          <button
-            type="button"
-            className="add-step-option"
-            onClick={() => handleSelect('subAgency')}
-          >
-            Sub-agência
-          </button>
+          {!hideSubAgency && (
+            <button type="button" className="add-step-option" onClick={handleSubAgency}>
+              Sub-agência
+            </button>
+          )}
         </div>
       )}
     </div>
