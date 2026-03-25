@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
 import { trpc } from '../../../service';
-import { CommandExecutionModal } from './CommandExecutionModal';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
@@ -9,6 +8,7 @@ import { Typography } from '../../atoms/Typography/Typography';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { CommandExecutionModal } from './CommandExecutionModal';
 import './CommandsDashboard.css';
 
 export const CommandsDashboard: React.FC = () => {

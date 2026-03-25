@@ -27,7 +27,10 @@
   justify-content: center;
   font-size: var(--text-lg);
   font-weight: 300;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   opacity: 0.4;
 }
 

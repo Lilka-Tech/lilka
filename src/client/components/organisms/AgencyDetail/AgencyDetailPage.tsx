@@ -90,7 +90,9 @@ export const AgencyDetailPage: React.FC = () => {
           onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
         />
         <div className="agency-detail-content">
-          <Typography variant="body" color="surface-variant">Carregando...</Typography>
+          <Typography variant="body" color="surface-variant">
+            Carregando...
+          </Typography>
         </div>
       </div>
     );

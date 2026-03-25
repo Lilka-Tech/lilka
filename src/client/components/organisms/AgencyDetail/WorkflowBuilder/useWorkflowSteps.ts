@@ -100,7 +100,17 @@ export function useWorkflowSteps(agencyId: string) {
 
   // Update a step's fields
   const updateStep = useCallback(
-    (id: string, data: { name?: string; description?: string; order?: number; agentId?: string; subAgencyId?: string; numberOfReexecutions?: number }) => {
+    (
+      id: string,
+      data: {
+        name?: string;
+        description?: string;
+        order?: number;
+        agentId?: string;
+        subAgencyId?: string;
+        numberOfReexecutions?: number;
+      },
+    ) => {
       updateStepMutation.mutate({ id, ...data });
     },
     [updateStepMutation],
@@ -152,6 +162,7 @@ export function useWorkflowSteps(agencyId: string) {
     updateStep,
     deleteStep,
     reorderStep,
-    isPending: createStepMutation.isPending || updateStepMutation.isPending || deleteStepMutation.isPending,
+    isPending:
+      createStepMutation.isPending || updateStepMutation.isPending || deleteStepMutation.isPending,
   };
 }

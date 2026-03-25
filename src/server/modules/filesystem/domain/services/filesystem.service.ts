@@ -2,10 +2,7 @@ import { opendir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { validatePath } from '@/server/modules/tools/outbound/ports/tools/utils/file.util';
-import type {
-  DirectoryEntry,
-  FileStat,
-} from '../../inbound/dtos/filesystem.dtos';
+import type { DirectoryEntry, FileStat } from '../../inbound/dtos/filesystem.dtos';
 
 @Injectable()
 export class FilesystemService {

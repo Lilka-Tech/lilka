@@ -25,7 +25,7 @@ export const AgentHistorySidebar: React.FC = () => {
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chat.messages]);
+  }, []);
 
   // Reset chat when agent changes
   const handleAgentChange = (agentId: string) => {
@@ -83,9 +83,9 @@ export const AgentHistorySidebar: React.FC = () => {
             </Typography>
           </div>
         )}
-        {chat.messages.map((msg, i) => (
+        {chat.messages.map((msg) => (
           <ChatMessage
-            key={`${msg.role}-${i}`}
+            key={`${msg.role}-${msg.timestamp?.getTime()}-${msg.content.slice(0, 20)}`}
             role={msg.role === 'agency' ? 'assistant' : msg.role}
             content={msg.content}
             chunks={msg.chunks}
