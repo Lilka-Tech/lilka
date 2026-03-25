@@ -1,0 +1,77 @@
+.step-node {
+  min-width: 180px;
+  max-width: 220px;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--surface-container);
+  border: 2px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  position: relative;
+}
+
+.step-node:hover {
+  border-color: var(--outline);
+}
+
+.step-node--selected {
+  border-color: var(--secondary-container);
+  box-shadow: 0 0 0 1px var(--secondary-container);
+}
+
+.step-node--overlay {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  cursor: grabbing;
+}
+
+.step-node--subagency {
+  border-left: 4px solid var(--secondary-container);
+}
+
+.step-node--parallel {
+  min-width: 160px;
+  max-width: 200px;
+}
+
+.step-node__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.step-node__name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-node__delete {
+  background: none;
+  border: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  font-size: var(--text-lg);
+  line-height: 1;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.step-node:hover .step-node__delete {
+  opacity: 1;
+}
+
+.step-node__delete:hover {
+  color: var(--error);
+}
+
+.step-node__badges {
+  display: flex;
+  gap: var(--spacing-1);
+  flex-wrap: wrap;
+  margin-top: var(--spacing-2);
+}
