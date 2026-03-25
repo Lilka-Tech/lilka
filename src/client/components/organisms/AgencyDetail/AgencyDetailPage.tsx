@@ -56,13 +56,6 @@ export const AgencyDetailPage: React.FC = () => {
     }
   };
 
-  const handleChatKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      chat.sendMessage(chat.input);
-    }
-  };
-
   if (!selectedAgencyId) {
     return (
       <div className="lilka-agency-detail-page">
@@ -137,7 +130,6 @@ export const AgencyDetailPage: React.FC = () => {
             isExecuting={chat.isExecuting}
             onInputChange={chat.setInput}
             onSend={() => chat.sendMessage(chat.input)}
-            onKeyPress={handleChatKeyPress}
           />
         )}
 
