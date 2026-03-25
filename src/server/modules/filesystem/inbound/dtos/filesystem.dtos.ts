@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+export const ListDirectoryInput = z.string();
+
+export const DirectoryEntrySchema = z.object({
+  name: z.string(),
+  isDirectory: z.boolean(),
+  size: z.number(),
+  mtime: z.string(),
+});
+
+export const ListDirectoryOutput = z.array(DirectoryEntrySchema);
+
+export type DirectoryEntry = z.infer<typeof DirectoryEntrySchema>;
+
+export const ReadFileInput = z.string();
+export const ReadFileOutput = z.string();
+
+export const FileStatInput = z.string();
+
+export const FileStatSchema = z.object({
+  size: z.number(),
+  created: z.string(),
+  modified: z.string(),
+  accessed: z.string(),
+  isDirectory: z.boolean(),
+  isFile: z.boolean(),
+});
+
+export const FileStatOutput = FileStatSchema;
+
+export type FileStat = z.infer<typeof FileStatSchema>;
