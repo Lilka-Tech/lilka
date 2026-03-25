@@ -91,6 +91,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
       agentId: form.agentId || undefined,
       numberOfReexecutions: form.numberOfReexecutions || undefined,
     });
+    onClick?.();
   };
 
   const displayName = isSubAgency ? agencyName || name : name;
@@ -120,7 +121,6 @@ export const StepNode: React.FC<StepNodeProps> = ({
           </span>
         )}
         <Typography variant="body" className="step-node__name">
-          {isEntrypoint && <span className="step-node__entrypoint-badge">⏩</span>}
           {displayName}
         </Typography>
         {onDelete && !isEntrypoint && (
@@ -140,7 +140,6 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
       {!isSelected && !isOverlay && (
         <div className="step-node__badges">
-          {isEntrypoint && <Badge label="Entrypoint" variant="primary" size="sm" />}
           {isSubAgency && <Badge label="Sub-agência" variant="primary" size="sm" />}
           {!isSubAgency && agentName && <Badge label={agentName} variant="secondary" size="sm" />}
           {!isSubAgency && (reexecutions ?? 0) > 0 && (

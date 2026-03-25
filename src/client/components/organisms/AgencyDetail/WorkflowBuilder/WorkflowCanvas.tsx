@@ -135,7 +135,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   );
 
   const renderBelowButton = (col: WorkflowColumn, isFirst: boolean, isLast: boolean) => {
-    if (isFirst || isLast) return null;
+    if (isFirst) return null;
 
     const step = col.parentStep;
     const hasParallels = col.parallelSteps.length > 0;
