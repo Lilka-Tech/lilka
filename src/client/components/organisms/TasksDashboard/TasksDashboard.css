@@ -1,0 +1,64 @@
+.lilka-tasks-dashboard {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+}
+
+.tasks-content {
+	padding: var(--spacing-6);
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+}
+
+.tasks-header-actions {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.task-create-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-3);
+	padding: var(--spacing-4);
+	border: 1px solid var(--outline-variant);
+	border-radius: var(--radius-md);
+	background: var(--surface-container-low);
+}
+
+.task-form-row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-1);
+}
+
+.task-form-label {
+	font-size: var(--text-sm);
+	color: var(--on-surface-variant);
+}
+
+.tasks-filters {
+	display: flex;
+	gap: var(--spacing-2);
+}
+
+.tasks-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-3);
+}
+
+.task-card-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: var(--spacing-2);
+}
+
+.task-card-footer {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: var(--spacing-2);
+}
