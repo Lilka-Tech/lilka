@@ -19,6 +19,7 @@ export interface StepNodeProps {
   isOverlay?: boolean;
   isDraggable?: boolean;
   isEntrypoint?: boolean;
+  isOutput?: boolean;
   isExecuting?: boolean;
   agentId?: string;
   subAgencyId?: string;
@@ -47,6 +48,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   isOverlay = false,
   isDraggable = false,
   isEntrypoint = false,
+  isOutput = false,
   isExecuting = false,
   agentId,
   subAgencyId,
@@ -102,6 +104,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
     isOverlay && 'step-node--overlay',
     isSubAgency && 'step-node--subagency',
     isEntrypoint && 'step-node--entrypoint',
+    isOutput && 'step-node--output',
     isExecuting && 'step-node--executing',
   ]
     .filter(Boolean)
@@ -123,7 +126,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
         <Typography variant="body" className="step-node__name">
           {displayName}
         </Typography>
-        {onDelete && !isEntrypoint && (
+        {onDelete && !isEntrypoint && !isOutput && (
           <button
             className="step-node__delete"
             onClick={(e) => {
@@ -140,6 +143,8 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
       {!isSelected && !isOverlay && (
         <div className="step-node__badges">
+          {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
+          {isOutput && <Badge label="Output" variant="outline" size="sm" />}
           {isSubAgency && <Badge label="Sub-agência" variant="primary" size="sm" />}
           {!isSubAgency && agentName && <Badge label={agentName} variant="secondary" size="sm" />}
           {!isSubAgency && (reexecutions ?? 0) > 0 && (
