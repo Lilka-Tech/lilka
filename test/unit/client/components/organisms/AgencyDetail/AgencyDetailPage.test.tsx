@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 describe('AgencyDetailPage', () => {
   it('module exports AgencyDetailPage', async () => {
-    const mod = await import('@/client/components/organisms/AgencyDetail/AgencyDetailPage');
+    const mod = await import('@/client/components/organisms/AgencyDetail/AgencyDetailPage.js');
     expect(mod.AgencyDetailPage || mod.default).toBeDefined();
   });
 });
