@@ -1,0 +1,68 @@
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { createTestApp, modules } from '../setup';
+import { ModelService } from '@/server/modules/models/domain/services/model.service';
+import { ProviderService } from '@/server/modules/providers/domain/services/provider.service';
+
+let app: any;
+let modelService: ModelService;
+let providerService: ProviderService;
+let providerId: string;
+
+beforeAll(async () => {
+  ({ app } = await createTestApp([modules.providers, modules.models]));
+  modelService = app.get(ModelService);
+  providerService = app.get(ProviderService);
+
+  const provider = await providerService.createProvider({
+    name: 'TestProvider',
+    baseUrl: 'https://api.test.com',
+  });
+  providerId = provider.id;
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('ModelService integration', () => {
+  let modelId: string;
+
+  it('creates a model', async () => {
+    const model = await modelService.createModel({
+      providerId,
+      name: 'gpt-4',
+      supportsTools: true,
+      supportsStreaming: true,
+    });
+    expect(model.id).toBeDefined();
+    expect(model.name).toBe('gpt-4');
+    modelId = model.id;
+  });
+
+  it('queries all models with provider relation', async () => {
+    const all = await modelService.queryModels();
+    expect(all.length).toBeGreaterThanOrEqual(1);
+    expect(all[0].provider).toBeDefined();
+  });
+
+  it('queries models by provider', async () => {
+    const models = await modelService.queryModelsByProvider(providerId);
+    expect(models.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('queries model by id', async () => {
+    const found = await modelService.queryModelById(modelId);
+    expect(found).not.toBeNull();
+    expect(found!.name).toBe('gpt-4');
+  });
+
+  it('syncs provider models', async () => {
+    const result = await modelService.syncProviderModels(providerId, ['gpt-4', 'gpt-3.5-turbo']);
+    expect(result.created).toBeGreaterThanOrEqual(0);
+  });
+
+  it('deletes a model', async () => {
+    const result = await modelService.deleteModel(modelId);
+    expect(result.affected).toBe(1);
+  });
+});

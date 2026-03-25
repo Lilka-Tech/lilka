@@ -1,0 +1,8 @@
+import { describe, expect, it } from 'bun:test';
+
+describe('CommandPaletteOverlay', () => {
+  it('module exports CommandPaletteOverlay', async () => {
+    const mod = await import('@/client/components/organisms/CommandPalette/CommandPaletteOverlay');
+    expect(mod.CommandPaletteOverlay || mod.default).toBeDefined();
+  });
+});
