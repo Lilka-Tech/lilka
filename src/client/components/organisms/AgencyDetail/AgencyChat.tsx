@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import type { ChatMessageWithChunks } from '../../../hooks/useAgencyExecution';
+import { useAttachments } from '../../../hooks/useAttachments';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ChatInput } from '../../molecules/ChatInput/ChatInput';
 import { ChatMessage as ChatMessageMolecule } from '../../molecules/ChatMessage/ChatMessage';
 
 interface AgencyChatProps {
@@ -10,7 +12,6 @@ interface AgencyChatProps {
   isExecuting: boolean;
   onInputChange: (value: string) => void;
   onSend: () => void;
-  onKeyPress: (e: React.KeyboardEvent) => void;
 }
 
 export const AgencyChat: React.FC<AgencyChatProps> = ({
@@ -19,19 +20,25 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
   isExecuting,
   onInputChange,
   onSend,
-  onKeyPress,
 }) => {
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const { attachments, addFileAttachment, addTextAttachment, removeAttachment, clearAttachments } =
+    useAttachments();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Autoscroll when new messages arrive
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
+  const handleSend = () => {
+    onSend();
+    clearAttachments();
+  };
+
   return (
     <div className="agency-chat">
       <Typography variant="label" color="surface-variant">
-        Chat com Agência
+        Chat com Agencia
       </Typography>
       <div className="chat-messages">
         {messages.map((msg, index) => (
@@ -46,24 +53,16 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
         ))}
         <div ref={chatEndRef} />
       </div>
-      <div className="chat-input-container">
-        <textarea
-          className="chat-input"
-          value={input}
-          onChange={(e) => onInputChange(e.target.value)}
-          onKeyDown={onKeyPress}
-          placeholder="Digite uma mensagem..."
-          disabled={isExecuting}
-        />
-        <button
-          type="button"
-          className="chat-send-button"
-          onClick={onSend}
-          disabled={isExecuting || !input.trim()}
-        >
-          {isExecuting ? '...' : 'Enviar'}
-        </button>
-      </div>
+      <ChatInput
+        value={input}
+        onChange={onInputChange}
+        onSend={handleSend}
+        attachments={attachments}
+        onAddFileAttachment={addFileAttachment}
+        onAddTextAttachment={addTextAttachment}
+        onRemoveAttachment={removeAttachment}
+        disabled={isExecuting}
+      />
     </div>
   );
 };
