@@ -1,0 +1,57 @@
+import { opendir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Injectable } from '@nestjs/common';
+import { validatePath } from '@/server/modules/tools/outbound/ports/tools/utils/file.util';
+import type {
+  DirectoryEntry,
+  FileStat,
+} from '../../inbound/dtos/filesystem.dtos';
+
+@Injectable()
+export class FilesystemService {
+  async listDirectory(dirPath: string): Promise<DirectoryEntry[]> {
+    const validatedPath = validatePath(dirPath);
+    const dir = await opendir(validatedPath);
+    const entries: DirectoryEntry[] = [];
+
+    for await (const entry of dir) {
+      const fullPath = join(validatedPath, entry.name);
+      try {
+        const stats = await stat(fullPath);
+        entries.push({
+          name: entry.name,
+          isDirectory: entry.isDirectory(),
+          size: stats.size,
+          mtime: stats.mtime.toISOString(),
+        });
+      } catch {
+        // Skip entries we can't stat
+      }
+    }
+
+    entries.sort((a, b) => {
+      if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return entries;
+  }
+
+  async readFile(filePath: string): Promise<string> {
+    const validatedPath = validatePath(filePath);
+    return readFile(validatedPath, 'utf-8');
+  }
+
+  async getFileStat(filePath: string): Promise<FileStat> {
+    const validatedPath = validatePath(filePath);
+    const stats = await stat(validatedPath);
+    return {
+      size: stats.size,
+      created: stats.birthtime?.toISOString() || 'N/A',
+      modified: stats.mtime.toISOString(),
+      accessed: stats.atime.toISOString(),
+      isDirectory: stats.isDirectory(),
+      isFile: stats.isFile(),
+    };
+  }
+}

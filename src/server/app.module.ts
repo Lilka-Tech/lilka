@@ -7,6 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { HelpersModule } from './common/helpers/helpers.module';
 import { AgencyModule } from './modules/agencies/agency.module';
+import { FilesystemModule } from './modules/filesystem/filesystem.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { CommandsModule } from './modules/commands/commands.module';
 import { ExecutionModule } from './modules/execution/execution.module';
@@ -42,6 +43,7 @@ const LogModule = LoggerModule.forRoot({
 const DomainModules = [
   AgencyModule,
   AgentsModule,
+  FilesystemModule,
   CommandsModule,
   ExecutionModule,
   McpModule,
