@@ -5,6 +5,7 @@ export interface Attachment {
   type: 'file' | 'text';
   name: string;
   content?: string;
+  file?: File;
   size?: number;
 }
 
@@ -16,6 +17,7 @@ export function useAttachments() {
       id: crypto.randomUUID(),
       type: 'file',
       name: file.name,
+      file,
       size: file.size,
     };
     setAttachments((prev) => [...prev, attachment]);

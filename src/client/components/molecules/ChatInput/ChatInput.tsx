@@ -35,10 +35,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       onChange(e.target.value);
-      // Auto-grow
+      // Auto-grow (reset to 0 first so scrollHeight reflects actual content)
       const textarea = e.target;
-      textarea.style.height = 'auto';
-      textarea.style.height = `${textarea.scrollHeight}px`;
+      textarea.style.height = '0';
+      textarea.style.height = `${Math.max(textarea.scrollHeight, 24)}px`;
     },
     [onChange],
   );
