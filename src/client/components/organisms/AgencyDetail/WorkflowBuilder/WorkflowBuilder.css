@@ -1,0 +1,79 @@
+.workflow-builder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.workflow-builder__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.workflow-canvas {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding: var(--spacing-6);
+  min-height: 180px;
+  background: var(--surface-container-lowest);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  gap: 0;
+}
+
+.workflow-canvas--empty {
+  justify-content: center;
+  align-items: center;
+}
+
+.workflow-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.workflow-empty-text {
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+.step-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  align-items: center;
+  position: relative;
+}
+
+.workflow-end-add {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 12px;
+}
+
+/* StepConnector styles */
+.step-connector {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 20px;
+  width: 40px;
+  flex-shrink: 0;
+}
+
+.step-connector__line {
+  flex: 1;
+  height: 2px;
+  background: var(--outline-variant);
+}
+
+.step-connector__arrow {
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid var(--outline-variant);
+}

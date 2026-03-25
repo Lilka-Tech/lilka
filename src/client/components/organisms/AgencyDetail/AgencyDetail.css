@@ -8,55 +8,48 @@
 
 .agency-detail-content {
   flex: 1;
-  padding: 24px;
+  padding: var(--spacing-6);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--spacing-6);
 }
 
-.agency-info-section {
+.agency-actions {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-4);
 }
 
-.agency-steps-section {
+/* ExecutionPanel styles */
+.execution-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.steps-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.step-card {
-  padding: 12px;
-  border: 1px solid var(--surface-variant);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.agency-execution-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  gap: var(--spacing-3);
 }
 
 .execution-input {
   width: 100%;
+  min-height: 60px;
   resize: vertical;
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-3);
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+}
+
+.execution-input:focus {
+  outline: none;
+  border-color: var(--primary);
 }
 
 .execution-output {
-  padding: 12px;
+  padding: var(--spacing-3);
   background-color: var(--surface-container);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   max-height: 300px;
   overflow-y: auto;
 }
@@ -66,48 +59,24 @@
   word-wrap: break-word;
   margin: 0;
   font-family: monospace;
+  font-size: var(--text-sm);
+  color: var(--on-surface);
 }
 
-.agency-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.agency-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 600px;
-}
-
-.agency-edit-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.agency-meta-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
+/* AgencyChat styles */
 .agency-chat-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border: 1px solid var(--surface-variant);
-  border-radius: 8px;
-  padding: 16px;
+  gap: var(--spacing-3);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
 }
 
 .chat-container {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--spacing-3);
   height: 300px;
 }
 
@@ -116,21 +85,21 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 8px;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2);
   background-color: var(--surface-container);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .chat-empty {
   text-align: center;
-  padding: 24px;
+  padding: var(--spacing-6);
 }
 
 .chat-message {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--spacing-1);
   max-width: 80%;
 }
 
@@ -145,69 +114,42 @@
 }
 
 .chat-bubble {
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-md);
   max-width: 100%;
 }
 
 .chat-user .chat-bubble {
   background-color: var(--primary);
   color: var(--on-primary);
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: var(--radius-sm);
 }
 
 .chat-agency .chat-bubble {
-  background-color: var(--surface-variant);
+  background-color: var(--surface-container-high);
   color: var(--on-surface);
-  border-bottom-left-radius: 4px;
-}
-
-.chat-time {
-  font-size: 10px;
-  padding: 0 4px;
+  border-bottom-left-radius: var(--radius-sm);
 }
 
 .chat-input-container {
   display: flex;
-  gap: 12px;
+  gap: var(--spacing-3);
   align-items: flex-end;
 }
 
 .chat-input {
   flex: 1;
   resize: none;
-}
-
-.lilka-form-field.field-full select.lilka-input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--surface-variant);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
-  background-color: var(--surface);
+  padding: var(--spacing-3);
   color: var(--on-surface);
-  font-size: 14px;
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
 }
 
-.lilka-form-field.field-full select.lilka-input:focus {
+.chat-input:focus {
   outline: none;
   border-color: var(--primary);
-}
-
-.lilka-form-field.field-checkbox {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.checkbox-label input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
 }
