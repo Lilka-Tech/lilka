@@ -32,3 +32,12 @@
   padding: var(--spacing-6);
   border-top: 1px solid var(--outline-variant);
 }
+
+.chat-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--spacing-6);
+}
