@@ -21,6 +21,6 @@
     "moduleResolution": "NodeNext",
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "src/**/*.tsx", "test/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

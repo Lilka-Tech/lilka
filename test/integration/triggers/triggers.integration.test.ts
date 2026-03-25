@@ -22,6 +22,8 @@ describe('TriggerService integration', () => {
       folderPath: '/tmp/test-watch',
       agencyId: '00000000-0000-0000-0000-000000000000',
       isActive: false,
+      watchForAdditions: true,
+      watchForModifications: false,
     });
     expect(trigger.id).toBeDefined();
     expect(trigger.folderPath).toBe('/tmp/test-watch');
