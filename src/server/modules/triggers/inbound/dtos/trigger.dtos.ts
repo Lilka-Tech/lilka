@@ -38,7 +38,7 @@ export const MutationUpdateTriggerOutput = TriggerSchema;
 export const MutationDeleteTriggerInput = z.string();
 export const MutationDeleteTriggerOutput = TriggerSchema;
 
-export const QueryTriggersOutput = TriggerSchema;
+export const QueryTriggersOutput = z.array(TriggerSchema);
 
 export const QueryTriggerByIdInput = z.string();
 export const QueryTriggerByIdOutput = TriggerSchema;
