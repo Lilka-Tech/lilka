@@ -1,4 +1,5 @@
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
@@ -78,7 +79,7 @@ export class AgencyRouter {
   executeAgency(
     @Input()
     data: ExecuteAgencyInput,
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     return this.agencyService.executeAgency(data);
   }
 }

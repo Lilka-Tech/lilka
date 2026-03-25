@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import type { DeleteResult, Repository } from 'typeorm';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
 import { SkillEntity } from '@/server/modules/skills/domain/entities/skill.entity';
@@ -28,7 +29,7 @@ export class AgentService {
     });
   }
 
-  async *execute(input: ExecuteAgentInput): AsyncIterable<TextStreamPart<ToolSet>> {
+  async *execute(input: ExecuteAgentInput): AsyncIterable<TextStreamPart<ToolSet> | SubagentStreamEvent> {
     const agent = await this.queryAgentById(input.agentId);
     if (!agent) throw new Error(`Agent with id ${input.agentId} not found`);
 
@@ -77,9 +78,14 @@ export class AgentService {
   }
 
   async updateAgent(data: UpdateAgentInput): Promise<AgentEntity | null> {
-    const { toolPermissions, ...agentData } = data;
+    const { toolPermissions, skillIds, modelId, ...agentData } = data;
 
-    await this.repository.update(data.id, agentData);
+    const updatePayload: any = { ...agentData };
+    if (modelId) {
+      updatePayload.model = { id: modelId };
+    }
+
+    await this.repository.save({ id: data.id, ...updatePayload });
 
     if (toolPermissions !== undefined) {
       await this.toolPermissionRepository.delete({ agentId: data.id });
@@ -93,6 +99,16 @@ export class AgentService {
           }),
         );
         await this.toolPermissionRepository.save(permissions);
+      }
+    }
+
+    if (skillIds !== undefined) {
+      const agent = await this.repository.findOne({ where: { id: data.id } });
+      if (agent) {
+        agent.skills = skillIds.length
+          ? await this.repository.manager.getRepository(SkillEntity).findByIds(skillIds)
+          : [];
+        await this.repository.save(agent);
       }
     }
 

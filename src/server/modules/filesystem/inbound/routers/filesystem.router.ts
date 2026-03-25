@@ -5,6 +5,8 @@ import {
   FileStatOutput,
   ListDirectoryInput,
   ListDirectoryOutput,
+  ReadFileBinaryInput,
+  ReadFileBinaryOutput,
   ReadFileInput,
   ReadFileOutput,
 } from '../dtos/filesystem.dtos';
@@ -27,6 +29,14 @@ export class FilesystemRouter {
   })
   readFile(@Input() path: string) {
     return this.filesystemService.readFile(path);
+  }
+
+  @Query({
+    input: ReadFileBinaryInput,
+    output: ReadFileBinaryOutput,
+  })
+  readFileBinary(@Input() path: string) {
+    return this.filesystemService.readFileBinary(path);
   }
 
   @Query({

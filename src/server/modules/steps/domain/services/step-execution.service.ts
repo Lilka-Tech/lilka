@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
 import { StepEntity } from '../entities/step.entity';
@@ -21,7 +22,7 @@ export class StepExecutionService {
     agencyId: string,
     initialInput: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     const steps = await this.stepRepository.findSequenceByAgency(agencyId);
 
     let currentInput = initialInput;
@@ -37,7 +38,7 @@ export class StepExecutionService {
     step: StepEntity,
     input: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     let currentInput = input;
 
     if (this.hasParallelChildren(step)) {
@@ -65,7 +66,7 @@ export class StepExecutionService {
   private async *executeLeafStep(
     step: StepEntity,
     input: string,
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string> {
     if (!step.agent) {
       return input;
     }
@@ -88,7 +89,7 @@ export class StepExecutionService {
     step: StepEntity & { parallelChildren: NonNullable<StepEntity['parallelChildren']> },
     input: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string> {
     const streams = step.parallelChildren.map((child) =>
       this.executeStepNode(child, input, options),
     );
@@ -102,7 +103,7 @@ export class StepExecutionService {
     step: StepEntity & { subAgency: NonNullable<StepEntity['subAgency']> },
     input: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string> {
     return yield* this.executeStepSequence(step.subAgency.id, input, options);
   }
 

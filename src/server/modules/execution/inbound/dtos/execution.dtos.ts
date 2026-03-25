@@ -32,7 +32,7 @@ export type FailExecutionInput = z.infer<typeof FailExecutionSchema>;
 
 export const ExecutionSchema = MakeExecutionSchema.extend({
   id: z.uuid(),
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
 }).loose();
 
 export type ExecutionDto = z.infer<typeof ExecutionSchema>;

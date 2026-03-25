@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
@@ -23,7 +24,7 @@ export class MessageService {
   public async *generateStream(
     agent: AgentEntity,
     options: GenerateMessageStreamOptions,
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     const userSettings = await this.getUserSettings();
 
     const parsedPrompt = this.messageMapper.parseUserPromptFilesParts(options.userPrompt);

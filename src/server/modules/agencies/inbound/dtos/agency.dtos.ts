@@ -28,31 +28,47 @@ export type CreateAgencyInput = z.infer<typeof CreateAgencySchema>;
 export type UpdateAgencyInput = z.infer<typeof UpdateAgencySchema>;
 export type ExecuteAgencyInput = z.infer<typeof ExecuteAgencySchema>;
 
-const AgencyRefSchema = z.object({ id: z.string(), name: z.string() });
+// Output schema matches the entity shape with loaded relations
+const StepOutputSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable().optional(),
+    order: z.number().optional(),
+  })
+  .passthrough();
 
-export const AgencySchema = CreateAgencySchema.extend({
-  id: z.uuid(),
-  steps: z
-    .array(z.object({ id: z.string(), name: z.string(), description: z.string() }))
-    .optional(),
-  parentAgency: AgencyRefSchema.nullable().optional(),
-  childAgencies: z.array(AgencyRefSchema).optional(),
-});
+const AgencyRefSchema = z.object({ id: z.string(), name: z.string() }).passthrough();
 
-export type AgencyDto = z.infer<typeof AgencySchema>;
+const AgencyOutputSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    outputPath: z.string(),
+    parentAgencyId: z.string().nullable().optional(),
+    triggerFolder: z.string().nullable().optional(),
+    enableDirectChat: z.boolean(),
+    steps: z.array(StepOutputSchema).optional(),
+    parentAgency: AgencyRefSchema.nullable().optional(),
+    childAgencies: z.array(AgencyRefSchema).optional(),
+  })
+  .passthrough();
+
+export type AgencyDto = z.infer<typeof AgencyOutputSchema>;
 
 export const MutationCreateAgencyInput = CreateAgencySchema;
-export const MutationCreateAgencyOutput = AgencySchema;
+export const MutationCreateAgencyOutput = AgencyOutputSchema;
 
 export const MutationUpdateAgencyInput = UpdateAgencySchema;
-export const MutationUpdateAgencyOutput = AgencySchema;
+export const MutationUpdateAgencyOutput = AgencyOutputSchema.nullable();
 
 export const MutationDeleteAgencyInput = z.string();
-export const MutationDeleteAgencyOutput = AgencySchema;
+export const MutationDeleteAgencyOutput = z.any();
 
-export const QueryAgenciesOutput = z.array(AgencySchema);
+export const QueryAgenciesOutput = z.array(AgencyOutputSchema);
 
 export const QueryAgencyByIdInput = z.string();
-export const QueryAgencyByIdOutput = AgencySchema;
+export const QueryAgencyByIdOutput = AgencyOutputSchema.nullable();
 
 export const MutationExecuteAgencyInput = ExecuteAgencySchema;

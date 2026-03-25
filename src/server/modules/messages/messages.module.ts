@@ -6,6 +6,7 @@ import { AiContract } from './domain/contracts/ai.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessageMapper } from './domain/mappers/message.mapper';
 import { MessageService } from './domain/services/message.service';
+import { SubagentExecutorService } from './domain/services/subagent-executor.service';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { AiPort } from './outbound/ports/ai.port';
 
@@ -20,7 +21,8 @@ import { AiPort } from './outbound/ports/ai.port';
     },
     AiAdapter,
     AiPort,
+    SubagentExecutorService,
   ],
-  exports: [MessageService],
+  exports: [MessageService, SubagentExecutorService],
 })
 export class MessagesModule {}

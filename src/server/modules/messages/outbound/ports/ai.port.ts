@@ -10,7 +10,6 @@ import { createTogetherAI } from '@ai-sdk/togetherai';
 import { Injectable } from '@nestjs/common';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
-import { createOpencode } from 'ai-sdk-provider-opencode-sdk';
 import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '../../../../common/enums/provider-name.enum';
 import { ModelEntity } from '../../../models/domain/entities/model.entity';
@@ -69,12 +68,11 @@ export class AiPort {
         return openrouter(model.name);
       }
       case ProviderName.OPENCODE: {
-        const url = new URL(model.provider.baseUrl);
-        const opencode = createOpencode({
-          hostname: url.hostname,
-          port: Number(url.port),
+        const openai = createOpenAI({
+          apiKey,
+          baseURL: model.provider.baseUrl,
         });
-        return opencode(model.name);
+        return openai(model.name);
       }
       default:
         throw new Error(`Provider ${providerName} not supported for model ${model.name}.`);

@@ -17,6 +17,7 @@ export class StepEntity {
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.steps,
+    { onDelete: 'CASCADE' },
   )
   agency!: Relation<AgencyEntity>;
 
