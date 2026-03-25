@@ -15,7 +15,10 @@ type PanelType =
   | 'AGENCY_DETAIL'
   | 'COMMANDS_DASHBOARD'
   | 'CREATE_COMMAND'
-  | 'EDIT_COMMAND';
+  | 'EDIT_COMMAND'
+  | 'AGENT_DETAIL'
+  | 'TASKS_DASHBOARD'
+  | 'TRIGGERS_DASHBOARD';
 
 interface WorkspaceContextProps {
   activePanel: PanelType;
@@ -28,6 +31,10 @@ interface WorkspaceContextProps {
   toggleRightSidebar: () => void;
   isSettingsOpen: boolean;
   toggleSettings: () => void;
+  selectedFilePath: string | null;
+  setSelectedFilePath: (path: string | null) => void;
+  selectedAgentId: string | null;
+  setSelectedAgentId: (id: string | null) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextProps | undefined>(undefined);
@@ -38,6 +45,8 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
   const toggleLeftSidebar = useCallback(() => setIsLeftSidebarOpen((prev) => !prev), []);
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
@@ -55,6 +64,10 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       toggleRightSidebar,
       isSettingsOpen,
       toggleSettings,
+      selectedFilePath,
+      setSelectedFilePath,
+      selectedAgentId,
+      setSelectedAgentId,
     }),
     [
       activePanel,
@@ -65,6 +78,8 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       toggleLeftSidebar,
       toggleRightSidebar,
       toggleSettings,
+      selectedFilePath,
+      selectedAgentId,
     ],
   );
 
