@@ -34,6 +34,16 @@
   opacity: 0.4;
 }
 
+.add-step-btn--text {
+  width: auto;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--outline-variant);
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
 .add-step-btn:hover {
   opacity: 1;
   border-color: var(--secondary-container);
@@ -41,6 +51,7 @@
 }
 
 .step-column:hover .add-step-btn,
+.parallel-group:hover .add-step-btn,
 .workflow-end-add:hover .add-step-btn {
   opacity: 1;
 }
@@ -75,4 +86,10 @@
 
 .add-step-option:hover {
   background: var(--surface-container-highest);
+}
+
+.add-step-dropdown--below {
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
 }
