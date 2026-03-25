@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { AgenciesDashboard } from '../../organisms/AgenciesDashboard/AgenciesDashboard';
 import { AgencyDetailPage } from '../../organisms/AgencyDetail/AgencyDetailPage';
+import { AgentDetailPage } from '../../organisms/AgentDetail/AgentDetailPage';
 import { AgentsDashboard } from '../../organisms/AgentsDashboard/AgentsDashboard';
 import { AgentHistorySidebar } from '../../organisms/ChatThread/AgentHistorySidebar';
 import { CommandPaletteOverlay } from '../../organisms/CommandPalette/CommandPaletteOverlay';
@@ -16,6 +17,7 @@ import { QuickViewModal } from '../../organisms/QuickView/QuickViewModal';
 import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon';
 import { SettingsPanel } from '../../organisms/SettingsPanel/SettingsPanel';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
+import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
 import { useWorkspace, WorkspaceProvider } from './WorkspaceContext';
 
@@ -73,6 +75,10 @@ export const WorkspaceContent: React.FC = () => {
           <CommandsDashboard />
         ) : activePanel === 'CREATE_COMMAND' || activePanel === 'EDIT_COMMAND' ? (
           <CreateCommandPage />
+        ) : activePanel === 'AGENT_DETAIL' ? (
+          <AgentDetailPage />
+        ) : activePanel === 'TASKS_DASHBOARD' ? (
+          <TasksDashboard />
         ) : null
       }
       rightSidebar={isRightSidebarOpen ? <AgentHistorySidebar /> : null}
