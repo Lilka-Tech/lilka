@@ -135,8 +135,15 @@
   background: var(--surface-container-high);
 }
 
+.agency-settings-collapsible__content {
+  border-top: 1px solid var(--outline-variant);
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
 .agency-settings-collapsible .agency-settings-bar {
   border: none;
-  border-top: 1px solid var(--outline-variant);
 }
 

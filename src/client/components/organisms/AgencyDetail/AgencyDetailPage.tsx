@@ -122,14 +122,6 @@ export const AgencyDetailPage: React.FC = () => {
       <div className="agency-detail-content">
         <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
-        <details className="agency-settings-collapsible">
-          <summary className="agency-settings-summary">
-            <Icon name="settings" size={16} />
-            <span>Configurações</span>
-          </summary>
-          <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
-        </details>
-
         {agency.enableDirectChat && (
           <AgencyChat
             messages={chat.messages}
@@ -148,11 +140,20 @@ export const AgencyDetailPage: React.FC = () => {
           onExecute={() => execution.execute(executionInput)}
         />
 
-        <div className="agency-actions">
-          <Button variant="ghost" onClick={handleDelete} style={{ color: 'var(--error)' }}>
-            Excluir Agência
-          </Button>
-        </div>
+        <details className="agency-settings-collapsible">
+          <summary className="agency-settings-summary">
+            <Icon name="gear" size={16} />
+            <span>Gerenciar Agência</span>
+          </summary>
+          <div className="agency-settings-collapsible__content">
+            <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
+            <div className="agency-actions">
+              <Button variant="ghost" onClick={handleDelete} style={{ color: 'var(--error)' }}>
+                Excluir Agência
+              </Button>
+            </div>
+          </div>
+        </details>
       </div>
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
     </div>
