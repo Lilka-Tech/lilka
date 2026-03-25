@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { DeleteResult, Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
@@ -23,7 +24,7 @@ export class AgencyService {
   async *executeAgency(
     data: ExecuteAgencyInput,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     const agency = await this.queryAgencyById(data.agencyId);
     if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
 
@@ -53,7 +54,17 @@ export class AgencyService {
 
   async createAgency(data: CreateAgencyInput): Promise<AgencyEntity> {
     const agency = this.repository.create(data);
-    return this.repository.save(agency);
+    const saved = await this.repository.save(agency);
+
+    await this.stepService.createStep({
+      agencyId: saved.id,
+      name: 'Entrypoint',
+      description:
+        'Ponto de entrada da agência. Configure o agente que processará o input inicial.',
+      order: 0,
+    });
+
+    return (await this.queryAgencyById(saved.id)) as AgencyEntity;
   }
 
   async updateAgency(data: UpdateAgencyInput): Promise<AgencyEntity | null> {

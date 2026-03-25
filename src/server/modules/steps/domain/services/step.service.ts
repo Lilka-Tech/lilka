@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import type { DeleteResult } from 'typeorm';
 import type { CreateStepInput, UpdateStepInput } from '../../inbound/dtos/step.dtos';
 import { StepEntity } from '../entities/step.entity';
@@ -43,7 +44,7 @@ export class StepService {
     agencyId: string,
     initialInput: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet>, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
     return yield* this.stepExecutionService.executeStepSequence(agencyId, initialInput, options);
   }
 }

@@ -19,9 +19,16 @@ export const UpdateModelSchema = z.object({
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
 export type UpdateModelInput = z.infer<typeof UpdateModelSchema>;
 
-export const ModelSchema = CreateModelSchema.extend({
-  id: z.uuid(),
-}).loose();
+export const ModelSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    supportsTools: z.boolean().optional(),
+    supportsStreaming: z.boolean().optional(),
+    contextWindow: z.number().nullable().optional(),
+    provider: z.any().nullable().optional(),
+  })
+  .passthrough();
 
 export type ModelDto = z.infer<typeof ModelSchema>;
 
@@ -32,7 +39,7 @@ export const MutationUpdateModelInput = UpdateModelSchema;
 export const MutationUpdateModelOutput = ModelSchema;
 
 export const MutationDeleteModelInput = z.string();
-export const MutationDeleteModelOutput = ModelSchema;
+export const MutationDeleteModelOutput = z.any();
 
 export const QueryModelsOutput = z.array(ModelSchema);
 

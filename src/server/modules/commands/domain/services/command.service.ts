@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { DeleteResult, Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
@@ -53,7 +54,7 @@ export class CommandService {
     return await this.repository.delete(id);
   }
 
-  async *executeCommand(data: ExecuteCommandInput): AsyncGenerator<TextStreamPart<ToolSet>> {
+  async *executeCommand(data: ExecuteCommandInput): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
     const command = await this.queryCommandById(data.commandId);
     if (!command) throw new Error(`Command ${data.commandId} not found`);
 

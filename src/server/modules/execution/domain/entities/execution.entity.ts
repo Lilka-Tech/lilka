@@ -9,7 +9,7 @@ export class ExecutionEntity {
   id!: string;
 
   @Column()
-  type!: 'agency' | 'step' | 'command' | 'raw';
+  type!: 'agency' | 'step' | 'command' | 'raw' | 'subagent';
 
   @ManyToOne(() => AgencyEntity, { nullable: true })
   agency?: AgencyEntity;

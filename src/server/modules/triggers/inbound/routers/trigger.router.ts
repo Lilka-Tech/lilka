@@ -53,7 +53,8 @@ export class TriggerRouter {
     input: MutationDeleteTriggerInput,
     output: MutationDeleteTriggerOutput,
   })
-  deleteTrigger(@Input() id: string) {
-    return this.triggerService.deleteTrigger(id);
+  async deleteTrigger(@Input() id: string) {
+    await this.triggerService.deleteTrigger(id);
+    return { success: true };
   }
 }

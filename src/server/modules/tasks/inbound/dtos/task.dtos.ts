@@ -20,11 +20,17 @@ export const UpdateTaskSchema = z.object({
 export type CreateTaskInput = z.infer<typeof CreateTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof UpdateTaskSchema>;
 
-export const TaskSchema = CreateTaskSchema.extend({
-  id: z.uuid(),
-  status: TaskStatusEnum,
-  createdAt: z.date(),
-}).loose();
+export const TaskSchema = z
+  .object({
+    id: z.string(),
+    agencyId: z.string(),
+    input: z.string(),
+    status: TaskStatusEnum,
+    createdAt: z.coerce.date(),
+    targetStepId: z.string().nullable().optional(),
+    dependsOnTaskId: z.string().nullable().optional(),
+  })
+  .passthrough();
 
 export type TaskDto = z.infer<typeof TaskSchema>;
 
@@ -37,16 +43,16 @@ export const MutationUpdateTaskOutput = TaskSchema;
 export const MutationDeleteTaskInput = z.string();
 export const MutationDeleteTaskOutput = TaskSchema;
 
-export const QueryTasksOutput = z.array(TaskSchema);
+export const QueryTasksOutput = z.array(z.any());
 
 export const QueryTaskByIdInput = z.string();
-export const QueryTaskByIdOutput = TaskSchema;
+export const QueryTaskByIdOutput = z.any();
 
 export const QueryTasksByAgencyInput = z.string();
-export const QueryTasksByAgencyOutput = z.array(TaskSchema);
+export const QueryTasksByAgencyOutput = z.array(z.any());
 
 export const QueryTasksByStatusInput = TaskStatusEnum;
-export const QueryTasksByStatusOutput = z.array(TaskSchema);
+export const QueryTasksByStatusOutput = z.array(z.any());
 
 export const SubscriptionTasksUpdatedInput = z.string();
 export const SubscriptionTasksUpdatedOutput = z.array(TaskSchema);

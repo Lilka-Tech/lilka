@@ -27,15 +27,8 @@ export class TriggerService implements OnApplicationBootstrap {
     }
   }
 
-  async queryTriggers(
-    options: { limit?: number; offset?: number } = {},
-  ): Promise<{ data: TriggerEntity[]; total: number }> {
-    const { limit = 50, offset = 0 } = options;
-    const [data, total] = await this.triggerRepository.findAndCount({
-      take: limit,
-      skip: offset,
-    });
-    return { data, total };
+  async queryTriggers(): Promise<TriggerEntity[]> {
+    return this.triggerRepository.find();
   }
 
   async queryTriggerById(id: string): Promise<TriggerEntity | null> {
