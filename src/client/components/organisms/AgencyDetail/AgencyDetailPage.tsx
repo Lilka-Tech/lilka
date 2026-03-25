@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAgencyExecution, useChat } from '../../../hooks/useAgencyExecution';
 import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
+import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
@@ -119,9 +120,15 @@ export const AgencyDetailPage: React.FC = () => {
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
       />
       <div className="agency-detail-content">
-        <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
+        <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
-        <WorkflowBuilder agencyId={selectedAgencyId} />
+        <details className="agency-settings-collapsible">
+          <summary className="agency-settings-summary">
+            <Icon name="settings" size={16} />
+            <span>Configurações</span>
+          </summary>
+          <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
+        </details>
 
         {agency.enableDirectChat && (
           <AgencyChat

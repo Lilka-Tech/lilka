@@ -93,3 +93,15 @@
   left: 50%;
   transform: translateX(-50%);
 }
+
+.add-step-btn--disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+
+.add-step-btn--disabled:hover {
+  opacity: 0.3;
+  border-color: var(--outline-variant);
+  color: var(--on-surface-variant);
+}
