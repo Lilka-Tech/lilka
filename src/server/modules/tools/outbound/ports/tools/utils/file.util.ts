@@ -1,6 +1,7 @@
+import { homedir } from 'node:os';
 import { relative, resolve } from 'node:path';
 
-const ALLOWED_BASE_PATHS = [process.cwd()];
+const ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
 const MAX_PATH_LENGTH = 4096;
 
 export function validatePath(userPath: string): string {
@@ -8,7 +9,8 @@ export function validatePath(userPath: string): string {
     throw new Error('Invalid path');
   }
 
-  const resolved = resolve(userPath);
+  const expandedPath = userPath.startsWith('~') ? userPath.replace('~', homedir()) : userPath;
+  const resolved = resolve(expandedPath);
   const isAllowed = ALLOWED_BASE_PATHS.some((basePath) => {
     try {
       return relative(basePath, resolved).startsWith('..') === false;

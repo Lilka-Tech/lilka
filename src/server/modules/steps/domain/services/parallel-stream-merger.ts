@@ -1,13 +1,16 @@
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
+
+type StreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent;
 
 type StreamResult = {
   index: number;
-  result: IteratorResult<TextStreamPart<ToolSet>, string>;
+  result: IteratorResult<StreamChunk, string>;
 };
 
 export async function* mergeParallelStreams(
-  streams: AsyncGenerator<TextStreamPart<ToolSet>, string, unknown>[],
-): AsyncGenerator<TextStreamPart<ToolSet>, string[]> {
+  streams: AsyncGenerator<StreamChunk, string, unknown>[],
+): AsyncGenerator<StreamChunk, string[]> {
   const nextChunkPromises = streams.map((stream, index) =>
     stream.next().then((result) => ({ index, result })),
   );

@@ -1,8 +1,29 @@
 import { opendir, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { validatePath } from '@/server/modules/tools/outbound/ports/tools/utils/file.util';
 import type { DirectoryEntry, FileStat } from '../../inbound/dtos/filesystem.dtos';
+
+const MIME_MAP: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.zip': 'application/zip',
+};
 
 @Injectable()
 export class FilesystemService {
@@ -37,6 +58,14 @@ export class FilesystemService {
   async readFile(filePath: string): Promise<string> {
     const validatedPath = validatePath(filePath);
     return readFile(validatedPath, 'utf-8');
+  }
+
+  async readFileBinary(filePath: string): Promise<{ base64: string; mimeType: string }> {
+    const validatedPath = validatePath(filePath);
+    const ext = extname(validatedPath).toLowerCase();
+    const mimeType = MIME_MAP[ext] || 'application/octet-stream';
+    const buffer = await readFile(validatedPath);
+    return { base64: buffer.toString('base64'), mimeType };
   }
 
   async getFileStat(filePath: string): Promise<FileStat> {

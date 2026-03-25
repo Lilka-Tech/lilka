@@ -7,6 +7,7 @@ import { GitTools } from './tools/git.tool';
 import { HttpTools } from './tools/http.tool';
 import { JsonTools } from './tools/json.tool';
 import { MathTools } from './tools/math.tool';
+import { SubagentTools } from './tools/subagent.tools';
 import type { ToolDefinition } from './tools/types/tool.type';
 
 @Injectable()
@@ -20,6 +21,7 @@ export class ToolRegistry {
     ...FileWriteTools,
     ...DirTools,
     ...GitTools,
+    ...SubagentTools,
   };
 
   get(name: string): ToolDefinition | undefined {

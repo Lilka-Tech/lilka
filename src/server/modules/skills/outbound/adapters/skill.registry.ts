@@ -1,12 +1,14 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import * as chokidar from 'chokidar';
 import { SkillService } from '../../domain/services/skill.service';
 
 @Injectable()
 export class SkillsRegistry implements OnApplicationBootstrap {
+  private readonly logger = new Logger(SkillsRegistry.name);
+
   constructor(private readonly skillService: SkillService) {}
 
   async onApplicationBootstrap() {
@@ -48,73 +50,93 @@ export class SkillsRegistry implements OnApplicationBootstrap {
 
   private async syncSkillsFromDirectory(dir: string) {
     try {
-      const files = await fs.promises.readdir(dir);
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
 
-      for (const file of files) {
-        const filePath = path.join(dir, file);
-        await this.processSkillFile(filePath);
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+
+        if (entry.isDirectory()) {
+          // Look for SKILL.md inside the subdirectory
+          const skillMdPath = path.join(fullPath, 'SKILL.md');
+          try {
+            await fs.promises.access(skillMdPath);
+            await this.processSkillFile(skillMdPath, entry.name);
+          } catch {
+            // No SKILL.md in this dir, skip
+          }
+        } else {
+          await this.processSkillFile(fullPath);
+        }
       }
     } catch (error) {
-      console.error(`Failed to sync directory ${dir}:`, error);
+      this.logger.error(`Failed to sync directory ${dir}:`, error);
     }
   }
 
   private startWatchingSkillDirectories() {
-    const watcher = chokidar.watch(this.getSkillDirectories(), {
+    const watchPaths = this.getSkillDirectories();
+    const watcher = chokidar.watch(watchPaths, {
       ignored: /(^|[/\\])\../,
       persistent: true,
       ignoreInitial: true,
+      depth: 1,
     });
 
-    watcher.on('add', this.onSkillFileChanged.bind(this));
-    watcher.on('change', this.onSkillFileChanged.bind(this));
+    watcher.on('add', (filePath) => this.onSkillFileChanged(filePath));
+    watcher.on('change', (filePath) => this.onSkillFileChanged(filePath));
   }
 
   private async onSkillFileChanged(filePath: string) {
-    await this.processSkillFile(filePath);
+    const basename = path.basename(filePath);
+    if (basename === 'SKILL.md') {
+      const dirName = path.basename(path.dirname(filePath));
+      await this.processSkillFile(filePath, dirName);
+    } else {
+      await this.processSkillFile(filePath);
+    }
   }
 
-  private async processSkillFile(filePath: string) {
+  private async processSkillFile(filePath: string, nameOverride?: string) {
     try {
-      const isValidSkillFile = await this.isValidSkillFile(filePath);
+      const isValid = await this.isValidSkillFile(filePath);
+      if (!isValid) return;
 
-      if (!isValidSkillFile) return;
-
-      const { content, name } = await this.readSkillFile(filePath);
-
+      const { content, name } = await this.readSkillFile(filePath, nameOverride);
       const description = this.extractSkillDescription(content, filePath);
 
-      await this.upsertSkill({
-        name,
-        description,
-        content,
-      });
+      await this.upsertSkill({ name, description, content });
     } catch (error) {
-      console.error(`Failed to sync system skill from ${filePath}:`, error);
+      this.logger.warn(`Failed to sync skill from ${filePath}: ${error}`);
     }
   }
 
   private async isValidSkillFile(filePath: string): Promise<boolean> {
-    const stat = await fs.promises.stat(filePath);
-    if (!stat.isFile()) return false;
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (!stat.isFile()) return false;
 
-    const ext = path.extname(filePath);
-    return ['.md', '.txt', '.json'].includes(ext);
+      const ext = path.extname(filePath);
+      return ['.md', '.txt', '.json'].includes(ext);
+    } catch {
+      return false;
+    }
   }
 
-  private async readSkillFile(filePath: string): Promise<{ name: string; content: string }> {
+  private async readSkillFile(
+    filePath: string,
+    nameOverride?: string,
+  ): Promise<{ name: string; content: string }> {
     const content = await fs.promises.readFile(filePath, 'utf-8');
     const ext = path.extname(filePath);
-    const name = path.basename(filePath, ext);
+    const name = nameOverride || path.basename(filePath, ext);
 
     return { name, content };
   }
 
   private extractSkillDescription(content: string, filePath: string): string {
-    const defaultDescription = `Auto-imported system skill from ${filePath}`;
+    const defaultDescription = `Auto-imported skill from ${path.basename(path.dirname(filePath))}`;
 
     const match = content.match(/^description:\s*([^\r\n]+)/im);
-
     if (!match) return defaultDescription;
 
     return match[1].trim().replace(/^["'](.*)["']$/, '$1');
@@ -124,24 +146,15 @@ export class SkillsRegistry implements OnApplicationBootstrap {
     const existingSkill = await this.skillService.findByName(data.name);
 
     if (existingSkill) {
-      await this.updateExistingSkill(existingSkill, data);
+      existingSkill.promptTemplate = data.content;
+      existingSkill.description = data.description;
+      await this.skillService.update(existingSkill);
     } else {
-      await this.createNewSkill(data);
+      await this.skillService.create({
+        name: data.name,
+        description: data.description,
+        promptTemplate: data.content,
+      });
     }
-  }
-
-  private async updateExistingSkill(skill: any, data: { description: string; content: string }) {
-    skill.promptTemplate = data.content;
-    skill.description = data.description;
-
-    await this.skillService.update(skill);
-  }
-
-  private async createNewSkill(data: { name: string; description: string; content: string }) {
-    await this.skillService.create({
-      name: data.name,
-      description: data.description,
-      promptTemplate: data.content,
-    });
   }
 }

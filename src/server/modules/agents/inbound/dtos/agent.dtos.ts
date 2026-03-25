@@ -26,6 +26,7 @@ export const UpdateAgentSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   systemPrompt: z.string().min(1).optional(),
+  modelId: z.uuid().optional(),
   toolPermissions: z
     .array(
       z.object({
@@ -34,6 +35,7 @@ export const UpdateAgentSchema = z.object({
       }),
     )
     .optional(),
+  skillIds: z.array(z.uuid()).optional(),
   temperature: z.number().min(0).max(2).optional(),
   maxTokens: z.number().int().positive().optional(),
   topP: z.number().min(0).max(1).optional(),
@@ -44,25 +46,55 @@ export const UpdateAgentSchema = z.object({
 export type CreateAgentInput = z.infer<typeof CreateAgentSchema>;
 export type UpdateAgentInput = z.infer<typeof UpdateAgentSchema>;
 
-export const AgentSchema = CreateAgentSchema.extend({
-  id: z.uuid(),
-}).loose();
+// Output schema matches the entity shape with loaded relations
+const ToolPermissionOutputSchema = z
+  .object({
+    agentId: z.string(),
+    toolId: z.string(),
+    needsApproval: z.boolean(),
+  })
+  .passthrough();
 
-export type AgentDto = z.infer<typeof AgentSchema>;
+const SkillRefSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+  })
+  .passthrough();
+
+const AgentOutputSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    systemPrompt: z.string(),
+    temperature: z.number().nullable().optional(),
+    maxTokens: z.number().nullable().optional(),
+    topP: z.number().nullable().optional(),
+    presencePenalty: z.number().nullable().optional(),
+    frequencyPenalty: z.number().nullable().optional(),
+    model: z.looseObject({}).nullable().optional(),
+    skills: z.array(SkillRefSchema).optional(),
+    toolPermissions: z.array(ToolPermissionOutputSchema).optional(),
+  })
+  .passthrough();
+
+export type AgentDto = z.infer<typeof AgentOutputSchema>;
 
 export const MutationCreateAgentInput = CreateAgentSchema;
-export const MutationCreateAgentOutput = AgentSchema;
+export const MutationCreateAgentOutput = AgentOutputSchema;
 
 export const MutationUpdateAgentInput = UpdateAgentSchema;
-export const MutationUpdateAgentOutput = AgentSchema;
+export const MutationUpdateAgentOutput = AgentOutputSchema.nullable();
 
 export const MutationDeleteAgentInput = z.string();
-export const MutationDeleteAgentOutput = AgentSchema;
+export const MutationDeleteAgentOutput = z.any();
 
-export const QueryAgentsOutput = z.array(AgentSchema);
+export const QueryAgentsOutput = z.array(AgentOutputSchema);
 
 export const QueryAgentByIdInput = z.string();
-export const QueryAgentByIdOutput = AgentSchema;
+export const QueryAgentByIdOutput = AgentOutputSchema.nullable();
 
 export const ExecuteAgentSchema = z.object({
   agentId: z.uuid(),

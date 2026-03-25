@@ -27,8 +27,8 @@ export const McpSchema = z.object({
   args: z.array(z.string()).nullable().optional(),
   url: z.url().nullable().optional(),
   envData: z.record(z.string(), z.string()).nullable().optional(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type CreateMcpInput = z.infer<typeof CreateMcpSchema>;

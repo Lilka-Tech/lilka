@@ -30,3 +30,9 @@ export const FileStatSchema = z.object({
 export const FileStatOutput = FileStatSchema;
 
 export type FileStat = z.infer<typeof FileStatSchema>;
+
+export const ReadFileBinaryInput = z.string();
+export const ReadFileBinaryOutput = z.object({
+  base64: z.string(),
+  mimeType: z.string(),
+});

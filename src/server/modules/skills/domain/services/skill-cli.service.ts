@@ -4,6 +4,10 @@ import { Injectable, Logger } from '@nestjs/common';
 
 const execAsync = promisify(exec);
 
+function stripAnsi(str: string): string {
+  return str.replace(/\x1B\[[0-9;]*m/g, '').replace(/[\u2500-\u257F]/g, '');
+}
+
 @Injectable()
 export class SkillCliService {
   private readonly logger = new Logger(SkillCliService.name);
@@ -16,12 +20,19 @@ export class SkillCliService {
     }[]
   > {
     try {
-      const { stdout } = await execAsync(`npx skills find "${query}" 2>&1`, {
+      const { stdout, stderr } = await execAsync(`npx skills find "${query}" 2>&1`, {
         timeout: 30000,
+        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
       });
-      return this.parseFindOutput(stdout);
+      const output = stripAnsi(stdout + (stderr || ''));
+      return this.parseFindOutput(output);
     } catch (error: any) {
-      throw new Error(`Failed to find skills: ${error.message}`);
+      const output = stripAnsi((error.stdout || '') + (error.stderr || ''));
+      if (output.includes('No skills found') || output.includes('0 results')) {
+        return [];
+      }
+      this.logger.error(`Find failed: ${output || error.message}`);
+      throw new Error(`Falha ao buscar skills: ${error.message}`);
     }
   }
 
@@ -33,7 +44,7 @@ export class SkillCliService {
     try {
       await execAsync(cmd, { timeout: 60000 });
     } catch (error: any) {
-      const out = ((error.stdout || '') + (error.stderr || '')) as string;
+      const out = stripAnsi(((error.stdout || '') + (error.stderr || '')) as string);
 
       if (!out.includes('already installed') && !out.includes('installed successfully')) {
         this.logger.error(`Install failed: ${out}`);
@@ -48,7 +59,7 @@ export class SkillCliService {
         timeout: 30000,
       });
     } catch (error: any) {
-      const out = ((error.stdout || '') + (error.stderr || '')) as string;
+      const out = stripAnsi(((error.stdout || '') + (error.stderr || '')) as string);
 
       if (!out.includes('not found') && !out.includes('removed')) {
         this.logger.error(`Remove failed: ${out}`);
@@ -64,38 +75,39 @@ export class SkillCliService {
       repo: string;
     }[] = [];
 
-    const lines = output.split('\n');
+    const lines = output.split('\n').map((l) => l.trim()).filter(Boolean);
 
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
+      const line = lines[i];
 
-      const match = line.match(/^\d+\.\s+(https?:\/\/github\.com\/[^\s]+|[^\s]+\/[^\s]+)/i);
-
+      // Match pattern: owner/repo@skill-name  NNK installs
+      const match = line.match(/^([a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+@[a-zA-Z0-9_.-]+)/);
       if (!match) continue;
 
-      const repo = match[1].replace(/\.$/, '').trim();
-      if (!repo || repo.toLowerCase().includes('no skills found')) continue;
+      const fullRef = match[1];
+      const parts = fullRef.split('@');
+      const ownerRepo = parts[0];
+      const skillName = parts[1] || ownerRepo.split('/').pop() || fullRef;
 
-      let description = '';
-
-      for (let j = i + 1; j < lines.length; j++) {
-        const next = lines[j].trim();
-
-        if (next.match(/^\d+\./) || next.startsWith('npx skills') || !next) break;
-
-        description += (description ? ' ' : '') + next;
+      // Next line might have the URL
+      let url = '';
+      if (i + 1 < lines.length) {
+        const nextLine = lines[i + 1];
+        const urlMatch = nextLine.match(/(https?:\/\/[^\s]+)/);
+        if (urlMatch) {
+          url = urlMatch[1];
+          i++;
+        }
       }
 
-      const name = (repo.split('/').pop() || repo)
-        .replace(/^agent-/, '')
-        .replace(/-skill$/, '')
+      const displayName = skillName
         .replace(/-/g, ' ')
-        .trim();
+        .replace(/\b\w/g, (c) => c.toUpperCase());
 
       skills.push({
-        name,
-        description: description.replace(/^description:\s*/i, '').trim() || `Skill from ${repo}`,
-        repo,
+        name: displayName,
+        description: url ? `${ownerRepo} - ${url}` : `Skill from ${ownerRepo}`,
+        repo: fullRef,
       });
     }
 
