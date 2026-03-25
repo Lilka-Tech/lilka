@@ -8,7 +8,7 @@ describe('JsonTools', () => {
   });
 
   it('parses JSON correctly', async () => {
-    const result = await JsonTools.json_parse.execute({ json: '{"key": "value"}' });
+    const result = await JsonTools.json_parse.execute!({ json: '{"key": "value"}' });
     expect(result).toEqual({ key: 'value' });
   });
 });

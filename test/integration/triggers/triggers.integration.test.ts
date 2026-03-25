@@ -30,10 +30,9 @@ describe('TriggerService integration', () => {
     triggerId = trigger.id;
   });
 
-  it('queries triggers with pagination', async () => {
-    const result = await service.queryTriggers({ limit: 10, offset: 0 });
-    expect(result.data.length).toBeGreaterThanOrEqual(1);
-    expect(result.total).toBeGreaterThanOrEqual(1);
+  it('queries all triggers', async () => {
+    const result = await service.queryTriggers();
+    expect(result.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries trigger by id', async () => {

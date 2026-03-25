@@ -25,8 +25,8 @@ describe('Triggers E2E', () => {
     });
     expect(trigger.id).toBeDefined();
 
-    const result = await service.queryTriggers({ limit: 10, offset: 0 });
-    expect(result.data.length).toBeGreaterThanOrEqual(1);
+    const result = await service.queryTriggers();
+    expect(result.length).toBeGreaterThanOrEqual(1);
 
     await service.deleteTrigger(trigger.id);
     const found = await service.queryTriggerById(trigger.id);
