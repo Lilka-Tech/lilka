@@ -149,11 +149,11 @@ export function useWorkflowSteps(agencyId: string) {
   );
 
   const setSubAgency = useCallback(
-    (stepId: string, agencyId: string) => {
-      const agency = (agencies || []).find((a) => a.id === agencyId);
+    (stepId: string, targetAgencyId: string) => {
+      const agency = (agencies || []).find((a) => a.id === targetAgencyId);
       updateStepMutation.mutate({
         id: stepId,
-        subAgencyId: agencyId,
+        subAgencyId: targetAgencyId,
         name: agency?.name || 'Sub-agência',
       });
     },
@@ -164,7 +164,7 @@ export function useWorkflowSteps(agencyId: string) {
     (stepId: string) => {
       updateStepMutation.mutate({
         id: stepId,
-        subAgencyId: undefined,
+        subAgencyId: null,
         name: 'Novo Step',
       });
     },
