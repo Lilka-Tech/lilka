@@ -76,35 +76,6 @@
   justify-content: center;
 }
 
-.agent-chat-input {
-  display: flex;
-  gap: var(--spacing-3);
-  align-items: flex-end;
-}
-
-.agent-input-textarea {
-  flex: 1;
-  min-height: 60px;
-  max-height: 120px;
-  resize: vertical;
-  background: var(--surface-container);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  padding: var(--spacing-3);
-  color: var(--on-surface);
-  font-family: var(--font-family-base);
-  font-size: var(--text-sm);
-}
-
-.agent-input-textarea:focus {
-  outline: none;
-  border-color: var(--primary);
-}
-
-.agent-input-textarea:disabled {
-  opacity: 0.5;
-}
-
 .agent-actions {
   display: flex;
   gap: var(--spacing-3);
