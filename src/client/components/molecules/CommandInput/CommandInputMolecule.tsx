@@ -8,6 +8,7 @@ export interface CommandInputMoleculeProps {
   placeholder?: string;
   onEnter?: () => void;
   autoFocus?: boolean;
+  disabled?: boolean;
 }
 
 export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
@@ -16,6 +17,7 @@ export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
   placeholder = 'Type a command...',
   onEnter,
   autoFocus,
+  disabled,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && onEnter) {
@@ -33,6 +35,7 @@ export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         autoFocus={autoFocus}
+        disabled={disabled}
       />
       {value && <div className="cmd-shortcut">↵</div>}
     </div>
