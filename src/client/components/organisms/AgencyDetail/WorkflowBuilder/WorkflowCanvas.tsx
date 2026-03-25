@@ -56,7 +56,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
 
   const renderStepNode = (
     step: StepData,
-    opts: { isDraggable?: boolean; isEntrypoint?: boolean } = {},
+    opts: { isDraggable?: boolean; isEntrypoint?: boolean; isOutput?: boolean } = {},
   ) => (
     <StepNode
       key={step.id}
@@ -65,6 +65,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       isSubAgency={isSubAgencyStep(step)}
       isSelected={selectedStepId === step.id}
       isEntrypoint={opts.isEntrypoint}
+      isOutput={opts.isOutput}
       isExecuting={executingStepId === step.id}
       isDraggable={opts.isDraggable}
       agentId={step.agentId}
@@ -134,8 +135,20 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     </div>
   );
 
+  const DISABLED_MSG =
+    'Para criar step paralelo ou sub-agência, crie steps que não sejam entry ou output';
+
   const renderBelowButton = (col: WorkflowColumn, isFirst: boolean, isLast: boolean) => {
-    if (isFirst) return null;
+    if (isFirst || isLast) {
+      return (
+        <AddStepButton
+          direction="below"
+          onAdd={() => {}}
+          disabled
+          disabledMessage={DISABLED_MSG}
+        />
+      );
+    }
 
     const step = col.parentStep;
     const hasParallels = col.parallelSteps.length > 0;
@@ -190,7 +203,10 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
                 <div className="parallel-group">
                   <div className="parallel-group__label">Paralelo</div>
                   <div className="parallel-group__steps">
-                    {renderStepNode(col.parentStep, { isEntrypoint: isFirst })}
+                    {renderStepNode(col.parentStep, {
+                      isEntrypoint: isFirst,
+                      isOutput: isLast && columns.length > 1,
+                    })}
                     {col.parallelSteps.map((ps) => renderStepNode(ps))}
                   </div>
                   {renderBelowButton(col, isFirst, isLast)}
@@ -200,6 +216,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
                   {renderStepNode(col.parentStep, {
                     isDraggable: !isFirst,
                     isEntrypoint: isFirst,
+                    isOutput: isLast && columns.length > 1,
                   })}
                   {renderBelowButton(col, isFirst, isLast)}
                 </>

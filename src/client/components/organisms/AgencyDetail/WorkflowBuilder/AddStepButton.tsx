@@ -8,6 +8,8 @@ interface AddStepButtonProps {
   onSelectSubAgency?: () => void;
   label?: string;
   hideSubAgency?: boolean;
+  disabled?: boolean;
+  disabledMessage?: string;
 }
 
 export const AddStepButton: React.FC<AddStepButtonProps> = ({
@@ -16,6 +18,8 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({
   onSelectSubAgency,
   label,
   hideSubAgency = false,
+  disabled = false,
+  disabledMessage,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -43,6 +47,21 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({
           aria-label="Adicionar step"
         >
           +
+        </button>
+      </div>
+    );
+  }
+
+  if (disabled) {
+    return (
+      <div className="add-step-btn-wrapper add-step-btn-wrapper--below">
+        <button
+          type="button"
+          className="add-step-btn add-step-btn--text add-step-btn--disabled"
+          title={disabledMessage}
+          disabled
+        >
+          {label || '+ Opções'}
         </button>
       </div>
     );
