@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAgentChat } from '../../../hooks/useAgentChat';
 import { trpc } from '../../../service';
 import { Avatar } from '../../atoms/Avatar/Avatar';
 import { Select } from '../../atoms/Select/Select';
@@ -15,10 +16,35 @@ interface Agent {
 }
 
 export const AgentHistorySidebar: React.FC = () => {
-  const [inputStr, setInputStr] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState<string>('');
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
+  const chat = useAgentChat({ agentId: selectedAgentId });
+
+  // Auto-scroll to bottom on new messages
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chat.messages]);
+
+  // Reset chat when agent changes
+  const handleAgentChange = (agentId: string) => {
+    setSelectedAgentId(agentId);
+    chat.resetChat();
+  };
+
+  const handleSend = () => {
+    if (chat.input.trim()) {
+      chat.sendMessage(chat.input);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
 
   return (
     <div className="lilka-agent-sidebar">
@@ -27,7 +53,7 @@ export const AgentHistorySidebar: React.FC = () => {
         <div>
           <Typography variant="title">Lilka Assist</Typography>
           <Typography variant="label" color="secondary">
-            Online
+            {chat.isExecuting ? 'Pensando...' : 'Online'}
           </Typography>
         </div>
       </div>
@@ -36,7 +62,7 @@ export const AgentHistorySidebar: React.FC = () => {
         <Select
           fullWidth
           value={selectedAgentId}
-          onChange={(e) => setSelectedAgentId(e.target.value)}
+          onChange={(e) => handleAgentChange(e.target.value)}
         >
           <option value="">Selecione um agente...</option>
           {agents?.map((agent: Agent) => (
@@ -48,22 +74,32 @@ export const AgentHistorySidebar: React.FC = () => {
       </div>
 
       <div className="chat-thread">
-        <ChatMessage
-          role="assistant"
-          content="Olá! Eu sou a Lilka. Como posso ajudar com seus dados hoje?"
-        />
-        <ChatMessage role="user" content="Analise o arquivo aberto e me diga o que ele faz." />
-        <ChatMessage
-          role="assistant"
-          content="Este arquivo implementa o design system utilizando componentes atômicos. Notei que você poderia refatorar o componente Button para..."
-        />
+        {chat.messages.length === 0 && (
+          <div className="chat-empty">
+            <Typography variant="body" color="surface-variant">
+              {selectedAgentId
+                ? 'Envie uma mensagem para começar a conversar.'
+                : 'Selecione um agente para iniciar.'}
+            </Typography>
+          </div>
+        )}
+        {chat.messages.map((msg, i) => (
+          <ChatMessage
+            key={`${msg.role}-${i}`}
+            role={msg.role === 'agency' ? 'assistant' : msg.role}
+            content={msg.content}
+            chunks={msg.chunks}
+          />
+        ))}
+        <div ref={chatEndRef} />
       </div>
 
-      <div className="chat-input-area">
+      <div className="chat-input-area" onKeyDown={handleKeyDown}>
         <CommandInputMolecule
-          value={inputStr}
-          onChange={(e) => setInputStr(e.target.value)}
-          placeholder="Peça para a Lilka..."
+          value={chat.input}
+          onChange={(e) => chat.setInput(e.target.value)}
+          placeholder={selectedAgentId ? 'Peça para a Lilka...' : 'Selecione um agente primeiro'}
+          disabled={!selectedAgentId || chat.isExecuting}
         />
       </div>
     </div>
