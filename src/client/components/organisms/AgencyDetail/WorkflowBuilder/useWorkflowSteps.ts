@@ -23,9 +23,9 @@ function toStepData(raw: any): StepData {
     name: raw.name as string,
     description: raw.description as string | undefined,
     order: (raw.order as number) ?? 0,
-    agentId: raw.agentId as string | undefined,
-    subAgencyId: raw.subAgencyId as string | undefined,
-    parentId: raw.parentId as string | undefined,
+    agentId: (raw.agent?.id ?? raw.agentId) as string | undefined,
+    subAgencyId: (raw.subAgency?.id ?? raw.subAgencyId) as string | undefined,
+    parentId: (raw.parent?.id ?? raw.parentId) as string | undefined,
     numberOfReexecutions: raw.numberOfReexecutions as number | undefined,
   };
 }
@@ -67,7 +67,7 @@ export function useWorkflowSteps(agencyId: string) {
 
   // Add a sequential step after a given order position
   const addSequentialStep = useCallback(
-    async (afterOrder: number, type: 'step' | 'subAgency') => {
+    async (afterOrder: number) => {
       const newOrder = afterOrder + 1;
       // Shift subsequent steps
       const toShift = topLevel.filter((s) => s.order >= newOrder);
@@ -77,25 +77,45 @@ export function useWorkflowSteps(agencyId: string) {
       // Create the new step
       createStepMutation.mutate({
         agencyId,
-        name: type === 'subAgency' ? 'Nova Sub-agência' : 'Novo Step',
+        name: 'Novo Step',
         order: newOrder,
       });
     },
     [agencyId, topLevel, createStepMutation, updateStepMutation],
   );
 
-  // Add a parallel step under a parent
+  // Add parallel steps under a parent (creates 2 if none exist yet)
   const addParallelStep = useCallback(
-    (parentId: string, type: 'step' | 'subAgency') => {
+    async (parentId: string) => {
       const parent = topLevel.find((s) => s.id === parentId);
-      createStepMutation.mutate({
-        agencyId,
-        name: type === 'subAgency' ? 'Nova Sub-agência' : 'Step Paralelo',
-        order: parent?.order ?? 0,
-        parentId,
-      });
+      const existing = childMap.get(parentId) || [];
+      const baseName = 'Step Paralelo';
+      const order = parent?.order ?? 0;
+
+      if (existing.length === 0) {
+        // First time adding parallel: create 2 steps
+        await createStepMutation.mutateAsync({
+          agencyId,
+          name: `${baseName} 1`,
+          order,
+          parentId,
+        });
+        createStepMutation.mutate({
+          agencyId,
+          name: `${baseName} 2`,
+          order,
+          parentId,
+        });
+      } else {
+        createStepMutation.mutate({
+          agencyId,
+          name: `${baseName} ${existing.length + 1}`,
+          order,
+          parentId,
+        });
+      }
     },
-    [agencyId, topLevel, createStepMutation],
+    [agencyId, topLevel, childMap, createStepMutation],
   );
 
   // Update a step's fields
@@ -126,6 +146,29 @@ export function useWorkflowSteps(agencyId: string) {
       deleteStepMutation.mutate(id);
     },
     [childMap, deleteStepMutation],
+  );
+
+  const setSubAgency = useCallback(
+    (stepId: string, agencyId: string) => {
+      const agency = (agencies || []).find((a) => a.id === agencyId);
+      updateStepMutation.mutate({
+        id: stepId,
+        subAgencyId: agencyId,
+        name: agency?.name || 'Sub-agência',
+      });
+    },
+    [agencies, updateStepMutation],
+  );
+
+  const clearSubAgency = useCallback(
+    (stepId: string) => {
+      updateStepMutation.mutate({
+        id: stepId,
+        subAgencyId: undefined,
+        name: 'Novo Step',
+      });
+    },
+    [updateStepMutation],
   );
 
   // Reorder: move a step to a new index in the top-level sequence
@@ -161,6 +204,8 @@ export function useWorkflowSteps(agencyId: string) {
     addParallelStep,
     updateStep,
     deleteStep,
+    setSubAgency,
+    clearSubAgency,
     reorderStep,
     isPending:
       createStepMutation.isPending || updateStepMutation.isPending || deleteStepMutation.isPending,
