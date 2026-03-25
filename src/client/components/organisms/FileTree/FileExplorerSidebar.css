@@ -56,3 +56,18 @@
   color: var(--on-surface-variant);
   font-size: var(--text-xs);
 }
+
+.sidebar-section {
+  margin-bottom: var(--spacing-4);
+}
+
+.sidebar-file-tree {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.file-tree-root {
+  display: flex;
+  flex-direction: column;
+}
