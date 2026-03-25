@@ -13,21 +13,21 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-
-import { MutationCreateAgencyInput, MutationCreateAgencyOutput, MutationDeleteAgencyInput, MutationDeleteAgencyOutput, MutationExecuteAgencyInput, MutationUpdateAgencyInput, MutationUpdateAgencyOutput, QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput } from "@/server/modules/agencies/inbound/dtos/agency.dtos";
-import { MutationCreateAgentInput, MutationCreateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, QueryAgentByIdInput, QueryAgentByIdOutput, QueryAgentsOutput, SubscriptionOnAgentExecuteInput } from "@/server/modules/agents/inbound/dtos/agent.dtos";
-import { MutationCreateCommandInput, MutationCreateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput, MutationExecuteCommandInput, MutationExecuteCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, QueryCommandsOutput } from "@/server/modules/commands/inbound/dtos/command.dtos";
-import { MutationCreateConversationInput, MutationCreateConversationOutput, QueryConversationByIdInput, QueryConversationByIdOutput, QueryConversationsOutput } from "@/server/modules/conversations/inbound/dtos/conversations.dtos";
-import { MutationMakeExecutionInput, MutationMakeExecutionOutput, QueryExecutionByAgencyInput, QueryExecutionByAgencyOutput, QueryExecutionByIdInput, QueryExecutionByIdOutput, QueryExecutionByTypeInput, QueryExecutionByTypeOutput, QueryExecutionHistoriesInput, QueryExecutionHistoriesOutput } from "@/server/modules/execution/inbound/dtos/execution.dtos";
-import { MutationCreateMcpInput, MutationCreateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, QueryMcpByIdInput, QueryMcpByIdOutput, QueryMcpsOutput } from "@/server/modules/mcp/inbound/dtos/mcp.dtos";
-import { MutationCreateModelInput, MutationCreateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, QueryModelsOutput } from "@/server/modules/models/inbound/dtos/model.dtos";
-import { MutationCreateProviderInput, MutationCreateProviderOutput, MutationDeleteProviderInput, MutationDeleteProviderOutput, MutationUpdateProviderInput, MutationUpdateProviderOutput, QueryProviderByIdInput, QueryProviderByIdOutput, QueryProvidersOutput } from "@/server/modules/providers/inbound/dtos/provider.dtos";
-import { DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, InstallSkillMutationInput, InstallSkillMutationOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, QuerySkillByIdInput, QuerySkillByIdOutput, QuerySkillsOutput } from "@/server/modules/skills/inbound/dtos/skill.dtos";
-import { MutationCreateStepInput, MutationCreateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput, MutationExecuteStepSequenceInput, MutationExecuteStepSequenceOutput, MutationUpdateStepInput, MutationUpdateStepOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, QueryStepsOutput } from "@/server/modules/steps/inbound/dtos/step.dtos";
-import { MutationCreateTasksInput, MutationCreateTasksOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, QueryTasksOutput, SubscriptionTasksUpdatedInput, SubscriptionTasksUpdatedOutput } from "@/server/modules/tasks/inbound/dtos/task.dtos";
-import { QueryToolByIdInput, QueryToolByIdOutput, QueryToolsOutput } from "@/server/modules/tools/inbound/dtos/tool.dtos";
-import { MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput, MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput, MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput, QueryModelPreferencesInput, QueryModelPreferencesOutput, QueryUserSettingsInput, QueryUserSettingsOutput } from "@/server/modules/user-settings/inbound/dtos/user-settings.dtos";
-import { MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, QueryTriggersOutput } from "../../server/modules/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
+import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, MutationCreateAgencyInput, MutationCreateAgencyOutput, MutationUpdateAgencyInput, MutationUpdateAgencyOutput, MutationDeleteAgencyInput, MutationDeleteAgencyOutput, MutationExecuteAgencyInput } from "@/server/modules/agencies/inbound/dtos/agency.dtos";
+import { SubscriptionOnAgentExecuteInput, QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/modules/agents/inbound/dtos/agent.dtos";
+import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput, MutationExecuteCommandInput, MutationExecuteCommandOutput } from "@/server/modules/commands/inbound/dtos/command.dtos";
+import { QueryConversationsOutput, QueryConversationByIdInput, QueryConversationByIdOutput, MutationCreateConversationInput, MutationCreateConversationOutput } from "@/server/modules/conversations/inbound/dtos/conversations.dtos";
+import { QueryExecutionHistoriesInput, QueryExecutionHistoriesOutput, QueryExecutionByIdInput, QueryExecutionByIdOutput, QueryExecutionByAgencyInput, QueryExecutionByAgencyOutput, QueryExecutionByTypeInput, QueryExecutionByTypeOutput, MutationMakeExecutionInput, MutationMakeExecutionOutput } from "@/server/modules/execution/inbound/dtos/execution.dtos";
+import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, FileStatInput, FileStatOutput } from "../../server/modules/filesystem/inbound/routers/../dtos/filesystem.dtos";
+import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/mcp/inbound/dtos/mcp.dtos";
+import { QueryModelsOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, MutationCreateModelInput, MutationCreateModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput } from "@/server/modules/models/inbound/dtos/model.dtos";
+import { QueryProvidersOutput, QueryProviderByIdInput, QueryProviderByIdOutput, MutationCreateProviderInput, MutationCreateProviderOutput, MutationUpdateProviderInput, MutationUpdateProviderOutput, MutationDeleteProviderInput, MutationDeleteProviderOutput } from "@/server/modules/providers/inbound/dtos/provider.dtos";
+import { QuerySkillsOutput, QuerySkillByIdInput, QuerySkillByIdOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, InstallSkillMutationInput, InstallSkillMutationOutput, DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput } from "@/server/modules/skills/inbound/dtos/skill.dtos";
+import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, MutationCreateStepInput, MutationCreateStepOutput, MutationUpdateStepInput, MutationUpdateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput, MutationExecuteStepSequenceInput, MutationExecuteStepSequenceOutput } from "@/server/modules/steps/inbound/dtos/step.dtos";
+import { QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTasksUpdatedOutput } from "@/server/modules/tasks/inbound/dtos/task.dtos";
+import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/modules/tools/inbound/dtos/tool.dtos";
+import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/modules/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
+import { QueryUserSettingsInput, QueryUserSettingsOutput, MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput, MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput, MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput, QueryModelPreferencesInput, QueryModelPreferencesOutput } from "@/server/modules/user-settings/inbound/dtos/user-settings.dtos";
 
 const appRouter = t.router({
   agencyRouter: t.router({
@@ -142,6 +142,20 @@ const appRouter = t.router({
       .output(MutationMakeExecutionOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  filesystemRouter: t.router({
+    listDirectory: publicProcedure
+      .input(ListDirectoryInput)
+      .output(ListDirectoryOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readFile: publicProcedure
+      .input(ReadFileInput)
+      .output(ReadFileOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getFileStat: publicProcedure
+      .input(FileStatInput)
+      .output(FileStatOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   mcpRouter: t.router({
     queryMcps: publicProcedure
       .output(QueryMcpsOutput)
@@ -220,7 +234,7 @@ const appRouter = t.router({
     findOnlineSkills: publicProcedure
       .input(FindOnlineSkillsQueryInput)
       .output(FindOnlineSkillsQueryOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSkill: publicProcedure
       .input(MutationCreateSkillInput)
       .output(MutationCreateSkillOutput)
