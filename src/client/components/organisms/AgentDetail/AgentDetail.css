@@ -1,0 +1,111 @@
+.lilka-agent-detail-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.agent-detail-content {
+  padding: var(--spacing-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+  flex: 1;
+}
+
+.agent-info-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+}
+
+.agent-info-badges {
+  display: flex;
+  gap: var(--spacing-2);
+  flex-wrap: wrap;
+}
+
+.agent-system-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.system-prompt-text {
+  background: var(--surface-container);
+  padding: var(--spacing-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0;
+}
+
+.agent-execution-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
+  flex: 1;
+  min-height: 300px;
+}
+
+.agent-chat-area {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-height: 200px;
+  max-height: 400px;
+}
+
+.agent-chat-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agent-chat-input {
+  display: flex;
+  gap: var(--spacing-3);
+  align-items: flex-end;
+}
+
+.agent-input-textarea {
+  flex: 1;
+  min-height: 60px;
+  max-height: 120px;
+  resize: vertical;
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-3);
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+}
+
+.agent-input-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.agent-input-textarea:disabled {
+  opacity: 0.5;
+}
+
+.agent-actions {
+  display: flex;
+  gap: var(--spacing-3);
+}
