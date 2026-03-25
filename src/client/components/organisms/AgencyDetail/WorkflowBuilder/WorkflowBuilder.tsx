@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
 import type React from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button } from '../../../atoms/Button/Button';
 import { Typography } from '../../../atoms/Typography/Typography';
 import { StepNode } from './StepNode';
@@ -17,6 +17,7 @@ import './WorkflowBuilder.css';
 
 interface WorkflowBuilderProps {
   agencyId: string;
+  agencyName?: string;
   executingStepId?: string | null;
 }
 
@@ -24,10 +25,13 @@ const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
 const ZOOM_STEP = 0.1;
 
-export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, executingStepId }) => {
+export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agencyName, executingStepId }) => {
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepData | null>(null);
   const [zoom, setZoom] = useState(0.85);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const panStart = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
 
   const workflow = useWorkflowSteps(agencyId);
 
@@ -62,6 +66,39 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, exec
     [workflow],
   );
 
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const isMiddleButton = e.button === 1;
+    const isModifiedClick = e.button === 0 && (e.ctrlKey || e.metaKey);
+    if (!isMiddleButton && !isModifiedClick) return;
+
+    e.preventDefault();
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    setIsPanning(true);
+    panStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      scrollLeft: viewport.scrollLeft,
+      scrollTop: viewport.scrollTop,
+    };
+  }, []);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isPanning) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const dx = e.clientX - panStart.current.x;
+    const dy = e.clientY - panStart.current.y;
+    viewport.scrollLeft = panStart.current.scrollLeft - dx;
+    viewport.scrollTop = panStart.current.scrollTop - dy;
+  }, [isPanning]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsPanning(false);
+  }, []);
+
   const zoomIn = () => setZoom((z) => Math.min(z + ZOOM_STEP, ZOOM_MAX));
   const zoomOut = () => setZoom((z) => Math.max(z - ZOOM_STEP, ZOOM_MIN));
   const zoomReset = () => setZoom(0.85);
@@ -79,7 +116,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, exec
   return (
     <div className="workflow-builder">
       <div className="workflow-builder__header">
-        <Typography variant="title">Workflow</Typography>
+        <Typography variant="title">{agencyName || 'Workflow'}</Typography>
         <div className="workflow-zoom-controls">
           <Button variant="ghost" size="sm" onClick={zoomOut} disabled={zoom <= ZOOM_MIN}>
             −
@@ -92,7 +129,14 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, exec
           </Button>
         </div>
       </div>
-      <div className="workflow-canvas-viewport">
+      <div
+        ref={viewportRef}
+        className={`workflow-canvas-viewport ${isPanning ? 'workflow-canvas-viewport--panning' : ''}`}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      >
         <div className="workflow-canvas-scaler" style={{ transform: `scale(${zoom})` }}>
           <DndContext
             collisionDetection={closestCenter}
