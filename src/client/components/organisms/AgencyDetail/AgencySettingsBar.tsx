@@ -5,7 +5,6 @@ import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Input } from '../../atoms/Input/Input';
 import { Select } from '../../atoms/Select/Select';
-import { Typography } from '../../atoms/Typography/Typography';
 import './AgencySettingsBar.css';
 
 interface AgencySettingsBarProps {
@@ -172,7 +171,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
     <div className="agency-settings-bar">
       <div className="settings-row">
         <div className="settings-field settings-field--name">
-          <label className="settings-label">Nome</label>
+          <span className="settings-label">Nome</span>
           <Input
             fullWidth
             value={agencyForm.name}
@@ -180,7 +179,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           />
         </div>
         <div className="settings-field">
-          <label className="settings-label">Descri\u00e7\u00e3o</label>
+          <span className="settings-label">Descri\u00e7\u00e3o</span>
           <Input
             fullWidth
             value={agencyForm.description}
@@ -191,9 +190,9 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
 
       <div className="settings-row">
         <div className="settings-field">
-          <label className="settings-label">
+          <span className="settings-label">
             <Icon name="folder" size={14} /> Pasta de Sa\u00edda
-          </label>
+          </span>
           <Input
             fullWidth
             value={agencyForm.outputPath}
@@ -202,7 +201,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           />
         </div>
         <div className="settings-field">
-          <label className="settings-label">Ag\u00eancia Pai</label>
+          <span className="settings-label">Ag\u00eancia Pai</span>
           <Select
             fullWidth
             value={agencyForm.parentAgencyId}
@@ -210,7 +209,9 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           >
             <option value="">Nenhuma</option>
             {parentOptions.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
             ))}
           </Select>
         </div>
@@ -245,7 +246,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
         <div className="settings-trigger">
           <div className="settings-row">
             <div className="settings-field">
-              <label className="settings-label">Pasta do Trigger</label>
+              <span className="settings-label">Pasta do Trigger</span>
               <Input
                 fullWidth
                 value={triggerForm.folderPath}
@@ -254,7 +255,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
               />
             </div>
             <div className="settings-field">
-              <label className="settings-label">Padr\u00e3o de Arquivo (regex)</label>
+              <span className="settings-label">Padr\u00e3o de Arquivo (regex)</span>
               <Input
                 fullWidth
                 value={triggerForm.filePattern}

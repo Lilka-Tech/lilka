@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { config } from '../config';
-import type { ChatMessage } from '../types';
 import { trpc } from '../service';
+import type { ChatMessage } from '../types';
 import { executeStream } from '../utils/stream';
 import { createStreamParser, type StreamChunk } from '../utils/stream-parser';
 

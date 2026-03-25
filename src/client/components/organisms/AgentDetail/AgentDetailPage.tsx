@@ -40,7 +40,7 @@ export const AgentDetailPage: React.FC = () => {
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chat.messages]);
+  }, []);
 
   const handleDelete = () => {
     if (!selectedAgentId) return;
@@ -129,13 +129,21 @@ export const AgentDetailPage: React.FC = () => {
           <Typography variant="body">{agent.description}</Typography>
           <div className="agent-info-badges">
             {(agent as any).modelId && (
-              <Badge label={`Modelo: ${String((agent as any).modelId)}`} variant="secondary" size="sm" />
+              <Badge
+                label={`Modelo: ${String((agent as any).modelId)}`}
+                variant="secondary"
+                size="sm"
+              />
             )}
             {(agent as any).temperature != null && (
               <Badge label={`Temp: ${(agent as any).temperature}`} variant="outline" size="sm" />
             )}
             {(agent as any).maxTokens != null && (
-              <Badge label={`Max Tokens: ${(agent as any).maxTokens}`} variant="outline" size="sm" />
+              <Badge
+                label={`Max Tokens: ${(agent as any).maxTokens}`}
+                variant="outline"
+                size="sm"
+              />
             )}
           </div>
           {agent.systemPrompt && (
@@ -159,9 +167,9 @@ export const AgentDetailPage: React.FC = () => {
                 </Typography>
               </div>
             )}
-            {chat.messages.map((msg, i) => (
+            {chat.messages.map((msg) => (
               <ChatMessage
-                key={`${msg.role}-${i}`}
+                key={`${msg.role}-${msg.timestamp?.getTime()}-${msg.content.slice(0, 20)}`}
                 role={msg.role === 'agency' ? 'assistant' : msg.role}
                 content={msg.content}
                 chunks={msg.chunks}
