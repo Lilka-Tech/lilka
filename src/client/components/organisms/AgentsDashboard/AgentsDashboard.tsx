@@ -8,7 +8,7 @@ import './AgentsDashboard.css';
 
 export const AgentsDashboard: React.FC = () => {
   const { data: agents, isLoading, error } = trpc.agentRouter.queryAgents.useQuery();
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel, setSelectedAgentId } = useWorkspace();
 
   return (
     <div className="lilka-agents-dashboard">
@@ -41,10 +41,15 @@ export const AgentsDashboard: React.FC = () => {
               <div
                 key={agent.id}
                 className="agent-card"
+                onClick={() => {
+                  setSelectedAgentId(agent.id);
+                  setActivePanel('AGENT_DETAIL');
+                }}
                 style={{
                   padding: '16px',
                   border: '1px solid var(--surface-variant)',
                   borderRadius: '8px',
+                  cursor: 'pointer',
                 }}
               >
                 <Typography variant="title">{agent.name}</Typography>
