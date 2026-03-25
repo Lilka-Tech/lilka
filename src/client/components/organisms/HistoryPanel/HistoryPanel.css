@@ -34,3 +34,16 @@
   justify-content: space-between;
   align-items: center;
 }
+
+.history-filters {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-4);
+}
+
+.history-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-2);
+}
