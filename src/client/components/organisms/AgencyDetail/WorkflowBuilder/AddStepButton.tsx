@@ -40,11 +40,7 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({ direction, onAdd }
       </button>
       {isOpen && (
         <div className="add-step-dropdown">
-          <button
-            type="button"
-            className="add-step-option"
-            onClick={() => handleSelect('step')}
-          >
+          <button type="button" className="add-step-option" onClick={() => handleSelect('step')}>
             Step
           </button>
           <button

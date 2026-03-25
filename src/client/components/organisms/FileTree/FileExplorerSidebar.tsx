@@ -37,7 +37,12 @@ export const FileExplorerSidebar: React.FC = () => {
         <Typography variant="label" color="surface-variant">
           Lilka Assistant
         </Typography>
-        <button className="sidebar-settings-btn" onClick={toggleSettings} type="button" aria-label="Configurações">
+        <button
+          className="sidebar-settings-btn"
+          onClick={toggleSettings}
+          type="button"
+          aria-label="Configurações"
+        >
           <Icon name="gear" size={16} />
         </button>
       </div>
@@ -64,7 +69,7 @@ export const FileExplorerSidebar: React.FC = () => {
         <div onClick={() => setActivePanel('TASKS_DASHBOARD')}>
           <FileItem name="Tasks" type="file" active={activePanel === 'TASKS_DASHBOARD'} />
         </div>
-<div onClick={() => setActivePanel('HISTORY')}>
+        <div onClick={() => setActivePanel('HISTORY')}>
           <FileItem name="Histórico" type="file" active={activePanel === 'HISTORY'} />
         </div>
         <div onClick={() => setActivePanel('SETTINGS')}>

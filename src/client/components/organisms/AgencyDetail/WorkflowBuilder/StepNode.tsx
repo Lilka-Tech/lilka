@@ -1,6 +1,6 @@
-import type React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import type React from 'react';
 import { Badge } from '../../../atoms/Badge/Badge';
 import { Typography } from '../../../atoms/Typography/Typography';
 import './StepNode.css';

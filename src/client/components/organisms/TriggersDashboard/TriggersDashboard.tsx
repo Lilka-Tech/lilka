@@ -99,7 +99,8 @@ export const TriggersDashboard: React.FC = () => {
     }
   };
 
-  const getAgencyName = (agencyId: string) => agencies?.find((a) => a.id === agencyId)?.name || agencyId;
+  const getAgencyName = (agencyId: string) =>
+    agencies?.find((a) => a.id === agencyId)?.name || agencyId;
 
   // Handle both array and single object response (due to DTO bug)
   const triggerList = Array.isArray(triggers) ? triggers : triggers ? [triggers] : [];
@@ -128,7 +129,7 @@ export const TriggersDashboard: React.FC = () => {
             <Typography variant="label">{editingId ? 'Editar Trigger' : 'Novo Trigger'}</Typography>
             <div className="trigger-form-fields">
               <div className="trigger-form-row">
-                <label className="trigger-form-label">Caminho da Pasta</label>
+                <span className="trigger-form-label">Caminho da Pasta</span>
                 <Input
                   fullWidth
                   value={form.folderPath}
@@ -136,7 +137,7 @@ export const TriggersDashboard: React.FC = () => {
                 />
               </div>
               <div className="trigger-form-row">
-                <label className="trigger-form-label">Agencia</label>
+                <span className="trigger-form-label">Agencia</span>
                 <Select
                   fullWidth
                   value={form.agencyId}
@@ -151,7 +152,7 @@ export const TriggersDashboard: React.FC = () => {
                 </Select>
               </div>
               <div className="trigger-form-row">
-                <label className="trigger-form-label">Padrao de Arquivo (regex)</label>
+                <span className="trigger-form-label">Padrao de Arquivo (regex)</span>
                 <Input
                   fullWidth
                   value={form.filePattern}
@@ -172,7 +173,9 @@ export const TriggersDashboard: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={form.watchForAdditions}
-                    onChange={(e) => setForm((f) => ({ ...f, watchForAdditions: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, watchForAdditions: e.target.checked }))
+                    }
                   />
                   Observar adicoes
                 </label>
@@ -180,7 +183,9 @@ export const TriggersDashboard: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={form.watchForModifications}
-                    onChange={(e) => setForm((f) => ({ ...f, watchForModifications: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, watchForModifications: e.target.checked }))
+                    }
                   />
                   Observar modificacoes
                 </label>
@@ -191,7 +196,12 @@ export const TriggersDashboard: React.FC = () => {
                 variant="primary"
                 size="sm"
                 onClick={handleSubmit}
-                disabled={!form.folderPath || !form.agencyId || createTrigger.isPending || updateTrigger.isPending}
+                disabled={
+                  !form.folderPath ||
+                  !form.agencyId ||
+                  createTrigger.isPending ||
+                  updateTrigger.isPending
+                }
               >
                 {editingId ? 'Salvar' : 'Criar'}
               </Button>
@@ -227,10 +237,20 @@ export const TriggersDashboard: React.FC = () => {
                   />
                 </div>
                 <div className="trigger-card-badges">
-                  <Badge label={`Agencia: ${getAgencyName(trigger.agencyId)}`} variant="primary" size="sm" />
-                  {trigger.watchForAdditions && <Badge label="Adicoes" variant="outline" size="sm" />}
-                  {trigger.watchForModifications && <Badge label="Modificacoes" variant="outline" size="sm" />}
-                  {trigger.filePattern && <Badge label={`Padrao: ${trigger.filePattern}`} variant="outline" size="sm" />}
+                  <Badge
+                    label={`Agencia: ${getAgencyName(trigger.agencyId)}`}
+                    variant="primary"
+                    size="sm"
+                  />
+                  {trigger.watchForAdditions && (
+                    <Badge label="Adicoes" variant="outline" size="sm" />
+                  )}
+                  {trigger.watchForModifications && (
+                    <Badge label="Modificacoes" variant="outline" size="sm" />
+                  )}
+                  {trigger.filePattern && (
+                    <Badge label={`Padrao: ${trigger.filePattern}`} variant="outline" size="sm" />
+                  )}
                 </div>
                 <div className="trigger-card-actions">
                   <Button variant="ghost" size="sm" onClick={() => handleEdit(trigger)}>

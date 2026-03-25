@@ -7,7 +7,9 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
   position: relative;
 }
 
@@ -58,7 +60,9 @@
   padding: 0 var(--spacing-1);
   border-radius: var(--radius-sm);
   opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
 }
 
 .step-node:hover .step-node__delete {

@@ -1,18 +1,18 @@
-import type React from 'react';
-import { useState } from 'react';
 import {
-  DndContext,
   closestCenter,
+  DndContext,
+  type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
-  type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
+import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
+import type React from 'react';
+import { useState } from 'react';
 import { Typography } from '../../../atoms/Typography/Typography';
-import { useWorkflowSteps, type StepData } from './useWorkflowSteps';
-import { WorkflowCanvas } from './WorkflowCanvas';
-import { StepNode } from './StepNode';
 import { StepEditPanel } from './StepEditPanel';
+import { StepNode } from './StepNode';
+import { type StepData, useWorkflowSteps } from './useWorkflowSteps';
+import { WorkflowCanvas } from './WorkflowCanvas';
 import './WorkflowBuilder.css';
 
 interface WorkflowBuilderProps {
@@ -58,7 +58,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId }) =>
   if (workflow.isLoading) {
     return (
       <div className="workflow-builder">
-        <Typography variant="body" color="surface-variant">Carregando workflow...</Typography>
+        <Typography variant="body" color="surface-variant">
+          Carregando workflow...
+        </Typography>
       </div>
     );
   }
@@ -86,9 +88,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId }) =>
           />
         </SortableContext>
         <DragOverlay>
-          {activeStep && (
-            <StepNode id={activeStep.id} name={activeStep.name} isOverlay />
-          )}
+          {activeStep && <StepNode id={activeStep.id} name={activeStep.name} isOverlay />}
         </DragOverlay>
       </DndContext>
       {selectedStep && (

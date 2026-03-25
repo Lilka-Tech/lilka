@@ -1,8 +1,8 @@
 import React from 'react';
-import type { WorkflowColumn, StepData } from './useWorkflowSteps';
-import { StepNode } from './StepNode';
-import { StepConnector } from './StepConnector';
 import { AddStepButton } from './AddStepButton';
+import { StepConnector } from './StepConnector';
+import { StepNode } from './StepNode';
+import type { WorkflowColumn } from './useWorkflowSteps';
 
 interface WorkflowCanvasProps {
   columns: WorkflowColumn[];

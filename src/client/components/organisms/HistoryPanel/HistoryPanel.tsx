@@ -2,7 +2,6 @@ import type React from 'react';
 import { useState } from 'react';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
-import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
@@ -11,7 +10,10 @@ import './HistoryPanel.css';
 
 type FilterType = 'all' | 'agency' | 'step' | 'command';
 
-const TYPE_BADGE_MAP: Record<string, { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }> = {
+const TYPE_BADGE_MAP: Record<
+  string,
+  { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }
+> = {
   agency: { label: 'Agência', variant: 'secondary' },
   step: { label: 'Step', variant: 'primary' },
   command: { label: 'Comando', variant: 'outline' },
@@ -50,21 +52,38 @@ export const HistoryPanel: React.FC = () => {
 
         <div className="history-filters">
           <TabItem label="Todos" active={filter === 'all'} onClick={() => setFilter('all')} />
-          <TabItem label="Agência" active={filter === 'agency'} onClick={() => setFilter('agency')} />
+          <TabItem
+            label="Agência"
+            active={filter === 'agency'}
+            onClick={() => setFilter('agency')}
+          />
           <TabItem label="Step" active={filter === 'step'} onClick={() => setFilter('step')} />
-          <TabItem label="Comando" active={filter === 'command'} onClick={() => setFilter('command')} />
+          <TabItem
+            label="Comando"
+            active={filter === 'command'}
+            onClick={() => setFilter('command')}
+          />
         </div>
 
         <div className="history-list">
           {query.isLoading ? (
-            <Typography variant="body" color="surface-variant">Carregando histórico...</Typography>
+            <Typography variant="body" color="surface-variant">
+              Carregando histórico...
+            </Typography>
           ) : query.error ? (
-            <Typography variant="body" color="error">Erro ao carregar: {query.error.message}</Typography>
+            <Typography variant="body" color="error">
+              Erro ao carregar: {query.error.message}
+            </Typography>
           ) : executions.length === 0 ? (
-            <Typography variant="body" color="surface-variant">Nenhuma execução encontrada.</Typography>
+            <Typography variant="body" color="surface-variant">
+              Nenhuma execução encontrada.
+            </Typography>
           ) : (
             executions.map((exec: any) => {
-              const badgeInfo = TYPE_BADGE_MAP[exec.type] || { label: exec.type, variant: 'outline' as const };
+              const badgeInfo = TYPE_BADGE_MAP[exec.type] || {
+                label: exec.type,
+                variant: 'outline' as const,
+              };
               return (
                 <Card key={exec.id} variant="outlined" className="history-card">
                   <div className="history-card-header">
@@ -75,13 +94,17 @@ export const HistoryPanel: React.FC = () => {
                   </div>
                   {exec.input && (
                     <div className="history-card-section">
-                      <Typography variant="label" color="surface-variant">Input:</Typography>
+                      <Typography variant="label" color="surface-variant">
+                        Input:
+                      </Typography>
                       <Typography variant="body">{truncate(exec.input, 100)}</Typography>
                     </div>
                   )}
                   {exec.output && (
                     <div className="history-card-section">
-                      <Typography variant="label" color="surface-variant">Output:</Typography>
+                      <Typography variant="label" color="surface-variant">
+                        Output:
+                      </Typography>
                       <Typography variant="body">{truncate(exec.output, 150)}</Typography>
                     </div>
                   )}

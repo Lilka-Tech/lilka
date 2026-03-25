@@ -20,8 +20,12 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
   const { setActivePanel, setSelectedAgentId, setSelectedAgencyId } = useWorkspace();
 
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: isOpen });
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: isOpen });
-  const { data: commands } = trpc.commandRouter.queryCommands.useQuery(undefined, { enabled: isOpen });
+  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
+    enabled: isOpen,
+  });
+  const { data: commands } = trpc.commandRouter.queryCommands.useQuery(undefined, {
+    enabled: isOpen,
+  });
 
   const search = cmd.trim().toLowerCase();
 
@@ -40,7 +44,8 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
     [commands, search],
   );
 
-  const hasResults = filteredAgents.length > 0 || filteredAgencies.length > 0 || filteredCommands.length > 0;
+  const hasResults =
+    filteredAgents.length > 0 || filteredAgencies.length > 0 || filteredCommands.length > 0;
 
   const handleAgentClick = (id: string) => {
     setSelectedAgentId(id);

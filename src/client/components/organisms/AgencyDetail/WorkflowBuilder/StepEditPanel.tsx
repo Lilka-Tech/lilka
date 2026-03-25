@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import type { StepData } from './useWorkflowSteps';
 import { Button } from '../../../atoms/Button/Button';
 import { Input } from '../../../atoms/Input/Input';
 import { Select } from '../../../atoms/Select/Select';
 import { Typography } from '../../../atoms/Typography/Typography';
+import type { StepData } from './useWorkflowSteps';
 import './StepEditPanel.css';
 
 interface StepEditPanelProps {
@@ -62,11 +62,13 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
     <div className="step-edit-panel">
       <div className="step-edit-panel__header">
         <Typography variant="title">Editar Step</Typography>
-        <Button variant="ghost" size="sm" onClick={onClose}>Fechar</Button>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          Fechar
+        </Button>
       </div>
       <div className="step-edit-panel__fields">
         <div className="step-edit-field">
-          <label className="step-edit-label">Nome</label>
+          <span className="step-edit-label">Nome</span>
           <Input
             fullWidth
             value={form.name}
@@ -74,7 +76,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           />
         </div>
         <div className="step-edit-field">
-          <label className="step-edit-label">Descri&#231;&#227;o</label>
+          <span className="step-edit-label">Descri&#231;&#227;o</span>
           <Input
             fullWidth
             value={form.description}
@@ -82,7 +84,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           />
         </div>
         <div className="step-edit-field">
-          <label className="step-edit-label">Agente</label>
+          <span className="step-edit-label">Agente</span>
           <Select
             fullWidth
             value={form.agentId}
@@ -90,12 +92,14 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           >
             <option value="">Nenhum</option>
             {agents.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
             ))}
           </Select>
         </div>
         <div className="step-edit-field">
-          <label className="step-edit-label">Sub-ag&#234;ncia</label>
+          <span className="step-edit-label">Sub-ag&#234;ncia</span>
           <Select
             fullWidth
             value={form.subAgencyId}
@@ -103,12 +107,14 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           >
             <option value="">Nenhuma</option>
             {agencies.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
             ))}
           </Select>
         </div>
         <div className="step-edit-field">
-          <label className="step-edit-label">Re-execu&#231;&#245;es</label>
+          <span className="step-edit-label">Re-execu&#231;&#245;es</span>
           <Input
             type="number"
             value={String(form.numberOfReexecutions)}
@@ -122,7 +128,9 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
         <Button variant="primary" size="sm" onClick={handleSave} disabled={!form.name || isPending}>
           Salvar
         </Button>
-        <Button variant="ghost" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          Cancelar
+        </Button>
       </div>
     </div>
   );

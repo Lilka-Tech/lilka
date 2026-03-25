@@ -58,10 +58,16 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
         style={{ paddingLeft: `${depth * 16}px` }}
         onClick={handleClick}
       >
-        <span className={`file-tree-chevron${isExpanded ? ' expanded' : ''}${!isDirectory ? ' hidden' : ''}`}>
+        <span
+          className={`file-tree-chevron${isExpanded ? ' expanded' : ''}${!isDirectory ? ' hidden' : ''}`}
+        >
           <Icon name="chevron-right" size={12} />
         </span>
-        <Icon name={isDirectory ? 'folder' : 'file'} size={14} style={{ marginRight: 4, flexShrink: 0 }} />
+        <Icon
+          name={isDirectory ? 'folder' : 'file'}
+          size={14}
+          style={{ marginRight: 4, flexShrink: 0 }}
+        />
         <span className="file-tree-name">{name}</span>
       </div>
       {isExpanded && sortedChildren && (
