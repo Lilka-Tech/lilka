@@ -1,0 +1,8 @@
+import { describe, expect, it } from 'bun:test';
+
+describe('QuickViewModal', () => {
+  it('module exports QuickViewModal', async () => {
+    const mod = await import('@/client/components/organisms/QuickView/QuickViewModal');
+    expect(mod.QuickViewModal || mod.default).toBeDefined();
+  });
+});
