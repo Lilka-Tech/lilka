@@ -1,5 +1,7 @@
 import type React from 'react';
+import { useState } from 'react';
 import { trpc } from '../../../service';
+import { CommandExecutionModal } from './CommandExecutionModal';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
@@ -15,6 +17,11 @@ export const CommandsDashboard: React.FC = () => {
   const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
   const { setActivePanel } = useWorkspace();
+  const [executingCommand, setExecutingCommand] = useState<{
+    id: string;
+    name: string;
+    inputTemplate?: string;
+  } | null>(null);
 
   const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
     onSuccess: () => {
@@ -78,6 +85,19 @@ export const CommandsDashboard: React.FC = () => {
                     <Typography variant="title">{command.name}</Typography>
                   </div>
                   <div className="command-card-actions">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() =>
+                        setExecutingCommand({
+                          id: command.id,
+                          name: command.name,
+                          inputTemplate: (command as { inputTemplate?: string }).inputTemplate,
+                        })
+                      }
+                    >
+                      Executar
+                    </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleEdit(command.id)}>
                       Editar
                     </Button>
@@ -117,6 +137,14 @@ export const CommandsDashboard: React.FC = () => {
           )}
         </div>
       </div>
+      {executingCommand && (
+        <CommandExecutionModal
+          commandId={executingCommand.id}
+          commandName={executingCommand.name}
+          inputTemplate={executingCommand.inputTemplate}
+          onClose={() => setExecutingCommand(null)}
+        />
+      )}
       {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
     </div>
   );
