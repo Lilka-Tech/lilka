@@ -1,5 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
@@ -22,6 +24,7 @@ export const SkillDetailPage: React.FC = () => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [promptTemplate, setPromptTemplate] = useState('');
+  const [isPreview, setIsPreview] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -133,12 +136,43 @@ export const SkillDetailPage: React.FC = () => {
           <Typography variant="label" color="surface-variant">
             Prompt Template (Markdown)
           </Typography>
-          <textarea
-            className="skill-template-editor"
-            value={promptTemplate}
-            onChange={(e) => handlePromptTemplateChange(e.target.value)}
-            placeholder="Escreva o template da skill em Markdown. Use variáveis como {{input}} para dados dinâmicos."
-          />
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)', marginBottom: 'var(--spacing-2)' }}>
+            <button
+              className={`lilka-btn btn-var-${!isPreview ? 'primary' : 'ghost'} btn-size-sm`}
+              onClick={() => setIsPreview(false)}
+              type="button"
+            >
+              Editar
+            </button>
+            <button
+              className={`lilka-btn btn-var-${isPreview ? 'primary' : 'ghost'} btn-size-sm`}
+              onClick={() => setIsPreview(true)}
+              type="button"
+            >
+              Visualizar
+            </button>
+          </div>
+          {isPreview ? (
+            <div className="msg-markdown" style={{
+              padding: 'var(--spacing-4)',
+              background: 'var(--surface-container-low)',
+              border: '1px solid var(--outline-variant)',
+              borderRadius: 'var(--radius-md)',
+              minHeight: '200px',
+              overflow: 'auto',
+            }}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {promptTemplate || '*Nenhum conteúdo*'}
+              </ReactMarkdown>
+            </div>
+          ) : (
+            <textarea
+              className="skill-template-editor"
+              value={promptTemplate}
+              onChange={(e) => handlePromptTemplateChange(e.target.value)}
+              placeholder="Escreva o template da skill em Markdown. Use variáveis como {{input}} para dados dinâmicos."
+            />
+          )}
         </div>
 
         {/* Danger Zone */}
@@ -154,14 +188,9 @@ export const SkillDetailPage: React.FC = () => {
               </Typography>
             </div>
             <Button
-              variant="ghost"
+              variant="danger"
               size="sm"
               onClick={handleDelete}
-              style={{
-                color: 'var(--error)',
-                border: '1px solid var(--error)',
-                flexShrink: 0,
-              }}
             >
               Excluir Skill
             </Button>
