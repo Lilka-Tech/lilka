@@ -105,6 +105,9 @@ export class SkillService {
   }
 
   async createFile(data: CreateSkillFileInput) {
+    if (data.path.includes('..')) {
+      throw new Error('File path cannot contain ".."');
+    }
     const file = await this.fileRepo.create({
       path: data.path,
       content: data.content,
@@ -116,6 +119,9 @@ export class SkillService {
   }
 
   async updateFile(data: UpdateSkillFileInput) {
+    if (data.path && data.path.includes('..')) {
+      throw new Error('File path cannot contain ".."');
+    }
     const existing = await this.fileRepo.findById(data.id);
     if (!existing) throw new Error('File not found');
 
@@ -170,7 +176,11 @@ export class SkillService {
     // Ensure files are on disk
     await this.syncToFilesystem(skillId);
 
-    const scriptPath = path.join(this.skillsDir, skill.name, script.entrypoint);
+    const skillDir = path.join(this.skillsDir, skill.name);
+    const scriptPath = path.resolve(skillDir, script.entrypoint);
+    if (!scriptPath.startsWith(skillDir + path.sep)) {
+      throw new Error(`Invalid script entrypoint: ${script.entrypoint}`);
+    }
 
     // Make executable
     await fs.promises.chmod(scriptPath, 0o755);
