@@ -145,6 +145,20 @@
   color: var(--on-surface);
 }
 
+/* Skill chip inactive (matches denied legend color) */
+.agent-chip--inactive {
+  background: rgba(244, 71, 71, 0.08);
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.agent-chip--inactive:hover {
+  background: rgba(244, 71, 71, 0.12);
+  border-color: var(--error);
+  color: var(--error);
+  filter: brightness(1.15);
+}
+
 /* Skill chip active */
 .agent-chip--active {
   background: var(--accent-container);
