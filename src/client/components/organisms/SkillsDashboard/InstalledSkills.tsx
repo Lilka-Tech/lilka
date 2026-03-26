@@ -1,7 +1,6 @@
 import type React from 'react';
 
 import { Typography } from '../../atoms/Typography/Typography';
-import { Card } from '../../molecules/Card/Card';
 
 interface Skill {
   id: string;
@@ -37,14 +36,17 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   }
 
   return (
-    <div className="skills-list">
+    <div className="skills-chips-grid">
       {skills.map((skill) => (
-        <Card key={skill.id} variant="outlined" onClick={() => onView(skill.id)}>
-          <Typography variant="title">{skill.name}</Typography>
-          <Typography variant="body" color="surface-variant">
-            {skill.description || 'Sem descrição'}
-          </Typography>
-        </Card>
+        <button
+          key={skill.id}
+          type="button"
+          className="skill-card-chip"
+          onClick={() => onView(skill.id)}
+          title={skill.description || 'Sem descricao'}
+        >
+          {skill.name}
+        </button>
       ))}
     </div>
   );

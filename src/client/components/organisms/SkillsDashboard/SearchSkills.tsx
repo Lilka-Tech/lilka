@@ -1,7 +1,7 @@
 import type React from 'react';
+import { useState } from 'react';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
-import { Card } from '../../molecules/Card/Card';
 import { FormField } from '../../molecules/FormField/FormField';
 import type { OnlineSkill } from './types';
 
@@ -26,6 +26,8 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
   onSearch,
   onInstall,
 }) => {
+  const [expandedRepo, setExpandedRepo] = useState<string | null>(null);
+
   return (
     <div className="skills-search">
       <div className="skills-search-bar">
@@ -48,32 +50,35 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
       )}
 
       {searchResults.length > 0 ? (
-        <div className="skills-search-results">
-          {searchResults.map((skill) => (
-            <Card key={skill.repo} variant="outlined">
-              <div className="search-result-header">
-                <div className="search-result-info">
-                  <Typography variant="title">{skill.name}</Typography>
-                  <Typography variant="label" color="surface-variant">
-                    {skill.repo}
-                  </Typography>
-                  {skill.description && (
-                    <Typography variant="body" color="surface-variant">
-                      {skill.description}
-                    </Typography>
-                  )}
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onInstall(skill)}
-                  disabled={installing === skill.repo}
+        <div className="skills-chips-grid">
+          {searchResults.map((skill) => {
+            const isExpanded = expandedRepo === skill.repo;
+            return (
+              <div key={skill.repo} className={`skill-search-chip ${isExpanded ? 'skill-search-chip--expanded' : ''}`}>
+                <button
+                  type="button"
+                  className="skill-search-chip__name"
+                  onClick={() => setExpandedRepo(isExpanded ? null : skill.repo)}
                 >
-                  {installing === skill.repo ? 'Instalando...' : 'Instalar'}
-                </Button>
+                  {skill.name}
+                </button>
+                {isExpanded && (
+                  <div className="skill-search-chip__detail">
+                    <span className="skill-search-chip__repo">{skill.repo}</span>
+                    {skill.description && <span className="skill-search-chip__desc">{skill.description}</span>}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onInstall(skill)}
+                      disabled={installing === skill.repo}
+                    >
+                      {installing === skill.repo ? 'Instalando...' : 'Instalar'}
+                    </Button>
+                  </div>
+                )}
               </div>
-            </Card>
-          ))}
+            );
+          })}
         </div>
       ) : (
         !searching &&
