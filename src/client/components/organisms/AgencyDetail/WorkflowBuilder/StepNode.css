@@ -35,13 +35,13 @@
 }
 
 .step-node--entrypoint {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .step-node--executing {
-  border-color: var(--primary);
+  border-color: var(--accent);
   box-shadow:
-    0 0 0 2px var(--primary),
+    0 0 0 2px var(--accent),
     0 0 12px rgba(var(--primary-rgb, 100, 140, 255), 0.3);
   animation: pulse-execute 1.5s ease-in-out infinite;
 }

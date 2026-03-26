@@ -50,7 +50,7 @@
 
 .command-execution-input:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .command-execution-output {

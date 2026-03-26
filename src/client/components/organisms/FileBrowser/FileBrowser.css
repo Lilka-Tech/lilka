@@ -93,7 +93,7 @@
 .file-browser-toggle-hidden.active {
   background: var(--primary-container);
   color: var(--on-primary-container);
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .file-browser-body {
@@ -167,6 +167,16 @@
   color: var(--on-surface-variant);
 }
 
+.file-browser-hidden-banner {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--spacing-1) var(--spacing-2);
+  background: var(--surface-container-low);
+  border-radius: var(--radius-full);
+  margin-bottom: var(--spacing-2);
+  font-size: var(--text-xs);
+}
+
 .file-preview-resize {
   width: 4px;
   cursor: col-resize;
@@ -177,7 +187,7 @@
 
 .file-preview-resize:hover,
 .file-preview-resize:active {
-  background: var(--primary);
+  background: var(--accent);
 }
 
 /* File Preview Pane */

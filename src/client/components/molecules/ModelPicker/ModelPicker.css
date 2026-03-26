@@ -24,7 +24,7 @@
 }
 
 .model-picker__trigger.open {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .model-picker__trigger.disabled {

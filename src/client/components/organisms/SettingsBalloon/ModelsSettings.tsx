@@ -15,7 +15,7 @@ const PROVIDER_COLORS: Record<string, string> = {
   replicate: '#0a0a0a',
   huggingface: '#ffbd45',
   openrouter: '#8b5cf6',
-  opencode: '#a78bfa',
+  opencode: '#06b6d4',
   ollama: '#ffffff',
 };
 
@@ -104,9 +104,6 @@ export const ModelsSettings: React.FC = () => {
                   {provModels.map((m) => (
                     <div key={m.id} className="models-item">
                       <span className="models-item__name">{m.name}</span>
-                      <span className="models-item__provider" style={{ color }}>
-                        {providerName}
-                      </span>
                     </div>
                   ))}
                 </div>
