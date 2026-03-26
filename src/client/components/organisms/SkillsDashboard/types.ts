@@ -9,3 +9,15 @@ export interface CreateSkillForm {
   description: string;
   promptTemplate: string;
 }
+
+export interface SkillFile {
+  id: string;
+  path: string;
+  content: string;
+}
+
+export interface OpenTab {
+  fileId: string;
+  path: string;
+  isDirty: boolean;
+}
