@@ -121,7 +121,7 @@
   background: var(--surface-container-high);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
-  padding: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-2) var(--spacing-3);
 }
 
 .provider-item__header {
@@ -149,8 +149,8 @@
 }
 
 .provider-status-dot.active {
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.4);
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success-container);
 }
 
 .provider-status-dot.inactive {
@@ -176,7 +176,7 @@
 }
 
 .provider-key-input:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .provider-key-input::placeholder {
@@ -367,12 +367,12 @@
 }
 
 .mcp-list-item:hover {
-  border-color: var(--primary);
+  border-color: var(--accent);
   background: var(--surface-container-low);
 }
 
 .mcp-list-item.active {
-  border-color: var(--primary);
+  border-color: var(--accent);
   background: var(--surface-container-low);
 }
 
@@ -449,8 +449,8 @@
 }
 
 .toggle-switch.on {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .toggle-knob {
@@ -499,8 +499,8 @@
 }
 
 .transport-btn.active {
-  border-color: var(--primary);
-  background: var(--primary-container);
+  border-color: var(--accent);
+  background: var(--accent-container);
   color: var(--on-primary-container);
 }
 
@@ -525,7 +525,7 @@
 }
 
 .json-textarea:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .lilka-textarea {
