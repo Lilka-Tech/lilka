@@ -45,8 +45,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
   return (
     <div className="lilka-main-layout">
-      <div className="layout-background" />
-
       <div className="layout-content">
         <aside className="layout-left">{leftSidebar}</aside>
 

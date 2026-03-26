@@ -6,21 +6,6 @@
   background-color: var(--surface-basis);
 }
 
-.layout-background {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image: radial-gradient(
-    circle at 50% 150%,
-    var(--primary-container) 0%,
-    transparent 60%
-  );
-  opacity: 0.15;
-  pointer-events: none;
-}
-
 .layout-content {
   display: flex;
   height: 100%;
@@ -66,7 +51,7 @@
 
 .layout-resize-handle:hover,
 .layout-resize-handle:active {
-  background: var(--primary);
+  background: var(--accent);
 }
 
 /* Right sidebar */
