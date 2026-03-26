@@ -13,6 +13,14 @@ import { SkillFileRepositoryService } from '../repositories/skill-file.repositor
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillCliService } from './skill-cli.service';
 import { SkillFilesystemService } from './skill-filesystem.service';
+import { execAsync } from '@/server/modules/tools/outbound/ports/tools/utils/bash.util';
+
+interface ManifestScript {
+  name: string;
+  description: string;
+  entrypoint: string;
+  arguments: { name: string; type: string; required: boolean; description: string }[];
+}
 
 @Injectable()
 export class SkillService {
@@ -66,20 +74,11 @@ export class SkillService {
   }
 
   async update(data: UpdateSkillInput) {
-    if (data.name || data.promptTemplate || data.description) {
-      const existing = await this.repo.findById(data.id);
-      if (existing) {
-        const name = data.name ?? existing.name;
-        const description = data.description ?? existing.description;
-        const content = data.promptTemplate ?? existing.promptTemplate;
-        await this.writeSkillFile(name, description, content);
-
-        if (data.name && data.name !== existing.name) {
-          await this.removeSkillFile(existing.name);
-        }
-      }
+    const result = await this.repo.update(data);
+    if (result) {
+      await this.syncToFilesystem(result.id);
     }
-    return this.repo.update(data);
+    return result;
   }
 
   delete(id: string): Promise<DeleteResult> {
@@ -89,8 +88,7 @@ export class SkillService {
   async deleteWithFile(id: string): Promise<void> {
     const skill = await this.repo.findById(id);
     if (!skill) return;
-
-    await this.removeSkillFile(skill.name);
+    await this.filesystemService.removeSkillDirectory(skill.name);
     await this.repo.delete(id);
   }
 
@@ -144,6 +142,52 @@ export class SkillService {
     }
   }
 
+  async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
+    const files = await this.fileRepo.findBySkillId(skillId);
+    const manifest = files.find((f) => f.path === 'manifest.json');
+    if (!manifest) return [];
+
+    try {
+      const parsed = JSON.parse(manifest.content);
+      return parsed.scripts || [];
+    } catch {
+      return [];
+    }
+  }
+
+  async executeScript(
+    skillId: string,
+    scriptName: string,
+    args: Record<string, string>,
+  ): Promise<{ stdout: string; stderr: string }> {
+    const skill = await this.repo.findById(skillId);
+    if (!skill) throw new Error('Skill not found');
+
+    const scripts = await this.getSkillScripts(skillId);
+    const script = scripts.find((s) => s.name === scriptName);
+    if (!script) throw new Error(`Script "${scriptName}" not found`);
+
+    // Ensure files are on disk
+    await this.syncToFilesystem(skillId);
+
+    const scriptPath = path.join(this.skillsDir, skill.name, script.entrypoint);
+
+    // Make executable
+    await fs.promises.chmod(scriptPath, 0o755);
+
+    // Execute using execFile (safe, no shell injection)
+    const argValues = script.arguments
+      .filter((a) => args[a.name] !== undefined)
+      .map((a) => args[a.name]);
+
+    const { stdout, stderr } = await execAsync(scriptPath, argValues, {
+      timeout: 30000,
+      cwd: process.cwd(),
+    });
+
+    return { stdout, stderr };
+  }
+
   private async syncToFilesystem(skillId: string) {
     const skill = await this.repo.findById(skillId);
     if (!skill) return;
@@ -162,27 +206,4 @@ export class SkillService {
     }
   }
 
-  private async writeSkillFile(name: string, description: string, content: string): Promise<void> {
-    await fs.promises.mkdir(this.skillsDir, { recursive: true });
-    const fileName = `${name}.md`;
-    const filePath = path.join(this.skillsDir, fileName);
-
-    const fileContent = `---
-name: ${name}
-description: ${description}
----
-
-${content}`;
-
-    await fs.promises.writeFile(filePath, fileContent, 'utf-8');
-  }
-
-  private async removeSkillFile(name: string): Promise<void> {
-    const filePath = path.join(this.skillsDir, `${name}.md`);
-    try {
-      await fs.promises.unlink(filePath);
-    } catch {
-      // File may not exist
-    }
-  }
 }
