@@ -91,7 +91,7 @@
 }
 
 .step-column--has-parallels {
-  padding-bottom: 180px;
+  padding-bottom: 100px;
 }
 
 .workflow-end-add {
@@ -146,7 +146,7 @@
 .step-connector__line {
   flex: 1;
   height: 2px;
-  background: var(--outline-variant);
+  background: var(--outline);
 }
 
 .step-connector__arrow {
@@ -154,7 +154,7 @@
   height: 0;
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
-  border-left: 7px solid var(--outline-variant);
+  border-left: 7px solid var(--outline);
 }
 
 /* Sub-agency group (attachment below step) */

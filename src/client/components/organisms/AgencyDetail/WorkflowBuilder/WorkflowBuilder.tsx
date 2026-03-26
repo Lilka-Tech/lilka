@@ -103,6 +103,13 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
   const zoomOut = () => setZoom((z) => Math.max(z - ZOOM_STEP, ZOOM_MIN));
   const zoomReset = () => setZoom(0.85);
 
+  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+    setZoom((z) => Math.min(Math.max(z + delta, ZOOM_MIN), ZOOM_MAX));
+  }, []);
+
   if (workflow.isLoading) {
     return (
       <div className="workflow-builder">
@@ -136,6 +143,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onWheel={handleWheel}
       >
         <div className="workflow-canvas-scaler" style={{ transform: `scale(${zoom})` }}>
           <DndContext
