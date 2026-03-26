@@ -234,11 +234,9 @@ export const AgentDetailPage: React.FC = () => {
       {/* Tab: Definição */}
       {activeTab === 'definition' && (
         <div className="agent-tab-content agent-definition-tab">
-          <div className="definition-help">
-            <Icon name="help-circle" size={16} className="definition-help-icon" />
-            <div className="definition-help-tooltip">
-              A definicao e o system prompt do agente. Descreva quem ele e, como deve se comportar, qual o tom das respostas, quais tarefas executar e limites a respeitar.
-            </div>
+          <div className="definition-info-banner">
+            <Icon name="help-circle" size={14} />
+            <span>A definicao e o system prompt do agente. Descreva quem ele e, como deve se comportar, qual o tom das respostas, quais tarefas executar e limites a respeitar.</span>
           </div>
           <textarea
             className="agent-system-prompt-editor"
