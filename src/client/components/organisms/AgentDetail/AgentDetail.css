@@ -65,7 +65,7 @@
 }
 
 .agent-system-prompt-editor:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .agent-system-prompt-editor::placeholder {
@@ -184,7 +184,7 @@
 }
 
 .tool-permission-selector button.active-allowed {
-  background: var(--primary);
+  background: var(--accent);
   color: var(--on-primary, #fff);
 }
 
@@ -217,7 +217,7 @@
 }
 
 .skill-toggle input:checked + .skill-toggle-track {
-  background: var(--primary);
+  background: var(--accent);
 }
 
 .skill-toggle-track::after {

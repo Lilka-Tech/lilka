@@ -29,7 +29,7 @@ const PROVIDER_COLORS: Record<string, string> = {
   replicate: '#0a0a0a',
   huggingface: '#ffbd45',
   openrouter: '#8b5cf6',
-  opencode: '#a78bfa',
+  opencode: '#06b6d4',
   ollama: '#ffffff',
 };
 

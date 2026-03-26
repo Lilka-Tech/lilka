@@ -11,11 +11,11 @@
 }
 
 .lilka-select:hover {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .lilka-select:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .select-full {

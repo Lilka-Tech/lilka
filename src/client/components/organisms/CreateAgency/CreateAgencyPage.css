@@ -44,7 +44,7 @@
 
 .lilka-form-field.field-full select.lilka-input:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .lilka-form-field.field-checkbox {
