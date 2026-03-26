@@ -158,7 +158,17 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     const hasParallels = col.parallelSteps.length > 0;
     const hasSubAgency = !!step.subAgencyId;
 
-    if (hasSubAgency) return renderSubAgencyChip(step);
+    if (hasSubAgency) {
+      return (
+        <>
+          <div className="sub-agency-group">
+            <div className="parallel-group__label">Sub-agência</div>
+            {renderSubAgencyChip(step)}
+          </div>
+        </>
+      );
+    }
+
     if (subAgencySelectStepId === step.id) return renderSubAgencySelect(step.id);
 
     if (hasParallels) {
@@ -167,7 +177,6 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
           direction="below"
           onAdd={() => onAddParallel(step.id)}
           label="+ Step paralelo"
-          onSelectSubAgency={() => setSubAgencySelectStepId(step.id)}
         />
       );
     }
@@ -199,10 +208,12 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         const isFirst = i === 0;
         const isLast = i === columns.length - 1;
 
+        const hasSubAgency = !!col.parentStep.subAgencyId;
+
         return (
           <React.Fragment key={col.parentStep.id}>
             {i > 0 && <StepConnector />}
-            <div className="step-column">
+            <div className={`step-column ${(hasParallels || hasSubAgency) ? 'step-column--has-parallels' : ''}`}>
               {hasParallels ? (
                 <>
                   {renderStepNode(col.parentStep, {
