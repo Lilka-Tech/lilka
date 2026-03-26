@@ -27,11 +27,19 @@
   margin-bottom: var(--spacing-4);
 }
 
+.sidebar-section + .sidebar-section {
+  padding-top: var(--spacing-4);
+  border-top: 1px solid var(--outline-variant);
+}
+
 .section-title {
   padding-left: var(--spacing-3);
-  margin-bottom: var(--spacing-2);
-  color: var(--on-surface-variant);
-  font-size: var(--text-xs);
+  margin-bottom: var(--spacing-3);
+  color: #555;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
 }
 
 .sidebar-footer {
@@ -47,7 +55,7 @@
   color: var(--on-surface-variant);
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;

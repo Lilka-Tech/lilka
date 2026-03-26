@@ -14,7 +14,9 @@
 }
 
 .lilka-file-item.active {
-  background: var(--surface-bright, #37393b);
+  background: var(--accent-container);
+  border-left: 2px solid var(--accent);
+  padding-left: calc(var(--spacing-3) - 2px);
 }
 
 .lilka-file-item .file-icon {
