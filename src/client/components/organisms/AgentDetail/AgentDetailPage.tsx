@@ -6,6 +6,7 @@ import { useModels } from '../../../hooks/useModels';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
+import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { ChatInput } from '../../molecules/ChatInput/ChatInput';
 import { ChatMessage } from '../../molecules/ChatMessage/ChatMessage';
@@ -148,7 +149,7 @@ export const AgentDetailPage: React.FC = () => {
       <div className="lilka-agent-detail-page">
         <PanelHeader
           title="Detalhes do Agente"
-          icon="sparkles"
+          icon="bot"
           onBack={() => setActivePanel('AGENTS_DASHBOARD')}
         />
         <div className="agent-detail-content">
@@ -165,7 +166,7 @@ export const AgentDetailPage: React.FC = () => {
       <div className="lilka-agent-detail-page">
         <PanelHeader
           title="Detalhes do Agente"
-          icon="sparkles"
+          icon="bot"
           onBack={() => setActivePanel('AGENTS_DASHBOARD')}
         />
         <div className="agent-detail-content">
@@ -182,7 +183,7 @@ export const AgentDetailPage: React.FC = () => {
       <div className="lilka-agent-detail-page">
         <PanelHeader
           title="Detalhes do Agente"
-          icon="sparkles"
+          icon="bot"
           onBack={() => setActivePanel('AGENTS_DASHBOARD')}
         />
         <div className="agent-detail-content">
@@ -233,6 +234,12 @@ export const AgentDetailPage: React.FC = () => {
       {/* Tab: Definição */}
       {activeTab === 'definition' && (
         <div className="agent-tab-content agent-definition-tab">
+          <div className="definition-help">
+            <Icon name="help-circle" size={16} className="definition-help-icon" />
+            <div className="definition-help-tooltip">
+              A definicao e o system prompt do agente. Descreva quem ele e, como deve se comportar, qual o tom das respostas, quais tarefas executar e limites a respeitar.
+            </div>
+          </div>
           <textarea
             className="agent-system-prompt-editor"
             value={systemPromptDraft}
@@ -274,48 +281,25 @@ export const AgentDetailPage: React.FC = () => {
           {/* Ferramentas */}
           <div className="agent-config-section">
             <Typography variant="title">Ferramentas</Typography>
-            <div className="agent-permissions-list">
+            <div className="agent-chips-list">
               {allTools && allTools.length > 0 ? (
                 allTools.map((tool: any) => {
                   const state = getToolState(tool.id);
+                  const nextState = state === 'denied' ? 'allowed' : state === 'allowed' ? 'ask' : 'denied';
                   return (
-                    <div key={tool.id} className="agent-permission-item">
-                      <div className="agent-permission-item-info">
-                        <span className="agent-permission-item-name">{tool.name}</span>
-                        <span className="agent-permission-item-desc">{tool.description}</span>
-                      </div>
-                      <div className="tool-permission-selector">
-                        <button
-                          type="button"
-                          className={state === 'denied' ? 'active-denied' : ''}
-                          onClick={() => handleToolPermissionChange(tool.id, 'denied')}
-                        >
-                          Negado
-                        </button>
-                        <button
-                          type="button"
-                          className={state === 'allowed' ? 'active-allowed' : ''}
-                          onClick={() => handleToolPermissionChange(tool.id, 'allowed')}
-                        >
-                          Permitido
-                        </button>
-                        <button
-                          type="button"
-                          className={state === 'ask' ? 'active-ask' : ''}
-                          onClick={() => handleToolPermissionChange(tool.id, 'ask')}
-                        >
-                          Perguntar
-                        </button>
-                      </div>
-                    </div>
+                    <button
+                      key={tool.id}
+                      type="button"
+                      className={`agent-chip agent-chip--tool-${state}`}
+                      onClick={() => handleToolPermissionChange(tool.id, nextState)}
+                      title={`${tool.name}: ${state === 'denied' ? 'Negado' : state === 'allowed' ? 'Permitido' : 'Perguntar'}`}
+                    >
+                      {tool.name}
+                    </button>
                   );
                 })
               ) : (
-                <div className="agent-permissions-empty">
-                  <Typography variant="body" color="surface-variant">
-                    Nenhuma ferramenta disponível.
-                  </Typography>
-                </div>
+                <Typography variant="body" color="surface-variant">Nenhuma ferramenta disponivel.</Typography>
               )}
             </div>
           </div>
@@ -323,33 +307,23 @@ export const AgentDetailPage: React.FC = () => {
           {/* Skills */}
           <div className="agent-config-section">
             <Typography variant="title">Skills</Typography>
-            <div className="agent-permissions-list">
+            <div className="agent-chips-list">
               {allSkills && allSkills.length > 0 ? (
                 allSkills.map((skill: any) => {
                   const isEnabled = agentSkills.some((s) => s.id === skill.id);
                   return (
-                    <div key={skill.id} className="agent-permission-item">
-                      <div className="agent-permission-item-info">
-                        <span className="agent-permission-item-name">{skill.name}</span>
-                        <span className="agent-permission-item-desc">{skill.description}</span>
-                      </div>
-                      <label className="skill-toggle">
-                        <input
-                          type="checkbox"
-                          checked={isEnabled}
-                          onChange={(e) => handleSkillToggle(skill.id, e.target.checked)}
-                        />
-                        <span className="skill-toggle-track" />
-                      </label>
-                    </div>
+                    <button
+                      key={skill.id}
+                      type="button"
+                      className={`agent-chip ${isEnabled ? 'agent-chip--active' : ''}`}
+                      onClick={() => handleSkillToggle(skill.id, !isEnabled)}
+                    >
+                      {skill.name}
+                    </button>
                   );
                 })
               ) : (
-                <div className="agent-permissions-empty">
-                  <Typography variant="body" color="surface-variant">
-                    Nenhuma skill disponível.
-                  </Typography>
-                </div>
+                <Typography variant="body" color="surface-variant">Nenhuma skill disponivel.</Typography>
               )}
             </div>
           </div>
@@ -379,7 +353,10 @@ export const AgentDetailPage: React.FC = () => {
                 key={`${msg.role}-${msg.timestamp?.getTime()}-${msg.content.slice(0, 20)}`}
                 role={msg.role === 'agency' ? 'assistant' : msg.role}
                 content={msg.content}
-                chunks={msg.chunks}
+                isError={msg.isError}
+                reasoning={msg.reasoning}
+                isReasoning={msg.isReasoning}
+                toolCalls={msg.toolCalls}
                 subagents={msg.subagents}
               />
             ))}
