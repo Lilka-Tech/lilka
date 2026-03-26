@@ -101,7 +101,7 @@
 }
 
 .skill-template-textarea:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .skills-create-actions {
@@ -151,7 +151,7 @@
 }
 
 .skill-template-editor:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .skill-template-editor::placeholder {
@@ -161,7 +161,7 @@
 
 /* Skill danger zone */
 .skill-danger-zone {
-  border: 1px solid var(--error);
+  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
   border-radius: var(--radius-md);
   overflow: hidden;
   flex-shrink: 0;
@@ -174,8 +174,7 @@
   color: var(--error);
   font-weight: 600;
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
 
 .skill-danger-zone__content {
