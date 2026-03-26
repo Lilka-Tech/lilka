@@ -281,6 +281,11 @@ export const AgentDetailPage: React.FC = () => {
           {/* Ferramentas */}
           <div className="agent-config-section">
             <Typography variant="title">Ferramentas</Typography>
+            <div className="tool-state-legend">
+              <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--denied" /> Negado</span>
+              <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--allowed" /> Permitido</span>
+              <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--ask" /> Perguntar</span>
+            </div>
             <div className="agent-chips-list">
               {allTools && allTools.length > 0 ? (
                 allTools.map((tool: any) => {
