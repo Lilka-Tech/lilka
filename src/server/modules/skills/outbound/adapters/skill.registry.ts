@@ -3,16 +3,23 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import * as chokidar from 'chokidar';
+import { SkillFileRepositoryService } from '../../domain/repositories/skill-file.repository';
+import { SkillFilesystemService } from '../../domain/services/skill-filesystem.service';
 import { SkillService } from '../../domain/services/skill.service';
 
 @Injectable()
 export class SkillsRegistry implements OnApplicationBootstrap {
   private readonly logger = new Logger(SkillsRegistry.name);
 
-  constructor(private readonly skillService: SkillService) {}
+  constructor(
+    private readonly skillService: SkillService,
+    private readonly skillFilesystemService: SkillFilesystemService,
+    private readonly skillFileRepo: SkillFileRepositoryService,
+  ) {}
 
   async onApplicationBootstrap() {
     await this.syncAllSkillDirectories();
+    await this.migrateExistingSkills();
     this.startWatchingSkillDirectories();
   }
 
@@ -48,6 +55,30 @@ export class SkillsRegistry implements OnApplicationBootstrap {
     }
   }
 
+  private async migrateExistingSkills() {
+    const allSkills = await this.skillService.findAll();
+    for (const skill of allSkills) {
+      if (!skill.files || skill.files.length === 0) {
+        // Create SKILL.md file
+        await this.skillService.createFile({
+          skillId: skill.id,
+          path: 'SKILL.md',
+          content: skill.promptTemplate,
+        });
+        // Create manifest.json
+        await this.skillService.createFile({
+          skillId: skill.id,
+          path: 'manifest.json',
+          content: JSON.stringify({
+            name: skill.name,
+            description: skill.description,
+            scripts: [],
+          }, null, 2),
+        });
+      }
+    }
+  }
+
   private async syncSkillsFromDirectory(dir: string) {
     try {
       const entries = await fs.promises.readdir(dir, { withFileTypes: true });
@@ -60,7 +91,7 @@ export class SkillsRegistry implements OnApplicationBootstrap {
           const skillMdPath = path.join(fullPath, 'SKILL.md');
           try {
             await fs.promises.access(skillMdPath);
-            await this.processSkillFile(skillMdPath, entry.name);
+            await this.processSkillDirectory(fullPath, entry.name);
           } catch {
             // No SKILL.md in this dir, skip
           }
@@ -79,7 +110,7 @@ export class SkillsRegistry implements OnApplicationBootstrap {
       ignored: /(^|[/\\])\../,
       persistent: true,
       ignoreInitial: true,
-      depth: 1,
+      depth: 2,
     });
 
     watcher.on('add', (filePath) => this.onSkillFileChanged(filePath));
@@ -89,8 +120,9 @@ export class SkillsRegistry implements OnApplicationBootstrap {
   private async onSkillFileChanged(filePath: string) {
     const basename = path.basename(filePath);
     if (basename === 'SKILL.md') {
-      const dirName = path.basename(path.dirname(filePath));
-      await this.processSkillFile(filePath, dirName);
+      const dirPath = path.dirname(filePath);
+      const dirName = path.basename(dirPath);
+      await this.processSkillDirectory(dirPath, dirName);
     } else {
       await this.processSkillFile(filePath);
     }
@@ -104,9 +136,41 @@ export class SkillsRegistry implements OnApplicationBootstrap {
       const { content, name } = await this.readSkillFile(filePath, nameOverride);
       const description = this.extractSkillDescription(content, filePath);
 
-      await this.upsertSkill({ name, description, content });
+      const skill = await this.upsertSkill({ name, description, content });
+
+      // Create/update the single SkillFileEntity for this standalone file
+      await this.skillFileRepo.deleteBySkillId(skill.id);
+      await this.skillFileRepo.create({
+        path: 'SKILL.md',
+        content,
+        skill: { id: skill.id },
+      });
     } catch (error) {
       this.logger.warn(`Failed to sync skill from ${filePath}: ${error}`);
+    }
+  }
+
+  private async processSkillDirectory(dirPath: string, nameOverride?: string) {
+    try {
+      const skillMdPath = path.join(dirPath, 'SKILL.md');
+      const skillMdContent = await fs.promises.readFile(skillMdPath, 'utf-8');
+      const name = nameOverride || path.basename(dirPath);
+      const description = this.extractSkillDescription(skillMdContent, skillMdPath);
+
+      const skill = await this.upsertSkill({ name, description, content: skillMdContent });
+
+      // Read all files from the directory and sync them
+      const files = await this.skillFilesystemService.readSkillDirectory(dirPath);
+      await this.skillFileRepo.deleteBySkillId(skill.id);
+      for (const file of files) {
+        await this.skillFileRepo.create({
+          path: file.path,
+          content: file.content,
+          skill: { id: skill.id },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to sync skill directory ${dirPath}: ${error}`);
     }
   }
 
@@ -142,19 +206,24 @@ export class SkillsRegistry implements OnApplicationBootstrap {
     return match[1].trim().replace(/^["'](.*)["']$/, '$1');
   }
 
-  private async upsertSkill(data: { name: string; description: string; content: string }) {
+  private async upsertSkill(data: {
+    name: string;
+    description: string;
+    content: string;
+  }) {
     const existingSkill = await this.skillService.findByName(data.name);
 
     if (existingSkill) {
       existingSkill.promptTemplate = data.content;
       existingSkill.description = data.description;
       await this.skillService.update(existingSkill);
-    } else {
-      await this.skillService.create({
-        name: data.name,
-        description: data.description,
-        promptTemplate: data.content,
-      });
+      return existingSkill;
     }
+
+    return this.skillService.create({
+      name: data.name,
+      description: data.description,
+      promptTemplate: data.content,
+    });
   }
 }
