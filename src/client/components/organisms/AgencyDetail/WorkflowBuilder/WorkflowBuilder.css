@@ -150,19 +150,19 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1-5);
-  background: rgba(125, 90, 220, 0.15);
-  border: 1px solid rgba(125, 90, 220, 0.25);
+  background: var(--accent-container);
+  border: 1px solid rgba(6, 182, 212, 0.2);
   border-radius: var(--radius-sm);
   padding: var(--spacing-1) var(--spacing-2);
   font-size: var(--text-xs);
-  color: rgba(125, 90, 220, 0.85);
+  color: var(--accent);
   cursor: pointer;
   margin-top: var(--spacing-2);
   transition: background 0.15s;
 }
 
 .sub-agency-chip:hover {
-  background: rgba(125, 90, 220, 0.25);
+  background: rgba(6, 182, 212, 0.08);
 }
 
 .sub-agency-chip__name {
@@ -206,5 +206,5 @@
 
 .sub-agency-select:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
