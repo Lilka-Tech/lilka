@@ -120,7 +120,10 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         onChange={(e) => {
           if (e.target.value) handleSubAgencySelect(stepId, e.target.value);
         }}
-        onBlur={() => setSubAgencySelectStepId(null)}
+        onBlur={() => {
+          // Delay closing so onChange can fire first when user picks an option
+          setTimeout(() => setSubAgencySelectStepId(null), 150);
+        }}
         autoFocus
       >
         <option value="" disabled>
