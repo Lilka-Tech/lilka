@@ -8,6 +8,7 @@ export const useSkillIDE = (skillId: string) => {
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [localContents, setLocalContents] = useState<Record<string, string>>({});
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const localContentsRef = useRef<Record<string, string>>({});
   const { toast, showError, showSuccess, hideToast } = useToast();
   const utils = trpc.useUtils();
 
@@ -53,31 +54,40 @@ export const useSkillIDE = (skillId: string) => {
   }, []);
 
   const closeTab = useCallback((fileId: string) => {
+    let newTabs: OpenTab[] = [];
     setOpenTabs((prev) => {
-      const filtered = prev.filter((t) => t.fileId !== fileId);
-      return filtered;
+      newTabs = prev.filter((t) => t.fileId !== fileId);
+      return newTabs;
     });
     setActiveTabId((prev) => {
       if (prev === fileId) {
-        const remaining = openTabs.filter((t) => t.fileId !== fileId);
-        return remaining.length > 0 ? remaining[remaining.length - 1].fileId : null;
+        return newTabs.length > 0 ? newTabs[newTabs.length - 1].fileId : null;
       }
       return prev;
     });
-    // Clean up save timer
+    // Flush pending save if dirty, then clean up timer
     if (saveTimers.current[fileId]) {
       clearTimeout(saveTimers.current[fileId]);
       delete saveTimers.current[fileId];
+      const pendingContent = localContentsRef.current[fileId];
+      if (pendingContent !== undefined) {
+        updateFileMutation.mutate({ id: fileId, content: pendingContent });
+      }
     }
     setLocalContents((prev) => {
       const next = { ...prev };
       delete next[fileId];
+      localContentsRef.current = next;
       return next;
     });
-  }, [openTabs]);
+  }, [updateFileMutation]);
 
   const updateContent = useCallback((fileId: string, content: string) => {
-    setLocalContents((prev) => ({ ...prev, [fileId]: content }));
+    setLocalContents((prev) => {
+      const next = { ...prev, [fileId]: content };
+      localContentsRef.current = next;
+      return next;
+    });
     setOpenTabs((prev) =>
       prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: true } : t)),
     );
@@ -87,9 +97,15 @@ export const useSkillIDE = (skillId: string) => {
       clearTimeout(saveTimers.current[fileId]);
     }
     saveTimers.current[fileId] = setTimeout(() => {
-      updateFileMutation.mutate({ id: fileId, content });
-      setOpenTabs((prev) =>
-        prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)),
+      updateFileMutation.mutate(
+        { id: fileId, content },
+        {
+          onSuccess: () => {
+            setOpenTabs((prev) =>
+              prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)),
+            );
+          },
+        },
       );
     }, 800);
   }, [updateFileMutation]);
