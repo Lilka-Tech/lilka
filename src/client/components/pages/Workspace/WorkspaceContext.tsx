@@ -15,6 +15,7 @@ type PanelType =
   | 'AGENT_DETAIL'
   | 'TASKS_DASHBOARD'
   | 'TRIGGERS_DASHBOARD'
+  | 'TRIGGER_DETAIL'
   | 'FILE_BROWSER'
   | 'SKILL_DETAIL';
 
@@ -35,6 +36,8 @@ interface WorkspaceContextProps {
   setSelectedAgentId: (id: string | null) => void;
   selectedSkillId: string | null;
   setSelectedSkillId: (id: string | null) => void;
+  selectedTriggerId: string | null;
+  setSelectedTriggerId: (id: string | null) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextProps | undefined>(undefined);
@@ -48,6 +51,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
+  const [selectedTriggerId, setSelectedTriggerId] = useState<string | null>(null);
 
   const toggleLeftSidebar = useCallback(() => setIsLeftSidebarOpen((prev) => !prev), []);
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
@@ -71,6 +75,8 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       setSelectedAgentId,
       selectedSkillId,
       setSelectedSkillId,
+      selectedTriggerId,
+      setSelectedTriggerId,
     }),
     [
       activePanel,
@@ -84,6 +90,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       selectedFilePath,
       selectedAgentId,
       selectedSkillId,
+      selectedTriggerId,
     ],
   );
 
