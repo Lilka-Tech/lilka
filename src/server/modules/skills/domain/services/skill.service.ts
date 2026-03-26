@@ -38,8 +38,31 @@ export class SkillService {
   }
 
   async create(data: CreateSkillInput) {
-    await this.writeSkillFile(data.name, data.description, data.promptTemplate);
-    return this.repo.create(data);
+    const skill = await this.repo.create(data);
+
+    await this.fileRepo.create({
+      path: 'SKILL.md',
+      content: data.promptTemplate,
+      skill: { id: skill.id },
+    });
+
+    await this.fileRepo.create({
+      path: 'manifest.json',
+      content: JSON.stringify(
+        {
+          name: data.name,
+          description: data.description,
+          scripts: [],
+        },
+        null,
+        2,
+      ),
+      skill: { id: skill.id },
+    });
+
+    await this.syncToFilesystem(skill.id);
+
+    return this.repo.findById(skill.id);
   }
 
   async update(data: UpdateSkillInput) {
