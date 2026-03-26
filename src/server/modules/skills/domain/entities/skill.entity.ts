@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { SkillFileEntity } from './skill-file.entity';
 
 @Entity()
 export class SkillEntity {
@@ -13,4 +14,7 @@ export class SkillEntity {
 
   @Column('text')
   promptTemplate!: string;
+
+  @OneToMany(() => SkillFileEntity, (file) => file.skill, { cascade: true, eager: true })
+  files!: SkillFileEntity[];
 }
