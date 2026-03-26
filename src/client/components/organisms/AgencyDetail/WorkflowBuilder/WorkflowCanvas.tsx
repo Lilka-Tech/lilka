@@ -159,13 +159,23 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     const hasSubAgency = !!step.subAgencyId;
 
     if (hasSubAgency) {
+      const agencyName = getAgencyName(step.subAgencyId);
       return (
-        <>
-          <div className="sub-agency-group">
-            <div className="parallel-group__label">Sub-agência</div>
-            {renderSubAgencyChip(step)}
+        <div className="sub-agency-group">
+          <div className="parallel-group__label">Sub-agência</div>
+          <div className="parallel-group__steps">
+            <div className="sub-agency-node" onClick={() => onSelectStep(step.id)}>
+              <span className="sub-agency-node__name">{agencyName || 'Sub-agência'}</span>
+              <button
+                type="button"
+                className="sub-agency-node__remove"
+                onClick={(e) => { e.stopPropagation(); onClearSubAgency(step.id); }}
+              >
+                {'\u2715'}
+              </button>
+            </div>
           </div>
-        </>
+        </div>
       );
     }
 
