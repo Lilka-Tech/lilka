@@ -16,8 +16,8 @@
 }
 
 .lilka-input:focus {
-  border-color: rgba(206, 189, 255, 0.2); /* var(--primary) with opacity */
-  box-shadow: 0 0 0 4px rgba(206, 189, 255, 0.1);
+  border-color: rgba(6, 182, 212, 0.3);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.08);
 }
 
 .lilka-input.input-error {
