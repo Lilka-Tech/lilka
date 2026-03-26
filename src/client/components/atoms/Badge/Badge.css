@@ -22,9 +22,9 @@
 
 /* Variants */
 .badge-primary {
-  background: rgba(206, 189, 255, 0.15); /* primary low opacity */
-  color: var(--primary);
-  border: 1px solid rgba(206, 189, 255, 0.3);
+  background: rgba(6, 182, 212, 0.1);
+  color: var(--accent);
+  border: 1px solid rgba(6, 182, 212, 0.2);
 }
 
 .badge-secondary {
