@@ -119,8 +119,8 @@
 
 /* Permissions list (tools & skills) */
 .agent-permissions-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--spacing-2);
 }
 
@@ -128,7 +128,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-1-5) var(--spacing-2);
   border-radius: var(--radius-sm);
   background: var(--surface-container);
 }
@@ -148,11 +148,7 @@
 }
 
 .agent-permission-item-desc {
-  font-size: var(--text-xs);
-  color: var(--on-surface-variant);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: none;
 }
 
 /* 3-state tool selector */
@@ -166,7 +162,7 @@
 
 .tool-permission-selector button {
   padding: var(--spacing-1) var(--spacing-2);
-  font-size: var(--text-xs);
+  font-size: 0.65rem;
   border: none;
   background: var(--surface);
   color: var(--on-surface-variant);
@@ -180,17 +176,17 @@
 
 .tool-permission-selector button.active-denied {
   background: var(--error);
-  color: var(--on-error, #fff);
+  color: var(--on-accent);
 }
 
 .tool-permission-selector button.active-allowed {
   background: var(--accent);
-  color: var(--on-primary, #fff);
+  color: var(--on-accent);
 }
 
 .tool-permission-selector button.active-ask {
-  background: var(--tertiary, #e8a800);
-  color: var(--on-tertiary, #fff);
+  background: var(--warning);
+  color: var(--on-primary);
 }
 
 /* Skill toggle */
@@ -227,7 +223,7 @@
   left: 2px;
   width: 16px;
   height: 16px;
-  background: #fff;
+  background: var(--on-primary);
   border-radius: 50%;
   transition: transform 0.2s;
 }
