@@ -1,0 +1,40 @@
+/* SkillIDE.css */
+.skill-ide {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  grid-template-rows: auto 1fr;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.skill-ide__tree {
+  grid-row: 1 / -1;
+  border-right: 1px solid var(--outline-variant);
+  overflow-y: auto;
+  background: var(--surface-container-low);
+  padding: var(--spacing-2);
+}
+
+.skill-ide__tabs {
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+}
+
+.skill-ide__editor {
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-ide__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  color: var(--on-surface-variant);
+}
