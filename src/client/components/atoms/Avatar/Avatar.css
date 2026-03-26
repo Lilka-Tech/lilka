@@ -35,5 +35,5 @@
 .avatar-mascot {
   background: var(--primary-container);
   color: var(--on-primary-container);
-  box-shadow: 0 0 12px rgba(206, 189, 255, 0.3);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.2);
 }
