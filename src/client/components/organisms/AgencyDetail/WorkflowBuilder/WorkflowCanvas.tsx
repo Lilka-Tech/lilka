@@ -204,13 +204,20 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
             {i > 0 && <StepConnector />}
             <div className="step-column">
               {hasParallels ? (
-                <div className="parallel-group">
-                  <div className="parallel-group__label">Paralelo</div>
-                  <div className="parallel-group__steps">
-                    {col.parallelSteps.map((ps) => renderStepNode(ps, { isParallel: true }))}
+                <>
+                  {renderStepNode(col.parentStep, {
+                    isDraggable: !isFirst,
+                    isEntrypoint: isFirst,
+                    isOutput: isLast && columns.length > 1,
+                  })}
+                  <div className="parallel-group">
+                    <div className="parallel-group__label">Paralelo</div>
+                    <div className="parallel-group__steps">
+                      {col.parallelSteps.map((ps) => renderStepNode(ps, { isParallel: true }))}
+                    </div>
+                    {renderBelowButton(col, isFirst, isLast)}
                   </div>
-                  {renderBelowButton(col, isFirst, isLast)}
-                </div>
+                </>
               ) : (
                 <>
                   {renderStepNode(col.parentStep, {

@@ -1,6 +1,7 @@
 .step-node {
   min-width: 220px;
   max-width: 280px;
+  min-height: 72px;
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--surface-container);
   border: 2px solid var(--outline-variant);
@@ -163,4 +164,10 @@
 
 .step-node--output {
   border-color: var(--outline);
+}
+
+.step-node__agent-name {
+  margin-top: var(--spacing-1);
+  font-size: var(--text-xs);
+  opacity: 0.7;
 }
