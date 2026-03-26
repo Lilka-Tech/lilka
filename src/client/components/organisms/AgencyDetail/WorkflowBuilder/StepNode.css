@@ -155,6 +155,12 @@
   margin-top: var(--spacing-1);
 }
 
+.step-node--parallel {
+  border-left: 4px solid var(--accent);
+  min-width: 160px;
+  max-width: 220px;
+}
+
 .step-node--output {
   border-color: var(--outline);
 }

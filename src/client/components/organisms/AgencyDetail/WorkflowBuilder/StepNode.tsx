@@ -21,6 +21,7 @@ export interface StepNodeProps {
   isEntrypoint?: boolean;
   isOutput?: boolean;
   isExecuting?: boolean;
+  isParallel?: boolean;
   agentId?: string;
   subAgencyId?: string;
   agentName?: string;
@@ -50,6 +51,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   isEntrypoint = false,
   isOutput = false,
   isExecuting = false,
+  isParallel = false,
   agentId,
   subAgencyId,
   agentName,
@@ -109,6 +111,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
     isEntrypoint && 'step-node--entrypoint',
     isOutput && 'step-node--output',
     isExecuting && 'step-node--executing',
+    isParallel && 'step-node--parallel',
   ]
     .filter(Boolean)
     .join(' ');
