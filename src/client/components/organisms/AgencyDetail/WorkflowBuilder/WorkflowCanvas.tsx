@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from '../../../atoms/Icon/Icon';
 import { AddStepButton } from './AddStepButton';
 import { StepConnector } from './StepConnector';
 import { StepNode } from './StepNode';
@@ -159,20 +160,26 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     const hasSubAgency = !!step.subAgencyId;
 
     if (hasSubAgency) {
-      const agencyName = getAgencyName(step.subAgencyId);
+      const agName = getAgencyName(step.subAgencyId);
       return (
         <div className="sub-agency-group">
           <div className="parallel-group__label">Sub-agência</div>
           <div className="parallel-group__steps">
             <div className="sub-agency-node" onClick={() => onSelectStep(step.id)}>
-              <span className="sub-agency-node__name">{agencyName || 'Sub-agência'}</span>
-              <button
-                type="button"
-                className="sub-agency-node__remove"
-                onClick={(e) => { e.stopPropagation(); onClearSubAgency(step.id); }}
-              >
-                {'\u2715'}
-              </button>
+              <div className="sub-agency-node__header">
+                <span className="sub-agency-node__drag-icon">
+                  <Icon name="menu" size={12} />
+                </span>
+                <span className="sub-agency-node__name">{agName || 'Sub-agência'}</span>
+                <button
+                  type="button"
+                  className="sub-agency-node__remove"
+                  onClick={(e) => { e.stopPropagation(); onClearSubAgency(step.id); }}
+                >
+                  <Icon name="trash" size={12} />
+                </button>
+              </div>
+              <div className="sub-agency-node__subtitle">{step.name}</div>
             </div>
           </div>
         </div>
