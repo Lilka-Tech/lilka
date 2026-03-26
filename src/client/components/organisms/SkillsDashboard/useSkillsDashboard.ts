@@ -41,9 +41,13 @@ export const useSkillsDashboard = () => {
   });
 
   const createSkill = trpc.skillRouter.createSkill.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       utils.skillRouter.querySkills.invalidate();
       showSuccess('Skill criada com sucesso!');
+      if (data?.id) {
+        setSelectedSkillId(data.id);
+        setActivePanel('SKILL_DETAIL');
+      }
     },
     onError: (err) => {
       showError(`Erro ao criar skill: ${err.message || 'Erro desconhecido'}`);

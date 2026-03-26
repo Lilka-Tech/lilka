@@ -5,6 +5,8 @@ import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
 import type { CreateSkillForm } from './types';
 
+
+
 interface CreateSkillProps {
   isPending: boolean;
   onCreate: (form: CreateSkillForm) => void;
@@ -24,8 +26,11 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
     };
 
   const handleCreate = () => {
-    if (!form.name.trim() || !form.promptTemplate.trim()) return;
-    onCreate(form);
+    if (!form.name.trim()) return;
+    onCreate({
+      ...form,
+      promptTemplate: `# ${form.name}\n\n${form.description}\n`,
+    });
   };
 
   const handleClear = () => {
@@ -53,20 +58,6 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
           value={form.description}
           onChange={handleChange('description')}
         />
-        <div className="form-field">
-          <label>
-            <Typography variant="label" className="field-label">
-              Prompt Template
-            </Typography>
-            <textarea
-              className="lilka-textarea skill-template-textarea"
-              placeholder={'Você é um especialista em...\n\nInstruções...'}
-              value={form.promptTemplate}
-              onChange={handleChange('promptTemplate')}
-              rows={12}
-            />
-          </label>
-        </div>
       </div>
 
       <div className="skills-create-actions">
@@ -76,7 +67,7 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
         <Button
           variant="primary"
           onClick={handleCreate}
-          disabled={isPending || !form.name.trim() || !form.promptTemplate.trim()}
+          disabled={isPending || !form.name.trim()}
         >
           {isPending ? 'Criando...' : 'Criar Skill'}
         </Button>
