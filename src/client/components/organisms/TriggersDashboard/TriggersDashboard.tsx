@@ -3,11 +3,13 @@ import { useRef, useState } from 'react';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
+import { Icon } from '../../atoms/Icon/Icon';
 import { Input } from '../../atoms/Input/Input';
 import { Select } from '../../atoms/Select/Select';
 import { Typography } from '../../atoms/Typography/Typography';
 import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './TriggersDashboard.css';
 
 interface TriggerForm {
@@ -29,8 +31,8 @@ const emptyForm: TriggerForm = {
 };
 
 export const TriggersDashboard: React.FC = () => {
+  const { setActivePanel, setSelectedTriggerId } = useWorkspace();
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<TriggerForm>(emptyForm);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -45,60 +47,21 @@ export const TriggersDashboard: React.FC = () => {
     },
   });
 
-  const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-      resetForm();
-    },
-  });
-
-  const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-    },
-  });
-
   const resetForm = () => {
     setShowForm(false);
-    setEditingId(null);
     setForm(emptyForm);
   };
 
   const handleSubmit = () => {
     if (!form.folderPath || !form.agencyId) return;
-    const data = {
+    createTrigger.mutate({
       folderPath: form.folderPath,
       agencyId: form.agencyId,
       isActive: form.isActive,
       watchForAdditions: form.watchForAdditions,
       watchForModifications: form.watchForModifications,
       filePattern: form.filePattern || undefined,
-    };
-    if (editingId) {
-      updateTrigger.mutate({ id: editingId, ...data });
-    } else {
-      createTrigger.mutate(data);
-    }
-  };
-
-  const handleEdit = (trigger: any) => {
-    setEditingId(trigger.id);
-    setForm({
-      folderPath: trigger.folderPath,
-      agencyId: trigger.agencyId,
-      isActive: trigger.isActive ?? true,
-      watchForAdditions: trigger.watchForAdditions ?? true,
-      watchForModifications: trigger.watchForModifications ?? false,
-      filePattern: trigger.filePattern || '',
     });
-    setShowForm(true);
-    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  };
-
-  const handleDelete = (id: string) => {
-    if (confirm('Excluir este trigger?')) {
-      deleteTrigger.mutate(id);
-    }
   };
 
   const getAgencyName = (agencyId: string) =>
@@ -109,7 +72,7 @@ export const TriggersDashboard: React.FC = () => {
 
   return (
     <div className="lilka-triggers-dashboard">
-      <PanelHeader title="Triggers" icon="folder" onActionClick={() => { setShowForm(!showForm); if (showForm) resetForm(); }} actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'} />
+      <PanelHeader title="Triggers" icon="zap" onActionClick={() => { setShowForm(!showForm); if (showForm) resetForm(); }} actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'} />
       <div className="triggers-content">
         <div className="triggers-header-actions">
           <Typography variant="body" color="surface-variant">
@@ -118,8 +81,8 @@ export const TriggersDashboard: React.FC = () => {
         </div>
 
         {showForm && (
-          <div ref={formRef} className={`trigger-form ${editingId ? 'trigger-form--editing' : ''}`}>
-            <Typography variant="label">{editingId ? 'Editar Trigger' : 'Novo Trigger'}</Typography>
+          <div ref={formRef} className="trigger-form">
+            <Typography variant="label">Novo Trigger</Typography>
             <div className="trigger-form-fields">
               <div className="trigger-form-row">
                 <span className="trigger-form-label">Caminho da Pasta</span>
@@ -130,7 +93,7 @@ export const TriggersDashboard: React.FC = () => {
                 />
               </div>
               <div className="trigger-form-row">
-                <span className="trigger-form-label">Agencia</span>
+                <span className="trigger-form-label">Agência</span>
                 <Select
                   fullWidth
                   value={form.agencyId}
@@ -145,7 +108,7 @@ export const TriggersDashboard: React.FC = () => {
                 </Select>
               </div>
               <div className="trigger-form-row">
-                <span className="trigger-form-label">Padrao de Arquivo (regex)</span>
+                <span className="trigger-form-label">Padrão de Arquivo (regex)</span>
                 <Input
                   fullWidth
                   value={form.filePattern}
@@ -170,7 +133,7 @@ export const TriggersDashboard: React.FC = () => {
                       setForm((f) => ({ ...f, watchForAdditions: e.target.checked }))
                     }
                   />
-                  Observar adicoes
+                  Observar adições
                 </label>
                 <label className="trigger-checkbox">
                   <input
@@ -180,7 +143,7 @@ export const TriggersDashboard: React.FC = () => {
                       setForm((f) => ({ ...f, watchForModifications: e.target.checked }))
                     }
                   />
-                  Observar modificacoes
+                  Observar modificações
                 </label>
               </div>
             </div>
@@ -192,11 +155,10 @@ export const TriggersDashboard: React.FC = () => {
                 disabled={
                   !form.folderPath ||
                   !form.agencyId ||
-                  createTrigger.isPending ||
-                  updateTrigger.isPending
+                  createTrigger.isPending
                 }
               >
-                {editingId ? 'Salvar' : 'Criar'}
+                Criar
               </Button>
               <Button variant="cancel" size="sm" onClick={resetForm}>
                 Cancelar
@@ -215,12 +177,18 @@ export const TriggersDashboard: React.FC = () => {
               Erro: {error.message}
             </Typography>
           ) : triggerList.length === 0 ? (
-            <Typography variant="body" color="surface-variant">
-              Nenhum trigger configurado.
-            </Typography>
+            <div className="dashboard-empty-state">
+              <Icon name="zap" size={48} className="empty-state-icon" />
+              <Typography variant="body" color="surface-variant">
+                Nenhum trigger configurado.
+              </Typography>
+              <Typography variant="label" color="surface-variant">
+                Clique em 'Novo Trigger' para criar um.
+              </Typography>
+            </div>
           ) : (
             triggerList.map((trigger: any) => (
-              <Card key={trigger.id} variant="outlined" className="trigger-card" onClick={() => handleEdit(trigger)}>
+              <Card key={trigger.id} variant="outlined" className="trigger-card" onClick={() => { setSelectedTriggerId(trigger.id); setActivePanel('TRIGGER_DETAIL'); }}>
                 <div className="trigger-card-header">
                   <Typography variant="body">{trigger.folderPath}</Typography>
                   <Badge
@@ -231,18 +199,18 @@ export const TriggersDashboard: React.FC = () => {
                 </div>
                 <div className="trigger-card-badges">
                   <Badge
-                    label={`Agencia: ${getAgencyName(trigger.agencyId)}`}
+                    label={`Agência: ${getAgencyName(trigger.agencyId)}`}
                     variant="primary"
                     size="sm"
                   />
                   {trigger.watchForAdditions && (
-                    <Badge label="Adicoes" variant="outline" size="sm" />
+                    <Badge label="Adições" variant="outline" size="sm" />
                   )}
                   {trigger.watchForModifications && (
-                    <Badge label="Modificacoes" variant="outline" size="sm" />
+                    <Badge label="Modificações" variant="outline" size="sm" />
                   )}
                   {trigger.filePattern && (
-                    <Badge label={`Padrao: ${trigger.filePattern}`} variant="outline" size="sm" />
+                    <Badge label={`Padrão: ${trigger.filePattern}`} variant="outline" size="sm" />
                   )}
                 </div>
               </Card>

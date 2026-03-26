@@ -17,6 +17,7 @@ import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon
 import { SkillDetailPage } from '../../organisms/SkillsDashboard/SkillDetailPage';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
 import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
+import { TriggerDetailPage } from '../../organisms/TriggersDashboard/TriggerDetailPage';
 import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDashboard';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
 import { useWorkspace, WorkspaceProvider } from './WorkspaceContext';
@@ -67,6 +68,8 @@ export const WorkspaceContent: React.FC = () => {
           <TasksDashboard />
         ) : activePanel === 'TRIGGERS_DASHBOARD' ? (
           <TriggersDashboard />
+        ) : activePanel === 'TRIGGER_DETAIL' ? (
+          <TriggerDetailPage />
         ) : activePanel === 'FILE_BROWSER' ? (
           <FileBrowser />
         ) : activePanel === 'SKILL_DETAIL' ? (
