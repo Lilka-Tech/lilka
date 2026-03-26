@@ -17,7 +17,8 @@ type PanelType =
   | 'TRIGGERS_DASHBOARD'
   | 'TRIGGER_DETAIL'
   | 'FILE_BROWSER'
-  | 'SKILL_DETAIL';
+  | 'SKILL_DETAIL'
+  | 'ONLINE_SKILL_DETAIL';
 
 interface WorkspaceContextProps {
   activePanel: PanelType;
@@ -38,6 +39,8 @@ interface WorkspaceContextProps {
   setSelectedSkillId: (id: string | null) => void;
   selectedTriggerId: string | null;
   setSelectedTriggerId: (id: string | null) => void;
+  selectedOnlineSkill: { name: string; description?: string; repo: string } | null;
+  setSelectedOnlineSkill: (skill: { name: string; description?: string; repo: string } | null) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextProps | undefined>(undefined);
@@ -52,6 +55,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [selectedTriggerId, setSelectedTriggerId] = useState<string | null>(null);
+  const [selectedOnlineSkill, setSelectedOnlineSkill] = useState<{ name: string; description?: string; repo: string } | null>(null);
 
   const toggleLeftSidebar = useCallback(() => setIsLeftSidebarOpen((prev) => !prev), []);
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
@@ -77,6 +81,8 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       setSelectedSkillId,
       selectedTriggerId,
       setSelectedTriggerId,
+      selectedOnlineSkill,
+      setSelectedOnlineSkill,
     }),
     [
       activePanel,
@@ -91,6 +97,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       selectedAgentId,
       selectedSkillId,
       selectedTriggerId,
+      selectedOnlineSkill,
     ],
   );
 
