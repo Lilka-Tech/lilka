@@ -148,15 +148,21 @@ export const StepNode: React.FC<StepNodeProps> = ({
       </div>
 
       {!isSelected && !isOverlay && (
-        <div className="step-node__badges">
-          {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
-          {isOutput && <Badge label="Output" variant="outline" size="sm" />}
-          {isSubAgency && <Badge label="Sub-agência" variant="primary" size="sm" />}
-          {!isSubAgency && agentName && <Badge label={agentName} variant="secondary" size="sm" />}
-          {!isSubAgency && (reexecutions ?? 0) > 0 && (
-            <Badge label={`×${reexecutions}`} variant="outline" size="sm" />
+        <>
+          {agentName && !isSubAgency && (
+            <Typography variant="label" color="surface-variant" className="step-node__agent-name">
+              {agentName}
+            </Typography>
           )}
-        </div>
+          <div className="step-node__badges">
+            {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
+            {isOutput && <Badge label="Output" variant="outline" size="sm" />}
+            {isSubAgency && <Badge label="Sub-agência" variant="primary" size="sm" />}
+            {!isSubAgency && (reexecutions ?? 0) > 0 && (
+              <Badge label={`×${reexecutions}`} variant="outline" size="sm" />
+            )}
+          </div>
+        </>
       )}
 
       {isSelected && !isOverlay && (
