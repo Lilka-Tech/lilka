@@ -96,7 +96,7 @@
 
 /* Vertical connector from parent step to group below */
 .step-column--has-parallels > .parallel-group::before,
-.step-column--has-parallels > .sub-agency-group::before {
+.step-column--has-parallels > .sub-agency-node::before {
   content: '';
   position: absolute;
   top: -20px;
@@ -109,7 +109,7 @@
 
 /* Arrow at bottom of vertical connector */
 .step-column--has-parallels > .parallel-group::after,
-.step-column--has-parallels > .sub-agency-group::after {
+.step-column--has-parallels > .sub-agency-node::after {
   content: '';
   position: absolute;
   top: -6px;
@@ -186,19 +186,6 @@
 }
 
 /* Sub-agency group (attachment below step) */
-.sub-agency-group {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 24px;
-  border: 2px dashed var(--secondary-container);
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-3);
-  padding-top: var(--spacing-1);
-  background: var(--surface-container-lowest);
-  z-index: 5;
-}
 
 /* Sub-agency chip */
 .sub-agency-chip {
@@ -242,17 +229,27 @@
   opacity: 1;
 }
 
-/* Sub-agency node — mirrors StepNode layout exactly */
+/* Sub-agency node — mirrors StepNode layout, positioned below parent */
+.step-column--has-parallels > .sub-agency-node {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 24px;
+  z-index: 5;
+}
+
 .sub-agency-node {
   min-width: 220px;
   max-width: 280px;
-  min-height: 72px;
+  min-height: 56px;
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--surface-container);
   border: 2px solid var(--outline-variant);
   border-left: 4px solid var(--secondary-container);
   border-radius: var(--radius-md);
   cursor: pointer;
+  position: relative;
   transition: border-color 0.15s;
 }
 
