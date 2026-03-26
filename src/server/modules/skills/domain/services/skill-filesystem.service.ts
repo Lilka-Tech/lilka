@@ -1,0 +1,60 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { Injectable, Logger } from '@nestjs/common';
+
+@Injectable()
+export class SkillFilesystemService {
+  private readonly logger = new Logger(SkillFilesystemService.name);
+  private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
+
+  async syncSkillToFilesystem(
+    skillName: string,
+    files: { path: string; content: string }[],
+  ): Promise<void> {
+    const skillDir = path.join(this.skillsDir, skillName);
+    await fs.promises.rm(skillDir, { recursive: true, force: true });
+
+    for (const file of files) {
+      const filePath = path.join(skillDir, file.path);
+      const dir = path.dirname(filePath);
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(filePath, file.content, 'utf-8');
+    }
+
+    this.logger.debug(`Synced skill "${skillName}" to filesystem (${files.length} files)`);
+  }
+
+  async removeSkillDirectory(skillName: string): Promise<void> {
+    const skillDir = path.join(this.skillsDir, skillName);
+    try {
+      await fs.promises.rm(skillDir, { recursive: true, force: true });
+    } catch {
+      // Directory may not exist
+    }
+  }
+
+  async readSkillDirectory(dirPath: string): Promise<{ path: string; content: string }[]> {
+    const files: { path: string; content: string }[] = [];
+    await this.walkDirectory(dirPath, dirPath, files);
+    return files;
+  }
+
+  private async walkDirectory(
+    basePath: string,
+    currentPath: string,
+    files: { path: string; content: string }[],
+  ): Promise<void> {
+    const entries = await fs.promises.readdir(currentPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(currentPath, entry.name);
+      if (entry.isDirectory()) {
+        await this.walkDirectory(basePath, fullPath, files);
+      } else {
+        const relativePath = path.relative(basePath, fullPath);
+        const content = await fs.promises.readFile(fullPath, 'utf-8');
+        files.push({ path: relativePath, content });
+      }
+    }
+  }
+}

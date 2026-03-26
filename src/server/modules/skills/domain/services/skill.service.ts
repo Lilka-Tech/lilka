@@ -12,6 +12,7 @@ import {
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillCliService } from './skill-cli.service';
+import { SkillFilesystemService } from './skill-filesystem.service';
 
 @Injectable()
 export class SkillService {
@@ -21,6 +22,7 @@ export class SkillService {
     private readonly repo: SkillRepositoryService,
     private readonly cli: SkillCliService,
     private readonly fileRepo: SkillFileRepositoryService,
+    private readonly filesystemService: SkillFilesystemService,
   ) {}
 
   findAll() {
@@ -88,6 +90,7 @@ export class SkillService {
       skill: { id: data.skillId },
     });
     await this.syncPromptTemplate(data.skillId);
+    await this.syncToFilesystem(data.skillId);
     return file;
   }
 
@@ -102,6 +105,7 @@ export class SkillService {
 
     if (existing.skill) {
       await this.syncPromptTemplate(existing.skill.id);
+      await this.syncToFilesystem(existing.skill.id);
     }
     return updated;
   }
@@ -113,7 +117,18 @@ export class SkillService {
     await this.fileRepo.delete(fileId);
     if (skillId) {
       await this.syncPromptTemplate(skillId);
+      await this.syncToFilesystem(skillId);
     }
+  }
+
+  private async syncToFilesystem(skillId: string) {
+    const skill = await this.repo.findById(skillId);
+    if (!skill) return;
+    const files = await this.fileRepo.findBySkillId(skillId);
+    await this.filesystemService.syncSkillToFilesystem(
+      skill.name,
+      files.map((f) => ({ path: f.path, content: f.content })),
+    );
   }
 
   private async syncPromptTemplate(skillId: string) {
