@@ -124,7 +124,7 @@ interface SelectedFile {
 }
 
 export const FileBrowser: React.FC = () => {
-  const { selectedFilePath, setSelectedFilePath, setActivePanel } = useWorkspace();
+  const { selectedFilePath, setSelectedFilePath, setActivePanel, isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(320);
@@ -270,9 +270,17 @@ export const FileBrowser: React.FC = () => {
             type="button"
             title={showHidden ? 'Ocultar arquivos ocultos' : 'Mostrar arquivos ocultos'}
           >
-            <Icon name="eye" size={14} />
+            <Icon name={showHidden ? 'eye-off' : 'eye'} size={14} />
           </button>
         )}
+        <button
+          className="panel-sidebar-toggle"
+          onClick={toggleRightSidebar}
+          type="button"
+          aria-label={isRightSidebarOpen ? 'Recolher chat' : 'Expandir chat'}
+        >
+          <Icon name={isRightSidebarOpen ? 'panel-right' : 'menu'} size={18} />
+        </button>
       </div>
 
       <div className="file-browser-body" ref={bodyRef}>
@@ -290,7 +298,15 @@ export const FileBrowser: React.FC = () => {
               </Typography>
             </div>
           ) : filteredEntries && filteredEntries.length > 0 ? (
-            filteredEntries.map((entry) => (
+            <>
+              {!showHidden && hiddenCount > 0 && (
+                <div className="file-browser-hidden-banner">
+                  <Typography variant="body" color="surface-variant">
+                    {hiddenCount} oculto(s)
+                  </Typography>
+                </div>
+              )}
+              {filteredEntries.map((entry) => (
               <div
                 key={entry.name}
                 className={`file-browser-entry ${selectedFile?.name === entry.name && !entry.isDirectory ? 'selected' : ''}`}
@@ -303,10 +319,11 @@ export const FileBrowser: React.FC = () => {
                   <Typography variant="body">{entry.name}</Typography>
                 </span>
                 <span className="file-browser-entry-meta">
-                  {entry.isDirectory ? '--' : formatSize(entry.size)}
+                  {entry.isDirectory ? '' : formatSize(entry.size)}
                 </span>
               </div>
-            ))
+            ))}
+            </>
           ) : (
             <div className="file-browser-empty">
               <Typography variant="body" color="surface-variant">
