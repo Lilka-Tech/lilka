@@ -120,7 +120,7 @@
 /* Chip list container */
 .agent-chips-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--spacing-2);
 }
 
@@ -136,7 +136,8 @@
   color: var(--on-surface-variant);
   cursor: pointer;
   transition: all 0.15s;
-  white-space: nowrap;
+  text-align: center;
+  word-break: break-word;
 }
 
 .agent-chip:hover {
