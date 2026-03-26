@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { Toast } from '../../molecules/Toast/Toast';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CreateSkill } from './CreateSkill';
 import { InstalledSkills } from './InstalledSkills';
 import { SearchSkills } from './SearchSkills';
@@ -14,6 +15,12 @@ type Tab = 'installed' | 'search' | 'create';
 export const SkillsDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('installed');
   const skills = useSkillsDashboard();
+  const { setActivePanel, setSelectedOnlineSkill } = useWorkspace();
+
+  const handleViewOnlineSkill = (skill: { name: string; description?: string; repo: string }) => {
+    setSelectedOnlineSkill(skill);
+    setActivePanel('ONLINE_SKILL_DETAIL');
+  };
 
   return (
     <div className="lilka-skills-dash">
@@ -50,10 +57,9 @@ export const SkillsDashboard: React.FC = () => {
             searchResults={skills.searchResults}
             searching={skills.searching}
             searchError={skills.searchError}
-            installing={skills.installing}
             onQueryChange={skills.setSearchQuery}
             onSearch={skills.handleSearch}
-            onInstall={skills.handleInstall}
+            onView={handleViewOnlineSkill}
           />
         )}
 

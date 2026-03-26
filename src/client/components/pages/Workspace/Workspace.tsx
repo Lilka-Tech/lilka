@@ -14,6 +14,7 @@ import { FileBrowser } from '../../organisms/FileBrowser/FileBrowser';
 import { FileExplorerSidebar } from '../../organisms/FileTree/FileExplorerSidebar';
 import { QuickViewModal } from '../../organisms/QuickView/QuickViewModal';
 import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon';
+import { OnlineSkillDetailPage } from '../../organisms/SkillsDashboard/OnlineSkillDetailPage';
 import { SkillDetailPage } from '../../organisms/SkillsDashboard/SkillDetailPage';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
 import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
@@ -74,6 +75,8 @@ export const WorkspaceContent: React.FC = () => {
           <FileBrowser />
         ) : activePanel === 'SKILL_DETAIL' ? (
           <SkillDetailPage />
+        ) : activePanel === 'ONLINE_SKILL_DETAIL' ? (
+          <OnlineSkillDetailPage />
         ) : (
           <AgentsDashboard />
         )
