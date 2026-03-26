@@ -54,11 +54,10 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({
 
   if (disabled) {
     return (
-      <div className="add-step-btn-wrapper add-step-btn-wrapper--below">
+      <div className="add-step-btn-wrapper add-step-btn-wrapper--below" title={disabledMessage}>
         <button
           type="button"
           className="add-step-btn add-step-btn--text add-step-btn--disabled"
-          title={disabledMessage}
           disabled
         >
           {label || '+ Opções'}

@@ -1,6 +1,6 @@
 .step-node {
-  min-width: 180px;
-  max-width: 220px;
+  min-width: 220px;
+  max-width: 280px;
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--surface-container);
   border: 2px solid var(--outline-variant);
@@ -20,8 +20,8 @@
 .step-node--selected {
   border-color: var(--secondary-container);
   box-shadow: 0 0 0 1px var(--secondary-container);
-  max-width: 300px;
-  min-width: 240px;
+  max-width: 360px;
+  min-width: 280px;
   cursor: default;
 }
 

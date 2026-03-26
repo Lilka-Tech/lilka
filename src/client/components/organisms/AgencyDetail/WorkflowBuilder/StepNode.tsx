@@ -75,6 +75,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
   const [form, setForm] = useState({
     name,
+    description: '' as string,
     agentId: agentId || '',
     numberOfReexecutions: reexecutions || 0,
   });
@@ -82,6 +83,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   useEffect(() => {
     setForm({
       name,
+      description: '',
       agentId: agentId || '',
       numberOfReexecutions: reexecutions || 0,
     });
@@ -90,13 +92,14 @@ export const StepNode: React.FC<StepNodeProps> = ({
   const handleSave = () => {
     onUpdate?.({
       name: form.name,
+      description: form.description || undefined,
       agentId: form.agentId || undefined,
       numberOfReexecutions: form.numberOfReexecutions || undefined,
     });
     onClick?.();
   };
 
-  const displayName = isSubAgency ? agencyName || name : name;
+  const displayName = isEntrypoint ? 'Input' : isOutput ? 'Output' : isSubAgency ? agencyName || name : name;
 
   const classNames = [
     'step-node',
@@ -159,8 +162,18 @@ export const StepNode: React.FC<StepNodeProps> = ({
             <span className="step-edit-inline-label">Nome</span>
             <Input
               fullWidth
-              value={form.name}
+              value={isEntrypoint ? 'Input' : isOutput ? 'Output' : form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              readOnly={isEntrypoint || isOutput}
+            />
+          </div>
+          <div className="step-edit-inline-field">
+            <span className="step-edit-inline-label">Descrição</span>
+            <Input
+              fullWidth
+              value={form.description || ''}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              placeholder="Descreva o objetivo deste step"
             />
           </div>
           <div className="step-edit-inline-field">
