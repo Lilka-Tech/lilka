@@ -176,7 +176,8 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         <AddStepButton
           direction="below"
           onAdd={() => onAddParallel(step.id)}
-          label="+ Step paralelo"
+          onSelectSubAgency={() => setSubAgencySelectStepId(step.id)}
+          label="+"
         />
       );
     }
