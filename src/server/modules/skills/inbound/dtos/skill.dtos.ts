@@ -16,8 +16,37 @@ export const UpdateSkillSchema = z.object({
 export type CreateSkillInput = z.infer<typeof CreateSkillSchema>;
 export type UpdateSkillInput = z.infer<typeof UpdateSkillSchema>;
 
+// --- SkillFile DTOs ---
+export const SkillFileSchema = z.object({
+  id: z.uuid(),
+  path: z.string(),
+  content: z.string(),
+});
+
+export type SkillFileDto = z.infer<typeof SkillFileSchema>;
+
+export const CreateSkillFileSchema = z.object({
+  skillId: z.uuid(),
+  path: z.string().min(1),
+  content: z.string(),
+});
+export type CreateSkillFileInput = z.infer<typeof CreateSkillFileSchema>;
+
+export const UpdateSkillFileSchema = z.object({
+  id: z.uuid(),
+  path: z.string().min(1).optional(),
+  content: z.string().optional(),
+});
+export type UpdateSkillFileInput = z.infer<typeof UpdateSkillFileSchema>;
+
+export const QuerySkillFilesInput = z.uuid();
+export const QuerySkillFilesOutput = z.array(SkillFileSchema);
+
+export const DeleteSkillFileByIdInput = z.uuid();
+
 export const SkillSchema = CreateSkillSchema.extend({
   id: z.uuid(),
+  files: z.array(SkillFileSchema).optional(),
 }).loose();
 
 export type SkillDto = z.infer<typeof SkillSchema>;

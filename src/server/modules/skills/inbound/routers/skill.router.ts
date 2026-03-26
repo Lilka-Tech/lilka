@@ -1,6 +1,9 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
+  type CreateSkillFileInput,
+  CreateSkillFileSchema,
   type CreateSkillInput,
+  DeleteSkillFileByIdInput,
   DeleteSkillFileMutationInput,
   DeleteSkillFileMutationOutput,
   FindOnlineSkillsQueryInput,
@@ -15,7 +18,12 @@ import {
   MutationUpdateSkillOutput,
   QuerySkillByIdInput,
   QuerySkillByIdOutput,
+  QuerySkillFilesInput,
+  QuerySkillFilesOutput,
   QuerySkillsOutput,
+  SkillFileSchema,
+  type UpdateSkillFileInput,
+  UpdateSkillFileSchema,
   type UpdateSkillInput,
 } from '@/server/modules/skills/inbound/dtos/skill.dtos';
 import { SkillService } from '../../domain/services/skill.service';
@@ -87,5 +95,36 @@ export class SkillRouter {
   async deleteSkillFile(@Input() input: { id: string }) {
     await this.skillService.deleteWithFile(input.id);
     return { success: true };
+  }
+
+  @Query({
+    input: QuerySkillFilesInput,
+    output: QuerySkillFilesOutput,
+  })
+  querySkillFiles(@Input() skillId: string) {
+    return this.skillService.findFilesBySkillId(skillId);
+  }
+
+  @Mutation({
+    input: CreateSkillFileSchema,
+    output: SkillFileSchema,
+  })
+  createSkillFile(@Input() data: CreateSkillFileInput) {
+    return this.skillService.createFile(data);
+  }
+
+  @Mutation({
+    input: UpdateSkillFileSchema,
+    output: SkillFileSchema,
+  })
+  updateSkillFile(@Input() data: UpdateSkillFileInput) {
+    return this.skillService.updateFile(data);
+  }
+
+  @Mutation({
+    input: DeleteSkillFileByIdInput,
+  })
+  deleteSkillFileById(@Input() fileId: string) {
+    return this.skillService.deleteFile(fileId);
   }
 }

@@ -3,7 +3,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DeleteResult } from 'typeorm';
-import { CreateSkillInput, UpdateSkillInput } from '../../inbound/dtos/skill.dtos';
+import {
+  CreateSkillFileInput,
+  CreateSkillInput,
+  UpdateSkillFileInput,
+  UpdateSkillInput,
+} from '../../inbound/dtos/skill.dtos';
+import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillCliService } from './skill-cli.service';
 
@@ -14,6 +20,7 @@ export class SkillService {
   constructor(
     private readonly repo: SkillRepositoryService,
     private readonly cli: SkillCliService,
+    private readonly fileRepo: SkillFileRepositoryService,
   ) {}
 
   findAll() {
@@ -68,6 +75,53 @@ export class SkillService {
 
   async install(repo: string, skillName?: string) {
     await this.cli.install(repo, skillName);
+  }
+
+  findFilesBySkillId(skillId: string) {
+    return this.fileRepo.findBySkillId(skillId);
+  }
+
+  async createFile(data: CreateSkillFileInput) {
+    const file = await this.fileRepo.create({
+      path: data.path,
+      content: data.content,
+      skill: { id: data.skillId },
+    });
+    await this.syncPromptTemplate(data.skillId);
+    return file;
+  }
+
+  async updateFile(data: UpdateSkillFileInput) {
+    const existing = await this.fileRepo.findById(data.id);
+    if (!existing) throw new Error('File not found');
+
+    const updated = await this.fileRepo.update(data.id, {
+      ...(data.path && { path: data.path }),
+      ...(data.content !== undefined && { content: data.content }),
+    });
+
+    if (existing.skill) {
+      await this.syncPromptTemplate(existing.skill.id);
+    }
+    return updated;
+  }
+
+  async deleteFile(fileId: string) {
+    const file = await this.fileRepo.findById(fileId);
+    if (!file) return;
+    const skillId = file.skill?.id;
+    await this.fileRepo.delete(fileId);
+    if (skillId) {
+      await this.syncPromptTemplate(skillId);
+    }
+  }
+
+  private async syncPromptTemplate(skillId: string) {
+    const files = await this.fileRepo.findBySkillId(skillId);
+    const skillMd = files.find((f) => f.path === 'SKILL.md');
+    if (skillMd) {
+      await this.repo.update({ id: skillId, promptTemplate: skillMd.content });
+    }
   }
 
   private async writeSkillFile(name: string, description: string, content: string): Promise<void> {
