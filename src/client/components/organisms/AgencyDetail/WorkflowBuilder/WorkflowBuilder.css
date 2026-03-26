@@ -88,6 +88,7 @@
   gap: var(--spacing-2);
   align-items: center;
   position: relative;
+  width: min-content; /* prevent parallel group from stretching column */
 }
 
 .workflow-end-add {
@@ -104,6 +105,8 @@
   padding-top: var(--spacing-1);
   background: var(--surface-container-lowest);
   position: relative;
+  margin-top: var(--spacing-4); /* more vertical space between parent and parallels */
+  min-width: max-content; /* allow it to be wider than parent */
 }
 
 .parallel-group__label {
@@ -118,8 +121,10 @@
 .parallel-group__steps {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   gap: var(--spacing-3);
   align-items: flex-start;
+  max-width: 600px; /* force wrapping after ~3 nodes */
 }
 
 /* StepConnector styles */
