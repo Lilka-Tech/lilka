@@ -322,7 +322,7 @@ export const AgentDetailPage: React.FC = () => {
                     <button
                       key={skill.id}
                       type="button"
-                      className={`agent-chip ${isEnabled ? 'agent-chip--active' : ''}`}
+                      className={`agent-chip ${isEnabled ? 'agent-chip--active' : 'agent-chip--inactive'}`}
                       onClick={() => handleSkillToggle(skill.id, !isEnabled)}
                     >
                       {skill.name}
