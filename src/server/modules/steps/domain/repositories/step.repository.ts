@@ -62,8 +62,23 @@ export class StepRepository {
   }
 
   async update(data: UpdateStepInput): Promise<StepEntity | null> {
-    await this.repository.update(data.id, data);
-    return this.findById(data.id);
+    const { id, subAgencyId, agentId, ...rest } = data;
+    const updatePayload: Record<string, unknown> = { ...rest };
+
+    if (subAgencyId !== undefined) {
+      updatePayload.subAgency = subAgencyId
+        ? ({ id: subAgencyId } as AgencyEntity)
+        : null;
+    }
+
+    if (agentId !== undefined) {
+      updatePayload.agent = agentId
+        ? ({ id: agentId } as AgentEntity)
+        : null;
+    }
+
+    await this.repository.update(id, updatePayload);
+    return this.findById(id);
   }
 
   async delete(id: string) {
