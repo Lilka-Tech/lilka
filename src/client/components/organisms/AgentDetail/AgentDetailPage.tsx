@@ -310,6 +310,10 @@ export const AgentDetailPage: React.FC = () => {
           {/* Skills */}
           <div className="agent-config-section">
             <Typography variant="title">Skills</Typography>
+            <div className="tool-state-legend">
+              <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--denied" /> Desativada</span>
+              <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--allowed" /> Ativada</span>
+            </div>
             <div className="agent-chips-list">
               {allSkills && allSkills.length > 0 ? (
                 allSkills.map((skill: any) => {
