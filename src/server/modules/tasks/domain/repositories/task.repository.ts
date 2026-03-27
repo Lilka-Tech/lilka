@@ -20,7 +20,7 @@ export class TaskRepository {
   }
 
   findByStatus(status: TaskEntity['status']) {
-    return this.repo.find({ where: { status } });
+    return this.repo.find({ where: { status }, relations: ['agency'] });
   }
 
   findByAgencyId(agencyId: string) {
@@ -41,7 +41,11 @@ export class TaskRepository {
       }),
     );
 
-    return this.repo.save(tasks);
+    const saved = await this.repo.save(tasks);
+    return this.repo.find({
+      where: saved.map((t) => ({ id: t.id })),
+      relations: ['agency'],
+    });
   }
 
   async update(input: UpdateTaskInput) {
