@@ -74,4 +74,24 @@ export class TaskExecutionService {
         this.executeSafely(t.id);
       });
   }
+
+  async retryTask(taskId: string) {
+    const task = await this.repo.findById(taskId);
+    if (!task || task.status !== 'failed') return null;
+
+    // Simplification: retry re-runs the entire workflow from scratch.
+    // A partial retry (from the failed step) would require tracking the
+    // intermediate input at each step, which ExecutionEntity now stores
+    // but adds orchestration complexity. Full retry is simpler and reliable.
+    task.completedStepIds = [];
+    task.status = 'pending';
+    await this.repo.save(task);
+
+    this.stream.publish(task);
+
+    // Re-execute from the beginning
+    this.executeSafely(task.id);
+
+    return task;
+  }
 }

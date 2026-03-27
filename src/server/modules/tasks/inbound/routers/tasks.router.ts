@@ -5,6 +5,8 @@ import {
   MutationCreateTasksOutput,
   MutationDeleteTaskInput,
   MutationDeleteTaskOutput,
+  MutationRetryTaskInput,
+  MutationRetryTaskOutput,
   MutationUpdateTaskInput,
   MutationUpdateTaskOutput,
   QueryTaskByIdInput,
@@ -88,6 +90,14 @@ export class TasksRouter {
   })
   deleteTask(@Input() id: string) {
     return this.repo.delete(id);
+  }
+
+  @Mutation({
+    input: MutationRetryTaskInput,
+    output: MutationRetryTaskOutput,
+  })
+  retryTask(@Input() id: string) {
+    return this.execution.retryTask(id);
   }
 
   @Subscription({
