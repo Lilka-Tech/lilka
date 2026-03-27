@@ -87,11 +87,13 @@ export class TaskExecutionService {
     task.status = 'pending';
     await this.repo.save(task);
 
-    this.stream.publish(task);
+    // Re-fetch with relations for proper serialization
+    const updated = await this.repo.findById(taskId);
+    if (updated) {
+      this.stream.publish(updated);
+      this.executeSafely(updated.id);
+    }
 
-    // Re-execute from the beginning
-    this.executeSafely(task.id);
-
-    return task;
+    return updated;
   }
 }
