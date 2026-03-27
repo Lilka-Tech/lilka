@@ -55,7 +55,7 @@ export const QueryTasksByStatusInput = TaskStatusEnum;
 export const QueryTasksByStatusOutput = z.array(z.any());
 
 export const SubscriptionTasksUpdatedInput = z.string();
-export const SubscriptionTasksUpdatedOutput = z.array(TaskSchema);
+export const SubscriptionTasksUpdatedOutput = TaskSchema;
 
 export const MutationRetryTaskInput = z.string().uuid();
 export const MutationRetryTaskOutput = TaskSchema.nullable();
