@@ -59,7 +59,8 @@ export class TaskRepository {
     return task;
   }
 
-  save(task: TaskEntity) {
-    return this.repo.save(task);
+  async save(task: TaskEntity) {
+    await this.repo.save(task);
+    return this.findById(task.id) as Promise<TaskEntity>;
   }
 }

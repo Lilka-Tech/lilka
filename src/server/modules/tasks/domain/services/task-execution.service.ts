@@ -55,10 +55,10 @@ export class TaskExecutionService {
 
   async updateStatus(task: TaskEntity, status: TaskEntity['status']) {
     task.status = status;
-    await this.repo.save(task);
+    const saved = await this.repo.save(task);
 
-    this.eventEmitter.emit('task.updated', task);
-    this.stream.publish(task);
+    this.eventEmitter.emit('task.updated', saved);
+    this.stream.publish(saved);
   }
 
   executeSafely(taskId: string) {
@@ -85,15 +85,11 @@ export class TaskExecutionService {
     // but adds orchestration complexity. Full retry is simpler and reliable.
     task.completedStepIds = [];
     task.status = 'pending';
-    await this.repo.save(task);
+    const saved = await this.repo.save(task);
 
-    // Re-fetch with relations for proper serialization
-    const updated = await this.repo.findById(taskId);
-    if (updated) {
-      this.stream.publish(updated);
-      this.executeSafely(updated.id);
-    }
+    this.stream.publish(saved);
+    this.executeSafely(saved.id);
 
-    return updated;
+    return saved;
   }
 }
