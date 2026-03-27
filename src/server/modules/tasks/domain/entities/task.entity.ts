@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  RelationId,
+} from 'typeorm';
 import { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
 
 @Entity()
@@ -8,6 +15,9 @@ export class TaskEntity {
 
   @ManyToOne(() => AgencyEntity)
   agency!: AgencyEntity;
+
+  @RelationId((task: TaskEntity) => task.agency)
+  agencyId!: string;
 
   @Column('text')
   input!: string;
