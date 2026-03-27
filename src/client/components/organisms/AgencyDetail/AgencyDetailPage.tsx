@@ -13,6 +13,7 @@ import { AgencyChat } from './AgencyChat';
 import { AgencySettingsBar } from './AgencySettingsBar';
 import { ExecutionPanel } from './ExecutionPanel';
 import { WorkflowBuilder } from './WorkflowBuilder/WorkflowBuilder';
+import { KanbanBoard } from './KanbanBoard/KanbanBoard';
 import './AgencyDetail.css';
 
 export const AgencyDetailPage: React.FC = () => {
@@ -145,10 +146,7 @@ export const AgencyDetailPage: React.FC = () => {
           {/* Tab Content */}
           {activeTab === 'tasks' ? (
             <div className="agency-tab-content">
-              {/* KanbanBoard will be wired in Task 10 */}
-              <Typography variant="body" color="surface-variant">
-                Kanban board placeholder
-              </Typography>
+              <KanbanBoard agencyId={selectedAgencyId} />
             </div>
           ) : (
             <>
