@@ -43,12 +43,12 @@ export class StepExecutionService {
 
     if (this.hasParallelChildren(step)) {
       currentInput = yield* this.executeParallelChildren(step, input, options);
-      await this.persistStepExecution(step, input, currentInput);
+      await this.persistStepExecution(step, input, currentInput, options?.taskId);
     } else if (this.hasSubAgency(step)) {
       currentInput = yield* this.executeSubAgency(step, input, options);
-      await this.persistStepExecution(step, input, currentInput);
+      await this.persistStepExecution(step, input, currentInput, options?.taskId);
     } else {
-      currentInput = yield* this.executeLeafStep(step, currentInput);
+      currentInput = yield* this.executeLeafStep(step, currentInput, options);
     }
 
     if (options?.taskId) {
@@ -66,6 +66,7 @@ export class StepExecutionService {
   private async *executeLeafStep(
     step: StepEntity,
     input: string,
+    options?: { taskId?: string },
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string> {
     if (!step.agent) {
       return input;
@@ -80,7 +81,7 @@ export class StepExecutionService {
 
     const output = yield* stream;
 
-    await this.persistStepExecution(step, input, output);
+    await this.persistStepExecution(step, input, output, options?.taskId);
 
     return output;
   }
@@ -111,12 +112,14 @@ export class StepExecutionService {
     step: StepEntity,
     input: string,
     output: string,
+    taskId?: string,
   ): Promise<void> {
     await this.executionService.createExecution({
       type: 'step',
       stepId: step.id,
       input,
       output,
+      taskId,
     });
   }
 

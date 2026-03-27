@@ -6,6 +6,7 @@ export const MakeExecutionSchema = z
     agencyId: z.uuid().optional(),
     stepId: z.uuid().optional(),
     commandId: z.uuid().optional(),
+    taskId: z.uuid().optional(),
     input: z.string().optional(),
     output: z.string().optional(),
   })
