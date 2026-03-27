@@ -7,6 +7,8 @@ import {
   QueryExecutionByAgencyOutput,
   QueryExecutionByIdInput,
   QueryExecutionByIdOutput,
+  QueryExecutionByTaskInput,
+  QueryExecutionByTaskOutput,
   QueryExecutionByTypeInput,
   QueryExecutionByTypeOutput,
   QueryExecutionHistoriesInput,
@@ -58,6 +60,20 @@ export class ExecutionRouter {
   ) {
     return this.executionService.queryExecutionHistoriesByType(
       input.type,
+      input.take,
+      input.offset,
+    );
+  }
+
+  @Query({
+    input: QueryExecutionByTaskInput,
+    output: QueryExecutionByTaskOutput,
+  })
+  queryExecutionsByTask(
+    @Input() input: { taskId: string; take: number; offset: number },
+  ) {
+    return this.executionService.queryExecutionsByTask(
+      input.taskId,
       input.take,
       input.offset,
     );

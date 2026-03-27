@@ -63,3 +63,10 @@ export const QueryExecutionByTypeInput = z.object({
   offset: z.number().optional().default(0),
 });
 export const QueryExecutionByTypeOutput = ExecutionSchema.array();
+
+export const QueryExecutionByTaskInput = z.object({
+  taskId: z.uuid(),
+  take: z.number().optional().default(50),
+  offset: z.number().optional().default(0),
+});
+export const QueryExecutionByTaskOutput = ExecutionSchema.array();

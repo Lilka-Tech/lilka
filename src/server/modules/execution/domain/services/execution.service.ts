@@ -56,6 +56,20 @@ export class ExecutionService {
     });
   }
 
+  async queryExecutionsByTask(
+    taskId: string,
+    take: number = 50,
+    offset: number = 0,
+  ): Promise<ExecutionEntity[]> {
+    return this.repository.find({
+      where: { task: { id: taskId } },
+      relations: ['step'],
+      order: { createdAt: 'ASC' },
+      take,
+      skip: offset,
+    });
+  }
+
   async createExecution(data: MakeExecutionInput): Promise<ExecutionEntity> {
     const execution = this.repository.create({
       type: data.type,
