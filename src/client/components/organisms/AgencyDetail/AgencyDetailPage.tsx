@@ -6,6 +6,7 @@ import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { TabItem } from '../../molecules/TabItem/TabItem';
 import { Toast, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { AgencyChat } from './AgencyChat';
@@ -21,6 +22,7 @@ export const AgencyDetailPage: React.FC = () => {
   const [executionInput, setExecutionInput] = useState('');
   const [executionOutput, setExecutionOutput] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'tasks' | 'workflow'>('tasks');
 
   const utils = trpc.useUtils();
 
@@ -63,7 +65,7 @@ export const AgencyDetailPage: React.FC = () => {
       <div className="lilka-agency-detail-page">
         <PanelHeader
           title="Detalhes da Agência"
-          icon="folder"
+          icon="network"
           onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
         />
         <div className="agency-detail-content">
@@ -81,7 +83,7 @@ export const AgencyDetailPage: React.FC = () => {
       <div className="lilka-agency-detail-page">
         <PanelHeader
           title="Detalhes da Agência"
-          icon="folder"
+          icon="network"
           onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
         />
         <div className="agency-detail-content">
@@ -98,7 +100,7 @@ export const AgencyDetailPage: React.FC = () => {
       <div className="lilka-agency-detail-page">
         <PanelHeader
           title="Detalhes da Agência"
-          icon="folder"
+          icon="network"
           onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
         />
         <div className="agency-detail-content">
@@ -117,7 +119,7 @@ export const AgencyDetailPage: React.FC = () => {
     <div className="lilka-agency-detail-page">
       <PanelHeader
         title={agency.name}
-        icon="folder"
+        icon="network"
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
         onActionClick={() => setIsSettingsOpen((v) => !v)}
         actionLabel={isSettingsOpen ? 'Fechar' : 'Gerenciar'}
@@ -126,25 +128,51 @@ export const AgencyDetailPage: React.FC = () => {
       <div className="agency-detail-body">
         {/* Main content */}
         <div className="agency-detail-content">
-          <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
-
-          {agency.enableDirectChat && (
-            <AgencyChat
-              messages={chat.messages}
-              input={chat.input}
-              isExecuting={chat.isExecuting}
-              onInputChange={chat.setInput}
-              onSend={() => chat.sendMessage(chat.input)}
+          {/* Tab Bar */}
+          <div className="agency-tab-bar">
+            <TabItem
+              label="Tasks"
+              active={activeTab === 'tasks'}
+              onClick={() => setActiveTab('tasks')}
             />
-          )}
+            <TabItem
+              label="Workflow"
+              active={activeTab === 'workflow'}
+              onClick={() => setActiveTab('workflow')}
+            />
+          </div>
 
-          <ExecutionPanel
-            input={executionInput}
-            output={executionOutput}
-            isExecuting={execution.isExecuting}
-            onInputChange={setExecutionInput}
-            onExecute={() => execution.execute(executionInput)}
-          />
+          {/* Tab Content */}
+          {activeTab === 'tasks' ? (
+            <div className="agency-tab-content">
+              {/* KanbanBoard will be wired in Task 10 */}
+              <Typography variant="body" color="surface-variant">
+                Kanban board placeholder
+              </Typography>
+            </div>
+          ) : (
+            <>
+              <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
+
+              {agency.enableDirectChat && (
+                <AgencyChat
+                  messages={chat.messages}
+                  input={chat.input}
+                  isExecuting={chat.isExecuting}
+                  onInputChange={chat.setInput}
+                  onSend={() => chat.sendMessage(chat.input)}
+                />
+              )}
+
+              <ExecutionPanel
+                input={executionInput}
+                output={executionOutput}
+                isExecuting={execution.isExecuting}
+                onInputChange={setExecutionInput}
+                onExecute={() => execution.execute(executionInput)}
+              />
+            </>
+          )}
         </div>
 
         {/* Settings lateral panel */}
@@ -178,14 +206,9 @@ export const AgencyDetailPage: React.FC = () => {
                     </Typography>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="danger"
                     size="sm"
                     onClick={handleDelete}
-                    style={{
-                      color: 'var(--error)',
-                      border: '1px solid var(--error)',
-                      flexShrink: 0,
-                    }}
                   >
                     Excluir Agência
                   </Button>
