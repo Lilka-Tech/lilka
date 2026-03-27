@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DeleteResult, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { CreateTaskInput, UpdateTaskInput } from '../../inbound/dtos/task.dtos';
 import { TaskEntity } from '../entities/task.entity';
 
@@ -53,8 +53,10 @@ export class TaskRepository {
     return this.findById(input.id);
   }
 
-  delete(id: string): Promise<DeleteResult> {
-    return this.repo.delete(id);
+  async delete(id: string) {
+    const task = await this.findById(id);
+    if (task) await this.repo.delete(id);
+    return task;
   }
 
   save(task: TaskEntity) {
