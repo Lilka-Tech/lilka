@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/modules/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/modules/steps/domain/entities/step.entity';
+import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 import { MakeExecutionInput } from '../../inbound/dtos/execution.dtos';
 import { ExecutionEntity } from '../entities/execution.entity';
 
@@ -65,6 +66,7 @@ export class ExecutionService {
     if (data.agencyId) execution.agency = { id: data.agencyId } as AgencyEntity;
     if (data.stepId) execution.step = { id: data.stepId } as StepEntity;
     if (data.commandId) execution.command = { id: data.commandId } as CommandEntity;
+    if (data.taskId) execution.task = { id: data.taskId } as TaskEntity;
 
     return this.repository.save(execution);
   }
