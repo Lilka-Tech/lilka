@@ -20,9 +20,9 @@ describe('AgentService', () => {
     const service = new AgentService(
       repositoryMock as any,
       {
-        create: (data: any) => data,
-        save: async (data: any) => data,
-        delete: async () => {},
+        updateToolPermissions: async () => {},
+        createToolPermissions: async () => {},
+        resolveSkills: async () => [],
       } as any,
       {
         generateStream: async function* () {

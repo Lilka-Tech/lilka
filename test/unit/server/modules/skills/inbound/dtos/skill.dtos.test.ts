@@ -9,7 +9,6 @@ describe('Skill DTOs', () => {
     const result = CreateSkillSchema.safeParse({
       name: 'Test Skill',
       description: 'A skill',
-      promptTemplate: 'You are a helper',
     });
     expect(result.success).toBe(true);
   });

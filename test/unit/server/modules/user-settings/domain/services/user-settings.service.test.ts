@@ -24,7 +24,7 @@ describe('UserSettingsService', () => {
       } as any,
     );
 
-    const result = await service.queryUserSettings('s-1');
+    const result = await service.getOrCreateUserSettings('s-1');
     expect(result.id).toBe('s-1');
     expect(capturedArgs.relations).toContain('modelPreferences');
   });

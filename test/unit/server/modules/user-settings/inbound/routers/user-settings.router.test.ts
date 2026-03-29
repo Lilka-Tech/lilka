@@ -6,7 +6,7 @@ describe('UserSettingsRouter', () => {
     const settings = { id: 's-1', toolExecutionMode: 'auto' } as any;
 
     const router = new UserSettingsRouter({
-      queryUserSettings: async () => settings,
+      getOrCreateUserSettings: async () => settings,
     } as any);
 
     const result = await router.queryUserSettings();

@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { HelpersModule } from '@/server/common/helpers/helpers.module';
+import { BridgeModule } from '@/server/modules/bridge/bridge.module';
 import { AgencyModule } from '@/server/modules/agencies/agency.module';
 import { AgentsModule } from '@/server/modules/agents/agents.module';
 import { CommandsModule } from '@/server/modules/commands/commands.module';
@@ -18,6 +19,8 @@ import { SkillsModule } from '@/server/modules/skills/skills.module';
 import { StepsModule } from '@/server/modules/steps/steps.module';
 import { TasksModule } from '@/server/modules/tasks/tasks.module';
 import { ToolsSeed } from '@/server/modules/tools/outbound/seed/tool.seed';
+import { WorkspaceToolsPermissionsSeed } from '@/server/modules/tools/outbound/seed/workspace-tools-permissions.seed';
+import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/ports/tools/workspace-tools.provider';
 import { ToolsModule } from '@/server/modules/tools/tools.module';
 import { TriggersModule } from '@/server/modules/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/modules/user-settings/outbound/seed/model-preference.seed';
@@ -41,6 +44,7 @@ export async function createTestApp(modules: any[] = []) {
         autoLoadEntities: true,
       }),
       EventEmitterModule.forRoot(),
+      BridgeModule,
       HelpersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
@@ -57,6 +61,12 @@ export async function createTestApp(modules: any[] = []) {
   } catch {}
   try {
     builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
   } catch {}
 
   const moduleRef = await builder.compile();

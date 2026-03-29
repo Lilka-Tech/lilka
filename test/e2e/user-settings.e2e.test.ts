@@ -23,7 +23,7 @@ describe('User Settings E2E', () => {
     const settings = settingsRepo.create({ toolExecutionMode: 'auto', enableStreaming: true, defaultTemperature: 0.7, defaultTimeout: 60000 });
     const saved = await settingsRepo.save(settings);
 
-    const found = await service.queryUserSettings(saved.id);
+    const found = await service.getOrCreateUserSettings(saved.id);
     expect(found.id).toBe(saved.id);
 
     const updated = await service.updateUserSettings({ id: saved.id, toolExecutionMode: 'manual' });

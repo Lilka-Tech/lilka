@@ -19,7 +19,7 @@ afterAll(async () => {
 
 describe('Agencies E2E', () => {
   it('creates, queries, updates, and deletes agency', async () => {
-    const agency = await service.createAgency({ name: 'E2E Agency', description: 'test', outputPath: '/tmp', enableDirectChat: false });
+    const agency = await service.createAgency({ name: 'E2E Agency', description: 'test', outputPath: '/tmp', outputFormat: 'md', enableDirectChat: false });
     expect(agency.id).toBeDefined();
 
     const all = await service.queryAgencies();

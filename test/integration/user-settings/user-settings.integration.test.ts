@@ -34,7 +34,7 @@ describe('UserSettingsService integration', () => {
   });
 
   it('queries user settings by id', async () => {
-    const found = await service.queryUserSettings(settingsId);
+    const found = await service.getOrCreateUserSettings(settingsId);
     expect(found.id).toBe(settingsId);
     expect(found.toolExecutionMode).toBe('auto');
   });

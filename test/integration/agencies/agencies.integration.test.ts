@@ -25,6 +25,7 @@ describe('AgencyService integration', () => {
       name: 'IntegrationAgency',
       description: 'An integration test agency',
       outputPath: '/tmp/output',
+      outputFormat: 'md',
       enableDirectChat: false,
     });
     expect(agency.id).toBeDefined();

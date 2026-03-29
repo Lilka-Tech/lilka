@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 
-describe('useAgencyExecution', () => {
-  it('exports useAgencyExecution and useChat hooks', () => {
-    expect(true).toBe(true);
+describe('useExecution', () => {
+  it('exports useAgencyExecution from unified module', async () => {
+    const mod = await import('@/client/hooks/useExecution.js');
+    expect(mod.useAgencyExecution).toBeDefined();
+    expect(mod.useCommandExecution).toBeDefined();
+    expect(mod.useExecution).toBeDefined();
+  });
+
+  it('exports useAgencyChat from its own module', async () => {
+    const mod = await import('@/client/hooks/useAgencyChat.js');
+    expect(mod.useAgencyChat).toBeDefined();
   });
 });

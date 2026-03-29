@@ -6,6 +6,7 @@ describe('TaskDependencyService', () => {
     const service = new TaskDependencyService(
       { findById: async () => null } as any,
       { executeSafely: () => {} } as any,
+      { publish: () => {} } as any,
     );
 
     await service.onStepCompleted({ taskId: 'nonexistent', stepId: 'step-1' });
@@ -22,6 +23,7 @@ describe('TaskDependencyService', () => {
         },
       } as any,
       { executeSafely: () => {} } as any,
+      { publish: () => {} } as any,
     );
 
     await service.onTaskCompleted();

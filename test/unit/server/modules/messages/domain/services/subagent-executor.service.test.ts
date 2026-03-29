@@ -3,16 +3,21 @@ import { SubagentExecutorService } from '@/server/modules/messages/domain/servic
 
 describe('SubagentExecutorService', () => {
   const mockAiPort = { getModelInstance: () => ({}) } as any;
-  const mockToolRegistry = {
-    get: (name: string) => {
-      if (name === 'spawn_subagent' || name === 'spawn_subagent_team') {
-        return { name, description: 'test', parametersSchema: {} };
-      }
-      return { name, description: 'test', parametersSchema: {}, execute: async () => 'result' };
-    },
+  const mockToolSetBuilder = {
+    buildToolSet: () => ({}),
+  } as any;
+  const mockMessageMapper = {
+    mapGenerationSettings: () => ({
+      temperature: 0.7,
+      maxTokens: 1000,
+      topP: 1,
+      presencePenalty: 0,
+      frequencyPenalty: 0,
+      timeout: 30000,
+    }),
   } as any;
   const mockUserSettings = {
-    queryUserSettings: async () => ({
+    getOrCreateUserSettings: async () => ({
       defaultTemperature: 0.7,
       defaultMaxTokens: 1000,
       defaultTopP: 1,
@@ -23,7 +28,7 @@ describe('SubagentExecutorService', () => {
   } as any;
 
   const createService = () =>
-    new SubagentExecutorService(mockAiPort, mockToolRegistry, mockUserSettings);
+    new SubagentExecutorService(mockAiPort, mockToolSetBuilder, mockMessageMapper, mockUserSettings);
 
   describe('static properties', () => {
     it('has MAX_DEPTH of 3', () => {
@@ -101,53 +106,5 @@ describe('SubagentExecutorService', () => {
     });
   });
 
-  describe('buildTools', () => {
-    it('excludes subagent tools at max depth', () => {
-      const service = createService();
-      const parentAgent = {
-        toolPermissions: [
-          { tool: { name: 'file_read' } },
-          { tool: { name: 'spawn_subagent' } },
-          { tool: { name: 'spawn_subagent_team' } },
-        ],
-      } as any;
-
-      // Access private method via any cast
-      const tools = (service as any).buildTools(parentAgent, 2);
-
-      expect(tools.file_read).toBeDefined();
-      expect(tools.spawn_subagent).toBeUndefined();
-      expect(tools.spawn_subagent_team).toBeUndefined();
-    });
-
-    it('excludes spawn_subagent_team at depth > 0', () => {
-      const service = createService();
-      const parentAgent = {
-        toolPermissions: [
-          { tool: { name: 'spawn_subagent' } },
-          { tool: { name: 'spawn_subagent_team' } },
-        ],
-      } as any;
-
-      const tools = (service as any).buildTools(parentAgent, 1);
-
-      expect(tools.spawn_subagent).toBeDefined();
-      expect(tools.spawn_subagent_team).toBeUndefined();
-    });
-
-    it('includes both subagent tools at depth 0', () => {
-      const service = createService();
-      const parentAgent = {
-        toolPermissions: [
-          { tool: { name: 'spawn_subagent' } },
-          { tool: { name: 'spawn_subagent_team' } },
-        ],
-      } as any;
-
-      const tools = (service as any).buildTools(parentAgent, 0);
-
-      expect(tools.spawn_subagent).toBeDefined();
-      expect(tools.spawn_subagent_team).toBeDefined();
-    });
-  });
+  // buildTools tests moved to tool-set-builder.service.test.ts
 });
