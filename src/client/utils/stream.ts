@@ -1,11 +1,11 @@
-import type { AppStreamEvent, SharedSubagentStreamEvent } from '@/shared/stream-events';
+import type { AppStreamEvent, QualityGateResultEvent, SharedSubagentStreamEvent } from '@/shared/stream-events';
 import { getStreamText } from '@/shared/stream-events';
 
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
 
 export type SubagentStreamEvent = SharedSubagentStreamEvent;
-export type StreamEvent = AppStreamEvent;
+export type StreamEvent = AppStreamEvent | QualityGateResultEvent;
 
 export type SubagentEventCallback = (event: SharedSubagentStreamEvent) => void;
 export type StreamEventCallback = (event: AppStreamEvent) => void;
@@ -151,6 +151,10 @@ export async function executeStream({
           // Subagent events
           else if (streamPart.type?.startsWith('subagent-')) {
             onSubagentEvent?.(streamPart as SharedSubagentStreamEvent);
+          }
+          // Quality gate events
+          else if (streamPart.type === 'quality-gate-result') {
+            onStreamEvent?.(streamPart as any);
           }
           // Stream error
           else if (streamPart.type === 'error') {
