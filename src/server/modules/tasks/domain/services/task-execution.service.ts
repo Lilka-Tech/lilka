@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { TextStreamPart, ToolSet } from 'ai';
 import { AgencyExecutionBridge } from '@/server/modules/bridge/domain/services/agency-execution.bridge';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { AppExecutionStreamChunk } from '@/shared/stream-events';
+import type { AppExecutionStreamChunk, QualityGateResultEvent } from '@/shared/stream-events';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { mapChunkToTaskProgress } from './task-progress-chunk.mapper';
@@ -120,7 +120,7 @@ export class TaskExecutionService {
 
   private forwardChunk(
     taskId: string,
-    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent,
+    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | QualityGateResultEvent,
     currentStepId?: string,
   ) {
     if (!('type' in chunk)) return;
