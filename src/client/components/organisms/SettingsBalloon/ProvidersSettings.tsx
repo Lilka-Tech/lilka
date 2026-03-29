@@ -4,15 +4,18 @@ import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 
 interface ProviderState {
   id: string;
   name: string;
   apiKey: string;
+  baseUrl: string;
   enabled: boolean;
   dirty: boolean;
 }
+
+const LOCAL_PROVIDERS = new Set(['ollama', 'lmstudio']);
 
 const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = {
   openai: { label: 'OpenAI', placeholder: 'sk-...' },
@@ -27,6 +30,7 @@ const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = 
   openrouter: { label: 'OpenRouter', placeholder: 'sk-or-...' },
   opencode: { label: 'OpenCode', placeholder: 'oc-...' },
   ollama: { label: 'Ollama (Local)', placeholder: 'Não requer chave' },
+  lmstudio: { label: 'LM Studio (Local)', placeholder: 'http://localhost:1234/v1' },
 };
 
 export const ProvidersSettings: React.FC = () => {
@@ -47,7 +51,8 @@ export const ProvidersSettings: React.FC = () => {
         id: p.id as string,
         name: p.name as string,
         apiKey: (p.apiKey as string) || '',
-        enabled: !!p.apiKey,
+        baseUrl: (p.baseUrl as string) || '',
+        enabled: LOCAL_PROVIDERS.has(p.name as string) ? !!(p.baseUrl as string) : !!p.apiKey,
         dirty: false,
       })),
     );
@@ -68,11 +73,18 @@ export const ProvidersSettings: React.FC = () => {
     );
   };
 
+  const handleBaseUrlChange = (id: string, baseUrl: string) => {
+    setProviderStates((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, baseUrl, enabled: !!baseUrl, dirty: true } : p)),
+    );
+  };
+
   const handleSave = async (provider: ProviderState) => {
+    const isLocal = LOCAL_PROVIDERS.has(provider.name);
     try {
       await updateProvider.mutateAsync({
         id: provider.id,
-        apiKey: provider.apiKey || undefined,
+        ...(isLocal ? { baseUrl: provider.baseUrl || undefined } : { apiKey: provider.apiKey || undefined }),
       });
       setProviderStates((prev) =>
         prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)),
@@ -116,6 +128,8 @@ export const ProvidersSettings: React.FC = () => {
           };
           const isVisible = visibleKeys.has(provider.id);
 
+          const isLocal = LOCAL_PROVIDERS.has(provider.name);
+
           return (
             <div key={provider.id} className="provider-item">
               <div className="provider-item__header">
@@ -138,23 +152,35 @@ export const ProvidersSettings: React.FC = () => {
                   </Button>
                 )}
               </div>
-              <div className="provider-item__key-row">
-                <input
-                  className="provider-key-input"
-                  type={isVisible ? 'text' : 'password'}
-                  value={provider.apiKey}
-                  onChange={(e) => handleKeyChange(provider.id, e.target.value)}
-                  placeholder={info.placeholder}
-                />
-                <button
-                  type="button"
-                  className="provider-key-toggle"
-                  onClick={() => toggleKeyVisibility(provider.id)}
-                  aria-label={isVisible ? 'Ocultar chave' : 'Mostrar chave'}
-                >
-                  <Icon name="eye" size={14} />
-                </button>
-              </div>
+              {isLocal ? (
+                <div className="provider-item__key-row">
+                  <input
+                    className="provider-key-input"
+                    type="text"
+                    value={provider.baseUrl}
+                    onChange={(e) => handleBaseUrlChange(provider.id, e.target.value)}
+                    placeholder={info.placeholder}
+                  />
+                </div>
+              ) : (
+                <div className="provider-item__key-row">
+                  <input
+                    className="provider-key-input"
+                    type={isVisible ? 'text' : 'password'}
+                    value={provider.apiKey}
+                    onChange={(e) => handleKeyChange(provider.id, e.target.value)}
+                    placeholder={info.placeholder}
+                  />
+                  <button
+                    type="button"
+                    className="provider-key-toggle"
+                    onClick={() => toggleKeyVisibility(provider.id)}
+                    aria-label={isVisible ? 'Ocultar chave' : 'Mostrar chave'}
+                  >
+                    <Icon name="eye" size={14} />
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -175,7 +201,7 @@ export const ProvidersSettings: React.FC = () => {
         </div>
       )}
 
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };

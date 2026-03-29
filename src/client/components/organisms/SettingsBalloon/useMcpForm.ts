@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useConfirm } from '../../../hooks/useConfirm';
 import { trpc } from '../../../service';
 import { useToast } from '../../molecules/Toast/Toast';
 import type { McpFormState, McpListItem } from './types';
@@ -31,6 +32,7 @@ export const useMcpForm = () => {
 
   const utils = trpc.useUtils();
   const { showError } = useToast();
+  const { confirm, dialogProps: confirmDialogProps } = useConfirm();
 
   const { data: mcps, isLoading: mcpsLoading } = trpc.mcpRouter.queryMcps.useQuery(undefined, {
     enabled: true,
@@ -138,12 +140,15 @@ export const useMcpForm = () => {
   }, [editingId, buildMcpInput, updateMcp, createMcp]);
 
   const handleDelete = useCallback(
-    (id: string, name: string) => {
-      if (confirm(`Excluir MCP "${name}"?`)) {
-        deleteMcp.mutate({ id });
-      }
+    async (id: string, name: string) => {
+      const confirmed = await confirm({
+        title: 'Excluir MCP',
+        message: `Excluir MCP "${name}"?`,
+        confirmLabel: 'Excluir',
+      });
+      if (confirmed) deleteMcp.mutate({ id });
     },
-    [deleteMcp],
+    [deleteMcp, confirm],
   );
 
   return {
@@ -154,6 +159,7 @@ export const useMcpForm = () => {
     formState,
     jsonError,
     isPending: createMcp.isPending || updateMcp.isPending,
+    confirmDialogProps,
     handleEdit,
     handleFormChange,
     handleSave,

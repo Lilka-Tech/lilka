@@ -2,9 +2,11 @@ import type React from 'react';
 import { useState } from 'react';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 import { HistoryPanel } from '../HistoryPanel/HistoryPanel';
+import { GeneralSettings } from './GeneralSettings';
 import { McpForm } from './McpForm';
 import { McpSettings } from './McpSettings';
 import { ModelsSettings } from './ModelsSettings';
@@ -17,10 +19,10 @@ export interface SettingsBalloonProps {
   onClose: () => void;
 }
 
-type Tab = 'providers' | 'models' | 'mcps' | 'history';
+type Tab = 'general' | 'providers' | 'models' | 'mcps' | 'history';
 
 export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClose }) => {
-  const [activeTab, setActiveTab] = useState<Tab>('providers');
+  const [activeTab, setActiveTab] = useState<Tab>('general');
   const { toast, hideToast } = useToast();
   const mcpForm = useMcpForm();
 
@@ -37,6 +39,11 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
         </div>
 
         <div className="settings-tabs">
+          <TabItem
+            label="Geral"
+            active={activeTab === 'general'}
+            onClick={() => setActiveTab('general')}
+          />
           <TabItem
             label="Provedores"
             active={activeTab === 'providers'}
@@ -60,6 +67,8 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
         </div>
 
         <div className="settings-balloon-body">
+          {activeTab === 'general' && <GeneralSettings />}
+
           {activeTab === 'providers' && <ProvidersSettings />}
 
           {activeTab === 'models' && <ModelsSettings />}
@@ -91,7 +100,8 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
           {activeTab === 'history' && <HistoryPanel />}
         </div>
       </div>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
+      <ConfirmDialog {...mcpForm.confirmDialogProps} />
     </div>
   );
 };
