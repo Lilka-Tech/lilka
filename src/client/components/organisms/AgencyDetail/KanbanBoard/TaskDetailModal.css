@@ -85,6 +85,18 @@
   gap: var(--spacing-1);
 }
 
+.task-detail-output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.task-detail-output-header .msg-copy-btn {
+  margin-top: 0;
+  opacity: 1;
+}
+
 .task-detail-label {
   font-size: var(--text-xs);
   text-transform: uppercase;
@@ -94,6 +106,16 @@
 
 .task-detail-input-text {
   background: var(--surface-container-lowest);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-2) var(--spacing-3);
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  white-space: pre-wrap;
+}
+
+.task-detail-output-text {
+  background: color-mix(in srgb, var(--success) 8%, var(--surface-container-lowest));
+  border: 1px solid color-mix(in srgb, var(--success) 24%, transparent);
   border-radius: var(--radius-sm);
   padding: var(--spacing-2) var(--spacing-3);
   font-size: var(--text-sm);
@@ -120,6 +142,12 @@
 .step-accordion-item--running {
   border-color: color-mix(in srgb, var(--warning) 40%, transparent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 15%, transparent);
+  animation: step-pulse 2s ease-in-out infinite;
+}
+
+@keyframes step-pulse {
+  0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 15%, transparent); }
+  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--warning) 30%, transparent); }
 }
 
 .step-accordion-item--failed {
@@ -174,7 +202,8 @@
 }
 
 .step-accordion-body--open {
-  max-height: 500px;
+  max-height: 600px;
+  overflow-y: auto;
 }
 
 .step-accordion-body__content {
@@ -196,12 +225,38 @@
 .step-io-label--output { color: var(--success); }
 .step-io-label--error { color: var(--error); }
 
+.step-io-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.step-io-block--input {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-container-low));
+}
+
+.step-io-block--output {
+  border-color: color-mix(in srgb, var(--success) 24%, transparent);
+  background: color-mix(in srgb, var(--success) 8%, var(--surface-container-low));
+}
+
+.step-io-block--error {
+  border-color: color-mix(in srgb, var(--error) 24%, transparent);
+  background: color-mix(in srgb, var(--error) 8%, var(--surface-container-low));
+}
+
 .step-io-text {
-  font-size: var(--text-xs);
-  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  color: var(--on-surface);
   white-space: pre-wrap;
   max-height: 120px;
   overflow-y: auto;
+  line-height: 1.45;
 }
 
 .task-detail-footer {
@@ -212,6 +267,154 @@
   padding: var(--spacing-3) var(--spacing-4);
   border-top: 1px solid var(--outline-variant);
   flex-shrink: 0;
+}
+
+/* Running indicator */
+.step-running-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--warning);
+}
+
+.step-running-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  animation: dot-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes dot-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Live progress inside running step */
+.step-live-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.step-live-reasoning {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  border-left: 2px solid var(--warning);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.step-live-text {
+  font-size: var(--text-xs);
+  color: var(--on-surface);
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.step-live-tool {
+  font-size: var(--text-xs);
+  background: var(--surface-container);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  overflow: hidden;
+}
+
+.step-live-tool__header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1) var(--spacing-2);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+}
+
+.step-live-tool__status {
+  font-size: 0.65rem;
+  color: var(--warning);
+}
+
+.step-live-tool__status--done {
+  color: var(--success);
+}
+
+.step-live-tool__name {
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.step-live-tool__body {
+  padding: var(--spacing-1) var(--spacing-2);
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+.step-live-tool__body pre {
+  margin: 0;
+  font-size: 0.65rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--on-surface-variant);
+}
+
+/* Parallel badge in header */
+.step-accordion-header__parallel-badge {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+/* Parallel children container */
+.parallel-children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.parallel-child {
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--surface-container);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.parallel-child--running {
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+
+.parallel-child--completed {
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+}
+
+.parallel-child__header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.parallel-child__icon {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+}
+
+.parallel-child__name {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--on-surface);
+  flex: 1;
 }
 
 .task-detail-dependencies {

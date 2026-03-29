@@ -1,9 +1,10 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../atoms/Button/Button';
 import { Input } from '../../../atoms/Input/Input';
 import { Typography } from '../../../atoms/Typography/Typography';
-import { useKanbanTasks, type TaskWithPosition } from '../../../../hooks/useKanbanTasks';
+import { useKanbanTasks } from '../../../../hooks/useKanbanTasks';
+import { useTaskProgress } from '../../../../hooks/useTaskProgress';
 import { KanbanColumn } from './KanbanColumn';
 import { TaskDetailModal } from './TaskDetailModal';
 import { CreateTaskModal } from './CreateTaskModal';
@@ -15,8 +16,40 @@ interface KanbanBoardProps {
 
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
   const kanban = useKanbanTasks(agencyId);
-  const [selectedTask, setSelectedTask] = useState<TaskWithPosition | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  const selectedTask = useMemo(() => {
+    if (!selectedTaskId) return null;
+
+    for (const col of kanban.columns) {
+      for (const t of col.tasks) {
+        if (t.task.id === selectedTaskId) return t;
+      }
+    }
+
+    return null;
+  }, [kanban.columns, selectedTaskId]);
+
+  const liveTaskId = useMemo(() => {
+    if (!selectedTask) return '';
+
+    return selectedTask.task.status === 'running' || selectedTask.task.status === 'pending'
+      ? selectedTask.task.id
+      : '';
+  }, [selectedTask]);
+
+  const { steps: liveSteps } = useTaskProgress(liveTaskId, !!liveTaskId);
+  const selectedTaskLiveSteps = useMemo(
+    () => (liveTaskId ? liveSteps : new Map()),
+    [liveSteps, liveTaskId],
+  );
+
+  useEffect(() => {
+    if (selectedTaskId && !selectedTask) {
+      setSelectedTaskId(null);
+    }
+  }, [selectedTask, selectedTaskId]);
 
   if (kanban.isLoading) {
     return (
@@ -36,13 +69,6 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
           value={kanban.searchText}
           onChange={(e) => kanban.setSearchText(e.target.value)}
         />
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setIsCreateOpen(true)}
-        >
-          + Nova Task
-        </Button>
       </div>
 
       <div className="kanban-columns">
@@ -50,7 +76,18 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
           <KanbanColumn
             key={col.step.id}
             column={col}
-            onTaskClick={setSelectedTask}
+            headerAction={
+              col.step.id === '__fila__' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsCreateOpen(true)}
+                >
+                  + Nova Task
+                </Button>
+              ) : undefined
+            }
+            onTaskClick={(task) => setSelectedTaskId(task.task.id)}
             onRetry={kanban.retryTask}
           />
         ))}
@@ -60,14 +97,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
         <TaskDetailModal
           task={selectedTask}
           agencyId={agencyId}
-          onClose={() => setSelectedTask(null)}
+          liveSteps={selectedTaskLiveSteps}
+          onClose={() => setSelectedTaskId(null)}
           onRetry={() => {
             kanban.retryTask(selectedTask.task.id);
-            setSelectedTask(null);
+            setSelectedTaskId(null);
           }}
           onDelete={() => {
             kanban.deleteTask(selectedTask.task.id);
-            setSelectedTask(null);
+            setSelectedTaskId(null);
           }}
         />
       )}
