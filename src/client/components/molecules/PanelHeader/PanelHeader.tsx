@@ -1,13 +1,13 @@
 import type React from 'react';
 import { Button } from '../../atoms/Button/Button';
-import { Icon } from '../../atoms/Icon/Icon';
+import { Icon, type IconProps } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './PanelHeader.css';
 
 export interface PanelHeaderProps {
   title: string;
-  icon?: 'folder' | 'code' | 'search' | 'sparkles';
+  icon?: IconProps['name'];
   onActionClick?: () => void;
   actionLabel?: string;
   onBack?: () => void;
@@ -22,7 +22,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
   onBack,
   children,
 }) => {
-  const { isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
+  const { isRightSidebarOpen, toggleRightSidebar } = usePanel();
 
   return (
     <div className="lilka-panel-header">
@@ -38,7 +38,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
       {children && <div className="panel-center-group">{children}</div>}
       <div className="panel-actions-group">
         {onActionClick && actionLabel && (
-          <Button variant="secondary" size="sm" onClick={onActionClick}>
+          <Button variant="primary" size="sm" onClick={onActionClick}>
             {actionLabel}
           </Button>
         )}

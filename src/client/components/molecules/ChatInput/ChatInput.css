@@ -134,7 +134,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--text-sm);
 }
 

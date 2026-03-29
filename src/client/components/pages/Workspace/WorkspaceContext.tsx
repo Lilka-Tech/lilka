@@ -1,7 +1,7 @@
 import type React from 'react';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
-type PanelType =
+export type PanelType =
   | 'AGENCY_DASHBOARD'
   | 'SKILLS'
   | 'AGENTS_DASHBOARD'
@@ -20,94 +20,129 @@ type PanelType =
   | 'SKILL_DETAIL'
   | 'ONLINE_SKILL_DETAIL';
 
-interface WorkspaceContextProps {
+// --- Panel Context (navigation + UI chrome) ---
+
+interface PanelContextProps {
   activePanel: PanelType;
   setActivePanel: (panel: PanelType) => void;
-  selectedAgencyId: string | null;
-  setSelectedAgencyId: (id: string | null) => void;
   isLeftSidebarOpen: boolean;
   toggleLeftSidebar: () => void;
   isRightSidebarOpen: boolean;
   toggleRightSidebar: () => void;
   isSettingsOpen: boolean;
   toggleSettings: () => void;
-  selectedFilePath: string | null;
-  setSelectedFilePath: (path: string | null) => void;
+}
+
+const PanelContext = createContext<PanelContextProps | undefined>(undefined);
+
+// --- Selection Context (entity selections) ---
+
+interface SelectionContextProps {
+  selectedAgencyId: string | null;
+  setSelectedAgencyId: (id: string | null) => void;
   selectedAgentId: string | null;
   setSelectedAgentId: (id: string | null) => void;
   selectedSkillId: string | null;
   setSelectedSkillId: (id: string | null) => void;
   selectedTriggerId: string | null;
   setSelectedTriggerId: (id: string | null) => void;
+  selectedCommandId: string | null;
+  setSelectedCommandId: (id: string | null) => void;
   selectedOnlineSkill: { name: string; description?: string; repo: string } | null;
   setSelectedOnlineSkill: (skill: { name: string; description?: string; repo: string } | null) => void;
+  selectedFilePath: string | null;
+  setSelectedFilePath: (path: string | null) => void;
 }
 
-const WorkspaceContext = createContext<WorkspaceContextProps | undefined>(undefined);
+const SelectionContext = createContext<SelectionContextProps | undefined>(undefined);
+
+// --- Combined type for backwards compatibility ---
+
+type WorkspaceContextProps = PanelContextProps & SelectionContextProps;
+
+// --- Provider ---
 
 export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  // Panel state
   const [activePanel, setActivePanel] = useState<PanelType>('AGENTS_DASHBOARD');
-  const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
-  const [selectedTriggerId, setSelectedTriggerId] = useState<string | null>(null);
-  const [selectedOnlineSkill, setSelectedOnlineSkill] = useState<{ name: string; description?: string; repo: string } | null>(null);
 
   const toggleLeftSidebar = useCallback(() => setIsLeftSidebarOpen((prev) => !prev), []);
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
   const toggleSettings = useCallback(() => setIsSettingsOpen((prev) => !prev), []);
 
-  const value = useMemo(
+  // Selection state
+  const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
+  const [selectedTriggerId, setSelectedTriggerId] = useState<string | null>(null);
+  const [selectedCommandId, setSelectedCommandId] = useState<string | null>(null);
+  const [selectedOnlineSkill, setSelectedOnlineSkill] = useState<{ name: string; description?: string; repo: string } | null>(null);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+
+  const panelValue = useMemo(
     () => ({
       activePanel,
       setActivePanel,
-      selectedAgencyId,
-      setSelectedAgencyId,
       isLeftSidebarOpen,
       toggleLeftSidebar,
       isRightSidebarOpen,
       toggleRightSidebar,
       isSettingsOpen,
       toggleSettings,
-      selectedFilePath,
-      setSelectedFilePath,
+    }),
+    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings],
+  );
+
+  const selectionValue = useMemo(
+    () => ({
+      selectedAgencyId,
+      setSelectedAgencyId,
       selectedAgentId,
       setSelectedAgentId,
       selectedSkillId,
       setSelectedSkillId,
       selectedTriggerId,
       setSelectedTriggerId,
+      selectedCommandId,
+      setSelectedCommandId,
       selectedOnlineSkill,
       setSelectedOnlineSkill,
-    }),
-    [
-      activePanel,
-      selectedAgencyId,
-      isLeftSidebarOpen,
-      isRightSidebarOpen,
-      isSettingsOpen,
-      toggleLeftSidebar,
-      toggleRightSidebar,
-      toggleSettings,
       selectedFilePath,
-      selectedAgentId,
-      selectedSkillId,
-      selectedTriggerId,
-      selectedOnlineSkill,
-    ],
+      setSelectedFilePath,
+    }),
+    [selectedAgencyId, selectedAgentId, selectedSkillId, selectedTriggerId, selectedCommandId, selectedOnlineSkill, selectedFilePath],
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return (
+    <PanelContext.Provider value={panelValue}>
+      <SelectionContext.Provider value={selectionValue}>
+        {children}
+      </SelectionContext.Provider>
+    </PanelContext.Provider>
+  );
 };
 
-export const useWorkspace = () => {
-  const context = useContext(WorkspaceContext);
-  if (!context) {
-    throw new Error('useWorkspace must be used within WorkspaceProvider');
-  }
+// --- Focused hooks ---
+
+export const usePanel = (): PanelContextProps => {
+  const context = useContext(PanelContext);
+  if (!context) throw new Error('usePanel must be used within WorkspaceProvider');
   return context;
+};
+
+export const useSelection = (): SelectionContextProps => {
+  const context = useContext(SelectionContext);
+  if (!context) throw new Error('useSelection must be used within WorkspaceProvider');
+  return context;
+};
+
+// --- Backwards-compatible combined hook ---
+
+export const useWorkspace = (): WorkspaceContextProps => {
+  const panel = usePanel();
+  const selection = useSelection();
+  return { ...panel, ...selection };
 };

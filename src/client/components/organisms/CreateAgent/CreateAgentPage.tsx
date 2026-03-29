@@ -7,12 +7,12 @@ import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
 import { ModelPicker } from '../../molecules/ModelPicker/ModelPicker';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
+import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './CreateAgentPage.css';
 
 export const CreateAgentPage: React.FC = () => {
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel } = usePanel();
   const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
   const { models } = useModels();
@@ -66,7 +66,7 @@ export const CreateAgentPage: React.FC = () => {
 
   return (
     <div className="lilka-create-agent-page">
-      <PanelHeader title="Criar Novo Agente" icon="sparkles" />
+      <PanelHeader title="Criar Novo Agente" icon="bot" />
       <div className="create-agent-content">
         <Typography variant="body" color="surface-variant" className="create-agent-desc">
           Configure as regras, personalidade e modelo do seu novo agente.
@@ -101,7 +101,7 @@ export const CreateAgentPage: React.FC = () => {
             </label>
             <textarea
               id="systemPrompt"
-              className="lilka-input create-agent-textarea"
+              className="lilka-input"
               placeholder="Instruções e personalidade do agente..."
               value={formData.systemPrompt}
               onChange={handleChange}
@@ -163,7 +163,7 @@ export const CreateAgentPage: React.FC = () => {
           </Button>
         </div>
       </div>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };

@@ -7,7 +7,6 @@ export interface OnlineSkill {
 export interface CreateSkillForm {
   name: string;
   description: string;
-  promptTemplate: string;
 }
 
 export interface SkillFile {

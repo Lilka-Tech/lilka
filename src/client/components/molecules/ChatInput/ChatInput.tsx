@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Attachment } from '../../../hooks/useAttachments';
 import './ChatInput.css';
 
@@ -28,6 +28,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset textarea height when value is cleared externally (e.g. after send)
+  useEffect(() => {
+    if (!value && textareaRef.current) {
+      textareaRef.current.style.height = '';
+    }
+  }, [value]);
 
   const hasAttachments = attachments.length > 0;
   const canSend = (value.trim() || hasAttachments) && !disabled;

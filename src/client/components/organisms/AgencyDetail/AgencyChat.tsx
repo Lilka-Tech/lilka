@@ -1,18 +1,19 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
-import type { ChatMessageWithChunks } from '../../../hooks/useAgencyExecution';
-import { useAttachments } from '../../../hooks/useAttachments';
+import type { AgencyChatMessage } from '../../../hooks/useAgencyChat';
+import { useAutoScroll } from '../../../hooks/useAutoScroll';
 import { Typography } from '../../atoms/Typography/Typography';
 import { ChatInput } from '../../molecules/ChatInput/ChatInput';
-import { ChatMessage as ChatMessageMolecule } from '../../molecules/ChatMessage/ChatMessage';
+import { ChatMessage as ChatMessageMolecule, TypingIndicator } from '../../molecules/ChatMessage/ChatMessage';
 
 interface AgencyChatProps {
-  messages: ChatMessageWithChunks[];
+  messages: AgencyChatMessage[];
   input: string;
   isExecuting: boolean;
   onInputChange: (value: string) => void;
   onSend: () => void;
 }
+
+const noop = () => {};
 
 export const AgencyChat: React.FC<AgencyChatProps> = ({
   messages,
@@ -21,46 +22,45 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
   onInputChange,
   onSend,
 }) => {
-  const chatEndRef = useRef<HTMLDivElement>(null);
-  const { attachments, addFileAttachment, addTextAttachment, removeAttachment, clearAttachments } =
-    useAttachments();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Autoscroll when new messages arrive
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
-
-  const handleSend = () => {
-    onSend();
-    clearAttachments();
-  };
+  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([messages.length, isExecuting]);
 
   return (
     <div className="agency-chat">
       <Typography variant="label" color="surface-variant">
         Chat com Agência
       </Typography>
-      <div className="chat-messages">
-        {messages.map((msg, index) => (
-          <ChatMessageMolecule
-            // biome-ignore lint/suspicious/noArrayIndexKey: Order is append-only
-            key={index}
-            role={msg.role}
-            content={msg.content}
-            timestamp={msg.timestamp}
-            chunks={msg.chunks}
-          />
-        ))}
+      <div className="chat-messages" ref={chatContainerRef}>
+        {messages.map((msg, index) => {
+          const isLastAssistant =
+            (msg.role === 'agency' || msg.role === 'assistant') &&
+            index === messages.length - 1;
+          return (
+            <ChatMessageMolecule
+              // biome-ignore lint/suspicious/noArrayIndexKey: Order is append-only
+              key={index}
+              role={msg.role}
+              content={msg.content}
+              timestamp={msg.timestamp}
+              isError={msg.isError}
+              isStreaming={isLastAssistant && isExecuting}
+            />
+          );
+        })}
+        {isExecuting &&
+          (messages.length === 0 ||
+            !['agency', 'assistant'].includes(messages[messages.length - 1]?.role)) && (
+            <TypingIndicator />
+          )}
         <div ref={chatEndRef} />
       </div>
       <ChatInput
         value={input}
         onChange={onInputChange}
-        onSend={handleSend}
-        attachments={attachments}
-        onAddFileAttachment={addFileAttachment}
-        onAddTextAttachment={addTextAttachment}
-        onRemoveAttachment={removeAttachment}
+        onSend={onSend}
+        attachments={[]}
+        onAddFileAttachment={noop}
+        onAddTextAttachment={noop}
+        onRemoveAttachment={noop}
         disabled={isExecuting}
       />
     </div>

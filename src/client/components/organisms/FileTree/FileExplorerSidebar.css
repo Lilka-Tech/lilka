@@ -35,8 +35,8 @@
 .section-title {
   padding-left: var(--spacing-3);
   margin-bottom: var(--spacing-3);
-  color: #555;
-  font-size: 0.65rem;
+  color: var(--on-surface-variant);
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 600;

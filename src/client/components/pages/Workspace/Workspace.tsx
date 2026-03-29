@@ -21,12 +21,14 @@ import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
 import { TriggerDetailPage } from '../../organisms/TriggersDashboard/TriggerDetailPage';
 import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDashboard';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
-import { useWorkspace, WorkspaceProvider } from './WorkspaceContext';
+import { usePanel, WorkspaceProvider } from './WorkspaceContext';
+import { resolveWorkspacePanel } from './panel-registry';
 
 export const WorkspaceContent: React.FC = () => {
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
-  const { activePanel, isSettingsOpen, toggleSettings } = useWorkspace();
+  const { activePanel, isSettingsOpen, toggleSettings } = usePanel();
+  const panelName = resolveWorkspacePanel(activePanel);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -47,39 +49,23 @@ export const WorkspaceContent: React.FC = () => {
     <MainLayout
       leftSidebar={<FileExplorerSidebar />}
       centerWorkspace={
-        activePanel === 'AGENCY_DASHBOARD' || activePanel === 'AGENCIES_DASHBOARD' ? (
-          <AgenciesDashboard />
-        ) : activePanel === 'SKILLS' ? (
-          <SkillsDashboard />
-        ) : activePanel === 'AGENTS_DASHBOARD' ? (
-          <AgentsDashboard />
-        ) : activePanel === 'CREATE_AGENT' ? (
-          <CreateAgentPage />
-        ) : activePanel === 'CREATE_AGENCY' ? (
-          <CreateAgencyPage />
-        ) : activePanel === 'AGENCY_DETAIL' ? (
-          <AgencyDetailPage />
-        ) : activePanel === 'COMMANDS_DASHBOARD' ? (
-          <CommandsDashboard />
-        ) : activePanel === 'CREATE_COMMAND' || activePanel === 'EDIT_COMMAND' ? (
-          <CreateCommandPage />
-        ) : activePanel === 'AGENT_DETAIL' ? (
-          <AgentDetailPage />
-        ) : activePanel === 'TASKS_DASHBOARD' ? (
-          <TasksDashboard />
-        ) : activePanel === 'TRIGGERS_DASHBOARD' ? (
-          <TriggersDashboard />
-        ) : activePanel === 'TRIGGER_DETAIL' ? (
-          <TriggerDetailPage />
-        ) : activePanel === 'FILE_BROWSER' ? (
-          <FileBrowser />
-        ) : activePanel === 'SKILL_DETAIL' ? (
-          <SkillDetailPage />
-        ) : activePanel === 'ONLINE_SKILL_DETAIL' ? (
-          <OnlineSkillDetailPage />
-        ) : (
-          <AgentsDashboard />
-        )
+        {
+          AgenciesDashboard: <AgenciesDashboard />,
+          SkillsDashboard: <SkillsDashboard />,
+          AgentsDashboard: <AgentsDashboard />,
+          CreateAgentPage: <CreateAgentPage />,
+          CreateAgencyPage: <CreateAgencyPage />,
+          AgencyDetailPage: <AgencyDetailPage />,
+          CommandsDashboard: <CommandsDashboard />,
+          CreateCommandPage: <CreateCommandPage />,
+          AgentDetailPage: <AgentDetailPage />,
+          TasksDashboard: <TasksDashboard />,
+          TriggersDashboard: <TriggersDashboard />,
+          TriggerDetailPage: <TriggerDetailPage />,
+          FileBrowser: <FileBrowser />,
+          SkillDetailPage: <SkillDetailPage />,
+          OnlineSkillDetailPage: <OnlineSkillDetailPage />,
+        }[panelName] ?? <AgentsDashboard />
       }
       rightSidebar={<AgentHistorySidebar />}
       overlays={

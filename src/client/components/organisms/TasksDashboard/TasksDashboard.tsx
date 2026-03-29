@@ -1,14 +1,20 @@
 import type React from 'react';
 import { useState } from 'react';
+import { useConfirm } from '../../../hooks/useConfirm';
+import type { TaskData } from '../../../hooks/useKanbanTasks';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
+import { Icon } from '../../atoms/Icon/Icon';
 import { Input } from '../../atoms/Input/Input';
 import { Select } from '../../atoms/Select/Select';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
+import { FormField } from '../../molecules/FormField/FormField';
 import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './TasksDashboard.css';
 
 type StatusFilter = 'all' | 'pending' | 'running' | 'completed' | 'failed';
@@ -24,7 +30,10 @@ const STATUS_BADGE: Record<
 };
 
 export const TasksDashboard: React.FC = () => {
+  const { confirm, dialogProps } = useConfirm();
+  const { setActivePanel, setSelectedAgencyId } = useWorkspace();
   const [filter, setFilter] = useState<StatusFilter>('all');
+  const [search, setSearch] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTask, setNewTask] = useState({
     agencyId: '',
@@ -40,7 +49,7 @@ export const TasksDashboard: React.FC = () => {
   );
 
   const query = filter === 'all' ? allQuery : statusQuery;
-  const tasks = query.data || [];
+  const tasks = (query.data || []) as unknown as TaskData[];
 
   const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
   const utils = trpc.useUtils();
@@ -73,17 +82,20 @@ export const TasksDashboard: React.FC = () => {
     ]);
   };
 
-  const handleDelete = (taskId: string) => {
-    if (confirm('Excluir esta task?')) {
-      deleteTask.mutate(taskId);
-    }
+  const handleDelete = async (taskId: string) => {
+    const confirmed = await confirm({
+      title: 'Excluir Task',
+      message: 'Excluir esta task?',
+      confirmLabel: 'Excluir',
+    });
+    if (confirmed) deleteTask.mutate(taskId);
   };
 
   return (
     <div className="lilka-tasks-dashboard">
       <PanelHeader
         title="Tasks"
-        icon="folder"
+        icon="list-checks"
         onActionClick={() => setShowCreateForm(!showCreateForm)}
         actionLabel={showCreateForm ? 'Cancelar' : 'Nova Task'}
       >
@@ -111,6 +123,11 @@ export const TasksDashboard: React.FC = () => {
       </PanelHeader>
 
       <div className="tasks-content">
+        <FormField
+          placeholder="Buscar task..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         {showCreateForm && (
           <div className="task-create-form">
             <div className="task-form-row">
@@ -157,21 +174,40 @@ export const TasksDashboard: React.FC = () => {
               Erro: {query.error.message}
             </Typography>
           ) : tasks.length === 0 ? (
-            <Typography variant="body" color="surface-variant">
-              Nenhuma task encontrada.
-            </Typography>
+            <div className="dashboard-empty-state">
+              <Icon name="list-checks" size={48} className="empty-state-icon" />
+              <Typography variant="body" color="surface-variant">
+                Nenhuma task encontrada.
+              </Typography>
+              <Typography variant="label" color="surface-variant">
+                {filter !== 'all'
+                  ? `Nenhuma task com status '${STATUS_BADGE[filter]?.label || filter}'.`
+                  : 'Crie uma nova task para começar.'}
+              </Typography>
+            </div>
           ) : (
-            tasks.map((task: any) => {
+            tasks.filter((task) => {
+              if (!search.trim()) return true;
+              const q = search.toLowerCase();
+              const agencyName = task.agency?.name || '';
+              return task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q);
+            }).map((task) => {
               const badge = STATUS_BADGE[task.status] || {
                 label: task.status,
                 variant: 'outline' as const,
               };
               const agencyName = task.agency?.name || 'Agência desconhecida';
-              const completedCount = task.completedStepIds
-                ? task.completedStepIds.split(',').filter(Boolean).length
-                : 0;
+              const completedSteps = task.completedStepIds ?? [];
+              const completedCount = Array.isArray(completedSteps)
+                ? completedSteps.filter(Boolean).length
+                : String(completedSteps).split(',').filter(Boolean).length;
               return (
-                <Card key={task.id} variant="outlined" className="task-card">
+                <Card key={task.id} variant="outlined" className="task-card" onClick={() => {
+                    if (task.agency?.id) {
+                      setSelectedAgencyId(task.agency.id);
+                      setActivePanel('AGENCY_DETAIL');
+                    }
+                  }}>
                   <div className="task-card-header">
                     <div className="task-card-header-left">
                       <Badge label={badge.label} variant={badge.variant} size="sm" />
@@ -184,6 +220,16 @@ export const TasksDashboard: React.FC = () => {
                   <Typography variant="body" className="task-card-input">
                     {task.input}
                   </Typography>
+                  {task.output && (
+                    <div className="task-card-output">
+                      <Typography variant="label" color="surface-variant">
+                        Output final
+                      </Typography>
+                      <Typography variant="body" className="task-card-output-text">
+                        {task.output}
+                      </Typography>
+                    </div>
+                  )}
                   <div className="task-card-meta">
                     {completedCount > 0 && (
                       <Typography variant="label" color="surface-variant">
@@ -192,20 +238,18 @@ export const TasksDashboard: React.FC = () => {
                     )}
                     {task.targetStepId && (
                       <Typography variant="label" color="surface-variant">
-                        Step alvo: {task.targetStepId.slice(0, 8)}...
+                        Com step alvo definido
                       </Typography>
                     )}
                     {task.dependsOnTaskId && (
                       <Typography variant="label" color="surface-variant">
-                        Depende de: {task.dependsOnTaskId.slice(0, 8)}...
+                        Com dependência
                       </Typography>
                     )}
                   </div>
                   <div className="task-card-footer">
-                    <Typography variant="label" color="surface-variant" className="task-card-id">
-                      {task.id.slice(0, 8)}
-                    </Typography>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(task.id)}>
+                    <span />
+                    <Button variant="danger" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(task.id); }}>
                       Excluir
                     </Button>
                   </div>
@@ -215,6 +259,7 @@ export const TasksDashboard: React.FC = () => {
           )}
         </div>
       </div>
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 };

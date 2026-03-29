@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-4) var(--spacing-6);
+  padding: var(--spacing-3) var(--spacing-4);
   border-bottom: 1px solid var(--outline-variant);
   background: var(--surface-basis);
   flex-shrink: 0;
@@ -15,7 +15,7 @@
 }
 
 .panel-icon {
-  color: var(--secondary);
+  color: var(--accent);
 }
 
 .panel-center-group {
@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s, color 0.15s;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .panel-sidebar-toggle:hover {

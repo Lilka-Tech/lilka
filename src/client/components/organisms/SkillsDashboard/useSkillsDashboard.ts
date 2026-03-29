@@ -85,7 +85,6 @@ export const useSkillsDashboard = () => {
       createSkill.mutate({
         name: form.name,
         description: form.description,
-        promptTemplate: form.promptTemplate,
       });
     },
     [createSkill],

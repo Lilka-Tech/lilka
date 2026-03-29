@@ -1,5 +1,7 @@
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
+import { PROVIDER_COLORS } from '../../../constants/provider-colors';
+import { groupModelsByProvider } from '../../../utils/model-grouping';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import './ModelPicker.css';
@@ -17,21 +19,6 @@ interface ModelPickerProps {
   placeholder?: string;
   disabled?: boolean;
 }
-
-const PROVIDER_COLORS: Record<string, string> = {
-  openai: '#10a37f',
-  anthropic: '#d4a27f',
-  google: '#4285f4',
-  groq: '#f55036',
-  mistral: '#ff7000',
-  cohere: '#39594d',
-  together: '#6366f1',
-  replicate: '#0a0a0a',
-  huggingface: '#ffbd45',
-  openrouter: '#8b5cf6',
-  opencode: '#06b6d4',
-  ollama: '#ffffff',
-};
 
 export const ModelPicker: React.FC<ModelPickerProps> = ({
   models,
@@ -55,15 +42,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
     );
   }, [models, search]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, Model[]>();
-    for (const m of filtered) {
-      const arr = map.get(m.providerName) || [];
-      arr.push(m);
-      map.set(m.providerName, arr);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [filtered]);
+  const grouped = useMemo(() => groupModelsByProvider(filtered), [filtered]);
 
   const handleOpen = () => {
     if (disabled) return;

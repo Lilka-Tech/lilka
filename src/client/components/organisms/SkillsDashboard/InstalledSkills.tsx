@@ -1,6 +1,8 @@
 import type React from 'react';
 
+import { useFilteredList } from '../../../hooks/useFilteredList';
 import { Typography } from '../../atoms/Typography/Typography';
+import { FormField } from '../../molecules/FormField/FormField';
 
 interface Skill {
   id: string;
@@ -19,6 +21,11 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   isLoading,
   onView,
 }) => {
+  const { filtered, search, setSearch } = useFilteredList({
+    items: skills,
+    searchFields: ['name'],
+  });
+
   if (isLoading) {
     return (
       <Typography variant="body" color="surface-variant">
@@ -36,18 +43,30 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   }
 
   return (
-    <div className="skills-chips-grid">
-      {skills.map((skill) => (
-        <button
-          key={skill.id}
-          type="button"
-          className="skill-card-chip"
-          onClick={() => onView(skill.id)}
-          title={skill.description || 'Sem descricao'}
-        >
-          {skill.name}
-        </button>
-      ))}
-    </div>
+    <>
+      <FormField
+        placeholder="Buscar skill por nome..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <div className="skills-chips-grid">
+        {filtered.map((skill) => (
+          <button
+            key={skill.id}
+            type="button"
+            className="skill-card-chip"
+            onClick={() => onView(skill.id)}
+            title={skill.description || 'Sem descricao'}
+          >
+            {skill.name}
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <Typography variant="body" color="surface-variant">
+            Nenhuma skill encontrada.
+          </Typography>
+        )}
+      </div>
+    </>
   );
 };

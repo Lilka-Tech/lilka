@@ -12,8 +12,8 @@
 
 /* Sizes */
 .badge-sm {
-  padding: 2px var(--spacing-2);
-  font-size: 0.65rem;
+  padding: 3px var(--spacing-2);
+  font-size: 0.7rem;
 }
 .badge-md {
   padding: var(--spacing-1) var(--spacing-3);

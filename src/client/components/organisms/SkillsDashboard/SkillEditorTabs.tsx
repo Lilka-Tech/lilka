@@ -63,6 +63,12 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
           <div
             key={tab.fileId}
             onClick={() => onTabSelect(tab.fileId)}
+            onMouseDown={(e) => {
+              if (e.button === 1) {
+                e.preventDefault();
+                onTabClose(tab.fileId);
+              }
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',

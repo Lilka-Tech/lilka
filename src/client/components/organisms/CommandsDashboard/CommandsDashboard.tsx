@@ -1,12 +1,17 @@
 import type React from 'react';
 import { useState } from 'react';
+import { useConfirm } from '../../../hooks/useConfirm';
+import { useFilteredList } from '../../../hooks/useFilteredList';
 import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import { Card } from '../../molecules/Card/Card';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { FormField } from '../../molecules/FormField/FormField';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CommandExecutionModal } from './CommandExecutionModal';
 import './CommandsDashboard.css';
@@ -16,19 +21,23 @@ export const CommandsDashboard: React.FC = () => {
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
   const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel, setSelectedCommandId } = useWorkspace();
+  const { confirm, dialogProps } = useConfirm();
   const [executingCommand, setExecutingCommand] = useState<{
     id: string;
     name: string;
     inputTemplate?: string;
   } | null>(null);
+  const { filtered, search, setSearch } = useFilteredList({
+    items: commands,
+    searchFields: ['name'],
+  });
 
   const deleteCommand = trpc.commandRouter.deleteCommand.useMutation({
     onSuccess: () => {
       utils.commandRouter.queryCommands.invalidate();
     },
     onError: (error: unknown) => {
-      console.error('Failed to delete command:', error);
       const message = error instanceof Error ? error.message : 'Erro desconhecido';
       showError(`Failed to delete command: ${message}`);
     },
@@ -40,19 +49,22 @@ export const CommandsDashboard: React.FC = () => {
   };
 
   const handleEdit = (commandId: string) => {
-    sessionStorage.setItem('editCommandId', commandId);
+    setSelectedCommandId(commandId);
     setActivePanel('EDIT_COMMAND');
   };
 
-  const handleDelete = (commandId: string, commandName: string) => {
-    if (confirm(`Are you sure you want to delete command "${commandName}"?`)) {
-      deleteCommand.mutate(commandId);
-    }
+  const handleDelete = async (commandId: string, commandName: string) => {
+    const confirmed = await confirm({
+      title: 'Excluir Comando',
+      message: `Tem certeza que deseja excluir o comando "${commandName}"?`,
+      confirmLabel: 'Excluir',
+    });
+    if (confirmed) deleteCommand.mutate(commandId);
   };
 
   return (
     <div className="lilka-commands-dashboard">
-      <PanelHeader title="Comandos" icon="folder" onActionClick={() => setActivePanel('CREATE_COMMAND')} actionLabel="Novo Comando" />
+      <PanelHeader title="Comandos" icon="terminal" onActionClick={() => setActivePanel('CREATE_COMMAND')} actionLabel="Novo Comando" />
       <div className="commands-content">
         <div className="commands-header-actions">
           <Typography variant="body" color="surface-variant" className="commands-desc">
@@ -60,6 +72,11 @@ export const CommandsDashboard: React.FC = () => {
           </Typography>
         </div>
 
+        <FormField
+          placeholder="Buscar comando por nome..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         <div className="commands-list">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
@@ -69,8 +86,8 @@ export const CommandsDashboard: React.FC = () => {
             <Typography variant="body" color="error">
               Erro ao carregar comandos: {error.message}
             </Typography>
-          ) : commands && commands.length > 0 ? (
-            commands.map((command) => (
+          ) : filtered.length > 0 ? (
+            filtered.map((command) => (
               <Card key={command.id} variant="outlined" onClick={() => handleEdit(command.id)}>
                 <div className="command-card-header">
                   <Typography variant="title">{command.name}</Typography>
@@ -100,9 +117,11 @@ export const CommandsDashboard: React.FC = () => {
               </Card>
             ))
           ) : (
-            <Typography variant="body" color="surface-variant">
-              Nenhum comando encontrado. Clique em "Novo Comando" para criar um.
-            </Typography>
+            <EmptyState
+              icon="terminal"
+              title="Nenhum comando encontrado."
+              subtitle="Clique em 'Novo Comando' para criar um."
+            />
           )}
         </div>
       </div>
@@ -114,7 +133,8 @@ export const CommandsDashboard: React.FC = () => {
           onClose={() => setExecutingCommand(null)}
         />
       )}
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 };
