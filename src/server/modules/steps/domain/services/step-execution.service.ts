@@ -2,14 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
+import { parseQualityVerdict } from './quality-gate-verdict.parser';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
 import { StepEntity } from '../entities/step.entity';
 import { StepRepository } from '../repositories/step.repository';
 import { combineParallelOutputs, mergeParallelStreams } from './parallel-stream-merger';
 import { StepExecutionLifecycleService } from './step-execution-lifecycle.service';
 
-type ExecutionChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent;
+type ExecutionChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent;
 
 @Injectable()
 export class StepExecutionService {
@@ -26,10 +27,79 @@ export class StepExecutionService {
   ): AsyncGenerator<ExecutionChunk, string, unknown> {
     const steps = await this.stepRepository.findSequenceByAgency(agencyId);
 
+    let currentIndex = 0;
     let currentInput = initialInput;
+    const retryCounters = new Map<string, number>();
+    const originalStepInputs = new Map<string, string>();
 
-    for (const step of steps) {
-      currentInput = yield* this.executeStepNode(step, currentInput, options);
+    while (currentIndex < steps.length) {
+      const step = steps[currentIndex];
+
+      if (!originalStepInputs.has(step.id)) {
+        originalStepInputs.set(step.id, currentInput);
+      }
+
+      const output = yield* this.executeStepNode(step, currentInput, options);
+
+      if (step.isQualityGate) {
+        const verdict = parseQualityVerdict(output);
+        const attempt = (retryCounters.get(step.id) || 0) + 1;
+
+        const gateEvent: QualityGateResultEvent = {
+          type: 'quality-gate-result',
+          stepId: step.id,
+          passed: verdict.passed,
+          feedback: verdict.feedback,
+          attempt,
+          maxRetries: step.maxRetries,
+          ...(verdict.passed ? {} : { returnToStepId: step.returnToStepId }),
+        };
+        yield gateEvent;
+
+        if (verdict.passed) {
+          // On pass, the evaluated content (input to the gate, not the verdict) flows forward
+          currentInput = originalStepInputs.get(step.id) || currentInput;
+          currentIndex++;
+        } else {
+          retryCounters.set(step.id, attempt);
+
+          if (attempt >= step.maxRetries) {
+            throw new Error(
+              `Quality gate "${step.name}" exceeded max retries (${step.maxRetries}). Last feedback: ${verdict.feedback}`,
+            );
+          }
+
+          const returnToIndex = steps.findIndex((s) => s.id === step.returnToStepId);
+          if (returnToIndex < 0) {
+            throw new Error(
+              `Quality gate "${step.name}" has invalid returnToStepId: "${step.returnToStepId}"`,
+            );
+          }
+
+          const originalInput = originalStepInputs.get(step.returnToStepId!) || currentInput;
+
+          // Clear cached inputs for steps that will be re-executed so they pick up the new input
+          for (let i = returnToIndex; i <= currentIndex; i++) {
+            originalStepInputs.delete(steps[i].id);
+          }
+
+          currentInput = [
+            '--- ORIGINAL INPUT ---',
+            originalInput,
+            '',
+            `--- QUALITY GATE FEEDBACK (attempt ${attempt}/${step.maxRetries}) ---`,
+            `The following output was rejected by the quality gate "${step.name}":`,
+            verdict.feedback,
+            '',
+            'Please address the issues above and produce an improved output.',
+          ].join('\n');
+
+          currentIndex = returnToIndex;
+        }
+      } else {
+        currentInput = output;
+        currentIndex++;
+      }
     }
 
     return currentInput;
