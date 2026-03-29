@@ -55,6 +55,11 @@ export const HUGGINGFACE_CONFIG = {
   baseUrl: 'https://api-inference.huggingface.co',
 } as const;
 
+export const LMSTUDIO_CONFIG = {
+  name: ProviderName.LMSTUDIO,
+  baseUrl: 'http://localhost:1234/v1',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENROUTER_CONFIG,
@@ -67,4 +72,5 @@ export const ALL_PROVIDER_CONFIGS = [
   MISTRAL_CONFIG,
   COHERE_CONFIG,
   HUGGINGFACE_CONFIG,
+  LMSTUDIO_CONFIG,
 ];

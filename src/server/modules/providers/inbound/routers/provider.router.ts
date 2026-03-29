@@ -1,4 +1,5 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type CreateProviderInput,
   MutationCreateProviderInput,
@@ -55,5 +56,12 @@ export class ProviderRouter {
   })
   deleteProvider(@Input() id: string) {
     return this.providerService.deleteProvider(id);
+  }
+
+  @Mutation({
+    output: z.object({ synced: z.number() }),
+  })
+  syncAllModels() {
+    return this.providerService.syncAllModels();
   }
 }

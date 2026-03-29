@@ -16,14 +16,12 @@ export const UpdateProviderSchema = z.object({
 export type CreateProviderInput = z.infer<typeof CreateProviderSchema>;
 export type UpdateProviderInput = z.infer<typeof UpdateProviderSchema>;
 
-export const ProviderSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    baseUrl: z.string(),
-    apiKey: z.string().nullable().optional(),
-  })
-  .passthrough();
+export const ProviderSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  baseUrl: z.string(),
+  apiKey: z.string().nullable().optional(),
+});
 
 export type ProviderDto = z.infer<typeof ProviderSchema>;
 
