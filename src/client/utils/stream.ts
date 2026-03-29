@@ -1,19 +1,14 @@
+import type { AppStreamEvent, SharedSubagentStreamEvent } from '@/shared/stream-events';
+import { getStreamText } from '@/shared/stream-events';
+
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
 
-export interface SubagentStreamEvent {
-  type: 'subagent-start' | 'subagent-text-delta' | 'subagent-tool-call' | 'subagent-done' | 'subagent-error';
-  subagentId: string;
-  depth: number;
-  role?: string;
-  text?: string;
-  toolName?: string;
-  args?: unknown;
-  result?: string;
-  error?: string;
-}
+export type SubagentStreamEvent = SharedSubagentStreamEvent;
+export type StreamEvent = AppStreamEvent;
 
-export type SubagentEventCallback = (event: SubagentStreamEvent) => void;
+export type SubagentEventCallback = (event: SharedSubagentStreamEvent) => void;
+export type StreamEventCallback = (event: AppStreamEvent) => void;
 
 interface ExecuteStreamOptions {
   trpcUrl: string;
@@ -22,6 +17,7 @@ interface ExecuteStreamOptions {
   onChunk?: StreamCallback;
   onError?: ErrorCallback;
   onSubagentEvent?: SubagentEventCallback;
+  onStreamEvent?: StreamEventCallback;
 }
 
 function parseSSEData(line: string): string | null {
@@ -31,6 +27,28 @@ function parseSSEData(line: string): string | null {
   return null;
 }
 
+function extractErrorMessage(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error && typeof error === 'object') {
+    const e = error as Record<string, any>;
+    const raw = e.data?.error?.metadata?.raw
+      || e.lastError?.data?.error?.metadata?.raw;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.error?.message) return parsed.error.message;
+      } catch { /* not json */ }
+      if (typeof raw === 'string') return raw;
+    }
+    return e.lastError?.data?.error?.message
+      || e.data?.error?.message
+      || e.responseBody
+      || e.message
+      || 'Erro na geração';
+  }
+  return 'Erro na geração';
+}
+
 export async function executeStream({
   trpcUrl,
   procedure,
@@ -38,6 +56,7 @@ export async function executeStream({
   onChunk,
   onError,
   onSubagentEvent,
+  onStreamEvent,
 }: ExecuteStreamOptions): Promise<void> {
   const params = new URLSearchParams({
     input: JSON.stringify(input),
@@ -84,7 +103,6 @@ export async function executeStream({
         const trimmed = line.trim();
 
         if (trimmed.startsWith('event: serialized-error')) {
-          // Next data line will contain the error
           continue;
         }
 
@@ -100,20 +118,46 @@ export async function executeStream({
             return;
           }
 
-          // tRPC subscription data envelope
-          if (parsed.result?.type === 'data' && parsed.result?.data) {
-            const streamPart = parsed.result.data;
-            if (streamPart.type === 'text-delta' && streamPart.textDelta) {
-              onChunk?.(streamPart.textDelta);
-            } else if (streamPart.type?.startsWith('subagent-')) {
-              onSubagentEvent?.(streamPart as SubagentStreamEvent);
-            } else if (streamPart.type === 'error') {
-              onError?.(new Error(streamPart.error || 'Erro na geração'));
-              return;
-            }
+          // Resolve stream part: either wrapped in tRPC envelope or raw
+          const streamPart = parsed.result?.type === 'data' && parsed.result?.data
+            ? parsed.result.data
+            : parsed;
+
+          if (!streamPart.type) continue;
+
+          // Text delta
+          if (streamPart.type === 'text-delta') {
+            const text = getStreamText(streamPart);
+            if (text) onChunk?.(text);
+          }
+          // Reasoning
+          else if (streamPart.type === 'reasoning-delta') {
+            const text = getStreamText(streamPart);
+            onStreamEvent?.({ type: 'reasoning-delta', text });
+          }
+          else if (streamPart.type === 'reasoning-start') {
+            onStreamEvent?.({ type: 'reasoning-start' });
+          }
+          else if (streamPart.type === 'reasoning-end') {
+            onStreamEvent?.({ type: 'reasoning-end' });
+          }
+          // Tool events
+          else if (streamPart.type === 'tool-call') {
+            onStreamEvent?.({ type: 'tool-call', toolName: streamPart.toolName, args: streamPart.args });
+          }
+          else if (streamPart.type === 'tool-result') {
+            onStreamEvent?.({ type: 'tool-result', toolName: streamPart.toolName, result: streamPart.result });
+          }
+          // Subagent events
+          else if (streamPart.type?.startsWith('subagent-')) {
+            onSubagentEvent?.(streamPart as SharedSubagentStreamEvent);
+          }
+          // Stream error
+          else if (streamPart.type === 'error') {
+            onError?.(new Error(extractErrorMessage(streamPart.error)));
+            return;
           }
         } catch {
-          // Not JSON, might be raw text
           if (data && data !== '{}') {
             onChunk?.(data);
           }
@@ -121,7 +165,9 @@ export async function executeStream({
       }
     }
   } catch (err) {
-    const error = err instanceof Error ? err : new Error('Erro na leitura do stream');
+    const msg = err instanceof Error ? err.message : String(err);
+    const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
+    const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg || 'Erro na leitura do stream');
     onError?.(error);
   }
 }
