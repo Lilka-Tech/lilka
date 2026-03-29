@@ -3,14 +3,12 @@ import { z } from 'zod';
 export const CreateSkillSchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
-  promptTemplate: z.string().min(1),
 });
 
 export const UpdateSkillSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
-  promptTemplate: z.string().min(1).optional(),
 });
 
 export type CreateSkillInput = z.infer<typeof CreateSkillSchema>;
@@ -44,10 +42,12 @@ export const QuerySkillFilesOutput = z.array(SkillFileSchema);
 
 export const DeleteSkillFileByIdInput = z.uuid();
 
-export const SkillSchema = CreateSkillSchema.extend({
+export const SkillSchema = z.object({
   id: z.uuid(),
+  name: z.string(),
+  description: z.string(),
   files: z.array(SkillFileSchema).optional(),
-}).loose();
+});
 
 export type SkillDto = z.infer<typeof SkillSchema>;
 

@@ -1,36 +1,42 @@
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DeleteResult } from 'typeorm';
-import {
-  CreateSkillFileInput,
-  CreateSkillInput,
-  UpdateSkillFileInput,
-  UpdateSkillInput,
-} from '../../inbound/dtos/skill.dtos';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillCliService } from './skill-cli.service';
-import { SkillFilesystemService } from './skill-filesystem.service';
-import { execAsync } from '@/server/modules/tools/outbound/ports/tools/utils/bash.util';
+import { SkillFileSyncService } from './skill-file-sync.service';
+import { SkillScriptService } from './skill-script.service';
 
-interface ManifestScript {
+export interface SkillCreateData {
   name: string;
   description: string;
-  entrypoint: string;
-  arguments: { name: string; type: string; required: boolean; description: string }[];
+  /** @deprecated Used only by SkillsRegistry migration. Will be removed with the column. */
+  promptTemplate?: string;
+}
+
+export interface SkillUpdateData extends Partial<SkillCreateData> {
+  id: string;
+}
+
+export interface SkillFileCreateData {
+  skillId: string;
+  path: string;
+  content: string;
+}
+
+export interface SkillFileUpdateData {
+  id: string;
+  path?: string;
+  content?: string;
 }
 
 @Injectable()
 export class SkillService {
-  private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
-
   constructor(
     private readonly repo: SkillRepositoryService,
     private readonly cli: SkillCliService,
     private readonly fileRepo: SkillFileRepositoryService,
-    private readonly filesystemService: SkillFilesystemService,
+    private readonly fileSyncService: SkillFileSyncService,
+    private readonly scriptService: SkillScriptService,
   ) {}
 
   findAll() {
@@ -45,40 +51,20 @@ export class SkillService {
     return this.repo.findByName(name);
   }
 
-  async create(data: CreateSkillInput) {
-    const skill = await this.repo.create(data);
-
-    await this.fileRepo.create({
-      path: 'SKILL.md',
-      content: data.promptTemplate,
-      skill: { id: skill.id },
-    });
-
-    await this.fileRepo.create({
-      path: 'manifest.json',
-      content: JSON.stringify(
-        {
-          name: data.name,
-          description: data.description,
-          scripts: [],
-        },
-        null,
-        2,
-      ),
-      skill: { id: skill.id },
-    });
-
-    await this.syncToFilesystem(skill.id);
+  async create(data: SkillCreateData) {
+    const repoData = {
+      name: data.name,
+      description: data.description,
+      promptTemplate: data.promptTemplate ?? `# ${data.name}\n\n${data.description}\n`,
+    };
+    const skill = await this.repo.create(repoData);
+    await this.fileSyncService.createDefaultFiles(skill);
 
     return this.repo.findById(skill.id);
   }
 
-  async update(data: UpdateSkillInput) {
-    const result = await this.repo.update(data);
-    if (result) {
-      await this.syncToFilesystem(result.id);
-    }
-    return result;
+  async update(data: SkillUpdateData) {
+    return this.repo.update(data);
   }
 
   delete(id: string): Promise<DeleteResult> {
@@ -88,7 +74,7 @@ export class SkillService {
   async deleteWithFile(id: string): Promise<void> {
     const skill = await this.repo.findById(id);
     if (!skill) return;
-    await this.filesystemService.removeSkillDirectory(skill.name);
+    await this.fileSyncService.removeSkillDirectory(skill.name);
     await this.repo.delete(id);
   }
 
@@ -104,23 +90,20 @@ export class SkillService {
     return this.fileRepo.findBySkillId(skillId);
   }
 
-  async createFile(data: CreateSkillFileInput) {
-    if (data.path.includes('..')) {
-      throw new Error('File path cannot contain ".."');
-    }
+  async createFile(data: SkillFileCreateData) {
+    this.fileSyncService.assertSafeRelativePath(data.path);
     const file = await this.fileRepo.create({
       path: data.path,
       content: data.content,
       skill: { id: data.skillId },
     });
-    await this.syncPromptTemplate(data.skillId);
-    await this.syncToFilesystem(data.skillId);
+    await this.fileSyncService.syncPromptTemplateAndFilesystem(data.skillId);
     return file;
   }
 
-  async updateFile(data: UpdateSkillFileInput) {
-    if (data.path && data.path.includes('..')) {
-      throw new Error('File path cannot contain ".."');
+  async updateFile(data: SkillFileUpdateData) {
+    if (data.path) {
+      this.fileSyncService.assertSafeRelativePath(data.path);
     }
     const existing = await this.fileRepo.findById(data.id);
     if (!existing) throw new Error('File not found');
@@ -131,8 +114,7 @@ export class SkillService {
     });
 
     if (existing.skill) {
-      await this.syncPromptTemplate(existing.skill.id);
-      await this.syncToFilesystem(existing.skill.id);
+      await this.fileSyncService.syncPromptTemplateAndFilesystem(existing.skill.id);
     }
     return updated;
   }
@@ -143,22 +125,12 @@ export class SkillService {
     const skillId = file.skill?.id;
     await this.fileRepo.delete(fileId);
     if (skillId) {
-      await this.syncPromptTemplate(skillId);
-      await this.syncToFilesystem(skillId);
+      await this.fileSyncService.syncPromptTemplateAndFilesystem(skillId);
     }
   }
 
-  async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
-    const files = await this.fileRepo.findBySkillId(skillId);
-    const manifest = files.find((f) => f.path === 'manifest.json');
-    if (!manifest) return [];
-
-    try {
-      const parsed = JSON.parse(manifest.content);
-      return parsed.scripts || [];
-    } catch {
-      return [];
-    }
+  async getSkillScripts(skillId: string) {
+    return this.scriptService.getSkillScripts(skillId);
   }
 
   async executeScript(
@@ -166,54 +138,6 @@ export class SkillService {
     scriptName: string,
     args: Record<string, string>,
   ): Promise<{ stdout: string; stderr: string }> {
-    const skill = await this.repo.findById(skillId);
-    if (!skill) throw new Error('Skill not found');
-
-    const scripts = await this.getSkillScripts(skillId);
-    const script = scripts.find((s) => s.name === scriptName);
-    if (!script) throw new Error(`Script "${scriptName}" not found`);
-
-    // Ensure files are on disk
-    await this.syncToFilesystem(skillId);
-
-    const skillDir = path.join(this.skillsDir, skill.name);
-    const scriptPath = path.resolve(skillDir, script.entrypoint);
-    if (!scriptPath.startsWith(skillDir + path.sep)) {
-      throw new Error(`Invalid script entrypoint: ${script.entrypoint}`);
-    }
-
-    // Make executable
-    await fs.promises.chmod(scriptPath, 0o755);
-
-    // Execute using execFile (safe, no shell injection)
-    const argValues = script.arguments
-      .filter((a) => args[a.name] !== undefined)
-      .map((a) => args[a.name]);
-
-    const { stdout, stderr } = await execAsync(scriptPath, argValues, {
-      timeout: 30000,
-      cwd: process.cwd(),
-    });
-
-    return { stdout, stderr };
+    return this.scriptService.executeScript(skillId, scriptName, args);
   }
-
-  private async syncToFilesystem(skillId: string) {
-    const skill = await this.repo.findById(skillId);
-    if (!skill) return;
-    const files = await this.fileRepo.findBySkillId(skillId);
-    await this.filesystemService.syncSkillToFilesystem(
-      skill.name,
-      files.map((f) => ({ path: f.path, content: f.content })),
-    );
-  }
-
-  private async syncPromptTemplate(skillId: string) {
-    const files = await this.fileRepo.findBySkillId(skillId);
-    const skillMd = files.find((f) => f.path === 'SKILL.md');
-    if (skillMd) {
-      await this.repo.update({ id: skillId, promptTemplate: skillMd.content });
-    }
-  }
-
 }
