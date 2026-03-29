@@ -27,6 +27,9 @@ export interface StepNodeProps {
   agentName?: string;
   agencyName?: string;
   reexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepName?: string;
+  maxRetries?: number;
   agents?: { id: string; name: string }[];
   agencies?: { id: string; name: string }[];
   isPending?: boolean;
@@ -58,6 +61,9 @@ export const StepNode: React.FC<StepNodeProps> = ({
   agentName,
   agencyName,
   reexecutions,
+  isQualityGate = false,
+  returnToStepName,
+  maxRetries,
   agents = [],
   agencies = [],
   isPending = false,
@@ -148,6 +154,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
     isOutput && 'step-node--output',
     isExecuting && 'step-node--executing',
     isParallel && 'step-node--parallel',
+    isQualityGate && 'step-node--quality-gate',
   ]
     .filter(Boolean)
     .join(' ');
@@ -203,6 +210,15 @@ export const StepNode: React.FC<StepNodeProps> = ({
             {isOutput && <Badge label="Output" variant="outline" size="sm" />}
             {(reexecutions ?? 0) > 0 && (
               <Badge label={`×${reexecutions}`} variant="outline" size="sm" />
+            )}
+            {isQualityGate && <Badge label="QA" variant="outline" size="sm" />}
+            {isQualityGate && returnToStepName && (
+              <Typography variant="label" color="surface-variant" className="step-node__return-target">
+                ↩ {returnToStepName}
+              </Typography>
+            )}
+            {isQualityGate && maxRetries && (
+              <Badge label={`Max ${maxRetries}`} variant="outline" size="sm" />
             )}
           </div>
         </>
