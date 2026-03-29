@@ -4,7 +4,7 @@ import { Typography } from '../../atoms/Typography/Typography';
 import './FormField.css';
 
 export interface FormFieldProps extends InputProps {
-  label: string;
+  label?: string;
   helperText?: string;
   errorText?: string;
 }
@@ -21,11 +21,13 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   return (
     <div className={`lilka-form-field ${fullWidth ? 'field-full' : ''}`}>
-      <label htmlFor={id}>
-        <Typography variant="label" className="field-label">
-          {label}
-        </Typography>
-      </label>
+      {label && (
+        <label htmlFor={id}>
+          <Typography variant="label" className="field-label">
+            {label}
+          </Typography>
+        </label>
+      )}
       <Input id={id} fullWidth={fullWidth} error={isError} {...inputProps} />
       {(helperText || errorText) && (
         <Typography

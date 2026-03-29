@@ -8,6 +8,7 @@
   cursor: pointer;
   gap: var(--spacing-2);
   letter-spacing: 0.01em;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
 }
 
 .lilka-btn:disabled {
@@ -15,27 +16,27 @@
   cursor: not-allowed;
 }
 
-/* Primary — tech blue/purple accent on dark */
+/* Primary — solid accent button */
 .btn-var-primary {
-  background: #0d0d0d;
-  color: #a78bfa;
-  border: 1px solid #a78bfa33;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
 .btn-var-primary:hover:not(:disabled) {
-  background: #1a1a2e;
-  border-color: #a78bfa66;
+  background: var(--accent-hover);
+  border-color: transparent;
 }
 
 /* Secondary — subtle dark */
 .btn-var-secondary {
-  background: #0d0d0d;
+  background: var(--surface-container-lowest);
   color: var(--on-surface);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
 }
 .btn-var-secondary:hover:not(:disabled) {
-  background: #1a1a1a;
+  background: var(--surface-container-low);
   border-color: var(--outline);
 }
 
@@ -51,40 +52,41 @@
   color: var(--on-surface);
 }
 
-/* Danger — tech red accent on dark */
+/* Danger — red accent on dark */
 .btn-var-danger {
-  background: #0d0d0d;
-  color: #f87171;
-  border: 1px solid #f8717133;
+  background: var(--surface-container-lowest);
+  color: var(--error);
+  border: 1px solid rgba(248, 113, 113, 0.2);
   border-radius: var(--radius-md);
 }
 .btn-var-danger:hover:not(:disabled) {
-  background: #1a0a0a;
-  border-color: #f8717166;
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
-/* Cancel — tech red, same as danger but semantic */
+/* Cancel — neutral secondary action */
 .btn-var-cancel {
-  background: #0d0d0d;
-  color: #f87171;
-  border: 1px solid #f8717133;
+  background: var(--surface-container-lowest);
+  color: var(--on-surface-variant);
+  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
 }
 .btn-var-cancel:hover:not(:disabled) {
-  background: #1a0a0a;
-  border-color: #f8717166;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  border-color: var(--outline);
 }
 
-/* Edit — tech amber/orange on dark */
+/* Edit — amber accent on dark */
 .btn-var-edit {
-  background: #0d0d0d;
-  color: #fbbf24;
-  border: 1px solid #fbbf2433;
+  background: var(--surface-container-lowest);
+  color: var(--warning);
+  border: 1px solid rgba(251, 191, 36, 0.2);
   border-radius: var(--radius-md);
 }
 .btn-var-edit:hover:not(:disabled) {
-  background: #1a1508;
-  border-color: #fbbf2466;
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.4);
 }
 
 /* Sizes */
@@ -103,4 +105,9 @@
 
 .btn-full {
   width: 100%;
+}
+
+.lilka-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform 80ms ease-out;
 }

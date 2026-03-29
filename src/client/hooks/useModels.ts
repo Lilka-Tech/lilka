@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import type { ModelDto } from '@/server/modules/models/inbound/dtos/model.dtos';
 import { trpc } from '../service';
+import { toModelOption } from './model-option';
 
 export interface ModelOption {
   id: string;
@@ -12,11 +14,7 @@ export function useModels() {
 
   const models: ModelOption[] = useMemo(() => {
     if (!rawModels) return [];
-    return rawModels.map((m) => ({
-      id: m.id as string,
-      name: m.name as string,
-      providerName: ((m.provider as any)?.name as string) || 'unknown',
-    }));
+    return (rawModels as ModelDto[]).map(toModelOption);
   }, [rawModels]);
 
   return { models, isLoading };

@@ -1,11 +1,14 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '../../../hooks/useConfirm';
+import { useDebouncedCallback } from '../../../hooks/useDebounce';
 import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
 import { FormField } from '../../molecules/FormField/FormField';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { SkillIDE } from './SkillIDE';
 import './SkillsDashboard.css';
@@ -14,6 +17,7 @@ export const SkillDetailPage: React.FC = () => {
   const { selectedSkillId, setActivePanel } = useWorkspace();
   const utils = trpc.useUtils();
   const { toast, showError, showSuccess, hideToast } = useToast();
+  const { confirm, dialogProps } = useConfirm();
 
   const { data: skill, isLoading } = trpc.skillRouter.querySkillById.useQuery(
     selectedSkillId || '',
@@ -22,7 +26,6 @@ export const SkillDetailPage: React.FC = () => {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (skill) {
@@ -48,30 +51,30 @@ export const SkillDetailPage: React.FC = () => {
     onError: (err) => showError(`Erro ao excluir: ${err.message}`),
   });
 
-  const autoSave = (field: string, value: string) => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      if (selectedSkillId) {
-        updateSkill.mutate({ id: selectedSkillId, [field]: value });
-      }
-    }, 800);
-  };
-
-  const handleNameChange = (value: string) => {
-    setName(value);
-    if (value.trim()) autoSave('name', value);
-  };
-
-  const handleDescriptionChange = (value: string) => {
-    setDescription(value);
-    if (value.trim()) autoSave('description', value);
-  };
-
-  const handleDelete = () => {
-    if (!selectedSkillId) return;
-    if (confirm('Tem certeza que deseja excluir esta skill? Essa ação não pode ser desfeita.')) {
-      deleteSkill.mutate({ id: selectedSkillId });
+  const debouncedSave = useDebouncedCallback((field: string, value: string) => {
+    if (selectedSkillId) {
+      updateSkill.mutate({ id: selectedSkillId, [field]: value });
     }
+  });
+
+  const handleNameChange = useCallback((value: string) => {
+    setName(value);
+    if (value.trim()) debouncedSave('name', value);
+  }, [debouncedSave]);
+
+  const handleDescriptionChange = useCallback((value: string) => {
+    setDescription(value);
+    if (value.trim()) debouncedSave('description', value);
+  }, [debouncedSave]);
+
+  const handleDelete = async () => {
+    if (!selectedSkillId) return;
+    const confirmed = await confirm({
+      title: 'Excluir Skill',
+      message: 'Tem certeza que deseja excluir esta skill? Essa ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+    });
+    if (confirmed) deleteSkill.mutate({ id: selectedSkillId });
   };
 
   if (isLoading) {
@@ -147,7 +150,8 @@ export const SkillDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 };

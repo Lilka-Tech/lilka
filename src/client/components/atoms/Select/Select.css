@@ -7,7 +7,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .lilka-select:hover {

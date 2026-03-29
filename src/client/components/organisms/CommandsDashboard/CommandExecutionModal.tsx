@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useCommandExecution } from '../../../hooks/useCommandExecution';
+import { useCommandExecution } from '../../../hooks/useExecution';
 import { Button } from '../../atoms/Button/Button';
 import { Typography } from '../../atoms/Typography/Typography';
 import './CommandExecutionModal.css';

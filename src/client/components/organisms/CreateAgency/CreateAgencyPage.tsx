@@ -2,15 +2,16 @@ import type React from 'react';
 import { useState } from 'react';
 import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
+import { Select } from '../../atoms/Select/Select';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
+import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './CreateAgencyPage.css';
 
 export const CreateAgencyPage: React.FC = () => {
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel } = usePanel();
   const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
   const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
@@ -20,7 +21,6 @@ export const CreateAgencyPage: React.FC = () => {
       setActivePanel('AGENCIES_DASHBOARD');
     },
     onError: (error: unknown) => {
-      console.error('Failed to create agency:', error);
       const message = error instanceof Error ? error.message : 'Erro desconhecido';
       showError(`Failed to create agency: ${message}`);
     },
@@ -30,6 +30,7 @@ export const CreateAgencyPage: React.FC = () => {
     name: '',
     description: '',
     outputPath: '',
+    outputFormat: 'md' as 'md' | 'txt' | 'json',
     parentAgencyId: '',
     triggerFolder: '',
     enableDirectChat: false,
@@ -47,15 +48,16 @@ export const CreateAgencyPage: React.FC = () => {
   };
 
   const handleCreate = () => {
-    if (!formData.name || !formData.description || !formData.outputPath) {
-      showError('Por favor, preencha todos os campos: nome, descrição e caminho de saída.');
+    if (!formData.name || !formData.description) {
+      showError('Por favor, preencha os campos obrigatórios: nome e descrição.');
       return;
     }
 
     createAgency.mutate({
       name: formData.name,
       description: formData.description,
-      outputPath: formData.outputPath,
+      outputPath: formData.outputPath || undefined,
+      outputFormat: formData.outputFormat,
       parentAgencyId: formData.parentAgencyId || undefined,
       triggerFolder: formData.triggerFolder || undefined,
       enableDirectChat: formData.enableDirectChat,
@@ -64,7 +66,7 @@ export const CreateAgencyPage: React.FC = () => {
 
   return (
     <div className="lilka-create-agency-page">
-      <PanelHeader title="Criar Nova Agência" icon="folder" />
+      <PanelHeader title="Criar Nova Agência" icon="network" />
       <div className="create-agency-content">
         <Typography variant="body" color="surface-variant" className="create-agency-desc">
           Configure as informações da sua nova agência de aplicativos.
@@ -91,14 +93,30 @@ export const CreateAgencyPage: React.FC = () => {
             fullWidth
           />
 
-          <FormField
-            id="outputPath"
-            label="Caminho de Saída"
-            placeholder="Ex: /output/agencies/images"
-            value={formData.outputPath}
-            onChange={handleChange}
-            fullWidth
-          />
+          <div className="output-row">
+            <FormField
+              id="outputPath"
+              label="Pasta de Saída"
+              placeholder="Ex: ~/Downloads"
+              value={formData.outputPath}
+              onChange={handleChange}
+              fullWidth
+            />
+            <div className="lilka-form-field format-select">
+              <label htmlFor="outputFormat">
+                <Typography variant="label" className="field-label">Formato</Typography>
+              </label>
+              <Select
+                fullWidth
+                value={formData.outputFormat}
+                onChange={(e) => setFormData((prev) => ({ ...prev, outputFormat: e.target.value as 'md' | 'txt' | 'json' }))}
+              >
+                <option value="md">Markdown (.md)</option>
+                <option value="txt">Texto (.txt)</option>
+                <option value="json">JSON (.json)</option>
+              </Select>
+            </div>
+          </div>
         </div>
 
         <div className="create-agency-form">
@@ -160,7 +178,7 @@ export const CreateAgencyPage: React.FC = () => {
           </Button>
         </div>
       </div>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };

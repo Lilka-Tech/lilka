@@ -1,12 +1,12 @@
 .lilka-input {
-  background: var(--surface-container-lowest);
+  background: var(--surface-container-low);
   border: 1px solid transparent;
   color: var(--on-surface);
   font-family: var(--font-family-base);
   font-size: var(--text-base);
   padding: var(--spacing-2) var(--spacing-3);
   border-radius: var(--radius-sm);
-  transition: all 0.2s ease;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
   outline: none;
 }
 

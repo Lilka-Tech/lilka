@@ -5,18 +5,18 @@ import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { Card } from '../../molecules/Card/Card';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './AgencyDashboard.css';
 
 export const AgencyDashboard: React.FC = () => {
   const { data: agencies, isLoading, error } = trpc.agencyRouter.queryAgencies.useQuery();
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel } = usePanel();
 
   return (
     <div className="lilka-agency-dash">
       <PanelHeader
         title="Agências (Aplicativos)"
-        icon="folder"
+        icon="network"
         onActionClick={() => setActivePanel('CREATE_AGENCY')}
         actionLabel="Nova Agência"
       />

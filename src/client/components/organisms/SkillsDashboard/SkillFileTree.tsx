@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useState, useRef } from 'react';
+import { useConfirm } from '../../../hooks/useConfirm';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
 import type { SkillFile } from './types';
 
 interface SkillFileTreeProps {
@@ -10,6 +12,7 @@ interface SkillFileTreeProps {
   onFileSelect: (file: SkillFile) => void;
   onCreateFile: (path: string) => void;
   onDeleteFile: (fileId: string) => void;
+  onDeleteFolder: (folderPath: string) => void;
 }
 
 interface TreeNode {
@@ -73,6 +76,8 @@ interface TreeNodeItemProps {
   onToggleFolder: (path: string) => void;
   onFileSelect: (file: SkillFile) => void;
   onDeleteFile: (fileId: string) => void;
+  onDeleteFolder: (folderPath: string) => void;
+  onConfirmDelete: (options: { title: string; message: string; confirmLabel: string }) => Promise<boolean>;
 }
 
 const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
@@ -83,6 +88,8 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
   onToggleFolder,
   onFileSelect,
   onDeleteFile,
+  onDeleteFolder,
+  onConfirmDelete,
 }) => {
   const [hovered, setHovered] = useState(false);
   const isExpanded = expandedFolders.has(node.fullPath);
@@ -117,7 +124,7 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
   };
 
   const deleteButtonStyle: React.CSSProperties = {
-    display: hovered && node.type === 'file' ? 'flex' : 'none',
+    display: hovered ? 'flex' : 'none',
     alignItems: 'center',
     justifyContent: 'center',
     background: 'none',
@@ -137,10 +144,22 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
     }
   };
 
-  const handleDelete = (e: React.MouseEvent) => {
+  const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (node.file && confirm(`Deletar "${node.file.path}"?`)) {
-      onDeleteFile(node.file.id);
+    if (node.type === 'folder') {
+      const confirmed = await onConfirmDelete({
+        title: 'Deletar Pasta',
+        message: `Deletar pasta "${node.fullPath}" e todos os arquivos dentro?`,
+        confirmLabel: 'Deletar',
+      });
+      if (confirmed) onDeleteFolder(node.fullPath);
+    } else if (node.file) {
+      const confirmed = await onConfirmDelete({
+        title: 'Deletar Arquivo',
+        message: `Deletar "${node.file.path}"?`,
+        confirmLabel: 'Deletar',
+      });
+      if (confirmed) onDeleteFile(node.file.id);
     }
   };
 
@@ -184,16 +203,14 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
           </>
         )}
         <span style={labelStyle}>{node.name}</span>
-        {node.type === 'file' && (
-          <button
-            style={deleteButtonStyle}
-            onClick={handleDelete}
-            title="Deletar arquivo"
-            type="button"
-          >
-            <Icon name="trash" size={12} />
-          </button>
-        )}
+        <button
+          style={deleteButtonStyle}
+          onClick={handleDelete}
+          title={node.type === 'folder' ? 'Deletar pasta' : 'Deletar arquivo'}
+          type="button"
+        >
+          <Icon name="trash" size={12} />
+        </button>
       </div>
       {node.type === 'folder' && isExpanded && (
         <>
@@ -207,6 +224,8 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
               onToggleFolder={onToggleFolder}
               onFileSelect={onFileSelect}
               onDeleteFile={onDeleteFile}
+              onDeleteFolder={onDeleteFolder}
+              onConfirmDelete={onConfirmDelete}
             />
           ))}
         </>
@@ -221,7 +240,9 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
   onFileSelect,
   onCreateFile,
   onDeleteFile,
+  onDeleteFolder,
 }) => {
+  const { confirm, dialogProps } = useConfirm();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [isCreating, setIsCreating] = useState(false);
   const [newFilePath, setNewFilePath] = useState('');
@@ -307,6 +328,7 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
 
   return (
     <div style={containerStyle}>
+      <ConfirmDialog {...dialogProps} />
       <div style={scrollAreaStyle}>
         {tree.length === 0 && (
           <div
@@ -331,6 +353,8 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
             onToggleFolder={toggleFolder}
             onFileSelect={onFileSelect}
             onDeleteFile={onDeleteFile}
+            onDeleteFolder={onDeleteFolder}
+            onConfirmDelete={confirm}
           />
         ))}
       </div>

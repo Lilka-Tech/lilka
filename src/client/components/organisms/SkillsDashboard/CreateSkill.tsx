@@ -16,7 +16,6 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
   const [form, setForm] = useState<CreateSkillForm>({
     name: '',
     description: '',
-    promptTemplate: '',
   });
 
   const handleChange =
@@ -27,14 +26,11 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
 
   const handleCreate = () => {
     if (!form.name.trim()) return;
-    onCreate({
-      ...form,
-      promptTemplate: `# ${form.name}\n\n${form.description}\n`,
-    });
+    onCreate(form);
   };
 
   const handleClear = () => {
-    setForm({ name: '', description: '', promptTemplate: '' });
+    setForm({ name: '', description: '' });
   };
 
   return (

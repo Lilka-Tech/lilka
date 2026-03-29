@@ -30,7 +30,7 @@ export const FileExplorerSidebar: React.FC = () => {
             Favoritos
           </Typography>
           {FAVORITES.map((fav) => (
-            <div key={fav.path} onClick={() => handleFavoriteClick(fav.path)}>
+            <div key={fav.path} role="button" aria-label={`Abrir ${fav.name}`} onClick={() => handleFavoriteClick(fav.path)}>
               <FileItem name={fav.name} type="folder" icon={fav.icon} />
             </div>
           ))}
@@ -40,7 +40,7 @@ export const FileExplorerSidebar: React.FC = () => {
           <Typography variant="label" className="section-title">
             Gerenciamento
           </Typography>
-          <div onClick={() => setActivePanel('AGENTS_DASHBOARD')}>
+          <div role="button" aria-label="Abrir Agentes" onClick={() => setActivePanel('AGENTS_DASHBOARD')}>
             <FileItem
               name="Agentes"
               type="file"
@@ -48,7 +48,7 @@ export const FileExplorerSidebar: React.FC = () => {
               active={activePanel === 'AGENTS_DASHBOARD'}
             />
           </div>
-          <div onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
+          <div role="button" aria-label="Abrir Agências" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
             <FileItem
               name="Agências"
               type="file"
@@ -56,7 +56,7 @@ export const FileExplorerSidebar: React.FC = () => {
               active={activePanel === 'AGENCIES_DASHBOARD'}
             />
           </div>
-          <div onClick={() => setActivePanel('COMMANDS_DASHBOARD')}>
+          <div role="button" aria-label="Abrir Comandos" onClick={() => setActivePanel('COMMANDS_DASHBOARD')}>
             <FileItem
               name="Comandos"
               type="file"
@@ -64,10 +64,10 @@ export const FileExplorerSidebar: React.FC = () => {
               active={activePanel === 'COMMANDS_DASHBOARD'}
             />
           </div>
-          <div onClick={() => setActivePanel('SKILLS')}>
+          <div role="button" aria-label="Abrir Skills" onClick={() => setActivePanel('SKILLS')}>
             <FileItem name="Skills" type="file" icon="sparkles" active={activePanel === 'SKILLS'} />
           </div>
-          <div onClick={() => setActivePanel('TASKS_DASHBOARD')}>
+          <div role="button" aria-label="Abrir Tasks" onClick={() => setActivePanel('TASKS_DASHBOARD')}>
             <FileItem
               name="Tasks"
               type="file"
@@ -75,7 +75,7 @@ export const FileExplorerSidebar: React.FC = () => {
               active={activePanel === 'TASKS_DASHBOARD'}
             />
           </div>
-          <div onClick={() => setActivePanel('TRIGGERS_DASHBOARD')}>
+          <div role="button" aria-label="Abrir Triggers" onClick={() => setActivePanel('TRIGGERS_DASHBOARD')}>
             <FileItem
               name="Triggers"
               type="file"
@@ -87,15 +87,7 @@ export const FileExplorerSidebar: React.FC = () => {
       </div>
 
       <div className="sidebar-footer">
-        <button
-          className="sidebar-settings-btn"
-          onClick={toggleSettings}
-          type="button"
-          title="Configurações"
-          aria-label="Configurações"
-        >
-          <Icon name="gear" size={18} />
-        </button>
+        <FileItem name="Configurações" type="file" icon="gear" onClick={toggleSettings} />
       </div>
     </div>
   );

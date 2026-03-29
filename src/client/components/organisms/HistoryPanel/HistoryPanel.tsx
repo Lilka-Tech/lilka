@@ -4,6 +4,7 @@ import { trpc } from '../../../service';
 import { Badge } from '../../atoms/Badge/Badge';
 import { Typography } from '../../atoms/Typography/Typography';
 import { Card } from '../../molecules/Card/Card';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import './HistoryPanel.css';
@@ -44,7 +45,7 @@ export const HistoryPanel: React.FC = () => {
 
   return (
     <div className="lilka-history-panel">
-      <PanelHeader title="Histórico de Execuções" icon="search" />
+      <PanelHeader title="Histórico de Execuções" icon="clock" />
       <div className="history-content">
         <Typography variant="body" color="surface-variant" className="history-desc">
           Visualize os logs e status das automações passadas.
@@ -75,9 +76,11 @@ export const HistoryPanel: React.FC = () => {
               Erro ao carregar: {query.error.message}
             </Typography>
           ) : executions.length === 0 ? (
-            <Typography variant="body" color="surface-variant">
-              Nenhuma execução encontrada.
-            </Typography>
+            <EmptyState
+              icon="clock"
+              title="Nenhuma execução encontrada"
+              subtitle="Quando você executar agências, comandos ou steps, o histórico aparecerá aqui."
+            />
           ) : (
             executions.map((exec: any) => {
               const badgeInfo = TYPE_BADGE_MAP[exec.type] || {
@@ -97,7 +100,9 @@ export const HistoryPanel: React.FC = () => {
                       <Typography variant="label" color="surface-variant">
                         Input:
                       </Typography>
-                      <Typography variant="body">{truncate(exec.input, 100)}</Typography>
+                      <Typography variant="body" className="history-text-truncate" title={exec.input}>
+                        {truncate(exec.input, 100)}
+                      </Typography>
                     </div>
                   )}
                   {exec.output && (
@@ -105,7 +110,9 @@ export const HistoryPanel: React.FC = () => {
                       <Typography variant="label" color="surface-variant">
                         Output:
                       </Typography>
-                      <Typography variant="body">{truncate(exec.output, 150)}</Typography>
+                      <Typography variant="body" className="history-text-truncate" title={exec.output}>
+                        {truncate(exec.output, 150)}
+                      </Typography>
                     </div>
                   )}
                 </Card>

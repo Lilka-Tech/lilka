@@ -119,6 +119,16 @@ export const useSkillIDE = (skillId: string) => {
     deleteFileMutation.mutate(fileId);
   }, [closeTab, deleteFileMutation]);
 
+  const deleteFolder = useCallback((folderPath: string) => {
+    const folderFiles = files.filter(
+      (f) => f.path.startsWith(folderPath + '/') || f.path === folderPath,
+    );
+    for (const file of folderFiles) {
+      closeTab(file.id);
+      deleteFileMutation.mutate(file.id);
+    }
+  }, [files, closeTab, deleteFileMutation]);
+
   return {
     files,
     isLoading,
@@ -133,5 +143,6 @@ export const useSkillIDE = (skillId: string) => {
     updateContent,
     createFile,
     deleteFile,
+    deleteFolder,
   };
 };

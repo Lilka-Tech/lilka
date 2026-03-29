@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { Toast } from '../../molecules/Toast/Toast';
+import { ToastRenderer } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CreateSkill } from './CreateSkill';
 import { InstalledSkills } from './InstalledSkills';
@@ -67,9 +67,7 @@ export const SkillsDashboard: React.FC = () => {
           <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} />
         )}
       </div>
-      {skills.toast && (
-        <Toast message={skills.toast.message} type={skills.toast.type} onClose={skills.hideToast} />
-      )}
+      <ToastRenderer toast={skills.toast} hideToast={skills.hideToast} />
     </div>
   );
 };

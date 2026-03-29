@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Typography } from '../../atoms/Typography/Typography';
-import { Toast } from '../../molecules/Toast/Toast';
+import { ToastRenderer } from '../../molecules/Toast/Toast';
 import { SkillEditor } from './SkillEditor';
 import { SkillEditorTabs } from './SkillEditorTabs';
 import { SkillFileTree } from './SkillFileTree';
@@ -29,6 +29,7 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
           onFileSelect={ide.openFile}
           onCreateFile={ide.createFile}
           onDeleteFile={ide.deleteFile}
+          onDeleteFolder={ide.deleteFolder}
         />
       </div>
       {ide.openTabs.length > 0 ? (
@@ -58,7 +59,7 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
           </Typography>
         </div>
       )}
-      {ide.toast && <Toast message={ide.toast.message} type={ide.toast.type} onClose={ide.hideToast} />}
+      <ToastRenderer toast={ide.toast} hideToast={ide.hideToast} />
     </div>
   );
 };

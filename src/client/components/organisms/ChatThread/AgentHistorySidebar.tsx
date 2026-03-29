@@ -1,10 +1,12 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAgentChat } from '../../../hooks/useAgentChat';
+import { useAutoScroll } from '../../../hooks/useAutoScroll';
 import { trpc } from '../../../service';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
-import { ChatMessage } from '../../molecules/ChatMessage/ChatMessage';
+import { ChatMessage, TypingIndicator } from '../../molecules/ChatMessage/ChatMessage';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgentHistorySidebar.css';
 
 interface Agent {
@@ -14,41 +16,67 @@ interface Agent {
 }
 
 const DEFAULT_AGENT_NAME = 'Assistente Geral';
+const TURBO_AGENT_NAME = 'Turbo';
+
+type ChatMode = 'assistant' | 'turbo';
 
 export const AgentHistorySidebar: React.FC = () => {
-  const [selectedAgentId, setSelectedAgentId] = useState<string>('');
-  const [hasAutoSelected, setHasAutoSelected] = useState(false);
+  const [mode, setMode] = useState<ChatMode>('assistant');
   const [isDragOver, setIsDragOver] = useState(false);
-  const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId } = useWorkspace();
+
+  const handleNavigate = useCallback((target: { panel: string; agencyId?: string; agentId?: string }) => {
+    setActivePanel(target.panel as Parameters<typeof setActivePanel>[0]);
+    if (target.agencyId) setSelectedAgencyId(target.agencyId);
+    if (target.agentId) setWorkspaceAgentId(target.agentId);
+  }, [setActivePanel, setSelectedAgencyId, setWorkspaceAgentId]);
+
+  const utils = trpc.useUtils();
+  const handleToolAction = useCallback((result: any) => {
+    if (result.entity === 'agency') utils.agencyRouter.queryAgencies.invalidate();
+    if (result.entity === 'agent') utils.agentRouter.queryAgents.invalidate();
+    if (result.entity === 'step') utils.stepRouter.queryStepsByAgency.invalidate();
+    if (result.entity === 'command') utils.commandRouter.queryCommands.invalidate();
+  }, [utils]);
 
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
-  const chat = useAgentChat({ agentId: selectedAgentId });
 
-  useEffect(() => {
-    if (hasAutoSelected || !agents?.length) return;
-    const defaultAgent = agents.find((a: Agent) => a.name === DEFAULT_AGENT_NAME);
-    const agentToSelect = defaultAgent || agents[0];
-    if (agentToSelect) {
-      setSelectedAgentId(agentToSelect.id);
-      setHasAutoSelected(true);
-    }
-  }, [agents, hasAutoSelected]);
+  const { assistantId, turboId } = useMemo(() => {
+    if (!agents?.length) return { assistantId: '', turboId: '' };
+    const assistant = agents.find((a: Agent) => a.name === DEFAULT_AGENT_NAME);
+    const turbo = agents.find((a: Agent) => a.name === TURBO_AGENT_NAME);
+    return {
+      assistantId: assistant?.id || '',
+      turboId: turbo?.id || '',
+    };
+  }, [agents]);
 
-  const messageCount = chat.messages.length;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on new message
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messageCount]);
+  const activeAgentId = mode === 'turbo' && turboId ? turboId : assistantId;
 
-  const handleAgentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedAgentId(e.target.value);
+  const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction });
+
+  const toggleTurbo = useCallback(() => {
+    setMode((prev) => (prev === 'turbo' ? 'assistant' : 'turbo'));
     chat.resetChat();
-  };
+  }, [chat]);
+
+  const lastMsg = chat.messages[chat.messages.length - 1];
+  const scrollTrigger =
+    chat.messages.length +
+    (lastMsg?.content?.length ?? 0) +
+    (lastMsg?.reasoning?.length ?? 0) +
+    (lastMsg?.parts?.reduce((acc, p) => acc + ('text' in p ? (p.text?.length ?? 0) : 1), 0) ?? 0) +
+    (lastMsg?.toolCalls?.length ?? 0) +
+    (lastMsg?.subagents?.size ?? 0);
+  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([scrollTrigger]);
 
   const handleSend = () => {
     if (chat.input.trim()) {
       chat.sendMessage(chat.input);
+      if (inputRef.current) {
+        inputRef.current.style.height = '';
+      }
     }
   };
 
@@ -57,6 +85,13 @@ export const AgentHistorySidebar: React.FC = () => {
       e.preventDefault();
       handleSend();
     }
+  };
+
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    chat.setInput(e.target.value);
+    const textarea = e.target;
+    textarea.style.height = '0';
+    textarea.style.height = `${Math.max(textarea.scrollHeight, 24)}px`;
   };
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -85,7 +120,8 @@ export const AgentHistorySidebar: React.FC = () => {
     [chat],
   );
 
-  const selectedAgentName = agents?.find((a: Agent) => a.id === selectedAgentId)?.name || 'Lilka';
+  const isTurbo = mode === 'turbo';
+  const displayName = isTurbo ? 'Turbo' : 'Assistente';
 
   return (
     <div
@@ -95,23 +131,28 @@ export const AgentHistorySidebar: React.FC = () => {
       onDrop={handleDrop}
     >
       <div className="chat-header">
-        <Typography variant="title" className="chat-header-title">
-          Lilka
-        </Typography>
-        <select
-          className="chat-agent-select"
-          value={selectedAgentId}
-          onChange={handleAgentChange}
+        <button
+          type="button"
+          className={`chat-turbo-btn ${isTurbo ? 'chat-turbo-btn--active' : ''}`}
+          onClick={toggleTurbo}
+          disabled={!turboId}
+          title={isTurbo ? 'Turbo ativado — consome mais tokens' : 'Ativar Turbo'}
         >
-          {agents?.map((agent: Agent) => (
-            <option key={agent.id} value={agent.id}>
-              {agent.name}
-            </option>
-          ))}
-        </select>
+          <Icon name="zap" size={13} />
+          Turbo
+        </button>
+        <button
+          type="button"
+          className="chat-new-btn"
+          onClick={() => chat.resetChat()}
+          aria-label="Nova conversa"
+          title="Nova conversa"
+        >
+          <Icon name="plus" size={14} />
+        </button>
       </div>
 
-      <div className="chat-thread">
+      <div className="chat-thread" ref={chatContainerRef}>
         {isDragOver && (
           <div className="chat-drop-overlay">
             <Typography variant="title" color="primary">
@@ -121,46 +162,66 @@ export const AgentHistorySidebar: React.FC = () => {
         )}
         {chat.messages.length === 0 && !isDragOver && (
           <div className="chat-empty">
+            <div className="chat-empty__icon">
+              <Icon name={mode === 'turbo' ? 'zap' : 'bot'} size={32} />
+            </div>
             <Typography variant="body" color="surface-variant">
-              Converse com {selectedAgentName}
+              Converse com {displayName}
             </Typography>
+            <div className="chat-empty__suggestions">
+              <button type="button" className="chat-empty__suggestion" onClick={() => { chat.setInput('O que você pode fazer?'); }}>
+                O que você pode fazer?
+              </button>
+              <button type="button" className="chat-empty__suggestion" onClick={() => { chat.setInput('Me ajude com uma tarefa'); }}>
+                Me ajude com uma tarefa
+              </button>
+            </div>
           </div>
         )}
-        {chat.messages.map((msg) => (
-          <ChatMessage
-            key={`${msg.role}-${msg.timestamp?.getTime()}-${msg.content.slice(0, 20)}`}
-            role={msg.role === 'agency' ? 'assistant' : msg.role}
-            content={msg.content}
-            chunks={msg.chunks}
-            isError={msg.isError}
-            subagents={msg.subagents}
-          />
-        ))}
+        {chat.messages.map((msg, index) => {
+          const isLastAssistant = msg.role === 'assistant' && index === chat.messages.length - 1;
+          return (
+            <ChatMessage
+              key={`${msg.role}-${msg.timestamp?.getTime()}-${msg.content.slice(0, 20)}`}
+              role={msg.role === 'agency' ? 'assistant' : msg.role}
+              content={msg.content}
+              isError={msg.isError}
+              reasoning={msg.reasoning}
+              isReasoning={msg.isReasoning}
+              toolCalls={msg.toolCalls}
+              subagents={msg.subagents}
+              parts={msg.parts}
+              isStreaming={isLastAssistant && chat.isExecuting}
+              onNavigate={handleNavigate}
+            />
+          );
+        })}
+        {chat.isExecuting && (chat.messages.length === 0 || chat.messages[chat.messages.length - 1]?.role !== 'assistant') && (
+          <TypingIndicator />
+        )}
         <div ref={chatEndRef} />
       </div>
 
-      <div className="chat-input-area">
-        <div className="chat-input-row">
-          <textarea
-            ref={inputRef}
-            className="chat-textarea"
-            value={chat.input}
-            onChange={(e) => chat.setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Mensagem..."
-            disabled={!selectedAgentId || chat.isExecuting}
-            rows={1}
-          />
-          <button
-            type="button"
-            className="chat-send-btn"
-            onClick={handleSend}
-            disabled={!chat.input.trim() || !selectedAgentId || chat.isExecuting}
-            aria-label="Enviar"
-          >
-            <Icon name="send" size={16} />
-          </button>
-        </div>
+      <div className="chat-input-bar">
+        <textarea
+          ref={inputRef}
+          className="chat-input-field"
+          value={chat.input}
+          onChange={handleTextareaChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Mensagem..."
+          disabled={!activeAgentId || chat.isExecuting}
+          rows={1}
+        />
+        <button
+          type="button"
+          className="chat-send-button"
+          onClick={handleSend}
+          disabled={!chat.input.trim() || !activeAgentId || chat.isExecuting}
+          aria-label="Enviar"
+        >
+          <Icon name="send" size={14} />
+        </button>
       </div>
     </div>
   );

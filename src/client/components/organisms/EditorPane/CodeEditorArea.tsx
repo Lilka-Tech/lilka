@@ -2,7 +2,7 @@ import type React from 'react';
 import { trpc } from '../../../service';
 import { Typography } from '../../atoms/Typography/Typography';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { useSelection } from '../../pages/Workspace/WorkspaceContext';
 import './CodeEditorArea.css';
 
 export interface CodeEditorAreaProps {
@@ -12,7 +12,7 @@ export interface CodeEditorAreaProps {
 export const CodeEditorArea: React.FC<CodeEditorAreaProps> = ({
   codeString = '// code goes here...',
 }) => {
-  const { selectedFilePath } = useWorkspace();
+  const { selectedFilePath } = useSelection();
 
   const { data: fileContent, isLoading } = trpc.filesystemRouter.readFile.useQuery(
     selectedFilePath || '',

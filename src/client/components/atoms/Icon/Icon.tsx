@@ -26,6 +26,7 @@ export interface IconProps extends SVGProps<SVGSVGElement> {
     | 'layout-dashboard'
     | 'trash'
     | 'eye'
+    | 'eye-off'
     | 'home'
     | 'monitor'
     | 'file-text'
@@ -33,7 +34,11 @@ export interface IconProps extends SVGProps<SVGSVGElement> {
     | 'grid'
     | 'image'
     | 'music'
-    | 'send';
+    | 'send'
+    | 'edit'
+    | 'plus'
+    | 'help-circle'
+    | 'refresh-cw';
   size?: number | string;
 }
 
@@ -87,6 +92,8 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, className = '', ...
         return 'M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6';
       case 'eye':
         return 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z';
+      case 'eye-off':
+        return 'M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22';
       case 'home':
         return 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1m-2 0h2';
       case 'monitor':
@@ -103,6 +110,14 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, className = '', ...
         return 'M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm12-2a3 3 0 11-6 0 3 3 0 016 0z';
       case 'send':
         return 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z';
+      case 'edit':
+        return 'M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z';
+      case 'plus':
+        return 'M12 5v14m-7-7h14';
+      case 'help-circle':
+        return 'M12 22a10 10 0 100-20 10 10 0 000 20zm0-6v.01M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3';
+      case 'refresh-cw':
+        return 'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15';
       default:
         return '';
     }

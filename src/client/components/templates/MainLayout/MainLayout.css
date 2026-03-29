@@ -20,6 +20,7 @@
   flex-shrink: 0;
   border-right: 1px solid var(--outline-variant);
   overflow: hidden;
+  transition: width var(--transition-base), opacity var(--transition-base);
 }
 
 /* Center */
@@ -59,6 +60,7 @@
   flex-shrink: 0;
   border-left: 1px solid var(--outline-variant);
   overflow: hidden;
+  transition: width var(--transition-base), opacity var(--transition-base);
 }
 
 /* Overlays */

@@ -67,6 +67,16 @@ export const Toast: React.FC<ToastProps> = ({
   );
 };
 
+interface ToastRendererProps {
+  toast: { message: string; type: 'error' | 'success' | 'info' } | null;
+  hideToast: () => void;
+}
+
+export const ToastRenderer: React.FC<ToastRendererProps> = ({ toast, hideToast }) => {
+  if (!toast) return null;
+  return <Toast message={toast.message} type={toast.type} onClose={hideToast} />;
+};
+
 export const useToast = () => {
   const [toast, setToast] = useState<{
     message: string;

@@ -4,18 +4,17 @@ import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
 import { FormField } from '../../molecules/FormField/FormField';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './CreateCommandPage.css';
 
 export const CreateCommandPage: React.FC = () => {
-  const { setActivePanel } = useWorkspace();
+  const { setActivePanel, selectedCommandId, setSelectedCommandId } = useWorkspace();
   const { toast, showError, hideToast } = useToast();
   const utils = trpc.useUtils();
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
 
-  const editingId =
-    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('editCommandId') : null;
+  const editingId = selectedCommandId;
   const { data: existingCommand } = trpc.commandRouter.queryCommandById.useQuery(editingId || '', {
     enabled: !!editingId,
   });
@@ -34,7 +33,7 @@ export const CreateCommandPage: React.FC = () => {
         name: existingCommand.name || '',
         description: existingCommand.description || '',
         agentId: (existingCommand.agentId as string) || '',
-        inputTemplate: (existingCommand as any).inputTemplate || '',
+        inputTemplate: (existingCommand as { inputTemplate?: string | null }).inputTemplate || '',
       });
     }
   }, [existingCommand]);
@@ -42,7 +41,7 @@ export const CreateCommandPage: React.FC = () => {
   const createCommand = trpc.commandRouter.createCommand.useMutation({
     onSuccess: () => {
       utils.commandRouter.queryCommands.invalidate();
-      sessionStorage.removeItem('editCommandId');
+      setSelectedCommandId(null);
       setActivePanel('COMMANDS_DASHBOARD');
     },
     onError: (err) => showError(err.message),
@@ -51,14 +50,14 @@ export const CreateCommandPage: React.FC = () => {
   const updateCommand = trpc.commandRouter.updateCommand.useMutation({
     onSuccess: () => {
       utils.commandRouter.queryCommands.invalidate();
-      sessionStorage.removeItem('editCommandId');
+      setSelectedCommandId(null);
       setActivePanel('COMMANDS_DASHBOARD');
     },
     onError: (err) => showError(err.message),
   });
 
   const handleBack = () => {
-    sessionStorage.removeItem('editCommandId');
+    setSelectedCommandId(null);
     setActivePanel('COMMANDS_DASHBOARD');
   };
 
@@ -92,7 +91,7 @@ export const CreateCommandPage: React.FC = () => {
     <div className="lilka-create-command-page">
       <PanelHeader
         title={editingId ? 'Editar Comando' : 'Novo Comando'}
-        icon="code"
+        icon="terminal"
         onBack={handleBack}
       />
       <div className="create-command-content">
@@ -146,7 +145,7 @@ export const CreateCommandPage: React.FC = () => {
           </div>
         </div>
       </div>
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };
