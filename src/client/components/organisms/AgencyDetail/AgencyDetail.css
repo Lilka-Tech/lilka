@@ -127,6 +127,13 @@
   min-width: 0;
 }
 
+/* Workflow action buttons */
+.agency-workflow-actions {
+  display: flex;
+  gap: var(--spacing-3);
+  flex-shrink: 0;
+}
+
 /* ExecutionPanel styles */
 .execution-panel {
   display: flex;
