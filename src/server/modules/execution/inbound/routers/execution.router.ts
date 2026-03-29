@@ -56,7 +56,7 @@ export class ExecutionRouter {
   })
   queryExecutionHistoriesByType(
     @Input()
-    input: { type: 'agency' | 'step' | 'command' | 'raw'; take: number; offset: number },
+    input: { type: 'agency' | 'step' | 'command' | 'raw' | 'subagent'; take: number; offset: number },
   ) {
     return this.executionService.queryExecutionHistoriesByType(
       input.type,

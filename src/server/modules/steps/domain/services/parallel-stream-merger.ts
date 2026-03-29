@@ -1,12 +1,17 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
+import type { StepContextEvent } from '@/shared/stream-events';
 
-type StreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent;
+type StreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent;
 
 type StreamResult = {
   index: number;
   result: IteratorResult<StreamChunk, string>;
 };
+
+function isStepContext(chunk: StreamChunk): chunk is StepContextEvent {
+  return 'type' in chunk && chunk.type === 'step-context';
+}
 
 export async function* mergeParallelStreams(
   streams: AsyncGenerator<StreamChunk, string, unknown>[],
@@ -14,6 +19,9 @@ export async function* mergeParallelStreams(
   const nextChunkPromises = streams.map((stream, index) =>
     stream.next().then((result) => ({ index, result })),
   );
+
+  const streamContexts: (StepContextEvent | null)[] = new Array(streams.length).fill(null);
+  let lastYieldedIndex = -1;
 
   const finalOutputs: string[] = new Array(streams.length);
   let activeStreams = streams.length;
@@ -29,7 +37,20 @@ export async function* mergeParallelStreams(
       nextChunkPromises[index] = null as unknown as Promise<StreamResult>;
       activeStreams--;
     } else {
-      yield result.value;
+      const chunk = result.value;
+
+      if (isStepContext(chunk)) {
+        streamContexts[index] = chunk;
+        lastYieldedIndex = index;
+        yield chunk;
+      } else {
+        if (index !== lastYieldedIndex && streamContexts[index]) {
+          yield streamContexts[index]!;
+          lastYieldedIndex = index;
+        }
+        yield chunk;
+      }
+
       nextChunkPromises[index] = streams[index].next().then((r) => ({ index, result: r }));
     }
   }

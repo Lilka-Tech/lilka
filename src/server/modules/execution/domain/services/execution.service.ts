@@ -1,15 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
-import { CommandEntity } from '@/server/modules/commands/domain/entities/command.entity';
-import { StepEntity } from '@/server/modules/steps/domain/entities/step.entity';
-import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
-import { MakeExecutionInput } from '../../inbound/dtos/execution.dtos';
-import { ExecutionEntity } from '../entities/execution.entity';
+import { ExecutionEntity, type ExecutionType } from '../entities/execution.entity';
+
+export interface ExecutionCreateData {
+  type: ExecutionType;
+  agencyId?: string;
+  stepId?: string;
+  commandId?: string;
+  taskId?: string;
+  input?: string;
+  output?: string;
+}
 
 @Injectable()
 export class ExecutionService {
+  private readonly logger = new Logger(ExecutionService.name);
+
   constructor(
     @InjectRepository(ExecutionEntity)
     private readonly repository: Repository<ExecutionEntity>,
@@ -43,7 +50,7 @@ export class ExecutionService {
   }
 
   async queryExecutionHistoriesByType(
-    type: 'agency' | 'step' | 'command' | 'raw',
+    type: ExecutionType,
     take: number = 20,
     offset: number = 0,
   ): Promise<ExecutionEntity[]> {
@@ -70,17 +77,20 @@ export class ExecutionService {
     });
   }
 
-  async createExecution(data: MakeExecutionInput): Promise<ExecutionEntity> {
+  async createExecution(data: ExecutionCreateData): Promise<ExecutionEntity> {
+    this.logger.debug(
+      `Creating execution: type=${data.type} agencyId=${data.agencyId} stepId=${data.stepId} taskId=${data.taskId} commandId=${data.commandId}`,
+    );
+
     const execution = this.repository.create({
       type: data.type,
       input: data.input,
       output: data.output,
+      ...(data.agencyId && { agency: { id: data.agencyId } }),
+      ...(data.stepId && { step: { id: data.stepId } }),
+      ...(data.commandId && { command: { id: data.commandId } }),
+      ...(data.taskId && { task: { id: data.taskId } }),
     });
-
-    if (data.agencyId) execution.agency = { id: data.agencyId } as AgencyEntity;
-    if (data.stepId) execution.step = { id: data.stepId } as StepEntity;
-    if (data.commandId) execution.command = { id: data.commandId } as CommandEntity;
-    if (data.taskId) execution.task = { id: data.taskId } as TaskEntity;
 
     return this.repository.save(execution);
   }

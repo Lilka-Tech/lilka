@@ -2,24 +2,49 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { DeleteResult, Repository } from 'typeorm';
+import type { DeepPartial, DeleteResult, Repository } from 'typeorm';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
-import { SkillEntity } from '@/server/modules/skills/domain/entities/skill.entity';
-import type {
-  CreateAgentInput,
-  ExecuteAgentInput,
-  UpdateAgentInput,
-} from '../../inbound/dtos/agent.dtos';
 import { AgentEntity } from '../entities/agent.entity';
-import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
+import { AgentRelationsService } from './agent-relations.service';
+
+interface AgentToolPermissionData {
+  toolId: string;
+  needsApproval: boolean;
+}
+
+export interface AgentCreateData {
+  name: string;
+  description: string;
+  systemPrompt: string;
+  modelId?: string;
+  toolPermissions?: AgentToolPermissionData[];
+  skillIds?: string[];
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  presencePenalty?: number;
+  frequencyPenalty?: number;
+}
+
+export interface AgentUpdateData extends Partial<AgentCreateData> {
+  id: string;
+}
+
+export interface AgentExecutionRequest {
+  agentId: string;
+  userPrompt: string;
+  conversationId: string;
+  agencyId?: string;
+  stepId?: string;
+  commandId?: string;
+}
 
 @Injectable()
 export class AgentService {
   constructor(
     @InjectRepository(AgentEntity)
     private readonly repository: Repository<AgentEntity>,
-    @InjectRepository(AgentToolPermissionEntity)
-    private readonly toolPermissionRepository: Repository<AgentToolPermissionEntity>,
+    private readonly agentRelations: AgentRelationsService,
     private readonly messageService: MessageService,
   ) {}
 
@@ -29,7 +54,7 @@ export class AgentService {
     });
   }
 
-  async *execute(input: ExecuteAgentInput): AsyncIterable<TextStreamPart<ToolSet> | SubagentStreamEvent> {
+  async *execute(input: AgentExecutionRequest): AsyncIterable<TextStreamPart<ToolSet> | SubagentStreamEvent> {
     const agent = await this.queryAgentById(input.agentId);
     if (!agent) throw new Error(`Agent with id ${input.agentId} not found`);
 
@@ -51,36 +76,29 @@ export class AgentService {
     });
   }
 
-  async createAgent(data: CreateAgentInput): Promise<AgentEntity> {
+  async createAgent(data: AgentCreateData): Promise<AgentEntity> {
     const { toolPermissions, skillIds, ...agentData } = data;
 
     const agent = new AgentEntity();
     Object.assign(agent, agentData);
 
     if (skillIds?.length) {
-      agent.skills = await this.repository.manager.getRepository(SkillEntity).findByIds(skillIds);
+      agent.skills = await this.agentRelations.resolveSkills(skillIds);
     }
 
     const savedAgent = (await this.repository.save(agent)) as AgentEntity;
 
     if (toolPermissions?.length) {
-      const permissions = toolPermissions.map((p) =>
-        this.toolPermissionRepository.create({
-          agentId: savedAgent.id,
-          toolId: p.toolId,
-          needsApproval: p.needsApproval,
-        }),
-      );
-      await this.toolPermissionRepository.save(permissions);
+      await this.agentRelations.createToolPermissions(savedAgent.id, toolPermissions);
     }
 
     return (await this.queryAgentById(savedAgent.id)) as AgentEntity;
   }
 
-  async updateAgent(data: UpdateAgentInput): Promise<AgentEntity | null> {
+  async updateAgent(data: AgentUpdateData): Promise<AgentEntity | null> {
     const { toolPermissions, skillIds, modelId, ...agentData } = data;
 
-    const updatePayload: any = { ...agentData };
+    const updatePayload: DeepPartial<AgentEntity> = { ...agentData };
     if (modelId) {
       updatePayload.model = { id: modelId };
     }
@@ -88,26 +106,13 @@ export class AgentService {
     await this.repository.save({ id: data.id, ...updatePayload });
 
     if (toolPermissions !== undefined) {
-      await this.toolPermissionRepository.delete({ agentId: data.id });
-
-      if (toolPermissions.length > 0) {
-        const permissions = toolPermissions.map((p) =>
-          this.toolPermissionRepository.create({
-            agentId: data.id,
-            toolId: p.toolId,
-            needsApproval: p.needsApproval,
-          }),
-        );
-        await this.toolPermissionRepository.save(permissions);
-      }
+      await this.agentRelations.updateToolPermissions(data.id, toolPermissions);
     }
 
     if (skillIds !== undefined) {
       const agent = await this.repository.findOne({ where: { id: data.id } });
       if (agent) {
-        agent.skills = skillIds.length
-          ? await this.repository.manager.getRepository(SkillEntity).findByIds(skillIds)
-          : [];
+        agent.skills = await this.agentRelations.resolveSkills(skillIds);
         await this.repository.save(agent);
       }
     }

@@ -25,20 +25,18 @@ export type CreateStepInput = z.infer<typeof CreateStepSchema>;
 export type UpdateStepInput = z.infer<typeof UpdateStepSchema>;
 
 // Output schema matches the entity shape with loaded relations
-const StepOutputSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string().nullable().optional(),
-    order: z.number(),
-    numberOfReexecutions: z.number().nullable().optional(),
-    agency: z.any().optional(),
-    agent: z.any().nullable().optional(),
-    subAgency: z.any().nullable().optional(),
-    parent: z.any().nullable().optional(),
-    parallelChildren: z.array(z.any()).optional(),
-  })
-  .passthrough();
+const StepOutputSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  order: z.number(),
+  numberOfReexecutions: z.number().nullable().optional(),
+  agencyId: z.string().optional(),
+  agentId: z.string().nullable().optional(),
+  subAgencyId: z.string().nullable().optional(),
+  parentId: z.string().nullable().optional(),
+  parallelChildren: z.array(z.any()).optional(),
+});
 
 export type StepDto = z.infer<typeof StepOutputSchema>;
 

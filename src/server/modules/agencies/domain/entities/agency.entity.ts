@@ -19,8 +19,11 @@ export class AgencyEntity {
   @Column('text')
   description!: string;
 
-  @Column()
-  outputPath!: string;
+  @Column({ nullable: true })
+  outputPath?: string;
+
+  @Column({ default: 'md' })
+  outputFormat!: string;
 
   @Column({ nullable: true })
   parentAgencyId?: string;

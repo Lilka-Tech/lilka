@@ -6,12 +6,23 @@ import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/typ
 import { DeleteResult, Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
-import {
-  CreateCommandInput,
-  ExecuteCommandInput,
-  UpdateCommandInput,
-} from '../../inbound/dtos/command.dtos';
 import { CommandEntity } from '../entities/command.entity';
+
+export interface CommandCreateData {
+  name: string;
+  description: string;
+  agentId: string;
+  inputTemplate?: string;
+}
+
+export interface CommandUpdateData extends Partial<CommandCreateData> {
+  id: string;
+}
+
+export interface CommandExecutionRequest {
+  commandId: string;
+  input: string;
+}
 
 @Injectable()
 export class CommandService {
@@ -34,7 +45,7 @@ export class CommandService {
     return this.repository.find({ where: { agent: { id: agentId } } });
   }
 
-  async createCommand(data: CreateCommandInput): Promise<CommandEntity> {
+  async createCommand(data: CommandCreateData): Promise<CommandEntity> {
     const command = this.repository.create({
       name: data.name,
       description: data.description,
@@ -45,7 +56,7 @@ export class CommandService {
     return this.repository.save(command);
   }
 
-  async updateCommand(data: UpdateCommandInput): Promise<CommandEntity | null> {
+  async updateCommand(data: CommandUpdateData): Promise<CommandEntity | null> {
     await this.repository.update(data.id, data);
     return this.queryCommandById(data.id);
   }
@@ -54,7 +65,7 @@ export class CommandService {
     return await this.repository.delete(id);
   }
 
-  async *executeCommand(data: ExecuteCommandInput): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
+  async *executeCommand(data: CommandExecutionRequest): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
     const command = await this.queryCommandById(data.commandId);
     if (!command) throw new Error(`Command ${data.commandId} not found`);
 

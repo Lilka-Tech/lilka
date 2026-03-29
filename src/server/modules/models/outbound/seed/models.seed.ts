@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/common/enums/provider-name.enum';
 import { HttpPort } from '@/server/common/helpers/ports/http.port';
+import { uniqueNonEmpty } from '@/server/common/utils/string.utils';
 import { ModelService } from '../../domain/services/model.service';
 
 @Injectable()
@@ -40,7 +41,7 @@ export class ModelsSeed {
       );
 
       this.logger.info(
-        `Synced ${providerConfig.name} models. created=${syncResult.created} updated=${syncResult.updated} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
+        `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
       );
     } catch (error) {
       this.logger.error({ error }, `Failed to fetch models from ${providerConfig.name} API.`);
@@ -169,7 +170,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.name === 'string' ? entry.name.replace('models/', '') : ''));
 
-    return this.uniqueNonEmpty(names);
+    return uniqueNonEmpty(names);
   }
 
   private extractCohereModelNames(modelsField: unknown): string[] {
@@ -179,7 +180,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.name === 'string' ? entry.name : ''));
 
-    return this.uniqueNonEmpty(names);
+    return uniqueNonEmpty(names);
   }
 
   private extractModelNamesFromList(modelsField: unknown): string[] {
@@ -189,7 +190,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.id === 'string' ? entry.id : ''));
 
-    return this.uniqueNonEmpty(names);
+    return uniqueNonEmpty(names);
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {
@@ -200,9 +201,6 @@ export class ModelsSeed {
     return value as Record<string, unknown>;
   }
 
-  private uniqueNonEmpty(values: string[]): string[] {
-    return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
-  }
 }
 
 interface ProviderConfig {

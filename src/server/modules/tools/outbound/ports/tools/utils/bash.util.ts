@@ -33,60 +33,84 @@ export const DANGEROUS_PATTERNS = [
 export const MAX_COMMAND_LENGTH = 2000;
 export const DEFAULT_TIMEOUT = 30000;
 
-function parseCommand(command: string): { executable: string; args: string[] } {
-  const tokens: string[] = [];
-  let current = '';
-  let inSingleQuotes = false;
-  let inDoubleQuotes = false;
-  let escaping = false;
+interface CommandParseResult {
+  executable: string;
+  args: string[];
+}
+
+interface TokenizeState {
+  tokens: string[];
+  current: string;
+  inSingleQuotes: boolean;
+  inDoubleQuotes: boolean;
+  escaping: boolean;
+}
+
+function parseCommand(command: string): CommandParseResult {
+  const state = tokenizeCommand(command);
+  validateTokenizeState(state);
+
+  if (state.current.length > 0) {
+    state.tokens.push(state.current);
+  }
+
+  if (state.tokens.length === 0) {
+    throw new Error('Command cannot be empty');
+  }
+
+  const [executable, ...args] = state.tokens;
+  return { executable, args };
+}
+
+function tokenizeCommand(command: string): TokenizeState {
+  const state: TokenizeState = {
+    tokens: [],
+    current: '',
+    inSingleQuotes: false,
+    inDoubleQuotes: false,
+    escaping: false,
+  };
 
   for (const char of command.trim()) {
-    if (escaping) {
-      current += char;
-      escaping = false;
+    if (state.escaping) {
+      state.current += char;
+      state.escaping = false;
       continue;
     }
 
-    if (char === '\\' && !inSingleQuotes) {
-      escaping = true;
+    if (char === '\\' && !state.inSingleQuotes) {
+      state.escaping = true;
       continue;
     }
 
-    if (char === "'" && !inDoubleQuotes) {
-      inSingleQuotes = !inSingleQuotes;
+    if (char === "'" && !state.inDoubleQuotes) {
+      state.inSingleQuotes = !state.inSingleQuotes;
       continue;
     }
 
-    if (char === '"' && !inSingleQuotes) {
-      inDoubleQuotes = !inDoubleQuotes;
+    if (char === '"' && !state.inSingleQuotes) {
+      state.inDoubleQuotes = !state.inDoubleQuotes;
       continue;
     }
 
-    if (/\s/.test(char) && !inSingleQuotes && !inDoubleQuotes) {
-      if (current.length > 0) {
-        tokens.push(current);
-        current = '';
+    if (/\s/.test(char) && !state.inSingleQuotes && !state.inDoubleQuotes) {
+      if (state.current.length > 0) {
+        state.tokens.push(state.current);
+        state.current = '';
       }
       continue;
     }
 
-    current += char;
+    state.current += char;
   }
 
-  if (escaping || inSingleQuotes || inDoubleQuotes) {
+  return state;
+}
+
+function validateTokenizeState(state: TokenizeState): void {
+  if (state.escaping || state.inSingleQuotes || state.inDoubleQuotes) {
     throw new Error('Malformed command: unmatched quote or trailing escape');
   }
-
-  if (current.length > 0) {
-    tokens.push(current);
-  }
-
-  if (tokens.length === 0) {
-    throw new Error('Command cannot be empty');
-  }
-
-  const [executable, ...args] = tokens;
-  return { executable, args };
 }
 
 export function validateCommand(command: string): void {

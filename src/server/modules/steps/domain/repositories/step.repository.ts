@@ -1,10 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, type Repository } from 'typeorm';
-import type { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
-import type { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
-import type { CreateStepInput, UpdateStepInput } from '../../inbound/dtos/step.dtos';
 import { StepEntity } from '../entities/step.entity';
+
+interface StepCreateData {
+  agencyId: string;
+  agentId?: string;
+  subAgencyId?: string;
+  name: string;
+  description?: string;
+  order?: number;
+  parentId?: string;
+  numberOfReexecutions?: number;
+}
+
+interface StepUpdateData {
+  id: string;
+  name?: string;
+  description?: string;
+  order?: number;
+  agentId?: string;
+  subAgencyId?: string | null;
+  numberOfReexecutions?: number;
+}
 
 @Injectable()
 export class StepRepository {
@@ -42,39 +60,31 @@ export class StepRepository {
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
     return this.repository.find({
       where: { agency: { id: agencyId }, parent: IsNull() },
-      relations: ['agent', 'parent', 'subAgency', 'parallelChildren'],
+      relations: ['agent', 'agent.model', 'agent.model.provider', 'parent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.agent.model', 'parallelChildren.agent.model.provider'],
       order: { order: 'ASC' },
     });
   }
 
-  async create(data: CreateStepInput): Promise<StepEntity> {
+  async create(data: StepCreateData): Promise<StepEntity> {
     const step = this.repository.create({
-      agency: { id: data.agencyId } as AgencyEntity,
-      agent: data.agentId ? ({ id: data.agentId } as AgentEntity) : undefined,
-      subAgency: data.subAgencyId ? ({ id: data.subAgencyId } as AgencyEntity) : undefined,
+      agencyId: data.agencyId,
+      agentId: data.agentId,
+      subAgencyId: data.subAgencyId,
       name: data.name,
       description: data.description,
       order: data.order ?? 0,
-      parent: data.parentId ? ({ id: data.parentId } as StepEntity) : undefined,
+      parentId: data.parentId,
       numberOfReexecutions: data.numberOfReexecutions,
     });
     return this.repository.save(step);
   }
 
-  async update(data: UpdateStepInput): Promise<StepEntity | null> {
-    const { id, subAgencyId, agentId, ...rest } = data;
-    const updatePayload: Record<string, unknown> = { ...rest };
+  async update(data: StepUpdateData): Promise<StepEntity | null> {
+    const { id, ...rest } = data;
+    const updatePayload: Record<string, unknown> = {};
 
-    if (subAgencyId !== undefined) {
-      updatePayload.subAgency = subAgencyId
-        ? ({ id: subAgencyId } as AgencyEntity)
-        : null;
-    }
-
-    if (agentId !== undefined) {
-      updatePayload.agent = agentId
-        ? ({ id: agentId } as AgentEntity)
-        : null;
+    for (const [key, value] of Object.entries(rest)) {
+      if (value !== undefined) updatePayload[key] = value;
     }
 
     await this.repository.update(id, updatePayload);

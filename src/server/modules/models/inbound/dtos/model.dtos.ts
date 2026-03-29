@@ -19,16 +19,20 @@ export const UpdateModelSchema = z.object({
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
 export type UpdateModelInput = z.infer<typeof UpdateModelSchema>;
 
-export const ModelSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    supportsTools: z.boolean().optional(),
-    supportsStreaming: z.boolean().optional(),
-    contextWindow: z.number().nullable().optional(),
-    provider: z.any().nullable().optional(),
-  })
-  .passthrough();
+export const ModelSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  supportsTools: z.boolean(),
+  supportsStreaming: z.boolean(),
+  contextWindow: z.number().nullable().optional(),
+  provider: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+    })
+    .nullable()
+    .optional(),
+});
 
 export type ModelDto = z.infer<typeof ModelSchema>;
 

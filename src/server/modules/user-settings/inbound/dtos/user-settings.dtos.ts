@@ -42,7 +42,7 @@ export const UserSettingsSchema = z.object({
 export const ModelPreferenceSchema = z.object({
   id: z.uuid(),
   purpose: z.string(),
-  modelId: z.uuid(),
+  modelId: z.uuid().nullable(),
   settingsId: z.uuid(),
 });
 
