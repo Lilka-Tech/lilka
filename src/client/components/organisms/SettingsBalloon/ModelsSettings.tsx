@@ -1,28 +1,34 @@
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { PROVIDER_COLORS } from '../../../constants/provider-colors';
 import { useModels } from '../../../hooks/useModels';
+import { trpc } from '../../../service';
+import { groupModelsByProvider } from '../../../utils/model-grouping';
+import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
-
-const PROVIDER_COLORS: Record<string, string> = {
-  openai: '#10a37f',
-  anthropic: '#d4a27f',
-  google: '#4285f4',
-  groq: '#f55036',
-  mistral: '#ff7000',
-  cohere: '#39594d',
-  together: '#6366f1',
-  replicate: '#0a0a0a',
-  huggingface: '#ffbd45',
-  openrouter: '#8b5cf6',
-  opencode: '#06b6d4',
-  ollama: '#ffffff',
-};
 
 export const ModelsSettings: React.FC = () => {
   const { models, isLoading } = useModels();
   const [search, setSearch] = useState('');
   const [expandedProviders, setExpandedProviders] = useState<Set<string>>(new Set());
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'done'>('idle');
+  const utils = trpc.useUtils();
+  const syncAllModels = trpc.providerRouter.syncAllModels.useMutation({
+    onSuccess: (data) => {
+      utils.modelRouter.queryModels.invalidate();
+      setSyncStatus('done');
+      setTimeout(() => setSyncStatus('idle'), 2000);
+    },
+    onError: () => {
+      setSyncStatus('idle');
+    },
+  });
+
+  const handleSync = () => {
+    setSyncStatus('syncing');
+    syncAllModels.mutate();
+  };
 
   const filtered = useMemo(() => {
     if (!search) return models;
@@ -32,15 +38,7 @@ export const ModelsSettings: React.FC = () => {
     );
   }, [models, search]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, typeof models>();
-    for (const m of filtered) {
-      const arr = map.get(m.providerName) || [];
-      arr.push(m);
-      map.set(m.providerName, arr);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [filtered]);
+  const grouped = useMemo(() => groupModelsByProvider(filtered), [filtered]);
 
   const toggleProvider = (name: string) => {
     setExpandedProviders((prev) => {
@@ -63,10 +61,20 @@ export const ModelsSettings: React.FC = () => {
 
   return (
     <div className="models-settings">
-      <Typography variant="body" color="surface-variant" className="models-hint">
-        {models.length} modelos disponíveis de {grouped.length} provedores. Configure chaves de API
-        na aba Provedores para ativar.
-      </Typography>
+      <div className="models-header-row">
+        <Typography variant="body" color="surface-variant" className="models-hint">
+          {models.length} modelos disponíveis de {grouped.length} provedores.
+        </Typography>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSync}
+          disabled={syncStatus === 'syncing'}
+        >
+          <Icon name="refresh-cw" size={12} className={syncStatus === 'syncing' ? 'spin-animation' : ''} />
+          {syncStatus === 'syncing' ? ' Sincronizando...' : syncStatus === 'done' ? ' Atualizado!' : ' Atualizar Modelos'}
+        </Button>
+      </div>
 
       <div className="models-search">
         <Icon name="search" size={14} />

@@ -13,16 +13,12 @@
   overflow-y: auto;
 }
 
-.settings-desc {
-  margin-bottom: var(--spacing-6);
-}
-
 .settings-section {
   background: var(--surface-container-high);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-6);
-  margin-bottom: var(--spacing-6);
+  padding: var(--spacing-4);
+  margin-bottom: var(--spacing-4);
 }
 
 .settings-section .typography-title {
@@ -33,5 +29,73 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
-  margin-bottom: var(--spacing-4);
+}
+
+/* Inline fields (select, toggle) */
+.settings-field-inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.settings-field-inline .field-label {
+  margin-bottom: var(--spacing-1);
+}
+
+.settings-field-inline .field-hint {
+  font-size: var(--text-xs);
+}
+
+.settings-select {
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  font-family: var(--font-family-base);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: pointer;
+  max-width: 200px;
+}
+
+.settings-select:hover {
+  border-color: var(--accent);
+}
+
+.settings-select:focus {
+  border-color: var(--accent);
+}
+
+.settings-select option {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+/* Toggle */
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  cursor: pointer;
+  font-family: var(--font-family-base);
+}
+
+.settings-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.toggle-label {
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+/* Actions */
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--spacing-2);
 }
