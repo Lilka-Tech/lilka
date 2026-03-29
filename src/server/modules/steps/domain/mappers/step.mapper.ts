@@ -11,6 +11,9 @@ export function toStepDto(entity: StepEntity): Record<string, unknown> {
     agentId: entity.agent?.id ?? null,
     subAgencyId: entity.subAgency?.id ?? null,
     parentId: entity.parent?.id ?? null,
+    isQualityGate: entity.isQualityGate ?? false,
+    returnToStepId: entity.returnToStepId ?? null,
+    maxRetries: entity.maxRetries ?? 3,
     parallelChildren: entity.parallelChildren?.map(toStepDto),
   };
 }
