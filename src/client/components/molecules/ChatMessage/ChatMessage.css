@@ -27,6 +27,9 @@
   white-space: pre-wrap;
   word-break: break-word;
   text-align: right;
+  background: var(--surface-container-high);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
 }
 
 .msg-attachments {
@@ -52,71 +55,67 @@
 
 /* ========== ASSISTANT MESSAGE ========== */
 .lilka-msg--assistant {
+  position: relative;
   padding: var(--spacing-3) 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
+/* ========== COPY BUTTON ========== */
+.msg-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  background: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-fast), background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.lilka-msg--assistant:hover .msg-copy-btn {
+  opacity: 1;
+}
+
+.msg-copy-btn:hover {
+  background: var(--accent-container);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ========== ERROR ========== */
 .lilka-msg--error {
-  border-left: 3px solid #f87171;
-  padding-left: var(--spacing-3);
+  padding-left: 0;
+}
+
+.msg-error-block {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: rgba(248, 113, 113, 0.06);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: var(--radius-md);
+}
+
+.msg-error-icon {
+  color: var(--error);
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .msg-error-text {
-  color: #f87171;
+  color: var(--error);
   font-size: var(--text-sm);
-  font-family: var(--font-family-mono, monospace);
+  line-height: 1.5;
 }
 
-/* ========== THINKING / REASONING ========== */
-.thinking-block {
-  margin-bottom: var(--spacing-2);
-  border-left: 2px solid rgba(250, 204, 21, 0.4);
-  border-radius: var(--radius-sm);
-  background: rgba(250, 204, 21, 0.04);
-}
-
-.thinking-active {
-  border-left-color: rgba(250, 204, 21, 0.7);
-}
-
-.thinking-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-3);
-  width: 100%;
-  background: none;
-  border: none;
-  color: #facc15;
-  cursor: pointer;
-  font-size: var(--text-xs);
-  text-align: left;
-}
-
-.thinking-header:hover {
-  background: rgba(250, 204, 21, 0.06);
-}
-
-.thinking-icon {
-  font-family: monospace;
-  font-size: var(--text-xs);
-  opacity: 0.8;
-}
-
-.thinking-label {
-  flex: 1;
-  font-weight: 500;
-}
-
-.thinking-toggle {
-  font-family: monospace;
-  opacity: 0.5;
-}
-
+/* ========== THINKING / REASONING (body-specific) ========== */
 .thinking-body {
-  padding: var(--spacing-2) var(--spacing-3);
-  border-top: 1px solid rgba(250, 204, 21, 0.1);
   color: rgba(250, 204, 21, 0.7);
   font-size: var(--text-xs);
   font-style: italic;
@@ -125,56 +124,9 @@
   overflow-y: auto;
 }
 
-/* ========== TOOL CALLS ========== */
-.toolcall-block {
-  margin-bottom: var(--spacing-2);
-  border-left: 2px solid rgba(96, 165, 250, 0.4);
-  border-radius: var(--radius-sm);
-  background: rgba(96, 165, 250, 0.04);
-}
-
-.toolcall-active {
-  border-left-color: rgba(96, 165, 250, 0.7);
-}
-
-.toolcall-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-3);
-  width: 100%;
-  background: none;
-  border: none;
-  color: #60a5fa;
-  cursor: pointer;
-  font-size: var(--text-xs);
-  text-align: left;
-}
-
-.toolcall-header:hover {
-  background: rgba(96, 165, 250, 0.06);
-}
-
-.toolcall-icon {
-  font-family: monospace;
-  font-size: var(--text-xs);
-  opacity: 0.8;
-}
-
-.toolcall-name {
-  flex: 1;
-  font-weight: 500;
+/* ========== TOOL CALLS (body-specific) ========== */
+.collapsible-block--tool .collapsible-block__label {
   font-family: var(--font-family-mono, monospace);
-}
-
-.toolcall-toggle {
-  font-family: monospace;
-  opacity: 0.5;
-}
-
-.toolcall-body {
-  padding: var(--spacing-2) var(--spacing-3);
-  border-top: 1px solid rgba(96, 165, 250, 0.1);
 }
 
 .toolcall-section {
@@ -206,6 +158,27 @@
   word-break: break-all;
   max-height: 150px;
   overflow-y: auto;
+}
+
+/* ========== TOOL CALL NAVIGATE ========== */
+.toolcall-navigate {
+  display: block;
+  width: 100%;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: none;
+  border: none;
+  border-top: 1px solid rgba(96, 165, 250, 0.1);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.toolcall-navigate:hover {
+  background: rgba(6, 182, 212, 0.08);
+  text-decoration: underline;
 }
 
 /* ========== MARKDOWN ========== */
@@ -313,60 +286,75 @@
   gap: var(--spacing-2);
 }
 
-.subagent-block {
-  border-left: 2px solid rgba(6, 182, 212, 0.3);
-  border-radius: var(--radius-sm);
-  background: rgba(6, 182, 212, 0.04);
-  overflow: hidden;
-}
-
 .subagent-depth-1 { margin-left: 0; }
 .subagent-depth-2 {
   margin-left: var(--spacing-4);
   border-left-color: rgba(96, 165, 250, 0.4);
 }
 
-.subagent-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-3);
-  width: 100%;
-  background: none;
-  border: none;
-  color: var(--primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  text-align: left;
-}
-
-.subagent-header:hover {
-  background: rgba(6, 182, 212, 0.06);
-}
-
-.subagent-status {
-  font-family: monospace;
-  font-size: var(--text-xs);
-  opacity: 0.7;
-}
-
-.subagent-role {
-  flex: 1;
-  font-weight: 500;
-}
-
-.subagent-toggle {
-  font-family: monospace;
-  opacity: 0.5;
-}
-
-.subagent-body {
-  padding: var(--spacing-2) var(--spacing-3);
-  border-top: 1px solid rgba(6, 182, 212, 0.1);
-}
-
 .subagent-text {
   font-size: var(--text-sm);
   color: var(--on-surface);
   opacity: 0.85;
+}
+
+/* ========== TYPING INDICATOR ========== */
+.lilka-msg--typing {
+  padding: var(--spacing-3) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--spacing-2) 0;
+}
+
+.typing-indicator .typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0.4;
+  animation: typing-bounce 1.4s infinite ease-in-out both;
+}
+
+.typing-indicator .typing-dot:nth-child(1) { animation-delay: 0s; }
+.typing-indicator .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+.typing-indicator .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes typing-bounce {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* ========== STREAMING INDICATOR (appended to message) ========== */
+.streaming-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  background: var(--primary);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: cursor-blink 0.8s infinite;
+  border-radius: 1px;
+}
+
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .streaming-cursor {
+    animation: none;
+    opacity: 0.6;
+  }
+
+  .typing-indicator .typing-dot {
+    animation: none;
+    opacity: 0.6;
+  }
 }

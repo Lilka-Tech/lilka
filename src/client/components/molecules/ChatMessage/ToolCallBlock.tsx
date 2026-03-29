@@ -1,0 +1,61 @@
+import type React from 'react';
+import type { ToolCallState } from '../../../hooks/useAgentChat';
+import { CollapsibleBlock } from '../../atoms/CollapsibleBlock/CollapsibleBlock';
+
+export interface NavigateTarget {
+  panel: string;
+  agencyId?: string;
+  agentId?: string;
+}
+
+export interface ToolCallBlockProps {
+  tc: ToolCallState;
+  onNavigate?: (target: NavigateTarget) => void;
+}
+
+function getNavigateButtonLabel(entity: string): string {
+  switch (entity) {
+    case 'agency': return 'Ver agência';
+    case 'agent': return 'Ver agente';
+    case 'command': return 'Ver comandos';
+    case 'step': return 'Ver agência';
+    default: return 'Ver detalhes';
+  }
+}
+
+export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate }) => {
+  const isDone = tc.status === 'done';
+
+  const result = tc.result as Record<string, unknown> | undefined;
+  const navigateTo = result?.navigateTo as { panel: string; agencyId?: string; agentId?: string } | undefined;
+  const entity = result?.entity as string | undefined;
+
+  const handleNavigate = () => {
+    if (!navigateTo || !onNavigate) return;
+    onNavigate(navigateTo);
+  };
+
+  return (
+    <CollapsibleBlock variant="tool" icon={isDone ? 'OK' : '...'} label={tc.toolName} isActive={!isDone} defaultCollapsed={true}>
+      {tc.args != null && (
+        <div className="toolcall-section">
+          <span className="toolcall-section-label">args</span>
+          <pre className="toolcall-pre">{JSON.stringify(tc.args, null, 2)}</pre>
+        </div>
+      )}
+      {tc.result != null && (
+        <div className="toolcall-section">
+          <span className="toolcall-section-label">result</span>
+          <pre className="toolcall-pre">
+            {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
+          </pre>
+        </div>
+      )}
+      {isDone && navigateTo && entity && onNavigate && (
+        <button type="button" className="toolcall-navigate" onClick={handleNavigate}>
+          {getNavigateButtonLabel(entity)}
+        </button>
+      )}
+    </CollapsibleBlock>
+  );
+};
