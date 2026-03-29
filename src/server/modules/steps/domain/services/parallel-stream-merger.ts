@@ -1,8 +1,12 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 
-type StreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent;
+type StreamChunk =
+  | TextStreamPart<ToolSet>
+  | SubagentStreamEvent
+  | StepContextEvent
+  | QualityGateResultEvent;
 
 type StreamResult = {
   index: number;

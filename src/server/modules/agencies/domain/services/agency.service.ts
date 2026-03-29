@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
 import { Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
+import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyDeletionService } from './agency-deletion.service';
 import { AgencyOutputWriterService } from './agency-output-writer.service';
-import { AgencyEntity } from '../entities/agency.entity';
 
 export interface AgencyCreateData {
   name: string;
@@ -50,7 +50,11 @@ export class AgencyService {
   async *executeAgency(
     data: AgencyExecutionRequest,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent, string, unknown> {
+  ): AsyncGenerator<
+    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent,
+    string,
+    unknown
+  > {
     const agency = await this.queryAgencyById(data.agencyId);
     if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
 

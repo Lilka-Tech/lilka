@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 
 export interface AgencyExecutionParams {
   agencyId: string;
@@ -9,7 +9,11 @@ export interface AgencyExecutionParams {
   taskId?: string;
 }
 
-type ExecutionChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent;
+type ExecutionChunk =
+  | TextStreamPart<ToolSet>
+  | SubagentStreamEvent
+  | StepContextEvent
+  | QualityGateResultEvent;
 
 export type AgencyExecutor = (
   params: AgencyExecutionParams,
@@ -23,9 +27,7 @@ export class AgencyExecutionBridge {
     this.executor = executor;
   }
 
-  executeAgency(
-    params: AgencyExecutionParams,
-  ): AsyncGenerator<ExecutionChunk, string, unknown> {
+  executeAgency(params: AgencyExecutionParams): AsyncGenerator<ExecutionChunk, string, unknown> {
     if (!this.executor) {
       throw new Error(
         'AgencyExecutionBridge: no executor registered. Ensure AgencyModule has been initialised.',

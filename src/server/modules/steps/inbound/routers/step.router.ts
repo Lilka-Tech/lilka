@@ -1,7 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import {
   type CreateStepInput,
   type ExecuteStepSequenceInput,
@@ -20,6 +19,7 @@ import {
   QueryStepsOutput,
   type UpdateStepInput,
 } from '@/server/modules/steps/inbound/dtos/step.dtos';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { StepService } from '../../domain/services/step.service';
 
 @Router()
@@ -79,7 +79,9 @@ export class StepRouter {
   })
   executeStepSequence(
     @Input() data: ExecuteStepSequenceInput,
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent> {
+  ): AsyncGenerator<
+    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent
+  > {
     return this.stepService.executeStepSequence(data.agencyId, data.initialInput);
   }
 }

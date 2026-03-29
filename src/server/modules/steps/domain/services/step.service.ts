@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { StepContextEvent } from '@/shared/stream-events';
 import type { DeleteResult } from 'typeorm';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
+import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { StepEntity } from '../entities/step.entity';
 import { StepRepository } from '../repositories/step.repository';
 import { StepExecutionService } from './step-execution.service';
@@ -116,7 +116,10 @@ export class StepService {
     }
   }
 
-  private async validateReorderDoesNotBreakQualityGates(stepId: string, newOrder: number): Promise<void> {
+  private async validateReorderDoesNotBreakQualityGates(
+    stepId: string,
+    newOrder: number,
+  ): Promise<void> {
     const step = await this.stepRepository.findById(stepId);
     if (!step) return;
 
@@ -147,7 +150,11 @@ export class StepService {
     agencyId: string,
     initialInput: string,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent, string, unknown> {
+  ): AsyncGenerator<
+    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent,
+    string,
+    unknown
+  > {
     return yield* this.stepExecutionService.executeStepSequence(agencyId, initialInput, options);
   }
 }
