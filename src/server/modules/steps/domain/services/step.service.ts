@@ -16,6 +16,9 @@ export interface StepCreateData {
   order?: number;
   parentId?: string;
   numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string;
+  maxRetries?: number;
 }
 
 export interface StepUpdateData {
@@ -26,6 +29,9 @@ export interface StepUpdateData {
   agentId?: string;
   subAgencyId?: string | null;
   numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string | null;
+  maxRetries?: number;
 }
 
 @Injectable()

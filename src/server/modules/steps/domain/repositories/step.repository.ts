@@ -12,6 +12,9 @@ interface StepCreateData {
   order?: number;
   parentId?: string;
   numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string;
+  maxRetries?: number;
 }
 
 interface StepUpdateData {
@@ -22,6 +25,9 @@ interface StepUpdateData {
   agentId?: string;
   subAgencyId?: string | null;
   numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string | null;
+  maxRetries?: number;
 }
 
 @Injectable()
@@ -36,7 +42,7 @@ export class StepRepository {
   ): Promise<{ data: StepEntity[]; total: number }> {
     const { limit = 50, offset = 0 } = options;
     const [data, total] = await this.repository.findAndCount({
-      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
+      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
       take: limit,
       skip: offset,
     });
@@ -46,21 +52,21 @@ export class StepRepository {
   async findById(id: string): Promise<StepEntity | null> {
     return this.repository.findOne({
       where: { id },
-      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren'],
+      relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
   }
 
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
     return this.repository.find({
       where: { agency: { id: agencyId } },
-      relations: ['agent', 'subAgency', 'parent', 'parallelChildren'],
+      relations: ['agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
   }
 
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
     return this.repository.find({
       where: { agency: { id: agencyId }, parent: IsNull() },
-      relations: ['agent', 'agent.model', 'agent.model.provider', 'parent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.agent.model', 'parallelChildren.agent.model.provider'],
+      relations: ['agent', 'agent.model', 'agent.model.provider', 'parent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.agent.model', 'parallelChildren.agent.model.provider', 'returnToStep'],
       order: { order: 'ASC' },
     });
   }
@@ -75,6 +81,9 @@ export class StepRepository {
       order: data.order ?? 0,
       parentId: data.parentId,
       numberOfReexecutions: data.numberOfReexecutions,
+      isQualityGate: data.isQualityGate,
+      returnToStepId: data.returnToStepId,
+      maxRetries: data.maxRetries,
     });
     return this.repository.save(step);
   }
