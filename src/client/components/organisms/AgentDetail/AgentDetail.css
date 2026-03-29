@@ -22,17 +22,17 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--on-surface-variant);
-  transition: color 0.15s, border-color 0.15s;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .agent-tab:hover {
   color: var(--on-surface);
-  background: var(--surface-container);
+  border-bottom-color: var(--outline-variant);
 }
 
 .agent-tab-active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* Tab content shared */
@@ -55,9 +55,10 @@
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
-  padding: var(--spacing-4);
-  font-family: inherit;
+  padding: var(--spacing-3);
+  font-family: var(--font-family-mono);
   font-size: var(--text-sm);
+  word-break: break-word;
   line-height: 1.6;
   color: var(--on-surface);
   outline: none;
@@ -101,12 +102,23 @@
   gap: var(--spacing-3);
 }
 
+.agent-test-chat-area {
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .agent-chat-area {
   flex: 1;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-3);
+  padding: var(--spacing-3);
   min-height: 0;
 }
 
@@ -135,7 +147,7 @@
   background: transparent;
   color: var(--on-surface-variant);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
   text-align: center;
   word-break: break-word;
 }
@@ -143,6 +155,7 @@
 .agent-chip:hover {
   border-color: var(--outline);
   color: var(--on-surface);
+  background: var(--surface-container);
 }
 
 /* Skill chip inactive (matches denied legend color) */
@@ -229,8 +242,8 @@
 }
 
 .tool-legend-dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
 }
 
@@ -244,6 +257,18 @@
 
 .tool-legend-dot--ask {
   background: var(--warning);
+}
+
+/* Section header with action buttons */
+.agent-config-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.agent-config-section-actions {
+  display: flex;
+  gap: var(--spacing-1);
 }
 
 /* Definition info banner */
