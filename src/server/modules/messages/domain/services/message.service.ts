@@ -4,21 +4,32 @@ import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
+import { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
-import { GenerateMessageStreamOptions } from '../../inbound/dtos/messages.dtos';
-import { ParsedUserPrompt } from '../../outbound/types/ai-settings.type';
 import { AiContract } from '../contracts/ai.contract';
 import { MessageEntity } from '../entities/message.entity';
 import { MessageMapper } from '../mappers/message.mapper';
+import { MessageHistoryService } from './message-history.service';
+
+export interface GenerateMessageStreamOptions {
+  userPrompt: string;
+  conversationId: string;
+  agencyId?: string;
+  stepId?: string;
+  commandId?: string;
+}
 
 @Injectable()
 export class MessageService {
   constructor(
     @InjectRepository(MessageEntity)
     private readonly messageRepository: Repository<MessageEntity>,
+    @InjectRepository(ConversationEntity)
+    private readonly conversationRepository: Repository<ConversationEntity>,
     private readonly messageMapper: MessageMapper,
     private readonly aiContract: AiContract,
     private readonly userSettingsService: UserSettingsService,
+    private readonly historyService: MessageHistoryService,
   ) {}
 
   public async *generateStream(
@@ -28,9 +39,11 @@ export class MessageService {
     const userSettings = await this.getUserSettings();
 
     const parsedPrompt = this.messageMapper.parseUserPromptFilesParts(options.userPrompt);
-    const history = await this.getMessageHistory(options.conversationId);
 
-    await this.saveMessageEntity(parsedPrompt, options.conversationId);
+    await this.historyService.ensureConversationExists(options.conversationId);
+
+    const history = await this.historyService.getMessageHistory(options.conversationId);
+    await this.historyService.saveUserPrompt(parsedPrompt, options.conversationId);
 
     const modelMessages = this.messageMapper.toModelMessages(parsedPrompt, history);
 
@@ -46,46 +59,16 @@ export class MessageService {
 
     const accumulatedText = yield* resultStream;
 
-    await this.saveAssistantResponse(options.conversationId, accumulatedText);
+    await this.historyService.saveAssistantResponse(options.conversationId, accumulatedText);
 
     return accumulatedText;
   }
 
-  private async saveAssistantResponse(id: string, content: string): Promise<void> {
-    await this.messageRepository.save(
-      this.messageRepository.create({
-        role: 'assistant',
-        content,
-        conversation: { id } as unknown as MessageEntity['conversation'],
-      }),
-    );
-  }
-
-  private async saveMessageEntity(
-    prompt: ParsedUserPrompt[],
-    conversationId: string,
-  ): Promise<MessageEntity> {
-    return await this.messageRepository.save(
-      this.messageRepository.create({
-        role: 'user',
-        content: prompt.map((part) => (part.type === 'text' ? part.text : part.url)).join(' '),
-        conversation: { id: conversationId } as unknown as MessageEntity['conversation'],
-      }),
-    );
-  }
-
-  private async getMessageHistory(conversationId: string): Promise<MessageEntity[]> {
-    return await this.messageRepository.find({
-      where: { conversation: { id: conversationId } },
-      order: { createdAt: 'ASC' },
-    });
-  }
-
   private async getUserSettings() {
-    return await this.userSettingsService.queryUserSettings();
+    return await this.userSettingsService.getOrCreateUserSettings();
   }
 
-  private getModelFromAgent(agent: any) {
+  private getModelFromAgent(agent: AgentEntity) {
     const model = agent.model;
 
     if (!model) throw new Error('Agent model not found');

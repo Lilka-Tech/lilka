@@ -8,8 +8,9 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
-import { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
+import type { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
 
 @Entity()
 export class MessageEntity {
@@ -27,7 +28,7 @@ export class MessageEntity {
 
   @ManyToOne('ConversationEntity', (conversation: ConversationEntity) => conversation.messages)
   @JoinColumn({ name: 'conversationId' })
-  conversation!: ConversationEntity;
+  conversation!: Relation<ConversationEntity>;
 
   @CreateDateColumn()
   createdAt!: Date;
