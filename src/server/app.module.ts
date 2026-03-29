@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { HelpersModule } from './common/helpers/helpers.module';
+import { BridgeModule } from './modules/bridge/bridge.module';
 import { AgencyModule } from './modules/agencies/agency.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { CommandsModule } from './modules/commands/commands.module';
@@ -28,6 +29,7 @@ const OrmModule = TypeOrmModule.forRoot({
   entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
   synchronize: true,
   autoLoadEntities: true,
+  logging: false,
 });
 
 const LogModule = LoggerModule.forRoot({
@@ -83,6 +85,7 @@ class DeferredTrpcLogger implements LoggerService {
       logger: new DeferredTrpcLogger(),
     }),
     EventEmitterModule.forRoot(),
+    BridgeModule,
     HelpersModule,
     LogModule,
     OrmModule,
