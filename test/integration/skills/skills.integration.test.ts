@@ -21,8 +21,10 @@ describe('SkillService integration', () => {
     const skill = await service.create({
       name: 'TestSkill',
       description: 'A test skill',
-      promptTemplate: 'You are a helper skill',
     });
+    if (!skill) {
+      throw new Error('Expected skill to be created');
+    }
     expect(skill.id).toBeDefined();
     expect(skill.name).toBe('TestSkill');
     skillId = skill.id;

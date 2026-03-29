@@ -37,13 +37,12 @@ describe('Step execution sequence integration', () => {
         },
       } as any,
       {
-        createExecution: async (payload: { stepId: string; output?: string }) => {
-          executionRecords.push(payload);
+        publishStepStart: () => {},
+        publishStepDone: () => {},
+        persistStepExecution: async (step: { id: string }, _input: string, output?: string) => {
+          executionRecords.push({ stepId: step.id, output });
           return {} as any;
         },
-      } as any,
-      {
-        emit: () => true,
       } as any,
     );
 

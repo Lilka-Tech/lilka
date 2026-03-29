@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, TaskStatusEnum } from '@/server/modules/tasks/inbound/dtos/task.dtos';
+import { CreateTaskSchema, TaskSchema, TaskStatusEnum } from '@/server/modules/tasks/inbound/dtos/task.dtos';
 
 describe('Task DTOs', () => {
   it('validates CreateTaskSchema', () => {
@@ -16,5 +16,19 @@ describe('Task DTOs', () => {
     expect(TaskStatusEnum.safeParse('completed').success).toBe(true);
     expect(TaskStatusEnum.safeParse('failed').success).toBe(true);
     expect(TaskStatusEnum.safeParse('invalid').success).toBe(false);
+  });
+
+  it('accepts persisted final output in TaskSchema', () => {
+    const result = TaskSchema.safeParse({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      agencyId: '550e8400-e29b-41d4-a716-446655440000',
+      input: 'do something',
+      status: 'completed',
+      createdAt: new Date(),
+      output: 'final answer',
+      completedStepIds: ['550e8400-e29b-41d4-a716-446655440002'],
+    });
+
+    expect(result.success).toBe(true);
   });
 });

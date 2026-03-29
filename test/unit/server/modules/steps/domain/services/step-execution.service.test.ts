@@ -30,18 +30,16 @@ describe('StepExecutionService', () => {
         },
       } as any,
       {
-        createExecution: async (data: {
-          type: string;
-          stepId: string;
-          input?: string;
-          output?: string;
-        }) => {
-          executionPayloads.push(data);
-          return {} as any;
+        publishStepStart: () => {},
+        publishStepDone: () => {},
+        persistStepExecution: async (stepArg: any, input: string, output: string) => {
+          executionPayloads.push({
+            type: 'step',
+            stepId: stepArg.id,
+            input,
+            output,
+          });
         },
-      } as any,
-      {
-        emit: () => true,
       } as any,
     );
 

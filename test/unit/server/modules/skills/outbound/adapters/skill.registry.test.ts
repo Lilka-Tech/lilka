@@ -3,7 +3,13 @@ import { SkillsRegistry } from '@/server/modules/skills/outbound/adapters/skill.
 
 describe('SkillsRegistry', () => {
   it('creates an instance', () => {
-    const registry = new SkillsRegistry({} as any);
+    const registry = new SkillsRegistry(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
     expect(registry).toBeDefined();
   });
 });

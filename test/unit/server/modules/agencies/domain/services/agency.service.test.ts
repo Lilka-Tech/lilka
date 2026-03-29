@@ -22,6 +22,14 @@ const makeExecutionServiceMock = () => ({
   createExecution: async () => ({}),
 });
 
+const makeOutputWriterMock = () => ({
+  writeOutputFile: async () => {},
+});
+
+const makeDeletionServiceMock = () => ({
+  deleteAgency: async () => {},
+});
+
 describe('AgencyService', () => {
   it('queries agencies with relations', async () => {
     let capturedFindArgs: any;
@@ -37,6 +45,8 @@ describe('AgencyService', () => {
       repo as any,
       makeStepServiceMock() as any,
       makeExecutionServiceMock() as any,
+      makeOutputWriterMock() as any,
+      makeDeletionServiceMock() as any,
     );
 
     await service.queryAgencies();
@@ -67,6 +77,8 @@ describe('AgencyService', () => {
       repo as any,
       makeStepServiceMock() as any,
       makeExecutionServiceMock() as any,
+      makeOutputWriterMock() as any,
+      makeDeletionServiceMock() as any,
     );
 
     const result = await service.createAgency({

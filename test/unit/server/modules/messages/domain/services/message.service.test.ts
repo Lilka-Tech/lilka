@@ -25,6 +25,11 @@ describe('MessageService.generateStream', () => {
     const service = new MessageService(
       messageRepositoryMock as any,
       {
+        findOne: async () => ({ id: 'conversation-1' }),
+        save: async (data: any) => data,
+        create: (data: any) => data,
+      } as any,
+      {
         parseUserPromptFilesParts: () => [{ type: 'text', text: 'new prompt' }],
         toModelMessages: (_currentPrompt: any, inputHistory: any[]) => {
           capturedHistory = inputHistory;
@@ -42,7 +47,18 @@ describe('MessageService.generateStream', () => {
         },
       } as any,
       {
-        queryUserSettings: async () => ({ defaultTemperature: 0 }),
+        getOrCreateUserSettings: async () => ({ defaultTemperature: 0 }),
+      } as any,
+      {
+        ensureConversationExists: async () => {
+          callOrder.push('ensureConversationExists');
+        },
+        getMessageHistory: async () => {
+          callOrder.push('getMessageHistory');
+          return history as any;
+        },
+        saveUserPrompt: async () => ({}),
+        saveAssistantResponse: async () => {},
       } as any,
     );
 
@@ -60,6 +76,7 @@ describe('MessageService.generateStream', () => {
 
     expect(result).toBe('assistant output');
     expect(capturedHistory).toEqual(history);
-    expect(callOrder[0]).toBe('find');
+    expect(callOrder[0]).toBe('ensureConversationExists');
+    expect(callOrder[1]).toBe('getMessageHistory');
   });
 });
