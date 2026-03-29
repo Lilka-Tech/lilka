@@ -10,11 +10,15 @@ import './StepEditPanel.css';
 interface StepEditPanelProps {
   step: StepData;
   agents: { id: string; name: string }[];
+  allSteps?: { id: string; name: string; order: number }[];
   onUpdate: (data: {
     name?: string;
     description?: string;
     agentId?: string;
     numberOfReexecutions?: number;
+    isQualityGate?: boolean;
+    returnToStepId?: string;
+    maxRetries?: number;
   }) => void;
   onClose: () => void;
   isPending: boolean;
@@ -23,6 +27,7 @@ interface StepEditPanelProps {
 export const StepEditPanel: React.FC<StepEditPanelProps> = ({
   step,
   agents,
+  allSteps,
   onUpdate,
   onClose,
   isPending,
@@ -32,6 +37,9 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
     description: step.description || '',
     agentId: step.agentId || '',
     numberOfReexecutions: step.numberOfReexecutions || 0,
+    isQualityGate: step.isQualityGate || false,
+    returnToStepId: step.returnToStepId || '',
+    maxRetries: step.maxRetries || 3,
   });
 
   useEffect(() => {
@@ -40,8 +48,13 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
       description: step.description || '',
       agentId: step.agentId || '',
       numberOfReexecutions: step.numberOfReexecutions || 0,
+      isQualityGate: step.isQualityGate || false,
+      returnToStepId: step.returnToStepId || '',
+      maxRetries: step.maxRetries || 3,
     });
   }, [step]);
+
+  const isFirstOrLast = step.order === 0 || !allSteps?.some((s) => s.order > step.order);
 
   const handleSave = () => {
     onUpdate({
@@ -49,6 +62,9 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
       description: form.description || undefined,
       agentId: form.agentId || undefined,
       numberOfReexecutions: form.numberOfReexecutions || undefined,
+      isQualityGate: form.isQualityGate || undefined,
+      returnToStepId: form.isQualityGate ? form.returnToStepId || undefined : undefined,
+      maxRetries: form.isQualityGate ? form.maxRetries : undefined,
     });
   };
 
@@ -103,6 +119,52 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
             }
           />
         </div>
+        {!isFirstOrLast && (
+          <>
+            <div className="step-edit-field">
+              <span className="step-edit-label">Quality Gate</span>
+              <input
+                type="checkbox"
+                checked={form.isQualityGate}
+                onChange={(e) => setForm((f) => ({
+                  ...f,
+                  isQualityGate: e.target.checked,
+                  ...(!e.target.checked ? { returnToStepId: '', maxRetries: 3 } : {}),
+                }))}
+              />
+            </div>
+            {form.isQualityGate && (
+              <>
+                <div className="step-edit-field">
+                  <span className="step-edit-label">Retornar para</span>
+                  <Select
+                    fullWidth
+                    value={form.returnToStepId}
+                    onChange={(e) => setForm((f) => ({ ...f, returnToStepId: e.target.value }))}
+                  >
+                    <option value="">Selecione...</option>
+                    {(allSteps || [])
+                      .filter((s) => s.order < step.order && s.id !== step.id)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                  </Select>
+                </div>
+                <div className="step-edit-field">
+                  <span className="step-edit-label">Máximo de tentativas</span>
+                  <Input
+                    type="number"
+                    value={String(form.maxRetries)}
+                    onChange={(e) => setForm((f) => ({
+                      ...f,
+                      maxRetries: Math.max(1, Math.min(10, Number(e.target.value))),
+                    }))}
+                  />
+                </div>
+              </>
+            )}
+          </>
+        )}
       </div>
       <div className="step-edit-panel__actions">
         <Button variant="primary" size="sm" onClick={handleSave} disabled={!form.name || isPending}>
