@@ -1,8 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateTaskInput, UpdateTaskInput } from '../../inbound/dtos/task.dtos';
 import { TaskEntity } from '../entities/task.entity';
+
+interface TaskCreateData {
+  agencyId: string;
+  input: string;
+  targetStepId?: string;
+  dependsOnTaskId?: string;
+}
+
+interface TaskUpdateData {
+  id: string;
+  input?: string;
+  output?: string | null;
+  targetStepId?: string;
+  dependsOnTaskId?: string;
+  completedStepIds?: string[];
+  status?: TaskEntity['status'];
+}
 
 @Injectable()
 export class TaskRepository {
@@ -30,10 +46,10 @@ export class TaskRepository {
     });
   }
 
-  async createMany(inputs: CreateTaskInput[]) {
+  async createMany(inputs: TaskCreateData[]) {
     const tasks = inputs.map((input) =>
       this.repo.create({
-        agency: { id: input.agencyId } as any,
+        agencyId: input.agencyId,
         input: input.input,
         targetStepId: input.targetStepId,
         dependsOnTaskId: input.dependsOnTaskId,
@@ -48,7 +64,7 @@ export class TaskRepository {
     });
   }
 
-  async update(input: UpdateTaskInput) {
+  async update(input: TaskUpdateData) {
     await this.repo.update(input.id, input);
     return this.findById(input.id);
   }
@@ -62,5 +78,28 @@ export class TaskRepository {
   async save(task: TaskEntity) {
     await this.repo.save(task);
     return this.findById(task.id) as Promise<TaskEntity>;
+  }
+
+  async updateStatus(id: string, status: TaskEntity['status']) {
+    await this.repo.update(id, { status });
+  }
+
+  async updateExecutionState(
+    id: string,
+    status: TaskEntity['status'],
+    output?: string | null,
+  ) {
+    await this.repo.update(id, {
+      status,
+      ...(output !== undefined ? { output } : {}),
+    });
+  }
+
+  async resetForRetry(id: string) {
+    await this.repo.update(id, {
+      status: 'pending',
+      completedStepIds: [],
+      output: null,
+    });
   }
 }
