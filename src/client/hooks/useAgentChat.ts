@@ -1,68 +1,59 @@
 import { useCallback, useRef, useState } from 'react';
 import { config } from '../config';
 import { trpc } from '../service';
-import type { ChatMessage } from '../types';
-import { executeStream, type SubagentStreamEvent } from '../utils/stream';
-import { createStreamParser, type StreamChunk } from '../utils/stream-parser';
+import type {
+  ChatMessageWithChunks,
+  MessagePart,
+  SubagentState,
+  ToolCallState,
+} from '../types';
+import { executeStream } from '../utils/stream';
+import { useStreamEventHandler, type StreamTrackingState } from './useStreamEventHandler';
+import type { AppStreamToolResult } from '@/shared/stream-events';
+
+export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState };
 
 const { trpcUrl: TRPC_URL } = config;
 
-export interface SubagentState {
-  id: string;
-  depth: number;
-  role: string;
-  text: string;
-  status: 'running' | 'done' | 'error';
-}
-
-export interface ChatMessageWithChunks extends ChatMessage {
-  chunks?: StreamChunk[];
-  isError?: boolean;
-  subagents?: Map<string, SubagentState>;
-}
-
 export interface UseAgentChatOptions {
   agentId: string;
+  onToolAction?: (result: AppStreamToolResult['result']) => void;
 }
 
 function formatErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
 
-  if (msg.includes('No procedure found')) {
-    return 'Serviço de conversação indisponível. Reinicie o servidor.';
-  }
-  if (msg.includes('Agent model not found') || msg.includes('model not found')) {
-    return 'Este agente não tem um modelo configurado. Vá em Agentes, edite-o e selecione um modelo com provedor configurado.';
-  }
-  if (msg.includes('selection conditions') || msg.includes('find a single row')) {
-    return 'Configurações do usuário não encontradas. Abra Configurações (⚙️) e configure um provedor com chave de API primeiro.';
-  }
-  if (
-    msg.includes('API key') ||
-    msg.includes('apiKey') ||
-    msg.includes('Unauthorized') ||
-    msg.includes('401')
-  ) {
-    return 'Chave de API não configurada ou inválida. Abra Configurações (⚙️) → Provedores e adicione sua chave de API.';
-  }
-  if (msg.includes('Provider') && msg.includes('not supported')) {
-    return `Provedor não suportado. Verifique a configuração do modelo nas Configurações.`;
-  }
-  if (msg.includes('status 500') || msg.includes('INTERNAL_SERVER_ERROR')) {
-    return 'Erro interno do servidor. Verifique se o modelo e provedor estão configurados corretamente em Configurações → Provedores.';
-  }
-  if (msg.includes('status 404')) {
-    return 'Endpoint não encontrado. O servidor pode precisar ser reiniciado.';
-  }
-  if (msg.includes('Network error') || msg.includes('Failed to fetch')) {
+  if (msg.includes('Failed to fetch') || msg.includes('Network error')) {
     return 'Erro de conexão. Verifique se o servidor está rodando.';
   }
+  if (msg.includes('Agent model not found') || msg.includes('model not found')) {
+    return 'Este agente não tem um modelo configurado. Edite o agente e selecione um modelo.';
+  }
+  if (msg.includes('not supported')) {
+    return `Provedor não suportado: ${msg}`;
+  }
+  if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('ETIMEDOUT') || msg.includes('ECONNABORTED') || msg.includes('network socket disconnected') || msg.includes('aborted')) {
+    return 'A requisição excedeu o tempo limite. O servidor pode estar sobrecarregado ou a resposta era muito longa. Tente novamente.';
+  }
 
-  return `Erro: ${msg}`;
+  return msg;
+}
+
+function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | undefined): ChatMessageWithChunks {
+  return {
+    role: 'assistant',
+    content: s.fullResponse,
+    timestamp: prevTimestamp ?? new Date(),
+    reasoning: s.reasoning || undefined,
+    isReasoning: s.isReasoning,
+    toolCalls: s.toolCallsList.length > 0 ? [...s.toolCallsList] : undefined,
+    subagents: s.subagentsMap.size > 0 ? new Map(s.subagentsMap) : undefined,
+    parts: [...s.parts],
+  };
 }
 
 export function useAgentChat(options: UseAgentChatOptions) {
-  const { agentId } = options;
+  const { agentId, onToolAction } = options;
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
@@ -70,12 +61,49 @@ export function useAgentChat(options: UseAgentChatOptions) {
 
   const createConversation = trpc.conversationsRouter.createConversation.useMutation();
 
+  const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
+    setMessages((prev) => {
+      const lastMsg = prev[prev.length - 1];
+      const prevTimestamp = lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
+      const msgData = buildMessageFromState(s, prevTimestamp);
+      if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
+        return [...prev.slice(0, -1), msgData];
+      }
+      return [...prev, msgData];
+    });
+  }, []);
+
+  const streamHandler = useStreamEventHandler({
+    onToolAction,
+    onUpdate: updateAssistantMessage,
+  });
+
   const addErrorMessage = useCallback((err: unknown) => {
     const errorText = formatErrorMessage(err);
-    setMessages((prev) => [
-      ...prev,
-      { role: 'assistant', content: errorText, timestamp: new Date(), isError: true },
-    ]);
+    setMessages((prev) => {
+      const lastMsg = prev[prev.length - 1];
+      if (lastMsg?.role === 'assistant' && !lastMsg.isError && lastMsg.content?.trim()) {
+        const parts = lastMsg.parts ? [...lastMsg.parts] : [];
+        return [
+          ...prev.slice(0, -1),
+          {
+            ...lastMsg,
+            parts,
+          },
+          { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true },
+        ];
+      }
+      if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
+        return [
+          ...prev.slice(0, -1),
+          { role: 'assistant' as const, content: errorText, timestamp: lastMsg.timestamp, isError: true },
+        ];
+      }
+      return [
+        ...prev,
+        { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true },
+      ];
+    });
   }, []);
 
   const sendMessage = useCallback(
@@ -85,33 +113,13 @@ export function useAgentChat(options: UseAgentChatOptions) {
       setInput('');
       setMessages((prev) => [...prev, { role: 'user', content, timestamp: new Date() }]);
       setIsExecuting(true);
+      streamHandler.reset();
 
       try {
         if (!conversationIdRef.current) {
           const conversation = await createConversation.mutateAsync({});
           conversationIdRef.current = conversation.id;
         }
-
-        const parser = createStreamParser();
-        let fullResponse = '';
-        const subagentsMap = new Map<string, SubagentState>();
-
-        const updateAssistantMessage = () => {
-          setMessages((prev) => {
-            const lastMsg = prev[prev.length - 1];
-            const msgData: ChatMessageWithChunks = {
-              role: 'assistant',
-              content: fullResponse,
-              timestamp: lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : new Date(),
-              chunks: [...parser.chunks],
-              subagents: new Map(subagentsMap),
-            };
-            if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
-              return [...prev.slice(0, -1), msgData];
-            }
-            return [...prev, msgData];
-          });
-        };
 
         await executeStream({
           trpcUrl: TRPC_URL,
@@ -121,51 +129,9 @@ export function useAgentChat(options: UseAgentChatOptions) {
             userPrompt: content,
             conversationId: conversationIdRef.current,
           },
-          onChunk: (chunk) => {
-            parser.addChunk(chunk);
-            fullResponse += chunk;
-            updateAssistantMessage();
-          },
-          onSubagentEvent: (event: SubagentStreamEvent) => {
-            switch (event.type) {
-              case 'subagent-start':
-                subagentsMap.set(event.subagentId, {
-                  id: event.subagentId,
-                  depth: event.depth,
-                  role: event.role || 'Subagent',
-                  text: '',
-                  status: 'running',
-                });
-                break;
-              case 'subagent-text-delta':
-                {
-                  const existing = subagentsMap.get(event.subagentId);
-                  if (existing) {
-                    existing.text += event.text || '';
-                  }
-                }
-                break;
-              case 'subagent-done':
-                {
-                  const existing = subagentsMap.get(event.subagentId);
-                  if (existing) {
-                    existing.status = 'done';
-                    existing.text = event.result || existing.text;
-                  }
-                }
-                break;
-              case 'subagent-error':
-                {
-                  const existing = subagentsMap.get(event.subagentId);
-                  if (existing) {
-                    existing.status = 'error';
-                    existing.text = event.error || 'Unknown error';
-                  }
-                }
-                break;
-            }
-            updateAssistantMessage();
-          },
+          onChunk: streamHandler.handleChunk,
+          onStreamEvent: streamHandler.handleStreamEvent,
+          onSubagentEvent: streamHandler.handleSubagentEvent,
           onError: (err) => addErrorMessage(err),
         });
       } catch (err) {
@@ -174,7 +140,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
         setIsExecuting(false);
       }
     },
-    [agentId, createConversation, addErrorMessage],
+    [agentId, createConversation, addErrorMessage, streamHandler],
   );
 
   const resetChat = useCallback(() => {
