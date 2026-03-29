@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskExecutionService } from './task-execution.service';
+import { TaskStreamService } from './task-stream.service';
 
 @Injectable()
 export class TaskDependencyService {
   constructor(
     private readonly repo: TaskRepository,
     private readonly execution: TaskExecutionService,
+    private readonly stream: TaskStreamService,
   ) {}
 
   @OnEvent('step.completed')
@@ -20,6 +22,7 @@ export class TaskDependencyService {
     if (!task.completedStepIds.includes(stepId)) {
       task.completedStepIds.push(stepId);
       await this.repo.save(task);
+      this.stream.publish(task);
     }
 
     await this.tryRunPending();

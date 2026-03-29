@@ -12,6 +12,7 @@ export const CreateTaskSchema = z.object({
 export const UpdateTaskSchema = z.object({
   id: z.uuid(),
   input: z.string().optional(),
+  output: z.string().nullable().optional(),
   targetStepId: z.uuid().optional(),
   dependsOnTaskId: z.uuid().optional(),
   status: TaskStatusEnum.optional(),
@@ -25,12 +26,13 @@ export const TaskSchema = z
     id: z.string(),
     agencyId: z.string(),
     input: z.string(),
+    output: z.string().nullable().optional(),
     status: TaskStatusEnum,
     createdAt: z.coerce.date(),
     targetStepId: z.string().nullable().optional(),
     dependsOnTaskId: z.string().nullable().optional(),
-  })
-  .passthrough();
+    completedStepIds: z.array(z.string()).nullish(),
+  });
 
 export type TaskDto = z.infer<typeof TaskSchema>;
 
@@ -43,19 +45,33 @@ export const MutationUpdateTaskOutput = TaskSchema;
 export const MutationDeleteTaskInput = z.string();
 export const MutationDeleteTaskOutput = TaskSchema;
 
-export const QueryTasksOutput = z.array(z.any());
+export const QueryTasksOutput = z.array(TaskSchema);
 
 export const QueryTaskByIdInput = z.string();
-export const QueryTaskByIdOutput = z.any();
+export const QueryTaskByIdOutput = TaskSchema.nullable();
 
 export const QueryTasksByAgencyInput = z.string();
-export const QueryTasksByAgencyOutput = z.array(z.any());
+export const QueryTasksByAgencyOutput = z.array(TaskSchema);
 
 export const QueryTasksByStatusInput = TaskStatusEnum;
-export const QueryTasksByStatusOutput = z.array(z.any());
+export const QueryTasksByStatusOutput = z.array(TaskSchema);
 
 export const SubscriptionTasksUpdatedInput = z.string();
 export const SubscriptionTasksUpdatedOutput = TaskSchema;
 
 export const MutationRetryTaskInput = z.string().uuid();
 export const MutationRetryTaskOutput = TaskSchema.nullable();
+
+export const TaskProgressChunkSchema = z.object({
+  taskId: z.string(),
+  stepId: z.string().optional(),
+  stepName: z.string().optional(),
+  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'error']),
+  text: z.string().optional(),
+  toolName: z.string().optional(),
+  args: z.any().optional(),
+  result: z.any().optional(),
+});
+
+export const SubscriptionTaskProgressInput = z.string().uuid();
+export const SubscriptionTaskProgressOutput = TaskProgressChunkSchema;

@@ -16,6 +16,8 @@ import {
   QueryTasksByStatusInput,
   QueryTasksByStatusOutput,
   QueryTasksOutput,
+  SubscriptionTaskProgressInput,
+  SubscriptionTaskProgressOutput,
   SubscriptionTasksUpdatedInput,
   SubscriptionTasksUpdatedOutput,
   type UpdateTaskInput,
@@ -102,9 +104,18 @@ export class TasksRouter {
 
   @Subscription({
     input: SubscriptionTasksUpdatedInput,
-    output: SubscriptionTasksUpdatedOutput,
   })
   subscribeToTasks() {
     return this.stream.subscribe();
+  }
+
+  @Subscription({
+    input: SubscriptionTaskProgressInput,
+  })
+  subscribeToTaskProgress(
+    @Input()
+    taskId: string,
+  ) {
+    return this.stream.subscribeToProgress(taskId);
   }
 }

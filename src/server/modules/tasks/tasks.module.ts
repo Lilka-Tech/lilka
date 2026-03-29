@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyModule } from '@/server/modules/agencies/agency.module';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskExecutionService } from './domain/services/task-execution.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
+import { StepLifecycleListener } from './domain/listeners/step-lifecycle.listener';
 import { TasksRouter } from './inbound/routers/tasks.router';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity]), AgencyModule],
+  imports: [TypeOrmModule.forFeature([TaskEntity])],
 
   providers: [
     TasksRouter,
@@ -17,6 +17,8 @@ import { TasksRouter } from './inbound/routers/tasks.router';
     TaskExecutionService,
     TaskRepository,
     TaskStreamService,
+    StepLifecycleListener,
   ],
+  exports: [TaskStreamService],
 })
 export class TasksModule {}

@@ -2,9 +2,9 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  RelationId,
 } from 'typeorm';
 import { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
 
@@ -13,14 +13,18 @@ export class TaskEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @ManyToOne(() => AgencyEntity)
-  agency!: AgencyEntity;
-
-  @RelationId((task: TaskEntity) => task.agency)
+  @Column()
   agencyId!: string;
+
+  @ManyToOne(() => AgencyEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'agencyId' })
+  agency!: AgencyEntity;
 
   @Column('text')
   input!: string;
+
+  @Column('text', { nullable: true })
+  output?: string | null;
 
   @Column({ nullable: true })
   targetStepId?: string;
