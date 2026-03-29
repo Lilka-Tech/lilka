@@ -2,7 +2,22 @@ import { opendir, readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { validatePath } from '@/server/modules/tools/outbound/ports/tools/utils/file.util';
-import type { DirectoryEntry, FileStat } from '../../inbound/dtos/filesystem.dtos';
+
+export interface DirectoryEntry {
+  name: string;
+  isDirectory: boolean;
+  size: number;
+  mtime: string;
+}
+
+export interface FileStat {
+  size: number;
+  created: string;
+  modified: string;
+  accessed: string;
+  isDirectory: boolean;
+  isFile: boolean;
+}
 
 const MIME_MAP: Record<string, string> = {
   '.pdf': 'application/pdf',
