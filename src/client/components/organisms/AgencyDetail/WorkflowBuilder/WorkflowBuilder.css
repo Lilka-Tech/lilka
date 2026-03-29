@@ -4,6 +4,39 @@
   gap: var(--spacing-4);
 }
 
+.workflow-builder--expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--surface-basis);
+  padding: var(--spacing-4);
+  overflow: hidden;
+}
+
+.workflow-builder--expanded .workflow-canvas-viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+.workflow-expand-btn {
+  background: none;
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  padding: var(--spacing-1);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  margin-left: var(--spacing-2);
+}
+
+.workflow-expand-btn:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
 .workflow-builder__header {
   display: flex;
   justify-content: space-between;
@@ -91,35 +124,21 @@
 }
 
 .step-column--has-parallels {
-  padding-bottom: 60px;
+  margin-bottom: 60px;
+  gap: 0;
 }
 
-/* Vertical connector from parent step to group below */
-.step-column--has-parallels > .parallel-group::before,
-.step-column--has-parallels > .sub-agency-node::before {
+
+/* Vertical line from parent step to parallel group */
+.step-column--has-parallels > .parallel-group::before {
   content: '';
   position: absolute;
-  top: -20px;
+  bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
   width: 2px;
-  height: 16px;
-  background: var(--outline);
-}
-
-/* Arrow at bottom of vertical connector */
-.step-column--has-parallels > .parallel-group::after,
-.step-column--has-parallels > .sub-agency-node::after {
-  content: '';
-  position: absolute;
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid var(--outline);
+  height: 10px;
+  background: rgba(96, 165, 250, 0.5);
 }
 
 .workflow-end-add {
@@ -132,33 +151,28 @@
 .parallel-group {
   position: absolute;
   top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 24px;
-  border: 2px dashed var(--outline-variant);
+  left: 0;
+  right: 0;
+  margin-top: 10px;
+  border: 1px dashed rgba(96, 165, 250, 0.4);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-3);
-  padding-top: var(--spacing-1);
+  padding: var(--spacing-2);
   background: var(--surface-container-lowest);
   z-index: 5;
-}
-
-.parallel-group__label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--on-surface-variant);
-  margin-bottom: var(--spacing-2);
-  text-align: center;
+  box-sizing: border-box;
 }
 
 .parallel-group__steps {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: var(--spacing-3);
-  align-items: flex-start;
-  max-width: 500px;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  align-items: stretch;
+}
+
+.parallel-group__steps > .step-node {
+  min-width: 0;
+  max-width: none;
+  width: auto;
 }
 
 /* StepConnector styles */
@@ -174,7 +188,7 @@
 .step-connector__line {
   flex: 1;
   height: 2px;
-  background: var(--outline);
+  background: rgba(148, 163, 184, 0.5);
 }
 
 .step-connector__arrow {
@@ -182,7 +196,7 @@
   height: 0;
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
-  border-left: 7px solid var(--outline);
+  border-left: 7px solid rgba(148, 163, 184, 0.5);
 }
 
 /* Sub-agency group (attachment below step) */
@@ -229,28 +243,20 @@
   opacity: 1;
 }
 
-/* Sub-agency node — mirrors StepNode layout, positioned below parent */
-.step-column--has-parallels > .sub-agency-node {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 24px;
-  z-index: 5;
-}
-
 .sub-agency-node {
   min-width: 220px;
   max-width: 280px;
-  min-height: 56px;
+  min-height: 72px;
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--surface-container);
   border: 2px solid var(--outline-variant);
-  border-left: 4px solid var(--secondary-container);
+  border-left: 3px solid #10b981;
   border-radius: var(--radius-md);
   cursor: pointer;
   position: relative;
-  transition: border-color 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .sub-agency-node:hover {

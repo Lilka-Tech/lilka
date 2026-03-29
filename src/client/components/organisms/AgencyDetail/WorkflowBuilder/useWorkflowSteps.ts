@@ -1,34 +1,15 @@
 import { useCallback } from 'react';
+import type { CreateStepInput, StepDto, UpdateStepInput } from '@/server/modules/steps/inbound/dtos/step.dtos';
 import { trpc } from '../../../../service';
+import {
+  buildReorderUpdates,
+  buildWorkflowColumns,
+  toStepData,
+  type StepData,
+  type WorkflowColumn,
+} from './workflow-step-data';
 
-export interface WorkflowColumn {
-  parentStep: StepData;
-  parallelSteps: StepData[];
-}
-
-export interface StepData {
-  id: string;
-  name: string;
-  description?: string;
-  order: number;
-  agentId?: string;
-  subAgencyId?: string;
-  parentId?: string;
-  numberOfReexecutions?: number;
-}
-
-function toStepData(raw: any): StepData {
-  return {
-    id: raw.id as string,
-    name: raw.name as string,
-    description: raw.description as string | undefined,
-    order: (raw.order as number) ?? 0,
-    agentId: (raw.agent?.id ?? raw.agentId) as string | undefined,
-    subAgencyId: (raw.subAgency?.id ?? raw.subAgencyId) as string | undefined,
-    parentId: (raw.parent?.id ?? raw.parentId) as string | undefined,
-    numberOfReexecutions: raw.numberOfReexecutions as number | undefined,
-  };
-}
+export type { StepData, WorkflowColumn } from './workflow-step-data';
 
 export function useWorkflowSteps(agencyId: string) {
   const utils = trpc.useUtils();
@@ -48,38 +29,24 @@ export function useWorkflowSteps(agencyId: string) {
   const deleteStepMutation = trpc.stepRouter.deleteStep.useMutation({ onSuccess: invalidate });
 
   // Parse and group steps into columns
-  const steps = (rawSteps || []).map(toStepData);
-  const topLevel = steps.filter((s) => !s.parentId).sort((a, b) => a.order - b.order);
-
-  const childMap = new Map<string, StepData[]>();
-  for (const s of steps) {
-    if (s.parentId) {
-      const arr = childMap.get(s.parentId) || [];
-      arr.push(s);
-      childMap.set(s.parentId, arr);
-    }
-  }
-
-  const columns: WorkflowColumn[] = topLevel.map((step) => ({
-    parentStep: step,
-    parallelSteps: childMap.get(step.id) || [],
-  }));
+  const steps = ((rawSteps ?? []) as StepDto[]).map(toStepData);
+  const topLevel = steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order);
+  const columns: WorkflowColumn[] = buildWorkflowColumns(steps);
 
   // Add a sequential step after a given order position
   const addSequentialStep = useCallback(
     async (afterOrder: number) => {
       const newOrder = afterOrder + 1;
-      // Shift subsequent steps
       const toShift = topLevel.filter((s) => s.order >= newOrder);
       await Promise.all(
         toShift.map((s) => updateStepMutation.mutateAsync({ id: s.id, order: s.order + 1 })),
       );
-      // Create the new step
-      createStepMutation.mutate({
+      const input: CreateStepInput = {
         agencyId,
         name: 'Novo Step',
         order: newOrder,
-      });
+      };
+      createStepMutation.mutate(input);
     },
     [agencyId, topLevel, createStepMutation, updateStepMutation],
   );
@@ -88,12 +55,12 @@ export function useWorkflowSteps(agencyId: string) {
   const addParallelStep = useCallback(
     async (parentId: string) => {
       const parent = topLevel.find((s) => s.id === parentId);
-      const existing = childMap.get(parentId) || [];
-      const baseName = 'Step Paralelo';
+      const existing =
+        columns.find((column) => column.parentStep.id === parentId)?.parallelSteps ?? [];
+      const baseName = 'Paralelo';
       const order = parent?.order ?? 0;
 
       if (existing.length === 0) {
-        // First time adding parallel: create 2 steps
         await createStepMutation.mutateAsync({
           agencyId,
           name: `${baseName} 1`,
@@ -115,22 +82,12 @@ export function useWorkflowSteps(agencyId: string) {
         });
       }
     },
-    [agencyId, topLevel, childMap, createStepMutation],
+    [agencyId, columns, topLevel, createStepMutation],
   );
 
   // Update a step's fields
   const updateStep = useCallback(
-    (
-      id: string,
-      data: {
-        name?: string;
-        description?: string;
-        order?: number;
-        agentId?: string;
-        subAgencyId?: string;
-        numberOfReexecutions?: number;
-      },
-    ) => {
+    (id: string, data: Omit<UpdateStepInput, 'id'>) => {
       updateStepMutation.mutate({ id, ...data });
     },
     [updateStepMutation],
@@ -139,25 +96,21 @@ export function useWorkflowSteps(agencyId: string) {
   // Delete a step (cascade children first)
   const deleteStep = useCallback(
     async (id: string) => {
-      const children = childMap.get(id) || [];
-      // Delete children first
+      const children = columns.find((column) => column.parentStep.id === id)?.parallelSteps ?? [];
       await Promise.all(children.map((c) => deleteStepMutation.mutateAsync(c.id)));
-      // Then delete the step itself
       deleteStepMutation.mutate(id);
     },
-    [childMap, deleteStepMutation],
+    [columns, deleteStepMutation],
   );
 
   const setSubAgency = useCallback(
     (stepId: string, targetAgencyId: string) => {
-      const agency = (agencies || []).find((a) => a.id === targetAgencyId);
       updateStepMutation.mutate({
         id: stepId,
         subAgencyId: targetAgencyId,
-        name: agency?.name || 'Sub-agência',
       });
     },
-    [agencies, updateStepMutation],
+    [updateStepMutation],
   );
 
   const clearSubAgency = useCallback(
@@ -165,31 +118,17 @@ export function useWorkflowSteps(agencyId: string) {
       updateStepMutation.mutate({
         id: stepId,
         subAgencyId: null,
-        name: 'Novo Step',
       });
     },
     [updateStepMutation],
   );
 
-  // Reorder: move a step to a new index in the top-level sequence
   const reorderStep = useCallback(
     async (stepId: string, newIndex: number) => {
-      const oldIndex = topLevel.findIndex((s) => s.id === stepId);
-      if (oldIndex === -1 || oldIndex === newIndex) return;
-
-      // Build new order
-      const reordered = [...topLevel];
-      const [moved] = reordered.splice(oldIndex, 1);
-      reordered.splice(newIndex, 0, moved);
-
-      // Update all orders
+      const updates = buildReorderUpdates(topLevel, stepId, newIndex);
+      if (updates.length === 0) return;
       await Promise.all(
-        reordered.map((s, i) => {
-          if (s.order !== i) {
-            return updateStepMutation.mutateAsync({ id: s.id, order: i });
-          }
-          return Promise.resolve();
-        }),
+        updates.map((update) => updateStepMutation.mutateAsync(update)),
       );
     },
     [topLevel, updateStepMutation],

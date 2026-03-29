@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Icon } from '../../../atoms/Icon/Icon';
+import React from 'react';
 import { AddStepButton } from './AddStepButton';
+import { ColumnBelowContent } from './ColumnBelowContent';
 import { StepConnector } from './StepConnector';
 import { StepNode } from './StepNode';
 import type { StepData, WorkflowColumn } from './useWorkflowSteps';
@@ -21,7 +21,7 @@ interface WorkflowCanvasProps {
       name?: string;
       description?: string;
       agentId?: string;
-      subAgencyId?: string;
+      subAgencyId?: string | null;
       numberOfReexecutions?: number;
     },
   ) => void;
@@ -47,8 +47,6 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   isPending,
   agencyId,
 }) => {
-  const [subAgencySelectStepId, setSubAgencySelectStepId] = useState<string | null>(null);
-
   const getAgentName = (id?: string) => agents.find((a) => a.id === id)?.name;
   const getAgencyName = (id?: string) => agencies.find((a) => a.id === id)?.name;
   const filteredAgencies = agencies.filter((a) => a.id !== agencyId);
@@ -57,7 +55,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
 
   const renderStepNode = (
     step: StepData,
-    opts: { isDraggable?: boolean; isEntrypoint?: boolean; isOutput?: boolean; isParallel?: boolean } = {},
+    opts: { isDraggable?: boolean; isEntrypoint?: boolean; isOutput?: boolean; isParallel?: boolean; hasParallels?: boolean } = {},
   ) => (
     <StepNode
       key={step.id}
@@ -70,6 +68,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       isExecuting={executingStepId === step.id}
       isDraggable={opts.isDraggable}
       isParallel={opts.isParallel}
+      hasParallels={opts.hasParallels}
       agentId={step.agentId}
       subAgencyId={step.subAgencyId}
       agentName={getAgentName(step.agentId)}
@@ -83,124 +82,6 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       onUpdate={(data) => onUpdateStep(step.id, data)}
     />
   );
-
-  const handleSubAgencySelect = (stepId: string, selectedAgencyId: string) => {
-    onSetSubAgency(stepId, selectedAgencyId);
-    setSubAgencySelectStepId(null);
-  };
-
-  const renderSubAgencyChip = (step: StepData) => {
-    if (!step.subAgencyId) return null;
-    const agencyName = getAgencyName(step.subAgencyId);
-
-    if (subAgencySelectStepId === step.id) {
-      return renderSubAgencySelect(step.id);
-    }
-
-    return (
-      <div className="sub-agency-chip" onClick={() => setSubAgencySelectStepId(step.id)}>
-        <span className="sub-agency-chip__name">{agencyName || 'Sub-agência'}</span>
-        <button
-          type="button"
-          className="sub-agency-chip__remove"
-          onClick={(e) => {
-            e.stopPropagation();
-            onClearSubAgency(step.id);
-          }}
-        >
-          {'\u2715'}
-        </button>
-      </div>
-    );
-  };
-
-  const renderSubAgencySelect = (stepId: string) => (
-    <div className="sub-agency-select-inline">
-      <select
-        className="sub-agency-select"
-        defaultValue=""
-        onChange={(e) => {
-          if (e.target.value) handleSubAgencySelect(stepId, e.target.value);
-        }}
-        onBlur={() => {
-          // Delay closing so onChange can fire first when user picks an option
-          setTimeout(() => setSubAgencySelectStepId(null), 150);
-        }}
-        autoFocus
-      >
-        <option value="" disabled>
-          Selecione agência...
-        </option>
-        {filteredAgencies.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-
-  const DISABLED_MSG =
-    'Para criar step paralelo ou sub-agência, crie steps que não sejam entry ou output';
-
-  const renderBelowButton = (col: WorkflowColumn, isFirst: boolean, isLast: boolean) => {
-    if (isFirst || isLast) {
-      return (
-        <AddStepButton
-          direction="below"
-          onAdd={() => {}}
-          disabled
-          disabledMessage={DISABLED_MSG}
-        />
-      );
-    }
-
-    const step = col.parentStep;
-    const hasParallels = col.parallelSteps.length > 0;
-    const hasSubAgency = !!step.subAgencyId;
-
-    if (hasSubAgency) {
-      const agName = getAgencyName(step.subAgencyId);
-      return (
-        <div className="sub-agency-node" onClick={() => onSelectStep(step.id)}>
-          <div className="sub-agency-node__header">
-            <span className="sub-agency-node__drag-icon">
-              <Icon name="menu" size={12} />
-            </span>
-            <span className="sub-agency-node__name">{agName || 'Sub-agência'}</span>
-            <button
-              type="button"
-              className="sub-agency-node__remove"
-              onClick={(e) => { e.stopPropagation(); onClearSubAgency(step.id); }}
-            >
-              <Icon name="trash" size={12} />
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    if (subAgencySelectStepId === step.id) return renderSubAgencySelect(step.id);
-
-    if (hasParallels) {
-      return (
-        <AddStepButton
-          direction="below"
-          onAdd={() => onAddParallel(step.id)}
-          onSelectSubAgency={() => setSubAgencySelectStepId(step.id)}
-          label="+"
-        />
-      );
-    }
-
-    return (
-      <AddStepButton
-        direction="below"
-        onAdd={() => onAddParallel(step.id)}
-        onSelectSubAgency={() => setSubAgencySelectStepId(step.id)}
-      />
-    );
-  };
 
   if (columns.length === 0) {
     return (
@@ -220,25 +101,33 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         const isFirst = i === 0;
         const isLast = i === columns.length - 1;
 
-        const hasSubAgency = !!col.parentStep.subAgencyId;
-
         return (
           <React.Fragment key={col.parentStep.id}>
             {i > 0 && <StepConnector />}
-            <div className={`step-column ${(hasParallels || hasSubAgency) ? 'step-column--has-parallels' : ''}`}>
+            <div className={`step-column ${hasParallels && !isFirst && !isLast ? 'step-column--has-parallels' : ''}`}>
               {hasParallels ? (
                 <>
                   {renderStepNode(col.parentStep, {
                     isDraggable: !isFirst,
                     isEntrypoint: isFirst,
                     isOutput: isLast && columns.length > 1,
+                    hasParallels: true,
                   })}
                   <div className="parallel-group">
-                    <div className="parallel-group__label">Paralelo</div>
                     <div className="parallel-group__steps">
                       {col.parallelSteps.map((ps) => renderStepNode(ps, { isParallel: true }))}
                     </div>
-                    {renderBelowButton(col, isFirst, isLast)}
+                    <ColumnBelowContent
+                      column={col}
+                      isFirst={isFirst}
+                      isLast={isLast}
+                      agencies={filteredAgencies}
+                      onAddParallel={onAddParallel}
+                      onSelectStep={onSelectStep}
+                      onSetSubAgency={onSetSubAgency}
+                      onClearSubAgency={onClearSubAgency}
+                      getAgencyName={getAgencyName}
+                    />
                   </div>
                 </>
               ) : (
@@ -248,7 +137,17 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
                     isEntrypoint: isFirst,
                     isOutput: isLast && columns.length > 1,
                   })}
-                  {renderBelowButton(col, isFirst, isLast)}
+                  <ColumnBelowContent
+                    column={col}
+                    isFirst={isFirst}
+                    isLast={isLast}
+                    agencies={filteredAgencies}
+                    onAddParallel={onAddParallel}
+                    onSelectStep={onSelectStep}
+                    onSetSubAgency={onSetSubAgency}
+                    onClearSubAgency={onClearSubAgency}
+                    getAgencyName={getAgencyName}
+                  />
                 </>
               )}
             </div>

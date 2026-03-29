@@ -5,6 +5,7 @@
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--surface-container);
   border: 2px solid var(--outline-variant);
+  border-left: 3px solid #22d3ee;
   border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
@@ -21,8 +22,8 @@
 .step-node--selected {
   border-color: var(--secondary-container);
   box-shadow: 0 0 0 1px var(--secondary-container);
-  max-width: 360px;
-  min-width: 280px;
+  max-width: 400px;
+  min-width: 320px;
   cursor: default;
 }
 
@@ -32,7 +33,7 @@
 }
 
 .step-node--subagency {
-  border-left: 4px solid var(--secondary-container);
+  border-left: 3px solid #10b981;
 }
 
 .step-node--entrypoint {
@@ -150,6 +151,25 @@
   color: var(--on-surface-variant);
 }
 
+.step-edit-inline-textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-2);
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+  box-sizing: border-box;
+}
+
+.step-edit-inline-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .step-edit-inline-actions {
   display: flex;
   gap: var(--spacing-2);
@@ -157,9 +177,14 @@
 }
 
 .step-node--parallel {
-  border-left: 4px solid var(--accent);
-  min-width: 160px;
-  max-width: 220px;
+  border-left: 3px solid #3b82f6;
+  min-width: 220px;
+  max-width: 280px;
+}
+
+/* Sub-agência dentro de paralelo: verde prevalece */
+.step-node--parallel.step-node--subagency {
+  border-left: 3px solid #10b981;
 }
 
 .step-node--output {
@@ -170,4 +195,9 @@
   margin-top: var(--spacing-1);
   font-size: var(--text-xs);
   opacity: 0.7;
+}
+
+.step-node__agent-name--empty {
+  opacity: 0.4;
+  font-style: italic;
 }
