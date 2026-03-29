@@ -14,68 +14,39 @@ import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '../../../../common/enums/provider-name.enum';
 import { ModelEntity } from '../../../models/domain/entities/model.entity';
 
+type ModelFactory = (name: string, apiKey: string, baseUrl?: string) => LanguageModel;
+
 @Injectable()
 export class AiPort {
+  private readonly factoryMap: Record<string, ModelFactory> = {
+    [ProviderName.OPENAI]: (name, apiKey) => createOpenAI({ apiKey })(name),
+    [ProviderName.ANTHROPIC]: (name, apiKey) => createAnthropic({ apiKey })(name),
+    [ProviderName.GOOGLE]: (name, apiKey) => createGoogleGenerativeAI({ apiKey })(name),
+    [ProviderName.TOGETHER]: (name, apiKey) => createTogetherAI({ apiKey })(name),
+    [ProviderName.REPLICATE]: (name, apiKey) =>
+      createReplicate({ apiToken: apiKey }).languageModel(name),
+    [ProviderName.GROQ]: (name, apiKey) => createGroq({ apiKey })(name),
+    [ProviderName.MISTRAL]: (name, apiKey) => createMistral({ apiKey })(name),
+    [ProviderName.COHERE]: (name, apiKey) => createCohere({ apiKey })(name),
+    [ProviderName.HUGGINGFACE]: (name, apiKey) => createHuggingFace({ apiKey })(name),
+    [ProviderName.OLLAMA]: (name, _apiKey, baseUrl) => createOllama({ baseURL: baseUrl! })(name),
+    [ProviderName.LMSTUDIO]: (name, _apiKey, baseUrl) =>
+      createOpenAI({ apiKey: 'lm-studio', baseURL: baseUrl! }).chat(name),
+    [ProviderName.OPENROUTER]: (name, apiKey) => createOpenRouter({ apiKey })(name),
+    [ProviderName.OPENCODE]: (name, apiKey, baseUrl) =>
+      createOpenAI({ apiKey, baseURL: baseUrl! }).chat(name),
+  };
+
   public getModelInstance(model: ModelEntity): LanguageModel {
     const providerName = model.provider?.name?.toLowerCase();
     const apiKey = model.provider?.apiKey || '';
+    const baseUrl = model.provider?.baseUrl;
 
-    switch (providerName) {
-      case ProviderName.OPENAI: {
-        const openai = createOpenAI({ apiKey });
-        return openai(model.name);
-      }
-      case ProviderName.ANTHROPIC: {
-        const anthropic = createAnthropic({ apiKey });
-        return anthropic(model.name);
-      }
-      case ProviderName.GOOGLE: {
-        const google = createGoogleGenerativeAI({ apiKey });
-        return google(model.name);
-      }
-      case ProviderName.TOGETHER: {
-        const togetherai = createTogetherAI({ apiKey });
-        return togetherai(model.name);
-      }
-      case ProviderName.REPLICATE: {
-        const replicate = createReplicate({ apiToken: apiKey });
-        return replicate.languageModel(model.name);
-      }
-      case ProviderName.GROQ: {
-        const groq = createGroq({ apiKey });
-        return groq(model.name);
-      }
-      case ProviderName.MISTRAL: {
-        const mistral = createMistral({ apiKey });
-        return mistral(model.name);
-      }
-      case ProviderName.COHERE: {
-        const cohere = createCohere({ apiKey });
-        return cohere(model.name);
-      }
-      case ProviderName.HUGGINGFACE: {
-        const hf = createHuggingFace({ apiKey });
-        return hf(model.name);
-      }
-      case ProviderName.OLLAMA: {
-        const ollama = createOllama({
-          baseURL: model.provider.baseUrl,
-        });
-        return ollama(model.name);
-      }
-      case ProviderName.OPENROUTER: {
-        const openrouter = createOpenRouter({ apiKey });
-        return openrouter(model.name);
-      }
-      case ProviderName.OPENCODE: {
-        const openai = createOpenAI({
-          apiKey,
-          baseURL: model.provider.baseUrl,
-        });
-        return openai(model.name);
-      }
-      default:
-        throw new Error(`Provider ${providerName} not supported for model ${model.name}.`);
+    const factory = this.factoryMap[providerName ?? ''];
+    if (!factory) {
+      throw new Error(`Provider ${providerName} not supported for model ${model.name}.`);
     }
+
+    return factory(model.name, apiKey, baseUrl);
   }
 }

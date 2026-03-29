@@ -1,77 +1,66 @@
-import { Injectable } from '@nestjs/common';
-import {
-  jsonSchema,
-  type ModelMessage,
-  streamText,
-  type TextStreamPart,
-  type Tool,
-  ToolSet,
-  tool,
-} from 'ai';
+import { Injectable, Logger } from '@nestjs/common';
+import { type ModelMessage, stepCountIs, streamText, type TextStreamPart, ToolSet } from 'ai';
 import type { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
-import { ToolRegistry } from '@/server/modules/tools/outbound/ports/tool.registry';
 import type { AgentEntity } from '../../../agents/domain/entities/agent.entity';
-import { SubagentExecutorService } from '../../domain/services/subagent-executor.service';
 import type { AiContract } from '../../domain/contracts/ai.contract';
+import { SubagentExecutorService } from '../../domain/services/subagent-executor.service';
+import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { AiPort } from '../ports/ai.port';
 import type { GenerationSettings } from '../types/ai-settings.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
+import { createChunkHandlerMap, type StreamState } from './chunk-handlers';
+
+interface GenerateStreamParams {
+  agent: AgentEntity;
+  settings: GenerationSettings;
+  message: ModelMessage[];
+  model: ModelEntity;
+}
 
 @Injectable()
 export class AiAdapter implements AiContract {
+  private readonly logger = new Logger(AiAdapter.name);
+
   constructor(
     private readonly aiPort: AiPort,
-    private readonly toolRegistry: ToolRegistry,
+    private readonly toolSetBuilder: ToolSetBuilderService,
     private readonly subagentExecutor: SubagentExecutorService,
   ) {}
 
-  public async *generateStream({
-    agent,
-    settings,
-    message,
-    model,
-  }: {
-    agent: AgentEntity;
-    settings: GenerationSettings;
-    message: ModelMessage[];
-    model: ModelEntity;
-  }): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
-    const tools: Record<string, any> = {};
+  public async *generateStream(
+    params: GenerateStreamParams,
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
+    const { agent, settings, message, model } = params;
 
-    if (agent.toolPermissions?.length > 0) {
-      for (const permission of agent.toolPermissions) {
-        const toolName = permission.tool?.name;
-        if (!toolName) continue;
+    const tools = this.toolSetBuilder.buildToolSet(agent.toolPermissions ?? [], {
+      subagentToolNames: SubagentExecutorService.SUBAGENT_TOOL_NAMES,
+    });
 
-        const registeredTool = this.toolRegistry.get(toolName);
-        if (!registeredTool) continue;
+    const result = this.buildStreamResult(agent, settings, message, model, tools);
 
-        // Schema-only tools (subagent tools) — no execute, will be intercepted
-        if (!registeredTool.execute) {
-          tools[toolName] = tool({
-            description: registeredTool.description,
-            inputSchema: jsonSchema<any>(registeredTool.parametersSchema),
-          });
-          continue;
-        }
+    this.logger.log(
+      `[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`,
+    );
 
-        const toolConfig: Tool<unknown, unknown> = {
-          description: registeredTool.description,
-          inputSchema: jsonSchema<any>(registeredTool.parametersSchema),
-          execute: registeredTool.execute,
-        };
+    const state: StreamState = { accumulatedText: '', insideThinkTag: false };
+    yield* this.processChunkStream(agent, model, result, state);
 
-        if (permission.needsApproval) {
-          toolConfig.needsApproval = true;
-        }
+    yield* this.tryFallbackText(agent, result, state);
+    this.emitEmptyResponseWarning(agent, state);
 
-        tools[toolName] = tool(toolConfig);
-      }
-    }
+    return state.accumulatedText;
+  }
 
-    const result = streamText({
+  private buildStreamResult(
+    agent: AgentEntity,
+    settings: GenerationSettings,
+    message: ModelMessage[],
+    model: ModelEntity,
+    tools: ToolSet,
+  ) {
+    return streamText({
       model: this.aiPort.getModelInstance(model),
-      system: agent.systemPrompt,
+      ...(agent.systemPrompt ? { system: agent.systemPrompt } : {}),
       messages: message,
       temperature: settings.temperature,
       topP: settings.topP,
@@ -79,62 +68,105 @@ export class AiAdapter implements AiContract {
       abortSignal: AbortSignal.timeout(settings.timeout),
       toolChoice: settings.toolChoice,
       tools,
+      stopWhen: stepCountIs(Object.keys(tools).length > 0 ? 10 : 1),
     });
+  }
 
-    let accumulatedText = '';
+  private async *processChunkStream(
+    agent: AgentEntity,
+    model: ModelEntity,
+    result: ReturnType<typeof streamText>,
+    state: StreamState,
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
+    const handlers = createChunkHandlerMap(
+      this.subagentExecutor,
+      agent,
+      model,
+      SubagentExecutorService.SUBAGENT_TOOL_NAMES,
+    );
 
     for await (const chunk of result.fullStream) {
-      if (chunk.type === 'text-delta') {
-        accumulatedText += chunk.text;
-        yield chunk;
-      } else if (
+      this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
+      this.logChunk(chunk);
+
+      const isSubagentTool =
         chunk.type === 'tool-call' &&
-        SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName)
-      ) {
-        // Intercept subagent tool calls — execute manually with streaming
-        const typedArgs = ('args' in chunk ? chunk.args : (chunk as any).input) as Record<string, any>;
+        SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName);
+      const handlerKey = isSubagentTool ? `tool-call:${chunk.toolName}` : chunk.type;
 
-        if (chunk.toolName === 'spawn_subagent') {
-          const subStream = this.subagentExecutor.executeSubagentStream({
-            parentAgent: agent,
-            model,
-            prompt: typedArgs.prompt,
-            systemPrompt: typedArgs.systemPrompt,
-            depth: 1,
-          });
-
-          let subResult = '';
-          for await (const subEvent of subStream) {
-            yield subEvent;
-            if (subEvent.type === 'subagent-done') {
-              subResult = subEvent.result;
-            }
-          }
-          accumulatedText += `\n[Subagent result]: ${subResult}\n`;
-        } else if (chunk.toolName === 'spawn_subagent_team') {
-          const teamStream = this.subagentExecutor.executeTeamStream({
-            parentAgent: agent,
-            model,
-            objective: typedArgs.objective,
-            suggestedTasks: typedArgs.suggestedTasks,
-            leaderSystemPrompt: typedArgs.leaderSystemPrompt,
-            depth: 1,
-          });
-
-          let teamResult = '';
-          for await (const subEvent of teamStream) {
-            yield subEvent;
-            if (subEvent.type === 'subagent-done') {
-              teamResult = subEvent.result;
-            }
-          }
-          accumulatedText += `\n[Team result]: ${teamResult}\n`;
-        }
+      const handler = handlers.get(handlerKey);
+      if (handler) {
+        yield* handler.handle(chunk, state);
       } else {
         yield chunk;
       }
     }
 
-    return accumulatedText;
+    if (state.insideThinkTag) {
+      yield { type: 'reasoning-end' } as any;
+    }
+  }
+
+  private async *tryFallbackText(
+    _agent: AgentEntity,
+    result: ReturnType<typeof streamText>,
+    state: StreamState,
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
+    if (state.accumulatedText) return;
+
+    try {
+      const finalText = await result.text;
+      if (finalText) {
+        state.accumulatedText = finalText;
+        yield { type: 'text-delta', textDelta: finalText } as any;
+        this.logger.log(`[stream:fallback] used result.text, length=${finalText.length}`);
+      }
+    } catch {
+      // ignore fallback errors
+    }
+  }
+
+  private emitEmptyResponseWarning(agent: AgentEntity, state: StreamState): void {
+    if (!state.accumulatedText) {
+      this.logger.warn(
+        `[stream:empty] agent="${agent.name}" returned empty response — API may have errored`,
+      );
+    }
+  }
+
+  private logChunk(chunk: TextStreamPart<ToolSet>): void {
+    const c = chunk as any;
+    switch (chunk.type) {
+      case 'start-step':
+        this.logger.log(`[stream:step-start] step=${c.stepNumber ?? '?'}`);
+        break;
+      case 'finish-step':
+        this.logger.log(
+          `[stream:step-finish] step=${c.stepNumber ?? '?'} finishReason="${c.finishReason}" textLen=${(c.text ?? '').length}`,
+        );
+        break;
+      case 'error':
+        this.logger.error(
+          `[stream:error] ${c.error?.message || c.error?.name || JSON.stringify(c.error).slice(0, 300)}`,
+        );
+        break;
+      case 'finish':
+        this.logger.log(
+          `[stream:finish] usage=${JSON.stringify(c.usage)} finishReason="${c.finishReason}"`,
+        );
+        break;
+      case 'tool-call':
+        if (!SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName)) {
+          this.logger.log(
+            `[stream:tool-call] tool="${chunk.toolName}" args=${JSON.stringify(c.args ?? c.input)}`,
+          );
+        }
+        break;
+      case 'tool-result':
+        this.logger.log(
+          `[stream:tool-result] tool="${c.toolName}" result=${JSON.stringify(c.result ?? c.output).slice(0, 500)}`,
+        );
+        break;
+    }
   }
 }

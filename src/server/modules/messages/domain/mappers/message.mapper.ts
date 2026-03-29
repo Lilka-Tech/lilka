@@ -28,7 +28,7 @@ export class MessageMapper {
         ({
           role: msg.role === 'tool' ? 'assistant' : msg.role,
           content: msg.content,
-          providerOptions: msg.providerOptions,
+          ...(msg.providerOptions ? { providerOptions: msg.providerOptions } : {}),
         }) as ModelMessage,
     );
 
