@@ -1,171 +1,38 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { trpc } from '../../../service';
+import type { AgencyDto } from '@/server/modules/agencies/inbound/dtos/agency.dtos';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Input } from '../../atoms/Input/Input';
 import { Select } from '../../atoms/Select/Select';
+import { DirectoryPicker } from './DirectoryPicker';
+import { useAgencySettings } from './useAgencySettings';
 import './AgencySettingsBar.css';
 
 interface AgencySettingsBarProps {
-  agency: {
-    id: string;
-    name: string;
-    description: string;
-    outputPath: string;
-    parentAgency?: { id: string; name: string } | null;
-    triggerFolder?: string | null;
-    enableDirectChat?: boolean;
-  };
+  agency: AgencyDto;
   agencyId: string;
 }
 
-interface AgencyForm {
-  name: string;
-  description: string;
-  outputPath: string;
-  parentAgencyId: string;
-  triggerFolder: string;
-  enableDirectChat: boolean;
-}
-
-interface TriggerForm {
-  folderPath: string;
-  isActive: boolean;
-  watchForAdditions: boolean;
-  watchForModifications: boolean;
-  filePattern: string;
-}
-
-const emptyTrigger: TriggerForm = {
-  folderPath: '',
-  isActive: true,
-  watchForAdditions: true,
-  watchForModifications: false,
-  filePattern: '',
-};
-
 export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, agencyId }) => {
-  const [showTrigger, setShowTrigger] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
-
-  const utils = trpc.useUtils();
-  const { data: allAgencies } = trpc.agencyRouter.queryAgencies.useQuery();
-  const { data: triggers } = trpc.triggerRouter.queryTriggers.useQuery();
-
-  // Find trigger for this agency
-  const triggerList = Array.isArray(triggers) ? triggers : triggers ? [triggers] : [];
-  const existingTrigger = useMemo(
-    () => triggerList.find((t: any) => t.agencyId === agencyId),
-    [triggerList, agencyId],
-  );
-
-  const [agencyForm, setAgencyForm] = useState<AgencyForm>({
-    name: agency.name,
-    description: agency.description,
-    outputPath: agency.outputPath,
-    parentAgencyId: agency.parentAgency?.id || '',
-    triggerFolder: (agency.triggerFolder as string) || '',
-    enableDirectChat: agency.enableDirectChat || false,
-  });
-
-  const [triggerForm, setTriggerForm] = useState<TriggerForm>(emptyTrigger);
-
-  useEffect(() => {
-    setAgencyForm({
-      name: agency.name,
-      description: agency.description,
-      outputPath: agency.outputPath,
-      parentAgencyId: agency.parentAgency?.id || '',
-      triggerFolder: (agency.triggerFolder as string) || '',
-      enableDirectChat: agency.enableDirectChat || false,
-    });
-  }, [agency]);
-
-  useEffect(() => {
-    if (existingTrigger) {
-      setTriggerForm({
-        folderPath: (existingTrigger as any).folderPath || '',
-        isActive: (existingTrigger as any).isActive ?? true,
-        watchForAdditions: (existingTrigger as any).watchForAdditions ?? true,
-        watchForModifications: (existingTrigger as any).watchForModifications ?? false,
-        filePattern: (existingTrigger as any).filePattern || '',
-      });
-      setShowTrigger(true);
-    }
-  }, [existingTrigger]);
-
-  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
-    onSuccess: () => {
-      utils.agencyRouter.queryAgencyById.invalidate(agencyId);
-      utils.agencyRouter.queryAgencies.invalidate();
-      setIsDirty(false);
-    },
-  });
-
-  const createTrigger = trpc.triggerRouter.createTrigger.useMutation({
-    onSuccess: () => utils.triggerRouter.queryTriggers.invalidate(),
-  });
-
-  const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
-    onSuccess: () => utils.triggerRouter.queryTriggers.invalidate(),
-  });
-
-  const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-      setTriggerForm(emptyTrigger);
-      setShowTrigger(false);
-    },
-  });
-
-  const handleAgencyChange = (field: keyof AgencyForm, value: string | boolean) => {
-    setAgencyForm((f) => ({ ...f, [field]: value }));
-    setIsDirty(true);
-  };
-
-  const handleTriggerChange = (field: keyof TriggerForm, value: string | boolean) => {
-    setTriggerForm((f) => ({ ...f, [field]: value }));
-    setIsDirty(true);
-  };
-
-  const handleSave = async () => {
-    // Save agency
-    await updateAgency.mutateAsync({
-      id: agencyId,
-      name: agencyForm.name,
-      description: agencyForm.description,
-      outputPath: agencyForm.outputPath,
-      parentAgencyId: agencyForm.parentAgencyId || undefined,
-      triggerFolder: agencyForm.triggerFolder || undefined,
-      enableDirectChat: agencyForm.enableDirectChat,
-    });
-
-    // Save trigger
-    if (showTrigger && triggerForm.folderPath) {
-      const triggerData = {
-        folderPath: triggerForm.folderPath,
-        agencyId,
-        isActive: triggerForm.isActive,
-        watchForAdditions: triggerForm.watchForAdditions,
-        watchForModifications: triggerForm.watchForModifications,
-        filePattern: triggerForm.filePattern || undefined,
-      };
-
-      if (existingTrigger) {
-        await updateTrigger.mutateAsync({
-          id: (existingTrigger as any).id,
-          ...triggerData,
-        });
-      } else {
-        await createTrigger.mutateAsync(triggerData);
-      }
-    } else if (!showTrigger && existingTrigger) {
-      await deleteTrigger.mutateAsync((existingTrigger as any).id);
-    }
-  };
-
-  const parentOptions = allAgencies?.filter((a) => a.id !== agencyId) || [];
+  const {
+    agencyForm,
+    triggerForm,
+    showTrigger,
+    isDirty,
+    isSaving,
+    showBrowser,
+    browsePath,
+    directories,
+    parentOptions,
+    handleAgencyChange,
+    handleTriggerChange,
+    handleSave,
+    handleToggleTrigger,
+    handleToggleBrowser,
+    handleNavigateUp,
+    handleSelectDirectory,
+    onNavigate,
+  } = useAgencySettings(agencyId, agency);
 
   return (
     <div className="agency-settings-bar">
@@ -179,7 +46,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           />
         </div>
         <div className="settings-field">
-          <span className="settings-label">Descri\u00e7\u00e3o</span>
+          <span className="settings-label">Descrição</span>
           <Input
             fullWidth
             value={agencyForm.description}
@@ -191,17 +58,46 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
       <div className="settings-row">
         <div className="settings-field">
           <span className="settings-label">
-            <Icon name="folder" size={14} /> Pasta de Sa\u00edda
+            <Icon name="folder" size={14} /> Pasta de Saída
           </span>
-          <Input
-            fullWidth
-            value={agencyForm.outputPath}
-            onChange={(e) => handleAgencyChange('outputPath', e.target.value)}
-            placeholder="/caminho/de/saida"
-          />
+          <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
+            <Input
+              fullWidth
+              value={agencyForm.outputPath}
+              onChange={(e) => handleAgencyChange('outputPath', e.target.value)}
+              placeholder="/caminho/de/saida"
+            />
+            <Button variant="ghost" size="sm" onClick={handleToggleBrowser}>
+              <Icon name="folder" size={14} />
+            </Button>
+          </div>
+          {showBrowser && (
+            <DirectoryPicker
+              browsePath={browsePath}
+              directories={directories}
+              onNavigate={onNavigate}
+              onNavigateUp={handleNavigateUp}
+              onSelect={handleSelectDirectory}
+            />
+          )}
         </div>
+        <div className="settings-field" style={{ maxWidth: 120 }}>
+          <span className="settings-label">Formato</span>
+          <Select
+            fullWidth
+            value={agencyForm.outputFormat}
+            onChange={(e) => handleAgencyChange('outputFormat', e.target.value)}
+          >
+            <option value="md">Markdown (.md)</option>
+            <option value="txt">Texto (.txt)</option>
+            <option value="json">JSON (.json)</option>
+          </Select>
+        </div>
+      </div>
+
+      <div className="settings-row">
         <div className="settings-field">
-          <span className="settings-label">Ag\u00eancia Pai</span>
+          <span className="settings-label">Agência Pai</span>
           <Select
             fullWidth
             value={agencyForm.parentAgencyId}
@@ -233,10 +129,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           <input
             type="checkbox"
             checked={showTrigger}
-            onChange={(e) => {
-              setShowTrigger(e.target.checked);
-              setIsDirty(true);
-            }}
+            onChange={(e) => handleToggleTrigger(e.target.checked)}
           />
           Habilitar Trigger (File Watcher)
         </label>
@@ -255,7 +148,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
               />
             </div>
             <div className="settings-field">
-              <span className="settings-label">Padr\u00e3o de Arquivo (regex)</span>
+              <span className="settings-label">Padrão de Arquivo (regex)</span>
               <Input
                 fullWidth
                 value={triggerForm.filePattern}
@@ -279,7 +172,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
                 checked={triggerForm.watchForAdditions}
                 onChange={(e) => handleTriggerChange('watchForAdditions', e.target.checked)}
               />
-              Observar adi\u00e7\u00f5es
+              Observar adições
             </label>
             <label className="settings-checkbox">
               <input
@@ -287,7 +180,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
                 checked={triggerForm.watchForModifications}
                 onChange={(e) => handleTriggerChange('watchForModifications', e.target.checked)}
               />
-              Observar modifica\u00e7\u00f5es
+              Observar modificações
             </label>
           </div>
         </div>
@@ -295,13 +188,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
 
       {isDirty && (
         <div className="settings-save-row">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleSave}
-            disabled={updateAgency.isPending || createTrigger.isPending || updateTrigger.isPending}
-          >
-            {updateAgency.isPending ? 'Salvando...' : 'Salvar Configura\u00e7\u00f5es'}
+          <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
+            {isSaving ? 'Salvando...' : 'Salvar Configurações'}
           </Button>
         </div>
       )}

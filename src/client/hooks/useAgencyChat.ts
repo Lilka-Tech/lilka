@@ -6,51 +6,18 @@ import { createStreamParser, type StreamChunk } from '../utils/stream-parser';
 
 const { trpcUrl: TRPC_URL } = config;
 
-export interface UseAgencyExecutionOptions {
-  agencyId: string;
-  onChunk?: (chunk: string) => void;
-  onError?: (error: Error) => void;
-}
-
-export function useAgencyExecution(options: UseAgencyExecutionOptions) {
-  const { agencyId, onChunk, onError } = options;
-  const [isExecuting, setIsExecuting] = useState(false);
-
-  const execute = useCallback(
-    async (input: string) => {
-      if (!agencyId || !input) return;
-
-      setIsExecuting(true);
-
-      try {
-        await executeStream({
-          trpcUrl: TRPC_URL,
-          procedure: 'agencyRouter.executeAgency',
-          input: { agencyId, input },
-          onChunk,
-          onError,
-        });
-      } finally {
-        setIsExecuting(false);
-      }
-    },
-    [agencyId, onChunk, onError],
-  );
-
-  return { execute, isExecuting };
-}
-
-export interface UseChatOptions {
+export interface UseAgencyChatOptions {
   agencyId: string;
 }
 
-export interface ChatMessageWithChunks extends ChatMessage {
+export interface AgencyChatMessage extends ChatMessage {
   chunks?: StreamChunk[];
+  isError?: boolean;
 }
 
-export function useChat(options: UseChatOptions) {
+export function useAgencyChat(options: UseAgencyChatOptions) {
   const { agencyId } = options;
-  const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
+  const [messages, setMessages] = useState<AgencyChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
 

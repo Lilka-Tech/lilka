@@ -1,17 +1,19 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useAgencyExecution, useChat } from '../../../hooks/useAgencyExecution';
+import { useAgencyChat } from '../../../hooks/useAgencyChat';
+import { useConfirm } from '../../../hooks/useConfirm';
 import { trpc } from '../../../service';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
+import { ConfirmDialog } from '../../molecules/ConfirmDialog/ConfirmDialog';
+import { DetailPageShell } from '../../molecules/DetailPageShell/DetailPageShell';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { Toast, useToast } from '../../molecules/Toast/Toast';
+import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { AgencyChat } from './AgencyChat';
 import { AgencySettingsBar } from './AgencySettingsBar';
-import { ExecutionPanel } from './ExecutionPanel';
 import { WorkflowBuilder } from './WorkflowBuilder/WorkflowBuilder';
 import { KanbanBoard } from './KanbanBoard/KanbanBoard';
 import './AgencyDetail.css';
@@ -20,8 +22,6 @@ export const AgencyDetailPage: React.FC = () => {
   const { setActivePanel, selectedAgencyId } = useWorkspace();
   const { toast, showError, hideToast } = useToast();
 
-  const [executionInput, setExecutionInput] = useState('');
-  const [executionOutput, setExecutionOutput] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'tasks' | 'workflow'>('tasks');
 
@@ -46,73 +46,34 @@ export const AgencyDetailPage: React.FC = () => {
     },
   });
 
-  const chat = useChat({ agencyId: selectedAgencyId || '' });
+  const { confirm, dialogProps } = useConfirm();
 
-  const execution = useAgencyExecution({
-    agencyId: selectedAgencyId || '',
-    onChunk: (chunk) => setExecutionOutput((prev) => prev + chunk),
-    onError: (err) => setExecutionOutput(`Erro: ${err.message}`),
-  });
+  const chat = useAgencyChat({ agencyId: selectedAgencyId || '' });
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!selectedAgencyId) return;
-    if (confirm('Tem certeza que deseja excluir esta agência? Essa ação não pode ser desfeita.')) {
-      deleteAgency.mutate(selectedAgencyId);
-    }
+    const confirmed = await confirm({
+      title: 'Excluir Agência',
+      message: 'Tem certeza que deseja excluir esta agência? Essa ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+    });
+    if (confirmed) deleteAgency.mutate(selectedAgencyId);
   };
 
-  if (!selectedAgencyId) {
+  if (!selectedAgencyId || isLoading || error || !agency) {
     return (
-      <div className="lilka-agency-detail-page">
-        <PanelHeader
-          title="Detalhes da Agência"
-          icon="network"
-          onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-        />
-        <div className="agency-detail-content">
-          <Typography variant="body" color="surface-variant">
-            Selecione uma agência para ver os detalhes.
-          </Typography>
-        </div>
-        {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
-      </div>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <div className="lilka-agency-detail-page">
-        <PanelHeader
-          title="Detalhes da Agência"
-          icon="network"
-          onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-        />
-        <div className="agency-detail-content">
-          <Typography variant="body" color="surface-variant">
-            Carregando...
-          </Typography>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !agency) {
-    return (
-      <div className="lilka-agency-detail-page">
-        <PanelHeader
-          title="Detalhes da Agência"
-          icon="network"
-          onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-        />
-        <div className="agency-detail-content">
-          <Typography variant="body" color="error">
-            Erro ao carregar agência: {error?.message || 'Agência não encontrada'}
-          </Typography>
-          <Button variant="primary" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
-            Voltar
-          </Button>
-        </div>
-      </div>
+      <DetailPageShell
+        title="Detalhes da Agência"
+        icon="network"
+        isSelected={!!selectedAgencyId}
+        isLoading={isLoading}
+        error={error || (!isLoading && !agency)}
+        entityName="agência"
+        onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
+        wrapperClassName="lilka-agency-detail-page"
+      >
+        <div />
+      </DetailPageShell>
     );
   }
 
@@ -122,8 +83,6 @@ export const AgencyDetailPage: React.FC = () => {
         title={agency.name}
         icon="network"
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-        onActionClick={() => setIsSettingsOpen((v) => !v)}
-        actionLabel={isSettingsOpen ? 'Fechar' : 'Gerenciar'}
       />
 
       <div className="agency-detail-body">
@@ -152,6 +111,21 @@ export const AgencyDetailPage: React.FC = () => {
             <>
               <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
+              <div className="agency-workflow-actions">
+                <Button
+                  variant="primary"
+                  onClick={() => setActiveTab('tasks')}
+                >
+                  Salvar
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setIsSettingsOpen(true)}
+                >
+                  Gerenciar
+                </Button>
+              </div>
+
               {agency.enableDirectChat && (
                 <AgencyChat
                   messages={chat.messages}
@@ -161,14 +135,6 @@ export const AgencyDetailPage: React.FC = () => {
                   onSend={() => chat.sendMessage(chat.input)}
                 />
               )}
-
-              <ExecutionPanel
-                input={executionInput}
-                output={executionOutput}
-                isExecuting={execution.isExecuting}
-                onInputChange={setExecutionInput}
-                onExecute={() => execution.execute(executionInput)}
-              />
             </>
           )}
         </div>
@@ -217,7 +183,8 @@ export const AgencyDetailPage: React.FC = () => {
         )}
       </div>
 
-      {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+      <ToastRenderer toast={toast} hideToast={hideToast} />
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 };
