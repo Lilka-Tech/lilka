@@ -117,7 +117,8 @@ WHILE currentIndex < steps.length:
     EMIT quality-gate-result event
 
     IF verdict.passed:
-      currentInput = currentInput  // pass through the evaluated content, not the verdict
+      // Pass through the content that was evaluated (the input TO the gate), not the verdict JSON
+      // currentInput is already the evaluated content — no reassignment needed
       currentIndex++
     ELSE:
       retryCounters[step.id] = (retryCounters[step.id] || 0) + 1
@@ -293,6 +294,8 @@ This provides full auditability of the retry loop.
 | File | Change |
 |------|--------|
 | `steps/domain/entities/step.entity.ts` | Add `isQualityGate`, `returnToStepId`, `maxRetries`, `returnToStep` relation |
+| `steps/domain/repositories/step.repository.ts` | Load `returnToStep` relation in `findSequenceByAgency` |
+| `steps/domain/mappers/step.mapper.ts` | Map new fields in `toStepDto` |
 | `steps/inbound/dtos/step.dtos.ts` | Add fields to Create/Update DTOs |
 | `steps/domain/services/step.service.ts` | Add quality-gate validations |
 | `steps/domain/services/step-execution.service.ts` | Refactor to WHILE loop, add retry logic, verdict parsing |
