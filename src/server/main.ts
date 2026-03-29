@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
@@ -10,6 +11,7 @@ async function bootstrap() {
 
   // biome-ignore lint/correctness/useHookAtTopLevel: NestJS method, not a react hook
   app.useLogger(app.get(Logger));
+  app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors({
     origin: true,
