@@ -60,7 +60,17 @@ export type StepContextEvent = {
   stepId: string;
 };
 
-export type AppExecutionStreamChunk = AppStreamEvent | SharedSubagentStreamEvent | StepContextEvent;
+export type QualityGateResultEvent = {
+  type: 'quality-gate-result';
+  stepId: string;
+  passed: boolean;
+  feedback: string;
+  attempt: number;
+  maxRetries: number;
+  returnToStepId?: string;
+};
+
+export type AppExecutionStreamChunk = AppStreamEvent | SharedSubagentStreamEvent | StepContextEvent | QualityGateResultEvent;
 
 export function getStreamText(
   chunk: AppStreamTextDelta | AppStreamReasoningDelta,
