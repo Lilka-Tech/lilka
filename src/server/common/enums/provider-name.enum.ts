@@ -11,5 +11,6 @@ export enum ProviderName {
   COHERE = 'cohere',
   HUGGINGFACE = 'huggingface',
   OLLAMA = 'ollama',
+  LMSTUDIO = 'lmstudio',
   GROK = 'grok',
 }

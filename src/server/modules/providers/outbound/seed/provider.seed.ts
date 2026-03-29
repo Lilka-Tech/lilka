@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ProviderName } from '@/server/common/enums/provider-name.enum';
+import { isUnauthenticatedProvider } from '@/server/common/utils/provider-classifier';
 import { ModelsSeed } from '@/server/modules/models/outbound/seed/models.seed';
 import { ProviderService } from '../../domain/services/provider.service';
 import { ALL_PROVIDER_CONFIGS } from './configs/providers.config';
@@ -30,20 +30,17 @@ export class ProvidersSeed implements OnApplicationBootstrap {
         providerId = existingProvider.id;
       } else {
         const provider = await this.providersService.createProvider({
-          name: config.name as any,
+          name: config.name,
           baseUrl: config.baseUrl,
         });
         this.logger.info(`Created provider '${provider.name}' with ID: ${provider.id}`);
         providerId = provider.id;
       }
 
-      if (this.isUnauthenticatedProvider(config.name)) {
+      if (isUnauthenticatedProvider(config.name)) {
         await this.modelsSeed.seedModels(providerId, config);
       }
     }
   }
 
-  private isUnauthenticatedProvider(providerName: string): boolean {
-    return providerName === ProviderName.OPENCODE || providerName === ProviderName.OPENROUTER;
-  }
 }
