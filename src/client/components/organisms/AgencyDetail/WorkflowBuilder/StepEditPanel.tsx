@@ -10,12 +10,10 @@ import './StepEditPanel.css';
 interface StepEditPanelProps {
   step: StepData;
   agents: { id: string; name: string }[];
-  agencies: { id: string; name: string }[];
   onUpdate: (data: {
     name?: string;
     description?: string;
     agentId?: string;
-    subAgencyId?: string;
     numberOfReexecutions?: number;
   }) => void;
   onClose: () => void;
@@ -25,7 +23,6 @@ interface StepEditPanelProps {
 export const StepEditPanel: React.FC<StepEditPanelProps> = ({
   step,
   agents,
-  agencies,
   onUpdate,
   onClose,
   isPending,
@@ -34,7 +31,6 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
     name: step.name,
     description: step.description || '',
     agentId: step.agentId || '',
-    subAgencyId: step.subAgencyId || '',
     numberOfReexecutions: step.numberOfReexecutions || 0,
   });
 
@@ -43,7 +39,6 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
       name: step.name,
       description: step.description || '',
       agentId: step.agentId || '',
-      subAgencyId: step.subAgencyId || '',
       numberOfReexecutions: step.numberOfReexecutions || 0,
     });
   }, [step]);
@@ -53,7 +48,6 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
       name: form.name,
       description: form.description || undefined,
       agentId: form.agentId || undefined,
-      subAgencyId: form.subAgencyId || undefined,
       numberOfReexecutions: form.numberOfReexecutions || undefined,
     });
   };
@@ -75,12 +69,13 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           />
         </div>
-        <div className="step-edit-field">
-          <span className="step-edit-label">Descri&#231;&#227;o</span>
-          <Input
-            fullWidth
+        <div className="step-edit-field step-edit-field--full">
+          <span className="step-edit-label">Descrição</span>
+          <textarea
+            className="step-edit-field__textarea"
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            rows={5}
           />
         </div>
         <div className="step-edit-field">
@@ -88,25 +83,10 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           <Select
             fullWidth
             value={form.agentId}
-            onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value, subAgencyId: '' }))}
+            onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
           >
             <option value="">Nenhum</option>
             {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="step-edit-field">
-          <span className="step-edit-label">Sub-ag&#234;ncia</span>
-          <Select
-            fullWidth
-            value={form.subAgencyId}
-            onChange={(e) => setForm((f) => ({ ...f, subAgencyId: e.target.value, agentId: '' }))}
-          >
-            <option value="">Nenhuma</option>
-            {agencies.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>

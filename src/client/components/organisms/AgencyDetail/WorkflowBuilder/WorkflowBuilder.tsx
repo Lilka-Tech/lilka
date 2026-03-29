@@ -9,6 +9,7 @@ import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortabl
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Button } from '../../../atoms/Button/Button';
+import { Icon } from '../../../atoms/Icon/Icon';
 import { Typography } from '../../../atoms/Typography/Typography';
 import { StepNode } from './StepNode';
 import { type StepData, useWorkflowSteps } from './useWorkflowSteps';
@@ -29,6 +30,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepData | null>(null);
   const [zoom, setZoom] = useState(0.85);
+  const [isExpanded, setIsExpanded] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [isPanning, setIsPanning] = useState(false);
   const panStart = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
@@ -121,7 +123,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
   }
 
   return (
-    <div className="workflow-builder">
+    <div className={`workflow-builder ${isExpanded ? 'workflow-builder--expanded' : ''}`}>
       <div className="workflow-builder__header">
         <Typography variant="title">{agencyName || 'Workflow'}</Typography>
         <div className="workflow-zoom-controls">
@@ -134,6 +136,14 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
           <Button variant="ghost" size="sm" onClick={zoomIn} disabled={zoom >= ZOOM_MAX}>
             +
           </Button>
+          <button
+            type="button"
+            className="workflow-expand-btn"
+            onClick={() => setIsExpanded(!isExpanded)}
+            aria-label={isExpanded ? 'Recolher workflow' : 'Expandir workflow'}
+          >
+            <Icon name={isExpanded ? 'x' : 'monitor'} size={14} />
+          </button>
         </div>
       </div>
       <div

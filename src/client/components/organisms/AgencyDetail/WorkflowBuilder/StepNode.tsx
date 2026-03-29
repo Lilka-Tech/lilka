@@ -1,9 +1,8 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '../../../atoms/Badge/Badge';
-import { Button } from '../../../atoms/Button/Button';
 import { Icon } from '../../../atoms/Icon/Icon';
 import { Input } from '../../../atoms/Input/Input';
 import { Select } from '../../../atoms/Select/Select';
@@ -22,6 +21,7 @@ export interface StepNodeProps {
   isOutput?: boolean;
   isExecuting?: boolean;
   isParallel?: boolean;
+  hasParallels?: boolean;
   agentId?: string;
   subAgencyId?: string;
   agentName?: string;
@@ -36,7 +36,7 @@ export interface StepNodeProps {
     name?: string;
     description?: string;
     agentId?: string;
-    subAgencyId?: string;
+    subAgencyId?: string | null;
     numberOfReexecutions?: number;
   }) => void;
 }
@@ -52,6 +52,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   isOutput = false,
   isExecuting = false,
   isParallel = false,
+  hasParallels = false,
   agentId,
   subAgencyId,
   agentName,
@@ -73,12 +74,20 @@ export const StepNode: React.FC<StepNodeProps> = ({
       }
     : undefined;
 
-  const ref = isDraggable ? sortable.setNodeRef : undefined;
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const setRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      (nodeRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+      if (isDraggable) sortable.setNodeRef(el);
+    },
+    [isDraggable, sortable],
+  );
 
   const [form, setForm] = useState({
     name,
     description: '' as string,
     agentId: agentId || '',
+    subAgencyId: subAgencyId || '',
     numberOfReexecutions: reexecutions || 0,
   });
 
@@ -87,21 +96,48 @@ export const StepNode: React.FC<StepNodeProps> = ({
       name,
       description: '',
       agentId: agentId || '',
+      subAgencyId: subAgencyId || '',
       numberOfReexecutions: reexecutions || 0,
     });
-  }, [name, agentId, reexecutions]);
+  }, [name, agentId, subAgencyId, reexecutions]);
 
-  const handleSave = () => {
+  const formIsSubAgency = !!form.subAgencyId;
+
+  const handleSaveOnly = useCallback(() => {
     onUpdate?.({
       name: form.name,
-      description: form.description || undefined,
-      agentId: form.agentId || undefined,
-      numberOfReexecutions: form.numberOfReexecutions || undefined,
+      description: formIsSubAgency ? undefined : form.description || undefined,
+      agentId: formIsSubAgency ? undefined : form.agentId || undefined,
+      subAgencyId: form.subAgencyId || null,
+      numberOfReexecutions: formIsSubAgency ? undefined : form.numberOfReexecutions || undefined,
     });
+  }, [onUpdate, form, formIsSubAgency]);
+
+  const handleSave = () => {
+    handleSaveOnly();
     onClick?.();
   };
 
-  const displayName = isEntrypoint ? 'Input' : isOutput ? 'Output' : isSubAgency ? agencyName || name : name;
+  const handleEditKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSaveOnly();
+    }
+  };
+
+  useEffect(() => {
+    if (!isSelected) return;
+    const handler = (e: MouseEvent) => {
+      if (nodeRef.current && !nodeRef.current.contains(e.target as Node)) {
+        handleSaveOnly();
+        onClick?.();
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [isSelected, handleSaveOnly, onClick]);
+
+  const displayName = isEntrypoint ? 'Input' : isOutput ? 'Output' : isSubAgency && agencyName ? agencyName : name;
 
   const classNames = [
     'step-node',
@@ -122,7 +158,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   };
 
   return (
-    <div ref={ref} style={style} className={classNames} onClick={handleClick}>
+    <div ref={setRefs} style={style} className={classNames} onClick={handleClick}>
       <div className="step-node__header">
         {isDraggable && !isSelected && (
           <span className="step-node__drag-handle" {...sortable.listeners} {...sortable.attributes}>
@@ -149,16 +185,23 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
       {!isSelected && !isOverlay && (
         <>
-          {agentName && !isSubAgency && (
+          {isSubAgency ? (
+            <Typography variant="label" color="surface-variant" className="step-node__agent-name">
+              Sub-agência
+            </Typography>
+          ) : agentName ? (
             <Typography variant="label" color="surface-variant" className="step-node__agent-name">
               {agentName}
             </Typography>
-          )}
+          ) : !isEntrypoint && !isOutput && !hasParallels ? (
+            <Typography variant="label" color="surface-variant" className="step-node__agent-name step-node__agent-name--empty">
+              Sem agente
+            </Typography>
+          ) : null}
           <div className="step-node__badges">
             {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
             {isOutput && <Badge label="Output" variant="outline" size="sm" />}
-            {isSubAgency && <Badge label="Sub-agência" variant="primary" size="sm" />}
-            {!isSubAgency && (reexecutions ?? 0) > 0 && (
+            {(reexecutions ?? 0) > 0 && (
               <Badge label={`×${reexecutions}`} variant="outline" size="sm" />
             )}
           </div>
@@ -167,57 +210,76 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
       {isSelected && !isOverlay && (
         <div className="step-node__edit" onClick={(e) => e.stopPropagation()}>
-          <div className="step-edit-inline-field">
-            <span className="step-edit-inline-label">Nome</span>
-            <Input
-              fullWidth
-              value={isEntrypoint ? 'Input' : isOutput ? 'Output' : form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              readOnly={isEntrypoint || isOutput}
-            />
-          </div>
-          <div className="step-edit-inline-field">
-            <span className="step-edit-inline-label">Descrição</span>
-            <Input
-              fullWidth
-              value={form.description || ''}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Descreva o objetivo deste step"
-            />
-          </div>
-          <div className="step-edit-inline-field">
-            <span className="step-edit-inline-label">Agente</span>
-            <Select
-              fullWidth
-              value={form.agentId}
-              onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
-            >
-              <option value="">Nenhum</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="step-edit-inline-field">
-            <span className="step-edit-inline-label">Re-execuções</span>
-            <Input
-              type="number"
-              value={String(form.numberOfReexecutions)}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))
-              }
-            />
-          </div>
-          <div className="step-edit-inline-actions">
-            <Button variant="primary" size="sm" onClick={handleSave} disabled={isPending}>
-              Salvar
-            </Button>
-            <Button variant="ghost" size="sm" onClick={handleClick}>
-              Fechar
-            </Button>
-          </div>
+          {isSubAgency && !isParallel ? (
+            <div className="step-edit-inline-field">
+              <span className="step-edit-inline-label">Sub-agência</span>
+              <Select
+                fullWidth
+                value={form.subAgencyId}
+                onChange={(e) => setForm((f) => ({ ...f, subAgencyId: e.target.value }))}
+              >
+                <option value="">Nenhuma</option>
+                {agencies.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : (
+            <>
+              <div className="step-edit-inline-field">
+                <span className="step-edit-inline-label">Nome</span>
+                <Input
+                  fullWidth
+                  value={isEntrypoint ? 'Input' : isOutput ? 'Output' : form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  onKeyDown={handleEditKeyDown}
+                  readOnly={isEntrypoint || isOutput}
+                />
+              </div>
+              {!isEntrypoint && !isOutput && !hasParallels && (
+                <>
+                  <div className="step-edit-inline-field">
+                    <span className="step-edit-inline-label">Descrição</span>
+                    <textarea
+                      className="step-edit-inline-textarea"
+                      value={form.description || ''}
+                      onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                      placeholder="Descreva o objetivo deste step"
+                      rows={3}
+                    />
+                  </div>
+                  <div className="step-edit-inline-field">
+                    <span className="step-edit-inline-label">Agente</span>
+                    <Select
+                      fullWidth
+                      value={form.agentId}
+                      onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
+                    >
+                      <option value="">Nenhum</option>
+                      {agents.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="step-edit-inline-field">
+                    <span className="step-edit-inline-label">Re-execuções</span>
+                    <Input
+                      type="number"
+                      value={String(form.numberOfReexecutions)}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))
+                      }
+                      onKeyDown={handleEditKeyDown}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
