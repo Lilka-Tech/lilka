@@ -22,17 +22,15 @@ export const UpdateTriggerSchema = z.object({
 export type CreateTriggerInput = z.infer<typeof CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof UpdateTriggerSchema>;
 
-export const TriggerSchema = z
-  .object({
-    id: z.uuid(),
-    folderPath: z.string(),
-    agencyId: z.string(),
-    isActive: z.boolean(),
-    watchForAdditions: z.boolean(),
-    watchForModifications: z.boolean(),
-    filePattern: z.string().nullable().optional(),
-  })
-  .passthrough();
+export const TriggerSchema = z.object({
+  id: z.uuid(),
+  folderPath: z.string(),
+  agencyId: z.string(),
+  isActive: z.boolean(),
+  watchForAdditions: z.boolean(),
+  watchForModifications: z.boolean(),
+  filePattern: z.string().nullable().optional(),
+});
 
 export type TriggerDto = z.infer<typeof TriggerSchema>;
 
