@@ -201,3 +201,17 @@
   opacity: 0.4;
   font-style: italic;
 }
+
+.step-node--quality-gate {
+  border-color: var(--color-warning);
+  background-color: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
+}
+
+.step-node--quality-gate .step-node__header {
+  border-bottom-color: color-mix(in srgb, var(--color-warning) 20%, transparent);
+}
+
+.step-node__return-target {
+  font-size: var(--font-size-xs);
+  opacity: 0.7;
+}
