@@ -43,6 +43,19 @@ export class StepEntity {
   @Column({ nullable: true })
   numberOfReexecutions?: number;
 
+  @Column({ default: false })
+  isQualityGate!: boolean;
+
+  @Column({ type: 'uuid', nullable: true })
+  returnToStepId?: string;
+
+  @ManyToOne(() => StepEntity, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'returnToStepId' })
+  returnToStep?: Relation<StepEntity>;
+
+  @Column({ default: 3 })
+  maxRetries!: number;
+
   @Column()
   name!: string;
 
