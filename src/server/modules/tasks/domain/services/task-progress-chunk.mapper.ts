@@ -31,6 +31,17 @@ export function mapChunkToTaskProgress(
         type: 'error',
         text: String(chunk.errorText ?? chunk.error ?? ''),
       };
+    case 'quality-gate-result':
+      return {
+        taskId,
+        type: 'quality-gate-result',
+        stepId: chunk.stepId,
+        passed: chunk.passed,
+        feedback: chunk.feedback,
+        attempt: chunk.attempt,
+        maxRetries: chunk.maxRetries,
+        returnToStepId: chunk.returnToStepId,
+      };
     default:
       return null;
   }

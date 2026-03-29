@@ -66,11 +66,16 @@ export const TaskProgressChunkSchema = z.object({
   taskId: z.string(),
   stepId: z.string().optional(),
   stepName: z.string().optional(),
-  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'error']),
+  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error']),
   text: z.string().optional(),
   toolName: z.string().optional(),
   args: z.any().optional(),
   result: z.any().optional(),
+  passed: z.boolean().optional(),
+  feedback: z.string().optional(),
+  attempt: z.number().optional(),
+  maxRetries: z.number().optional(),
+  returnToStepId: z.string().optional(),
 });
 
 export const SubscriptionTaskProgressInput = z.string().uuid();
