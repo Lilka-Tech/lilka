@@ -11,6 +11,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Button } from '../../../atoms/Button/Button';
 import { Icon } from '../../../atoms/Icon/Icon';
 import { Typography } from '../../../atoms/Typography/Typography';
+import { StepEditPanel } from './StepEditPanel';
 import { StepNode } from './StepNode';
 import { type StepData, useWorkflowSteps } from './useWorkflowSteps';
 import { WorkflowCanvas } from './WorkflowCanvas';
@@ -38,6 +39,18 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
   const workflow = useWorkflowSteps(agencyId);
 
   const topLevelIds = workflow.columns.map((c) => c.parentStep.id);
+
+  const topLevelSteps = workflow.columns.map((c) => c.parentStep);
+  const selectedStep = selectedStepId
+    ? topLevelSteps.find((s) => s.id === selectedStepId) ??
+      workflow.columns.flatMap((c) => c.parallelSteps).find((s) => s.id === selectedStepId)
+    : null;
+  const isEntrypointSelected = selectedStep?.order === 0 && topLevelSteps.length > 0 && topLevelSteps[0].id === selectedStepId;
+  const isOutputSelected =
+    selectedStep &&
+    !selectedStep.parentId &&
+    topLevelSteps.length > 1 &&
+    topLevelSteps[topLevelSteps.length - 1].id === selectedStepId;
 
   const handleDragStart = (event: DragStartEvent) => {
     const step = workflow.columns.find((c) => c.parentStep.id === event.active.id)?.parentStep;
@@ -185,6 +198,18 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
           </DndContext>
         </div>
       </div>
+      {selectedStep && !isEntrypointSelected && !isOutputSelected && (
+        <StepEditPanel
+          step={selectedStep}
+          agents={workflow.agents}
+          allSteps={topLevelSteps
+            .filter((s) => !s.parentId)
+            .map((s) => ({ id: s.id, name: s.name, order: s.order }))}
+          onUpdate={(data) => handleUpdateStep(selectedStep.id, data)}
+          onClose={() => setSelectedStepId(null)}
+          isPending={workflow.isPending}
+        />
+      )}
     </div>
   );
 };

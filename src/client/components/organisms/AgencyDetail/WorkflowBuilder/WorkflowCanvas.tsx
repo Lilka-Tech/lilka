@@ -23,6 +23,9 @@ interface WorkflowCanvasProps {
       agentId?: string;
       subAgencyId?: string | null;
       numberOfReexecutions?: number;
+      isQualityGate?: boolean;
+      returnToStepId?: string;
+      maxRetries?: number;
     },
   ) => void;
   onSetSubAgency: (stepId: string, agencyId: string) => void;
@@ -51,6 +54,8 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   const getAgencyName = (id?: string) => agencies.find((a) => a.id === id)?.name;
   const filteredAgencies = agencies.filter((a) => a.id !== agencyId);
 
+  const allSteps = columns.map((c) => c.parentStep);
+
   const isSubAgencyStep = (step: StepData) => !!step.subAgencyId;
 
   const renderStepNode = (
@@ -74,6 +79,13 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       agentName={getAgentName(step.agentId)}
       agencyName={getAgencyName(step.subAgencyId)}
       reexecutions={step.numberOfReexecutions}
+      isQualityGate={step.isQualityGate}
+      returnToStepName={
+        step.returnToStepId
+          ? allSteps.find((s) => s.id === step.returnToStepId)?.name
+          : undefined
+      }
+      maxRetries={step.maxRetries}
       agents={agents}
       agencies={filteredAgencies}
       isPending={isPending}
