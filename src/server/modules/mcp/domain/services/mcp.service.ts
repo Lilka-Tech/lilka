@@ -1,9 +1,21 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, Repository } from 'typeorm';
-import { CreateMcpInput, UpdateMcpInput } from '../../inbound/dtos/mcp.dtos';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRegistry } from './mcp.registry';
+
+export interface McpCreateData {
+  name: string;
+  transport: 'sse' | 'stdio';
+  command?: string;
+  args?: string[];
+  url?: string;
+  envData?: Record<string, string>;
+}
+
+export interface McpUpdateData extends Partial<McpCreateData> {
+  id: string;
+}
 
 @Injectable()
 export class McpService implements OnModuleInit {
@@ -20,14 +32,14 @@ export class McpService implements OnModuleInit {
     }
   }
 
-  async createMcp(data: CreateMcpInput): Promise<McpEntity> {
+  async createMcp(data: McpCreateData): Promise<McpEntity> {
     const mcp = this.repository.create(data);
     const saved = await this.repository.save(mcp);
     await this.mcpRegistry.connectMcp(saved);
     return saved;
   }
 
-  async updateMcp(data: UpdateMcpInput): Promise<McpEntity | null> {
+  async updateMcp(data: McpUpdateData): Promise<McpEntity | null> {
     await this.repository.update(data.id, data);
     const updated = await this.queryMcpById(data.id);
     if (updated) {

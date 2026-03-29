@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, Repository } from 'typeorm';
-import { CreateModelInput, UpdateModelInput } from '../../inbound/dtos/model.dtos';
+import { uniqueNonEmpty } from '../../../../common/utils/string.utils';
 import { ModelEntity } from '../entities/model.entity';
+
+export interface ModelCreateData {
+  providerId: string;
+  name: string;
+  type?: string;
+  supportsTools?: boolean;
+  supportsStreaming?: boolean;
+  contextWindow?: number;
+}
+
+export interface ModelUpdateData {
+  name?: string;
+  type?: string;
+}
 
 @Injectable()
 export class ModelService {
@@ -23,7 +37,7 @@ export class ModelService {
     return this.repository.find({ where: { provider: { id: providerId } } });
   }
 
-  async createModel(data: CreateModelInput): Promise<ModelEntity> {
+  async createModel(data: ModelCreateData): Promise<ModelEntity> {
     const model = this.repository.create({
       provider: { id: data.providerId } as unknown as ModelEntity['provider'],
       name: data.name,
@@ -35,7 +49,7 @@ export class ModelService {
     return this.repository.save(model);
   }
 
-  async updateModel(id: string, data: UpdateModelInput): Promise<ModelEntity | null> {
+  async updateModel(id: string, data: ModelUpdateData): Promise<ModelEntity | null> {
     await this.repository.update(id, data);
     return this.queryModelById(id);
   }
@@ -48,7 +62,7 @@ export class ModelService {
     providerId: string,
     remoteModelNames: string[],
   ): Promise<ModelSyncSummary> {
-    const desiredModelNames = this.uniqueNonEmpty(remoteModelNames);
+    const desiredModelNames = uniqueNonEmpty(remoteModelNames);
     const desiredModelNameSet = new Set(desiredModelNames);
 
     return this.repository.manager.transaction(async (transactionManager) => {
@@ -68,7 +82,6 @@ export class ModelService {
 
       return {
         created: createUpdateResult.created,
-        updated: createUpdateResult.updated,
         removed,
         deduplicated: createUpdateResult.deduplicated,
       };
@@ -96,10 +109,9 @@ export class ModelService {
     providerId: string,
     desiredModelNames: string[],
     existingByName: Map<string, ModelEntity[]>,
-  ): Promise<Pick<ModelSyncSummary, 'created' | 'updated' | 'deduplicated'>> {
+  ): Promise<Pick<ModelSyncSummary, 'created' | 'deduplicated'>> {
     const repository = transactionManager.getRepository(ModelEntity);
     let created = 0;
-    let updated = 0;
     let deduplicated = 0;
 
     for (const modelName of desiredModelNames) {
@@ -117,9 +129,7 @@ export class ModelService {
         continue;
       }
 
-      const [primaryModel, ...duplicateModels] = existingModels;
-      const wasUpdated = await this.applyDefaultCapabilitiesIfNeeded(repository, primaryModel);
-      if (wasUpdated) updated += 1;
+      const [, ...duplicateModels] = existingModels;
 
       if (duplicateModels.length > 0) {
         await repository.delete(duplicateModels.map((model) => model.id));
@@ -127,27 +137,7 @@ export class ModelService {
       }
     }
 
-    return { created, updated, deduplicated };
-  }
-
-  private async applyDefaultCapabilitiesIfNeeded(
-    repository: Repository<ModelEntity>,
-    model: ModelEntity,
-  ): Promise<boolean> {
-    const nextSupportsTools = true;
-    const nextSupportsStreaming = true;
-    const hasChanges =
-      model.supportsTools !== nextSupportsTools ||
-      model.supportsStreaming !== nextSupportsStreaming;
-
-    if (!hasChanges) return false;
-
-    await repository.update(model.id, {
-      supportsTools: nextSupportsTools,
-      supportsStreaming: nextSupportsStreaming,
-    });
-
-    return true;
+    return { created, deduplicated };
   }
 
   private async removeStaleModels(
@@ -165,14 +155,10 @@ export class ModelService {
     return staleModelIds.length;
   }
 
-  private uniqueNonEmpty(values: string[]): string[] {
-    return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
-  }
 }
 
 interface ModelSyncSummary {
   created: number;
-  updated: number;
   removed: number;
   deduplicated: number;
 }

@@ -53,7 +53,7 @@ const ToolPermissionOutputSchema = z
     toolId: z.string(),
     needsApproval: z.boolean(),
   })
-  .passthrough();
+  ;
 
 const SkillRefSchema = z
   .object({
@@ -61,7 +61,7 @@ const SkillRefSchema = z
     name: z.string(),
     description: z.string(),
   })
-  .passthrough();
+  ;
 
 const AgentOutputSchema = z
   .object({
@@ -78,7 +78,7 @@ const AgentOutputSchema = z
     skills: z.array(SkillRefSchema).optional(),
     toolPermissions: z.array(ToolPermissionOutputSchema).optional(),
   })
-  .passthrough();
+  ;
 
 export type AgentDto = z.infer<typeof AgentOutputSchema>;
 
@@ -89,7 +89,7 @@ export const MutationUpdateAgentInput = UpdateAgentSchema;
 export const MutationUpdateAgentOutput = AgentOutputSchema.nullable();
 
 export const MutationDeleteAgentInput = z.string();
-export const MutationDeleteAgentOutput = z.any();
+export const MutationDeleteAgentOutput = z.void();
 
 export const QueryAgentsOutput = z.array(AgentOutputSchema);
 

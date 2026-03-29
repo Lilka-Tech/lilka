@@ -19,16 +19,13 @@ export type CreateCommandInput = z.infer<typeof CreateCommandSchema>;
 export type UpdateCommandInput = z.infer<typeof UpdateCommandSchema>;
 
 // Output schema matches entity shape with loaded relations
-const CommandOutputSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string(),
-    inputTemplate: z.string().nullable().optional(),
-    agentId: z.string().optional(),
-    agent: z.any().nullable().optional(),
-  })
-  .passthrough();
+const CommandOutputSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  inputTemplate: z.string().nullable().optional(),
+  agentId: z.string().nullable().optional(),
+});
 
 export type CommandDto = z.infer<typeof CommandOutputSchema>;
 
@@ -39,7 +36,7 @@ export const MutationUpdateCommandInput = UpdateCommandSchema;
 export const MutationUpdateCommandOutput = CommandOutputSchema.nullable();
 
 export const MutationDeleteCommandInput = z.string();
-export const MutationDeleteCommandOutput = z.any();
+export const MutationDeleteCommandOutput = z.void();
 
 export const QueryCommandsOutput = z.array(CommandOutputSchema);
 

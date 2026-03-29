@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -14,17 +15,29 @@ export class StepEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @Column()
+  agencyId!: string;
+
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.steps,
     { onDelete: 'CASCADE' },
   )
+  @JoinColumn({ name: 'agencyId' })
   agency!: Relation<AgencyEntity>;
 
+  @Column({ nullable: true })
+  agentId?: string;
+
   @ManyToOne(() => AgentEntity, { nullable: true })
+  @JoinColumn({ name: 'agentId' })
   agent!: Relation<AgentEntity>;
 
-  @ManyToOne(() => AgencyEntity, { nullable: true })
+  @Column({ nullable: true })
+  subAgencyId?: string;
+
+  @ManyToOne(() => AgencyEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'subAgencyId' })
   subAgency?: Relation<AgencyEntity>;
 
   @Column({ nullable: true })
@@ -39,11 +52,15 @@ export class StepEntity {
   @Column({ default: 0 })
   order!: number;
 
+  @Column({ nullable: true })
+  parentId?: string;
+
   @ManyToOne(
     () => StepEntity,
     (step) => step.parallelChildren,
     { nullable: true },
   )
+  @JoinColumn({ name: 'parentId' })
   parent?: Relation<StepEntity>;
 
   @OneToMany(

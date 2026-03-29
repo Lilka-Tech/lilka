@@ -25,7 +25,7 @@ export class UserSettingsRouter {
     output: QueryUserSettingsOutput,
   })
   queryUserSettings(@Input() id?: string) {
-    return this.userSettingsService.queryUserSettings(id);
+    return this.userSettingsService.getOrCreateUserSettings(id);
   }
 
   @Mutation({

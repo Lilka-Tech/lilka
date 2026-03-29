@@ -2,15 +2,39 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import { DeleteResult, Repository } from 'typeorm';
+import type { StepContextEvent } from '@/shared/stream-events';
+import { Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
-import {
-  CreateAgencyInput,
-  ExecuteAgencyInput,
-  UpdateAgencyInput,
-} from '../../inbound/dtos/agency.dtos';
+import { AgencyDeletionService } from './agency-deletion.service';
+import { AgencyOutputWriterService } from './agency-output-writer.service';
 import { AgencyEntity } from '../entities/agency.entity';
+
+export interface AgencyCreateData {
+  name: string;
+  description: string;
+  outputPath?: string;
+  outputFormat: 'md' | 'txt' | 'json';
+  parentAgencyId?: string;
+  triggerFolder?: string;
+  enableDirectChat: boolean;
+}
+
+export interface AgencyUpdateData {
+  id: string;
+  name?: string;
+  description?: string;
+  outputPath?: string;
+  outputFormat?: 'md' | 'txt' | 'json';
+  parentAgencyId?: string | null;
+  triggerFolder?: string | null;
+  enableDirectChat?: boolean;
+}
+
+export interface AgencyExecutionRequest {
+  agencyId: string;
+  input: string;
+}
 
 @Injectable()
 export class AgencyService {
@@ -19,12 +43,14 @@ export class AgencyService {
     private readonly repository: Repository<AgencyEntity>,
     private readonly stepService: StepService,
     private readonly executionService: ExecutionService,
+    private readonly outputWriter: AgencyOutputWriterService,
+    private readonly deletionService: AgencyDeletionService,
   ) {}
 
   async *executeAgency(
-    data: ExecuteAgencyInput,
+    data: AgencyExecutionRequest,
     options?: { taskId?: string },
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent, string, unknown> {
     const agency = await this.queryAgencyById(data.agencyId);
     if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
 
@@ -37,6 +63,8 @@ export class AgencyService {
       input: data.input,
       output: finalOutput,
     });
+
+    await this.outputWriter.writeOutputFile(agency, finalOutput);
 
     return finalOutput;
   }
@@ -52,7 +80,7 @@ export class AgencyService {
     });
   }
 
-  async createAgency(data: CreateAgencyInput): Promise<AgencyEntity> {
+  async createAgency(data: AgencyCreateData): Promise<AgencyEntity> {
     const agency = this.repository.create(data);
     const saved = await this.repository.save(agency);
 
@@ -64,10 +92,17 @@ export class AgencyService {
       order: 0,
     });
 
+    await this.stepService.createStep({
+      agencyId: saved.id,
+      name: 'Output',
+      description: 'Saída final da agência.',
+      order: 1,
+    });
+
     return (await this.queryAgencyById(saved.id)) as AgencyEntity;
   }
 
-  async updateAgency(data: UpdateAgencyInput): Promise<AgencyEntity | null> {
+  async updateAgency(data: AgencyUpdateData): Promise<AgencyEntity | null> {
     const updateData: Partial<AgencyEntity> = {};
     if (data.name !== undefined) updateData.name = data.name;
     if (data.description !== undefined) updateData.description = data.description;
@@ -77,12 +112,13 @@ export class AgencyService {
     if (data.triggerFolder !== undefined)
       updateData.triggerFolder = data.triggerFolder || undefined;
     if (data.enableDirectChat !== undefined) updateData.enableDirectChat = data.enableDirectChat;
+    if (data.outputFormat !== undefined) updateData.outputFormat = data.outputFormat;
 
     await this.repository.update(data.id, updateData);
     return this.queryAgencyById(data.id);
   }
 
-  async deleteAgency(id: string): Promise<DeleteResult> {
-    return await this.repository.delete(id);
+  async deleteAgency(id: string): Promise<void> {
+    await this.deletionService.deleteAgency(id);
   }
 }

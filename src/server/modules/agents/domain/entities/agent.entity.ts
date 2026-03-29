@@ -7,12 +7,13 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { GenerationConfigFields } from '@/server/common/embeds/generation-config.embed';
 import { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/modules/skills/domain/entities/skill.entity';
 import { AgentToolPermissionEntity } from './agent-tool-permission.entity';
 
 @Entity()
-export class AgentEntity {
+export class AgentEntity implements GenerationConfigFields {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
