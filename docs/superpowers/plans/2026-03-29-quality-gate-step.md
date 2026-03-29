@@ -40,6 +40,7 @@
 | `src/client/components/organisms/AgencyDetail/WorkflowBuilder/StepNode.tsx` | Quality-gate visual |
 | `src/client/components/organisms/AgencyDetail/WorkflowBuilder/StepEditPanel.tsx` | QA toggle, return-to dropdown |
 | `src/client/components/organisms/AgencyDetail/WorkflowBuilder/StepNode.css` | Quality-gate styles |
+| `src/client/utils/stream.ts` | Route `quality-gate-result` events to `onStreamEvent` callback |
 
 ---
 
@@ -386,7 +387,13 @@ private async validateQualityGate(data: StepCreateData | StepUpdateData): Promis
     throw new Error('returnToStepId cannot point to a parallel child step');
   }
 
-  const currentOrder = 'order' in data ? data.order : undefined;
+  // For updates without order, fetch the current step's order from DB
+  let currentOrder = 'order' in data ? data.order : undefined;
+  if (currentOrder === undefined && 'id' in data) {
+    const existingStep = await this.stepRepository.findById((data as StepUpdateData).id);
+    currentOrder = existingStep?.order;
+  }
+
   if (currentOrder !== undefined && targetStep.order >= currentOrder) {
     throw new Error('returnToStepId must point to a step with lower order than the quality gate');
   }
@@ -394,6 +401,65 @@ private async validateQualityGate(data: StepCreateData | StepUpdateData): Promis
 ```
 
 Call `await this.validateQualityGate(data)` at the start of `createStep` and `updateStep`.
+
+Also add reorder validation. In `updateStep`, after the quality-gate validation, when `order` is being changed:
+
+```typescript
+// In updateStep, after validateQualityGate:
+if (data.order !== undefined) {
+  await this.validateReorderDoesNotBreakQualityGates(data.id, data.order);
+}
+```
+
+```typescript
+private async validateReorderDoesNotBreakQualityGates(stepId: string, newOrder: number): Promise<void> {
+  const step = await this.stepRepository.findById(stepId);
+  if (!step) return;
+
+  // Get all steps in the same agency to check quality-gate invariants
+  const agencySteps = await this.stepRepository.findByAgency(step.agencyId);
+
+  // Check if any quality-gate points to this step as returnToStepId
+  const dependentGates = agencySteps.filter(
+    (s) => s.isQualityGate && s.returnToStepId === stepId,
+  );
+  for (const gate of dependentGates) {
+    if (newOrder >= gate.order) {
+      throw new Error(
+        `Cannot reorder step "${step.name}" to position ${newOrder}: quality gate "${gate.name}" requires it to be before position ${gate.order}`,
+      );
+    }
+  }
+
+  // Check if this step IS a quality-gate being moved
+  if (step.isQualityGate && step.returnToStepId) {
+    const target = agencySteps.find((s) => s.id === step.returnToStepId);
+    if (target && target.order >= newOrder) {
+      throw new Error(
+        `Cannot reorder quality gate "${step.name}" to position ${newOrder}: its return target "${target.name}" must have a lower order`,
+      );
+    }
+  }
+}
+```
+
+Also wrap `deleteStep` to catch RESTRICT errors:
+
+```typescript
+async deleteStep(id: string): Promise<DeleteResult> {
+  try {
+    return await this.stepRepository.delete(id);
+  } catch (error: any) {
+    if (error?.code === '23503' || error?.message?.includes('RESTRICT')) {
+      const step = await this.stepRepository.findById(id);
+      throw new Error(
+        `Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
+      );
+    }
+    throw error;
+  }
+}
+```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -929,7 +995,13 @@ returnToStepId: step.returnToStepId || '',
 maxRetries: step.maxRetries || 3,
 ```
 
-Add to JSX after the "Re-execuções" field (before the closing `</div>` of `step-edit-panel__fields`):
+The quality-gate toggle should only be shown when the step is NOT the entrypoint or output. Add a guard:
+
+```typescript
+const isFirstOrLast = step.order === 0 || !allSteps?.some((s) => s.order > step.order);
+```
+
+Add to JSX after the "Re-execuções" field (before the closing `</div>` of `step-edit-panel__fields`), wrapped in `{!isFirstOrLast && (...)}`:
 
 ```tsx
 <div className="step-edit-field">
@@ -1029,7 +1101,43 @@ returnToStepName={
 maxRetries={step.maxRetries}
 ```
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 3: Add return arrow rendering in WorkflowCanvas**
+
+After the step nodes are rendered, add a dashed SVG arrow for each quality-gate step that has a `returnToStepId`. The arrow connects the quality-gate column to the return target column:
+
+```tsx
+{columns.map((col) => {
+  const step = col.parentStep;
+  if (!step.isQualityGate || !step.returnToStepId) return null;
+  const targetIndex = columns.findIndex((c) => c.parentStep.id === step.returnToStepId);
+  const gateIndex = columns.findIndex((c) => c.parentStep.id === step.id);
+  if (targetIndex < 0 || gateIndex < 0) return null;
+
+  return (
+    <svg
+      key={`return-arrow-${step.id}`}
+      className="workflow-return-arrow"
+      style={{
+        position: 'absolute',
+        pointerEvents: 'none',
+      }}
+    >
+      <path
+        d={/* compute curved path from gate column to target column */}
+        stroke="var(--color-warning)"
+        strokeWidth={2}
+        strokeDasharray="6 4"
+        fill="none"
+        markerEnd="url(#arrowhead)"
+      />
+    </svg>
+  );
+})}
+```
+
+Note: The exact path computation depends on the layout. Use the column indices to calculate x/y positions. A simple approach is a curved line below the steps using a quadratic bezier. The implementation should be adapted to the actual DOM layout of `WorkflowCanvas`.
+
+- [ ] **Step 4: Commit**
 
 ```bash
 git add src/client/components/organisms/AgencyDetail/WorkflowBuilder/useWorkflowSteps.ts src/client/components/organisms/AgencyDetail/WorkflowBuilder/WorkflowCanvas.tsx
@@ -1041,12 +1149,36 @@ git commit -m "feat(steps): wire quality-gate fields through workflow mutations 
 ## Task 11: Frontend — quality-gate-result stream handling
 
 **Files:**
+- Modify: `src/client/utils/stream.ts:129-159`
 - Modify: `src/client/hooks/useStreamEventHandler.ts:65-119`
 - Modify: `src/client/types/index.ts`
 
-- [ ] **Step 1: Add quality-gate-result handling to useStreamEventHandler**
+- [ ] **Step 1: Route quality-gate-result events in stream.ts**
 
-In `useStreamEventHandler.ts`, add a case for `quality-gate-result` in `handleStreamEvent`:
+In `src/client/utils/stream.ts`, add a new `else if` branch after the subagent events block (after line 154) and before the error block:
+
+```typescript
+// Quality gate events
+else if (streamPart.type === 'quality-gate-result') {
+  onStreamEvent?.(streamPart as any);
+}
+```
+
+Also update the `StreamEvent` type alias (line 8) to include quality-gate-result:
+
+```typescript
+export type StreamEvent = AppStreamEvent | QualityGateResultEvent;
+```
+
+And add the import at line 1:
+
+```typescript
+import type { AppStreamEvent, QualityGateResultEvent, SharedSubagentStreamEvent } from '@/shared/stream-events';
+```
+
+- [ ] **Step 2: Add quality-gate-result handling to useStreamEventHandler**
+
+In `useStreamEventHandler.ts`, add a case in `handleStreamEvent` (inside the switch, before the closing brace):
 
 ```typescript
 case 'quality-gate-result': {
@@ -1064,13 +1196,13 @@ case 'quality-gate-result': {
 }
 ```
 
-Note: You'll need to update the `StreamEvent` type in `src/client/utils/stream.ts` or `src/client/types/index.ts` to include `quality-gate-result` events.
+Update the import for `StreamEvent` to include quality-gate-result fields, or cast the event appropriately since it now comes through `onStreamEvent`.
 
-- [ ] **Step 2: Commit**
+- [ ] **Step 3: Commit**
 
 ```bash
-git add src/client/hooks/useStreamEventHandler.ts src/client/types/index.ts
-git commit -m "feat(steps): handle quality-gate-result events in frontend stream handler"
+git add src/client/utils/stream.ts src/client/hooks/useStreamEventHandler.ts src/client/types/index.ts
+git commit -m "feat(steps): route and handle quality-gate-result events in frontend stream"
 ```
 
 ---
