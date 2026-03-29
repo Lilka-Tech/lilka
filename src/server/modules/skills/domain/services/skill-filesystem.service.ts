@@ -8,14 +8,6 @@ export class SkillFilesystemService {
   private readonly logger = new Logger(SkillFilesystemService.name);
   private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
 
-  private validatePath(basePath: string, relativePath: string): string {
-    const resolved = path.resolve(basePath, relativePath);
-    if (!resolved.startsWith(basePath + path.sep) && resolved !== basePath) {
-      throw new Error(`Invalid file path: ${relativePath}`);
-    }
-    return resolved;
-  }
-
   async syncSkillToFilesystem(
     skillName: string,
     files: { path: string; content: string }[],
@@ -24,7 +16,7 @@ export class SkillFilesystemService {
     await fs.promises.rm(skillDir, { recursive: true, force: true });
 
     for (const file of files) {
-      const filePath = this.validatePath(skillDir, file.path);
+      const filePath = this.validateRelativePath(skillDir, file.path);
       const dir = path.dirname(filePath);
       await fs.promises.mkdir(dir, { recursive: true });
       await fs.promises.writeFile(filePath, file.content, 'utf-8');
@@ -46,6 +38,14 @@ export class SkillFilesystemService {
     const files: { path: string; content: string }[] = [];
     await this.walkDirectory(dirPath, dirPath, files);
     return files;
+  }
+
+  private validateRelativePath(basePath: string, relativePath: string): string {
+    const resolved = path.resolve(basePath, relativePath);
+    if (!resolved.startsWith(basePath + path.sep) && resolved !== basePath) {
+      throw new Error(`Invalid file path: ${relativePath}`);
+    }
+    return resolved;
   }
 
   private async walkDirectory(
