@@ -5,12 +5,14 @@ import { TaskCard } from './TaskCard';
 
 interface KanbanColumnProps {
   column: KanbanColumnData;
+  headerAction?: React.ReactNode;
   onTaskClick: (task: TaskWithPosition) => void;
   onRetry: (taskId: string) => void;
 }
 
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   column,
+  headerAction,
   onTaskClick,
   onRetry,
 }) => {
@@ -18,7 +20,10 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
     <div className="kanban-column">
       <div className="kanban-column-header">
         <span className="kanban-column-header__name">{column.step.name}</span>
-        <Badge label={String(column.tasks.length)} variant="outline" size="sm" />
+        <div className="kanban-column-header__actions">
+          <Badge label={String(column.tasks.length)} variant="outline" size="sm" />
+          {headerAction}
+        </div>
       </div>
 
       <div className="kanban-column-body">

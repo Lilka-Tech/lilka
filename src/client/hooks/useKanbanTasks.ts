@@ -1,16 +1,13 @@
 import { useMemo, useState } from 'react';
+import type { TaskDto } from '@/server/modules/tasks/inbound/dtos/task.dtos';
 import { trpc } from '../service';
+import type { StepData } from '@/client/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data';
+import { isStepExecutable, ENTRYPOINT_STEP_NAME, OUTPUT_STEP_NAME } from '@/client/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
 
-interface StepData {
-  id: string;
-  name: string;
-  order: number;
-  parentId?: string | null;
-}
-
-interface TaskData {
+export interface TaskData extends TaskDto {
   id: string;
   input: string;
+  output?: string | null;
   status: 'pending' | 'running' | 'completed' | 'failed';
   completedStepIds?: string[];
   targetStepId?: string | null;
@@ -39,15 +36,37 @@ export function useKanbanTasks(agencyId: string) {
     trpc.tasksRouter.queryTasksByAgency.useQuery(agencyId, {
       enabled: !!agencyId,
     });
+  const typedTasks = tasks as unknown as TaskData[];
+
+  const hasActiveTasks = typedTasks.some(
+    (t) => t.status === 'pending' || t.status === 'running',
+  );
 
   const { data: steps = [], isLoading: stepsLoading } =
     trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, {
       enabled: !!agencyId,
     });
+  const typedSteps = steps as StepData[];
 
   trpc.tasksRouter.subscribeToTasks.useSubscription(agencyId, {
-    onData: () => {
-      utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
+    enabled: hasActiveTasks,
+    onData: (updatedTask) => {
+      const updated = updatedTask as unknown as TaskData;
+      if (updated?.id && updated.agencyId === agencyId) {
+        // Optimistic update: merge the updated task into the cache immediately
+        utils.tasksRouter.queryTasksByAgency.setData(agencyId, (prev) => {
+          if (!prev) return prev;
+          const exists = prev.some((t) => (t as unknown as TaskData).id === updated.id);
+          if (exists) {
+            return prev.map((t) =>
+              (t as unknown as TaskData).id === updated.id ? (updated as unknown as typeof t) : t,
+            );
+          }
+          return [...prev, updated as unknown as (typeof prev)[number]];
+        });
+      } else {
+        utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
+      }
     },
   });
 
@@ -70,61 +89,79 @@ export function useKanbanTasks(agencyId: string) {
   });
 
   const columns = useMemo(() => {
-    const rootSteps = (steps as StepData[])
+    const allRootSteps = typedSteps
       .filter((s) => !s.parentId)
       .sort((a, b) => a.order - b.order);
 
-    if (rootSteps.length === 0) return [];
+    if (allRootSteps.length === 0) return [];
+
+    const executableSteps = allRootSteps.filter(
+      (s) =>
+        s.name !== ENTRYPOINT_STEP_NAME &&
+        s.name !== OUTPUT_STEP_NAME &&
+        isStepExecutable(s, typedSteps),
+    );
 
     const filtered = searchText
-      ? (tasks as TaskData[]).filter((t) =>
-          t.input.toLowerCase().includes(searchText.toLowerCase()),
-        )
-      : (tasks as TaskData[]);
+      ? typedTasks.filter((t) => t.input.toLowerCase().includes(searchText.toLowerCase()))
+      : typedTasks;
 
-    const columnMap: Map<string, TaskWithPosition[]> = new Map();
-    for (const step of rootSteps) {
+    const filaStep: StepData = { id: '__fila__', name: 'Fila', order: -1 };
+    const doneStep: StepData = { id: '__done__', name: 'Concluído', order: 9999 };
+
+    const columnMap = new Map<string, TaskWithPosition[]>();
+    columnMap.set(filaStep.id, []);
+    for (const step of executableSteps) {
       columnMap.set(step.id, []);
     }
+    columnMap.set(doneStep.id, []);
+
+    const execStepIdSet = new Set(executableSteps.map((s) => s.id));
 
     for (const task of filtered) {
       const completedIds = task.completedStepIds ?? [];
 
-      let columnIndex = 0;
-      for (let i = 0; i < rootSteps.length; i++) {
-        if (completedIds.includes(rootSteps[i].id)) {
-          columnIndex = i + 1;
-        }
-      }
-
-      if (columnIndex >= rootSteps.length) {
-        columnIndex = rootSteps.length - 1;
-      }
-
-      const isWaiting =
-        task.status === 'pending' && !!task.dependsOnTaskId;
-
+      const isWaiting = task.status === 'pending' && !!task.dependsOnTaskId;
       const displayStatus = isWaiting ? 'waiting' : task.status;
-
       const dependencyInfo = isWaiting
         ? `Esperando Task ${task.dependsOnTaskId?.slice(0, 8)}...`
         : undefined;
 
-      const targetStep = rootSteps[columnIndex];
-      const tasksInColumn = columnMap.get(targetStep.id);
-      tasksInColumn?.push({
+      const taskWithPos: TaskWithPosition = {
         task,
         displayStatus,
         isWaiting,
         dependencyInfo,
-      });
+      };
+
+      if (task.status === 'completed') {
+        columnMap.get(doneStep.id)!.push(taskWithPos);
+        continue;
+      }
+
+      // Find the first uncompleted executable step
+      const currentStepIndex = executableSteps.findIndex(
+        (s) => !completedIds.includes(s.id),
+      );
+
+      if (currentStepIndex === -1) {
+        // All executable steps completed
+        columnMap.get(doneStep.id)!.push(taskWithPos);
+      } else if (currentStepIndex === 0 && task.status === 'pending') {
+        // No executable step work started yet
+        columnMap.get(filaStep.id)!.push(taskWithPos);
+      } else {
+        // Currently at this executable step
+        columnMap.get(executableSteps[currentStepIndex].id)!.push(taskWithPos);
+      }
     }
 
-    return rootSteps.map((step) => ({
-      step,
-      tasks: columnMap.get(step.id) ?? [],
-    }));
-  }, [steps, tasks, searchText]);
+    return [
+      { step: filaStep, tasks: columnMap.get(filaStep.id)! },
+      ...executableSteps.map((step) => ({ step, tasks: columnMap.get(step.id)! })),
+      { step: doneStep, tasks: columnMap.get(doneStep.id)! },
+    ];
+  }, [typedSteps, typedTasks, searchText]);
 
   return {
     columns,
@@ -139,8 +176,8 @@ export function useKanbanTasks(agencyId: string) {
     deleteTask: (taskId: string) => deleteTask.mutate(taskId),
     retryTask: (taskId: string) => retryTask.mutate(taskId),
     isCreating: createTask.isPending,
-    allTasks: tasks as TaskData[],
-    rootSteps: (steps as StepData[])
+    allTasks: typedTasks,
+    rootSteps: typedSteps
       .filter((s) => !s.parentId)
       .sort((a, b) => a.order - b.order),
   };

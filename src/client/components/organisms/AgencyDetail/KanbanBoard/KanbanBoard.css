@@ -65,6 +65,12 @@
   color: var(--on-surface);
 }
 
+.kanban-column-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
 .kanban-column-body {
   flex: 1;
   display: flex;
@@ -95,7 +101,7 @@
   border-radius: var(--radius-md);
   padding: var(--spacing-3);
   cursor: pointer;
-  transition: background 0.15s, box-shadow 0.15s;
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
   border: 1px solid transparent;
 }
 
@@ -176,6 +182,13 @@
   justify-content: space-between;
   margin-top: var(--spacing-2);
   gap: var(--spacing-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-card--running {
+    animation: none;
+    border-left-color: var(--warning);
+  }
 }
 
 .task-card-dependency {
