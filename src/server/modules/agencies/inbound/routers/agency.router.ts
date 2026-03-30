@@ -1,22 +1,19 @@
-import type { TextStreamPart, ToolSet } from 'ai';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
-  type ExecuteAgencyInput,
   MutationCreateAgencyInput,
   MutationCreateAgencyOutput,
   MutationDeleteAgencyInput,
   MutationDeleteAgencyOutput,
-  MutationExecuteAgencyInput,
   MutationUpdateAgencyInput,
   MutationUpdateAgencyOutput,
+  MutationWriteAgencyOutputInput,
   QueryAgenciesOutput,
   QueryAgencyByIdInput,
   QueryAgencyByIdOutput,
   type UpdateAgencyInput,
+  type WriteAgencyOutputInput,
 } from '@/server/modules/agencies/inbound/dtos/agency.dtos';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { AgencyService } from '../../domain/services/agency.service';
 
 @Router()
@@ -74,17 +71,10 @@ export class AgencyRouter {
     return this.agencyService.deleteAgency(id);
   }
 
-  @Subscription({
-    input: MutationExecuteAgencyInput,
+  @Mutation({
+    input: MutationWriteAgencyOutputInput,
   })
-  executeAgency(
-    @Input()
-    data: ExecuteAgencyInput,
-  ): AsyncGenerator<
-    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent,
-    string,
-    unknown
-  > {
-    return this.agencyService.executeAgency(data);
+  writeOutput(@Input() data: WriteAgencyOutputInput) {
+    return this.agencyService.writeOutput(data.agencyId, data.output);
   }
 }

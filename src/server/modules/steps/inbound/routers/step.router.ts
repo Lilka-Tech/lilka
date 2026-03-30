@@ -1,15 +1,10 @@
-import type { TextStreamPart, ToolSet } from 'ai';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateStepInput,
-  type ExecuteStepSequenceInput,
   MutationCreateStepInput,
   MutationCreateStepOutput,
   MutationDeleteStepInput,
   MutationDeleteStepOutput,
-  MutationExecuteStepSequenceInput,
-  MutationExecuteStepSequenceOutput,
   MutationUpdateStepInput,
   MutationUpdateStepOutput,
   QueryStepByIdInput,
@@ -19,7 +14,6 @@ import {
   QueryStepsOutput,
   type UpdateStepInput,
 } from '@/server/modules/steps/inbound/dtos/step.dtos';
-import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { StepService } from '../../domain/services/step.service';
 
 @Router()
@@ -71,17 +65,5 @@ export class StepRouter {
   })
   deleteStep(@Input() id: string) {
     return this.stepService.deleteStep(id);
-  }
-
-  @Subscription({
-    input: MutationExecuteStepSequenceInput,
-    output: MutationExecuteStepSequenceOutput,
-  })
-  executeStepSequence(
-    @Input() data: ExecuteStepSequenceInput,
-  ): AsyncGenerator<
-    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent
-  > {
-    return this.stepService.executeStepSequence(data.agencyId, data.initialInput);
   }
 }
