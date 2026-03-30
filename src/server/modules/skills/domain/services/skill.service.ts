@@ -11,10 +11,12 @@ export interface SkillCreateData {
   description: string;
   /** @deprecated Used only by SkillsRegistry migration. Will be removed with the column. */
   promptTemplate?: string;
+  groupId?: string;
 }
 
-export interface SkillUpdateData extends Partial<SkillCreateData> {
+export interface SkillUpdateData extends Omit<Partial<SkillCreateData>, 'groupId'> {
   id: string;
+  groupId?: string | null;
 }
 
 export interface SkillFileCreateData {
@@ -56,6 +58,7 @@ export class SkillService {
       name: data.name,
       description: data.description,
       promptTemplate: data.promptTemplate ?? `# ${data.name}\n\n${data.description}\n`,
+      groupId: data.groupId,
     };
     const skill = await this.repo.create(repoData);
     await this.fileSyncService.createDefaultFiles(skill);

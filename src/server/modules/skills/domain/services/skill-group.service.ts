@@ -1,0 +1,44 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { SkillGroupEntity } from '../entities/skill-group.entity';
+
+@Injectable()
+export class SkillGroupService {
+  constructor(
+    @InjectRepository(SkillGroupEntity)
+    private readonly repository: Repository<SkillGroupEntity>,
+  ) {}
+
+  async findAll(): Promise<SkillGroupEntity[]> {
+    return this.repository.find({ relations: ['skills'], order: { name: 'ASC' } });
+  }
+
+  async findById(id: string): Promise<SkillGroupEntity | null> {
+    return this.repository.findOne({ where: { id }, relations: ['skills'] });
+  }
+
+  async create(data: { name: string; description?: string; icon?: string }): Promise<SkillGroupEntity> {
+    const group = this.repository.create(data);
+    return this.repository.save(group);
+  }
+
+  async update(data: { id: string; name?: string; description?: string; icon?: string }): Promise<SkillGroupEntity | null> {
+    const { id, ...fields } = data;
+    const cleanFields: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined) cleanFields[key] = value;
+    }
+    if (Object.keys(cleanFields).length > 0) {
+      await this.repository.update(id, cleanFields);
+    }
+    return this.findById(id);
+  }
+
+  async delete(id: string): Promise<SkillGroupEntity | null> {
+    const group = await this.findById(id);
+    if (!group) return null;
+    await this.repository.delete(id);
+    return group;
+  }
+}
