@@ -57,9 +57,9 @@ export function useAgentChat(options: UseAgentChatOptions) {
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
-  const conversationIdRef = useRef<string | null>(null);
+  const taskIdRef = useRef<string | null>(null);
 
-  const createConversation = trpc.conversationsRouter.createConversation.useMutation();
+  const createTask = trpc.tasksRouter.createTask.useMutation();
 
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
@@ -116,18 +116,17 @@ export function useAgentChat(options: UseAgentChatOptions) {
       streamHandler.reset();
 
       try {
-        if (!conversationIdRef.current) {
-          const conversation = await createConversation.mutateAsync({});
-          conversationIdRef.current = conversation.id;
+        if (!taskIdRef.current) {
+          const task = await createTask.mutateAsync({ type: 'raw', agentId });
+          taskIdRef.current = task!.id;
         }
 
         await executeStream({
           trpcUrl: TRPC_URL,
           procedure: 'messageRouter.stream',
           input: {
-            agentId,
+            taskId: taskIdRef.current,
             userPrompt: content,
-            conversationId: conversationIdRef.current,
           },
           onChunk: streamHandler.handleChunk,
           onStreamEvent: streamHandler.handleStreamEvent,
@@ -140,12 +139,12 @@ export function useAgentChat(options: UseAgentChatOptions) {
         setIsExecuting(false);
       }
     },
-    [agentId, createConversation, addErrorMessage, streamHandler],
+    [agentId, createTask, addErrorMessage, streamHandler],
   );
 
   const resetChat = useCallback(() => {
     setMessages([]);
-    conversationIdRef.current = null;
+    taskIdRef.current = null;
   }, []);
 
   return { messages, input, setInput, isExecuting, sendMessage, resetChat };
