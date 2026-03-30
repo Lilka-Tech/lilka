@@ -9,10 +9,8 @@ import { TriggerService } from '@/server/modules/triggers/domain/services/trigge
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
 import { ProviderService } from '@/server/modules/providers/domain/services/provider.service';
 import { ModelService } from '@/server/modules/models/domain/services/model.service';
-import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
 import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
-import { ConversationsService } from '@/server/modules/conversations/domain/services/conversations.service';
 import { UserSettingsEntity } from '@/server/modules/user-settings/domain/entities/user-settings.entity';
 import { SkillsRegistry } from '@/server/modules/skills/outbound/adapters/skill.registry';
 import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/ports/tools/workspace-tools.provider';
@@ -35,10 +33,8 @@ let triggerService: TriggerService;
 let userSettingsService: UserSettingsService;
 let providerService: ProviderService;
 let modelService: ModelService;
-let executionService: ExecutionService;
 let stepService: StepService;
 let taskRepo: TaskRepository;
-let conversationsService: ConversationsService;
 let settingsRepo: Repository<UserSettingsEntity>;
 
 const ALL_MODULES = [
@@ -50,11 +46,9 @@ const ALL_MODULES = [
   e2eModules['user-settings'],
   e2eModules.providers,
   e2eModules.models,
-  e2eModules.execution,
   e2eModules.steps,
   e2eModules.tasks,
   e2eModules.tools,
-  e2eModules.conversations,
 ];
 
 beforeAll(async () => {
@@ -67,10 +61,8 @@ beforeAll(async () => {
   userSettingsService = app.get(UserSettingsService);
   providerService = app.get(ProviderService);
   modelService = app.get(ModelService);
-  executionService = app.get(ExecutionService);
   stepService = app.get(StepService);
   taskRepo = app.get(TaskRepository);
-  conversationsService = app.get(ConversationsService);
   settingsRepo = app.get('UserSettingsEntityRepository');
 });
 
@@ -559,66 +551,7 @@ describe('Model/Provider Workflow', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 8. Execution History
-// ---------------------------------------------------------------------------
-describe('Execution History', () => {
-  let executionId: string;
-
-  it('creates an execution record', async () => {
-    const execution = await executionService.createExecution({
-      type: 'raw',
-      input: 'workflow test input',
-      output: 'workflow test output',
-    });
-    expect(execution.id).toBeDefined();
-    expect(execution.type).toBe('raw');
-    expect(execution.input).toBe('workflow test input');
-    expect(execution.output).toBe('workflow test output');
-    executionId = execution.id;
-  });
-
-  it('queries execution histories with pagination', async () => {
-    const histories = await executionService.queryExecutionHistories(10, 0);
-    expect(histories.length).toBeGreaterThanOrEqual(1);
-    expect(histories[0].createdAt).toBeDefined();
-  });
-
-  it('queries execution by ID with relations', async () => {
-    const found = await executionService.queryExecutionById(executionId);
-    expect(found).not.toBeNull();
-    expect(found!.id).toBe(executionId);
-    expect(found!.type).toBe('raw');
-  });
-
-  it('creates agency-typed execution', async () => {
-    const agency = await agencyService.createAgency({
-      name: 'ExecAgency',
-      description: 'd',
-      outputPath: '/tmp/exec',
-      outputFormat: 'md',
-      enableDirectChat: false,
-    });
-
-    const execution = await executionService.createExecution({
-      type: 'agency',
-      agencyId: agency.id,
-      input: 'agency exec input',
-      output: 'agency exec output',
-    });
-    expect(execution.type).toBe('agency');
-
-    const byAgency = await executionService.queryExecutionHistoriesByAgency(agency.id);
-    expect(byAgency.length).toBeGreaterThanOrEqual(1);
-
-    const byType = await executionService.queryExecutionHistoriesByType('agency');
-    expect(byType.length).toBeGreaterThanOrEqual(1);
-
-    await agencyService.deleteAgency(agency.id);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 9. Steps Workflow
+// 8. Steps Workflow
 // ---------------------------------------------------------------------------
 describe('Steps Workflow', () => {
   let agencyId: string;
@@ -688,7 +621,7 @@ describe('Steps Workflow', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 10. Tasks Workflow
+// 9. Tasks Workflow
 // ---------------------------------------------------------------------------
 describe('Tasks Workflow', () => {
   let agencyId: string;
@@ -710,8 +643,8 @@ describe('Tasks Workflow', () => {
 
   it('creates tasks via createMany', async () => {
     const tasks = await taskRepo.createMany([
-      { agencyId, input: 'Task 1' },
-      { agencyId, input: 'Task 2' },
+      { type: 'agency' as const, agencyId, input: 'Task 1' },
+      { type: 'agency' as const, agencyId, input: 'Task 2' },
     ]);
     expect(tasks.length).toBe(2);
     expect(tasks[0].status).toBe('pending');
@@ -758,29 +691,7 @@ describe('Tasks Workflow', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 11. Conversations Workflow
-// ---------------------------------------------------------------------------
-describe('Conversations Workflow', () => {
-  it('creates a conversation', async () => {
-    const conv = await conversationsService.createConversation();
-    expect(conv.id).toBeDefined();
-  });
-
-  it('queries all conversations', async () => {
-    const convs = await conversationsService.queryConversations();
-    expect(convs.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('queries conversation by ID', async () => {
-    const conv = await conversationsService.createConversation();
-    const found = await conversationsService.queryConversationById(conv.id);
-    expect(found).not.toBeNull();
-    expect(found!.id).toBe(conv.id);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 12. Skill File Management
+// 10. Skill File Management
 // ---------------------------------------------------------------------------
 describe('Skill File Management', () => {
   let skillId: string;
@@ -837,7 +748,7 @@ describe('Skill File Management', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 13. Cross-entity Relationships
+// 11. Cross-entity Relationships
 // ---------------------------------------------------------------------------
 describe('Cross-entity Relationships', () => {
   it('assigns model to agent via update', async () => {
@@ -899,32 +810,10 @@ describe('Cross-entity Relationships', () => {
     await agentService.deleteAgent(agent.id);
   });
 
-  it('creates execution linked to agency', async () => {
-    const agency = await agencyService.createAgency({
-      name: 'ExecLinkAgency',
-      description: 'd',
-      outputPath: '/tmp/exec-link',
-      outputFormat: 'md',
-      enableDirectChat: false,
-    });
-
-    const execution = await executionService.createExecution({
-      type: 'agency',
-      agencyId: agency.id,
-      input: 'linked input',
-      output: 'linked output',
-    });
-
-    const found = await executionService.queryExecutionById(execution.id);
-    expect(found).not.toBeNull();
-    expect(found!.agency).toBeDefined();
-
-    await agencyService.deleteAgency(agency.id);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// 14. Edge Cases
+// 12. Edge Cases
 // ---------------------------------------------------------------------------
 describe('Edge Cases', () => {
   it('query non-existent agent by ID returns null', async () => {
@@ -949,11 +838,6 @@ describe('Edge Cases', () => {
 
   it('query non-existent trigger by ID returns null', async () => {
     const found = await triggerService.queryTriggerById('00000000-0000-0000-0000-000000000000');
-    expect(found).toBeNull();
-  });
-
-  it('query non-existent execution by ID returns null', async () => {
-    const found = await executionService.queryExecutionById('00000000-0000-0000-0000-000000000000');
     expect(found).toBeNull();
   });
 
@@ -1064,9 +948,9 @@ describe('Edge Cases', () => {
     });
 
     const tasks = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'Batch 1' },
-      { agencyId: agency.id, input: 'Batch 2' },
-      { agencyId: agency.id, input: 'Batch 3' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'Batch 1' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'Batch 2' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'Batch 3' },
     ]);
     expect(tasks.length).toBe(3);
     expect(tasks.every((t) => t.status === 'pending')).toBe(true);

@@ -15,10 +15,11 @@ const TYPE_BADGE_MAP: Record<
   string,
   { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }
 > = {
-  agency: { label: 'Agência', variant: 'secondary' },
+  agency: { label: 'Agencia', variant: 'secondary' },
   step: { label: 'Step', variant: 'primary' },
   command: { label: 'Comando', variant: 'outline' },
   raw: { label: 'Raw', variant: 'outline' },
+  subagent: { label: 'Subagent', variant: 'outline' },
 };
 
 const truncate = (text: string | undefined | null, maxLen: number) => {
@@ -28,33 +29,25 @@ const truncate = (text: string | undefined | null, maxLen: number) => {
 
 export const HistoryPanel: React.FC = () => {
   const [filter, setFilter] = useState<FilterType>('all');
-  const [limit] = useState(50);
 
-  const allQuery = trpc.executionRouter.queryExecutionHistories.useQuery(
-    { take: limit, offset: 0 },
-    { enabled: filter === 'all' },
+  const query = trpc.tasksRouter.queryTasks.useQuery(
+    filter === 'all' ? {} : { type: filter },
   );
 
-  const typedQuery = trpc.executionRouter.queryExecutionHistoriesByType.useQuery(
-    { type: filter as 'agency' | 'step' | 'command', take: limit, offset: 0 },
-    { enabled: filter !== 'all' },
-  );
-
-  const query = filter === 'all' ? allQuery : typedQuery;
-  const executions = query.data || [];
+  const tasks = query.data || [];
 
   return (
     <div className="lilka-history-panel">
-      <PanelHeader title="Histórico de Execuções" icon="clock" />
+      <PanelHeader title="Historico de Execucoes" icon="clock" />
       <div className="history-content">
         <Typography variant="body" color="surface-variant" className="history-desc">
-          Visualize os logs e status das automações passadas.
+          Visualize os logs e status das automacoes passadas.
         </Typography>
 
         <div className="history-filters">
           <TabItem label="Todos" active={filter === 'all'} onClick={() => setFilter('all')} />
           <TabItem
-            label="Agência"
+            label="Agencia"
             active={filter === 'agency'}
             onClick={() => setFilter('agency')}
           />
@@ -69,49 +62,54 @@ export const HistoryPanel: React.FC = () => {
         <div className="history-list">
           {query.isLoading ? (
             <Typography variant="body" color="surface-variant">
-              Carregando histórico...
+              Carregando historico...
             </Typography>
           ) : query.error ? (
             <Typography variant="body" color="error">
               Erro ao carregar: {query.error.message}
             </Typography>
-          ) : executions.length === 0 ? (
+          ) : tasks.length === 0 ? (
             <EmptyState
               icon="clock"
-              title="Nenhuma execução encontrada"
-              subtitle="Quando você executar agências, comandos ou steps, o histórico aparecerá aqui."
+              title="Nenhuma execucao encontrada"
+              subtitle="Quando voce executar agencias, comandos ou steps, o historico aparecera aqui."
             />
           ) : (
-            executions.map((exec: any) => {
-              const badgeInfo = TYPE_BADGE_MAP[exec.type] || {
-                label: exec.type,
+            tasks.map((task: any) => {
+              const badgeInfo = TYPE_BADGE_MAP[task.type] || {
+                label: task.type,
                 variant: 'outline' as const,
               };
               return (
-                <Card key={exec.id} variant="outlined" className="history-card">
+                <Card key={task.id} variant="outlined" className="history-card">
                   <div className="history-card-header">
                     <Badge label={badgeInfo.label} variant={badgeInfo.variant} size="sm" />
+                    <Badge
+                      label={task.status}
+                      variant={task.status === 'completed' ? 'primary' : task.status === 'failed' ? 'error' : 'outline'}
+                      size="sm"
+                    />
                     <Typography variant="label" color="surface-variant">
-                      {new Date(exec.createdAt).toLocaleString()}
+                      {new Date(task.createdAt).toLocaleString()}
                     </Typography>
                   </div>
-                  {exec.input && (
+                  {task.input && (
                     <div className="history-card-section">
                       <Typography variant="label" color="surface-variant">
                         Input:
                       </Typography>
-                      <Typography variant="body" className="history-text-truncate" title={exec.input}>
-                        {truncate(exec.input, 100)}
+                      <Typography variant="body" className="history-text-truncate" title={task.input}>
+                        {truncate(task.input, 100)}
                       </Typography>
                     </div>
                   )}
-                  {exec.output && (
+                  {task.output && (
                     <div className="history-card-section">
                       <Typography variant="label" color="surface-variant">
                         Output:
                       </Typography>
-                      <Typography variant="body" className="history-text-truncate" title={exec.output}>
-                        {truncate(exec.output, 150)}
+                      <Typography variant="body" className="history-text-truncate" title={task.output}>
+                        {truncate(task.output, 150)}
                       </Typography>
                     </div>
                   )}

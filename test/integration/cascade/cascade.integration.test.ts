@@ -7,12 +7,10 @@ import { createTestApp, modules } from '../setup';
 import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
 import { AgentService } from '@/server/modules/agents/domain/services/agent.service';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
-import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
 import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
 import { TaskDependencyService } from '@/server/modules/tasks/domain/services/task-dependency.service';
 import { TaskExecutionService } from '@/server/modules/tasks/domain/services/task-execution.service';
 import { StepEntity } from '@/server/modules/steps/domain/entities/step.entity';
-import { ExecutionEntity } from '@/server/modules/execution/domain/entities/execution.entity';
 import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { AgentToolPermissionEntity } from '@/server/modules/agents/domain/entities/agent-tool-permission.entity';
@@ -23,12 +21,10 @@ import { ToolEntity } from '@/server/modules/tools/domain/entities/tool.entity';
 const ALL_MODULES = [
   modules.agencies,
   modules.steps,
-  modules.execution,
   modules.providers,
   modules.models,
   modules.agents,
   modules.tools,
-  modules.conversations,
   modules['user-settings'],
   modules.tasks,
   modules.skills,
@@ -42,20 +38,18 @@ describe('Cascade integration — Agency cascade delete', () => {
   let app: INestApplication;
   let agencyService: AgencyService;
   let stepService: StepService;
-  let executionService: ExecutionService;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
     agencyService = app.get(AgencyService);
     stepService = app.get(StepService);
-    executionService = app.get(ExecutionService);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('deletes agency and cascades to steps and executions', async () => {
+  it('deletes agency and cascades to steps', async () => {
     const agency = await agencyService.createAgency({
       name: 'CascadeAgency',
       description: 'Agency for cascade test',
@@ -67,39 +61,18 @@ describe('Cascade integration — Agency cascade delete', () => {
     // Agency auto-creates entrypoint step
     const detail = await agencyService.queryAgencyById(agency.id);
     expect(detail!.steps.length).toBeGreaterThanOrEqual(1);
-    const stepId = detail!.steps[0].id;
 
     // Create an additional step
-    const step2 = await stepService.createStep({
+    await stepService.createStep({
       agencyId: agency.id,
       name: 'Extra Step',
       order: 1,
     });
 
-    // Create execution records
-    await executionService.createExecution({
-      type: 'agency',
-      agencyId: agency.id,
-      input: 'cascade-test',
-      output: 'cascade-output',
-    });
-
-    await executionService.createExecution({
-      type: 'step',
-      stepId,
-      input: 'step-input',
-      output: 'step-output',
-    });
-
-    // Verify entities exist before delete
+    // Verify steps exist before delete
     const stepRepo = app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity));
-    const execRepo = app.get<Repository<ExecutionEntity>>(getRepositoryToken(ExecutionEntity));
-
     const stepsBefore = await stepRepo.find({ where: { agency: { id: agency.id } } });
     expect(stepsBefore.length).toBe(2);
-
-    const execsBefore = await execRepo.find({ where: { agency: { id: agency.id } } });
-    expect(execsBefore.length).toBeGreaterThanOrEqual(1);
 
     // Delete agency
     await agencyService.deleteAgency(agency.id);
@@ -110,10 +83,6 @@ describe('Cascade integration — Agency cascade delete', () => {
 
     const stepsAfter = await stepRepo.find({ where: { agency: { id: agency.id } } });
     expect(stepsAfter.length).toBe(0);
-
-    // Execution records referencing the agency should also be gone (onDelete: CASCADE)
-    const execsAfter = await execRepo.find({ where: { agency: { id: agency.id } } });
-    expect(execsAfter.length).toBe(0);
   });
 
   it('deletes agency and cascades to tasks', async () => {
@@ -127,8 +96,8 @@ describe('Cascade integration — Agency cascade delete', () => {
 
     const taskRepo = app.get(TaskRepository);
     await taskRepo.createMany([
-      { agencyId: agency.id, input: 'task-1' },
-      { agencyId: agency.id, input: 'task-2' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'task-1' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'task-2' },
     ]);
 
     const tasksBefore = await taskRepo.findByAgencyId(agency.id);
@@ -277,11 +246,12 @@ describe('Cascade integration — Task dependency chain', () => {
     });
 
     const [task1] = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'task-1-input' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'task-1-input' },
     ]);
 
     const [task2] = await taskRepo.createMany([
       {
+        type: 'agency' as const,
         agencyId: agency.id,
         input: 'task-2-input',
         dependsOnTaskId: task1.id,
@@ -310,11 +280,12 @@ describe('Cascade integration — Task dependency chain', () => {
     });
 
     const [independentTask] = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'independent' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'independent' },
     ]);
 
     const [dependentTask] = await taskRepo.createMany([
       {
+        type: 'agency' as const,
         agencyId: agency.id,
         input: 'dependent',
         dependsOnTaskId: independentTask.id,
@@ -353,7 +324,7 @@ describe('Cascade integration — Task dependency chain', () => {
     const stepId = detail!.steps[0].id;
 
     const [task] = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'track-steps' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'track-steps' },
     ]);
 
     // Fire step.completed event
@@ -379,7 +350,7 @@ describe('Cascade integration — Task dependency chain', () => {
     const stepId = detail!.steps[0].id;
 
     const [task] = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'dupe-test' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'dupe-test' },
     ]);
 
     // Fire the same event twice
@@ -392,61 +363,3 @@ describe('Cascade integration — Task dependency chain', () => {
   });
 });
 
-// ===========================================================================
-// 4. Cross-module step execution persists to execution table
-// ===========================================================================
-describe('Cascade integration — Execution record cross-module', () => {
-  let app: INestApplication;
-  let executionService: ExecutionService;
-
-  beforeAll(async () => {
-    ({ app } = await createTestApp(ALL_MODULES));
-    executionService = app.get(ExecutionService);
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  it('creates and queries execution records by type', async () => {
-    await executionService.createExecution({
-      type: 'raw',
-      input: 'raw-input',
-      output: 'raw-output',
-    });
-
-    const rawExecs = await executionService.queryExecutionHistoriesByType('raw');
-    expect(rawExecs.length).toBeGreaterThanOrEqual(1);
-    expect(rawExecs[0].input).toBe('raw-input');
-    expect(rawExecs[0].output).toBe('raw-output');
-  });
-
-  it('creates execution with task reference', async () => {
-    const agencyService = app.get(AgencyService);
-    const taskRepo = app.get(TaskRepository);
-
-    const agency = await agencyService.createAgency({
-      name: 'ExecTaskAgency',
-      description: 'For execution-task link',
-      outputPath: '/tmp/exec-task',
-      outputFormat: 'md',
-      enableDirectChat: false,
-    });
-
-    const [task] = await taskRepo.createMany([
-      { agencyId: agency.id, input: 'exec-task-test' },
-    ]);
-
-    await executionService.createExecution({
-      type: 'step',
-      agencyId: agency.id,
-      taskId: task.id,
-      input: 'step-input',
-      output: 'step-output',
-    });
-
-    const taskExecs = await executionService.queryExecutionsByTask(task.id);
-    expect(taskExecs.length).toBeGreaterThanOrEqual(1);
-    expect(taskExecs[0].input).toBe('step-input');
-  });
-});

@@ -172,7 +172,7 @@ export function useKanbanTasks(agencyId: string) {
       input: string;
       targetStepId?: string;
       dependsOnTaskId?: string;
-    }) => createTask.mutateAsync([{ agencyId, ...input }]),
+    }) => createTask.mutateAsync([{ type: 'agency' as const, agencyId, ...input }]),
     deleteTask: (taskId: string) => deleteTask.mutate(taskId),
     retryTask: (taskId: string) => retryTask.mutate(taskId),
     isCreating: createTask.isPending,

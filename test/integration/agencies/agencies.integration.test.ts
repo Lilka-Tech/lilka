@@ -7,7 +7,7 @@ let service: AgencyService;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([
-    modules.agencies, modules.steps, modules.execution,
+    modules.agencies, modules.steps,
     modules.providers, modules.models, modules.agents, modules.tools,
   ]));
   service = app.get(AgencyService);
