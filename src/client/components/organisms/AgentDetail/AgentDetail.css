@@ -292,6 +292,23 @@
   opacity: 0.6;
 }
 
+/* Tool group sections */
+.tool-group-section {
+  margin-bottom: var(--spacing-4);
+}
+
+.tool-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-2);
+}
+
+.tool-group-actions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
 /* Actions */
 .agent-actions {
   display: flex;

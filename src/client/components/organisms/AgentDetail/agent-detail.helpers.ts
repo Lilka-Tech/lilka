@@ -55,3 +55,70 @@ export function sortAndFilterByName<T extends NamedRecord>(items: T[] | undefine
   const normalizedQuery = query.toLowerCase();
   return sortedItems.filter((item) => item.name.toLowerCase().includes(normalizedQuery));
 }
+
+export interface ToolGroupDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  icon: string | null;
+  tools: { id: string; name: string }[];
+}
+
+export interface ToolWithPermission {
+  id: string;
+  name: string;
+  permissionState: ToolPermissionState;
+}
+
+export interface ToolGroupWithPermissions {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  icon: string | null;
+  tools: ToolWithPermission[];
+}
+
+export function buildToolGroupsWithPermissions(
+  groups: ToolGroupDto[],
+  permissions: AgentToolPermissionRecord[],
+): ToolGroupWithPermissions[] {
+  return groups.map((group) => ({
+    ...group,
+    tools: group.tools
+      .map((tool) => ({
+        ...tool,
+        permissionState: getToolPermissionState(permissions, tool.id),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+}
+
+export function filterToolGroups(
+  groups: ToolGroupWithPermissions[],
+  query: string,
+): ToolGroupWithPermissions[] {
+  if (!query.trim()) return groups;
+  const normalized = query.toLowerCase();
+  return groups
+    .map((group) => ({
+      ...group,
+      tools: group.tools.filter((tool) => tool.name.toLowerCase().includes(normalized)),
+    }))
+    .filter((group) => group.tools.length > 0);
+}
+
+export function buildGroupToolPermissions(
+  currentPermissions: AgentToolPermissionRecord[],
+  groupTools: { id: string }[],
+  state: 'allowed' | 'denied',
+): AgentToolPermissionRecord[] {
+  const groupToolIds = new Set(groupTools.map((t) => t.id));
+  const otherPermissions = currentPermissions.filter((p) => !groupToolIds.has(p.toolId));
+  if (state === 'denied') return otherPermissions;
+  return [
+    ...otherPermissions,
+    ...groupTools.map((tool) => ({ toolId: tool.id, needsApproval: false })),
+  ];
+}
