@@ -16,8 +16,6 @@ const publicProcedure = t.procedure;
 import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, MutationCreateAgencyInput, MutationCreateAgencyOutput, MutationUpdateAgencyInput, MutationUpdateAgencyOutput, MutationDeleteAgencyInput, MutationDeleteAgencyOutput, MutationWriteAgencyOutputInput } from "@/server/modules/agencies/inbound/dtos/agency.dtos";
 import { QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/modules/agents/inbound/dtos/agent.dtos";
 import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput } from "@/server/modules/commands/inbound/dtos/command.dtos";
-import { QueryConversationsOutput, QueryConversationByIdInput, QueryConversationByIdOutput, MutationCreateConversationInput, MutationCreateConversationOutput } from "@/server/modules/conversations/inbound/dtos/conversations.dtos";
-import { QueryExecutionHistoriesInput, QueryExecutionHistoriesOutput, QueryExecutionByIdInput, QueryExecutionByIdOutput, QueryExecutionByAgencyInput, QueryExecutionByAgencyOutput, QueryExecutionByTypeInput, QueryExecutionByTypeOutput, QueryExecutionByTaskInput, QueryExecutionByTaskOutput, MutationMakeExecutionInput, MutationMakeExecutionOutput } from "@/server/modules/execution/inbound/dtos/execution.dtos";
 import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput } from "../../server/modules/filesystem/inbound/routers/../dtos/filesystem.dtos";
 import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/mcp/inbound/dtos/mcp.dtos";
 import { SubscriptionStreamInput } from "../../server/modules/messages/inbound/routers/../dtos/stream.dtos";
@@ -26,7 +24,7 @@ import { QueryProvidersOutput, QueryProviderByIdInput, QueryProviderByIdOutput, 
 import { QuerySkillGroupsOutput, CreateSkillGroupSchema, SkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput, MutationDeleteSkillGroupOutput } from "@/server/modules/skills/inbound/dtos/skill-group.dtos";
 import { QuerySkillsOutput, QuerySkillByIdInput, QuerySkillByIdOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, InstallSkillMutationInput, InstallSkillMutationOutput, DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput, QuerySkillFilesInput, QuerySkillFilesOutput, CreateSkillFileSchema, SkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/modules/skills/inbound/dtos/skill.dtos";
 import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, MutationCreateStepInput, MutationCreateStepOutput, MutationUpdateStepInput, MutationUpdateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput } from "@/server/modules/steps/inbound/dtos/step.dtos";
-import { QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/modules/tasks/inbound/dtos/task.dtos";
+import { QueryTasksInput, QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTaskInput, MutationCreateTaskOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/modules/tasks/inbound/dtos/task.dtos";
 import { QueryToolGroupsOutput, QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput } from "@/server/modules/tools/inbound/dtos/tool-group.dtos";
 import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/modules/tools/inbound/dtos/tool.dtos";
 import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/modules/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
@@ -101,45 +99,6 @@ const appRouter = t.router({
     deleteCommand: publicProcedure
       .input(MutationDeleteCommandInput)
       .output(MutationDeleteCommandOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  conversationsRouter: t.router({
-    queryConversations: publicProcedure
-      .output(QueryConversationsOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryConversationById: publicProcedure
-      .input(QueryConversationByIdInput)
-      .output(QueryConversationByIdOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createConversation: publicProcedure
-      .input(MutationCreateConversationInput)
-      .output(MutationCreateConversationOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  executionRouter: t.router({
-    queryExecutionHistories: publicProcedure
-      .input(QueryExecutionHistoriesInput)
-      .output(QueryExecutionHistoriesOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryExecutionById: publicProcedure
-      .input(QueryExecutionByIdInput)
-      .output(QueryExecutionByIdOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryExecutionHistoriesByAgency: publicProcedure
-      .input(QueryExecutionByAgencyInput)
-      .output(QueryExecutionByAgencyOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryExecutionHistoriesByType: publicProcedure
-      .input(QueryExecutionByTypeInput)
-      .output(QueryExecutionByTypeOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryExecutionsByTask: publicProcedure
-      .input(QueryExecutionByTaskInput)
-      .output(QueryExecutionByTaskOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    makeExecution: publicProcedure
-      .input(MutationMakeExecutionInput)
-      .output(MutationMakeExecutionOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   filesystemRouter: t.router({
@@ -327,6 +286,7 @@ const appRouter = t.router({
     }),
   tasksRouter: t.router({
     queryTasks: publicProcedure
+      .input(QueryTasksInput)
       .output(QueryTasksOutput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTaskById: publicProcedure
@@ -341,6 +301,10 @@ const appRouter = t.router({
       .input(QueryTasksByStatusInput)
       .output(QueryTasksByStatusOutput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createTask: publicProcedure
+      .input(MutationCreateTaskInput)
+      .output(MutationCreateTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createTasks: publicProcedure
       .input(MutationCreateTasksInput)
       .output(MutationCreateTasksOutput)

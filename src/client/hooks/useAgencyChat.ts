@@ -25,7 +25,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(agencyId, {
     enabled: !!agencyId,
   });
-  const createConversation = trpc.conversationsRouter.createConversation.useMutation();
+  const createTask = trpc.tasksRouter.createTask.useMutation();
 
   const sendMessage = useCallback(
     async (content: string) => {
@@ -36,7 +36,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
       setIsExecuting(true);
 
       try {
-        const conversation = await createConversation.mutateAsync({});
+        const task = await createTask.mutateAsync({ type: 'agency', agencyId });
         const steps = [...(agencyQuery.data.steps ?? [])]
           .filter((s) => s.agent)
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -51,11 +51,9 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
             trpcUrl: TRPC_URL,
             procedure: 'messageRouter.stream',
             input: {
-              agentId: step.agent!.id,
-              conversationId: conversation.id,
+              taskId: task!.id,
               userPrompt: currentInput,
-              agencyId,
-              stepId: step.id,
+              agentIdOverride: step.agent!.id,
             },
             onChunk: (chunk) => {
               parser.addChunk(chunk);
@@ -94,7 +92,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
         setIsExecuting(false);
       }
     },
-    [agencyId, agencyQuery.data, createConversation],
+    [agencyId, agencyQuery.data, createTask],
   );
 
   return { messages, input, setInput, isExecuting, sendMessage };

@@ -1,29 +1,47 @@
-import { useCallback } from 'react';
-import { useStreamExecution } from './useStreamExecution';
+import { useCallback, useRef, useState } from 'react';
+import { config } from '../config';
+import { trpc } from '../service';
+import { executeStream, type StreamCallback, type ErrorCallback } from '../utils/stream';
+
+const { trpcUrl: TRPC_URL } = config;
 
 export interface UseCommandExecutionOptions {
   commandId: string;
   agentId: string;
-  onChunk?: (chunk: string) => void;
-  onError?: (error: Error) => void;
+  onChunk?: StreamCallback;
+  onError?: ErrorCallback;
 }
 
 export function useCommandExecution(options: UseCommandExecutionOptions) {
   const { commandId, agentId, onChunk, onError } = options;
-  const buildInput = useCallback(
-    (input: string) => ({
-      agentId,
-      conversationId: crypto.randomUUID(),
-      userPrompt: input,
-      commandId,
-    }),
-    [commandId, agentId],
+  const [isExecuting, setIsExecuting] = useState(false);
+  const createTask = trpc.tasksRouter.createTask.useMutation();
+  const taskIdRef = useRef<string | null>(null);
+
+  const execute = useCallback(
+    async (input: string) => {
+      if (!input) return;
+      setIsExecuting(true);
+      try {
+        const task = await createTask.mutateAsync({ type: 'command', agentId, commandId });
+        taskIdRef.current = task!.id;
+
+        await executeStream({
+          trpcUrl: TRPC_URL,
+          procedure: 'messageRouter.stream',
+          input: {
+            taskId: taskIdRef.current,
+            userPrompt: input,
+          },
+          onChunk,
+          onError,
+        });
+      } finally {
+        setIsExecuting(false);
+      }
+    },
+    [commandId, agentId, createTask, onChunk, onError],
   );
 
-  return useStreamExecution({
-    procedure: 'messageRouter.stream',
-    buildInput,
-    onChunk,
-    onError,
-  });
+  return { execute, isExecuting };
 }
