@@ -123,7 +123,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
 
         await executeStream({
           trpcUrl: TRPC_URL,
-          procedure: 'agentRouter.onExecute',
+          procedure: 'messageRouter.stream',
           input: {
             agentId,
             userPrompt: content,

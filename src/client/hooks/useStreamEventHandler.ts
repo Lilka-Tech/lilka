@@ -116,20 +116,6 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           onUpdate({ ...s });
           break;
         }
-        case 'quality-gate-result': {
-          const qgEvent = event as any;
-          const qgPart: MessagePart = {
-            type: 'text',
-            text: qgEvent.passed
-              ? `✓ Quality gate passed: ${qgEvent.feedback}`
-              : `✗ Quality gate failed (attempt ${qgEvent.attempt}/${qgEvent.maxRetries}): ${qgEvent.feedback}`,
-          };
-          s.parts.push(qgPart);
-          s.currentTextPart = null;
-          s.fullResponse = '';
-          onUpdate({ ...s });
-          break;
-        }
       }
     },
     [onUpdate, onToolAction],

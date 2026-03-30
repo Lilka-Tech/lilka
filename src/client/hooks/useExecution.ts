@@ -2,31 +2,37 @@ import { useCallback } from 'react';
 import { useStreamExecution } from './useStreamExecution';
 
 interface UseExecutionOptions {
-  procedure: string;
-  entityKey: string;
-  entityId: string;
+  agentId: string;
   onChunk?: (chunk: string) => void;
   onError?: (error: Error) => void;
+  agencyId?: string;
+  commandId?: string;
 }
 
 export function useExecution(options: UseExecutionOptions) {
-  const { procedure, entityKey, entityId, onChunk, onError } = options;
+  const { agentId, onChunk, onError, agencyId, commandId } = options;
   const buildInput = useCallback(
-    (input: string) => ({ [entityKey]: entityId, input }),
-    [entityKey, entityId],
+    (input: string) => ({
+      agentId,
+      conversationId: crypto.randomUUID(),
+      userPrompt: input,
+      ...(agencyId && { agencyId }),
+      ...(commandId && { commandId }),
+    }),
+    [agentId, agencyId, commandId],
   );
-  return useStreamExecution({ procedure, buildInput, onChunk, onError });
+  return useStreamExecution({ procedure: 'messageRouter.stream', buildInput, onChunk, onError });
 }
 
 export function useAgencyExecution(opts: {
   agencyId: string;
+  agentId: string;
   onChunk?: (chunk: string) => void;
   onError?: (error: Error) => void;
 }) {
   return useExecution({
-    procedure: 'agencyRouter.executeAgency',
-    entityKey: 'agencyId',
-    entityId: opts.agencyId,
+    agentId: opts.agentId,
+    agencyId: opts.agencyId,
     onChunk: opts.onChunk,
     onError: opts.onError,
   });
@@ -34,13 +40,13 @@ export function useAgencyExecution(opts: {
 
 export function useCommandExecution(opts: {
   commandId: string;
+  agentId: string;
   onChunk?: (chunk: string) => void;
   onError?: (error: Error) => void;
 }) {
   return useExecution({
-    procedure: 'commandRouter.executeCommand',
-    entityKey: 'commandId',
-    entityId: opts.commandId,
+    agentId: opts.agentId,
+    commandId: opts.commandId,
     onChunk: opts.onChunk,
     onError: opts.onError,
   });
