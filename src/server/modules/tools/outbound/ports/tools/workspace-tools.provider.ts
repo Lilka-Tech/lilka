@@ -1,11 +1,10 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
+import { AgentService } from '@/server/modules/agents/domain/services/agent.service';
+import { StepService } from '@/server/modules/steps/domain/services/step.service';
+import { CommandService } from '@/server/modules/commands/domain/services/command.service';
 import { ToolRegistry } from '../tool.registry';
 import { WorkspaceToolSchemas } from './workspace.tools';
-import { WorkspaceDataBridge } from '@/server/modules/bridge/domain/services/workspace-data.bridge';
-import type { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
-import type { AgentService } from '@/server/modules/agents/domain/services/agent.service';
-import type { StepService } from '@/server/modules/steps/domain/services/step.service';
-import type { CommandService } from '@/server/modules/commands/domain/services/command.service';
 import {
   mapAgencySummary,
   mapAgentSummary,
@@ -19,14 +18,14 @@ type ToolResult = unknown;
 export class WorkspaceToolsProvider implements OnApplicationBootstrap {
   constructor(
     private readonly toolRegistry: ToolRegistry,
-    private readonly bridge: WorkspaceDataBridge,
+    private readonly agencyService: AgencyService,
+    private readonly agentService: AgentService,
+    private readonly stepService: StepService,
+    private readonly commandService: CommandService,
   ) {}
 
   async onApplicationBootstrap() {
-    const { agencyService, agentService, stepService, commandService } =
-      this.bridge.getServices();
-
-    this.registerAllTools(agencyService, agentService, stepService, commandService);
+    this.registerAllTools(this.agencyService, this.agentService, this.stepService, this.commandService);
   }
 
   private registerAllTools(
