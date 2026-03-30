@@ -6,8 +6,7 @@ import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { AgentService } from '@/server/modules/agents/domain/services/agent.service';
 import { CommandService } from '@/server/modules/commands/domain/services/command.service';
-import { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
-import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
+import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
 import { AiContract } from '../contracts/ai.contract';
 import { MessageEntity } from '../entities/message.entity';
@@ -20,27 +19,32 @@ export class MessageService {
   constructor(
     @InjectRepository(MessageEntity)
     private readonly messageRepository: Repository<MessageEntity>,
-    @InjectRepository(ConversationEntity)
-    private readonly conversationRepository: Repository<ConversationEntity>,
+    @InjectRepository(TaskEntity)
+    private readonly taskRepository: Repository<TaskEntity>,
     private readonly messageMapper: MessageMapper,
     private readonly aiContract: AiContract,
     private readonly userSettingsService: UserSettingsService,
     private readonly historyService: MessageHistoryService,
     private readonly agentService: AgentService,
     private readonly commandService: CommandService,
-    private readonly executionService: ExecutionService,
   ) {}
 
   public async *generateStream(
     input: StreamInput,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
-    const agent = await this.agentService.queryAgentById(input.agentId);
-    if (!agent) throw new Error(`Agent ${input.agentId} not found`);
+    const task = await this.taskRepository.findOne({ where: { id: input.taskId } });
+    if (!task) throw new Error(`Task ${input.taskId} not found`);
+
+    const agentId = input.agentIdOverride ?? task.agentId;
+    if (!agentId) throw new Error(`No agentId for task ${input.taskId}`);
+
+    const agent = await this.agentService.queryAgentById(agentId);
+    if (!agent) throw new Error(`Agent ${agentId} not found`);
 
     let userPrompt = input.userPrompt;
 
-    if (input.commandId) {
-      const command = await this.commandService.queryCommandById(input.commandId);
+    if (task.commandId) {
+      const command = await this.commandService.queryCommandById(task.commandId);
       if (command?.inputTemplate) {
         userPrompt = command.inputTemplate.includes('{{input}}')
           ? command.inputTemplate.replace('{{input}}', input.userPrompt)
@@ -51,9 +55,8 @@ export class MessageService {
     const userSettings = await this.getUserSettings();
     const parsedPrompt = this.messageMapper.parseUserPromptFilesParts(userPrompt);
 
-    await this.historyService.ensureConversationExists(input.conversationId);
-    const history = await this.historyService.getMessageHistory(input.conversationId);
-    await this.historyService.saveUserPrompt(parsedPrompt, input.conversationId);
+    const history = await this.historyService.getMessageHistory(input.taskId);
+    await this.historyService.saveUserPrompt(parsedPrompt, input.taskId);
 
     const modelMessages = this.messageMapper.toModelMessages(parsedPrompt, history);
     const settings = this.messageMapper.mapGenerationSettings(agent, userSettings);
@@ -68,16 +71,7 @@ export class MessageService {
 
     const accumulatedText = yield* resultStream;
 
-    await this.historyService.saveAssistantResponse(input.conversationId, accumulatedText);
-
-    await this.executionService.createExecution({
-      type: input.commandId ? 'command' : input.stepId ? 'step' : input.agencyId ? 'agency' : 'raw',
-      agencyId: input.agencyId,
-      stepId: input.stepId,
-      commandId: input.commandId,
-      input: userPrompt,
-      output: accumulatedText,
-    });
+    await this.historyService.saveAssistantResponse(input.taskId, accumulatedText);
 
     return accumulatedText;
   }
@@ -88,9 +82,7 @@ export class MessageService {
 
   private getModelFromAgent(agent: AgentEntity) {
     const model = agent.model;
-
     if (!model) throw new Error('Agent model not found');
-
     return model;
   }
 
@@ -101,16 +93,14 @@ export class MessageService {
     await this.messageRepository.update(input.messageId, {
       content: input.content,
     });
-
     return this.messageRepository.findOne({
       where: { id: input.messageId },
     });
   }
 
-  async getMessagesByConversation(conversationId: string): Promise<MessageEntity[]> {
+  async getMessagesByTask(taskId: string): Promise<MessageEntity[]> {
     return this.messageRepository.find({
-      where: { conversation: { id: conversationId } },
-      relations: ['toolCalls'],
+      where: { task: { id: taskId } },
       order: { createdAt: 'ASC' },
     });
   }
