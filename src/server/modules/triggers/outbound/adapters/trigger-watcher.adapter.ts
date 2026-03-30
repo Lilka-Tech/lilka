@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
@@ -6,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import * as chokidar from 'chokidar';
-import { AgencyExecutionBridge } from '@/server/modules/bridge/domain/services/agency-execution.bridge';
+import { MessageService } from '@/server/modules/messages/domain/services/message.service';
+import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { TriggerService } from '../../domain/services/trigger.service';
 
@@ -17,7 +19,8 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
 
   constructor(
     private readonly triggerService: TriggerService,
-    private readonly bridge: AgencyExecutionBridge,
+    private readonly messageService: MessageService,
+    private readonly agencyService: AgencyService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -93,14 +96,36 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
     const input = `File ${event === 'add' ? 'added' : 'modified'}: ${filePath}`;
     this.logger.log(`Triggering agency ${agencyId} — ${input}`);
 
-    const stream = this.bridge.executeAgency({ agencyId, input });
-
     void (async () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        for await (const _chunk of stream) {
-          // consume the stream to completion
+        const agency = await this.agencyService.queryAgencyById(agencyId);
+        if (!agency) throw new Error(`Agency ${agencyId} not found`);
+
+        const steps = [...agency.steps].sort((a, b) => a.order - b.order);
+        let currentInput = input;
+        const conversationId = randomUUID();
+
+        for (const step of steps) {
+          if (!step.agent) continue;
+
+          const stream = this.messageService.generateStream({
+            agentId: step.agent.id,
+            conversationId,
+            userPrompt: currentInput,
+            agencyId,
+            stepId: step.id,
+          });
+
+          const iterator = stream[Symbol.asyncIterator]();
+          while (true) {
+            const { value, done } = await iterator.next();
+            if (done) {
+              currentInput = value;
+              break;
+            }
+          }
         }
+
         this.logger.log(`Agency ${agencyId} execution completed for ${filePath}`);
       } catch (error) {
         this.logger.error(`Agency ${agencyId} execution failed for ${filePath}`, error);
