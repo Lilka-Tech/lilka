@@ -9,8 +9,6 @@ import { HelpersModule } from './common/helpers/helpers.module';
 import { AgencyModule } from './modules/agencies/agency.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { CommandsModule } from './modules/commands/commands.module';
-import { ConversationsModule } from './modules/conversations/conversations.module';
-import { ExecutionModule } from './modules/execution/execution.module';
 import { FilesystemModule } from './modules/filesystem/filesystem.module';
 import { McpModule } from './modules/mcp/mcp.module';
 import { ModelsModule } from './modules/models/models.module';
@@ -48,8 +46,6 @@ const DomainModules = [
   AgentsModule,
   FilesystemModule,
   CommandsModule,
-  ConversationsModule,
-  ExecutionModule,
   McpModule,
   ModelsModule,
   ProvidersModule,

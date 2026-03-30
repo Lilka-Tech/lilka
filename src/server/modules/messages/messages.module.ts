@@ -2,10 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentsModule } from '@/server/modules/agents/agents.module';
 import { CommandsModule } from '@/server/modules/commands/commands.module';
-import { ExecutionModule } from '@/server/modules/execution/execution.module';
 import { UserSettingsModule } from '@/server/modules/user-settings/user-settings.module';
 import { ToolsModule } from '@/server/modules/tools/tools.module';
-import { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
+import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 import { AiContract } from './domain/contracts/ai.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessageMapper } from './domain/mappers/message.mapper';
@@ -19,12 +18,11 @@ import { MessageRouter } from './inbound/routers/message.router';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MessageEntity, ConversationEntity]),
+    TypeOrmModule.forFeature([MessageEntity, TaskEntity]),
     UserSettingsModule,
     ToolsModule,
     AgentsModule,
     CommandsModule,
-    ExecutionModule,
   ],
   providers: [
     MessageService,
