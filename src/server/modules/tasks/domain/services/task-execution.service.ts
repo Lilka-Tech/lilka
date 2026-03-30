@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { TextStreamPart, ToolSet } from 'ai';
-import { AgencyExecutionBridge } from '@/server/modules/bridge/domain/services/agency-execution.bridge';
+import { MessageService } from '@/server/modules/messages/domain/services/message.service';
+import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import type { AppExecutionStreamChunk, QualityGateResultEvent } from '@/shared/stream-events';
 import { TaskEntity } from '../entities/task.entity';
@@ -15,7 +17,8 @@ export class TaskExecutionService {
 
   constructor(
     private readonly repo: TaskRepository,
-    private readonly agencyExecutionBridge: AgencyExecutionBridge,
+    private readonly messageService: MessageService,
+    private readonly agencyService: AgencyService,
     private readonly eventEmitter: EventEmitter2,
     private readonly stream: TaskStreamService,
   ) {}
@@ -96,32 +99,41 @@ export class TaskExecutionService {
   }
 
   private async runExecution(task: TaskEntity): Promise<string> {
-    const stream = this.agencyExecutionBridge.executeAgency({
-      agencyId: task.agency.id,
-      input: task.input,
-      taskId: task.id,
-    });
+    const agency = await this.agencyService.queryAgencyById(task.agency.id);
+    if (!agency) throw new Error(`Agency ${task.agency.id} not found`);
 
-    const iterator = stream[Symbol.asyncIterator]();
-    let currentStepId: string | undefined;
+    const steps = [...agency.steps].sort((a, b) => a.order - b.order);
+    let currentInput = task.input;
+    const conversationId = randomUUID();
 
-    while (true) {
-      const { value, done } = await iterator.next();
-      if (done) return value;
+    for (const step of steps) {
+      if (!step.agent) continue;
 
-      if ('type' in value && value.type === 'step-context') {
-        currentStepId = (value as { stepId: string }).stepId;
-        continue;
+      const stream = this.messageService.generateStream({
+        agentId: step.agent.id,
+        conversationId,
+        userPrompt: currentInput,
+        agencyId: agency.id,
+        stepId: step.id,
+      });
+
+      const iterator = stream[Symbol.asyncIterator]();
+      while (true) {
+        const { value, done } = await iterator.next();
+        if (done) {
+          currentInput = value;
+          break;
+        }
+        this.forwardChunk(task.id, value);
       }
-
-      this.forwardChunk(task.id, value, currentStepId);
     }
+
+    return currentInput;
   }
 
   private forwardChunk(
     taskId: string,
     chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | QualityGateResultEvent,
-    currentStepId?: string,
   ) {
     if (!('type' in chunk)) return;
 
@@ -130,9 +142,6 @@ export class TaskExecutionService {
       chunk as AppExecutionStreamChunk,
     );
     if (progressChunk) {
-      if (currentStepId && !progressChunk.stepId) {
-        progressChunk.stepId = currentStepId;
-      }
       this.stream.publishChunk(progressChunk);
     }
   }
