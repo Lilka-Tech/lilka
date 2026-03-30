@@ -10,7 +10,7 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
-import type { ConversationEntity } from '@/server/modules/conversations/domain/entities/conversation.entity';
+import type { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 
 @Entity()
 export class MessageEntity {
@@ -26,9 +26,9 @@ export class MessageEntity {
   @Column({ type: 'simple-json', nullable: true })
   providerOptions?: SharedV3ProviderOptions | undefined;
 
-  @ManyToOne('ConversationEntity', (conversation: ConversationEntity) => conversation.messages)
-  @JoinColumn({ name: 'conversationId' })
-  conversation!: Relation<ConversationEntity>;
+  @ManyToOne('TaskEntity', (task: TaskEntity) => task.messages)
+  @JoinColumn({ name: 'taskId' })
+  task!: Relation<TaskEntity>;
 
   @CreateDateColumn()
   createdAt!: Date;
