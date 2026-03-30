@@ -36,12 +36,13 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
     setToolsFilter,
     skillsFilter,
     setSkillsFilter,
-    filteredTools,
+    filteredToolGroups,
     filteredSkills,
-    getToolState,
     handleToolPermissionChange,
     handleAllowAllTools,
     handleDenyAllTools,
+    handleAllowGroupTools,
+    handleDenyGroupTools,
     agentSkills,
     handleSkillToggle,
     handleAllowAllSkills,
@@ -91,27 +92,42 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           value={toolsFilter}
           onChange={(e) => setToolsFilter(e.target.value)}
         />
-        <div className="agent-chips-list">
-          {filteredTools.length > 0 ? (
-            filteredTools.map((tool) => {
-              const state = getToolState(tool.id);
-              const nextState = state === 'denied' ? 'allowed' : state === 'allowed' ? 'ask' : 'denied';
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  className={`agent-chip agent-chip--tool-${state}`}
-                  onClick={() => handleToolPermissionChange(tool.id, nextState)}
-                  title={`${tool.name}: ${state === 'denied' ? 'Negado' : state === 'allowed' ? 'Permitido' : 'Perguntar'}`}
-                >
-                  {tool.name}
-                </button>
-              );
-            })
-          ) : (
-            <Typography variant="body" color="surface-variant">Nenhuma ferramenta disponivel.</Typography>
-          )}
-        </div>
+
+        {filteredToolGroups.length > 0 ? (
+          filteredToolGroups.map((group) => (
+            <div key={group.id} className="tool-group-section">
+              <div className="tool-group-header">
+                <Typography variant="subtitle">{group.name}</Typography>
+                <div className="tool-group-actions">
+                  <Button variant="ghost" size="sm" onClick={() => handleAllowGroupTools(group.slug)}>
+                    Permitir Todas
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleDenyGroupTools(group.slug)} style={{ color: 'var(--error)' }}>
+                    Negar Todas
+                  </Button>
+                </div>
+              </div>
+              <div className="agent-chips-list">
+                {group.tools.map((tool) => {
+                  const nextState = tool.permissionState === 'denied' ? 'allowed' : tool.permissionState === 'allowed' ? 'ask' : 'denied';
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      className={`agent-chip agent-chip--tool-${tool.permissionState}`}
+                      onClick={() => handleToolPermissionChange(tool.id, nextState)}
+                      title={`${tool.name}: ${tool.permissionState === 'denied' ? 'Negado' : tool.permissionState === 'allowed' ? 'Permitido' : 'Perguntar'}`}
+                    >
+                      {tool.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        ) : (
+          <Typography variant="body" color="surface-variant">Nenhuma ferramenta disponivel.</Typography>
+        )}
       </div>
 
       <div className="agent-config-section">
