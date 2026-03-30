@@ -60,18 +60,23 @@ describe('MessageService.generateStream', () => {
         saveUserPrompt: async () => ({}),
         saveAssistantResponse: async () => {},
       } as any,
+      {
+        queryAgentById: async () => ({ id: 'agent-1', model: 'test-model' }),
+      } as any,
+      {
+        queryCommandById: async () => null,
+      } as any,
+      {
+        createExecution: async () => ({}),
+      } as any,
     );
 
     const { result } = await collectGeneratorResult(
-      service.generateStream(
-        {
-          model: 'test-model',
-        } as any,
-        {
-          userPrompt: 'new prompt',
-          conversationId: 'conversation-1',
-        },
-      ),
+      service.generateStream({
+        agentId: 'agent-1',
+        conversationId: 'conversation-1',
+        userPrompt: 'new prompt',
+      }),
     );
 
     expect(result).toBe('assistant output');

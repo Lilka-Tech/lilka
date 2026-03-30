@@ -24,12 +24,6 @@ describe('AgentService', () => {
         createToolPermissions: async () => {},
         resolveSkills: async () => [],
       } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return '';
-        },
-      } as any,
     );
 
     await service.queryAgents();
