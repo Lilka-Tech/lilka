@@ -37,16 +37,17 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
     skillsFilter,
     setSkillsFilter,
     filteredToolGroups,
-    filteredSkills,
+    filteredSkillGroups,
     handleToolPermissionChange,
     handleAllowAllTools,
     handleDenyAllTools,
     handleAllowGroupTools,
     handleDenyGroupTools,
-    agentSkills,
     handleSkillToggle,
     handleAllowAllSkills,
     handleDisableAllSkills,
+    handleActivateGroupSkills,
+    handleDeactivateGroupSkills,
   } = config;
 
   return (
@@ -151,25 +152,38 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           value={skillsFilter}
           onChange={(e) => setSkillsFilter(e.target.value)}
         />
-        <div className="agent-chips-list">
-          {filteredSkills.length > 0 ? (
-            filteredSkills.map((skill) => {
-              const isEnabled = agentSkills.some((item) => item.id === skill.id);
-              return (
-                <button
-                  key={skill.id}
-                  type="button"
-                  className={`agent-chip ${isEnabled ? 'agent-chip--active' : 'agent-chip--inactive'}`}
-                  onClick={() => handleSkillToggle(skill.id, !isEnabled)}
-                >
-                  {skill.name}
-                </button>
-              );
-            })
-          ) : (
-            <Typography variant="body" color="surface-variant">Nenhuma skill disponivel.</Typography>
-          )}
-        </div>
+
+        {filteredSkillGroups.length > 0 ? (
+          filteredSkillGroups.map((group) => (
+            <div key={group.id ?? 'ungrouped'} className="tool-group-section">
+              <div className="tool-group-header">
+                <Typography variant="subtitle">{group.name}</Typography>
+                <div className="tool-group-actions">
+                  <Button variant="ghost" size="sm" onClick={() => handleActivateGroupSkills(group.id)}>
+                    Ativar Todas
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleDeactivateGroupSkills(group.id)} style={{ color: 'var(--error)' }}>
+                    Desativar Todas
+                  </Button>
+                </div>
+              </div>
+              <div className="agent-chips-list">
+                {group.skills.map((skill) => (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    className={`agent-chip ${skill.isEnabled ? 'agent-chip--active' : 'agent-chip--inactive'}`}
+                    onClick={() => handleSkillToggle(skill.id, !skill.isEnabled)}
+                  >
+                    {skill.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
+        ) : (
+          <Typography variant="body" color="surface-variant">Nenhuma skill disponivel.</Typography>
+        )}
       </div>
 
       <div className="agent-actions">

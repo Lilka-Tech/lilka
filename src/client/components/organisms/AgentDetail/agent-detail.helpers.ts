@@ -122,3 +122,82 @@ export function buildGroupToolPermissions(
     ...groupTools.map((tool) => ({ toolId: tool.id, needsApproval: false })),
   ];
 }
+
+// ── Skill Groups ──────────────────────────────────────────────
+
+export interface SkillGroupDto {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  skills: { id: string; name: string; description: string }[];
+}
+
+export interface SkillWithState {
+  id: string;
+  name: string;
+  isEnabled: boolean;
+}
+
+export interface SkillGroupWithState {
+  id: string | null;
+  name: string;
+  skills: SkillWithState[];
+}
+
+export function buildSkillGroupsWithState(
+  groups: SkillGroupDto[],
+  allSkills: { id: string; name: string; groupId?: string | null }[],
+  agentSkillIds: Set<string>,
+): SkillGroupWithState[] {
+  const groupedSkillIds = new Set<string>();
+
+  const result: SkillGroupWithState[] = groups.map((group) => {
+    const skills = group.skills
+      .map((s) => {
+        groupedSkillIds.add(s.id);
+        return { id: s.id, name: s.name, isEnabled: agentSkillIds.has(s.id) };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { id: group.id, name: group.name, skills };
+  });
+
+  const ungrouped = allSkills
+    .filter((s) => !groupedSkillIds.has(s.id))
+    .map((s) => ({ id: s.id, name: s.name, isEnabled: agentSkillIds.has(s.id) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (ungrouped.length > 0) {
+    result.push({ id: null, name: 'Sem grupo', skills: ungrouped });
+  }
+
+  return result;
+}
+
+export function filterSkillGroups(
+  groups: SkillGroupWithState[],
+  query: string,
+): SkillGroupWithState[] {
+  if (!query.trim()) return groups;
+  const normalized = query.toLowerCase();
+  return groups
+    .map((group) => ({
+      ...group,
+      skills: group.skills.filter((s) => s.name.toLowerCase().includes(normalized)),
+    }))
+    .filter((group) => group.skills.length > 0);
+}
+
+export function buildGroupSkillIds(
+  currentSkillIds: string[],
+  groupSkills: { id: string }[],
+  action: 'activate' | 'deactivate',
+): string[] {
+  const groupIds = new Set(groupSkills.map((s) => s.id));
+  if (action === 'deactivate') {
+    return currentSkillIds.filter((id) => !groupIds.has(id));
+  }
+  const merged = new Set(currentSkillIds);
+  for (const s of groupSkills) merged.add(s.id);
+  return [...merged];
+}

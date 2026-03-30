@@ -3,22 +3,21 @@ import { useModels } from '../../../hooks/useModels';
 import type { ModelOption } from '../../../hooks/useModels';
 import { trpc } from '../../../service';
 import {
+  buildGroupSkillIds,
   buildGroupToolPermissions,
+  buildSkillGroupsWithState,
   buildToolGroupsWithPermissions,
   buildUpdatedSkillIds,
   buildUpdatedToolPermissions,
+  filterSkillGroups,
   filterToolGroups,
   getToolPermissionState,
   type AgentSkillRecord,
   type AgentToolPermissionRecord,
+  type SkillGroupWithState,
   type ToolGroupWithPermissions,
   type ToolPermissionState,
 } from './agent-detail.helpers';
-
-interface AgentSkillOption {
-  id: string;
-  name: string;
-}
 
 interface AgentModelSummary {
   id: string;
@@ -55,7 +54,7 @@ export interface AgentConfigState {
   skillsFilter: string;
   setSkillsFilter: (value: string) => void;
   filteredToolGroups: ToolGroupWithPermissions[];
-  filteredSkills: AgentSkillOption[];
+  filteredSkillGroups: SkillGroupWithState[];
   getToolState: (toolId: string) => ToolPermissionState;
   handleToolPermissionChange: (toolId: string, state: ToolPermissionState) => void;
   handleAllowAllTools: () => void;
@@ -66,6 +65,8 @@ export interface AgentConfigState {
   handleSkillToggle: (skillId: string, enabled: boolean) => void;
   handleAllowAllSkills: () => void;
   handleDisableAllSkills: () => void;
+  handleActivateGroupSkills: (groupId: string | null) => void;
+  handleDeactivateGroupSkills: (groupId: string | null) => void;
 }
 
 export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOptions): AgentConfigState {
@@ -75,6 +76,7 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
 
   const { data: rawToolGroups } = trpc.toolGroupRouter.queryToolGroups.useQuery();
   const { data: rawSkills } = trpc.skillRouter.querySkills.useQuery();
+  const { data: rawSkillGroups } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
   const agentToolPermissions = (agent?.toolPermissions || []) as AgentToolPermissionRecord[];
   const agentSkills = (agent?.skills || []) as AgentSkillRecord[];
@@ -89,14 +91,22 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
     [toolGroups, toolsFilter],
   );
 
-  const allSkills = useMemo(() => (rawSkills ?? []) as AgentSkillOption[], [rawSkills]);
-  const filteredSkills = useMemo(() => {
-    if (!allSkills.length) return [];
-    const sorted = [...allSkills].sort((a, b) => a.name.localeCompare(b.name));
-    if (!skillsFilter.trim()) return sorted;
-    const q = skillsFilter.toLowerCase();
-    return sorted.filter((s) => s.name.toLowerCase().includes(q));
-  }, [allSkills, skillsFilter]);
+  const agentSkillIdSet = useMemo(
+    () => new Set(agentSkills.map((s) => s.id)),
+    [agentSkills],
+  );
+
+  const allSkills = useMemo(() => (rawSkills ?? []) as { id: string; name: string; groupId?: string | null }[], [rawSkills]);
+
+  const skillGroups = useMemo(
+    () => buildSkillGroupsWithState((rawSkillGroups ?? []) as any[], allSkills, agentSkillIdSet),
+    [rawSkillGroups, allSkills, agentSkillIdSet],
+  );
+
+  const filteredSkillGroups = useMemo(
+    () => filterSkillGroups(skillGroups, skillsFilter),
+    [skillGroups, skillsFilter],
+  );
 
   const handleToolPermissionChange = useCallback(
     (toolId: string, state: ToolPermissionState) => {
@@ -159,10 +169,39 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
     [agent, agentToolPermissions, toolGroups, agentId, updateAgent],
   );
 
+  const handleActivateGroupSkills = useCallback(
+    (groupId: string | null) => {
+      if (!agentId || !agent) return;
+      const group = skillGroups.find((g) => g.id === groupId);
+      if (!group) return;
+      const currentIds = agentSkills.map((s) => s.id);
+      updateAgent.mutate({
+        id: agentId,
+        skillIds: buildGroupSkillIds(currentIds, group.skills, 'activate'),
+      });
+    },
+    [agent, agentSkills, skillGroups, agentId, updateAgent],
+  );
+
+  const handleDeactivateGroupSkills = useCallback(
+    (groupId: string | null) => {
+      if (!agentId || !agent) return;
+      const group = skillGroups.find((g) => g.id === groupId);
+      if (!group) return;
+      const currentIds = agentSkills.map((s) => s.id);
+      updateAgent.mutate({
+        id: agentId,
+        skillIds: buildGroupSkillIds(currentIds, group.skills, 'deactivate'),
+      });
+    },
+    [agent, agentSkills, skillGroups, agentId, updateAgent],
+  );
+
   const handleAllowAllSkills = useCallback(() => {
-    if (!agentId || !agent || !allSkills.length) return;
-    updateAgent.mutate({ id: agentId, skillIds: allSkills.map((skill) => skill.id) });
-  }, [agent, allSkills, agentId, updateAgent]);
+    if (!agentId || !agent || !skillGroups.length) return;
+    const allIds = skillGroups.flatMap((g) => g.skills.map((s) => s.id));
+    updateAgent.mutate({ id: agentId, skillIds: allIds });
+  }, [agent, skillGroups, agentId, updateAgent]);
 
   const handleDisableAllSkills = useCallback(() => {
     if (!agentId || !agent) return;
@@ -176,7 +215,7 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
     skillsFilter,
     setSkillsFilter,
     filteredToolGroups,
-    filteredSkills,
+    filteredSkillGroups,
     getToolState: (toolId: string) => getToolPermissionState(agentToolPermissions, toolId),
     handleToolPermissionChange,
     handleAllowAllTools,
@@ -187,5 +226,7 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
     handleSkillToggle,
     handleAllowAllSkills,
     handleDisableAllSkills,
+    handleActivateGroupSkills,
+    handleDeactivateGroupSkills,
   };
 }
