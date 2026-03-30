@@ -3,6 +3,8 @@ import { AgencyService } from '@/server/modules/agencies/domain/services/agency.
 import { AgentService } from '@/server/modules/agents/domain/services/agent.service';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
 import { CommandService } from '@/server/modules/commands/domain/services/command.service';
+import { ToolService } from '@/server/modules/tools/domain/services/tool.service';
+import { ToolGroupService } from '@/server/modules/tools/domain/services/tool-group.service';
 import { ToolRegistry } from '../tool.registry';
 import { WorkspaceToolSchemas } from './workspace.tools';
 import {
@@ -22,10 +24,13 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
     private readonly agentService: AgentService,
     private readonly stepService: StepService,
     private readonly commandService: CommandService,
+    private readonly toolService: ToolService,
+    private readonly toolGroupService: ToolGroupService,
   ) {}
 
   async onApplicationBootstrap() {
     this.registerAllTools(this.agencyService, this.agentService, this.stepService, this.commandService);
+    await this.seedWorkspaceToolGroups();
   }
 
   private registerAllTools(
@@ -138,6 +143,28 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
       const command = await commandService.createCommand({ name, description, agentId, inputTemplate });
       return { success: true, entity: 'command', action: 'created', id: command.id, name: command.name, navigateTo: { panel: 'COMMANDS_DASHBOARD' } };
     });
+  }
+
+  // ── Seed ──────────────────────────────────────────────────────────────
+
+  private async seedWorkspaceToolGroups(): Promise<void> {
+    const group = await this.toolGroupService.findBySlug('workspace');
+    if (!group) return;
+
+    for (const [toolName, schema] of Object.entries(WorkspaceToolSchemas)) {
+      const existing = await this.toolService.queryTools({ name: toolName });
+      if (existing.length === 0) {
+        await this.toolService.createTool({
+          name: toolName,
+          description: schema.description,
+          parametersSchema: schema.parametersSchema,
+          source: 'internal',
+          groupId: group.id,
+        });
+      } else if (!existing[0].groupId) {
+        await this.toolService.updateTool(existing[0].id, { groupId: group.id });
+      }
+    }
   }
 
   // ── Helper ────────────────────────────────────────────────────────────
