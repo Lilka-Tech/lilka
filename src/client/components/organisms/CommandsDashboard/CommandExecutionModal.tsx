@@ -8,6 +8,7 @@ import './CommandExecutionModal.css';
 interface CommandExecutionModalProps {
   commandId: string;
   commandName: string;
+  agentId: string;
   inputTemplate?: string;
   onClose: () => void;
 }
@@ -15,6 +16,7 @@ interface CommandExecutionModalProps {
 export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
   commandId,
   commandName,
+  agentId,
   inputTemplate,
   onClose,
 }) => {
@@ -23,6 +25,7 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
 
   const execution = useCommandExecution({
     commandId,
+    agentId,
     onChunk: (chunk) => setOutput((prev) => prev + chunk),
     onError: (err) => setOutput(`Erro: ${err.message}`),
   });

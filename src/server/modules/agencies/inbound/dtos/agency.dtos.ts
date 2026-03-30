@@ -38,6 +38,7 @@ const StepOutputSchema = z
     name: z.string(),
     description: z.string().nullable().optional(),
     order: z.number().optional(),
+    agent: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
   });
 
 const AgencyRefSchema = z.object({ id: z.string(), name: z.string() });
