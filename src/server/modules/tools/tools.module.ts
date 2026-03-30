@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/modules/agencies/agency.module';
 import { AgentsModule } from '@/server/modules/agents/agents.module';
@@ -15,7 +15,7 @@ import { ToolsSeed } from './outbound/seed/tool.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, AgentToolPermissionEntity]), AgencyModule, AgentsModule, StepsModule, CommandsModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, AgentToolPermissionEntity]), AgencyModule, forwardRef(() => AgentsModule), StepsModule, CommandsModule],
   providers: [
     ToolRouter, ToolService, ToolAdapter, ToolRegistry,
     WorkspaceToolsProvider, ToolsSeed, WorkspaceToolsPermissionsSeed,
