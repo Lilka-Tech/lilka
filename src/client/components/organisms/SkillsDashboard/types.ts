@@ -20,3 +20,11 @@ export interface OpenTab {
   path: string;
   isDirty: boolean;
 }
+
+export interface SkillGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  skills: { id: string; name: string; description: string }[];
+}

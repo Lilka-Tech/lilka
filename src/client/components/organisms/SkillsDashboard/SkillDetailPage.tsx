@@ -23,14 +23,17 @@ export const SkillDetailPage: React.FC = () => {
     selectedSkillId || '',
     { enabled: !!selectedSkillId },
   );
+  const { data: skillGroups } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [groupId, setGroupId] = useState<string | null>(null);
 
   useEffect(() => {
     if (skill) {
       setName(skill.name || '');
       setDescription(skill.description || '');
+      setGroupId((skill as any).groupId ?? null);
     }
   }, [skill]);
 
@@ -38,6 +41,7 @@ export const SkillDetailPage: React.FC = () => {
     onSuccess: () => {
       utils.skillRouter.querySkills.invalidate();
       utils.skillRouter.querySkillById.invalidate(selectedSkillId || '');
+      utils.skillGroupRouter.querySkillGroups.invalidate();
     },
     onError: (err) => showError(`Erro ao salvar: ${err.message}`),
   });
@@ -66,6 +70,14 @@ export const SkillDetailPage: React.FC = () => {
     setDescription(value);
     if (value.trim()) debouncedSave('description', value);
   }, [debouncedSave]);
+
+  const handleGroupChange = useCallback((value: string) => {
+    const newGroupId = value === '' ? null : value;
+    setGroupId(newGroupId);
+    if (selectedSkillId) {
+      updateSkill.mutate({ id: selectedSkillId, groupId: newGroupId });
+    }
+  }, [selectedSkillId, updateSkill]);
 
   const handleDelete = async () => {
     if (!selectedSkillId) return;
@@ -124,6 +136,20 @@ export const SkillDetailPage: React.FC = () => {
             value={description}
             onChange={(e) => handleDescriptionChange(e.target.value)}
           />
+          <div className="form-field">
+            <label className="form-field__label" htmlFor="skill-group">Grupo</label>
+            <select
+              id="skill-group"
+              className="form-field__input"
+              value={groupId ?? ''}
+              onChange={(e) => handleGroupChange(e.target.value)}
+            >
+              <option value="">Sem grupo</option>
+              {(skillGroups ?? []).map((g) => (
+                <option key={g.id} value={g.id}>{g.name}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <SkillIDE skillId={selectedSkillId!} />

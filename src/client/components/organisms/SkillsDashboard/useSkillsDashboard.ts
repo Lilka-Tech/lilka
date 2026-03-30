@@ -15,6 +15,7 @@ export const useSkillsDashboard = () => {
   const utils = trpc.useUtils();
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
+  const { data: skillGroups, isLoading: isGroupsLoading } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
   // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
   const findOnline = (trpc.skillRouter.findOnlineSkills as any).useMutation({
@@ -43,6 +44,7 @@ export const useSkillsDashboard = () => {
   const createSkill = trpc.skillRouter.createSkill.useMutation({
     onSuccess: (data) => {
       utils.skillRouter.querySkills.invalidate();
+      utils.skillGroupRouter.querySkillGroups.invalidate();
       showSuccess('Skill criada com sucesso!');
       if (data?.id) {
         setSelectedSkillId(data.id);
@@ -62,6 +64,39 @@ export const useSkillsDashboard = () => {
     onError: (err) => {
       showError(`Erro ao excluir skill: ${err.message || 'Erro desconhecido'}`);
     },
+  });
+
+  const createSkillGroup = trpc.skillGroupRouter.createSkillGroup.useMutation({
+    onSuccess: () => {
+      utils.skillGroupRouter.querySkillGroups.invalidate();
+      showSuccess('Grupo criado!');
+    },
+    onError: (err) => showError(`Erro ao criar grupo: ${err.message}`),
+  });
+
+  const updateSkillGroup = trpc.skillGroupRouter.updateSkillGroup.useMutation({
+    onSuccess: () => {
+      utils.skillGroupRouter.querySkillGroups.invalidate();
+      showSuccess('Grupo atualizado!');
+    },
+    onError: (err) => showError(`Erro ao atualizar grupo: ${err.message}`),
+  });
+
+  const deleteSkillGroup = trpc.skillGroupRouter.deleteSkillGroup.useMutation({
+    onSuccess: () => {
+      utils.skillGroupRouter.querySkillGroups.invalidate();
+      utils.skillRouter.querySkills.invalidate();
+      showSuccess('Grupo excluído!');
+    },
+    onError: (err) => showError(`Erro ao excluir grupo: ${err.message}`),
+  });
+
+  const updateSkillMutation = trpc.skillRouter.updateSkill.useMutation({
+    onSuccess: () => {
+      utils.skillRouter.querySkills.invalidate();
+      utils.skillGroupRouter.querySkillGroups.invalidate();
+    },
+    onError: (err) => showError(`Erro ao atualizar skill: ${err.message}`),
   });
 
   const handleSearch = useCallback(() => {
@@ -105,6 +140,30 @@ export const useSkillsDashboard = () => {
     [setSelectedSkillId, setActivePanel],
   );
 
+  const handleCreateGroup = useCallback(
+    (name: string) => { createSkillGroup.mutate({ name }); },
+    [createSkillGroup],
+  );
+
+  const handleUpdateGroup = useCallback(
+    (id: string, data: { name?: string; description?: string }) => {
+      updateSkillGroup.mutate({ id, ...data });
+    },
+    [updateSkillGroup],
+  );
+
+  const handleDeleteGroup = useCallback(
+    (id: string) => { deleteSkillGroup.mutate(id); },
+    [deleteSkillGroup],
+  );
+
+  const handleMoveSkillToGroup = useCallback(
+    (skillId: string, groupId: string | null) => {
+      updateSkillMutation.mutate({ id: skillId, groupId });
+    },
+    [updateSkillMutation],
+  );
+
   return {
     skills,
     isLoading,
@@ -122,5 +181,11 @@ export const useSkillsDashboard = () => {
     handleDelete,
     handleView,
     isCreatePending: createSkill.isPending,
+    skillGroups,
+    isGroupsLoading,
+    handleCreateGroup,
+    handleUpdateGroup,
+    handleDeleteGroup,
+    handleMoveSkillToGroup,
   };
 };
