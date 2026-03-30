@@ -37,9 +37,9 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
 
       try {
         const conversation = await createConversation.mutateAsync({});
-        const steps = [...agencyQuery.data.steps]
+        const steps = [...(agencyQuery.data.steps ?? [])]
           .filter((s) => s.agent)
-          .sort((a, b) => a.order - b.order);
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
         let currentInput = content;
 

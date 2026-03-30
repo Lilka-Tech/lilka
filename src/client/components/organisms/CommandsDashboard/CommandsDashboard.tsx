@@ -26,6 +26,7 @@ export const CommandsDashboard: React.FC = () => {
   const [executingCommand, setExecutingCommand] = useState<{
     id: string;
     name: string;
+    agentId: string;
     inputTemplate?: string;
   } | null>(null);
   const { filtered, search, setSearch } = useFilteredList({
@@ -100,6 +101,7 @@ export const CommandsDashboard: React.FC = () => {
                         setExecutingCommand({
                           id: command.id,
                           name: command.name,
+                          agentId: (command as any).agent?.id ?? '',
                           inputTemplate: (command as { inputTemplate?: string }).inputTemplate,
                         });
                       }}
@@ -129,6 +131,7 @@ export const CommandsDashboard: React.FC = () => {
         <CommandExecutionModal
           commandId={executingCommand.id}
           commandName={executingCommand.name}
+          agentId={executingCommand.agentId}
           inputTemplate={executingCommand.inputTemplate}
           onClose={() => setExecutingCommand(null)}
         />
