@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TaskEntity } from '../entities/task.entity';
+import { TaskEntity, type TaskType } from '../entities/task.entity';
 
 interface TaskCreateData {
-  agencyId: string;
-  input: string;
+  type: TaskType;
+  input?: string;
+  agentId?: string;
+  agencyId?: string;
+  stepId?: string;
+  commandId?: string;
   targetStepId?: string;
   dependsOnTaskId?: string;
 }
@@ -14,6 +18,7 @@ interface TaskUpdateData {
   id: string;
   input?: string;
   output?: string | null;
+  agentId?: string | null;
   targetStepId?: string;
   dependsOnTaskId?: string;
   completedStepIds?: string[];
@@ -27,46 +32,77 @@ export class TaskRepository {
     private readonly repo: Repository<TaskEntity>,
   ) {}
 
-  findAll() {
-    return this.repo.find({ relations: ['agency'] });
+  findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
+    const where: any = {};
+    if (filter?.type) where.type = filter.type;
+    if (filter?.status) where.status = filter.status;
+    if (filter?.agencyId) where.agencyId = filter.agencyId;
+    return this.repo.find({ where, relations: ['agency', 'agent'], order: { createdAt: 'DESC' } });
   }
 
   findById(id: string) {
-    return this.repo.findOne({ where: { id }, relations: ['agency'] });
+    return this.repo.findOne({ where: { id }, relations: ['agency', 'agent', 'messages'] });
   }
 
   findByStatus(status: TaskEntity['status']) {
-    return this.repo.find({ where: { status }, relations: ['agency'] });
+    return this.repo.find({ where: { status }, relations: ['agency', 'agent'] });
   }
 
   findByAgencyId(agencyId: string) {
     return this.repo.find({
       where: { agency: { id: agencyId } },
-      relations: ['agency'],
+      relations: ['agency', 'agent'],
+      order: { createdAt: 'DESC' },
     });
+  }
+
+  async create(data: TaskCreateData) {
+    const task = this.repo.create({
+      type: data.type,
+      input: data.input ?? '',
+      agentId: data.agentId,
+      agencyId: data.agencyId,
+      stepId: data.stepId,
+      commandId: data.commandId,
+      targetStepId: data.targetStepId,
+      dependsOnTaskId: data.dependsOnTaskId,
+      status: 'pending',
+    });
+    const saved = await this.repo.save(task);
+    return this.findById(saved.id);
   }
 
   async createMany(inputs: TaskCreateData[]) {
     const tasks = inputs.map((input) =>
       this.repo.create({
+        type: input.type,
+        input: input.input ?? '',
+        agentId: input.agentId,
         agencyId: input.agencyId,
-        input: input.input,
+        stepId: input.stepId,
+        commandId: input.commandId,
         targetStepId: input.targetStepId,
         dependsOnTaskId: input.dependsOnTaskId,
         status: 'pending',
       }),
     );
-
     const saved = await this.repo.save(tasks);
     return this.repo.find({
       where: saved.map((t) => ({ id: t.id })),
-      relations: ['agency'],
+      relations: ['agency', 'agent'],
     });
   }
 
   async update(input: TaskUpdateData) {
-    await this.repo.update(input.id, input);
-    return this.findById(input.id);
+    const { id, ...fields } = input;
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      if (v !== undefined) clean[k] = v;
+    }
+    if (Object.keys(clean).length > 0) {
+      await this.repo.update(id, clean);
+    }
+    return this.findById(id);
   }
 
   async delete(id: string) {
@@ -84,11 +120,7 @@ export class TaskRepository {
     await this.repo.update(id, { status });
   }
 
-  async updateExecutionState(
-    id: string,
-    status: TaskEntity['status'],
-    output?: string | null,
-  ) {
+  async updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null) {
     await this.repo.update(id, {
       status,
       ...(output !== undefined ? { output } : {}),
