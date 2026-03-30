@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
@@ -7,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import * as chokidar from 'chokidar';
-import { MessageService } from '@/server/modules/messages/domain/services/message.service';
-import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
+import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
+import { TaskExecutionService } from '@/server/modules/tasks/domain/services/task-execution.service';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { TriggerService } from '../../domain/services/trigger.service';
 
@@ -19,8 +18,8 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
 
   constructor(
     private readonly triggerService: TriggerService,
-    private readonly messageService: MessageService,
-    private readonly agencyService: AgencyService,
+    private readonly taskRepository: TaskRepository,
+    private readonly taskExecution: TaskExecutionService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -98,35 +97,14 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
 
     void (async () => {
       try {
-        const agency = await this.agencyService.queryAgencyById(agencyId);
-        if (!agency) throw new Error(`Agency ${agencyId} not found`);
-
-        const steps = [...agency.steps].sort((a, b) => a.order - b.order);
-        let currentInput = input;
-        const conversationId = randomUUID();
-
-        for (const step of steps) {
-          if (!step.agent) continue;
-
-          const stream = this.messageService.generateStream({
-            agentId: step.agent.id,
-            conversationId,
-            userPrompt: currentInput,
-            agencyId,
-            stepId: step.id,
-          });
-
-          const iterator = stream[Symbol.asyncIterator]();
-          while (true) {
-            const { value, done } = await iterator.next();
-            if (done) {
-              currentInput = value;
-              break;
-            }
-          }
+        const task = await this.taskRepository.create({
+          type: 'agency',
+          agencyId,
+          input,
+        });
+        if (task) {
+          this.taskExecution.executeSafely(task.id);
         }
-
-        this.logger.log(`Agency ${agencyId} execution completed for ${filePath}`);
       } catch (error) {
         this.logger.error(`Agency ${agencyId} execution failed for ${filePath}`, error);
       }

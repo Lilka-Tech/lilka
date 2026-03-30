@@ -21,6 +21,6 @@ import { TasksRouter } from './inbound/routers/tasks.router';
     TaskStreamService,
     StepLifecycleListener,
   ],
-  exports: [TaskStreamService],
+  exports: [TaskStreamService, TaskRepository, TaskExecutionService],
 })
 export class TasksModule {}

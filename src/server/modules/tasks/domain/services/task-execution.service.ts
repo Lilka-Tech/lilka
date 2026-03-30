@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { TextStreamPart, ToolSet } from 'ai';
@@ -36,7 +35,7 @@ export class TaskExecutionService {
 
       this.eventEmitter.emit('task.completed', {
         taskId: task.id,
-        agencyId: task.agency.id,
+        agencyId: task.agencyId,
       });
     } catch (err) {
       const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
@@ -99,22 +98,21 @@ export class TaskExecutionService {
   }
 
   private async runExecution(task: TaskEntity): Promise<string> {
-    const agency = await this.agencyService.queryAgencyById(task.agency.id);
-    if (!agency) throw new Error(`Agency ${task.agency.id} not found`);
+    if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
+
+    const agency = await this.agencyService.queryAgencyById(task.agencyId);
+    if (!agency) throw new Error(`Agency ${task.agencyId} not found`);
 
     const steps = [...agency.steps].sort((a, b) => a.order - b.order);
     let currentInput = task.input;
-    const conversationId = randomUUID();
 
     for (const step of steps) {
       if (!step.agent) continue;
 
       const stream = this.messageService.generateStream({
-        agentId: step.agent.id,
-        conversationId,
+        taskId: task.id,
         userPrompt: currentInput,
-        agencyId: agency.id,
-        stepId: step.id,
+        agentIdOverride: step.agent.id,
       });
 
       const iterator = stream[Symbol.asyncIterator]();
