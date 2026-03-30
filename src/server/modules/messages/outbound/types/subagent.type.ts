@@ -1,1 +1,1 @@
-export type { SharedSubagentStreamEvent as SubagentStreamEvent } from '@/shared/stream-events';
+export type { SharedSubagentStreamEvent as SubagentStreamEvent } from '@/server/modules/messages/domain/types/stream-events';

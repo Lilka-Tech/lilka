@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { getStreamText } from '@/shared/stream-events';
-import type { AppStreamTextDelta, AppStreamReasoningDelta } from '@/shared/stream-events';
+import { getStreamText } from '@/server/modules/messages/domain/types/stream-events';
+import type { AppStreamTextDelta, AppStreamReasoningDelta } from '@/server/modules/messages/domain/types/stream-events';
 
 describe('getStreamText', () => {
   it('extracts text from textDelta field (highest priority)', () => {

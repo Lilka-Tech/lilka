@@ -1,6 +1,6 @@
 import type { TaskProgressChunk } from './task-stream.service';
-import type { AppExecutionStreamChunk } from '@/shared/stream-events';
-import { getStreamText } from '@/shared/stream-events';
+import type { AppExecutionStreamChunk } from '@/server/modules/messages/domain/types/stream-events';
+import { getStreamText } from '@/server/modules/messages/domain/types/stream-events';
 
 export function mapChunkToTaskProgress(
   taskId: string,

@@ -1,5 +1,5 @@
-import type { AppStreamEvent, SharedSubagentStreamEvent } from '@/shared/stream-events';
-import { getStreamText } from '@/shared/stream-events';
+import type { AppStreamEvent, SharedSubagentStreamEvent } from '@/server/modules/messages/domain/types/stream-events';
+import { getStreamText } from '@/server/modules/messages/domain/types/stream-events';
 
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;

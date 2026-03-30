@@ -4,7 +4,7 @@ import type { TextStreamPart, ToolSet } from 'ai';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
 import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
 import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { AppExecutionStreamChunk, QualityGateResultEvent } from '@/shared/stream-events';
+import type { AppExecutionStreamChunk, QualityGateResultEvent } from '@/server/modules/messages/domain/types/stream-events';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { mapChunkToTaskProgress } from './task-progress-chunk.mapper';
