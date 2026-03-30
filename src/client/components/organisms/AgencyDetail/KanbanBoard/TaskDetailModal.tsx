@@ -147,10 +147,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   const isActive = task.status === 'running' || task.status === 'pending';
 
-  const { data: executions = [], refetch: refetchExecutions } = trpc.executionRouter.queryExecutionsByTask.useQuery(
-    { taskId: task.id },
-    { enabled: !!task.id, refetchInterval: isActive ? 5000 : false },
-  );
+  // Execution records were removed in the unified task model refactor.
+  // Step-level execution data now comes from task progress events.
+  const executions: unknown[] = [];
+  const refetchExecutions = () => Promise.resolve();
 
   const { data: steps = [] } = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, {
     enabled: !!agencyId,

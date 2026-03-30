@@ -8,7 +8,7 @@ let repo: TaskRepository;
 let agencyId: string;
 
 beforeAll(async () => {
-  ({ app } = await createE2EApp([e2eModules.tasks, e2eModules.agencies, e2eModules.providers, e2eModules.models, e2eModules.execution, e2eModules.steps, e2eModules.tools]));
+  ({ app } = await createE2EApp([e2eModules.tasks, e2eModules.agencies, e2eModules.providers, e2eModules.models, e2eModules.steps, e2eModules.tools]));
   repo = app.get(TaskRepository);
   const agencyService = app.get(AgencyService);
   const agency = await agencyService.createAgency({ name: 'TaskAgency', description: 'd', outputPath: '/tmp' });
@@ -21,7 +21,7 @@ afterAll(async () => {
 
 describe('Tasks E2E', () => {
   it('creates, queries, and deletes tasks', async () => {
-    const [task] = await repo.createMany([{ agencyId, input: 'e2e test task' }]);
+    const [task] = await repo.createMany([{ type: 'agency' as const, agencyId, input: 'e2e test task' }]);
     expect(task.id).toBeDefined();
 
     const all = await repo.findAll();

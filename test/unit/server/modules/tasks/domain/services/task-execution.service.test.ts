@@ -69,6 +69,7 @@ describe('TaskExecutionService', () => {
       id: 't-1',
       status: 'pending',
       output: null,
+      agencyId: 'a-1',
       agency: { id: 'a-1' },
     } as any;
     const persistedStates: Array<{ status: string; output: string | null }> = [];
@@ -110,6 +111,7 @@ describe('TaskExecutionService', () => {
       status: 'pending',
       input: 'initial input',
       output: null,
+      agencyId: 'a-1',
       agency: { id: 'a-1' },
     } as any;
 
@@ -129,7 +131,7 @@ describe('TaskExecutionService', () => {
         generateStream: async function* (input: any) {
           streamCalls.push(input);
           yield { type: 'text-delta', textDelta: 'chunk' } as any;
-          return `output-from-${input.stepId}`;
+          return `output-from-${input.agentIdOverride}`;
         },
       } as any,
       {
@@ -151,12 +153,12 @@ describe('TaskExecutionService', () => {
     await service.execute(task.id);
 
     expect(streamCalls).toHaveLength(2);
-    expect(streamCalls[0].agentId).toBe('agent-1');
-    expect(streamCalls[0].stepId).toBe('s-1');
-    expect(streamCalls[1].agentId).toBe('agent-2');
-    expect(streamCalls[1].stepId).toBe('s-2');
+    expect(streamCalls[0].agentIdOverride).toBe('agent-1');
+    expect(streamCalls[0].taskId).toBe('t-1');
+    expect(streamCalls[1].agentIdOverride).toBe('agent-2');
+    expect(streamCalls[1].taskId).toBe('t-1');
     // Second step receives output of first step as input
-    expect(streamCalls[1].userPrompt).toBe('output-from-s-1');
-    expect(task.output).toBe('output-from-s-2');
+    expect(streamCalls[1].userPrompt).toBe('output-from-agent-1');
+    expect(task.output).toBe('output-from-agent-2');
   });
 });

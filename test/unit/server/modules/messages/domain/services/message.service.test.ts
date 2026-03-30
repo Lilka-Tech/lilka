@@ -20,15 +20,19 @@ describe('MessageService.generateStream', () => {
       },
     };
 
+    const taskRepositoryMock = {
+      findOne: async () => ({
+        id: 'task-1',
+        agentId: 'agent-1',
+        commandId: null,
+      }),
+    };
+
     let capturedHistory: any[] = [];
 
     const service = new MessageService(
       messageRepositoryMock as any,
-      {
-        findOne: async () => ({ id: 'conversation-1' }),
-        save: async (data: any) => data,
-        create: (data: any) => data,
-      } as any,
+      taskRepositoryMock as any,
       {
         parseUserPromptFilesParts: () => [{ type: 'text', text: 'new prompt' }],
         toModelMessages: (_currentPrompt: any, inputHistory: any[]) => {
@@ -50,9 +54,6 @@ describe('MessageService.generateStream', () => {
         getOrCreateUserSettings: async () => ({ defaultTemperature: 0 }),
       } as any,
       {
-        ensureConversationExists: async () => {
-          callOrder.push('ensureConversationExists');
-        },
         getMessageHistory: async () => {
           callOrder.push('getMessageHistory');
           return history as any;
@@ -66,22 +67,17 @@ describe('MessageService.generateStream', () => {
       {
         queryCommandById: async () => null,
       } as any,
-      {
-        createExecution: async () => ({}),
-      } as any,
     );
 
     const { result } = await collectGeneratorResult(
       service.generateStream({
-        agentId: 'agent-1',
-        conversationId: 'conversation-1',
+        taskId: 'task-1',
         userPrompt: 'new prompt',
       }),
     );
 
     expect(result).toBe('assistant output');
     expect(capturedHistory).toEqual(history);
-    expect(callOrder[0]).toBe('ensureConversationExists');
-    expect(callOrder[1]).toBe('getMessageHistory');
+    expect(callOrder[0]).toBe('getMessageHistory');
   });
 });

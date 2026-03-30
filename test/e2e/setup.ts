@@ -9,8 +9,6 @@ import { HelpersModule } from '@/server/common/helpers/helpers.module';
 import { AgencyModule } from '@/server/modules/agencies/agency.module';
 import { AgentsModule } from '@/server/modules/agents/agents.module';
 import { CommandsModule } from '@/server/modules/commands/commands.module';
-import { ConversationsModule } from '@/server/modules/conversations/conversations.module';
-import { ExecutionModule } from '@/server/modules/execution/execution.module';
 import { ModelsModule } from '@/server/modules/models/models.module';
 import { ProvidersSeed } from '@/server/modules/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/modules/providers/providers.module';
@@ -69,11 +67,9 @@ export async function createE2EApp(modules: any[] = []) {
 }
 
 export const e2eModules = {
-  conversations: ConversationsModule,
   providers: ProvidersModule,
   models: ModelsModule,
   'user-settings': UserSettingsModule,
-  execution: ExecutionModule,
   agents: AgentsModule,
   commands: CommandsModule,
   steps: StepsModule,

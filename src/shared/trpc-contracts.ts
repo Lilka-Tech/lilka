@@ -38,27 +38,6 @@ export {
   MutationExecuteCommandOutput,
 } from '@/server/modules/commands/inbound/dtos/command.dtos';
 export {
-  QueryConversationsOutput,
-  QueryConversationByIdInput,
-  QueryConversationByIdOutput,
-  MutationCreateConversationInput,
-  MutationCreateConversationOutput,
-} from '@/server/modules/conversations/inbound/dtos/conversations.dtos';
-export {
-  QueryExecutionHistoriesInput,
-  QueryExecutionHistoriesOutput,
-  QueryExecutionByIdInput,
-  QueryExecutionByIdOutput,
-  QueryExecutionByAgencyInput,
-  QueryExecutionByAgencyOutput,
-  QueryExecutionByTypeInput,
-  QueryExecutionByTypeOutput,
-  QueryExecutionByTaskInput,
-  QueryExecutionByTaskOutput,
-  MutationMakeExecutionInput,
-  MutationMakeExecutionOutput,
-} from '@/server/modules/execution/inbound/dtos/execution.dtos';
-export {
   ListDirectoryInput,
   ListDirectoryOutput,
   ReadFileInput,

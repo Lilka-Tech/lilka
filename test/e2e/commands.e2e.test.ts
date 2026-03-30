@@ -8,7 +8,7 @@ let service: CommandService;
 let agentId: string;
 
 beforeAll(async () => {
-  ({ app } = await createE2EApp([e2eModules.commands, e2eModules.agents, e2eModules.execution, e2eModules.providers, e2eModules.models, e2eModules.tools]));
+  ({ app } = await createE2EApp([e2eModules.commands, e2eModules.agents, e2eModules.providers, e2eModules.models, e2eModules.tools]));
   service = app.get(CommandService);
   const agentService = app.get(AgentService);
   const agent = await agentService.createAgent({ name: 'CmdAgent', description: 'd', systemPrompt: 's' });

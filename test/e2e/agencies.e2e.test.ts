@@ -7,7 +7,7 @@ let service: AgencyService;
 
 beforeAll(async () => {
   ({ app } = await createE2EApp([
-    e2eModules.agencies, e2eModules.steps, e2eModules.execution,
+    e2eModules.agencies, e2eModules.steps,
     e2eModules.providers, e2eModules.models, e2eModules.agents, e2eModules.tools,
   ]));
   service = app.get(AgencyService);

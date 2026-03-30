@@ -9,6 +9,7 @@ import { ProviderEntity } from '@/server/modules/providers/domain/entities/provi
 import { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { MessageEntity } from '@/server/modules/messages/domain/entities/message.entity';
+import { TaskEntity } from '@/server/modules/tasks/domain/entities/task.entity';
 import { collectGeneratorResult } from '../../utils/collect-generator-result';
 
 // ---------------------------------------------------------------------------
@@ -89,6 +90,23 @@ async function seedAgent(
   );
 }
 
+async function seedTask(
+  app: INestApplication,
+  agent: AgentEntity,
+  input = 'test input',
+): Promise<TaskEntity> {
+  const taskRepo = app.get<Repository<TaskEntity>>(
+    getRepositoryToken(TaskEntity),
+  );
+  return taskRepo.save(
+    taskRepo.create({
+      type: 'raw',
+      input,
+      agentId: agent.id,
+    }),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Custom app builder that injects the mock AI adapter
 // ---------------------------------------------------------------------------
@@ -118,12 +136,10 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const allModules = [
     modules.agencies,
     modules.steps,
-    modules.execution,
     modules.providers,
     modules.models,
     modules.agents,
     modules.tools,
-    modules.conversations,
     modules['user-settings'],
     modules.tasks,
     modules.skills,
@@ -185,10 +201,10 @@ describe('Streaming integration — Agent message streaming', () => {
   });
 
   it('streams text-delta chunks and accumulates correct text', async () => {
+    const task = await seedTask(app, agent, 'Say hello');
     const stream = messageService.generateStream({
-      agentId: agent.id,
+      taskId: task.id,
       userPrompt: 'Say hello',
-      conversationId: crypto.randomUUID(),
     });
 
     const { chunks, result } = await collectGeneratorResult(stream);
@@ -201,12 +217,11 @@ describe('Streaming integration — Agent message streaming', () => {
     expect(result).toBe('Hello World!');
   });
 
-  it('persists conversation messages after streaming', async () => {
-    const conversationId = crypto.randomUUID();
+  it('persists task messages after streaming', async () => {
+    const task = await seedTask(app, agent, 'Persist test');
     const stream = messageService.generateStream({
-      agentId: agent.id,
+      taskId: task.id,
       userPrompt: 'Persist test',
-      conversationId,
     });
 
     await collectGeneratorResult(stream);
@@ -216,7 +231,7 @@ describe('Streaming integration — Agent message streaming', () => {
       getRepositoryToken(MessageEntity),
     );
     const messages = await msgRepo.find({
-      where: { conversation: { id: conversationId } },
+      where: { task: { id: task.id } },
       order: { createdAt: 'ASC' },
     });
     expect(messages.length).toBeGreaterThanOrEqual(2);
@@ -259,11 +274,11 @@ describe('Streaming integration — Edge cases', () => {
       }),
     );
 
+    const task = await seedTask(app, agentWithoutModel, 'test');
     const messageService = app.get(MessageService);
     const stream = messageService.generateStream({
-      agentId: agentWithoutModel.id,
+      taskId: task.id,
       userPrompt: 'test',
-      conversationId: crypto.randomUUID(),
     });
 
     await expect(collectGeneratorResult(stream)).rejects.toThrow();
@@ -274,12 +289,12 @@ describe('Streaming integration — Edge cases', () => {
 
     const errorModel = await seedProviderAndModel(errorApp);
     const errorAgent = await seedAgent(errorApp, errorModel, 'MidErrorAgent');
+    const errorTask = await seedTask(errorApp, errorAgent, 'will fail mid-stream');
     const messageService = errorApp.get(MessageService);
 
     const stream = messageService.generateStream({
-      agentId: errorAgent.id,
+      taskId: errorTask.id,
       userPrompt: 'will fail mid-stream',
-      conversationId: crypto.randomUUID(),
     });
 
     await expect(collectGeneratorResult(stream)).rejects.toThrow('LLM connection lost');

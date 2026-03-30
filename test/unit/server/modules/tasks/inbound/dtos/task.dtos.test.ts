@@ -4,6 +4,7 @@ import { CreateTaskSchema, TaskSchema, TaskStatusEnum } from '@/server/modules/t
 describe('Task DTOs', () => {
   it('validates CreateTaskSchema', () => {
     const result = CreateTaskSchema.safeParse({
+      type: 'agency',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
       input: 'do something',
     });
@@ -21,6 +22,7 @@ describe('Task DTOs', () => {
   it('accepts persisted final output in TaskSchema', () => {
     const result = TaskSchema.safeParse({
       id: '550e8400-e29b-41d4-a716-446655440001',
+      type: 'agency',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
       input: 'do something',
       status: 'completed',

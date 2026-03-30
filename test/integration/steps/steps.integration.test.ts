@@ -6,7 +6,7 @@ let app: any;
 let service: StepService;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.steps, modules.execution, modules.agencies, modules.providers, modules.models, modules.tools, modules.agents]));
+  ({ app } = await createTestApp([modules.steps, modules.agencies, modules.providers, modules.models, modules.tools, modules.agents]));
   service = app.get(StepService);
 });
 

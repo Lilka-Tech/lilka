@@ -74,6 +74,7 @@ export const TasksDashboard: React.FC = () => {
     if (!newTask.agencyId || !newTask.input) return;
     createTasks.mutate([
       {
+        type: 'agency' as const,
         agencyId: newTask.agencyId,
         input: newTask.input,
         targetStepId: newTask.targetStepId || undefined,

@@ -8,7 +8,7 @@ let service: CommandService;
 let agentId: string;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.commands, modules.agents, modules.execution, modules.providers, modules.models, modules.tools]));
+  ({ app } = await createTestApp([modules.commands, modules.agents, modules.providers, modules.models, modules.tools]));
   service = app.get(CommandService);
 
   const agentService = app.get(AgentService);
