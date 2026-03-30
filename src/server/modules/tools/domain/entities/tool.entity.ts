@@ -1,5 +1,13 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { AgentToolPermissionEntity } from '@/server/modules/agents/domain/entities/agent-tool-permission.entity';
+import { ToolGroupEntity } from './tool-group.entity';
 
 @Entity('tools')
 export class ToolEntity {
@@ -17,6 +25,13 @@ export class ToolEntity {
 
   @Column({ type: 'simple-json' })
   parametersSchema!: Record<string, any>;
+
+  @Column({ nullable: true })
+  groupId!: string | null;
+
+  @ManyToOne(() => ToolGroupEntity, (group) => group.tools, { nullable: true })
+  @JoinColumn({ name: 'groupId' })
+  group!: ToolGroupEntity | null;
 
   @OneToMany(
     () => AgentToolPermissionEntity,
