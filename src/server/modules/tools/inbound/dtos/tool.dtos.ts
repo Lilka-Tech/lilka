@@ -9,6 +9,16 @@ export const ToolSchema = z
     parametersSchema: z.record(z.string(), z.any()).nullable().optional(),
     isActive: z.boolean().optional(),
     version: z.string().nullable().optional(),
+    groupId: z.string().nullable().optional(),
+    group: z
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        slug: z.string(),
+        icon: z.string().nullable(),
+      })
+      .nullable()
+      .optional(),
   })
   .loose();
 
