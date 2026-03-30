@@ -6,7 +6,6 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { HelpersModule } from '@/server/common/helpers/helpers.module';
-import { BridgeModule } from '@/server/modules/bridge/bridge.module';
 import { AgencyModule } from '@/server/modules/agencies/agency.module';
 import { AgentsModule } from '@/server/modules/agents/agents.module';
 import { CommandsModule } from '@/server/modules/commands/commands.module';
@@ -42,7 +41,6 @@ export async function createE2EApp(modules: any[] = []) {
         autoLoadEntities: true,
       }),
       EventEmitterModule.forRoot(),
-      BridgeModule,
       HelpersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },

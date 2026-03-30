@@ -14,7 +14,6 @@ import { StepService } from '@/server/modules/steps/domain/services/step.service
 import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
 import { ConversationsService } from '@/server/modules/conversations/domain/services/conversations.service';
 import { UserSettingsEntity } from '@/server/modules/user-settings/domain/entities/user-settings.entity';
-import { BridgeModule } from '@/server/modules/bridge/bridge.module';
 import { SkillsRegistry } from '@/server/modules/skills/outbound/adapters/skill.registry';
 import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/ports/tools/workspace-tools.provider';
 import { WorkspaceToolsPermissionsSeed } from '@/server/modules/tools/outbound/seed/workspace-tools-permissions.seed';
@@ -43,7 +42,6 @@ let conversationsService: ConversationsService;
 let settingsRepo: Repository<UserSettingsEntity>;
 
 const ALL_MODULES = [
-  BridgeModule,
   e2eModules.agents,
   e2eModules.agencies,
   e2eModules.commands,
