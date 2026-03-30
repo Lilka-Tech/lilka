@@ -55,11 +55,6 @@ export type AppStreamEvent =
   | AppStreamToolResult
   | AppStreamError;
 
-export type StepContextEvent = {
-  type: 'step-context';
-  stepId: string;
-};
-
 export type QualityGateResultEvent = {
   type: 'quality-gate-result';
   stepId: string;

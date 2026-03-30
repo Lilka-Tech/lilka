@@ -4,7 +4,7 @@ import { streamText } from 'ai';
 import type { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
-import type { AppStreamToolCall } from '@/shared/stream-events';
+import type { AppStreamToolCall } from '@/server/modules/messages/domain/types/stream-events';
 import { AiPort } from '../../outbound/ports/ai.port';
 import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
 import { MessageMapper } from '../mappers/message.mapper';

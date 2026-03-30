@@ -9,7 +9,7 @@ import type {
 } from '../types';
 import { executeStream } from '../utils/stream';
 import { useStreamEventHandler, type StreamTrackingState } from './useStreamEventHandler';
-import type { AppStreamToolResult } from '@/shared/stream-events';
+import type { AppStreamToolResult } from '@/server/modules/messages/domain/types/stream-events';
 
 export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState };
 
