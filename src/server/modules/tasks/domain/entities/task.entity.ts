@@ -20,7 +20,7 @@ export class TaskEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ default: 'raw' })
+  @Column('text', { default: 'raw' })
   type!: TaskType;
 
   @Column({ default: 'pending' })
