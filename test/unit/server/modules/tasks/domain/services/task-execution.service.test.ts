@@ -16,10 +16,16 @@ describe('TaskExecutionService', () => {
         },
       } as any,
       {
-        executeAgency: async function* () {
+        generateStream: async function* () {
           yield { type: 'text-delta', textDelta: '' } as any;
           return '';
         },
+      } as any,
+      {
+        queryAgencyById: async () => ({
+          id: 'a-1',
+          steps: [],
+        }),
       } as any,
       { emit: () => {} } as any,
       { publish: () => {} } as any,
@@ -44,6 +50,7 @@ describe('TaskExecutionService', () => {
         },
       } as any,
       {} as any,
+      {} as any,
       {
         emit: (event: string) => {
           emittedEvent = event;
@@ -58,7 +65,12 @@ describe('TaskExecutionService', () => {
   });
 
   it('persists final output when task completes', async () => {
-    const task = { id: 't-1', status: 'pending', output: null, agency: { id: 'a-1' } } as any;
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      output: null,
+      agency: { id: 'a-1' },
+    } as any;
     const persistedStates: Array<{ status: string; output: string | null }> = [];
 
     const service = new TaskExecutionService(
@@ -72,10 +84,16 @@ describe('TaskExecutionService', () => {
         resetForRetry: async () => {},
       } as any,
       {
-        executeAgency: async function* () {
+        generateStream: async function* () {
           yield { type: 'text-delta', textDelta: 'Hello' } as any;
           return 'Hello World!';
         },
+      } as any,
+      {
+        queryAgencyById: async () => ({
+          id: 'a-1',
+          steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+        }),
       } as any,
       { emit: () => {} } as any,
       { publish: () => {}, publishChunk: () => {} } as any,
@@ -86,14 +104,17 @@ describe('TaskExecutionService', () => {
     expect(persistedStates).toContainEqual({ status: 'completed', output: 'Hello World!' });
   });
 
-  it('routes streamed progress to the active parallel step context', async () => {
-    const publishedChunks: any[] = [];
+  it('iterates agency steps calling messageService.generateStream per step', async () => {
     const task = {
       id: 't-1',
       status: 'pending',
+      input: 'initial input',
       output: null,
       agency: { id: 'a-1' },
     } as any;
+
+    const streamCalls: any[] = [];
+    const publishedChunks: any[] = [];
 
     const service = new TaskExecutionService(
       {
@@ -105,15 +126,20 @@ describe('TaskExecutionService', () => {
         resetForRetry: async () => {},
       } as any,
       {
-        executeAgency: async function* () {
-          yield { type: 'step-context', stepId: 'parallel-a' } as any;
-          yield { type: 'text-delta', textDelta: 'A1' } as any;
-          yield { type: 'tool-call', toolName: 'read_file', args: { path: 'a.txt' } } as any;
-          yield { type: 'step-context', stepId: 'parallel-b' } as any;
-          yield { type: 'reasoning-delta', textDelta: 'B thinking' } as any;
-          yield { type: 'text-delta', textDelta: 'B1' } as any;
-          return 'done';
+        generateStream: async function* (input: any) {
+          streamCalls.push(input);
+          yield { type: 'text-delta', textDelta: 'chunk' } as any;
+          return `output-from-${input.stepId}`;
         },
+      } as any,
+      {
+        queryAgencyById: async () => ({
+          id: 'a-1',
+          steps: [
+            { id: 's-1', order: 0, agent: { id: 'agent-1' } },
+            { id: 's-2', order: 1, agent: { id: 'agent-2' } },
+          ],
+        }),
       } as any,
       { emit: () => {} } as any,
       {
@@ -124,13 +150,13 @@ describe('TaskExecutionService', () => {
 
     await service.execute(task.id);
 
-    expect(
-      publishedChunks.filter((chunk) => chunk.type === 'text-delta' || chunk.type === 'tool-call' || chunk.type === 'reasoning'),
-    ).toEqual([
-      { taskId: 't-1', type: 'text-delta', text: 'A1', stepId: 'parallel-a' },
-      { taskId: 't-1', type: 'tool-call', toolName: 'read_file', args: { path: 'a.txt' }, stepId: 'parallel-a' },
-      { taskId: 't-1', type: 'reasoning', text: 'B thinking', stepId: 'parallel-b' },
-      { taskId: 't-1', type: 'text-delta', text: 'B1', stepId: 'parallel-b' },
-    ]);
+    expect(streamCalls).toHaveLength(2);
+    expect(streamCalls[0].agentId).toBe('agent-1');
+    expect(streamCalls[0].stepId).toBe('s-1');
+    expect(streamCalls[1].agentId).toBe('agent-2');
+    expect(streamCalls[1].stepId).toBe('s-2');
+    // Second step receives output of first step as input
+    expect(streamCalls[1].userPrompt).toBe('output-from-s-1');
+    expect(task.output).toBe('output-from-s-2');
   });
 });

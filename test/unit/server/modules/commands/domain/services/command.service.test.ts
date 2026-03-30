@@ -17,13 +17,6 @@ describe('CommandService', () => {
         update: async () => {},
         delete: async () => ({ affected: 0 }),
       } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return '';
-        },
-      } as any,
-      { createExecution: async () => ({}) } as any,
     );
 
     await service.queryCommands();
@@ -45,13 +38,6 @@ describe('CommandService', () => {
         update: async () => {},
         delete: async () => ({ affected: 0 }),
       } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return '';
-        },
-      } as any,
-      { createExecution: async () => ({}) } as any,
     );
 
     await service.createCommand({

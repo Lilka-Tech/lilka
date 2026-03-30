@@ -12,14 +12,6 @@ const makeRepoMock = (overrides: any = {}) => ({
 
 const makeStepServiceMock = () => ({
   createStep: async () => ({ id: 'step-id', name: 'Entrypoint' }),
-  executeStepSequence: async function* () {
-    yield { type: 'text-delta', textDelta: '' } as any;
-    return '';
-  },
-});
-
-const makeExecutionServiceMock = () => ({
-  createExecution: async () => ({}),
 });
 
 const makeOutputWriterMock = () => ({
@@ -44,7 +36,6 @@ describe('AgencyService', () => {
     const service = new AgencyService(
       repo as any,
       makeStepServiceMock() as any,
-      makeExecutionServiceMock() as any,
       makeOutputWriterMock() as any,
       makeDeletionServiceMock() as any,
     );
@@ -76,7 +67,6 @@ describe('AgencyService', () => {
     const service = new AgencyService(
       repo as any,
       makeStepServiceMock() as any,
-      makeExecutionServiceMock() as any,
       makeOutputWriterMock() as any,
       makeDeletionServiceMock() as any,
     );
@@ -90,5 +80,36 @@ describe('AgencyService', () => {
     expect(savedData.name).toBe('Test');
     expect(savedData.description).toBe('desc');
     expect(result.name).toBe('Test');
+  });
+
+  it('writes output via outputWriter', async () => {
+    let writerCalled = false;
+    let writerArgs: any;
+
+    const repo = makeRepoMock({
+      findOne: async () => ({
+        id: 'agency-1',
+        name: 'Test Agency',
+        outputPath: '/out',
+      }),
+    });
+
+    const service = new AgencyService(
+      repo as any,
+      makeStepServiceMock() as any,
+      {
+        writeOutputFile: async (agency: any, output: string) => {
+          writerCalled = true;
+          writerArgs = { agency, output };
+        },
+      } as any,
+      makeDeletionServiceMock() as any,
+    );
+
+    await service.writeOutput('agency-1', 'Final output');
+
+    expect(writerCalled).toBe(true);
+    expect(writerArgs.output).toBe('Final output');
+    expect(writerArgs.agency.id).toBe('agency-1');
   });
 });
