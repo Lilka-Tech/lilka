@@ -46,8 +46,11 @@ export const SkillsDashboard: React.FC = () => {
         {activeTab === 'installed' && (
           <InstalledSkills
             skills={skills.skills}
+            skillGroups={skills.skillGroups}
             isLoading={skills.isLoading}
             onView={skills.handleView}
+            onCreateGroup={skills.handleCreateGroup}
+            onDeleteGroup={skills.handleDeleteGroup}
           />
         )}
 
@@ -64,7 +67,7 @@ export const SkillsDashboard: React.FC = () => {
         )}
 
         {activeTab === 'create' && (
-          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} />
+          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} skillGroups={skills.skillGroups as any} />
         )}
       </div>
       <ToastRenderer toast={skills.toast} hideToast={skills.hideToast} />

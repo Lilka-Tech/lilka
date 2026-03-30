@@ -9,14 +9,16 @@ import type { CreateSkillForm } from './types';
 
 interface CreateSkillProps {
   isPending: boolean;
-  onCreate: (form: CreateSkillForm) => void;
+  onCreate: (form: CreateSkillForm & { groupId?: string }) => void;
+  skillGroups?: { id: string; name: string }[];
 }
 
-export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate }) => {
+export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, skillGroups }) => {
   const [form, setForm] = useState<CreateSkillForm>({
     name: '',
     description: '',
   });
+  const [groupId, setGroupId] = useState('');
 
   const handleChange =
     (field: keyof CreateSkillForm) =>
@@ -26,11 +28,12 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
 
   const handleCreate = () => {
     if (!form.name.trim()) return;
-    onCreate(form);
+    onCreate({ ...form, groupId: groupId || undefined });
   };
 
   const handleClear = () => {
     setForm({ name: '', description: '' });
+    setGroupId('');
   };
 
   return (
@@ -54,6 +57,20 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate })
           value={form.description}
           onChange={handleChange('description')}
         />
+        <div className="form-field">
+          <label className="form-field__label" htmlFor="create-skill-group">Grupo (opcional)</label>
+          <select
+            id="create-skill-group"
+            className="form-field__input"
+            value={groupId}
+            onChange={(e) => setGroupId(e.target.value)}
+          >
+            <option value="">Sem grupo</option>
+            {(skillGroups ?? []).map((g) => (
+              <option key={g.id} value={g.id}>{g.name}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="skills-create-actions">
