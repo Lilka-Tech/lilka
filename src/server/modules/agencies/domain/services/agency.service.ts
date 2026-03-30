@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { TextStreamPart, ToolSet } from 'ai';
 import { Repository } from 'typeorm';
-import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
-import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyDeletionService } from './agency-deletion.service';
 import { AgencyOutputWriterService } from './agency-output-writer.service';
@@ -31,46 +27,20 @@ export interface AgencyUpdateData {
   enableDirectChat?: boolean;
 }
 
-export interface AgencyExecutionRequest {
-  agencyId: string;
-  input: string;
-}
-
 @Injectable()
 export class AgencyService {
   constructor(
     @InjectRepository(AgencyEntity)
     private readonly repository: Repository<AgencyEntity>,
     private readonly stepService: StepService,
-    private readonly executionService: ExecutionService,
     private readonly outputWriter: AgencyOutputWriterService,
     private readonly deletionService: AgencyDeletionService,
   ) {}
 
-  async *executeAgency(
-    data: AgencyExecutionRequest,
-    options?: { taskId?: string },
-  ): AsyncGenerator<
-    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent,
-    string,
-    unknown
-  > {
-    const agency = await this.queryAgencyById(data.agencyId);
-    if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
-
-    const stream = this.stepService.executeStepSequence(data.agencyId, data.input, options);
-    const finalOutput = yield* stream;
-
-    await this.executionService.createExecution({
-      type: 'agency',
-      agencyId: data.agencyId,
-      input: data.input,
-      output: finalOutput,
-    });
-
-    await this.outputWriter.writeOutputFile(agency, finalOutput);
-
-    return finalOutput;
+  async writeOutput(agencyId: string, output: string): Promise<void> {
+    const agency = await this.queryAgencyById(agencyId);
+    if (!agency) throw new Error(`Agency ${agencyId} not found`);
+    await this.outputWriter.writeOutputFile(agency, output);
   }
 
   async queryAgencies(): Promise<AgencyEntity[]> {

@@ -1,7 +1,6 @@
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgentInput,
-  type ExecuteAgentInput,
   MutationCreateAgentInput,
   MutationCreateAgentOutput,
   MutationDeleteAgentInput,
@@ -11,7 +10,6 @@ import {
   QueryAgentByIdInput,
   QueryAgentByIdOutput,
   QueryAgentsOutput,
-  SubscriptionOnAgentExecuteInput,
   type UpdateAgentInput,
 } from '@/server/modules/agents/inbound/dtos/agent.dtos';
 import { AgentService } from '../../domain/services/agent.service';
@@ -19,13 +17,6 @@ import { AgentService } from '../../domain/services/agent.service';
 @Router()
 export class AgentRouter {
   constructor(private readonly agentService: AgentService) {}
-
-  @Subscription({
-    input: SubscriptionOnAgentExecuteInput,
-  })
-  async *onExecute(@Input() input: ExecuteAgentInput) {
-    yield* this.agentService.execute(input);
-  }
 
   @Query({
     output: QueryAgentsOutput,

@@ -1,15 +1,10 @@
-import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateCommandInput,
-  type ExecuteCommandInput,
   MutationCreateCommandInput,
   MutationCreateCommandOutput,
   MutationDeleteCommandInput,
   MutationDeleteCommandOutput,
-  MutationExecuteCommandInput,
-  MutationExecuteCommandOutput,
   MutationUpdateCommandInput,
   MutationUpdateCommandOutput,
   QueryCommandByIdInput,
@@ -70,13 +65,5 @@ export class CommandRouter {
   })
   deleteCommand(@Input() id: string) {
     return this.commandService.deleteCommand(id);
-  }
-
-  @Subscription({
-    input: MutationExecuteCommandInput,
-    output: MutationExecuteCommandOutput,
-  })
-  executeCommand(@Input() data: ExecuteCommandInput): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
-    return this.commandService.executeCommand(data);
   }
 }

@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { TextStreamPart, ToolSet } from 'ai';
 import type { DeleteResult } from 'typeorm';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
-import type { QualityGateResultEvent, StepContextEvent } from '@/shared/stream-events';
 import { StepEntity } from '../entities/step.entity';
 import { StepRepository } from '../repositories/step.repository';
-import { StepExecutionService } from './step-execution.service';
 
 export interface StepCreateData {
   agencyId: string;
@@ -38,7 +34,6 @@ export interface StepUpdateData {
 export class StepService {
   constructor(
     private readonly stepRepository: StepRepository,
-    private readonly stepExecutionService: StepExecutionService,
   ) {}
 
   async querySteps(
@@ -146,15 +141,4 @@ export class StepService {
     }
   }
 
-  async *executeStepSequence(
-    agencyId: string,
-    initialInput: string,
-    options?: { taskId?: string },
-  ): AsyncGenerator<
-    TextStreamPart<ToolSet> | SubagentStreamEvent | StepContextEvent | QualityGateResultEvent,
-    string,
-    unknown
-  > {
-    return yield* this.stepExecutionService.executeStepSequence(agencyId, initialInput, options);
-  }
 }
