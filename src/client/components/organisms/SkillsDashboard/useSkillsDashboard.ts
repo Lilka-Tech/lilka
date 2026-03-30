@@ -116,10 +116,11 @@ export const useSkillsDashboard = () => {
   );
 
   const handleCreate = useCallback(
-    (form: CreateSkillForm) => {
+    (form: CreateSkillForm & { groupId?: string }) => {
       createSkill.mutate({
         name: form.name,
         description: form.description,
+        groupId: form.groupId,
       });
     },
     [createSkill],
