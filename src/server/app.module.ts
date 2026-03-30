@@ -19,6 +19,7 @@ import { SkillsModule } from './modules/skills/skills.module';
 import { StepsModule } from './modules/steps/steps.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { ToolsModule } from './modules/tools/tools.module';
+import { WorkspaceToolsModule } from './modules/tools/workspace-tools.module';
 import { TriggersModule } from './modules/triggers/triggers.module';
 import { UserSettingsModule } from './modules/user-settings/user-settings.module';
 
@@ -56,6 +57,7 @@ const DomainModules = [
   StepsModule,
   TasksModule,
   ToolsModule,
+  WorkspaceToolsModule,
   TriggersModule,
   UserSettingsModule,
 ];
