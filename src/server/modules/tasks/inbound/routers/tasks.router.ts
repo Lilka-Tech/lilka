@@ -1,6 +1,8 @@
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
+  MutationCreateTaskInput,
+  MutationCreateTaskOutput,
   MutationCreateTasksInput,
   MutationCreateTasksOutput,
   MutationDeleteTaskInput,
@@ -15,6 +17,7 @@ import {
   QueryTasksByAgencyOutput,
   QueryTasksByStatusInput,
   QueryTasksByStatusOutput,
+  QueryTasksInput,
   QueryTasksOutput,
   SubscriptionTaskProgressInput,
   SubscriptionTaskProgressOutput,
@@ -35,10 +38,11 @@ export class TasksRouter {
   ) {}
 
   @Query({
+    input: QueryTasksInput,
     output: QueryTasksOutput,
   })
-  queryTasks() {
-    return this.repo.findAll();
+  queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
+    return this.repo.findAll(filter as any);
   }
 
   @Query({
@@ -66,6 +70,14 @@ export class TasksRouter {
     status: 'pending' | 'running' | 'completed' | 'failed',
   ) {
     return this.repo.findByStatus(status);
+  }
+
+  @Mutation({
+    input: MutationCreateTaskInput,
+    output: MutationCreateTaskOutput,
+  })
+  async createTask(@Input() data: CreateTaskInput) {
+    return this.repo.create(data);
   }
 
   @Mutation({

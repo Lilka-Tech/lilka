@@ -1,40 +1,62 @@
 import { z } from 'zod';
 
+export const TaskTypeEnum = z.enum(['raw', 'agency', 'step', 'command', 'subagent']);
 export const TaskStatusEnum = z.enum(['pending', 'running', 'completed', 'failed']);
 
 export const CreateTaskSchema = z.object({
-  agencyId: z.uuid(),
-  input: z.string().min(1),
+  type: TaskTypeEnum,
+  input: z.string().optional(),
+  agentId: z.uuid().optional(),
+  agencyId: z.uuid().optional(),
+  stepId: z.uuid().optional(),
+  commandId: z.uuid().optional(),
   targetStepId: z.uuid().optional(),
   dependsOnTaskId: z.uuid().optional(),
 });
+
+export type CreateTaskInput = z.infer<typeof CreateTaskSchema>;
 
 export const UpdateTaskSchema = z.object({
   id: z.uuid(),
   input: z.string().optional(),
   output: z.string().nullable().optional(),
+  agentId: z.string().nullable().optional(),
   targetStepId: z.uuid().optional(),
   dependsOnTaskId: z.uuid().optional(),
   status: TaskStatusEnum.optional(),
 });
 
-export type CreateTaskInput = z.infer<typeof CreateTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof UpdateTaskSchema>;
 
-export const TaskSchema = z
-  .object({
-    id: z.string(),
-    agencyId: z.string(),
-    input: z.string(),
-    output: z.string().nullable().optional(),
-    status: TaskStatusEnum,
-    createdAt: z.coerce.date(),
-    targetStepId: z.string().nullable().optional(),
-    dependsOnTaskId: z.string().nullable().optional(),
-    completedStepIds: z.array(z.string()).nullish(),
-  });
+export const TaskSchema = z.object({
+  id: z.string(),
+  type: TaskTypeEnum,
+  status: TaskStatusEnum,
+  input: z.string().nullable(),
+  output: z.string().nullable().optional(),
+  agentId: z.string().nullable().optional(),
+  agencyId: z.string().nullable().optional(),
+  stepId: z.string().nullable().optional(),
+  commandId: z.string().nullable().optional(),
+  targetStepId: z.string().nullable().optional(),
+  dependsOnTaskId: z.string().nullable().optional(),
+  completedStepIds: z.array(z.string()).nullish(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date().optional(),
+});
 
 export type TaskDto = z.infer<typeof TaskSchema>;
+
+export const QueryTasksInput = z.object({
+  type: TaskTypeEnum.optional(),
+  status: TaskStatusEnum.optional(),
+  agencyId: z.uuid().optional(),
+  take: z.number().optional(),
+  offset: z.number().optional(),
+}).optional();
+
+export const MutationCreateTaskInput = CreateTaskSchema;
+export const MutationCreateTaskOutput = TaskSchema.nullable();
 
 export const MutationCreateTasksInput = z.array(CreateTaskSchema);
 export const MutationCreateTasksOutput = z.array(TaskSchema);
