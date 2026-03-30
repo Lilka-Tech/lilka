@@ -19,6 +19,7 @@ describe('ToolRegistry', () => {
     registry.register('custom_tool', {
       name: 'custom_tool',
       description: 'A custom tool',
+      group: 'system',
       parametersSchema: {},
       execute: async () => 'done',
     });

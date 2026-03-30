@@ -5,6 +5,7 @@ export const HttpTools: Record<string, ToolDefinition> = {
   http_request: {
     name: 'http_request',
     description: 'Make HTTP requests',
+    group: 'system',
     parametersSchema: {
       type: 'object',
       properties: {

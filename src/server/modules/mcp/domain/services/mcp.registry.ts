@@ -75,6 +75,7 @@ export class McpRegistry {
       this.toolRegistry.register(uniqueToolName, {
         name: uniqueToolName,
         description: mcpTool.description || `Tool ${mcpTool.name} from ${mcp.name} MCP`,
+        group: 'mcp',
         parametersSchema: mcpTool.inputSchema || { type: 'object', properties: {} },
         execute: async (args: any) => {
           const result = await client.callTool({

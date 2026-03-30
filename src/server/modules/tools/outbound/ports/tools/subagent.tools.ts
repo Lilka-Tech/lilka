@@ -5,6 +5,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
     name: 'spawn_subagent',
     description:
       'Spawn a subagent to complete a specific task autonomously. The subagent runs as an independent LLM conversation and returns the result when done.',
+    group: 'ai',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -25,6 +26,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
     name: 'spawn_subagent_team',
     description:
       'Spawn a team of subagents coordinated by a leader. The leader analyzes the objective, delegates tasks to worker subagents, and returns a synthesized result.',
+    group: 'ai',
     parametersSchema: {
       type: 'object',
       properties: {

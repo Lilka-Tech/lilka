@@ -6,6 +6,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
   git_push: {
     name: 'git_push',
     description: 'Push current branch to remote',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { remote: { type: 'string' }, branch: { type: 'string' } },
@@ -21,6 +22,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
   git_pull: {
     name: 'git_pull',
     description: 'Pull remote changes into current branch',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { remote: { type: 'string' }, branch: { type: 'string' } },
@@ -36,6 +38,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
   git_fetch: {
     name: 'git_fetch',
     description: 'Download objects and refs from a remote repository',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { remote: { type: 'string' } },
@@ -47,6 +50,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
   git_remote_list: {
     name: 'git_remote_list',
     description: 'List all remotes',
+    group: 'git',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
       return runBashWithArgs('git', ['remote', '-v']);
@@ -55,6 +59,7 @@ export const GitRemoteTools: Record<string, ToolDefinition> = {
   git_clone: {
     name: 'git_clone',
     description: 'Clone a git repository',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { repo: { type: 'string' }, path: { type: 'string' } },

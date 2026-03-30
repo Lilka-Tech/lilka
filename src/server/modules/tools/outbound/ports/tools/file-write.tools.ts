@@ -6,6 +6,7 @@ export const FileWriteTools: Record<string, ToolDefinition> = {
   file_write: {
     name: 'file_write',
     description: 'Write content to file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -28,6 +29,7 @@ export const FileWriteTools: Record<string, ToolDefinition> = {
   file_create: {
     name: 'file_create',
     description: 'Create a new empty file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -47,6 +49,7 @@ export const FileWriteTools: Record<string, ToolDefinition> = {
   file_append: {
     name: 'file_append',
     description: 'Append content to file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -69,6 +72,7 @@ export const FileWriteTools: Record<string, ToolDefinition> = {
   file_replace_text: {
     name: 'file_replace_text',
     description: 'Replace text inside a file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {

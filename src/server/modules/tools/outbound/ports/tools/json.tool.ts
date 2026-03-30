@@ -4,6 +4,7 @@ export const JsonTools: Record<string, ToolDefinition> = {
   json_parse: {
     name: 'json_parse',
     description: 'Parse JSON string',
+    group: 'system',
     parametersSchema: {
       type: 'object',
       properties: {

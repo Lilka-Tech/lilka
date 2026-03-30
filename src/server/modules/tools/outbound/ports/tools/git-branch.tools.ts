@@ -6,6 +6,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
   git_branch_list: {
     name: 'git_branch_list',
     description: 'List all branches',
+    group: 'git',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
       return runBashWithArgs('git', ['branch', '-a']);
@@ -14,6 +15,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
   git_branch_create: {
     name: 'git_branch_create',
     description: 'Create a new branch',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },
@@ -26,6 +28,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
   git_branch_checkout: {
     name: 'git_branch_checkout',
     description: 'Switch to a different branch',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },
@@ -38,6 +41,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
   git_branch_delete: {
     name: 'git_branch_delete',
     description: 'Delete a branch',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },
@@ -50,6 +54,7 @@ export const GitBranchTools: Record<string, ToolDefinition> = {
   git_branch_merge: {
     name: 'git_branch_merge',
     description: 'Merge a branch into current branch',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },

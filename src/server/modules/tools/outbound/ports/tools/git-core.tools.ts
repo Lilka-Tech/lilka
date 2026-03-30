@@ -6,6 +6,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_status: {
     name: 'git_status',
     description: 'Get current git repository status',
+    group: 'git',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
       return runBashWithArgs('git', ['status']);
@@ -14,6 +15,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_add: {
     name: 'git_add',
     description: 'Stage files for commit',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { files: { type: 'array', items: { type: 'string' } } },
@@ -27,6 +29,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_commit: {
     name: 'git_commit',
     description: 'Create a git commit with a message',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { message: { type: 'string' } },
@@ -40,6 +43,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_log: {
     name: 'git_log',
     description: 'Show git commit history',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { limit: { type: 'number' } },
@@ -51,6 +55,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_diff: {
     name: 'git_diff',
     description: 'Show changes between commits or working tree',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { staged: { type: 'boolean' } },
@@ -62,6 +67,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_reset: {
     name: 'git_reset',
     description: 'Reset current HEAD to the specified state',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -78,6 +84,7 @@ export const GitCoreTools: Record<string, ToolDefinition> = {
   git_reset_hard: {
     name: 'git_reset_hard',
     description: 'Reset repository to last commit (destructive)',
+    group: 'git',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
       return runBashWithArgs('git', ['reset', '--hard']);
