@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
 import { AgentEntity } from './domain/entities/agent.entity';
@@ -11,7 +11,7 @@ import { AgentSeed } from './outbound/seed/agent.seed';
 @Module({
   imports: [
     TypeOrmModule.forFeature([AgentEntity, AgentToolPermissionEntity]),
-    forwardRef(() => ToolsModule),
+    ToolsModule,
   ],
 
   providers: [AgentRouter, AgentRelationsService, AgentService, AgentSeed],
