@@ -7,6 +7,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_delete: {
     name: 'file_delete',
     description: 'Delete a file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -26,6 +27,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_move: {
     name: 'file_move',
     description: 'Move file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -49,6 +51,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_copy: {
     name: 'file_copy',
     description: 'Copy file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -73,6 +76,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_rename: {
     name: 'file_rename',
     description: 'Rename a file or directory (alias for file_move)',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -96,6 +100,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_search: {
     name: 'file_search',
     description: 'Search text in files',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -139,6 +144,7 @@ export const FileOpsTools: Record<string, ToolDefinition> = {
   file_find: {
     name: 'file_find',
     description: 'Find files by name pattern',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {

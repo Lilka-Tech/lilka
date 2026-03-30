@@ -7,6 +7,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_read: {
     name: 'file_read',
     description: 'Read file content',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -26,6 +27,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_line_count: {
     name: 'file_line_count',
     description: 'Count lines in a file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -46,6 +48,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_stat: {
     name: 'file_stat',
     description: 'Get file metadata',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -73,6 +76,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_read_range: {
     name: 'file_read_range',
     description: 'Read a specific range of lines from a file',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -101,6 +105,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_diff: {
     name: 'file_diff',
     description: 'Show differences between two files',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -139,6 +144,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   file_list: {
     name: 'file_list',
     description: 'List files in directory',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -172,6 +178,7 @@ export const FileReadTools: Record<string, ToolDefinition> = {
   dir_list: {
     name: 'dir_list',
     description: 'List directory contents',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },

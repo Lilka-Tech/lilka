@@ -6,6 +6,7 @@ export const GitTagTools: Record<string, ToolDefinition> = {
   git_tag_list: {
     name: 'git_tag_list',
     description: 'List all tags',
+    group: 'git',
     parametersSchema: { type: 'object', properties: {} },
     async execute() {
       return runBashWithArgs('git', ['tag']);
@@ -14,6 +15,7 @@ export const GitTagTools: Record<string, ToolDefinition> = {
   git_tag_create: {
     name: 'git_tag_create',
     description: 'Create a new tag',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' }, message: { type: 'string' } },
@@ -31,6 +33,7 @@ export const GitTagTools: Record<string, ToolDefinition> = {
   git_tag_delete: {
     name: 'git_tag_delete',
     description: 'Delete a tag',
+    group: 'git',
     parametersSchema: {
       type: 'object',
       properties: { name: { type: 'string' } },

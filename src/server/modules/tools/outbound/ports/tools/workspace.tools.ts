@@ -4,6 +4,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   // ── READ ──────────────────────────────────────────────────────────────
   list_agencies: {
     name: 'list_agencies',
+    group: 'workspace',
     description:
       'Listar todas as agências do workspace. Retorna id, nome e descrição de cada agência. ' +
       'Use para descobrir agências existentes antes de criar ou modificar. ' +
@@ -16,6 +17,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   list_agents: {
     name: 'list_agents',
+    group: 'workspace',
     description:
       'Listar todos os agentes do workspace. Retorna id, nome e descrição de cada agente. ' +
       'Agentes são personas de IA com system prompt e modelo próprios. ' +
@@ -28,6 +30,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   list_steps: {
     name: 'list_steps',
+    group: 'workspace',
     description:
       'Listar todos os steps (etapas) de uma agência específica. Retorna id, nome, descrição, ' +
       'order (posição na sequência), agentId (agente atribuído), parentId (se é step paralelo), ' +
@@ -44,6 +47,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   // ── CREATE ────────────────────────────────────────────────────────────
   create_agency: {
     name: 'create_agency',
+    group: 'workspace',
     description:
       'Criar uma nova agência (workflow). Uma agência é um pipeline de steps sequenciais onde cada step ' +
       'é executado por um agente especializado. O output de um step alimenta o próximo. ' +
@@ -67,6 +71,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   create_agent: {
     name: 'create_agent',
+    group: 'workspace',
     description:
       'Criar um novo agente (persona de IA). Cada agente tem um papel especializado definido pelo systemPrompt. ' +
       'Agentes são usados dentro de steps de agências para executar tarefas específicas. ' +
@@ -90,6 +95,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   create_step: {
     name: 'create_step',
+    group: 'workspace',
     description:
       'Criar um novo step (etapa) dentro de uma agência. Steps são executados sequencialmente pela ordem (order). ' +
       'Cada step recebe o output do step anterior como input e deve ter um agente atribuído (agentId). ' +
@@ -124,6 +130,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   add_parallel_step: {
     name: 'add_parallel_step',
+    group: 'workspace',
     description:
       'Adicionar um step paralelo como filho de um step existente. Steps paralelos executam simultaneamente ' +
       'no mesmo ponto do workflow. Útil quando múltiplas tarefas independentes precisam rodar ao mesmo tempo ' +
@@ -141,6 +148,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   set_step_sub_agency: {
     name: 'set_step_sub_agency',
+    group: 'workspace',
     description:
       'Anexar uma sub-agência a um step. A sub-agência é um workflow completo que será executado como parte ' +
       'do step. Útil para compor workflows complexos onde um step precisa executar outro pipeline inteiro.',
@@ -156,6 +164,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   create_command: {
     name: 'create_command',
+    group: 'workspace',
     description:
       'Criar um comando (atalho) para um agente. Comandos permitem executar um agente com um template ' +
       'de input pré-configurado. O template pode conter {{input}} como placeholder para o input do usuário. ' +
@@ -178,6 +187,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   // ── UPDATE ────────────────────────────────────────────────────────────
   update_agency: {
     name: 'update_agency',
+    group: 'workspace',
     description:
       'Atualizar uma agência existente. Permite alterar nome e descrição. ' +
       'Use list_agencies para encontrar o ID da agência.',
@@ -194,6 +204,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   update_agent: {
     name: 'update_agent',
+    group: 'workspace',
     description:
       'Atualizar um agente existente. Permite alterar nome, descrição e system prompt. ' +
       'Use list_agents para encontrar o ID do agente.',
@@ -211,6 +222,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   update_step: {
     name: 'update_step',
+    group: 'workspace',
     description:
       'Atualizar um step existente. Permite alterar nome, descrição, agente atribuído, sub-agência ' +
       'e número de reexecuções. Use list_steps para encontrar o ID do step.',
@@ -231,6 +243,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   // ── DELETE ────────────────────────────────────────────────────────────
   delete_agency: {
     name: 'delete_agency',
+    group: 'workspace',
     description: 'Deletar uma agência e todos os seus steps. Esta ação é irreversível.',
     parametersSchema: {
       type: 'object',
@@ -243,6 +256,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   delete_agent: {
     name: 'delete_agent',
+    group: 'workspace',
     description:
       'Deletar um agente. CUIDADO: se o agente estiver atribuído a steps, esses steps ficarão sem agente.',
     parametersSchema: {
@@ -256,6 +270,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
 
   delete_step: {
     name: 'delete_step',
+    group: 'workspace',
     description: 'Deletar um step de uma agência.',
     parametersSchema: {
       type: 'object',

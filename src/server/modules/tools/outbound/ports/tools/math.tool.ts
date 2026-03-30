@@ -10,6 +10,7 @@ export const MathTools: Record<string, ToolDefinition> = {
   calculate: {
     name: 'calculate',
     description: 'Safely evaluate mathematical expressions with high precision',
+    group: 'system',
     parametersSchema: {
       type: 'object',
       properties: {

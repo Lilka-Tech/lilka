@@ -6,6 +6,7 @@ export const DirTools: Record<string, ToolDefinition> = {
   dir_create: {
     name: 'dir_create',
     description: 'Create directory',
+    group: 'filesystem',
     parametersSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
