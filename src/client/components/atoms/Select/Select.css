@@ -1,0 +1,23 @@
+.lilka-select {
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-container-low);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.lilka-select:hover {
+  border-color: var(--accent);
+}
+
+.lilka-select:focus {
+  border-color: var(--accent);
+}
+
+.select-full {
+  width: 100%;
+}

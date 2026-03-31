@@ -1,0 +1,15 @@
+export const PROVIDER_COLORS: Record<string, string> = {
+  openai: '#10a37f',
+  anthropic: '#d4a27f',
+  google: '#4285f4',
+  groq: '#f55036',
+  mistral: '#ff7000',
+  cohere: '#39594d',
+  together: '#6366f1',
+  replicate: '#0a0a0a',
+  huggingface: '#ffbd45',
+  openrouter: '#8b5cf6',
+  opencode: '#06b6d4',
+  ollama: '#ffffff',
+  lmstudio: '#22c55e',
+};

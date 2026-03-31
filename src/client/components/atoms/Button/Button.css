@@ -1,0 +1,113 @@
+.lilka-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  font-family: var(--font-family-base);
+  font-weight: 500;
+  cursor: pointer;
+  gap: var(--spacing-2);
+  letter-spacing: 0.01em;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.lilka-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Primary — solid accent button */
+.btn-var-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+.btn-var-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: transparent;
+}
+
+/* Secondary — subtle dark */
+.btn-var-secondary {
+  background: var(--surface-container-lowest);
+  color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+}
+.btn-var-secondary:hover:not(:disabled) {
+  background: var(--surface-container-low);
+  border-color: var(--outline);
+}
+
+/* Ghost — transparent */
+.btn-var-ghost {
+  background: transparent;
+  color: var(--on-surface-variant);
+  border: none;
+  border-radius: var(--radius-sm);
+}
+.btn-var-ghost:hover:not(:disabled) {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+/* Danger — red accent on dark */
+.btn-var-danger {
+  background: var(--surface-container-lowest);
+  color: var(--error);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: var(--radius-md);
+}
+.btn-var-danger:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+/* Cancel — neutral secondary action */
+.btn-var-cancel {
+  background: var(--surface-container-lowest);
+  color: var(--on-surface-variant);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+}
+.btn-var-cancel:hover:not(:disabled) {
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  border-color: var(--outline);
+}
+
+/* Edit — amber accent on dark */
+.btn-var-edit {
+  background: var(--surface-container-lowest);
+  color: var(--warning);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  border-radius: var(--radius-md);
+}
+.btn-var-edit:hover:not(:disabled) {
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+/* Sizes */
+.btn-size-sm {
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-sm);
+}
+.btn-size-md {
+  padding: var(--spacing-2) var(--spacing-4);
+  font-size: var(--text-base);
+}
+.btn-size-lg {
+  padding: var(--spacing-3) var(--spacing-6);
+  font-size: var(--text-lg);
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.lilka-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform 80ms ease-out;
+}

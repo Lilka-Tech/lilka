@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'bun:test';
+import { AiAdapter } from '@/server/modules/messages/outbound/adapters/ai.adapter';
+
+describe('AiAdapter', () => {
+  it('creates an instance with generateStream method', () => {
+    const adapter = new AiAdapter(
+      { getModelInstance: () => ({}) } as any,
+      { get: () => undefined, getAll: () => ({}) } as any,
+      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+    );
+
+    expect(typeof adapter.generateStream).toBe('function');
+  });
+});
