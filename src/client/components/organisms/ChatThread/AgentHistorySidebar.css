@@ -5,11 +5,12 @@
   flex-direction: column;
   background: var(--surface-container-high);
   position: relative;
+  border: 2px solid transparent;
+  transition: border-color 150ms ease;
 }
 
 .lilka-agent-sidebar.drag-over {
-  border: 2px solid var(--accent);
-  transition: border-color 150ms ease;
+  border-color: var(--accent);
 }
 
 .sidebar-attachment-bar {
