@@ -13,8 +13,6 @@ interface AgencyChatProps {
   onSend: () => void;
 }
 
-const noop = () => {};
-
 export const AgencyChat: React.FC<AgencyChatProps> = ({
   messages,
   input,
@@ -58,9 +56,7 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
         onChange={onInputChange}
         onSend={onSend}
         attachments={[]}
-        onAddFileAttachment={noop}
-        onAddTextAttachment={noop}
-        onRemoveAttachment={noop}
+        onRemoveAttachment={() => {}}
         disabled={isExecuting}
       />
     </div>
