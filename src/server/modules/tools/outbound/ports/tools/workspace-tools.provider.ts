@@ -5,12 +5,23 @@ import { StepService } from '@/server/modules/steps/domain/services/step.service
 import { CommandService } from '@/server/modules/commands/domain/services/command.service';
 import { ToolService } from '@/server/modules/tools/domain/services/tool.service';
 import { ToolGroupService } from '@/server/modules/tools/domain/services/tool-group.service';
+import { SkillService } from '@/server/modules/skills/domain/services/skill.service';
+import { SkillGroupService } from '@/server/modules/skills/domain/services/skill-group.service';
+import { McpService } from '@/server/modules/mcp/domain/services/mcp.service';
+import { McpRegistry } from '@/server/modules/mcp/domain/services/mcp.registry';
+import { TriggerService } from '@/server/modules/triggers/domain/services/trigger.service';
+import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
+import { TaskExecutionService } from '@/server/modules/tasks/domain/services/task-execution.service';
 import { ToolRegistry } from '../tool.registry';
 import { WorkspaceToolSchemas } from './workspace.tools';
 import {
   mapAgencySummary,
   mapAgentSummary,
   mapStepSummary,
+  mapSkillSummary,
+  mapMcpSummary,
+  mapTriggerSummary,
+  mapTaskSummary,
 } from './workspace-tools.mappers';
 
 type ToolArgs = Record<string, unknown>;
@@ -26,6 +37,13 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
     private readonly commandService: CommandService,
     private readonly toolService: ToolService,
     private readonly toolGroupService: ToolGroupService,
+    private readonly skillService: SkillService,
+    private readonly skillGroupService: SkillGroupService,
+    private readonly mcpService: McpService,
+    private readonly mcpRegistry: McpRegistry,
+    private readonly triggerService: TriggerService,
+    private readonly taskRepository: TaskRepository,
+    private readonly taskExecutionService: TaskExecutionService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -43,6 +61,10 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
     this.registerAgentTools(agentService);
     this.registerStepTools(stepService);
     this.registerCommandTools(commandService);
+    this.registerSkillTools(this.skillService, this.skillGroupService);
+    this.registerMcpTools(this.mcpService, this.mcpRegistry);
+    this.registerTriggerTools(this.triggerService);
+    this.registerTaskTools(this.taskRepository, this.taskExecutionService);
   }
 
   // ── Agency Tools ──────────────────────────────────────────────────────
@@ -142,6 +164,134 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
     this.register('create_command', async ({ name, description, agentId, inputTemplate }: { name: string; description: string; agentId: string; inputTemplate?: string }) => {
       const command = await commandService.createCommand({ name, description, agentId, inputTemplate });
       return { success: true, entity: 'command', action: 'created', id: command.id, name: command.name, navigateTo: { panel: 'COMMANDS_DASHBOARD' } };
+    });
+  }
+
+  // ── Skill Tools ──────────────────────────────────────────────────────
+
+  private registerSkillTools(skillService: SkillService, skillGroupService: SkillGroupService): void {
+    this.register('list_skills', async () => {
+      const skills = await skillService.findAll();
+      return skills.map(mapSkillSummary);
+    });
+
+    this.register('list_skill_groups', async () => {
+      const groups = await skillGroupService.findAll();
+      return groups.map((g) => ({ id: g.id, name: g.name, description: g.description, icon: g.icon }));
+    });
+
+    this.register('create_skill', async ({ name, description, groupId }: { name: string; description: string; groupId?: string }) => {
+      const skill = await skillService.create({ name, description, groupId });
+      return { success: true, entity: 'skill', action: 'created', id: skill?.id, name: skill?.name };
+    });
+
+    this.register('update_skill', async ({ id, name, description, groupId }: { id: string; name?: string; description?: string; groupId?: string }) => {
+      const skill = await skillService.update({ id, name, description, groupId });
+      return { success: true, entity: 'skill', action: 'updated', id: skill?.id, name: skill?.name };
+    });
+
+    this.register('delete_skill', async ({ id }: { id: string }) => {
+      const skill = await skillService.findById(id);
+      await skillService.deleteWithFile(id);
+      return { success: true, entity: 'skill', action: 'deleted', id, name: skill?.name };
+    });
+  }
+
+  // ── MCP Tools ────────────────────────────────────────────────────────
+
+  private registerMcpTools(mcpService: McpService, mcpRegistry: McpRegistry): void {
+    this.register('list_mcps', async () => {
+      const mcps = await mcpService.queryMcps();
+      return mcps.map(mapMcpSummary);
+    });
+
+    this.register('create_mcp', async ({ name, transport, command, args, url, envData }: { name: string; transport: 'stdio' | 'sse'; command?: string; args?: string[]; url?: string; envData?: Record<string, string> }) => {
+      const mcp = await mcpService.createMcp({ name, transport, command, args, url, envData });
+      await mcpRegistry.connectMcp(mcp);
+      return { success: true, entity: 'mcp', action: 'created', id: mcp.id, name: mcp.name };
+    });
+
+    this.register('update_mcp', async ({ id, name, transport, command, args, url, envData }: { id: string; name?: string; transport?: 'stdio' | 'sse'; command?: string; args?: string[]; url?: string; envData?: Record<string, string> }) => {
+      const mcp = await mcpService.updateMcp({ id, name, transport, command, args, url, envData });
+      return { success: true, entity: 'mcp', action: 'updated', id: mcp?.id, name: mcp?.name };
+    });
+
+    this.register('delete_mcp', async ({ id }: { id: string }) => {
+      const mcp = await mcpService.queryMcpById(id);
+      mcpRegistry.disconnectMcp(id);
+      await mcpService.deleteMcp(id);
+      return { success: true, entity: 'mcp', action: 'deleted', id, name: mcp?.name };
+    });
+  }
+
+  // ── Trigger Tools ────────────────────────────────────────────────────
+
+  private registerTriggerTools(triggerService: TriggerService): void {
+    this.register('list_triggers', async () => {
+      const triggers = await triggerService.queryTriggers();
+      return triggers.map(mapTriggerSummary);
+    });
+
+    this.register('create_trigger', async ({ folderPath, agencyId, isActive, watchForAdditions, watchForModifications, filePattern }: { folderPath: string; agencyId: string; isActive?: boolean; watchForAdditions?: boolean; watchForModifications?: boolean; filePattern?: string }) => {
+      const trigger = await triggerService.createTrigger({ folderPath, agencyId, isActive: isActive ?? true, watchForAdditions: watchForAdditions ?? true, watchForModifications: watchForModifications ?? false, filePattern });
+      return { success: true, entity: 'trigger', action: 'created', id: trigger.id, navigateTo: { panel: 'TRIGGERS_DASHBOARD' } };
+    });
+
+    this.register('update_trigger', async ({ id, folderPath, agencyId, isActive, watchForAdditions, watchForModifications, filePattern }: { id: string; folderPath?: string; agencyId?: string; isActive?: boolean; watchForAdditions?: boolean; watchForModifications?: boolean; filePattern?: string }) => {
+      const trigger = await triggerService.updateTrigger({ id, folderPath, agencyId, isActive, watchForAdditions, watchForModifications, filePattern });
+      return { success: true, entity: 'trigger', action: 'updated', id: trigger?.id, navigateTo: { panel: 'TRIGGERS_DASHBOARD' } };
+    });
+
+    this.register('delete_trigger', async ({ id }: { id: string }) => {
+      await triggerService.deleteTrigger(id);
+      return { success: true, entity: 'trigger', action: 'deleted', id };
+    });
+  }
+
+  // ── Task Tools ───────────────────────────────────────────────────────
+
+  private registerTaskTools(taskRepository: TaskRepository, taskExecutionService: TaskExecutionService): void {
+    this.register('list_tasks', async () => {
+      const tasks = await taskRepository.findAll();
+      return tasks.map(mapTaskSummary);
+    });
+
+    this.register('get_task', async ({ id }: { id: string }) => {
+      const task = await taskRepository.findById(id);
+      if (!task) return { error: `Task ${id} não encontrada` };
+      return {
+        id: task.id,
+        type: task.type,
+        status: task.status,
+        agencyId: task.agencyId ?? null,
+        input: task.input ?? null,
+        output: task.output ?? null,
+        createdAt: task.createdAt,
+        updatedAt: task.updatedAt,
+      };
+    });
+
+    this.register('create_task', async ({ type, agencyId, commandId, input }: { type: string; agencyId?: string; commandId?: string; input?: string }) => {
+      const task = await taskRepository.create({ type: type as any, agencyId, commandId, input });
+      return { success: true, entity: 'task', action: 'created', id: task?.id, status: task?.status, navigateTo: { panel: 'TASKS_DASHBOARD' } };
+    });
+
+    this.register('execute_task', async ({ taskId }: { taskId: string }) => {
+      const task = await taskRepository.findById(taskId);
+      if (!task) return { error: `Task ${taskId} não encontrada` };
+      if (task.status !== 'pending') return { error: `Task ${taskId} não está pendente (status: ${task.status})` };
+      taskExecutionService.executeSafely(taskId);
+      return { success: true, entity: 'task', action: 'executing', id: taskId, status: 'running' };
+    });
+
+    this.register('list_tasks_by_agency', async ({ agencyId }: { agencyId: string }) => {
+      const tasks = await taskRepository.findByAgencyId(agencyId);
+      return tasks.map(mapTaskSummary);
+    });
+
+    this.register('list_tasks_by_status', async ({ status }: { status: string }) => {
+      const tasks = await taskRepository.findByStatus(status as any);
+      return tasks.map(mapTaskSummary);
     });
   }
 
