@@ -67,6 +67,7 @@ export class MessageService {
       settings,
       message: modelMessages,
       model,
+      context: input.context,
     });
 
     const accumulatedText = yield* resultStream;
