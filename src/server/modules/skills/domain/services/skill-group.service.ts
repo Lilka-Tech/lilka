@@ -19,12 +19,19 @@ export class SkillGroupService {
   }
 
   async create(data: { name: string; description?: string; icon?: string }): Promise<SkillGroupEntity> {
+    const existing = await this.repository.findOne({ where: { name: data.name } });
+    if (existing) throw new Error(`Já existe um grupo com o nome "${data.name}"`);
     const group = this.repository.create(data);
-    return this.repository.save(group);
+    const saved = await this.repository.save(group);
+    return this.findById(saved.id) as Promise<SkillGroupEntity>;
   }
 
   async update(data: { id: string; name?: string; description?: string; icon?: string }): Promise<SkillGroupEntity | null> {
     const { id, ...fields } = data;
+    if (fields.name) {
+      const existing = await this.repository.findOne({ where: { name: fields.name } });
+      if (existing && existing.id !== id) throw new Error(`Já existe um grupo com o nome "${fields.name}"`);
+    }
     const cleanFields: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(fields)) {
       if (value !== undefined) cleanFields[key] = value;
