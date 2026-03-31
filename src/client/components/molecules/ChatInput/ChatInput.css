@@ -17,37 +17,6 @@
   overflow-y: auto;
 }
 
-.attachment-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1-5);
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(6, 182, 212, 0.2);
-  border-radius: var(--radius-sm);
-  padding: var(--spacing-1) var(--spacing-2);
-  font-size: var(--text-xs);
-  color: var(--accent);
-}
-
-.attachment-chip-icon {
-  font-size: var(--text-sm);
-}
-
-.attachment-chip-remove {
-  background: none;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  opacity: 0.6;
-  font-size: var(--text-xs);
-  padding: 0;
-  line-height: 1;
-}
-
-.attachment-chip-remove:hover {
-  opacity: 1;
-}
-
 /* Input area */
 .chat-input-area {
   display: flex;
@@ -99,29 +68,6 @@
   gap: var(--spacing-1-5);
   align-items: center;
   flex-shrink: 0;
-}
-
-.chat-input-action-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-high);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--on-surface-variant);
-  font-size: var(--text-sm);
-}
-
-.chat-input-action-btn:hover {
-  background: var(--surface-container-highest);
-}
-
-.chat-input-action-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .chat-input-send-btn {

@@ -53,7 +53,7 @@ function parseFileAttachments(text: string): {
   }
 
   cleanText = cleanText.trim();
-  return { cleanText: cleanText || text, files };
+  return { cleanText, files };
 }
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
@@ -78,9 +78,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         <div className="msg-user-content">
           {files.length > 0 && (
             <div className="msg-attachments">
-              {files.map((f) => (
+              {files.map((f, i) => (
                 <FileAttachmentChip
-                  key={f.path}
+                  key={`${f.path}-${i}`}
                   name={f.name}
                   extension={f.extension}
                 />
