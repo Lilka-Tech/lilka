@@ -17,8 +17,7 @@ export const useSkillsDashboard = () => {
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
   const { data: skillGroups, isLoading: isGroupsLoading } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
-  // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
-  const findOnline = (trpc.skillRouter.findOnlineSkills as any).useMutation({
+  const findOnline = trpc.skillRouter.findOnlineSkills.useMutation({
     onSuccess: (data: OnlineSkill[]) => {
       setSearchResults(data);
       setSearching(false);
