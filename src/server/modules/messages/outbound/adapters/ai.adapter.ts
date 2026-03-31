@@ -9,12 +9,14 @@ import { AiPort } from '../ports/ai.port';
 import type { GenerationSettings } from '../types/ai-settings.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
 import { createChunkHandlerMap, type StreamState } from './chunk-handlers';
+import type { WorkspaceContext } from '../../inbound/dtos/stream.dtos';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
   settings: GenerationSettings;
   message: ModelMessage[];
   model: ModelEntity;
+  context?: WorkspaceContext;
 }
 
 @Injectable()
@@ -36,7 +38,7 @@ export class AiAdapter implements AiContract {
       subagentToolNames: SubagentExecutorService.SUBAGENT_TOOL_NAMES,
     });
 
-    const result = this.buildStreamResult(agent, settings, message, model, tools);
+    const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
 
     this.logger.log(
       `[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`,
@@ -57,10 +59,14 @@ export class AiAdapter implements AiContract {
     message: ModelMessage[],
     model: ModelEntity,
     tools: ToolSet,
+    context?: WorkspaceContext,
   ) {
     return streamText({
       model: this.aiPort.getModelInstance(model),
-      ...(agent.systemPrompt ? { system: agent.systemPrompt } : {}),
+      ...(() => {
+        const systemPrompt = (agent.systemPrompt || '') + this.formatWorkspaceContext(context);
+        return systemPrompt ? { system: systemPrompt } : {};
+      })(),
       messages: message,
       temperature: settings.temperature,
       topP: settings.topP,
@@ -132,6 +138,11 @@ export class AiAdapter implements AiContract {
         `[stream:empty] agent="${agent.name}" returned empty response — API may have errored`,
       );
     }
+  }
+
+  private formatWorkspaceContext(context?: WorkspaceContext): string {
+    if (!context?.currentPath) return '';
+    return `\n\nContexto do workspace:\n- Diretório atual do usuário: ${context.currentPath}`;
   }
 
   private logChunk(chunk: TextStreamPart<ToolSet>): void {
