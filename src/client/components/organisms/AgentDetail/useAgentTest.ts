@@ -13,10 +13,8 @@ interface UseAgentTestOptions {
 export interface AgentTestState {
   chat: ReturnType<typeof useAgentChat>;
   attachments: Attachment[];
-  addFileAttachment: (file: File) => void;
-  addTextAttachment: (text: string) => void;
+  addAttachment: (name: string, path: string) => void;
   removeAttachment: (id: string) => void;
-  clearAttachments: () => void;
   handleSend: () => void;
   chatContainerRef: RefObject<HTMLDivElement | null>;
   chatEndRef: RefObject<HTMLDivElement | null>;
@@ -24,7 +22,7 @@ export interface AgentTestState {
 
 export function useAgentTest({ agentId }: UseAgentTestOptions): AgentTestState {
   const chat = useAgentChat({ agentId });
-  const { attachments, addFileAttachment, addTextAttachment, removeAttachment, clearAttachments } =
+  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } =
     useAttachments();
   const lastMsg = chat.messages[chat.messages.length - 1];
   const scrollTrigger =
@@ -37,19 +35,18 @@ export function useAgentTest({ agentId }: UseAgentTestOptions): AgentTestState {
   const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([scrollTrigger]);
 
   const handleSend = useCallback(() => {
-    if (chat.input.trim() || attachments.length > 0) {
-      chat.sendMessage(chat.input);
+    const prompt = serializeAttachments(chat.input);
+    if (prompt.trim()) {
+      chat.sendMessage(prompt);
       clearAttachments();
     }
-  }, [attachments.length, chat, clearAttachments]);
+  }, [chat, serializeAttachments, clearAttachments]);
 
   return {
     chat,
     attachments,
-    addFileAttachment,
-    addTextAttachment,
+    addAttachment,
     removeAttachment,
-    clearAttachments,
     handleSend,
     chatContainerRef,
     chatEndRef,
