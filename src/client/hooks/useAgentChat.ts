@@ -17,6 +17,7 @@ const { trpcUrl: TRPC_URL } = config;
 
 export interface UseAgentChatOptions {
   agentId: string;
+  currentPath?: string;
   onToolAction?: (result: AppStreamToolResult['result']) => void;
 }
 
@@ -53,7 +54,7 @@ function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | und
 }
 
 export function useAgentChat(options: UseAgentChatOptions) {
-  const { agentId, onToolAction } = options;
+  const { agentId, currentPath, onToolAction } = options;
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
@@ -117,7 +118,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
 
       try {
         if (!taskIdRef.current) {
-          const task = await createTask.mutateAsync({ type: 'raw', agentId });
+          const task = await createTask.mutateAsync({ type: 'raw' });
           taskIdRef.current = task!.id;
         }
 
@@ -127,6 +128,8 @@ export function useAgentChat(options: UseAgentChatOptions) {
           input: {
             taskId: taskIdRef.current,
             userPrompt: content,
+            agentId,
+            ...(currentPath ? { context: { currentPath } } : {}),
           },
           onChunk: streamHandler.handleChunk,
           onStreamEvent: streamHandler.handleStreamEvent,
@@ -139,7 +142,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
         setIsExecuting(false);
       }
     },
-    [agentId, createTask, addErrorMessage, streamHandler],
+    [agentId, currentPath, createTask, addErrorMessage, streamHandler],
   );
 
   const resetChat = useCallback(() => {

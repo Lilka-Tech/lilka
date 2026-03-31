@@ -24,7 +24,7 @@ export const AgentHistorySidebar: React.FC = () => {
   const [mode, setMode] = useState<ChatMode>('assistant');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId } = useWorkspace();
+  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId, selectedFilePath } = useWorkspace();
 
   const handleNavigate = useCallback((target: { panel: string; agencyId?: string; agentId?: string }) => {
     setActivePanel(target.panel as Parameters<typeof setActivePanel>[0]);
@@ -54,7 +54,7 @@ export const AgentHistorySidebar: React.FC = () => {
 
   const activeAgentId = mode === 'turbo' && turboId ? turboId : assistantId;
 
-  const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction });
+  const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
 
   const toggleTurbo = useCallback(() => {
     setMode((prev) => (prev === 'turbo' ? 'assistant' : 'turbo'));
