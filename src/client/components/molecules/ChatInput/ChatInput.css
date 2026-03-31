@@ -147,7 +147,3 @@
   cursor: not-allowed;
 }
 
-/* Hidden file input */
-.chat-input-file-hidden {
-  display: none;
-}
