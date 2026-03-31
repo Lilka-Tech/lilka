@@ -111,13 +111,13 @@ export class ModelService {
     existingByName: Map<string, ModelEntity[]>,
   ): Promise<Pick<ModelSyncSummary, 'created' | 'deduplicated'>> {
     const repository = transactionManager.getRepository(ModelEntity);
-    let created = 0;
-    let deduplicated = 0;
+    const modelsToCreate: ModelEntity[] = [];
+    const idsToDelete: string[] = [];
 
     for (const modelName of desiredModelNames) {
       const existingModels = existingByName.get(modelName) ?? [];
       if (existingModels.length === 0) {
-        await repository.save(
+        modelsToCreate.push(
           repository.create({
             provider: { id: providerId } as unknown as ModelEntity['provider'],
             name: modelName,
@@ -125,19 +125,28 @@ export class ModelService {
             supportsStreaming: true,
           }),
         );
-        created += 1;
         continue;
       }
 
       const [, ...duplicateModels] = existingModels;
 
       if (duplicateModels.length > 0) {
-        await repository.delete(duplicateModels.map((model) => model.id));
-        deduplicated += duplicateModels.length;
+        idsToDelete.push(...duplicateModels.map((model) => model.id));
       }
     }
 
-    return { created, deduplicated };
+    if (modelsToCreate.length > 0) {
+      await repository.save(modelsToCreate);
+    }
+
+    if (idsToDelete.length > 0) {
+      await repository.delete(idsToDelete);
+    }
+
+    return {
+      created: modelsToCreate.length,
+      deduplicated: idsToDelete.length,
+    };
   }
 
   private async removeStaleModels(
