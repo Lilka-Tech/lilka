@@ -8,6 +8,7 @@ import { ThinkingBlock } from './ThinkingBlock';
 import { SubagentBlock } from './SubagentBlock';
 import { ToolCallBlock } from './ToolCallBlock';
 import type { NavigateTarget } from './ToolCallBlock';
+import { FileAttachmentChip } from '../../atoms/FileAttachmentChip/FileAttachmentChip';
 import './ChatMessage.css';
 
 export interface ChatMessageProps {
@@ -34,28 +35,25 @@ export const TypingIndicator: React.FC = () => (
   </div>
 );
 
-/** Detect file/URL attachments in user text */
-function parseAttachments(text: string): { cleanText: string; attachments: string[] } {
-  const urlRegex = /https?:\/\/[^\s]+/g;
-  const fileRegex = /(?:\/[\w.-]+)+\.\w+/g;
-  const attachments: string[] = [];
+/** Extract [arquivo: name] (path) patterns from user text */
+function parseFileAttachments(text: string): {
+  cleanText: string;
+  files: Array<{ name: string; path: string; extension: string }>;
+} {
+  const pattern = /\[arquivo:\s*(.+?)\]\s*\((.+?)\)/g;
+  const files: Array<{ name: string; path: string; extension: string }> = [];
   let cleanText = text;
 
-  for (const match of text.matchAll(urlRegex)) {
-    attachments.push(match[0]);
-  }
-  for (const match of text.matchAll(fileRegex)) {
-    if (!match[0].startsWith('http')) attachments.push(match[0]);
-  }
-
-  if (attachments.length > 0) {
-    cleanText = text;
-    for (const a of attachments) {
-      cleanText = cleanText.replace(a, '').trim();
-    }
+  for (const match of text.matchAll(pattern)) {
+    const name = match[1];
+    const path = match[2];
+    const extension = path.split('.').pop()?.toLowerCase() ?? '';
+    files.push({ name, path, extension });
+    cleanText = cleanText.replace(match[0], '');
   }
 
-  return { cleanText: cleanText || text, attachments };
+  cleanText = cleanText.trim();
+  return { cleanText: cleanText || text, files };
 }
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
@@ -74,18 +72,22 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const hasSubagents = subagents && subagents.size > 0;
 
   if (isUser) {
-    const { cleanText, attachments } = parseAttachments(content);
+    const { cleanText, files } = parseFileAttachments(content);
     return (
       <div className="lilka-msg lilka-msg--user">
         <div className="msg-user-content">
-          <span className="msg-user-text">{cleanText}</span>
-          {attachments.length > 0 && (
+          {files.length > 0 && (
             <div className="msg-attachments">
-              {attachments.map((a) => (
-                <span key={a} className="msg-attachment">{a}</span>
+              {files.map((f) => (
+                <FileAttachmentChip
+                  key={f.path}
+                  name={f.name}
+                  extension={f.extension}
+                />
               ))}
             </div>
           )}
+          {cleanText && <span className="msg-user-text">{cleanText}</span>}
         </div>
       </div>
     );
