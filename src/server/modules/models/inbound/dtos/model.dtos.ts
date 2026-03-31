@@ -8,6 +8,8 @@ export const CreateModelSchema = z.object({
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
+  inputPricePerToken: z.number().optional(),
+  outputPricePerToken: z.number().optional(),
 });
 
 export const UpdateModelSchema = z.object({
@@ -25,6 +27,8 @@ export const ModelSchema = z.object({
   supportsTools: z.boolean(),
   supportsStreaming: z.boolean(),
   contextWindow: z.number().nullable().optional(),
+  inputPricePerToken: z.number().optional(),
+  outputPricePerToken: z.number().optional(),
   provider: z
     .object({
       id: z.string(),

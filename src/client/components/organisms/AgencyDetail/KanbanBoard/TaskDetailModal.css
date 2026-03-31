@@ -92,6 +92,36 @@
   gap: var(--spacing-2);
 }
 
+.task-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+}
+
+.task-detail-stat {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.task-detail-stat-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.task-detail-stat-value {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
 .task-detail-output-header .msg-copy-btn {
   margin-top: 0;
   opacity: 1;

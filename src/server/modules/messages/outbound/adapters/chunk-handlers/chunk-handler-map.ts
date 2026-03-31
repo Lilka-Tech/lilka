@@ -8,6 +8,7 @@ import { StepHandler } from './step.handler';
 import { ToolHandler } from './tool.handler';
 import { SubagentToolHandler } from './subagent-tool.handler';
 import { PassthroughHandler } from './passthrough.handler';
+import { FinishHandler } from './finish.handler';
 
 export function createChunkHandlerMap(
   subagentExecutor: SubagentExecutorService,
@@ -29,7 +30,7 @@ export function createChunkHandlerMap(
   map.set('tool-call', new ToolHandler());
   map.set('tool-result', new ToolHandler());
   map.set('error', new PassthroughHandler());
-  map.set('finish', new PassthroughHandler());
+  map.set('finish', new FinishHandler(model));
 
   for (const name of subagentToolNames) {
     map.set(`tool-call:${name}`, subagentTool);

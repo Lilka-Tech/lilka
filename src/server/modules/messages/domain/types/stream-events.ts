@@ -39,6 +39,14 @@ export type AppStreamError = {
   errorText?: string;
 };
 
+export type AppStreamUsage = {
+  type: 'usage';
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  totalCost: number;
+};
+
 export type SharedSubagentStreamEvent =
   | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
   | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
@@ -53,7 +61,8 @@ export type AppStreamEvent =
   | AppStreamReasoningEnd
   | AppStreamToolCall
   | AppStreamToolResult
-  | AppStreamError;
+  | AppStreamError
+  | AppStreamUsage;
 
 export type QualityGateResultEvent = {
   type: 'quality-gate-result';

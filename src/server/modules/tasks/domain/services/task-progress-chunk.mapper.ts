@@ -31,6 +31,15 @@ export function mapChunkToTaskProgress(
         type: 'error',
         text: String(chunk.errorText ?? chunk.error ?? ''),
       };
+    case 'usage':
+      return {
+        taskId,
+        type: 'usage',
+        promptTokens: chunk.promptTokens,
+        completionTokens: chunk.completionTokens,
+        totalTokens: chunk.totalTokens,
+        totalCost: chunk.totalCost,
+      };
     default:
       return null;
   }

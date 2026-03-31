@@ -7,6 +7,8 @@ export function toModelDto(entity: ModelEntity) {
     supportsTools: entity.supportsTools,
     supportsStreaming: entity.supportsStreaming,
     contextWindow: entity.contextWindow ?? null,
+    inputPricePerToken: Number(entity.inputPricePerToken || 0),
+    outputPricePerToken: Number(entity.outputPricePerToken || 0),
     provider: entity.provider
       ? { id: entity.provider.id, name: entity.provider.name }
       : null,

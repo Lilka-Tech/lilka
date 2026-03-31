@@ -274,6 +274,25 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         </div>
 
         <div className="task-detail-body">
+          <div className="task-detail-stats">
+            <div className="task-detail-stat">
+              <span className="task-detail-stat-label">Tokens Totais</span>
+              <span className="task-detail-stat-value">{task.totalTokens?.toLocaleString() || 0}</span>
+            </div>
+            <div className="task-detail-stat">
+              <span className="task-detail-stat-label">Prompt Tokens</span>
+              <span className="task-detail-stat-value">{task.promptTokens?.toLocaleString() || 0}</span>
+            </div>
+            <div className="task-detail-stat">
+              <span className="task-detail-stat-label">Completion Tokens</span>
+              <span className="task-detail-stat-value">{task.completionTokens?.toLocaleString() || 0}</span>
+            </div>
+            <div className="task-detail-stat">
+              <span className="task-detail-stat-label">Custo Total</span>
+              <span className="task-detail-stat-value">${(task.totalCost || 0).toFixed(6)}</span>
+            </div>
+          </div>
+
           <div className="task-detail-input-section">
             <span className="task-detail-label">Input</span>
             <div className="task-detail-input-text">{task.input}</div>

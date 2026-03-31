@@ -61,6 +61,18 @@ export class TaskEntity {
   @Column('simple-array', { nullable: true })
   completedStepIds?: string[];
 
+  @Column({ default: 0 })
+  totalTokens!: number;
+
+  @Column({ default: 0 })
+  promptTokens!: number;
+
+  @Column({ default: 0 })
+  completionTokens!: number;
+
+  @Column('decimal', { precision: 15, scale: 6, default: 0 })
+  totalCost!: number;
+
   @OneToMany('MessageEntity', 'task')
   messages!: any[];
 

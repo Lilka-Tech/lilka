@@ -129,7 +129,7 @@ export class TaskExecutionService {
     return currentInput;
   }
 
-  private forwardChunk(
+  private async forwardChunk(
     taskId: string,
     chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | QualityGateResultEvent,
   ) {
@@ -139,6 +139,18 @@ export class TaskExecutionService {
       taskId,
       chunk as AppExecutionStreamChunk,
     );
+
+    if (progressChunk?.type === 'usage') {
+      const task = await this.repo.findById(taskId);
+      if (task) {
+        task.promptTokens = (task.promptTokens || 0) + (progressChunk.promptTokens || 0);
+        task.completionTokens = (task.completionTokens || 0) + (progressChunk.completionTokens || 0);
+        task.totalTokens = (task.totalTokens || 0) + (progressChunk.totalTokens || 0);
+        task.totalCost = Number(task.totalCost || 0) + Number(progressChunk.totalCost || 0);
+        await this.repo.save(task);
+      }
+    }
+
     if (progressChunk) {
       this.stream.publishChunk(progressChunk);
     }
