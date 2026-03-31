@@ -2,35 +2,20 @@ import { useCallback, useState } from 'react';
 
 export interface Attachment {
   id: string;
-  type: 'file' | 'text';
   name: string;
-  content?: string;
-  file?: File;
-  size?: number;
+  path: string;
+  extension: string;
 }
 
 export function useAttachments() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
 
-  const addFileAttachment = useCallback((file: File) => {
-    const attachment: Attachment = {
-      id: crypto.randomUUID(),
-      type: 'file',
-      name: file.name,
-      file,
-      size: file.size,
-    };
-    setAttachments((prev) => [...prev, attachment]);
-  }, []);
-
-  const addTextAttachment = useCallback((text: string) => {
-    const attachment: Attachment = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      name: `Texto colado (${text.length} chars)`,
-      content: text,
-    };
-    setAttachments((prev) => [...prev, attachment]);
+  const addAttachment = useCallback((name: string, path: string) => {
+    const extension = path.split('.').pop()?.toLowerCase() ?? '';
+    setAttachments((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), name, path, extension },
+    ]);
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
@@ -41,5 +26,16 @@ export function useAttachments() {
     setAttachments([]);
   }, []);
 
-  return { attachments, addFileAttachment, addTextAttachment, removeAttachment, clearAttachments };
+  const serializeAttachments = useCallback(
+    (text: string): string => {
+      if (attachments.length === 0) return text;
+      const lines = attachments
+        .map((a) => `[arquivo: ${a.name}] (${a.path})`)
+        .join('\n');
+      return text ? `${text}\n\n${lines}` : lines;
+    },
+    [attachments],
+  );
+
+  return { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments };
 }
