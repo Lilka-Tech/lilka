@@ -35,11 +35,8 @@ export class MessageService {
     const task = await this.taskRepository.findOne({ where: { id: input.taskId } });
     if (!task) throw new Error(`Task ${input.taskId} not found`);
 
-    const agentId = input.agentIdOverride ?? task.agentId;
-    if (!agentId) throw new Error(`No agentId for task ${input.taskId}`);
-
-    const agent = await this.agentService.queryAgentById(agentId);
-    if (!agent) throw new Error(`Agent ${agentId} not found`);
+    const agent = await this.agentService.queryAgentById(input.agentId);
+    if (!agent) throw new Error(`Agent ${input.agentId} not found`);
 
     let userPrompt = input.userPrompt;
 

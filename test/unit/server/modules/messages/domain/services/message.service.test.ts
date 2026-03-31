@@ -23,7 +23,6 @@ describe('MessageService.generateStream', () => {
     const taskRepositoryMock = {
       findOne: async () => ({
         id: 'task-1',
-        agentId: 'agent-1',
         commandId: null,
       }),
     };
@@ -73,6 +72,7 @@ describe('MessageService.generateStream', () => {
       service.generateStream({
         taskId: 'task-1',
         userPrompt: 'new prompt',
+        agentId: 'agent-1',
       }),
     );
 

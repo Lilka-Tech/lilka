@@ -9,7 +9,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from '@/server/modules/agencies/domain/entities/agency.entity';
-import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { StepEntity } from '@/server/modules/steps/domain/entities/step.entity';
 import { CommandEntity } from '@/server/modules/commands/domain/entities/command.entity';
 
@@ -31,13 +30,6 @@ export class TaskEntity {
 
   @Column('text', { nullable: true })
   output?: string | null;
-
-  @Column({ nullable: true })
-  agentId?: string | null;
-
-  @ManyToOne(() => AgentEntity, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'agentId' })
-  agent?: AgentEntity | null;
 
   @Column({ nullable: true })
   agencyId?: string | null;

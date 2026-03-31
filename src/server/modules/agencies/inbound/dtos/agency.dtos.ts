@@ -76,7 +76,7 @@ export const QueryAgencyByIdOutput = AgencyOutputSchema.nullable();
 export const MutationExecuteAgencyInput = ExecuteAgencySchema;
 
 export const MutationWriteAgencyOutputInput = z.object({
-  agencyId: z.string().uuid(),
+  agencyId: z.uuid(),
   output: z.string(),
 });
 export type WriteAgencyOutputInput = z.infer<typeof MutationWriteAgencyOutputInput>;

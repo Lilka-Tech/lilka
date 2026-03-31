@@ -27,7 +27,6 @@ export function useExecution(options: UseExecutionOptions) {
         const type = commandId ? 'command' : agencyId ? 'agency' : 'raw';
         const task = await createTask.mutateAsync({
           type,
-          agentId,
           ...(agencyId && { agencyId }),
           ...(commandId && { commandId }),
         });
@@ -39,6 +38,7 @@ export function useExecution(options: UseExecutionOptions) {
           input: {
             taskId: taskIdRef.current,
             userPrompt: input,
+            agentId,
           },
           onChunk,
           onError,
