@@ -3,6 +3,7 @@ import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entit
 import { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
 import { GenerationSettings } from '../../outbound/types/ai-settings.type';
 import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
+import type { WorkspaceContext } from '../../inbound/dtos/stream.dtos';
 
 export abstract class AiContract {
   abstract generateStream(data: {
@@ -10,5 +11,6 @@ export abstract class AiContract {
     settings: GenerationSettings;
     message: ModelMessage[];
     model: ModelEntity;
+    context?: WorkspaceContext;
   }): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown>;
 }
