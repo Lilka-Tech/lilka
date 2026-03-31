@@ -12,8 +12,6 @@ export const AgentTestTab: React.FC<AgentTestTabProps> = ({ test }) => {
   const {
     chat,
     attachments,
-    addFileAttachment,
-    addTextAttachment,
     removeAttachment,
     handleSend,
     chatContainerRef,
@@ -61,8 +59,6 @@ export const AgentTestTab: React.FC<AgentTestTabProps> = ({ test }) => {
         onChange={setInput}
         onSend={handleSend}
         attachments={attachments}
-        onAddFileAttachment={addFileAttachment}
-        onAddTextAttachment={addTextAttachment}
         onRemoveAttachment={removeAttachment}
         disabled={isExecuting}
         placeholder="Digite uma mensagem para testar o agente..."
