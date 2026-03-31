@@ -1,8 +1,10 @@
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import * as os from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Injectable, Logger } from '@nestjs/common';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 function stripAnsi(str: string): string {
   return str.replace(/\x1B\[[0-9;]*m/g, '').replace(/[\u2500-\u257F]/g, '');
@@ -20,7 +22,7 @@ export class SkillCliService {
     }[]
   > {
     try {
-      const { stdout, stderr } = await execAsync(`npx skills find "${query}" 2>&1`, {
+      const { stdout, stderr } = await execFileAsync('npx', ['skills', 'find', query], {
         timeout: 30000,
         env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
       });
@@ -37,12 +39,12 @@ export class SkillCliService {
   }
 
   async install(repo: string, skillName?: string): Promise<void> {
-    let cmd = `npx skills add ${repo}`;
-    if (skillName) cmd += ` --skill "${skillName}"`;
-    cmd += ' --dir ~/.agents/skills';
+    const args = ['skills', 'add', repo];
+    if (skillName) args.push('--skill', skillName);
+    args.push('--dir', join(os.homedir(), '.agents', 'skills'));
 
     try {
-      await execAsync(cmd, { timeout: 60000 });
+      await execFileAsync('npx', args, { timeout: 60000 });
     } catch (error: any) {
       const out = stripAnsi(((error.stdout || '') + (error.stderr || '')) as string);
 
@@ -55,9 +57,13 @@ export class SkillCliService {
 
   async remove(skillName: string): Promise<void> {
     try {
-      await execAsync(`npx skills remove "${skillName}" --dir ~/.agents/skills 2>&1`, {
-        timeout: 30000,
-      });
+      await execFileAsync(
+        'npx',
+        ['skills', 'remove', skillName, '--dir', join(os.homedir(), '.agents', 'skills')],
+        {
+          timeout: 30000,
+        },
+      );
     } catch (error: any) {
       const out = stripAnsi(((error.stdout || '') + (error.stderr || '')) as string);
 
