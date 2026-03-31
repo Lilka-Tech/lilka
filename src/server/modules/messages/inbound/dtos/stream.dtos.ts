@@ -7,7 +7,7 @@ const WorkspaceContextSchema = z.object({
 export const SubscriptionStreamInput = z.object({
   taskId: z.uuid(),
   userPrompt: z.string(),
-  agentIdOverride: z.uuid().optional(),
+  agentId: z.uuid(),
   context: WorkspaceContextSchema.optional(),
 });
 

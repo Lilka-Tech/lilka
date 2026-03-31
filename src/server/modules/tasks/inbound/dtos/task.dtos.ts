@@ -6,7 +6,6 @@ export const TaskStatusEnum = z.enum(['pending', 'running', 'completed', 'failed
 export const CreateTaskSchema = z.object({
   type: TaskTypeEnum,
   input: z.string().optional(),
-  agentId: z.uuid().optional(),
   agencyId: z.uuid().optional(),
   stepId: z.uuid().optional(),
   commandId: z.uuid().optional(),
@@ -20,7 +19,6 @@ export const UpdateTaskSchema = z.object({
   id: z.uuid(),
   input: z.string().optional(),
   output: z.string().nullable().optional(),
-  agentId: z.string().nullable().optional(),
   targetStepId: z.uuid().optional(),
   dependsOnTaskId: z.uuid().optional(),
   status: TaskStatusEnum.optional(),
@@ -34,7 +32,6 @@ export const TaskSchema = z.object({
   status: TaskStatusEnum,
   input: z.string().nullable(),
   output: z.string().nullable().optional(),
-  agentId: z.string().nullable().optional(),
   agencyId: z.string().nullable().optional(),
   stepId: z.string().nullable().optional(),
   commandId: z.string().nullable().optional(),
@@ -81,7 +78,7 @@ export const QueryTasksByStatusOutput = z.array(TaskSchema);
 export const SubscriptionTasksUpdatedInput = z.string();
 export const SubscriptionTasksUpdatedOutput = TaskSchema;
 
-export const MutationRetryTaskInput = z.string().uuid();
+export const MutationRetryTaskInput = z.uuid();
 export const MutationRetryTaskOutput = TaskSchema.nullable();
 
 export const TaskProgressChunkSchema = z.object({
@@ -100,5 +97,5 @@ export const TaskProgressChunkSchema = z.object({
   returnToStepId: z.string().optional(),
 });
 
-export const SubscriptionTaskProgressInput = z.string().uuid();
+export const SubscriptionTaskProgressInput = z.uuid();
 export const SubscriptionTaskProgressOutput = TaskProgressChunkSchema;

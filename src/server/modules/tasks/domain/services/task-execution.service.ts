@@ -112,7 +112,7 @@ export class TaskExecutionService {
       const stream = this.messageService.generateStream({
         taskId: task.id,
         userPrompt: currentInput,
-        agentIdOverride: step.agent.id,
+        agentId: step.agent.id,
       });
 
       const iterator = stream[Symbol.asyncIterator]();

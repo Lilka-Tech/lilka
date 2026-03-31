@@ -23,7 +23,7 @@ export function useCommandExecution(options: UseCommandExecutionOptions) {
       if (!input) return;
       setIsExecuting(true);
       try {
-        const task = await createTask.mutateAsync({ type: 'command', agentId, commandId });
+        const task = await createTask.mutateAsync({ type: 'command', commandId });
         taskIdRef.current = task!.id;
 
         await executeStream({
@@ -32,6 +32,7 @@ export function useCommandExecution(options: UseCommandExecutionOptions) {
           input: {
             taskId: taskIdRef.current,
             userPrompt: input,
+            agentId,
           },
           onChunk,
           onError,

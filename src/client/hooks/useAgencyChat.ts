@@ -53,7 +53,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
             input: {
               taskId: task!.id,
               userPrompt: currentInput,
-              agentIdOverride: step.agent!.id,
+              agentId: step.agent!.id,
             },
             onChunk: (chunk) => {
               parser.addChunk(chunk);

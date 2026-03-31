@@ -7,7 +7,6 @@ export function toTaskDto(entity: TaskEntity) {
     status: entity.status,
     input: entity.input ?? null,
     output: entity.output ?? null,
-    agentId: entity.agentId ?? null,
     agencyId: entity.agencyId ?? null,
     stepId: entity.stepId ?? null,
     commandId: entity.commandId ?? null,

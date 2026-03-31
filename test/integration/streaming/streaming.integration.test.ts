@@ -92,7 +92,6 @@ async function seedAgent(
 
 async function seedTask(
   app: INestApplication,
-  agent: AgentEntity,
   input = 'test input',
 ): Promise<TaskEntity> {
   const taskRepo = app.get<Repository<TaskEntity>>(
@@ -102,7 +101,6 @@ async function seedTask(
     taskRepo.create({
       type: 'raw',
       input,
-      agentId: agent.id,
     }),
   );
 }
@@ -201,10 +199,11 @@ describe('Streaming integration — Agent message streaming', () => {
   });
 
   it('streams text-delta chunks and accumulates correct text', async () => {
-    const task = await seedTask(app, agent, 'Say hello');
+    const task = await seedTask(app, 'Say hello');
     const stream = messageService.generateStream({
       taskId: task.id,
       userPrompt: 'Say hello',
+      agentId: agent.id,
     });
 
     const { chunks, result } = await collectGeneratorResult(stream);
@@ -218,10 +217,11 @@ describe('Streaming integration — Agent message streaming', () => {
   });
 
   it('persists task messages after streaming', async () => {
-    const task = await seedTask(app, agent, 'Persist test');
+    const task = await seedTask(app, 'Persist test');
     const stream = messageService.generateStream({
       taskId: task.id,
       userPrompt: 'Persist test',
+      agentId: agent.id,
     });
 
     await collectGeneratorResult(stream);
@@ -274,11 +274,12 @@ describe('Streaming integration — Edge cases', () => {
       }),
     );
 
-    const task = await seedTask(app, agentWithoutModel, 'test');
+    const task = await seedTask(app, 'test');
     const messageService = app.get(MessageService);
     const stream = messageService.generateStream({
       taskId: task.id,
       userPrompt: 'test',
+      agentId: agentWithoutModel.id,
     });
 
     await expect(collectGeneratorResult(stream)).rejects.toThrow();
@@ -289,12 +290,13 @@ describe('Streaming integration — Edge cases', () => {
 
     const errorModel = await seedProviderAndModel(errorApp);
     const errorAgent = await seedAgent(errorApp, errorModel, 'MidErrorAgent');
-    const errorTask = await seedTask(errorApp, errorAgent, 'will fail mid-stream');
+    const errorTask = await seedTask(errorApp, 'will fail mid-stream');
     const messageService = errorApp.get(MessageService);
 
     const stream = messageService.generateStream({
       taskId: errorTask.id,
       userPrompt: 'will fail mid-stream',
+      agentId: errorAgent.id,
     });
 
     await expect(collectGeneratorResult(stream)).rejects.toThrow('LLM connection lost');

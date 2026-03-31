@@ -6,7 +6,6 @@ import { TaskEntity, type TaskType } from '../entities/task.entity';
 interface TaskCreateData {
   type: TaskType;
   input?: string;
-  agentId?: string;
   agencyId?: string;
   stepId?: string;
   commandId?: string;
@@ -18,7 +17,6 @@ interface TaskUpdateData {
   id: string;
   input?: string;
   output?: string | null;
-  agentId?: string | null;
   targetStepId?: string;
   dependsOnTaskId?: string;
   completedStepIds?: string[];
@@ -37,21 +35,21 @@ export class TaskRepository {
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
     if (filter?.agencyId) where.agencyId = filter.agencyId;
-    return this.repo.find({ where, relations: ['agency', 'agent'], order: { createdAt: 'DESC' } });
+    return this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
   }
 
   findById(id: string) {
-    return this.repo.findOne({ where: { id }, relations: ['agency', 'agent', 'messages'] });
+    return this.repo.findOne({ where: { id }, relations: ['agency', 'messages'] });
   }
 
   findByStatus(status: TaskEntity['status']) {
-    return this.repo.find({ where: { status }, relations: ['agency', 'agent'] });
+    return this.repo.find({ where: { status }, relations: ['agency'] });
   }
 
   findByAgencyId(agencyId: string) {
     return this.repo.find({
       where: { agency: { id: agencyId } },
-      relations: ['agency', 'agent'],
+      relations: ['agency'],
       order: { createdAt: 'DESC' },
     });
   }
@@ -60,7 +58,6 @@ export class TaskRepository {
     const task = this.repo.create({
       type: data.type,
       input: data.input ?? '',
-      agentId: data.agentId,
       agencyId: data.agencyId,
       stepId: data.stepId,
       commandId: data.commandId,
@@ -77,7 +74,6 @@ export class TaskRepository {
       this.repo.create({
         type: input.type,
         input: input.input ?? '',
-        agentId: input.agentId,
         agencyId: input.agencyId,
         stepId: input.stepId,
         commandId: input.commandId,
@@ -89,7 +85,7 @@ export class TaskRepository {
     const saved = await this.repo.save(tasks);
     return this.repo.find({
       where: saved.map((t) => ({ id: t.id })),
-      relations: ['agency', 'agent'],
+      relations: ['agency'],
     });
   }
 
