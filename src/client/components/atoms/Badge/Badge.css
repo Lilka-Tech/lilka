@@ -1,0 +1,46 @@
+.lilka-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  font-family: var(--font-family-base);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* Sizes */
+.badge-sm {
+  padding: 3px var(--spacing-2);
+  font-size: 0.7rem;
+}
+.badge-md {
+  padding: var(--spacing-1) var(--spacing-3);
+  font-size: var(--text-xs);
+}
+
+/* Variants */
+.badge-primary {
+  background: rgba(6, 182, 212, 0.1);
+  color: var(--accent);
+  border: 1px solid rgba(6, 182, 212, 0.2);
+}
+
+.badge-secondary {
+  background: rgba(102, 217, 204, 0.15);
+  color: var(--secondary);
+  border: 1px solid rgba(102, 217, 204, 0.3);
+}
+
+.badge-error {
+  background: rgba(255, 180, 171, 0.15);
+  color: var(--error);
+  border: 1px solid rgba(255, 180, 171, 0.3);
+}
+
+.badge-outline {
+  background: transparent;
+  color: var(--on-surface-variant);
+  border: 1px solid var(--outline-variant);
+}

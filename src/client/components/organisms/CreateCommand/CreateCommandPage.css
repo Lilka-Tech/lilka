@@ -1,0 +1,56 @@
+.lilka-create-command-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.create-command-content {
+  flex: 1;
+  padding: var(--spacing-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.create-command-desc {
+  max-width: 600px;
+}
+
+.create-command-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  max-width: 600px;
+}
+
+.create-command-textarea {
+  min-height: 120px;
+  resize: vertical;
+  padding: var(--spacing-3);
+  font-family: inherit;
+}
+
+.create-command-actions {
+  display: flex;
+  gap: var(--spacing-4);
+  justify-content: flex-start;
+  margin-top: var(--spacing-4);
+  max-width: 600px;
+}
+
+.lilka-form-field.field-full select.lilka-input {
+  width: 100%;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-container-low);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+}
+
+.lilka-form-field.field-full select.lilka-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}

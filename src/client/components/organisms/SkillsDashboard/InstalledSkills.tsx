@@ -1,0 +1,123 @@
+import type React from 'react';
+import { useCallback, useState } from 'react';
+import { useFilteredList } from '../../../hooks/useFilteredList';
+import { Button } from '../../atoms/Button/Button';
+import { Typography } from '../../atoms/Typography/Typography';
+import { FormField } from '../../molecules/FormField/FormField';
+import type { SkillGroup } from './types';
+
+interface Skill {
+  id: string;
+  name: string;
+  description?: string;
+  groupId?: string | null;
+}
+
+interface InstalledSkillsProps {
+  skills: Skill[] | undefined;
+  skillGroups: SkillGroup[] | undefined;
+  isLoading: boolean;
+  onView: (id: string) => void;
+  onCreateGroup: (name: string) => void;
+  onDeleteGroup: (id: string) => void;
+}
+
+export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
+  skills,
+  skillGroups,
+  isLoading,
+  onView,
+  onCreateGroup,
+  onDeleteGroup,
+}) => {
+  const [newGroupName, setNewGroupName] = useState('');
+  const { filtered, search, setSearch } = useFilteredList({
+    items: skills,
+    searchFields: ['name'],
+  });
+
+  const handleCreateGroup = useCallback(() => {
+    if (!newGroupName.trim()) return;
+    onCreateGroup(newGroupName.trim());
+    setNewGroupName('');
+  }, [newGroupName, onCreateGroup]);
+
+  if (isLoading) {
+    return <Typography variant="body" color="surface-variant">Carregando skills...</Typography>;
+  }
+
+  if (!skills || skills.length === 0) {
+    return (
+      <>
+        <div className="skill-group-create-row">
+          <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+          <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>Criar Grupo</Button>
+        </div>
+        <Typography variant="body" color="surface-variant">Nenhuma skill instalada. Busque online ou crie uma nova.</Typography>
+      </>
+    );
+  }
+
+  const groups = skillGroups ?? [];
+  const groupedSkillIds = new Set(groups.flatMap((g) => g.skills.map((s) => s.id)));
+  const ungroupedSkills = filtered.filter((s) => !groupedSkillIds.has(s.id));
+  const filteredGroups = groups
+    .map((g) => ({
+      ...g,
+      skills: g.skills.filter((gs) => filtered.some((fs) => fs.id === gs.id)),
+    }))
+    .filter((g) => g.skills.length > 0 || !search.trim());
+
+  return (
+    <>
+      <div className="skill-group-create-row">
+        <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+        <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>Criar Grupo</Button>
+      </div>
+
+      <FormField placeholder="Buscar skill por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
+
+      {filteredGroups.map((group) => (
+        <div key={group.id} className="tool-group-section">
+          <div className="tool-group-header">
+            <Typography variant="subtitle">{group.name}</Typography>
+            <div className="tool-group-actions">
+              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} style={{ color: 'var(--error)' }}>
+                Excluir Grupo
+              </Button>
+            </div>
+          </div>
+          <div className="skills-chips-grid">
+            {group.skills.map((skill) => (
+              <button key={skill.id} type="button" className="skill-card-chip" onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+                {skill.name}
+              </button>
+            ))}
+            {group.skills.length === 0 && (
+              <Typography variant="body" color="surface-variant">Grupo vazio</Typography>
+            )}
+          </div>
+        </div>
+      ))}
+
+      {ungroupedSkills.length > 0 && (
+        <div className="tool-group-section">
+          <div className="tool-group-header">
+            <Typography variant="subtitle">Sem grupo</Typography>
+          </div>
+          <div className="skills-chips-grid">
+            {ungroupedSkills.map((skill) => (
+              <button key={skill.id} type="button" className="skill-card-chip" onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+                {skill.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {filteredGroups.length === 0 && ungroupedSkills.length === 0 && (
+        <Typography variant="body" color="surface-variant">Nenhuma skill encontrada.</Typography>
+      )}
+    </>
+  );
+};
