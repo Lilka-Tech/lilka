@@ -1,6 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import {
   type CreateStepInput,
   type ExecuteStepSequenceInput,

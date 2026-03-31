@@ -1,13 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { jsonSchema, streamText, tool, type TextStreamPart, type ToolSet } from 'ai';
+import { jsonSchema, streamText, tool } from 'ai';
 import type { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
+import { ToolRegistry } from '@/server/modules/tools/outbound/ports/tool.registry';
+import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
 import { AiPort } from '../../outbound/ports/ai.port';
 import type { GenerationSettings } from '../../outbound/types/ai-settings.type';
 import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
-import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
-import { ToolRegistry } from '@/server/modules/tools/outbound/ports/tool.registry';
 
 export interface ExecuteSubagentParams {
   parentAgent: AgentEntity;
@@ -90,7 +90,13 @@ export class SubagentExecutorService {
         accumulatedText += `\n[Subagent result]: ${childResult}\n`;
       } else if (chunk.type === 'tool-call') {
         const toolArgs = 'args' in chunk ? chunk.args : (chunk as any).input;
-        yield { type: 'subagent-tool-call', subagentId, depth, toolName: chunk.toolName, args: toolArgs };
+        yield {
+          type: 'subagent-tool-call',
+          subagentId,
+          depth,
+          toolName: chunk.toolName,
+          args: toolArgs,
+        };
       }
     }
 

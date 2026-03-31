@@ -30,6 +30,8 @@ export class ModelService {
       supportsTools: data.supportsTools ?? true,
       supportsStreaming: data.supportsStreaming ?? true,
       contextWindow: data.contextWindow,
+      inputPricePerToken: data.inputPricePerToken,
+      outputPricePerToken: data.outputPricePerToken,
     });
 
     return this.repository.save(model);

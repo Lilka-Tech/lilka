@@ -8,12 +8,16 @@ export const CreateModelSchema = z.object({
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
+  inputPricePerToken: z.number().optional(),
+  outputPricePerToken: z.number().optional(),
 });
 
 export const UpdateModelSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).optional(),
   type: z.enum(ModelType).optional(),
+  inputPricePerToken: z.number().optional(),
+  outputPricePerToken: z.number().optional(),
 });
 
 export type CreateModelInput = z.infer<typeof CreateModelSchema>;
@@ -26,6 +30,8 @@ export const ModelSchema = z
     supportsTools: z.boolean().optional(),
     supportsStreaming: z.boolean().optional(),
     contextWindow: z.number().nullable().optional(),
+    inputPricePerToken: z.number().nullable().optional(),
+    outputPricePerToken: z.number().nullable().optional(),
     provider: z.any().nullable().optional(),
   })
   .passthrough();

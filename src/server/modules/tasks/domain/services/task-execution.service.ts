@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AgencyService } from '@/server/modules/agencies/domain/services/agency.service';
+import { ModelService } from '@/server/modules/models/domain/services/model.service';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskStreamService } from './task-stream.service';
@@ -14,6 +15,7 @@ export class TaskExecutionService {
     private readonly agencyService: AgencyService,
     private readonly eventEmitter: EventEmitter2,
     private readonly stream: TaskStreamService,
+    private readonly modelService: ModelService,
   ) {}
 
   async execute(taskId: string) {
@@ -49,7 +51,27 @@ export class TaskExecutionService {
       { taskId: task.id },
     );
 
-    for await (const _ of stream) {
+    for await (const chunk of stream) {
+      if (typeof chunk === 'object' && chunk && 'type' in chunk && chunk.type === 'agent-usage') {
+        const usageEvent = chunk as any;
+
+        task.promptTokens = (task.promptTokens || 0) + (usageEvent.promptTokens || 0);
+        task.completionTokens = (task.completionTokens || 0) + (usageEvent.completionTokens || 0);
+        task.totalTokens = (task.totalTokens || 0) + (usageEvent.totalTokens || 0);
+
+        if (usageEvent.modelId) {
+          const model = await this.modelService.queryModelById(usageEvent.modelId);
+          if (model) {
+            const inputCost = (usageEvent.promptTokens || 0) * (model.inputPricePerToken || 0);
+            const outputCost =
+              (usageEvent.completionTokens || 0) * (model.outputPricePerToken || 0);
+            task.totalCost = Number(task.totalCost || 0) + inputCost + outputCost;
+          }
+        }
+
+        await this.repo.save(task);
+        this.stream.publish(task);
+      }
     }
   }
 

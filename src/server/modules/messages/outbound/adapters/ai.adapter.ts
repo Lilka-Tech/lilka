@@ -11,8 +11,8 @@ import {
 import type { ModelEntity } from '@/server/modules/models/domain/entities/model.entity';
 import { ToolRegistry } from '@/server/modules/tools/outbound/ports/tool.registry';
 import type { AgentEntity } from '../../../agents/domain/entities/agent.entity';
-import { SubagentExecutorService } from '../../domain/services/subagent-executor.service';
 import type { AiContract } from '../../domain/contracts/ai.contract';
+import { SubagentExecutorService } from '../../domain/services/subagent-executor.service';
 import { AiPort } from '../ports/ai.port';
 import type { GenerationSettings } from '../types/ai-settings.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
@@ -84,7 +84,17 @@ export class AiAdapter implements AiContract {
     let accumulatedText = '';
 
     for await (const chunk of result.fullStream) {
-      if (chunk.type === 'text-delta') {
+      if (chunk.type === 'finish' && chunk.usage) {
+        yield {
+          type: 'agent-usage',
+          agentId: agent.id,
+          modelId: model.id,
+          promptTokens: chunk.usage.promptTokens || 0,
+          completionTokens: chunk.usage.completionTokens || 0,
+          totalTokens: chunk.usage.totalTokens || 0,
+        };
+        yield chunk;
+      } else if (chunk.type === 'text-delta') {
         accumulatedText += chunk.text;
         yield chunk;
       } else if (
@@ -92,7 +102,10 @@ export class AiAdapter implements AiContract {
         SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName)
       ) {
         // Intercept subagent tool calls — execute manually with streaming
-        const typedArgs = ('args' in chunk ? chunk.args : (chunk as any).input) as Record<string, any>;
+        const typedArgs = ('args' in chunk ? chunk.args : (chunk as any).input) as Record<
+          string,
+          any
+        >;
 
         if (chunk.toolName === 'spawn_subagent') {
           const subStream = this.subagentExecutor.executeSubagentStream({

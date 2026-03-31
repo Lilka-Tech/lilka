@@ -29,6 +29,10 @@ export const TaskSchema = z
     createdAt: z.coerce.date(),
     targetStepId: z.string().nullable().optional(),
     dependsOnTaskId: z.string().nullable().optional(),
+    promptTokens: z.number().optional(),
+    completionTokens: z.number().optional(),
+    totalTokens: z.number().optional(),
+    totalCost: z.number().optional(),
   })
   .passthrough();
 

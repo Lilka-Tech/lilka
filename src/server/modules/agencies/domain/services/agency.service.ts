@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { DeleteResult, Repository } from 'typeorm';
 import { ExecutionService } from '@/server/modules/execution/domain/services/execution.service';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { StepService } from '@/server/modules/steps/domain/services/step.service';
 import {
   CreateAgencyInput,

@@ -20,4 +20,10 @@ export class ModelEntity {
 
   @Column({ nullable: true })
   contextWindow?: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 6, nullable: true })
+  inputPricePerToken?: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 6, nullable: true })
+  outputPricePerToken?: number;
 }

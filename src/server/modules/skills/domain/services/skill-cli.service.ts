@@ -75,7 +75,10 @@ export class SkillCliService {
       repo: string;
     }[] = [];
 
-    const lines = output.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = output
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -100,9 +103,7 @@ export class SkillCliService {
         }
       }
 
-      const displayName = skillName
-        .replace(/-/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase());
+      const displayName = skillName.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
       skills.push({
         name: displayName,

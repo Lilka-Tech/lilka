@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { UserSettingsService } from '@/server/modules/user-settings/domain/services/user-settings.service';
 import { GenerateMessageStreamOptions } from '../../inbound/dtos/messages.dtos';
 import { ParsedUserPrompt } from '../../outbound/types/ai-settings.type';
+import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
 import { AiContract } from '../contracts/ai.contract';
 import { MessageEntity } from '../entities/message.entity';
 import { MessageMapper } from '../mappers/message.mapper';

@@ -24,6 +24,18 @@ export class TaskEntity {
   @Column({ default: 'pending' })
   status!: 'pending' | 'running' | 'completed' | 'failed';
 
+  @Column({ type: 'int', default: 0 })
+  promptTokens!: number;
+
+  @Column({ type: 'int', default: 0 })
+  completionTokens!: number;
+
+  @Column({ type: 'int', default: 0 })
+  totalTokens!: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 6, default: 0 })
+  totalCost!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

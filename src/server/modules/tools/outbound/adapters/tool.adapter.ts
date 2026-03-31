@@ -36,7 +36,7 @@ export class ToolAdapter {
             }
 
             try {
-              return await handler.execute!(args);
+              return await handler.execute?.(args);
             } catch (err) {
               this.logger.error(`Tool ${singleTool.name} execution failed`, err);
               throw err;

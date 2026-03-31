@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import type { DeleteResult, Repository } from 'typeorm';
 import { MessageService } from '@/server/modules/messages/domain/services/message.service';
+import type { SubagentStreamEvent } from '@/server/modules/messages/outbound/types/subagent.type';
 import { SkillEntity } from '@/server/modules/skills/domain/entities/skill.entity';
 import type {
   CreateAgentInput,
@@ -29,7 +29,9 @@ export class AgentService {
     });
   }
 
-  async *execute(input: ExecuteAgentInput): AsyncIterable<TextStreamPart<ToolSet> | SubagentStreamEvent> {
+  async *execute(
+    input: ExecuteAgentInput,
+  ): AsyncIterable<TextStreamPart<ToolSet> | SubagentStreamEvent> {
     const agent = await this.queryAgentById(input.agentId);
     if (!agent) throw new Error(`Agent with id ${input.agentId} not found`);
 
