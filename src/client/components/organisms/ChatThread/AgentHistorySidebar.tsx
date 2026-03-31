@@ -7,6 +7,8 @@ import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { ChatMessage, TypingIndicator } from '../../molecules/ChatMessage/ChatMessage';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { useAttachments } from '../../../hooks/useAttachments';
+import { FileAttachmentChip } from '../../atoms/FileAttachmentChip/FileAttachmentChip';
 import './AgentHistorySidebar.css';
 
 interface Agent {
@@ -56,6 +58,8 @@ export const AgentHistorySidebar: React.FC = () => {
 
   const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
 
+  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
+
   const toggleTurbo = useCallback(() => {
     setMode((prev) => (prev === 'turbo' ? 'assistant' : 'turbo'));
     chat.resetChat();
@@ -72,8 +76,10 @@ export const AgentHistorySidebar: React.FC = () => {
   const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([scrollTrigger]);
 
   const handleSend = () => {
-    if (chat.input.trim()) {
-      chat.sendMessage(chat.input);
+    const prompt = serializeAttachments(chat.input);
+    if (prompt.trim()) {
+      chat.sendMessage(prompt);
+      clearAttachments();
       if (inputRef.current) {
         inputRef.current.style.height = '';
       }
@@ -113,11 +119,10 @@ export const AgentHistorySidebar: React.FC = () => {
         e.dataTransfer.getData('application/x-lilka-file') || e.dataTransfer.getData('text/plain');
       if (filePath) {
         const fileName = filePath.split('/').pop() || filePath;
-        const prefix = chat.input ? `${chat.input} ` : '';
-        chat.setInput(`${prefix}[arquivo: ${fileName}] (${filePath})`);
+        addAttachment(fileName, filePath);
       }
     },
-    [chat],
+    [addAttachment],
   );
 
   const isTurbo = mode === 'turbo';
@@ -153,13 +158,6 @@ export const AgentHistorySidebar: React.FC = () => {
       </div>
 
       <div className="chat-thread" ref={chatContainerRef}>
-        {isDragOver && (
-          <div className="chat-drop-overlay">
-            <Typography variant="title" color="primary">
-              Solte o arquivo aqui
-            </Typography>
-          </div>
-        )}
         {chat.messages.length === 0 && !isDragOver && (
           <div className="chat-empty">
             <div className="chat-empty__icon">
@@ -202,6 +200,19 @@ export const AgentHistorySidebar: React.FC = () => {
         <div ref={chatEndRef} />
       </div>
 
+      {attachments.length > 0 && (
+        <div className="chat-attachment-bar sidebar-attachment-bar">
+          {attachments.map((a) => (
+            <FileAttachmentChip
+              key={a.id}
+              name={a.name}
+              extension={a.extension}
+              onRemove={() => removeAttachment(a.id)}
+            />
+          ))}
+        </div>
+      )}
+
       <div className="chat-input-bar">
         <textarea
           ref={inputRef}
@@ -217,7 +228,7 @@ export const AgentHistorySidebar: React.FC = () => {
           type="button"
           className="chat-send-button"
           onClick={handleSend}
-          disabled={!chat.input.trim() || !activeAgentId || chat.isExecuting}
+          disabled={(!chat.input.trim() && attachments.length === 0) || !activeAgentId || chat.isExecuting}
           aria-label="Enviar"
         >
           <Icon name="send" size={14} />
