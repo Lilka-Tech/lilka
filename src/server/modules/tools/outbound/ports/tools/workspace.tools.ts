@@ -280,4 +280,312 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
       required: ['id'],
     },
   },
+
+  // ── SKILLS ─────────────────────────────────────────────────────────────
+  list_skills: {
+    name: 'list_skills',
+    group: 'workspace',
+    description:
+      'Listar todas as skills do workspace. Retorna id, nome, descrição e grupo de cada skill. ' +
+      'Skills são templates reutilizáveis de prompts que podem ser atribuídas a agentes.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  list_skill_groups: {
+    name: 'list_skill_groups',
+    group: 'workspace',
+    description:
+      'Listar todos os grupos de skills. Retorna id, nome, descrição e ícone de cada grupo. ' +
+      'Use para organizar skills em categorias.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  create_skill: {
+    name: 'create_skill',
+    group: 'workspace',
+    description:
+      'Criar uma nova skill. Skills são templates de prompts reutilizáveis que podem ser atribuídas a agentes. ' +
+      'Opcionalmente associe a um grupo existente usando groupId (obtenha via list_skill_groups).',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Nome da skill (ex: "Resumir Texto", "Análise de Código")' },
+        description: { type: 'string', description: 'Descrição do que a skill faz' },
+        groupId: { type: 'string', description: 'UUID do grupo de skills (opcional, use list_skill_groups para ver grupos)' },
+      },
+      required: ['name', 'description'],
+    },
+  },
+
+  update_skill: {
+    name: 'update_skill',
+    group: 'workspace',
+    description:
+      'Atualizar uma skill existente. Use list_skills para encontrar o ID.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID da skill a atualizar' },
+        name: { type: 'string', description: 'Novo nome' },
+        description: { type: 'string', description: 'Nova descrição' },
+        groupId: { type: 'string', description: 'UUID do novo grupo (ou null para remover do grupo)' },
+      },
+      required: ['id'],
+    },
+  },
+
+  delete_skill: {
+    name: 'delete_skill',
+    group: 'workspace',
+    description:
+      'Deletar uma skill e seus arquivos associados. Esta ação é irreversível.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID da skill a deletar' },
+      },
+      required: ['id'],
+    },
+  },
+
+  // ── MCP ────────────────────────────────────────────────────────────────
+  list_mcps: {
+    name: 'list_mcps',
+    group: 'workspace',
+    description:
+      'Listar todos os servidores MCP (Model Context Protocol) configurados. ' +
+      'Retorna id, nome, tipo de transporte (stdio/sse) e conexão de cada MCP. ' +
+      'MCPs fornecem ferramentas externas que podem ser usadas por agentes.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  create_mcp: {
+    name: 'create_mcp',
+    group: 'workspace',
+    description:
+      'Criar e conectar um novo servidor MCP. Dois tipos de transporte: ' +
+      '"stdio" (executa um comando local, ex: npx @modelcontextprotocol/server-filesystem) ou ' +
+      '"sse" (conecta a uma URL HTTP). Para stdio, forneça command e args. Para sse, forneça url.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Nome identificador do MCP (ex: "filesystem", "github")' },
+        transport: { type: 'string', enum: ['stdio', 'sse'], description: 'Tipo de transporte: "stdio" (comando local) ou "sse" (HTTP)' },
+        command: { type: 'string', description: 'Comando a executar (para stdio). Ex: "npx", "node"' },
+        args: { type: 'array', items: { type: 'string' }, description: 'Argumentos do comando (para stdio). Ex: ["@modelcontextprotocol/server-filesystem", "/tmp"]' },
+        url: { type: 'string', description: 'URL do servidor SSE (para sse). Ex: "http://localhost:3001/sse"' },
+        envData: { type: 'object', additionalProperties: { type: 'string' }, description: 'Variáveis de ambiente para o processo (para stdio). Ex: { "API_KEY": "..." }' },
+      },
+      required: ['name', 'transport'],
+    },
+  },
+
+  update_mcp: {
+    name: 'update_mcp',
+    group: 'workspace',
+    description:
+      'Atualizar um servidor MCP existente. Use list_mcps para encontrar o ID.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID do MCP a atualizar' },
+        name: { type: 'string', description: 'Novo nome' },
+        transport: { type: 'string', enum: ['stdio', 'sse'], description: 'Novo tipo de transporte' },
+        command: { type: 'string', description: 'Novo comando (para stdio)' },
+        args: { type: 'array', items: { type: 'string' }, description: 'Novos argumentos (para stdio)' },
+        url: { type: 'string', description: 'Nova URL (para sse)' },
+        envData: { type: 'object', additionalProperties: { type: 'string' }, description: 'Novas variáveis de ambiente' },
+      },
+      required: ['id'],
+    },
+  },
+
+  delete_mcp: {
+    name: 'delete_mcp',
+    group: 'workspace',
+    description:
+      'Desconectar e deletar um servidor MCP. Remove todas as ferramentas registradas pelo MCP. ' +
+      'Esta ação é irreversível.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID do MCP a deletar' },
+      },
+      required: ['id'],
+    },
+  },
+
+  // ── TRIGGERS ───────────────────────────────────────────────────────────
+  list_triggers: {
+    name: 'list_triggers',
+    group: 'workspace',
+    description:
+      'Listar todos os triggers de filesystem. Triggers monitoram pastas e iniciam ' +
+      'automaticamente a execução de uma agência quando arquivos são adicionados ou modificados.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  create_trigger: {
+    name: 'create_trigger',
+    group: 'workspace',
+    description:
+      'Criar um trigger de filesystem. Monitora uma pasta e executa uma agência automaticamente ' +
+      'quando arquivos são adicionados ou modificados. Use list_agencies para obter o agencyId.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        folderPath: { type: 'string', description: 'Caminho da pasta a monitorar (ex: "~/Downloads", "./input")' },
+        agencyId: { type: 'string', description: 'UUID da agência a executar quando um arquivo é detectado' },
+        isActive: { type: 'boolean', description: 'Se o trigger está ativo (padrão: true)' },
+        watchForAdditions: { type: 'boolean', description: 'Monitorar adição de arquivos (padrão: true)' },
+        watchForModifications: { type: 'boolean', description: 'Monitorar modificação de arquivos (padrão: false)' },
+        filePattern: { type: 'string', description: 'Glob pattern para filtrar arquivos (ex: "*.pdf", "*.{jpg,png}"). Opcional.' },
+      },
+      required: ['folderPath', 'agencyId'],
+    },
+  },
+
+  update_trigger: {
+    name: 'update_trigger',
+    group: 'workspace',
+    description:
+      'Atualizar um trigger existente. Use list_triggers para encontrar o ID.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID do trigger a atualizar' },
+        folderPath: { type: 'string', description: 'Novo caminho da pasta' },
+        agencyId: { type: 'string', description: 'UUID da nova agência' },
+        isActive: { type: 'boolean', description: 'Ativar ou desativar' },
+        watchForAdditions: { type: 'boolean', description: 'Monitorar adições' },
+        watchForModifications: { type: 'boolean', description: 'Monitorar modificações' },
+        filePattern: { type: 'string', description: 'Novo glob pattern' },
+      },
+      required: ['id'],
+    },
+  },
+
+  delete_trigger: {
+    name: 'delete_trigger',
+    group: 'workspace',
+    description:
+      'Deletar um trigger. O monitoramento da pasta será interrompido.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID do trigger a deletar' },
+      },
+      required: ['id'],
+    },
+  },
+
+  // ── TASKS ──────────────────────────────────────────────────────────────
+  list_tasks: {
+    name: 'list_tasks',
+    group: 'workspace',
+    description:
+      'Listar todas as tasks do workspace. Retorna id, tipo, status, agência associada e timestamps. ' +
+      'Tasks representam execuções de agências.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  get_task: {
+    name: 'get_task',
+    group: 'workspace',
+    description:
+      'Buscar uma task específica por ID. Retorna todos os detalhes incluindo input, output e status. ' +
+      'Use para verificar o resultado de uma execução após usar execute_task.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'UUID da task' },
+      },
+      required: ['id'],
+    },
+  },
+
+  create_task: {
+    name: 'create_task',
+    group: 'workspace',
+    description:
+      'Criar uma nova task para execução. A task é criada com status "pending". ' +
+      'Use execute_task para iniciar a execução. Para executar uma agência, ' +
+      'defina type="agency" e forneça o agencyId.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        type: {
+          type: 'string',
+          enum: ['raw', 'agency', 'command'],
+          description: 'Tipo da task: "agency" para executar uma agência, "command" para executar um comando, "raw" para chat direto',
+        },
+        agencyId: { type: 'string', description: 'UUID da agência (obrigatório para type="agency")' },
+        commandId: { type: 'string', description: 'UUID do comando (obrigatório para type="command")' },
+        input: { type: 'string', description: 'Input/prompt inicial para a execução' },
+      },
+      required: ['type'],
+    },
+  },
+
+  execute_task: {
+    name: 'execute_task',
+    group: 'workspace',
+    description:
+      'Iniciar a execução de uma task pendente (fire-and-forget). Retorna imediatamente com o status "running". ' +
+      'Use get_task para verificar o resultado posteriormente. A task deve estar com status "pending".',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'UUID da task a executar' },
+      },
+      required: ['taskId'],
+    },
+  },
+
+  list_tasks_by_agency: {
+    name: 'list_tasks_by_agency',
+    group: 'workspace',
+    description:
+      'Listar todas as tasks de uma agência específica. Útil para ver o histórico de execuções de uma agência.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        agencyId: { type: 'string', description: 'UUID da agência' },
+      },
+      required: ['agencyId'],
+    },
+  },
+
+  list_tasks_by_status: {
+    name: 'list_tasks_by_status',
+    group: 'workspace',
+    description:
+      'Listar tasks filtradas por status. Use para encontrar tasks pendentes, em execução, completadas ou com erro.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['pending', 'running', 'completed', 'failed'],
+          description: 'Status para filtrar',
+        },
+      },
+      required: ['status'],
+    },
+  },
 };
