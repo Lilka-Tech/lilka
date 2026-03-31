@@ -10,5 +10,6 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, AgencyModule],
   providers: [TriggerRouter, TriggerService, TriggerWatcherAdapter],
+  exports: [TriggerService],
 })
 export class TriggersModule {}
