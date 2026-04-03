@@ -28,6 +28,7 @@
     "@ai-sdk/provider": "^3.0.8",
     "@ai-sdk/replicate": "^2.0.26",
     "@ai-sdk/togetherai": "^2.0.41",
+    "@auth0/auth0-spa-js": "^2.18.3",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workspace } from './components/pages/Workspace/Workspace';
+import { AuthProvider } from './contexts/AuthContext';
 import { TRPCProvider } from './service';
 import './tokens/tokens.css';
 
@@ -10,7 +11,9 @@ if (rootElement) {
   createRoot(rootElement).render(
     <React.StrictMode>
       <TRPCProvider>
-        <Workspace />
+        <AuthProvider>
+          <Workspace />
+        </AuthProvider>
       </TRPCProvider>
     </React.StrictMode>,
   );
