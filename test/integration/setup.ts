@@ -22,6 +22,7 @@ import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/seed/too
 import { ToolsModule } from '@/server/modules/tools/tools.module';
 import { TriggersModule } from '@/server/modules/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/modules/user-settings/outbound/seed/model-preference.seed';
+import { UserProfileModule } from '@/server/modules/user-profile/user-profile.module';
 import { UserSettingsModule } from '@/server/modules/user-settings/user-settings.module';
 
 const entitiesPath = path.join(__dirname, '../../src/**/*.entity{.ts,.js}');
@@ -85,6 +86,7 @@ export const modules = {
   agencies: AgencyModule,
   tasks: TasksModule,
   packages: PackagesModule,
+  'user-profile': UserProfileModule,
 };
 
 export type { INestApplication };
