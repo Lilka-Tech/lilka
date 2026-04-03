@@ -78,13 +78,11 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const sidebarInputRef = useRef<((text: string) => void) | null>(null);
 
   const openSidebarWithPrompt = useCallback((text: string) => {
-    if (!isRightSidebarOpen) {
-      setIsRightSidebarOpen(true);
-    }
+    setIsRightSidebarOpen(true);
     requestAnimationFrame(() => {
       sidebarInputRef.current?.(text);
     });
-  }, [isRightSidebarOpen]);
+  }, []);
 
   // Selection state
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
@@ -108,7 +106,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       sidebarInputRef,
       openSidebarWithPrompt,
     }),
-    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings, openSidebarWithPrompt],
+    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings],
   );
 
   const selectionValue = useMemo(
