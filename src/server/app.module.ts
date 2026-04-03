@@ -20,6 +20,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { ToolsModule } from './modules/tools/tools.module';
 import { WorkspaceToolsModule } from './modules/tools/workspace-tools.module';
 import { TriggersModule } from './modules/triggers/triggers.module';
+import { UserProfileModule } from './modules/user-profile/user-profile.module';
 import { UserSettingsModule } from './modules/user-settings/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
@@ -57,6 +58,7 @@ const DomainModules = [
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
+  UserProfileModule,
   UserSettingsModule,
 ];
 
