@@ -38,7 +38,8 @@ export interface IconProps extends SVGProps<SVGSVGElement> {
     | 'edit'
     | 'plus'
     | 'help-circle'
-    | 'refresh-cw';
+    | 'refresh-cw'
+    | 'user';
   size?: number | string;
 }
 
@@ -118,6 +119,8 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, className = '', ...
         return 'M12 22a10 10 0 100-20 10 10 0 000 20zm0-6v.01M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3';
       case 'refresh-cw':
         return 'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15';
+      case 'user':
+        return 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z';
       default:
         return '';
     }

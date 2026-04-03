@@ -18,6 +18,7 @@ const WORKSPACE_PANEL_COMPONENTS = {
   FILE_BROWSER: 'FileBrowser',
   SKILL_DETAIL: 'SkillDetailPage',
   ONLINE_SKILL_DETAIL: 'OnlineSkillDetailPage',
+  USER_PROFILE: 'UserProfilePage',
 } as const satisfies Record<PanelType, string>;
 
 export function resolveWorkspacePanel(panel: PanelType): string {
