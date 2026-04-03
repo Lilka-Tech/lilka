@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentChat } from '../../../hooks/useAgentChat';
 import { useAutoScroll } from '../../../hooks/useAutoScroll';
 import { trpc } from '../../../service';
@@ -26,7 +26,7 @@ export const AgentHistorySidebar: React.FC = () => {
   const [mode, setMode] = useState<ChatMode>('assistant');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId, selectedFilePath } = useWorkspace();
+  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId, selectedFilePath, sidebarInputRef } = useWorkspace();
 
   const handleNavigate = useCallback((target: { panel: string; agencyId?: string; agentId?: string }) => {
     setActivePanel(target.panel as Parameters<typeof setActivePanel>[0]);
@@ -57,6 +57,11 @@ export const AgentHistorySidebar: React.FC = () => {
   const activeAgentId = mode === 'turbo' && turboId ? turboId : assistantId;
 
   const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
+
+  useEffect(() => {
+    sidebarInputRef.current = (text: string) => chat.setInput(text);
+    return () => { sidebarInputRef.current = null; };
+  }, [chat.setInput, sidebarInputRef]);
 
   const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
 
