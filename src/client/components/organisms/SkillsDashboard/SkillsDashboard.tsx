@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { ToastRenderer } from '../../molecules/Toast/Toast';
@@ -15,7 +15,11 @@ type Tab = 'installed' | 'search' | 'create';
 export const SkillsDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('installed');
   const skills = useSkillsDashboard();
-  const { setActivePanel, setSelectedOnlineSkill } = useWorkspace();
+  const { setActivePanel, setSelectedOnlineSkill, openSidebarWithPrompt } = useWorkspace();
+
+  const handleAssistCreate = useCallback(() => {
+    openSidebarWithPrompt('Use a skill create-skill para que possamos criar uma skill de ');
+  }, [openSidebarWithPrompt]);
 
   const handleViewOnlineSkill = (skill: { name: string; description?: string; repo: string }) => {
     setSelectedOnlineSkill(skill);
@@ -67,7 +71,7 @@ export const SkillsDashboard: React.FC = () => {
         )}
 
         {activeTab === 'create' && (
-          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} skillGroups={skills.skillGroups as any} />
+          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} onAssistCreate={handleAssistCreate} skillGroups={skills.skillGroups as any} />
         )}
       </div>
       <ToastRenderer toast={skills.toast} hideToast={skills.hideToast} />
