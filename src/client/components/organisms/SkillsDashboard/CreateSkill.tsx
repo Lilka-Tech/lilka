@@ -38,7 +38,14 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
 
   return (
     <div className="skills-create">
-      <div className="skills-create-cta" onClick={onAssistCreate}>
+      <div
+        className="skills-create-cta"
+        role="button"
+        tabIndex={0}
+        aria-label="Criar skill com ajuda do agente"
+        onClick={onAssistCreate}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAssistCreate(); } }}
+      >
         <div className="skills-create-cta__icon">
           <Icon name="bot" size={24} />
         </div>

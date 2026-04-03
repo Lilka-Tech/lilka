@@ -18,6 +18,7 @@ export const SkillsDashboard: React.FC = () => {
   const { setActivePanel, setSelectedOnlineSkill, openSidebarWithPrompt } = useWorkspace();
 
   const handleAssistCreate = useCallback(() => {
+    // Trailing space intentional: positions cursor for the user to complete the skill name
     openSidebarWithPrompt('Use a skill create-skill para que possamos criar uma skill de ');
   }, [openSidebarWithPrompt]);
 
