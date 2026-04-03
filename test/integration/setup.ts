@@ -14,10 +14,11 @@ import { ProvidersSeed } from '@/server/modules/providers/outbound/seed/provider
 import { ProvidersModule } from '@/server/modules/providers/providers.module';
 import { SkillsModule } from '@/server/modules/skills/skills.module';
 import { StepsModule } from '@/server/modules/steps/steps.module';
+import { PackagesModule } from '@/server/modules/packages/packages.module';
 import { TasksModule } from '@/server/modules/tasks/tasks.module';
 import { ToolsSeed } from '@/server/modules/tools/outbound/seed/tool.seed';
 import { WorkspaceToolsPermissionsSeed } from '@/server/modules/tools/outbound/seed/workspace-tools-permissions.seed';
-import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/ports/tools/workspace-tools.provider';
+import { WorkspaceToolsProvider } from '@/server/modules/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.provider';
 import { ToolsModule } from '@/server/modules/tools/tools.module';
 import { TriggersModule } from '@/server/modules/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/modules/user-settings/outbound/seed/model-preference.seed';
@@ -83,6 +84,7 @@ export const modules = {
   triggers: TriggersModule,
   agencies: AgencyModule,
   tasks: TasksModule,
+  packages: PackagesModule,
 };
 
 export type { INestApplication };

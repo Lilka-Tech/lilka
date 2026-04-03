@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { execAsync } from '@/server/modules/tools/outbound/ports/tools/utils/bash.util';
+import { execAsync } from '@/server/modules/tools/outbound/seed/tools/utils/bash.util';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillFileSyncService } from './skill-file-sync.service';
