@@ -59,7 +59,10 @@ export const AgentHistorySidebar: React.FC = () => {
   const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
 
   useEffect(() => {
-    sidebarInputRef.current = (text: string) => chat.setInput(text);
+    sidebarInputRef.current = (text: string) => {
+      chat.setInput(text);
+      inputRef.current?.focus();
+    };
     return () => { sidebarInputRef.current = null; };
   }, [chat.setInput, sidebarInputRef]);
 
