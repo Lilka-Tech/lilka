@@ -1,5 +1,5 @@
 import type React from 'react';
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 export type PanelType =
   | 'AGENCY_DASHBOARD'
@@ -31,6 +31,8 @@ interface PanelContextProps {
   toggleRightSidebar: () => void;
   isSettingsOpen: boolean;
   toggleSettings: () => void;
+  sidebarInputRef: React.MutableRefObject<((text: string) => void) | null>;
+  openSidebarWithPrompt: (text: string) => void;
 }
 
 const PanelContext = createContext<PanelContextProps | undefined>(undefined);
@@ -73,6 +75,17 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const toggleRightSidebar = useCallback(() => setIsRightSidebarOpen((prev) => !prev), []);
   const toggleSettings = useCallback(() => setIsSettingsOpen((prev) => !prev), []);
 
+  const sidebarInputRef = useRef<((text: string) => void) | null>(null);
+
+  const openSidebarWithPrompt = useCallback((text: string) => {
+    if (!isRightSidebarOpen) {
+      setIsRightSidebarOpen(true);
+    }
+    requestAnimationFrame(() => {
+      sidebarInputRef.current?.(text);
+    });
+  }, [isRightSidebarOpen]);
+
   // Selection state
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
@@ -92,8 +105,10 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       toggleRightSidebar,
       isSettingsOpen,
       toggleSettings,
+      sidebarInputRef,
+      openSidebarWithPrompt,
     }),
-    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings],
+    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings, openSidebarWithPrompt],
   );
 
   const selectionValue = useMemo(
