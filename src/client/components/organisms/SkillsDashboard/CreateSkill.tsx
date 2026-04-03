@@ -1,19 +1,19 @@
 import type React from 'react';
 import { useState } from 'react';
 import { Button } from '../../atoms/Button/Button';
+import { Icon } from '../../atoms/Icon/Icon';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FormField } from '../../molecules/FormField/FormField';
 import type { CreateSkillForm } from './types';
 
-
-
 interface CreateSkillProps {
   isPending: boolean;
   onCreate: (form: CreateSkillForm & { groupId?: string }) => void;
+  onAssistCreate: () => void;
   skillGroups?: { id: string; name: string }[];
 }
 
-export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, skillGroups }) => {
+export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, onAssistCreate, skillGroups }) => {
   const [form, setForm] = useState<CreateSkillForm>({
     name: '',
     description: '',
@@ -38,6 +38,25 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, s
 
   return (
     <div className="skills-create">
+      <div className="skills-create-cta" onClick={onAssistCreate}>
+        <div className="skills-create-cta__icon">
+          <Icon name="bot" size={24} />
+        </div>
+        <div className="skills-create-cta__content">
+          <Typography variant="body" className="skills-create-cta__title">
+            Crie skills com ajuda do agente
+          </Typography>
+          <Typography variant="caption" color="surface-variant">
+            O assistente lateral te guia no processo, gerando skills de maior qualidade com prompts otimizados.
+          </Typography>
+        </div>
+        <Icon name="chevron-right" size={16} className="skills-create-cta__arrow" />
+      </div>
+
+      <div className="skills-create-divider">
+        <span>Ou crie manualmente</span>
+      </div>
+
       <Typography variant="body" color="surface-variant" className="skills-create-hint">
         Crie uma skill local. O arquivo será salvo em <code>~/.agents/skills/</code> e ficará
         disponível automaticamente.
