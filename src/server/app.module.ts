@@ -12,6 +12,7 @@ import { CommandsModule } from './modules/commands/commands.module';
 import { FilesystemModule } from './modules/filesystem/filesystem.module';
 import { McpModule } from './modules/mcp/mcp.module';
 import { ModelsModule } from './modules/models/models.module';
+import { PackagesModule } from './modules/packages/packages.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { SkillsModule } from './modules/skills/skills.module';
 import { StepsModule } from './modules/steps/steps.module';
@@ -48,6 +49,7 @@ const DomainModules = [
   CommandsModule,
   McpModule,
   ModelsModule,
+  PackagesModule,
   ProvidersModule,
   SkillsModule,
   StepsModule,
