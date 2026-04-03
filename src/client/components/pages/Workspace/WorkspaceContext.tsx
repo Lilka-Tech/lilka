@@ -106,7 +106,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       sidebarInputRef,
       openSidebarWithPrompt,
     }),
-    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings],
+    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings, openSidebarWithPrompt],
   );
 
   const selectionValue = useMemo(
