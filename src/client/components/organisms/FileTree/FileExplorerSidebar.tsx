@@ -1,5 +1,6 @@
 import type React from 'react';
 import { Icon, type IconProps } from '../../atoms/Icon/Icon';
+import { LoginButton } from '../../atoms/LoginButton/LoginButton';
 import { Typography } from '../../atoms/Typography/Typography';
 import { FileItem } from '../../molecules/FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
@@ -87,6 +88,7 @@ export const FileExplorerSidebar: React.FC = () => {
       </div>
 
       <div className="sidebar-footer">
+        <LoginButton />
         <FileItem name="Configurações" type="file" icon="gear" onClick={toggleSettings} />
       </div>
     </div>

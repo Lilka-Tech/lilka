@@ -18,7 +18,8 @@ export type PanelType =
   | 'TRIGGER_DETAIL'
   | 'FILE_BROWSER'
   | 'SKILL_DETAIL'
-  | 'ONLINE_SKILL_DETAIL';
+  | 'ONLINE_SKILL_DETAIL'
+  | 'USER_PROFILE';
 
 // --- Panel Context (navigation + UI chrome) ---
 
