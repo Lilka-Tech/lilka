@@ -15,6 +15,7 @@ import { FileExplorerSidebar } from '../../organisms/FileTree/FileExplorerSideba
 import { QuickViewModal } from '../../organisms/QuickView/QuickViewModal';
 import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon';
 import { OnlineSkillDetailPage } from '../../organisms/SkillsDashboard/OnlineSkillDetailPage';
+import { UserProfilePage } from '../../organisms/UserProfilePage/UserProfilePage';
 import { SkillDetailPage } from '../../organisms/SkillsDashboard/SkillDetailPage';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
 import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
@@ -65,6 +66,7 @@ export const WorkspaceContent: React.FC = () => {
           FileBrowser: <FileBrowser />,
           SkillDetailPage: <SkillDetailPage />,
           OnlineSkillDetailPage: <OnlineSkillDetailPage />,
+          UserProfilePage: <UserProfilePage />,
         }[panelName] ?? <AgentsDashboard />
       }
       rightSidebar={<AgentHistorySidebar />}
