@@ -46,7 +46,7 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
           <Typography variant="body" className="skills-create-cta__title">
             Crie skills com ajuda do agente
           </Typography>
-          <Typography variant="caption" color="surface-variant">
+          <Typography variant="label" color="surface-variant">
             O assistente lateral te guia no processo, gerando skills de maior qualidade com prompts otimizados.
           </Typography>
         </div>
