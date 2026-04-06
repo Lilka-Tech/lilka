@@ -487,6 +487,50 @@
       color: var(--text-secondary);
       line-height: 1.6;
     }
+
+    /* ── Final CTA ── */
+    .final-cta {
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 100%, var(--accent-glow) 0%, transparent 60%);
+      padding: clamp(5rem, 12vw, 9rem) clamp(1.25rem, 5vw, 2rem);
+    }
+    .final-cta .section__title { margin-bottom: 0.75rem; }
+    .final-cta .section__subtitle {
+      margin: 0 auto 2.5rem auto;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      padding: 3rem clamp(1.25rem, 5vw, 2rem);
+      border-top: 1px solid var(--surface-border);
+    }
+    .footer__inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer__logo {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .footer__links {
+      display: flex;
+      gap: 1.5rem;
+      list-style: none;
+    }
+    .footer__link {
+      font-size: 0.8125rem;
+      color: var(--text-tertiary);
+      transition: color var(--transition-fast);
+    }
+    .footer__link:hover { color: var(--text-secondary); }
+    .footer__copy {
+      font-size: 0.8125rem;
+      color: var(--text-tertiary);
+    }
   </style>
 </head>
 <body>
@@ -766,6 +810,27 @@ They deliver the same thing every year.</h2>
       </div>
     </div>
   </section>
+
+  <!-- Final CTA -->
+  <section class="final-cta">
+    <div class="container">
+      <h2 class="section__title" data-i18n="cta.title">Ready to take control?</h2>
+      <p class="section__subtitle" data-i18n="cta.subtitle">Stop waiting for tools to evolve. Build your own.</p>
+      <a href="#" class="cta cta--large" data-i18n="cta.button">Start building</a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <span class="footer__logo">Lilka</span>
+      <ul class="footer__links">
+        <li><a href="#" class="footer__link" data-i18n="footer.github">GitHub</a></li>
+        <li><a href="#" class="footer__link" data-i18n="footer.docs">Documentation</a></li>
+      </ul>
+      <span class="footer__copy">&copy; 2026 Lilka</span>
+    </div>
+  </footer>
 
 </body>
 </html>
