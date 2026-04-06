@@ -21,3 +21,25 @@ export type {
   PackageToolRef,
   LilkaPackage,
 } from './package-schemas';
+
+export {
+  CreateListingInputSchema,
+  UpdateListingInputSchema,
+  ListingOutputSchema,
+  BrowseListingsInputSchema,
+  BrowseListingsOutputSchema,
+  MarketplaceUserOutputSchema,
+  SellerProfileOutputSchema,
+  UpdateProfileInputSchema,
+} from './marketplace-schemas';
+
+export type {
+  CreateListingInput,
+  UpdateListingInput,
+  ListingOutput,
+  BrowseListingsInput,
+  BrowseListingsOutput,
+  MarketplaceUserOutput,
+  SellerProfileOutput,
+  UpdateProfileInput,
+} from './marketplace-schemas';
