@@ -174,6 +174,85 @@
       border-radius: 1px;
       transition: transform var(--transition-base), opacity var(--transition-base);
     }
+    /* ── Hero ── */
+    .hero {
+      padding: clamp(7rem, 14vw, 10rem) clamp(1.25rem, 5vw, 2rem) var(--section-padding);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .hero__title {
+      font-size: clamp(2.5rem, 6vw, 4.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 1.5rem;
+      max-width: 720px;
+    }
+    .hero__subtitle {
+      font-size: clamp(1.0625rem, 2vw, 1.25rem);
+      color: var(--text-secondary);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+    }
+    .hero__cta-group {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .hero__visual {
+      margin-top: clamp(3rem, 6vw, 5rem);
+      width: 100%;
+      max-width: 960px;
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.03);
+    }
+    .hero__mockup {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: grid;
+      grid-template-columns: 220px 1fr 280px;
+      gap: 1px;
+      background: var(--surface-border);
+    }
+    .hero__mockup-panel {
+      background: var(--surface);
+      padding: 1.25rem;
+    }
+    .hero__mockup-bar {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--surface-high);
+      margin-bottom: 0.625rem;
+    }
+    .hero__mockup-bar--short { width: 60%; }
+    .hero__mockup-bar--accent { background: var(--accent); width: 40%; opacity: 0.6; }
+    .hero__mockup-bar--dim { opacity: 0.4; }
+    .hero__mockup-chat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .hero__mockup-bubble {
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      background: var(--surface-high);
+      max-width: 80%;
+    }
+    .hero__mockup-bubble--agent {
+      background: var(--accent-glow);
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      align-self: flex-start;
+    }
+    .hero__mockup-bubble--user { align-self: flex-end; }
   </style>
 </head>
 <body>
@@ -196,6 +275,63 @@
       </button>
     </div>
   </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="section__label" data-i18n="hero.label">AI Agent Platform</div>
+    <h1 class="hero__title" data-i18n="hero.title">Your AI agents. Your rules.</h1>
+    <p class="hero__subtitle" data-i18n="hero.subtitle">Build, manage, and sell AI agents from your file explorer. No terminal required. No limits imposed.</p>
+    <div class="hero__cta-group">
+      <a href="#" class="cta cta--large" data-i18n="hero.cta">Start building</a>
+    </div>
+    <div class="hero__visual">
+      <div class="hero__mockup">
+        <div class="hero__mockup-panel">
+          <div class="hero__mockup-bar hero__mockup-bar--short"></div>
+          <div class="hero__mockup-bar" style="width:80%"></div>
+          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%; margin-left:1rem"></div>
+          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:55%; margin-left:1rem"></div>
+          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:65%; margin-left:1rem"></div>
+          <div class="hero__mockup-bar" style="width:75%; margin-top:0.5rem"></div>
+          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:50%; margin-left:1rem"></div>
+          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:60%; margin-left:1rem"></div>
+        </div>
+        <div class="hero__mockup-panel">
+          <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:30%"></div>
+          <div class="hero__mockup-chat">
+            <div class="hero__mockup-bubble hero__mockup-bubble--user">
+              <div class="hero__mockup-bar" style="width:90%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--agent">
+              <div class="hero__mockup-bar" style="width:100%; margin:0 0 4px 0"></div>
+              <div class="hero__mockup-bar" style="width:70%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--user">
+              <div class="hero__mockup-bar" style="width:60%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--agent">
+              <div class="hero__mockup-bar" style="width:85%; margin:0 0 4px 0"></div>
+              <div class="hero__mockup-bar" style="width:95%; margin:0 0 4px 0"></div>
+              <div class="hero__mockup-bar" style="width:40%; margin:0"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hero__mockup-panel">
+          <div class="hero__mockup-bar hero__mockup-bar--short"></div>
+          <div style="margin-top:0.75rem">
+            <div class="hero__mockup-bar" style="width:50%"></div>
+            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:35%"></div>
+            <div class="hero__mockup-bar" style="width:45%"></div>
+          </div>
+          <div style="margin-top:1rem">
+            <div class="hero__mockup-bar" style="width:55%"></div>
+            <div class="hero__mockup-bar" style="width:65%"></div>
+            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:30%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
 </body>
 </html>
