@@ -1,0 +1,18 @@
+{
+  "name": "@lilka/marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "bun run --watch src/main.ts",
+    "start": "bun run src/main.ts",
+    "test": "echo 'No tests yet'"
+  },
+  "dependencies": {
+    "@lilka/shared": "workspace:*",
+    "@nestjs/common": "^11.1.17",
+    "@nestjs/core": "^11.1.17",
+    "@nestjs/platform-fastify": "^11.1.17",
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.3.6"
+  }
+}
