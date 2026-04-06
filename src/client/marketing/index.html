@@ -451,6 +451,42 @@
       color: var(--text-tertiary);
       font-size: 1.25rem;
     }
+
+    /* ── Use Cases ── */
+    .use-cases { background: var(--surface); }
+    .use-cases__grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.5rem;
+      margin-top: 3rem;
+    }
+    .use-cases__card {
+      padding: 2rem;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--surface-border);
+      transition: border-color var(--transition-base);
+    }
+    .use-cases__card:hover { border-color: rgba(6, 182, 212, 0.25); }
+    .use-cases__card-persona {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.75rem;
+    }
+    .use-cases__card h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .use-cases__card p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
   </style>
 </head>
 <body>
@@ -695,6 +731,37 @@ They deliver the same thing every year.</h2>
           <div class="marketplace__step-icon">&#x1F4B0;</div>
           <h3 data-i18n="marketplace.earn.title">Earn</h3>
           <p data-i18n="marketplace.earn.desc">Monetize your AI expertise. Turn your best automations into a revenue stream.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Use Cases -->
+  <section class="section use-cases" id="use-cases">
+    <div class="container">
+      <div class="section__label" data-i18n="useCases.label">Use Cases</div>
+      <h2 class="section__title" data-i18n="useCases.title">See what's possible.</h2>
+      <p class="section__subtitle" data-i18n="useCases.subtitle">From solo creators to small teams, Lilka adapts to the way you work.</p>
+      <div class="use-cases__grid">
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.creator.persona">Content Creator</div>
+          <h3 data-i18n="useCases.creator.title">From idea to published — automatically</h3>
+          <p data-i18n="useCases.creator.desc">Automate research, drafting, and publishing with a single agency. Focus on the creative work while your agents handle the rest.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.freelancer.persona">Freelancer</div>
+          <h3 data-i18n="useCases.freelancer.title">Build for clients, sell to the world</h3>
+          <p data-i18n="useCases.freelancer.desc">Build custom AI workflows for clients, then package and sell them in the marketplace. One build, many buyers.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.team.persona">Small Team</div>
+          <h3 data-i18n="useCases.team.title">One toolkit, shared across the team</h3>
+          <p data-i18n="useCases.team.desc">Standardize your team's AI toolkit with shared skills and commands. Everyone works with the same powerful tools.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.power.persona">Power User</div>
+          <h3 data-i18n="useCases.power.title">Replace five tools with one workspace</h3>
+          <p data-i18n="useCases.power.desc">Stop juggling ChatGPT, Zapier, Notion AI, and three other tools. One workspace that does it all, the way you want it.</p>
         </div>
       </div>
     </div>
