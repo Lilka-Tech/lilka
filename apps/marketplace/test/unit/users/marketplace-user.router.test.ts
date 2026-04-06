@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'bun:test';
+import { MarketplaceUserRouter } from '../../../src/modules/users/inbound/routers/marketplace-user.router';
+
+describe('MarketplaceUserRouter', () => {
+  it('delegates getMyProfile to service', async () => {
+    const mockUser = {
+      id: '1',
+      displayName: 'Test',
+      email: 'test@test.com',
+      avatarUrl: null,
+      bio: null,
+    };
+    const router = new MarketplaceUserRouter({
+      getOrCreateUser: async () => mockUser,
+    } as any);
+    const result = await router.getMyProfile({
+      auth0Id: 'auth0|1',
+      displayName: 'Test',
+      email: 'test@test.com',
+      avatarUrl: null,
+    });
+    expect(result).toEqual(mockUser);
+  });
+
+  it('delegates updateMyProfile to service', async () => {
+    const mockUser = {
+      id: '1',
+      displayName: 'Updated',
+      email: 'test@test.com',
+      avatarUrl: null,
+      bio: 'Hi',
+    };
+    const router = new MarketplaceUserRouter({
+      updateProfile: async () => mockUser,
+    } as any);
+    const result = await router.updateMyProfile('auth0|1', {
+      displayName: 'Updated',
+      bio: 'Hi',
+    });
+    expect(result).toEqual(mockUser);
+  });
+
+  it('delegates getSellerProfile to service', async () => {
+    const mockSeller = {
+      id: '1',
+      displayName: 'Seller',
+      email: 's@s.com',
+      avatarUrl: null,
+      bio: null,
+      listingsCount: 5,
+    };
+    const router = new MarketplaceUserRouter({
+      getSellerProfile: async () => mockSeller,
+    } as any);
+    const result = await router.getSellerProfile('seller-1');
+    expect(result).toEqual(mockSeller);
+  });
+});
