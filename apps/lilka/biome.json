@@ -1,0 +1,14 @@
+{
+  "extends": ["../../biome.json"],
+  "overrides": [
+    {
+      "includes": ["src/client/service/server.ts"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ]
+}
