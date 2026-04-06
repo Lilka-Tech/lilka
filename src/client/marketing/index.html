@@ -253,6 +253,42 @@
       align-self: flex-start;
     }
     .hero__mockup-bubble--user { align-self: flex-end; }
+
+    /* ── Problem ── */
+    .problem { background: var(--surface); }
+    .problem__grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      margin-top: 3rem;
+    }
+    .problem__card {
+      padding: 2rem;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--surface-border);
+    }
+    .problem__icon {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: var(--surface-high);
+    }
+    .problem__card h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .problem__card p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
   </style>
 </head>
 <body>
@@ -328,6 +364,32 @@
             <div class="hero__mockup-bar" style="width:65%"></div>
             <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:30%"></div>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="section problem" id="problem">
+    <div class="container">
+      <div class="section__label" data-i18n="problem.label">The Problem</div>
+      <h2 class="section__title" data-i18n="problem.title">AI tools promise evolution.
+They deliver the same thing every year.</h2>
+      <div class="problem__grid">
+        <div class="problem__card">
+          <div class="problem__icon">&#x2328;</div>
+          <h3 data-i18n="problem.terminal.title">Locked in the terminal</h3>
+          <p data-i18n="problem.terminal.desc">Powerful tools that require you to live in the command line. Your workflow shouldn't depend on memorizing CLI commands.</p>
+        </div>
+        <div class="problem__card">
+          <div class="problem__icon">&#x1F4E6;</div>
+          <h3 data-i18n="problem.generic.title">One-size-fits-all</h3>
+          <p data-i18n="problem.generic.desc">Generic agents that don't adapt to your workflow. Same prompts, same tools, same limitations for everyone.</p>
+        </div>
+        <div class="problem__card">
+          <div class="problem__icon">&#x1F512;</div>
+          <h3 data-i18n="problem.walled.title">Walled gardens</h3>
+          <p data-i18n="problem.walled.desc">You build something great, but you can't share it, sell it, or take it with you. Your work lives on their terms.</p>
         </div>
       </div>
     </div>
