@@ -834,5 +834,182 @@ They deliver the same thing every year.</h2>
     </div>
   </footer>
 
+  <script>
+    /* ── i18n ── */
+    const translations = {
+      en: {
+        'nav.features': 'Features',
+        'nav.marketplace': 'Marketplace',
+        'nav.useCases': 'Use Cases',
+        'nav.cta': 'Start building',
+        'hero.label': 'AI Agent Platform',
+        'hero.title': 'Your AI agents. Your rules.',
+        'hero.subtitle': 'Build, manage, and sell AI agents from your file explorer. No terminal required. No limits imposed.',
+        'hero.cta': 'Start building',
+        'problem.label': 'The Problem',
+        'problem.title': 'AI tools promise evolution.\nThey deliver the same thing every year.',
+        'problem.terminal.title': 'Locked in the terminal',
+        'problem.terminal.desc': 'Powerful tools that require you to live in the command line. Your workflow shouldn\'t depend on memorizing CLI commands.',
+        'problem.generic.title': 'One-size-fits-all',
+        'problem.generic.desc': 'Generic agents that don\'t adapt to your workflow. Same prompts, same tools, same limitations for everyone.',
+        'problem.walled.title': 'Walled gardens',
+        'problem.walled.desc': 'You build something great, but you can\'t share it, sell it, or take it with you. Your work lives on their terms.',
+        'solution.label': 'The Solution',
+        'solution.title': 'AI that lives where you work.',
+        'solution.visual.title': 'Visual management',
+        'solution.visual.desc': 'Skills, MCPs, providers \u2014 all managed through an intuitive visual interface. See everything at a glance, configure with a click.',
+        'solution.explorer.title': 'Your file explorer',
+        'solution.explorer.desc': 'The agent understands your workspace, your files, your context. It works where you work \u2014 not in a separate window.',
+        'solution.ownership.title': 'True ownership',
+        'solution.ownership.desc': 'Create, customize, and control. No artificial limitations. What you build is yours \u2014 to use, share, or sell.',
+        'features.label': 'Features',
+        'features.title': 'Everything you need. Nothing you don\'t.',
+        'features.subtitle': 'A complete toolkit for building, running, and managing AI agents \u2014 all from a visual interface.',
+        'features.agents.title': 'Agents',
+        'features.agents.desc': 'AI workers with custom skills and tools, tailored to your exact needs.',
+        'features.agencies.title': 'Agencies',
+        'features.agencies.desc': 'Orchestrate multiple agents in visual workflows. Build complex automations visually.',
+        'features.skills.title': 'Skills',
+        'features.skills.desc': 'Reusable behaviors you can plug into any agent. Build once, use everywhere.',
+        'features.commands.title': 'Commands',
+        'features.commands.desc': 'One-click automations for repetitive tasks. No typing, no remembering syntax.',
+        'features.mcp.title': 'MCP Support',
+        'features.mcp.desc': 'Connect to any Model Context Protocol server. Extend your agents with external tools.',
+        'features.providers.title': 'Multi-Provider',
+        'features.providers.desc': 'Anthropic, OpenAI, Google, Mistral, and more. Choose the best model for each task.',
+        'features.tasks.title': 'Tasks',
+        'features.tasks.desc': 'Kanban-style task management built in. Track progress without leaving the workspace.',
+        'features.triggers.title': 'Triggers',
+        'features.triggers.desc': 'Event-based automation that runs itself. Set it up once, let it work forever.',
+        'marketplace.label': 'Marketplace',
+        'marketplace.title': 'Build once. Sell everywhere.',
+        'marketplace.subtitle': 'Create agencies, skills, and packages. Share them with the community or sell them in the marketplace.',
+        'marketplace.build.title': 'Build',
+        'marketplace.build.desc': 'Create agents and skills in your workspace. Design workflows that solve real problems.',
+        'marketplace.publish.title': 'Publish',
+        'marketplace.publish.desc': 'Publish to the marketplace in one click. Set your price, describe your package, go live.',
+        'marketplace.earn.title': 'Earn',
+        'marketplace.earn.desc': 'Monetize your AI expertise. Turn your best automations into a revenue stream.',
+        'useCases.label': 'Use Cases',
+        'useCases.title': 'See what\'s possible.',
+        'useCases.subtitle': 'From solo creators to small teams, Lilka adapts to the way you work.',
+        'useCases.creator.persona': 'Content Creator',
+        'useCases.creator.title': 'From idea to published \u2014 automatically',
+        'useCases.creator.desc': 'Automate research, drafting, and publishing with a single agency. Focus on the creative work while your agents handle the rest.',
+        'useCases.freelancer.persona': 'Freelancer',
+        'useCases.freelancer.title': 'Build for clients, sell to the world',
+        'useCases.freelancer.desc': 'Build custom AI workflows for clients, then package and sell them in the marketplace. One build, many buyers.',
+        'useCases.team.persona': 'Small Team',
+        'useCases.team.title': 'One toolkit, shared across the team',
+        'useCases.team.desc': 'Standardize your team\'s AI toolkit with shared skills and commands. Everyone works with the same powerful tools.',
+        'useCases.power.persona': 'Power User',
+        'useCases.power.title': 'Replace five tools with one workspace',
+        'useCases.power.desc': 'Stop juggling ChatGPT, Zapier, Notion AI, and three other tools. One workspace that does it all, the way you want it.',
+        'cta.title': 'Ready to take control?',
+        'cta.subtitle': 'Stop waiting for tools to evolve. Build your own.',
+        'cta.button': 'Start building',
+        'footer.github': 'GitHub',
+        'footer.docs': 'Documentation',
+      },
+      pt: {
+        'nav.features': 'Features',
+        'nav.marketplace': 'Marketplace',
+        'nav.useCases': 'Casos de Uso',
+        'nav.cta': 'Comece agora',
+        'hero.label': 'Plataforma de Agentes IA',
+        'hero.title': 'Seus agentes de IA. Suas regras.',
+        'hero.subtitle': 'Crie, gerencie e venda agentes de IA direto do seu explorador de arquivos. Sem terminal. Sem limites.',
+        'hero.cta': 'Comece agora',
+        'problem.label': 'O Problema',
+        'problem.title': 'Ferramentas de IA prometem evolu\u00e7\u00e3o.\nEntregam a mesma coisa todo ano.',
+        'problem.terminal.title': 'Preso no terminal',
+        'problem.terminal.desc': 'Ferramentas poderosas que exigem que voc\u00ea viva na linha de comando. Seu workflow n\u00e3o deveria depender de memorizar comandos.',
+        'problem.generic.title': 'Tamanho \u00fanico',
+        'problem.generic.desc': 'Agentes gen\u00e9ricos que n\u00e3o se adaptam ao seu workflow. Mesmos prompts, mesmas ferramentas, mesmas limita\u00e7\u00f5es pra todo mundo.',
+        'problem.walled.title': 'Jardins murados',
+        'problem.walled.desc': 'Voc\u00ea constr\u00f3i algo incr\u00edvel, mas n\u00e3o pode compartilhar, vender ou levar com voc\u00ea. Seu trabalho vive nos termos deles.',
+        'solution.label': 'A Solu\u00e7\u00e3o',
+        'solution.title': 'IA que vive onde voc\u00ea trabalha.',
+        'solution.visual.title': 'Gest\u00e3o visual',
+        'solution.visual.desc': 'Skills, MCPs, provedores \u2014 tudo gerenciado por uma interface visual intuitiva. Veja tudo de relance, configure com um clique.',
+        'solution.explorer.title': 'Seu explorador de arquivos',
+        'solution.explorer.desc': 'O agente entende seu workspace, seus arquivos, seu contexto. Ele trabalha onde voc\u00ea trabalha \u2014 n\u00e3o em uma janela separada.',
+        'solution.ownership.title': 'Propriedade real',
+        'solution.ownership.desc': 'Crie, customize e controle. Sem limita\u00e7\u00f5es artificiais. O que voc\u00ea constr\u00f3i \u00e9 seu \u2014 pra usar, compartilhar ou vender.',
+        'features.label': 'Features',
+        'features.title': 'Tudo que voc\u00ea precisa. Nada que n\u00e3o precisa.',
+        'features.subtitle': 'Um toolkit completo para criar, executar e gerenciar agentes de IA \u2014 tudo por uma interface visual.',
+        'features.agents.title': 'Agentes',
+        'features.agents.desc': 'Workers de IA com skills e ferramentas customizadas, feitos sob medida pra voc\u00ea.',
+        'features.agencies.title': 'Ag\u00eancias',
+        'features.agencies.desc': 'Orquestre m\u00faltiplos agentes em workflows visuais. Construa automa\u00e7\u00f5es complexas visualmente.',
+        'features.skills.title': 'Skills',
+        'features.skills.desc': 'Comportamentos reutiliz\u00e1veis que voc\u00ea pode plugar em qualquer agente. Crie uma vez, use em tudo.',
+        'features.commands.title': 'Comandos',
+        'features.commands.desc': 'Automa\u00e7\u00f5es de um clique para tarefas repetitivas. Sem digitar, sem lembrar sintaxe.',
+        'features.mcp.title': 'Suporte MCP',
+        'features.mcp.desc': 'Conecte a qualquer servidor Model Context Protocol. Estenda seus agentes com ferramentas externas.',
+        'features.providers.title': 'Multi-Provedor',
+        'features.providers.desc': 'Anthropic, OpenAI, Google, Mistral e mais. Escolha o melhor modelo para cada tarefa.',
+        'features.tasks.title': 'Tarefas',
+        'features.tasks.desc': 'Gest\u00e3o de tarefas estilo Kanban integrada. Acompanhe o progresso sem sair do workspace.',
+        'features.triggers.title': 'Triggers',
+        'features.triggers.desc': 'Automa\u00e7\u00e3o baseada em eventos que roda sozinha. Configure uma vez, deixe funcionar pra sempre.',
+        'marketplace.label': 'Marketplace',
+        'marketplace.title': 'Construa uma vez. Venda em todo lugar.',
+        'marketplace.subtitle': 'Crie ag\u00eancias, skills e pacotes. Compartilhe com a comunidade ou venda no marketplace.',
+        'marketplace.build.title': 'Construa',
+        'marketplace.build.desc': 'Crie agentes e skills no seu workspace. Desenhe workflows que resolvam problemas reais.',
+        'marketplace.publish.title': 'Publique',
+        'marketplace.publish.desc': 'Publique no marketplace com um clique. Defina seu pre\u00e7o, descreva seu pacote, coloque no ar.',
+        'marketplace.earn.title': 'Ganhe',
+        'marketplace.earn.desc': 'Monetize sua expertise em IA. Transforme suas melhores automa\u00e7\u00f5es em uma fonte de receita.',
+        'useCases.label': 'Casos de Uso',
+        'useCases.title': 'Veja o que \u00e9 poss\u00edvel.',
+        'useCases.subtitle': 'De criadores solo a times pequenos, o Lilka se adapta ao jeito que voc\u00ea trabalha.',
+        'useCases.creator.persona': 'Criador de Conte\u00fado',
+        'useCases.creator.title': 'Da ideia \u00e0 publica\u00e7\u00e3o \u2014 automaticamente',
+        'useCases.creator.desc': 'Automatize pesquisa, rascunho e publica\u00e7\u00e3o com uma \u00fanica ag\u00eancia. Foque no trabalho criativo enquanto seus agentes cuidam do resto.',
+        'useCases.freelancer.persona': 'Freelancer',
+        'useCases.freelancer.title': 'Construa para clientes, venda para o mundo',
+        'useCases.freelancer.desc': 'Crie workflows de IA customizados para clientes, depois empacote e venda no marketplace. Uma constru\u00e7\u00e3o, muitos compradores.',
+        'useCases.team.persona': 'Time Pequeno',
+        'useCases.team.title': 'Um toolkit, compartilhado com o time',
+        'useCases.team.desc': 'Padronize o toolkit de IA do seu time com skills e comandos compartilhados. Todo mundo trabalha com as mesmas ferramentas poderosas.',
+        'useCases.power.persona': 'Power User',
+        'useCases.power.title': 'Substitua cinco ferramentas por um workspace',
+        'useCases.power.desc': 'Pare de fazer malabarismo com ChatGPT, Zapier, Notion AI e outras tr\u00eas ferramentas. Um workspace que faz tudo, do seu jeito.',
+        'cta.title': 'Pronto pra tomar o controle?',
+        'cta.subtitle': 'Pare de esperar ferramentas evolu\u00edrem. Construa a sua.',
+        'cta.button': 'Comece agora',
+        'footer.github': 'GitHub',
+        'footer.docs': 'Documenta\u00e7\u00e3o',
+      }
+    };
+
+    let currentLang = localStorage.getItem('lilka-lang') || 'en';
+
+    function setLang(lang) {
+      currentLang = lang;
+      localStorage.setItem('lilka-lang', lang);
+      document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+      document.getElementById('lang-toggle').textContent = lang === 'en' ? 'EN' : 'PT';
+
+      document.querySelectorAll('[data-i18n]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n');
+        var text = translations[lang] ? translations[lang][key] : null;
+        if (text) {
+          el.textContent = text;
+        }
+      });
+    }
+
+    document.getElementById('lang-toggle').addEventListener('click', function() {
+      setLang(currentLang === 'en' ? 'pt' : 'en');
+    });
+
+    setLang(currentLang);
+  </script>
+
 </body>
 </html>
