@@ -405,6 +405,52 @@
       color: var(--text-secondary);
       line-height: 1.6;
     }
+
+    /* ── Marketplace ── */
+    .marketplace__flow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+      margin-top: 3rem;
+      position: relative;
+    }
+    .marketplace__step {
+      text-align: center;
+      padding: 2.5rem 2rem;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      position: relative;
+    }
+    .marketplace__step-number {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 1rem;
+    }
+    .marketplace__step-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+    .marketplace__step h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .marketplace__step p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .marketplace__arrow {
+      position: absolute;
+      top: 50%;
+      right: -1.25rem;
+      transform: translateY(-50%);
+      color: var(--text-tertiary);
+      font-size: 1.25rem;
+    }
   </style>
 </head>
 <body>
@@ -618,6 +664,37 @@ They deliver the same thing every year.</h2>
           <div class="features__item-icon">&#x26A1;</div>
           <h3 data-i18n="features.triggers.title">Triggers</h3>
           <p data-i18n="features.triggers.desc">Event-based automation that runs itself. Set it up once, let it work forever.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Marketplace -->
+  <section class="section" id="marketplace">
+    <div class="container">
+      <div class="section__label" data-i18n="marketplace.label">Marketplace</div>
+      <h2 class="section__title" data-i18n="marketplace.title">Build once. Sell everywhere.</h2>
+      <p class="section__subtitle" data-i18n="marketplace.subtitle">Create agencies, skills, and packages. Share them with the community or sell them in the marketplace.</p>
+      <div class="marketplace__flow">
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">01</div>
+          <div class="marketplace__step-icon">&#x1F6E0;</div>
+          <h3 data-i18n="marketplace.build.title">Build</h3>
+          <p data-i18n="marketplace.build.desc">Create agents and skills in your workspace. Design workflows that solve real problems.</p>
+          <span class="marketplace__arrow">&#x2192;</span>
+        </div>
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">02</div>
+          <div class="marketplace__step-icon">&#x1F680;</div>
+          <h3 data-i18n="marketplace.publish.title">Publish</h3>
+          <p data-i18n="marketplace.publish.desc">Publish to the marketplace in one click. Set your price, describe your package, go live.</p>
+          <span class="marketplace__arrow">&#x2192;</span>
+        </div>
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">03</div>
+          <div class="marketplace__step-icon">&#x1F4B0;</div>
+          <h3 data-i18n="marketplace.earn.title">Earn</h3>
+          <p data-i18n="marketplace.earn.desc">Monetize your AI expertise. Turn your best automations into a revenue stream.</p>
         </div>
       </div>
     </div>
