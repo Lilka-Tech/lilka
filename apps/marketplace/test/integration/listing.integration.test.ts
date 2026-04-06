@@ -147,7 +147,6 @@ describe('Listing lifecycle integration', () => {
     await listingService.publishListing(sellerId, newListing.id);
 
     const profile = await userService.getSellerProfile(sellerId);
-    // listingsCount is 0 as placeholder — will be updated when listing repository is wired into user service
-    expect(profile.listingsCount).toBe(0);
+    expect(profile.listingsCount).toBe(1);
   });
 });

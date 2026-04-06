@@ -3,12 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { UpdateProfileInput } from '@lilka/shared';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
+import { ListingEntity } from '../../../listings/domain/entities/listing.entity';
 
 @Injectable()
 export class MarketplaceUserService {
   constructor(
     @InjectRepository(MarketplaceUserEntity)
     private readonly userRepository: Repository<MarketplaceUserEntity>,
+    @InjectRepository(ListingEntity)
+    private readonly listingRepository: Repository<ListingEntity>,
   ) {}
 
   async getOrCreateUser(
@@ -37,7 +40,7 @@ export class MarketplaceUserService {
   ): Promise<MarketplaceUserEntity & { listingsCount: number }> {
     const user = await this.userRepository.findOne({ where: { id: sellerId } });
     if (!user) throw new NotFoundException('Seller not found');
-    // TODO: listingsCount will be wired after ListingEntity exists
-    return { ...user, listingsCount: 0 };
+    const listingsCount = await this.listingRepository.count({ where: { sellerId, status: 'published' } });
+    return { ...user, listingsCount };
   }
 }
