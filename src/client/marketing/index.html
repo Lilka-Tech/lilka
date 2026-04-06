@@ -289,6 +289,84 @@
       color: var(--text-secondary);
       line-height: 1.6;
     }
+
+    /* ── Solution ── */
+    .solution__content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: center;
+      margin-top: 3rem;
+    }
+    .solution__pillars {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+    .solution__pillar {
+      display: flex;
+      gap: 1.25rem;
+      align-items: flex-start;
+    }
+    .solution__pillar-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+    .solution__pillar h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .solution__pillar p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .solution__visual {
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      padding: 1.5rem;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .solution__mock-sidebar {
+      width: 180px;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1rem;
+      flex-shrink: 0;
+    }
+    .solution__mock-main {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-left: 0.75rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .solution__mock-card {
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 0.75rem;
+      border: 1px solid var(--surface-border);
+    }
+    .solution__mock-card--active {
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
   </style>
 </head>
 <body>
@@ -390,6 +468,67 @@ They deliver the same thing every year.</h2>
           <div class="problem__icon">&#x1F512;</div>
           <h3 data-i18n="problem.walled.title">Walled gardens</h3>
           <p data-i18n="problem.walled.desc">You build something great, but you can't share it, sell it, or take it with you. Your work lives on their terms.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Solution -->
+  <section class="section" id="solution">
+    <div class="container">
+      <div class="section__label" data-i18n="solution.label">The Solution</div>
+      <h2 class="section__title" data-i18n="solution.title">AI that lives where you work.</h2>
+      <div class="solution__content">
+        <div class="solution__pillars">
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon">&#x25CE;</div>
+            <div>
+              <h3 data-i18n="solution.visual.title">Visual management</h3>
+              <p data-i18n="solution.visual.desc">Skills, MCPs, providers — all managed through an intuitive visual interface. See everything at a glance, configure with a click.</p>
+            </div>
+          </div>
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon">&#x2B21;</div>
+            <div>
+              <h3 data-i18n="solution.explorer.title">Your file explorer</h3>
+              <p data-i18n="solution.explorer.desc">The agent understands your workspace, your files, your context. It works where you work — not in a separate window.</p>
+            </div>
+          </div>
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon">&#x25C8;</div>
+            <div>
+              <h3 data-i18n="solution.ownership.title">True ownership</h3>
+              <p data-i18n="solution.ownership.desc">Create, customize, and control. No artificial limitations. What you build is yours — to use, share, or sell.</p>
+            </div>
+          </div>
+        </div>
+        <div class="solution__visual">
+          <div class="solution__mock-sidebar">
+            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:50%; margin-bottom:1rem"></div>
+            <div class="hero__mockup-bar" style="width:80%"></div>
+            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:65%; margin-left:0.75rem"></div>
+            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%; margin-left:0.75rem"></div>
+            <div class="hero__mockup-bar" style="width:75%; margin-top:0.5rem"></div>
+            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:55%; margin-left:0.75rem"></div>
+          </div>
+          <div class="solution__mock-main">
+            <div class="solution__mock-card">
+              <div class="hero__mockup-bar" style="width:60%"></div>
+              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:80%"></div>
+            </div>
+            <div class="solution__mock-card solution__mock-card--active">
+              <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:50%"></div>
+              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%"></div>
+            </div>
+            <div class="solution__mock-card">
+              <div class="hero__mockup-bar" style="width:55%"></div>
+              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:75%"></div>
+            </div>
+            <div class="solution__mock-card">
+              <div class="hero__mockup-bar" style="width:65%"></div>
+              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:60%"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
