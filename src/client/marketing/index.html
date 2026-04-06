@@ -529,6 +529,58 @@
       font-size: 0.8125rem;
       color: var(--text-tertiary);
     }
+    /* ── Animations ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+    }
+    .reveal--visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+    }
+
+    /* ── Mobile nav ── */
+    @media (max-width: 768px) {
+      .nav__links {
+        display: none;
+        position: absolute;
+        top: 64px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        background: rgba(8, 8, 8, 0.95);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 1rem clamp(1.25rem, 5vw, 2rem);
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--surface-border);
+      }
+      .nav__links--open { display: flex; }
+      .nav__link { padding: 0.5rem 0; font-size: 1rem; }
+      .nav__hamburger { display: flex; }
+      .nav__actions .nav__cta { display: none; }
+
+      .hero__mockup { grid-template-columns: 1fr; }
+      .hero__mockup-panel:first-child,
+      .hero__mockup-panel:last-child { display: none; }
+
+      .problem__grid { grid-template-columns: 1fr; }
+      .solution__content { grid-template-columns: 1fr; gap: 2rem; }
+      .features__grid { grid-template-columns: repeat(2, 1fr); }
+      .marketplace__flow { grid-template-columns: 1fr; gap: 1rem; }
+      .marketplace__arrow { display: none; }
+      .use-cases__grid { grid-template-columns: 1fr; }
+      .footer__inner { flex-direction: column; gap: 1rem; text-align: center; }
+    }
+
+    @media (max-width: 480px) {
+      .features__grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -617,7 +669,7 @@
       <div class="section__label" data-i18n="problem.label">The Problem</div>
       <h2 class="section__title" data-i18n="problem.title">AI tools promise evolution.
 They deliver the same thing every year.</h2>
-      <div class="problem__grid">
+      <div class="problem__grid reveal">
         <div class="problem__card">
           <div class="problem__icon" aria-hidden="true">&#x2328;</div>
           <h3 data-i18n="problem.terminal.title">Locked in the terminal</h3>
@@ -642,7 +694,7 @@ They deliver the same thing every year.</h2>
     <div class="container">
       <div class="section__label" data-i18n="solution.label">The Solution</div>
       <h2 class="section__title" data-i18n="solution.title">AI that lives where you work.</h2>
-      <div class="solution__content">
+      <div class="solution__content reveal">
         <div class="solution__pillars">
           <div class="solution__pillar">
             <div class="solution__pillar-icon" aria-hidden="true">&#x25CE;</div>
@@ -704,7 +756,7 @@ They deliver the same thing every year.</h2>
       <div class="section__label" data-i18n="features.label">Features</div>
       <h2 class="section__title" data-i18n="features.title">Everything you need. Nothing you don't.</h2>
       <p class="section__subtitle" data-i18n="features.subtitle">A complete toolkit for building, running, and managing AI agents — all from a visual interface.</p>
-      <div class="features__grid">
+      <div class="features__grid reveal">
         <div class="features__item">
           <div class="features__item-icon" aria-hidden="true">&#x2B22;</div>
           <h3 data-i18n="features.agents.title">Agents</h3>
@@ -755,7 +807,7 @@ They deliver the same thing every year.</h2>
       <div class="section__label" data-i18n="marketplace.label">Marketplace</div>
       <h2 class="section__title" data-i18n="marketplace.title">Build once. Sell everywhere.</h2>
       <p class="section__subtitle" data-i18n="marketplace.subtitle">Create agencies, skills, and packages. Share them with the community or sell them in the marketplace.</p>
-      <div class="marketplace__flow">
+      <div class="marketplace__flow reveal">
         <div class="marketplace__step">
           <div class="marketplace__step-number">01</div>
           <div class="marketplace__step-icon" aria-hidden="true">&#x1F6E0;</div>
@@ -786,7 +838,7 @@ They deliver the same thing every year.</h2>
       <div class="section__label" data-i18n="useCases.label">Use Cases</div>
       <h2 class="section__title" data-i18n="useCases.title">See what's possible.</h2>
       <p class="section__subtitle" data-i18n="useCases.subtitle">From solo creators to small teams, Lilka adapts to the way you work.</p>
-      <div class="use-cases__grid">
+      <div class="use-cases__grid reveal">
         <div class="use-cases__card">
           <div class="use-cases__card-persona" data-i18n="useCases.creator.persona">Content Creator</div>
           <h3 data-i18n="useCases.creator.title">From idea to published — automatically</h3>
@@ -814,7 +866,7 @@ They deliver the same thing every year.</h2>
   <!-- Final CTA -->
   <section class="final-cta">
     <div class="container">
-      <h2 class="section__title" data-i18n="cta.title">Ready to take control?</h2>
+      <h2 class="section__title reveal" data-i18n="cta.title">Ready to take control?</h2>
       <p class="section__subtitle" data-i18n="cta.subtitle">Stop waiting for tools to evolve. Build your own.</p>
       <a href="#" class="cta cta--large" data-i18n="cta.button">Start building</a>
     </div>
@@ -1009,6 +1061,41 @@ They deliver the same thing every year.</h2>
     });
 
     setLang(currentLang);
+
+    /* ── Navbar scroll ── */
+    var navEl = document.getElementById('nav');
+    window.addEventListener('scroll', function() {
+      navEl.classList.toggle('nav--scrolled', window.scrollY > 10);
+    }, { passive: true });
+
+    /* ── Hamburger ── */
+    var hamburgerBtn = document.getElementById('hamburger');
+    var navLinksEl = document.getElementById('nav-links');
+    hamburgerBtn.addEventListener('click', function() {
+      navLinksEl.classList.toggle('nav__links--open');
+    });
+
+    navLinksEl.querySelectorAll('.nav__link').forEach(function(link) {
+      link.addEventListener('click', function() {
+        navLinksEl.classList.remove('nav__links--open');
+      });
+    });
+
+    /* ── Scroll reveal ── */
+    var revealEls = document.querySelectorAll('.reveal');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('reveal--visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      revealEls.forEach(function(el) { observer.observe(el); });
+    } else {
+      revealEls.forEach(function(el) { el.classList.add('reveal--visible'); });
+    }
   </script>
 
 </body>
