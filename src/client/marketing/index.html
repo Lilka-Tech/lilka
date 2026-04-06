@@ -47,6 +47,7 @@
     /* ── Utilities ── */
     .container { max-width: var(--max-width); margin: 0 auto; width: 100%; }
     .accent { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
     /* ── CTA Button ── */
     .cta {
@@ -174,6 +175,12 @@
       border-radius: 1px;
       transition: transform var(--transition-base), opacity var(--transition-base);
     }
+    /* ── Mock bars (shared) ── */
+    .mock-bar { height: 8px; border-radius: 4px; background: var(--surface-high); margin-bottom: 0.625rem; }
+    .mock-bar--short { width: 60%; }
+    .mock-bar--accent { background: var(--accent); width: 40%; opacity: 0.6; }
+    .mock-bar--dim { opacity: 0.4; }
+
     /* ── Hero ── */
     .hero {
       padding: clamp(7rem, 14vw, 10rem) clamp(1.25rem, 5vw, 2rem) var(--section-padding);
@@ -226,15 +233,6 @@
       background: var(--surface);
       padding: 1.25rem;
     }
-    .hero__mockup-bar {
-      height: 8px;
-      border-radius: 4px;
-      background: var(--surface-high);
-      margin-bottom: 0.625rem;
-    }
-    .hero__mockup-bar--short { width: 60%; }
-    .hero__mockup-bar--accent { background: var(--accent); width: 40%; opacity: 0.6; }
-    .hero__mockup-bar--dim { opacity: 0.4; }
     .hero__mockup-chat {
       display: flex;
       flex-direction: column;
@@ -554,57 +552,59 @@
     </div>
   </nav>
 
+  <main>
+
   <!-- Hero -->
-  <section class="hero">
+  <section class="hero" id="hero">
     <div class="section__label" data-i18n="hero.label">AI Agent Platform</div>
     <h1 class="hero__title" data-i18n="hero.title">Your AI agents. Your rules.</h1>
     <p class="hero__subtitle" data-i18n="hero.subtitle">Build, manage, and sell AI agents from your file explorer. No terminal required. No limits imposed.</p>
     <div class="hero__cta-group">
       <a href="#" class="cta cta--large" data-i18n="hero.cta">Start building</a>
     </div>
-    <div class="hero__visual">
+    <div class="hero__visual" aria-hidden="true">
       <div class="hero__mockup">
         <div class="hero__mockup-panel">
-          <div class="hero__mockup-bar hero__mockup-bar--short"></div>
-          <div class="hero__mockup-bar" style="width:80%"></div>
-          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%; margin-left:1rem"></div>
-          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:55%; margin-left:1rem"></div>
-          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:65%; margin-left:1rem"></div>
-          <div class="hero__mockup-bar" style="width:75%; margin-top:0.5rem"></div>
-          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:50%; margin-left:1rem"></div>
-          <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:60%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--short"></div>
+          <div class="mock-bar" style="width:80%"></div>
+          <div class="mock-bar mock-bar--dim" style="width:70%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:55%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:65%; margin-left:1rem"></div>
+          <div class="mock-bar" style="width:75%; margin-top:0.5rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:50%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:60%; margin-left:1rem"></div>
         </div>
         <div class="hero__mockup-panel">
-          <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:30%"></div>
+          <div class="mock-bar mock-bar--accent" style="width:30%"></div>
           <div class="hero__mockup-chat">
             <div class="hero__mockup-bubble hero__mockup-bubble--user">
-              <div class="hero__mockup-bar" style="width:90%; margin:0"></div>
+              <div class="mock-bar" style="width:90%; margin:0"></div>
             </div>
             <div class="hero__mockup-bubble hero__mockup-bubble--agent">
-              <div class="hero__mockup-bar" style="width:100%; margin:0 0 4px 0"></div>
-              <div class="hero__mockup-bar" style="width:70%; margin:0"></div>
+              <div class="mock-bar" style="width:100%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:70%; margin:0"></div>
             </div>
             <div class="hero__mockup-bubble hero__mockup-bubble--user">
-              <div class="hero__mockup-bar" style="width:60%; margin:0"></div>
+              <div class="mock-bar" style="width:60%; margin:0"></div>
             </div>
             <div class="hero__mockup-bubble hero__mockup-bubble--agent">
-              <div class="hero__mockup-bar" style="width:85%; margin:0 0 4px 0"></div>
-              <div class="hero__mockup-bar" style="width:95%; margin:0 0 4px 0"></div>
-              <div class="hero__mockup-bar" style="width:40%; margin:0"></div>
+              <div class="mock-bar" style="width:85%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:95%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:40%; margin:0"></div>
             </div>
           </div>
         </div>
         <div class="hero__mockup-panel">
-          <div class="hero__mockup-bar hero__mockup-bar--short"></div>
+          <div class="mock-bar mock-bar--short"></div>
           <div style="margin-top:0.75rem">
-            <div class="hero__mockup-bar" style="width:50%"></div>
-            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:35%"></div>
-            <div class="hero__mockup-bar" style="width:45%"></div>
+            <div class="mock-bar" style="width:50%"></div>
+            <div class="mock-bar mock-bar--accent" style="width:35%"></div>
+            <div class="mock-bar" style="width:45%"></div>
           </div>
           <div style="margin-top:1rem">
-            <div class="hero__mockup-bar" style="width:55%"></div>
-            <div class="hero__mockup-bar" style="width:65%"></div>
-            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:30%"></div>
+            <div class="mock-bar" style="width:55%"></div>
+            <div class="mock-bar" style="width:65%"></div>
+            <div class="mock-bar mock-bar--accent" style="width:30%"></div>
           </div>
         </div>
       </div>
@@ -619,17 +619,17 @@
 They deliver the same thing every year.</h2>
       <div class="problem__grid">
         <div class="problem__card">
-          <div class="problem__icon">&#x2328;</div>
+          <div class="problem__icon" aria-hidden="true">&#x2328;</div>
           <h3 data-i18n="problem.terminal.title">Locked in the terminal</h3>
           <p data-i18n="problem.terminal.desc">Powerful tools that require you to live in the command line. Your workflow shouldn't depend on memorizing CLI commands.</p>
         </div>
         <div class="problem__card">
-          <div class="problem__icon">&#x1F4E6;</div>
+          <div class="problem__icon" aria-hidden="true">&#x1F4E6;</div>
           <h3 data-i18n="problem.generic.title">One-size-fits-all</h3>
           <p data-i18n="problem.generic.desc">Generic agents that don't adapt to your workflow. Same prompts, same tools, same limitations for everyone.</p>
         </div>
         <div class="problem__card">
-          <div class="problem__icon">&#x1F512;</div>
+          <div class="problem__icon" aria-hidden="true">&#x1F512;</div>
           <h3 data-i18n="problem.walled.title">Walled gardens</h3>
           <p data-i18n="problem.walled.desc">You build something great, but you can't share it, sell it, or take it with you. Your work lives on their terms.</p>
         </div>
@@ -645,52 +645,52 @@ They deliver the same thing every year.</h2>
       <div class="solution__content">
         <div class="solution__pillars">
           <div class="solution__pillar">
-            <div class="solution__pillar-icon">&#x25CE;</div>
+            <div class="solution__pillar-icon" aria-hidden="true">&#x25CE;</div>
             <div>
               <h3 data-i18n="solution.visual.title">Visual management</h3>
               <p data-i18n="solution.visual.desc">Skills, MCPs, providers — all managed through an intuitive visual interface. See everything at a glance, configure with a click.</p>
             </div>
           </div>
           <div class="solution__pillar">
-            <div class="solution__pillar-icon">&#x2B21;</div>
+            <div class="solution__pillar-icon" aria-hidden="true">&#x2B21;</div>
             <div>
               <h3 data-i18n="solution.explorer.title">Your file explorer</h3>
               <p data-i18n="solution.explorer.desc">The agent understands your workspace, your files, your context. It works where you work — not in a separate window.</p>
             </div>
           </div>
           <div class="solution__pillar">
-            <div class="solution__pillar-icon">&#x25C8;</div>
+            <div class="solution__pillar-icon" aria-hidden="true">&#x25C8;</div>
             <div>
               <h3 data-i18n="solution.ownership.title">True ownership</h3>
               <p data-i18n="solution.ownership.desc">Create, customize, and control. No artificial limitations. What you build is yours — to use, share, or sell.</p>
             </div>
           </div>
         </div>
-        <div class="solution__visual">
+        <div class="solution__visual" aria-hidden="true">
           <div class="solution__mock-sidebar">
-            <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:50%; margin-bottom:1rem"></div>
-            <div class="hero__mockup-bar" style="width:80%"></div>
-            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:65%; margin-left:0.75rem"></div>
-            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%; margin-left:0.75rem"></div>
-            <div class="hero__mockup-bar" style="width:75%; margin-top:0.5rem"></div>
-            <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:55%; margin-left:0.75rem"></div>
+            <div class="mock-bar mock-bar--accent" style="width:50%; margin-bottom:1rem"></div>
+            <div class="mock-bar" style="width:80%"></div>
+            <div class="mock-bar mock-bar--dim" style="width:65%; margin-left:0.75rem"></div>
+            <div class="mock-bar mock-bar--dim" style="width:70%; margin-left:0.75rem"></div>
+            <div class="mock-bar" style="width:75%; margin-top:0.5rem"></div>
+            <div class="mock-bar mock-bar--dim" style="width:55%; margin-left:0.75rem"></div>
           </div>
           <div class="solution__mock-main">
             <div class="solution__mock-card">
-              <div class="hero__mockup-bar" style="width:60%"></div>
-              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:80%"></div>
+              <div class="mock-bar" style="width:60%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:80%"></div>
             </div>
             <div class="solution__mock-card solution__mock-card--active">
-              <div class="hero__mockup-bar hero__mockup-bar--accent" style="width:50%"></div>
-              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:70%"></div>
+              <div class="mock-bar mock-bar--accent" style="width:50%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:70%"></div>
             </div>
             <div class="solution__mock-card">
-              <div class="hero__mockup-bar" style="width:55%"></div>
-              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:75%"></div>
+              <div class="mock-bar" style="width:55%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:75%"></div>
             </div>
             <div class="solution__mock-card">
-              <div class="hero__mockup-bar" style="width:65%"></div>
-              <div class="hero__mockup-bar hero__mockup-bar--dim" style="width:60%"></div>
+              <div class="mock-bar" style="width:65%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:60%"></div>
             </div>
           </div>
         </div>
@@ -706,42 +706,42 @@ They deliver the same thing every year.</h2>
       <p class="section__subtitle" data-i18n="features.subtitle">A complete toolkit for building, running, and managing AI agents — all from a visual interface.</p>
       <div class="features__grid">
         <div class="features__item">
-          <div class="features__item-icon">&#x2B22;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x2B22;</div>
           <h3 data-i18n="features.agents.title">Agents</h3>
           <p data-i18n="features.agents.desc">AI workers with custom skills and tools, tailored to your exact needs.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x25C7;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x25C7;</div>
           <h3 data-i18n="features.agencies.title">Agencies</h3>
           <p data-i18n="features.agencies.desc">Orchestrate multiple agents in visual workflows. Build complex automations visually.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x2726;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x2726;</div>
           <h3 data-i18n="features.skills.title">Skills</h3>
           <p data-i18n="features.skills.desc">Reusable behaviors you can plug into any agent. Build once, use everywhere.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x25B8;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x25B8;</div>
           <h3 data-i18n="features.commands.title">Commands</h3>
           <p data-i18n="features.commands.desc">One-click automations for repetitive tasks. No typing, no remembering syntax.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x229E;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x229E;</div>
           <h3 data-i18n="features.mcp.title">MCP Support</h3>
           <p data-i18n="features.mcp.desc">Connect to any Model Context Protocol server. Extend your agents with external tools.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x2295;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x2295;</div>
           <h3 data-i18n="features.providers.title">Multi-Provider</h3>
           <p data-i18n="features.providers.desc">Anthropic, OpenAI, Google, Mistral, and more. Choose the best model for each task.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x25A6;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x25A6;</div>
           <h3 data-i18n="features.tasks.title">Tasks</h3>
           <p data-i18n="features.tasks.desc">Kanban-style task management built in. Track progress without leaving the workspace.</p>
         </div>
         <div class="features__item">
-          <div class="features__item-icon">&#x26A1;</div>
+          <div class="features__item-icon" aria-hidden="true">&#x26A1;</div>
           <h3 data-i18n="features.triggers.title">Triggers</h3>
           <p data-i18n="features.triggers.desc">Event-based automation that runs itself. Set it up once, let it work forever.</p>
         </div>
@@ -758,21 +758,21 @@ They deliver the same thing every year.</h2>
       <div class="marketplace__flow">
         <div class="marketplace__step">
           <div class="marketplace__step-number">01</div>
-          <div class="marketplace__step-icon">&#x1F6E0;</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F6E0;</div>
           <h3 data-i18n="marketplace.build.title">Build</h3>
           <p data-i18n="marketplace.build.desc">Create agents and skills in your workspace. Design workflows that solve real problems.</p>
           <span class="marketplace__arrow">&#x2192;</span>
         </div>
         <div class="marketplace__step">
           <div class="marketplace__step-number">02</div>
-          <div class="marketplace__step-icon">&#x1F680;</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F680;</div>
           <h3 data-i18n="marketplace.publish.title">Publish</h3>
           <p data-i18n="marketplace.publish.desc">Publish to the marketplace in one click. Set your price, describe your package, go live.</p>
           <span class="marketplace__arrow">&#x2192;</span>
         </div>
         <div class="marketplace__step">
           <div class="marketplace__step-number">03</div>
-          <div class="marketplace__step-icon">&#x1F4B0;</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F4B0;</div>
           <h3 data-i18n="marketplace.earn.title">Earn</h3>
           <p data-i18n="marketplace.earn.desc">Monetize your AI expertise. Turn your best automations into a revenue stream.</p>
         </div>
@@ -819,6 +819,8 @@ They deliver the same thing every year.</h2>
       <a href="#" class="cta cta--large" data-i18n="cta.button">Start building</a>
     </div>
   </section>
+
+  </main>
 
   <!-- Footer -->
   <footer class="footer">
