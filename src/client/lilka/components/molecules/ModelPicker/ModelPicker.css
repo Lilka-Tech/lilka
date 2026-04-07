@@ -236,3 +236,26 @@
   opacity: 0.3;
   cursor: not-allowed;
 }
+
+.model-picker__option-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  flex-shrink: 0;
+}
+
+.model-picker__option-modalities {
+  display: flex;
+  gap: 2px;
+}
+
+.model-picker__option-modality {
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+  opacity: 0.7;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
