@@ -1,0 +1,37 @@
+.modality-badges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.modality-badges--compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.modality-badges__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.modality-badges__label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  min-width: 44px;
+}
+
+.modality-badge {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--outline-variant);
+  background: transparent;
+  color: var(--on-surface-variant);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
