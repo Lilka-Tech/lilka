@@ -180,11 +180,20 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                       onClick={() => handleSelect(m.id)}
                     >
                       <span className="model-picker__option-name">{m.name}</span>
-                      <span
-                        className="model-picker__option-provider"
-                        style={{ color: PROVIDER_COLORS[providerName] || '#999' }}
-                      >
-                        {providerName}
+                      <span className="model-picker__option-meta">
+                        {m.inputModalities.length > 0 && (
+                          <span className="model-picker__option-modalities">
+                            {m.inputModalities.map((mod) => (
+                              <span key={mod} className="model-picker__option-modality">{mod}</span>
+                            ))}
+                          </span>
+                        )}
+                        <span
+                          className="model-picker__option-provider"
+                          style={{ color: PROVIDER_COLORS[providerName] || '#999' }}
+                        >
+                          {providerName}
+                        </span>
                       </span>
                     </button>
                   ))}
