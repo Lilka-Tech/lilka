@@ -2,14 +2,15 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentChat } from '../../../hooks/useAgentChat';
 import { useAutoScroll } from '../../../hooks/useAutoScroll';
+import { useModels } from '../../../hooks/useModels';
 import { trpc } from '../../../service';
 import { Icon } from '../../atoms/Icon/Icon';
+import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import { Typography } from '../../atoms/Typography/Typography';
 import { ChatMessage, TypingIndicator } from '../../molecules/ChatMessage/ChatMessage';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { useAttachments } from '../../../hooks/useAttachments';
 import { FileAttachmentChip } from '../../atoms/FileAttachmentChip/FileAttachmentChip';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import './AgentHistorySidebar.css';
 
 interface Agent {
@@ -44,6 +45,10 @@ export const AgentHistorySidebar: React.FC = () => {
   }, [utils]);
 
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
+  const { models } = useModels();
+  const updateAgent = trpc.agentRouter.updateAgent.useMutation({
+    onSuccess: () => utils.agentRouter.queryAgents.invalidate(),
+  });
 
   const { assistantId, turboId } = useMemo(() => {
     if (!agents?.length) return { assistantId: '', turboId: '' };
@@ -57,9 +62,15 @@ export const AgentHistorySidebar: React.FC = () => {
 
   const activeAgentId = mode === 'turbo' && turboId ? turboId : assistantId;
   const activeAgent = agents?.find((a: any) => a.id === activeAgentId);
+  const activeModelId = (activeAgent as any)?.model?.id;
   const activeModelName = (activeAgent as any)?.model?.name;
   const activeInputModalities = (activeAgent as any)?.inputModalities ?? null;
   const activeOutputModalities = (activeAgent as any)?.outputModalities ?? null;
+
+  const handleModelChange = useCallback((modelId: string) => {
+    if (!activeAgentId || !modelId) return;
+    updateAgent.mutate({ id: activeAgentId, modelId });
+  }, [activeAgentId, updateAgent]);
 
   const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
 
@@ -160,11 +171,19 @@ export const AgentHistorySidebar: React.FC = () => {
             <Icon name="zap" size={13} />
             Turbo
           </button>
-          {activeModelName && (
-            <span className="chat-header__model-name" title={activeModelName}>
-              {activeModelName}
-            </span>
-          )}
+          <select
+            className="chat-header__model-select"
+            value={activeModelId || ''}
+            onChange={(e) => handleModelChange(e.target.value)}
+            title="Trocar modelo do agente"
+          >
+            {!activeModelId && <option value="">Sem modelo</option>}
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} ({m.providerName})
+              </option>
+            ))}
+          </select>
         </div>
         <button
           type="button"
