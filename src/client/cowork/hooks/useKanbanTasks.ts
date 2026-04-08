@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { TaskDto } from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
 import { trpc } from '@/client/shared/service';
-import type { StepData } from '@/client/lilka/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data';
-import { isStepExecutable, ENTRYPOINT_STEP_NAME, OUTPUT_STEP_NAME } from '@/client/lilka/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
+import type { StepData } from '@/client/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data';
+import { isStepExecutable, ENTRYPOINT_STEP_NAME, OUTPUT_STEP_NAME } from '@/client/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
 
 export interface TaskData extends TaskDto {
   id: string;
