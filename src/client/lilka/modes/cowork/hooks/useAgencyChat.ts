@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { config } from '../config';
+import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessage } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';

@@ -85,10 +85,5 @@ export const WorkspaceContent: React.FC = () => {
   );
 };
 
-export const Workspace: React.FC = () => {
-  return (
-    <WorkspaceProvider>
-      <WorkspaceContent />
-    </WorkspaceProvider>
-  );
-};
+// WorkspaceProvider is now elevated to App.tsx for state persistence across mode switches.
+// Use WorkspaceContent directly via CoworkView.tsx.
