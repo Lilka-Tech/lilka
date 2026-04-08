@@ -1,8 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import './tokens/tokens.css';
 
 function App() {
-  return <div style={{ color: 'white', padding: 32 }}>Lilka App Shell — scaffold OK</div>;
+  return <div style={{ color: 'var(--on-surface)', padding: 32, background: 'var(--surface-basis)', height: '100%' }}>Lilka App Shell — shared moved OK</div>;
 }
 
 createRoot(document.getElementById('root')!).render(
