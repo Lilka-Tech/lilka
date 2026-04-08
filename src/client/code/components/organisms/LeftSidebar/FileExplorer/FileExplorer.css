@@ -1,4 +1,0 @@
-.file-explorer { height: 100%; display: flex; flex-direction: column; }
-.file-explorer__header { padding: var(--spacing-3) var(--spacing-4); color: var(--on-surface-variant); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--outline-variant); }
-.file-explorer__tree { flex: 1; overflow-y: auto; padding: var(--spacing-1-5) 0; }
-.file-explorer__empty { padding: var(--spacing-4); color: var(--on-surface-variant); font-size: var(--text-xs); text-align: center; }
