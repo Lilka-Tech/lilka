@@ -24,6 +24,7 @@ import { MarketplaceClientModule } from './marketplace-client/marketplace-client
 import { UserProfileModule } from './user-profile/user-profile.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 import { TerminalModule } from './terminal/terminal.module';
+import { LspModule } from './lsp/lsp.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -64,6 +65,7 @@ const DomainModules = [
   UserProfileModule,
   UserSettingsModule,
   TerminalModule,
+  LspModule,
 ];
 
 class DeferredTrpcLogger implements LoggerService {
