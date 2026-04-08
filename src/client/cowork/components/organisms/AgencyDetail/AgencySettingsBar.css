@@ -1,0 +1,78 @@
+.agency-settings-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+}
+
+.settings-row {
+  display: flex;
+  gap: var(--spacing-3);
+  align-items: flex-end;
+}
+
+.settings-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.settings-field--name {
+  flex: 0.7;
+}
+
+.settings-field--checkbox {
+  flex: 0;
+  justify-content: flex-end;
+  min-width: fit-content;
+}
+
+.settings-label {
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-trigger-toggle {
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.settings-trigger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background: var(--surface-container);
+}
+
+.settings-trigger-checks {
+  display: flex;
+  gap: var(--spacing-4);
+  flex-wrap: wrap;
+}
+
+.settings-save-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--outline-variant);
+}

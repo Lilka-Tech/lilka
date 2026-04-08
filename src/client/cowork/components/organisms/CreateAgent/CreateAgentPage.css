@@ -1,0 +1,51 @@
+.lilka-create-agent-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.create-agent-content {
+  flex: 1;
+  padding: var(--spacing-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.create-agent-desc {
+  max-width: 640px;
+}
+
+.create-agent-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  max-width: 640px;
+}
+
+.create-agent-form textarea {
+  min-height: 120px;
+  resize: vertical;
+  padding: var(--spacing-3);
+  font-family: var(--font-family-mono);
+}
+
+.form-row {
+  display: flex;
+  gap: var(--spacing-3);
+  align-items: flex-start;
+}
+
+.form-row > * {
+  flex: 1;
+}
+
+.create-agent-actions {
+  display: flex;
+  gap: var(--spacing-4);
+  justify-content: flex-start;
+  margin-top: var(--spacing-4);
+  max-width: 640px;
+}
