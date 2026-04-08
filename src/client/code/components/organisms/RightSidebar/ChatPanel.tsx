@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAutoScroll } from '@/client/shared/hooks/useAutoScroll';
 import { useEditor } from '../../../contexts/EditorContext';
 import { useProject } from '../../../contexts/ProjectContext';
@@ -11,9 +11,7 @@ export function ChatPanel() {
   const { projectRoot } = useProject();
   const { openFiles, activeFilePath } = useEditor();
   const { messages, isStreaming, selectedAgentId, setSelectedAgentId, sendMessage } = useAgencyChat();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useAutoScroll(messagesEndRef, [messages]);
+  const { containerRef: messagesContainerRef, endRef: messagesEndRef } = useAutoScroll([messages]);
 
   const handleSend = useCallback(() => {
     if (!input.trim() || !selectedAgentId) return;
@@ -28,7 +26,7 @@ export function ChatPanel() {
   return (
     <div className="chat-panel">
       <AgentPicker selectedAgentId={selectedAgentId} onSelect={setSelectedAgentId} />
-      <div className="chat-panel__messages">
+      <div className="chat-panel__messages" ref={messagesContainerRef}>
         {messages.map((msg, i) => (
           <div key={i} style={{ padding: '8px 12px', borderRadius: '8px', fontSize: '12px', maxWidth: '85%',
             background: msg.role === 'user' ? 'var(--surface-container-highest)' : 'var(--surface-container-lowest)',
