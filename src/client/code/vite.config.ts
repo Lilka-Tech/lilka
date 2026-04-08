@@ -19,6 +19,9 @@ export default defineConfig({
       },
     },
   },
+  optimizeDeps: {
+    include: ['monaco-editor'],
+  },
   build: {
     outDir: '../../../dist-code',
     emptyOutDir: true,
