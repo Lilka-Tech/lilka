@@ -1,7 +1,7 @@
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { relative, resolve } from 'node:path';
 
-const ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
+const ALLOWED_BASE_PATHS = [process.cwd(), homedir(), tmpdir()];
 const MAX_PATH_LENGTH = 4096;
 
 export function validatePath(userPath: string): string {

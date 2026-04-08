@@ -1,7 +1,7 @@
-import { opendir, readFile, stat } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { mkdir, opendir, readFile, stat, writeFile } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { validatePath } from '@/server/shared/common/utils/file.util';
+import { validatePath } from '@/server/modules/shared/common/utils/file.util';
 
 export interface DirectoryEntry {
   name: string;
@@ -94,5 +94,13 @@ export class FilesystemService {
       isDirectory: stats.isDirectory(),
       isFile: stats.isFile(),
     };
+  }
+
+  async writeFile(filePath: string, content: string): Promise<{ success: boolean }> {
+    const validatedPath = validatePath(filePath);
+    const dir = dirname(validatedPath);
+    await mkdir(dir, { recursive: true });
+    await writeFile(validatedPath, content, 'utf-8');
+    return { success: true };
   }
 }
