@@ -36,3 +36,12 @@ export const ReadFileBinaryOutput = z.object({
   base64: z.string(),
   mimeType: z.string(),
 });
+
+export const WriteFileInput = z.object({
+  path: z.string(),
+  content: z.string(),
+});
+
+export const WriteFileOutput = z.object({
+  success: z.boolean(),
+});

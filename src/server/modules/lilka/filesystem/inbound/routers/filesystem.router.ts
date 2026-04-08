@@ -1,4 +1,4 @@
-import { Input, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { FilesystemService } from '../../domain/services/filesystem.service';
 import {
   FileStatInput,
@@ -9,6 +9,8 @@ import {
   ReadFileBinaryOutput,
   ReadFileInput,
   ReadFileOutput,
+  WriteFileInput,
+  WriteFileOutput,
 } from '../dtos/filesystem.dtos';
 
 @Router()
@@ -45,5 +47,13 @@ export class FilesystemRouter {
   })
   getFileStat(@Input() path: string) {
     return this.filesystemService.getFileStat(path);
+  }
+
+  @Mutation({
+    input: WriteFileInput,
+    output: WriteFileOutput,
+  })
+  writeFile(@Input() data: { path: string; content: string }) {
+    return this.filesystemService.writeFile(data.path, data.content);
   }
 }
