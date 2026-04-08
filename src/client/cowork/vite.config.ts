@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  root: 'src/client/lilka',
+  root: 'src/client/cowork',
   plugins: [react({})],
   resolve: {
     alias: {
