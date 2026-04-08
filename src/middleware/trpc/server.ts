@@ -26,6 +26,7 @@ import { QuerySkillGroupsOutput, CreateSkillGroupSchema, SkillGroupSchema, Updat
 import { QuerySkillsOutput, QuerySkillByIdInput, QuerySkillByIdOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, InstallSkillMutationInput, InstallSkillMutationOutput, DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput, QuerySkillFilesInput, QuerySkillFilesOutput, CreateSkillFileSchema, SkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/modules/lilka/skills/inbound/dtos/skill.dtos";
 import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, MutationCreateStepInput, MutationCreateStepOutput, MutationUpdateStepInput, MutationUpdateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput } from "@/server/modules/lilka/steps/inbound/dtos/step.dtos";
 import { QueryTasksInput, QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTaskInput, MutationCreateTaskOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/modules/lilka/tasks/inbound/dtos/task.dtos";
+import { TerminalSessionOutput, CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput, TerminalDataOutput } from "../../server/modules/lilka/terminal/inbound/routers/../dtos/terminal.dtos";
 import { QueryToolGroupsOutput, QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput } from "@/server/modules/lilka/tools/inbound/dtos/tool-group.dtos";
 import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/modules/lilka/tools/inbound/dtos/tool.dtos";
 import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/modules/lilka/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
@@ -402,6 +403,28 @@ const appRouter = t.router({
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeToTaskProgress: publicProcedure
       .input(SubscriptionTaskProgressInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  terminalRouter: t.router({
+    listSessions: publicProcedure
+      .output(z.array(TerminalSessionOutput))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createSession: publicProcedure
+      .input(CreateTerminalInput)
+      .output(TerminalSessionOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    write: publicProcedure
+      .input(TerminalWriteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resize: publicProcedure
+      .input(TerminalResizeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    destroySession: publicProcedure
+      .input(TerminalDestroyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribe: publicProcedure
+      .input(TerminalSubscribeInput)
+      .output(TerminalDataOutput)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   toolGroupRouter: t.router({
