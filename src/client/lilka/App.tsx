@@ -4,6 +4,7 @@ import { TRPCProvider } from './service';
 import { ProjectProvider } from './modes/code/contexts/ProjectContext';
 import { EditorProvider } from './modes/code/contexts/EditorContext';
 import { TerminalProvider } from './modes/code/contexts/TerminalContext';
+import { WorkspaceProvider } from './modes/cowork/components/pages/Workspace/WorkspaceContext';
 import { AppShell } from './components/shell/AppShell';
 
 export function App() {
@@ -14,7 +15,9 @@ export function App() {
           <ProjectProvider>
             <EditorProvider>
               <TerminalProvider>
-                <AppShell />
+                <WorkspaceProvider>
+                  <AppShell />
+                </WorkspaceProvider>
               </TerminalProvider>
             </EditorProvider>
           </ProjectProvider>

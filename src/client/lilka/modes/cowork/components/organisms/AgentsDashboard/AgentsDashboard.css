@@ -1,0 +1,50 @@
+.lilka-agents-dashboard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.agents-content {
+  flex: 1;
+  padding: var(--spacing-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.agents-header-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.agents-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.agent-card-badges {
+  display: flex;
+  gap: var(--spacing-2);
+  flex-wrap: wrap;
+}
+
+.dashboard-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-6) 0;
+  text-align: center;
+}
+
+.empty-state-icon {
+  color: var(--on-surface-variant);
+  opacity: 0.4;
+  margin-bottom: var(--spacing-2);
+}

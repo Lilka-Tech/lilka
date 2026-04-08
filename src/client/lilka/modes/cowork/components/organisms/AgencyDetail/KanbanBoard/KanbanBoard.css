@@ -1,0 +1,202 @@
+.kanban-board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kanban-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  flex-shrink: 0;
+  margin-bottom: var(--spacing-4);
+}
+
+.kanban-header .lilka-input {
+  max-width: 280px;
+}
+
+.kanban-columns {
+  flex: 1;
+  display: flex;
+  gap: var(--spacing-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: var(--spacing-2);
+  min-height: 0;
+}
+
+.kanban-columns::-webkit-scrollbar {
+  height: 6px;
+}
+
+.kanban-columns::-webkit-scrollbar-thumb {
+  background: var(--surface-container-highest);
+  border-radius: var(--radius-full);
+}
+
+.kanban-column {
+  min-width: 260px;
+  max-width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-container-low);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-3);
+  max-height: 100%;
+}
+
+.kanban-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+  border-bottom: 2px solid var(--accent);
+  flex-shrink: 0;
+}
+
+.kanban-column-header__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.kanban-column-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.kanban-column-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.kanban-column-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.kanban-column-body::-webkit-scrollbar-thumb {
+  background: var(--surface-container-highest);
+  border-radius: var(--radius-full);
+}
+
+.kanban-column-empty {
+  text-align: center;
+  padding: var(--spacing-6) var(--spacing-2);
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}
+
+.task-card {
+  background: var(--surface-container);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-3);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+  border: 1px solid transparent;
+}
+
+.task-card:hover {
+  background: var(--surface-container-high);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.task-card--pending {
+  border-left: 3px solid var(--on-surface-variant);
+}
+
+.task-card--running {
+  border-left: 3px solid var(--warning);
+  animation: task-pulse 2s ease-in-out infinite;
+}
+
+.task-card--completed {
+  border-left: 3px solid var(--success);
+}
+
+.task-card--failed {
+  border-left: 3px solid var(--error);
+  border-color: color-mix(in srgb, var(--error) 20%, transparent);
+  border-left-color: var(--error);
+}
+
+.task-card--waiting {
+  border-left: 3px solid var(--on-surface-variant);
+  opacity: 0.7;
+}
+
+@keyframes task-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 20%, transparent); }
+}
+
+.task-card-enter {
+  animation: task-card-enter 0.3s ease forwards;
+}
+
+@keyframes task-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.task-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-1);
+}
+
+.task-card-id {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+}
+
+.task-card-body {
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.task-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--spacing-2);
+  gap: var(--spacing-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-card--running {
+    animation: none;
+    border-left-color: var(--warning);
+  }
+}
+
+.task-card-dependency {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

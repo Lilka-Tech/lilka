@@ -1,0 +1,27 @@
+.lilka-editor-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-container);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  height: 100%;
+}
+
+.editor-tabs {
+  display: flex;
+  background: var(--surface-container-lowest);
+  padding: 0 var(--spacing-4);
+}
+
+.editor-content {
+  flex: 1;
+  padding: var(--spacing-6);
+  overflow: auto;
+  color: var(--on-surface);
+}
+
+.code-text {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
