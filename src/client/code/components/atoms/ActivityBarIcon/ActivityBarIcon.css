@@ -1,0 +1,22 @@
+.activity-bar-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  font-size: 18px;
+}
+.activity-bar-icon:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+.activity-bar-icon--active {
+  background: var(--surface-container-highest);
+  color: var(--on-primary-container);
+}
