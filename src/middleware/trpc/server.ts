@@ -17,6 +17,7 @@ import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, Mutat
 import { QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/modules/lilka/agents/inbound/dtos/agent.dtos";
 import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput } from "@/server/modules/lilka/commands/inbound/dtos/command.dtos";
 import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput, WriteFileInput, WriteFileOutput } from "../../server/modules/lilka/filesystem/inbound/routers/../dtos/filesystem.dtos";
+import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspDestroyInput, LspSubscribeInput, LspMessageOutput } from "../../server/modules/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
 import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/lilka/mcp/inbound/dtos/mcp.dtos";
 import { SubscriptionStreamInput } from "../../server/modules/lilka/messages/inbound/routers/../dtos/stream.dtos";
 import { QueryModelsOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, MutationCreateModelInput, MutationCreateModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput } from "@/server/modules/lilka/models/inbound/dtos/model.dtos";
@@ -125,6 +126,25 @@ const appRouter = t.router({
       .input(WriteFileInput)
       .output(WriteFileOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  lspRouter: t.router({
+    listSessions: publicProcedure
+      .output(z.array(LspSessionOutput))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startSession: publicProcedure
+      .input(StartLspSessionInput)
+      .output(LspSessionOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    send: publicProcedure
+      .input(LspSendInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    destroySession: publicProcedure
+      .input(LspDestroyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribe: publicProcedure
+      .input(LspSubscribeInput)
+      .output(LspMessageOutput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   marketplaceClientRouter: t.router({
     browseListings: publicProcedure
