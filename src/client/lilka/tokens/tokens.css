@@ -1,0 +1,132 @@
+:root {
+  /* Surface Layers */
+  --surface-basis: #080808;
+  --surface-container-lowest: #0e0e0e;
+  --surface-container-low: #141414;
+  --surface-container: #1a1a1a;
+  --surface-container-high: #242424;
+  --surface-container-highest: #2e2e2e;
+
+  /* Text & Primary */
+  --primary: #e5e5e5;
+  --on-primary: #0e0e0e;
+  --primary-container: rgba(6, 182, 212, 0.06);
+  --on-primary-container: #22d3ee;
+
+  /* Accent — Cyan */
+  --accent: #06b6d4;
+  --accent-hover: #22d3ee;
+  --accent-container: rgba(6, 182, 212, 0.08);
+  --on-accent: #ffffff;
+
+  /* Secondary */
+  --secondary: #9a9a9a;
+  --secondary-container: #1ea296;
+  --on-secondary: #000000;
+  --on-secondary-container: #00302b;
+
+  /* Text & Content */
+  --on-surface: #d4d4d4;
+  --on-surface-variant: #999999;
+
+  /* Status / Utility */
+  --error: #f48771;
+  --error-container: #93000a;
+  --success: #34d399;
+  --success-container: rgba(52, 211, 153, 0.12);
+  --warning: #fbbf24;
+  --warning-container: rgba(251, 191, 36, 0.12);
+  --outline: #3a3a3a;
+  --outline-variant: #2a2a2a;
+
+  /* Spacing */
+  --spacing-1: 0.25rem;
+  --spacing-1-5: 0.375rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-5: 1.25rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-10: 2.5rem;
+
+  /* Rounding */
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-xl: 0 12px 32px rgba(0, 0, 0, 0.4);
+
+  /* Transitions */
+  --transition-fast: 150ms ease-out;
+  --transition-base: 200ms ease-out;
+  --transition-slow: 300ms ease-out;
+
+  /* Focus ring */
+  --focus-ring: 0 0 0 2px var(--surface-basis), 0 0 0 4px var(--accent);
+
+  /* Type Scale */
+  --font-family-base: "Inter", system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+}
+
+/* Base Body Styles */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family-base);
+  background-color: var(--surface-basis);
+  color: var(--on-surface);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* === Layout Utilities === */
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.flex-start { display: flex; align-items: center; justify-content: flex-start; }
+.flex-col { display: flex; flex-direction: column; }
+.flex-wrap { flex-wrap: wrap; }
+
+/* === Gap Utilities === */
+.gap-1 { gap: var(--spacing-1); }
+.gap-2 { gap: var(--spacing-2); }
+.gap-3 { gap: var(--spacing-3); }
+.gap-4 { gap: var(--spacing-4); }
+
+/* Ambient Floating Layers */
+.floating-layer {
+  box-shadow: var(--shadow-xl);
+}
+
+/* Focus-visible for keyboard navigation */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
