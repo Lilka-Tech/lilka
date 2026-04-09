@@ -1,7 +1,7 @@
 import type React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { MessagePart, SubagentState, ToolCallState } from '../../../hooks/useAgentChat';
+import type { MessagePart, PendingApproval, SubagentState, ToolCallState } from '../../../hooks/useAgentChat';
 import { CopyButton } from './CopyButton';
 import { CodeBlock } from './CodeBlock';
 import { ThinkingBlock } from './ThinkingBlock';
@@ -23,6 +23,8 @@ export interface ChatMessageProps {
   parts?: MessagePart[];
   isStreaming?: boolean;
   onNavigate?: (target: NavigateTarget) => void;
+  pendingApprovals?: PendingApproval[];
+  onRespondApproval?: (requestId: string, approved: boolean) => void;
 }
 
 export const TypingIndicator: React.FC = () => (
@@ -67,6 +69,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   parts,
   isStreaming,
   onNavigate,
+  pendingApprovals,
+  onRespondApproval,
 }) => {
   const isUser = role === 'user';
   const hasSubagents = subagents && subagents.size > 0;
@@ -118,8 +122,20 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           switch (part.type) {
             case 'reasoning':
               return <ThinkingBlock key={`r-${i}`} text={part.text} isActive={part.isActive} />;
-            case 'tool-call':
-              return <ToolCallBlock key={`t-${i}`} tc={part.toolCall} onNavigate={onNavigate} />;
+            case 'tool-call': {
+              const matchingApproval = pendingApprovals?.find(
+                (a) => a.toolName === part.toolCall.toolName && part.toolCall.status === 'calling',
+              );
+              return (
+                <ToolCallBlock
+                  key={`t-${i}`}
+                  tc={part.toolCall}
+                  onNavigate={onNavigate}
+                  pendingApproval={matchingApproval}
+                  onRespondApproval={onRespondApproval}
+                />
+              );
+            }
             case 'text':
               return part.text ? (
                 <div key={`x-${i}`} className="msg-markdown">
@@ -158,9 +174,20 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   return (
     <div className="lilka-msg lilka-msg--assistant">
       {reasoning && <ThinkingBlock text={reasoning} isActive={!!isReasoning} />}
-      {hasToolCalls && toolCalls.map((tc, i) => (
-        <ToolCallBlock key={`${tc.toolName}-${i}`} tc={tc} onNavigate={onNavigate} />
-      ))}
+      {hasToolCalls && toolCalls.map((tc, i) => {
+        const matchingApproval = pendingApprovals?.find(
+          (a) => a.toolName === tc.toolName && tc.status === 'calling',
+        );
+        return (
+          <ToolCallBlock
+            key={`${tc.toolName}-${i}`}
+            tc={tc}
+            onNavigate={onNavigate}
+            pendingApproval={matchingApproval}
+            onRespondApproval={onRespondApproval}
+          />
+        );
+      })}
       {content ? (
         <div className="msg-markdown">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: CodeBlock as any }}>

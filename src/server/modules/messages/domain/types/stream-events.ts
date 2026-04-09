@@ -46,6 +46,18 @@ export type SharedSubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
+export type AppStreamToolApprovalRequest = {
+  type: 'tool-approval-request';
+  requestId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+};
+
+export type ToolApprovalResponse = {
+  requestId: string;
+  approved: boolean;
+};
+
 export type AppStreamEvent =
   | AppStreamTextDelta
   | AppStreamReasoningStart
@@ -53,7 +65,8 @@ export type AppStreamEvent =
   | AppStreamReasoningEnd
   | AppStreamToolCall
   | AppStreamToolResult
-  | AppStreamError;
+  | AppStreamError
+  | AppStreamToolApprovalRequest;
 
 export type QualityGateResultEvent = {
   type: 'quality-gate-result';
@@ -65,7 +78,7 @@ export type QualityGateResultEvent = {
   returnToStepId?: string;
 };
 
-export type AppExecutionStreamChunk = AppStreamEvent | SharedSubagentStreamEvent;
+export type AppExecutionStreamChunk = AppStreamEvent | SharedSubagentStreamEvent | AppStreamToolApprovalRequest;
 
 export function getStreamText(
   chunk: AppStreamTextDelta | AppStreamReasoningDelta,

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { jsonSchema, tool, type ToolSet, type Tool } from 'ai';
 import { ToolRegistry } from '@/server/modules/tools/outbound/ports/tool.registry';
 
-interface ToolPermissionInput {
+export interface ToolPermissionInput {
   tool?: { name: string } | null;
   needsApproval: boolean;
 }
@@ -59,14 +59,21 @@ export class ToolSetBuilderService {
         execute: registered.execute,
       };
 
-      if (permission.needsApproval) {
-        toolConfig.needsApproval = true;
-      }
-
       tools[toolName] = tool(toolConfig);
     }
 
     return tools;
+  }
+
+  extractApprovalRequired(permissions: ToolPermissionInput[]): Set<string> {
+    const approvalSet = new Set<string>();
+    for (const permission of permissions) {
+      const toolName = permission.tool?.name;
+      if (toolName && permission.needsApproval) {
+        approvalSet.add(toolName);
+      }
+    }
+    return approvalSet;
   }
 
   private shouldSkipSubagentTool(

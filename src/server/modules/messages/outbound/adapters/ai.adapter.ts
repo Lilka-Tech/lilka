@@ -5,9 +5,11 @@ import type { AgentEntity } from '../../../agents/domain/entities/agent.entity';
 import type { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorService } from '../../domain/services/subagent-executor.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
+import { ToolApprovalService } from '../../domain/services/tool-approval.service';
 import { AiPort } from '../ports/ai.port';
 import type { GenerationSettings } from '../types/ai-settings.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
+import type { AppStreamToolApprovalRequest } from '../../domain/types/stream-events';
 import { createChunkHandlerMap, type StreamState } from './chunk-handlers';
 import type { WorkspaceContext } from '../../inbound/dtos/stream.dtos';
 
@@ -27,30 +29,134 @@ export class AiAdapter implements AiContract {
     private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderService,
     private readonly subagentExecutor: SubagentExecutorService,
+    private readonly toolApprovalService: ToolApprovalService,
   ) {}
 
   public async *generateStream(
     params: GenerateStreamParams,
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     const { agent, settings, message, model } = params;
 
-    const tools = this.toolSetBuilder.buildToolSet(agent.toolPermissions ?? [], {
+    const permissions = agent.toolPermissions ?? [];
+    const approvalRequired = this.toolSetBuilder.extractApprovalRequired(permissions);
+    const tools = this.toolSetBuilder.buildToolSet(permissions, {
       subagentToolNames: SubagentExecutorService.SUBAGENT_TOOL_NAMES,
     });
+
+    // Wrap tools that need approval with an intercepting execute function
+    const approvalEmitter = this.createApprovalEmitter();
+    if (approvalRequired.size > 0) {
+      this.wrapToolsWithApproval(tools, approvalRequired, approvalEmitter);
+    }
 
     const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
 
     this.logger.log(
-      `[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`,
+      `[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}] approvalRequired=[${Array.from(approvalRequired).join(', ')}]`,
     );
 
     const state: StreamState = { accumulatedText: '', insideThinkTag: false };
-    yield* this.processChunkStream(agent, model, result, state);
+    yield* this.processChunkStreamWithApproval(agent, model, result, state, approvalEmitter);
 
     yield* this.tryFallbackText(agent, result, state);
     this.emitEmptyResponseWarning(agent, state);
 
     return state.accumulatedText;
+  }
+
+  private createApprovalEmitter() {
+    const queue: AppStreamToolApprovalRequest[] = [];
+    return {
+      emit(event: AppStreamToolApprovalRequest) {
+        queue.push(event);
+      },
+      drain(): AppStreamToolApprovalRequest[] {
+        return queue.splice(0, queue.length);
+      },
+    };
+  }
+
+  private wrapToolsWithApproval(
+    tools: ToolSet,
+    approvalRequired: Set<string>,
+    approvalEmitter: ReturnType<typeof this.createApprovalEmitter>,
+  ): void {
+    for (const toolName of approvalRequired) {
+      const t = tools[toolName] as any;
+      if (!t?.execute) continue;
+
+      const originalExecute = t.execute;
+      const approvalService = this.toolApprovalService;
+      const logger = this.logger;
+
+      t.execute = async (args: unknown, context: unknown) => {
+        const requestId = crypto.randomUUID();
+        logger.log(`[approval:request] tool="${toolName}" requestId="${requestId}"`);
+
+        approvalEmitter.emit({
+          type: 'tool-approval-request',
+          requestId,
+          toolName,
+          args: (args && typeof args === 'object' ? args : {}) as Record<string, unknown>,
+        });
+
+        const approved = await approvalService.requestApproval(requestId);
+
+        if (!approved) {
+          logger.log(`[approval:denied] tool="${toolName}" requestId="${requestId}"`);
+          return { error: 'Tool execution denied by user' };
+        }
+
+        logger.log(`[approval:approved] tool="${toolName}" requestId="${requestId}"`);
+        return originalExecute(args, context);
+      };
+    }
+  }
+
+  private async *processChunkStreamWithApproval(
+    agent: AgentEntity,
+    model: ModelEntity,
+    result: ReturnType<typeof streamText>,
+    state: StreamState,
+    approvalEmitter: ReturnType<typeof this.createApprovalEmitter>,
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest> {
+    const handlers = createChunkHandlerMap(
+      this.subagentExecutor,
+      agent,
+      model,
+      SubagentExecutorService.SUBAGENT_TOOL_NAMES,
+    );
+
+    for await (const chunk of result.fullStream) {
+      // Drain any pending approval requests before yielding the chunk
+      for (const approvalEvent of approvalEmitter.drain()) {
+        yield approvalEvent;
+      }
+
+      this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
+      this.logChunk(chunk);
+
+      const isSubagentTool =
+        chunk.type === 'tool-call' &&
+        SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName);
+      const handlerKey = isSubagentTool ? `tool-call:${chunk.toolName}` : chunk.type;
+
+      const handler = handlers.get(handlerKey);
+      if (handler) {
+        yield* handler.handle(chunk, state);
+      } else {
+        yield chunk;
+      }
+    }
+
+    // Drain any remaining approval events
+    for (const approvalEvent of approvalEmitter.drain()) {
+      yield approvalEvent;
+    }
+
+    if (state.insideThinkTag) {
+      yield { type: 'reasoning-end' } as any;
+    }
   }
 
   private buildStreamResult(
@@ -76,41 +182,6 @@ export class AiAdapter implements AiContract {
       tools,
       stopWhen: stepCountIs(Object.keys(tools).length > 0 ? 10 : 1),
     });
-  }
-
-  private async *processChunkStream(
-    agent: AgentEntity,
-    model: ModelEntity,
-    result: ReturnType<typeof streamText>,
-    state: StreamState,
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
-    const handlers = createChunkHandlerMap(
-      this.subagentExecutor,
-      agent,
-      model,
-      SubagentExecutorService.SUBAGENT_TOOL_NAMES,
-    );
-
-    for await (const chunk of result.fullStream) {
-      this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
-      this.logChunk(chunk);
-
-      const isSubagentTool =
-        chunk.type === 'tool-call' &&
-        SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName);
-      const handlerKey = isSubagentTool ? `tool-call:${chunk.toolName}` : chunk.type;
-
-      const handler = handlers.get(handlerKey);
-      if (handler) {
-        yield* handler.handle(chunk, state);
-      } else {
-        yield chunk;
-      }
-    }
-
-    if (state.insideThinkTag) {
-      yield { type: 'reasoning-end' } as any;
-    }
   }
 
   private async *tryFallbackText(

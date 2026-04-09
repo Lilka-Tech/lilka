@@ -19,6 +19,7 @@ import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, Que
 import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput } from "../../server/modules/filesystem/inbound/routers/../dtos/filesystem.dtos";
 import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/mcp/inbound/dtos/mcp.dtos";
 import { SubscriptionStreamInput } from "../../server/modules/messages/inbound/routers/../dtos/stream.dtos";
+import { MutationRespondToToolApprovalInput } from "../../server/modules/messages/inbound/dtos/messages.dtos";
 import { QueryModelsOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, MutationCreateModelInput, MutationCreateModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput } from "@/server/modules/models/inbound/dtos/model.dtos";
 import { QueryProvidersOutput, QueryProviderByIdInput, QueryProviderByIdOutput, MutationCreateProviderInput, MutationCreateProviderOutput, MutationUpdateProviderInput, MutationUpdateProviderOutput, MutationDeleteProviderInput, MutationDeleteProviderOutput } from "@/server/modules/providers/inbound/dtos/provider.dtos";
 import { QuerySkillGroupsOutput, CreateSkillGroupSchema, SkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput, MutationDeleteSkillGroupOutput } from "@/server/modules/skills/inbound/dtos/skill-group.dtos";
@@ -143,7 +144,10 @@ const appRouter = t.router({
   messageRouter: t.router({
     stream: publicProcedure
       .input(SubscriptionStreamInput)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    respondToToolApproval: publicProcedure
+      .input(MutationRespondToToolApprovalInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   modelRouter: t.router({
     queryModels: publicProcedure

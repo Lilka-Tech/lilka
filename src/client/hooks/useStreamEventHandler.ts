@@ -1,9 +1,15 @@
 import { useCallback, useRef } from 'react';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
-import type { StreamEvent, SubagentStreamEvent } from '../utils/stream';
+import type { StreamEvent, SubagentStreamEvent, ToolApprovalRequestEvent } from '../utils/stream';
 import type { AppStreamToolResult } from '@/server/modules/messages/domain/types/stream-events';
 
 export type { SubagentState, ToolCallState, MessagePart };
+
+export interface PendingApproval {
+  requestId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+}
 
 export interface StreamTrackingState {
   fullResponse: string;
@@ -11,6 +17,7 @@ export interface StreamTrackingState {
   isReasoning: boolean;
   toolCallsList: ToolCallState[];
   subagentsMap: Map<string, SubagentState>;
+  pendingApprovals: PendingApproval[];
   parts: MessagePart[];
   currentReasoningPart: (MessagePart & { type: 'reasoning' }) | null;
   currentTextPart: (MessagePart & { type: 'text' }) | null;
@@ -28,6 +35,7 @@ function createInitialState(): StreamTrackingState {
     isReasoning: false,
     toolCallsList: [],
     subagentsMap: new Map(),
+    pendingApprovals: [],
     parts: [],
     currentReasoningPart: null,
     currentTextPart: null,
@@ -164,5 +172,27 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
     [onUpdate],
   );
 
-  return { stateRef, reset, handleChunk, handleStreamEvent, handleSubagentEvent };
+  const handleToolApprovalRequest = useCallback(
+    (event: ToolApprovalRequestEvent) => {
+      const s = stateRef.current;
+      s.pendingApprovals.push({
+        requestId: event.requestId,
+        toolName: event.toolName,
+        args: event.args,
+      });
+      onUpdate({ ...s });
+    },
+    [onUpdate],
+  );
+
+  const resolveApproval = useCallback(
+    (requestId: string) => {
+      const s = stateRef.current;
+      s.pendingApprovals = s.pendingApprovals.filter((a) => a.requestId !== requestId);
+      onUpdate({ ...s });
+    },
+    [onUpdate],
+  );
+
+  return { stateRef, reset, handleChunk, handleStreamEvent, handleSubagentEvent, handleToolApprovalRequest, resolveApproval };
 }

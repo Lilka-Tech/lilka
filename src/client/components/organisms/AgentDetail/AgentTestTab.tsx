@@ -18,7 +18,7 @@ export const AgentTestTab: React.FC<AgentTestTabProps> = ({ test }) => {
     chatEndRef,
   } = test;
 
-  const { messages, isExecuting, input, setInput } = chat;
+  const { messages, isExecuting, input, setInput, pendingApprovals, respondToApproval } = chat;
 
   return (
     <div className="agent-tab-content agent-test-tab">
@@ -45,6 +45,8 @@ export const AgentTestTab: React.FC<AgentTestTabProps> = ({ test }) => {
               subagents={msg.subagents}
               parts={msg.parts}
               isStreaming={isLastAssistant && isExecuting}
+              pendingApprovals={isLastAssistant ? pendingApprovals : undefined}
+              onRespondApproval={respondToApproval}
             />
           );
         })}
