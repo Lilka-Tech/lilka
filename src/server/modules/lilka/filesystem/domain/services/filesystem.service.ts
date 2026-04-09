@@ -1,13 +1,23 @@
+import { exec } from 'node:child_process';
 import { mkdir, opendir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
+import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { validatePath } from '@/server/modules/shared/common/utils/file.util';
+
+const execAsync = promisify(exec);
 
 export interface DirectoryEntry {
   name: string;
   isDirectory: boolean;
   size: number;
   mtime: string;
+}
+
+export interface SearchResult {
+  filePath: string;
+  line: number;
+  content: string;
 }
 
 export interface FileStat {
@@ -102,5 +112,43 @@ export class FilesystemService {
     await mkdir(dir, { recursive: true });
     await writeFile(validatedPath, content, 'utf-8');
     return { success: true };
+  }
+
+  async searchFiles(dirPath: string, query: string): Promise<SearchResult[]> {
+    const validatedPath = validatePath(dirPath);
+    const MAX_RESULTS = 100;
+
+    try {
+      const escapedQuery = query.replace(/['"\\]/g, '\\$&');
+      const { stdout } = await execAsync(
+        `grep -rn -I --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.json' --include='*.css' --include='*.html' --include='*.md' --include='*.yaml' --include='*.yml' --include='*.py' --include='*.go' --include='*.rs' --include='*.sh' --include='*.sql' --include='*.toml' --include='*.env' --include='*.txt' --include='*.graphql' --include='*.prisma' -- '${escapedQuery}' '${validatedPath}' | head -n ${MAX_RESULTS}`,
+        { maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
+      );
+
+      const results: SearchResult[] = [];
+      for (const line of stdout.split('\n')) {
+        if (!line.trim()) continue;
+        const firstColon = line.indexOf(':');
+        if (firstColon === -1) continue;
+        const secondColon = line.indexOf(':', firstColon + 1);
+        if (secondColon === -1) continue;
+
+        const filePath = line.slice(0, firstColon);
+        const lineNum = Number.parseInt(line.slice(firstColon + 1, secondColon), 10);
+        const content = line.slice(secondColon + 1).trim();
+
+        if (!Number.isNaN(lineNum)) {
+          results.push({ filePath, line: lineNum, content });
+        }
+      }
+
+      return results;
+    } catch (error: any) {
+      // grep returns exit code 1 when no matches found — not an error
+      if (error.code === 1) return [];
+      // Timeout or other errors
+      if (error.killed) return [];
+      return [];
+    }
   }
 }
