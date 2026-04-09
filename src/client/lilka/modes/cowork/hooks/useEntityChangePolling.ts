@@ -53,7 +53,8 @@ export function useEntityChangePolling() {
 
         const changedTypes = Object.keys(changes);
         if (changedTypes.length > 0) {
-          lastCheckedRef.current = Date.now();
+          const maxTs = Math.max(...Object.values(changes), lastCheckedRef.current);
+          lastCheckedRef.current = maxTs;
 
           for (const entityType of changedTypes) {
             const invalidator = ENTITY_QUERY_MAP[entityType];

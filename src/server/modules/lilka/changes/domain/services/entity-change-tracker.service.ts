@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
 export type EntityType =
@@ -12,8 +12,16 @@ export type EntityType =
   | 'mcp';
 
 @Injectable()
-export class EntityChangeTrackerService {
+export class EntityChangeTrackerService implements OnModuleInit {
   private readonly versions = new Map<string, number>();
+
+  onModuleInit() {
+    const now = Date.now();
+    const entityTypes: EntityType[] = ['agent', 'agency', 'skill', 'trigger', 'command', 'task', 'step', 'mcp'];
+    for (const type of entityTypes) {
+      this.versions.set(type, now);
+    }
+  }
 
   notifyChange(entityType: EntityType): void {
     this.versions.set(entityType, Date.now());

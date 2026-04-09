@@ -53,15 +53,13 @@ export class MarketplaceTrpcContext implements TRPCContext {
       }
     }
 
-    // Dev fallback: when Auth0 is not configured and no valid JWT was found
-    if (!auth0Domain && !auth0Id) {
+    // Dev fallback: when Auth0 is not configured and no valid JWT was found (non-production only)
+    if (!auth0Domain && !auth0Id && process.env.NODE_ENV !== 'production') {
       auth0Id = DEV_USER.auth0Id;
       displayName = DEV_USER.displayName;
       email = DEV_USER.email;
       avatarUrl = DEV_USER.avatarUrl;
-    }
-
-    if (!auth0Id) {
+    } else if (!auth0Id) {
       return { sellerId: null, auth0Id: null, displayName, email, avatarUrl };
     }
 
