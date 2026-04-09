@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillsRegistry } from '@/server/lilka/skills/outbound/adapters/skill.registry';
+import { SkillsRegistry } from '@/server/modules/lilka/skills/outbound/adapters/skill.registry';
 
 describe('SkillsRegistry', () => {
   it('creates an instance', () => {

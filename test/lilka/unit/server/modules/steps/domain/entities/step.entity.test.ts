@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { StepEntity } from '@/server/modules/lilka/steps/domain/entities/step.entity';
 
 describe('StepEntity', () => {
   it('can be instantiated', () => {

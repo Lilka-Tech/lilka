@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import { CommandEntity } from '@/server/modules/lilka/commands/domain/entities/command.entity';
 
 describe('CommandEntity', () => {
   it('can be instantiated', () => {

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import { UserProfileService } from '@/server/lilka/user-profile/domain/services/user-profile.service';
+import { UserProfileService } from '@/server/modules/lilka/user-profile/domain/services/user-profile.service';
 import { createTestApp, modules } from '../setup';
 
 let app: INestApplication;

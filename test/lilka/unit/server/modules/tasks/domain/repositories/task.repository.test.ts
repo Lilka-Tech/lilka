@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskRepository } from '@/server/modules/lilka/tasks/domain/repositories/task.repository';
 
 describe('TaskRepository', () => {
   it('finds all tasks with agency relation', async () => {

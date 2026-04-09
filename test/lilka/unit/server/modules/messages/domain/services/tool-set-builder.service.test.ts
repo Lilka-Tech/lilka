@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
+import { ToolSetBuilderService } from '@/server/modules/lilka/messages/domain/services/tool-set-builder.service';
 
 describe('ToolSetBuilderService', () => {
   const mockDiscovery = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MessageMapper } from '@/server/lilka/messages/domain/mappers/message.mapper';
+import { MessageMapper } from '@/server/modules/lilka/messages/domain/mappers/message.mapper';
 
 describe('MessageMapper', () => {
   it('parses plain text prompt without files', () => {

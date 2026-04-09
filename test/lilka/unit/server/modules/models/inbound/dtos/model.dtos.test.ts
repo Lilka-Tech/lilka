@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateModelSchema } from '@/server/lilka/models/inbound/dtos/model.dtos';
+import { CreateModelSchema } from '@/server/modules/lilka/models/inbound/dtos/model.dtos';
 
 describe('Model DTOs', () => {
   it('validates CreateModelSchema', () => {

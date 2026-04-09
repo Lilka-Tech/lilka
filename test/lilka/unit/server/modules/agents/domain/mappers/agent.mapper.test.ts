@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toAgentDto, toAgentDtoList } from '@/server/lilka/agents/domain/mappers/agent.mapper';
+import { toAgentDto, toAgentDtoList } from '@/server/modules/lilka/agents/domain/mappers/agent.mapper';
 
 describe('toAgentDto', () => {
   it('derives inputModalities from model', () => {

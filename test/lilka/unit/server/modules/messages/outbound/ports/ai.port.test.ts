@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AiPort } from '@/server/lilka/messages/outbound/ports/ai.port';
+import { AiPort } from '@/server/modules/lilka/messages/outbound/ports/ai.port';
 import { ProviderName } from '@/server/shared/common/enums/provider-name.enum';
 
 describe('AiPort', () => {

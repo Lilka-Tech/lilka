@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
+import { AiAdapter } from '@/server/modules/lilka/messages/outbound/adapters/ai.adapter';
 
 describe('AiAdapter', () => {
   it('creates an instance with generateStream method', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { AgencyService } from '@/server/modules/lilka/agencies/domain/services/agency.service';
 
 const makeRepoMock = (overrides: any = {}) => ({
   find: async (args: any) => overrides.find?.(args) ?? [],

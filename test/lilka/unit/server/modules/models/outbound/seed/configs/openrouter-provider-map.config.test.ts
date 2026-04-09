@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   OPENROUTER_PROVIDER_MAP,
   toOpenRouterId,
-} from '@/server/lilka/models/outbound/seed/configs/openrouter-provider-map.config';
+} from '@/server/modules/lilka/models/outbound/seed/configs/openrouter-provider-map.config';
 import { ProviderName } from '@/server/shared/common/enums/provider-name.enum';
 
 describe('OpenRouter Provider Map', () => {

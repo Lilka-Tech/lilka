@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FilesystemService } from '@/server/lilka/filesystem/domain/services/filesystem.service';
+import { FilesystemService } from '@/server/modules/lilka/filesystem/domain/services/filesystem.service';
 
 describe('FilesystemService.writeFile', () => {
   let service: FilesystemService;

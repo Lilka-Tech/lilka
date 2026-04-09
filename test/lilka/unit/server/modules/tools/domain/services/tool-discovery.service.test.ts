@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
+import { ToolDiscoveryService } from '@/server/modules/lilka/tools/domain/services/tool-discovery.service';
 
 describe('ToolDiscoveryService', () => {
   const registryTools = {

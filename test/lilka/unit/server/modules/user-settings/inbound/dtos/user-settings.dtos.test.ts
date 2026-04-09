@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   AddModelPreferenceSchema,
   UpdateUserSettingsSchema,
-} from '@/server/lilka/user-settings/inbound/dtos/user-settings.dtos';
+} from '@/server/modules/lilka/user-settings/inbound/dtos/user-settings.dtos';
 
 describe('UserSettings DTOs', () => {
   it('validates UpdateUserSettingsSchema', () => {

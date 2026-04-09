@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ListingService } from '../../../../src/server/marketplace/listings/domain/services/listing.service';
+import { ListingService } from '../../../../src/server/modules/marketplace/listings/domain/services/listing.service';
 
 const validPackageJson = {
   version: '1.0',

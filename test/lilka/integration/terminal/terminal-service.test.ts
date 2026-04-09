@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { TerminalService } from '@/server/lilka/terminal/domain/services/terminal.service';
+import { TerminalService } from '@/server/modules/lilka/terminal/domain/services/terminal.service';
 
 describe('TerminalService', () => {
   let service: TerminalService;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ModelEntity } from '@/server/modules/lilka/models/domain/entities/model.entity';
 
 describe('ModelEntity', () => {
   it('can be instantiated', () => {

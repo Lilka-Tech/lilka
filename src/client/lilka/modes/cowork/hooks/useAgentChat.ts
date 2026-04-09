@@ -19,6 +19,7 @@ export interface UseAgentChatOptions {
   agentId: string;
   currentPath?: string;
   onToolAction?: (result: AppStreamToolResult['result']) => void;
+  onToolComplete?: (toolName: string) => void;
 }
 
 function formatErrorMessage(err: unknown): string {
@@ -54,7 +55,7 @@ function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | und
 }
 
 export function useAgentChat(options: UseAgentChatOptions) {
-  const { agentId, currentPath, onToolAction } = options;
+  const { agentId, currentPath, onToolAction, onToolComplete } = options;
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);

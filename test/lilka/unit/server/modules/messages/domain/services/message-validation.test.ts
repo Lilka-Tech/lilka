@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { validateInputModalities } from '@/server/lilka/messages/domain/services/message.service';
-import type { ParsedUserPrompt } from '@/server/lilka/messages/outbound/types/ai-settings.type';
+import { validateInputModalities } from '@/server/modules/lilka/messages/domain/services/message.service';
+import type { ParsedUserPrompt } from '@/server/modules/lilka/messages/outbound/types/ai-settings.type';
 
 describe('validateInputModalities', () => {
   it('passes when model supports the attachment modality', () => {
