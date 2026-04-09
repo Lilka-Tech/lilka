@@ -7,7 +7,10 @@ const FileWatchCreateSchema = z.object({
   isActive: z.boolean().default(true),
   watchForAdditions: z.boolean().default(true),
   watchForModifications: z.boolean().default(false),
-  filePattern: z.string().optional(),
+  filePattern: z.string().optional().refine(
+    (val) => { if (!val) return true; try { new RegExp(val); return true; } catch { return false; } },
+    { message: 'Invalid regular expression' },
+  ),
 });
 
 const CronCreateSchema = z.object({
@@ -31,9 +34,27 @@ export const UpdateTriggerSchema = z.object({
   isActive: z.boolean().optional(),
   watchForAdditions: z.boolean().optional(),
   watchForModifications: z.boolean().optional(),
-  filePattern: z.string().nullable().optional(),
+  filePattern: z.string().nullable().optional().refine(
+    (val) => { if (!val) return true; try { new RegExp(val); return true; } catch { return false; } },
+    { message: 'Invalid regular expression' },
+  ),
   cronExpression: z.string().nullable().optional(),
   timezone: z.string().nullable().optional(),
+}).superRefine((data, ctx) => {
+  if (data.type === 'cron' && data.cronExpression === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'cronExpression is required when type is cron',
+      path: ['cronExpression'],
+    });
+  }
+  if (data.type === 'file-watch' && data.folderPath === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'folderPath is required when type is file-watch',
+      path: ['folderPath'],
+    });
+  }
 });
 
 export type CreateTriggerInput = z.infer<typeof CreateTriggerSchema>;

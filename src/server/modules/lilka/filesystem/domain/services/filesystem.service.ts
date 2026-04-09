@@ -1,11 +1,12 @@
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdir, opendir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, extname, join, normalize, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { validatePath } from '@/server/modules/shared/common/utils/file.util';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 export interface DirectoryEntry {
   name: string;
@@ -115,27 +116,41 @@ export class FilesystemService {
   }
 
   async searchFiles(dirPath: string, query: string): Promise<SearchResult[]> {
-    const validatedPath = validatePath(dirPath);
+    const validatedPath = this.validateSearchPath(dirPath);
     const MAX_RESULTS = 100;
 
     try {
-      const escapedQuery = query.replace(/['"\\]/g, '\\$&');
-      const { stdout } = await execAsync(
-        `grep -rn -I --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.json' --include='*.css' --include='*.html' --include='*.md' --include='*.yaml' --include='*.yml' --include='*.py' --include='*.go' --include='*.rs' --include='*.sh' --include='*.sql' --include='*.toml' --include='*.env' --include='*.txt' --include='*.graphql' --include='*.prisma' -- '${escapedQuery}' '${validatedPath}' | head -n ${MAX_RESULTS}`,
-        { maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
-      );
+      const args = [
+        '-rn', '-I', '-Z',
+        '--include=*.ts', '--include=*.tsx', '--include=*.js', '--include=*.jsx',
+        '--include=*.json', '--include=*.css', '--include=*.html', '--include=*.md',
+        '--include=*.yaml', '--include=*.yml', '--include=*.py', '--include=*.go',
+        '--include=*.rs', '--include=*.sh', '--include=*.sql', '--include=*.toml',
+        '--include=*.env', '--include=*.txt', '--include=*.graphql', '--include=*.prisma',
+        '-m', String(MAX_RESULTS),
+        '--', query, validatedPath,
+      ];
+
+      const { stdout } = await execFileAsync('grep', args, {
+        maxBuffer: 10 * 1024 * 1024,
+        timeout: 15000,
+      });
 
       const results: SearchResult[] = [];
       for (const line of stdout.split('\n')) {
         if (!line.trim()) continue;
-        const firstColon = line.indexOf(':');
-        if (firstColon === -1) continue;
-        const secondColon = line.indexOf(':', firstColon + 1);
-        if (secondColon === -1) continue;
 
-        const filePath = line.slice(0, firstColon);
-        const lineNum = Number.parseInt(line.slice(firstColon + 1, secondColon), 10);
-        const content = line.slice(secondColon + 1).trim();
+        // With -Z flag, grep outputs: filepath\0lineNum:content
+        const nullIndex = line.indexOf('\0');
+        if (nullIndex === -1) continue;
+
+        const filePath = line.slice(0, nullIndex);
+        const rest = line.slice(nullIndex + 1);
+        const colonIndex = rest.indexOf(':');
+        if (colonIndex === -1) continue;
+
+        const lineNum = Number.parseInt(rest.slice(0, colonIndex), 10);
+        const content = rest.slice(colonIndex + 1).trim();
 
         if (!Number.isNaN(lineNum)) {
           results.push({ filePath, line: lineNum, content });
@@ -150,5 +165,30 @@ export class FilesystemService {
       if (error.killed) return [];
       return [];
     }
+  }
+
+  private validateSearchPath(dirPath: string): string {
+    const validatedPath = validatePath(dirPath);
+    const home = homedir();
+    const rel = relative(home, normalize(validatedPath));
+
+    // Block paths that escape via '..' after normalization
+    if (rel.startsWith('..')) {
+      throw new Error(`Search path must be within the home directory`);
+    }
+
+    // Require at least 2 levels deep from home (e.g. ~/Projects/myapp, not ~/ or ~/Documents)
+    const segments = rel.split('/').filter(Boolean);
+    if (segments.length < 2) {
+      throw new Error(`Search path must be at least 2 levels deep from the home directory`);
+    }
+
+    // Block sensitive directories
+    const sensitiveRoots = ['.ssh', '.gnupg', '.aws', '.config', '.env'];
+    if (sensitiveRoots.includes(segments[0])) {
+      throw new Error(`Search is not allowed in sensitive directory: ${segments[0]}`);
+    }
+
+    return validatedPath;
   }
 }

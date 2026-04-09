@@ -59,6 +59,7 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
 
   startWatching(trigger: TriggerEntity): void {
     if (trigger.type !== 'file-watch') return;
+    if (!trigger.isActive) return;
     if (this.watchers.has(trigger.id)) return;
 
     if (!trigger.folderPath) return;
@@ -90,7 +91,14 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
   }
 
   private handleFileEvent(trigger: TriggerEntity, filePath: string, event: 'add' | 'change'): void {
-    if (trigger.filePattern && !new RegExp(trigger.filePattern).test(filePath)) return;
+    if (trigger.filePattern) {
+      try {
+        if (!new RegExp(trigger.filePattern).test(filePath)) return;
+      } catch {
+        this.logger.warn(`Invalid file pattern for trigger ${trigger.id}: ${trigger.filePattern}`);
+        return;
+      }
+    }
     this.triggerAgency(trigger.agencyId, filePath, event);
   }
 
