@@ -35,7 +35,7 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({ form, onCh
     }, 500);
     setCronDebounce(timeout);
     return () => clearTimeout(timeout);
-  }, [form.type === 'cron' ? form.cronExpression : '']);
+  }, [form.type, form.type === 'cron' ? form.cronExpression : undefined]);
 
   const handleTypeChange = (newType: 'file-watch' | 'cron') => {
     if (newType === form.type) return;

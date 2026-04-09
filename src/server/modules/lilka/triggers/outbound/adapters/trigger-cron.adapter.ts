@@ -63,8 +63,14 @@ export class TriggerCronAdapter implements OnApplicationBootstrap, OnApplication
   }
 
   startCronJob(trigger: TriggerEntity): void {
+    if (!trigger.isActive) return;
     if (this.jobs.has(trigger.id)) return;
     if (!trigger.cronExpression) return;
+
+    if (!cron.validate(trigger.cronExpression)) {
+      this.logger.error(`Invalid cron expression for trigger ${trigger.id}: ${trigger.cronExpression}`);
+      return;
+    }
 
     const options: { scheduled?: boolean; timezone?: string } = { scheduled: false };
     if (trigger.timezone) {
