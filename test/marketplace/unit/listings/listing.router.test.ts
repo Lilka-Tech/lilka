@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { ListingRouter } from '../../../../src/server/modules/marketplace/listings/inbound/routers/listing.router';
+import type { MarketplaceContextData } from '../../../../src/server/modules/marketplace/auth/marketplace-trpc.context';
+
+const mockCtx: MarketplaceContextData = {
+  sellerId: 'seller-1',
+  auth0Id: 'auth0|seller-1',
+  displayName: 'Seller',
+  email: 'seller@test.com',
+  avatarUrl: null,
+};
 
 const mockListing = {
   id: 'listing-1',
@@ -46,10 +55,10 @@ describe('ListingRouter', () => {
     expect(result.id).toBe('listing-1');
   });
 
-  it('delegates createListing to service with sellerId', async () => {
+  it('delegates createListing to service with sellerId from context', async () => {
     const created = { ...mockListing, status: 'draft' };
     const router = new ListingRouter(makeService({ createListing: async () => created }));
-    const result = await router.createListing('seller-1', {
+    const result = await router.createListing(mockCtx, {
       type: 'agent',
       title: 'New',
       description: 'desc',
@@ -63,13 +72,13 @@ describe('ListingRouter', () => {
 
   it('delegates publishListing to service', async () => {
     const router = new ListingRouter(makeService());
-    const result = await router.publishListing('seller-1', 'listing-1');
+    const result = await router.publishListing(mockCtx, 'listing-1');
     expect(result.status).toBe('published');
   });
 
   it('delegates deleteListing to service', async () => {
     const router = new ListingRouter(makeService());
-    await router.deleteListing('seller-1', 'listing-1');
+    await router.deleteListing(mockCtx, 'listing-1');
   });
 
   it('delegates downloadPackage to service', async () => {

@@ -62,7 +62,7 @@ export class MarketplaceClientService {
     const response = await this.httpPort.post<ListingOutput>({
       url: `${base}/trpc/listingRouter.createListing`,
       headers: this.authHeaders(token),
-      body: data,
+      body: { json: data },
     });
     return response.body;
   }
@@ -72,7 +72,7 @@ export class MarketplaceClientService {
     const response = await this.httpPort.post<ListingOutput>({
       url: `${base}/trpc/listingRouter.updateListing`,
       headers: this.authHeaders(token),
-      body: data,
+      body: { json: data },
     });
     return response.body;
   }
@@ -82,7 +82,7 @@ export class MarketplaceClientService {
     const response = await this.httpPort.post<ListingOutput>({
       url: `${base}/trpc/listingRouter.publishListing`,
       headers: this.authHeaders(token),
-      body: id,
+      body: { json: id },
     });
     return response.body;
   }
@@ -92,7 +92,7 @@ export class MarketplaceClientService {
     const response = await this.httpPort.post<ListingOutput>({
       url: `${base}/trpc/listingRouter.unlistListing`,
       headers: this.authHeaders(token),
-      body: id,
+      body: { json: id },
     });
     return response.body;
   }
@@ -102,7 +102,7 @@ export class MarketplaceClientService {
     await this.httpPort.post({
       url: `${base}/trpc/listingRouter.deleteListing`,
       headers: this.authHeaders(token),
-      body: id,
+      body: { json: id },
     });
   }
 
@@ -130,7 +130,7 @@ export class MarketplaceClientService {
     const response = await this.httpPort.post<MarketplaceUserOutput>({
       url: `${base}/trpc/marketplaceUserRouter.updateMyProfile`,
       headers: this.authHeaders(token),
-      body: data,
+      body: { json: data },
     });
     return response.body;
   }
