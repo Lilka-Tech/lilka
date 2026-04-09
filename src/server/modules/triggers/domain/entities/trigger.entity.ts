@@ -5,8 +5,11 @@ export class TriggerEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column()
-  folderPath!: string;
+  @Column({ default: 'file-watch' })
+  type!: 'file-watch' | 'cron';
+
+  @Column({ nullable: true })
+  folderPath!: string | null;
 
   @Column()
   agencyId!: string;
@@ -22,4 +25,10 @@ export class TriggerEntity {
 
   @Column({ nullable: true })
   filePattern!: string;
+
+  @Column({ nullable: true })
+  cronExpression!: string | null;
+
+  @Column({ nullable: true })
+  timezone!: string | null;
 }

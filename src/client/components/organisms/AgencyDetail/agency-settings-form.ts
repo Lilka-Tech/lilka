@@ -80,6 +80,7 @@ export function buildTriggerMutationInput(
   form: TriggerFormState,
 ): CreateTriggerInput {
   return {
+    type: 'file-watch' as const,
     folderPath: form.folderPath,
     agencyId,
     isActive: form.isActive,

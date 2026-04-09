@@ -38,6 +38,7 @@ describe('agency-settings-form helpers', () => {
 
     const trigger: TriggerDto = {
       id: '33333333-3333-3333-3333-333333333333',
+      type: 'file-watch',
       agencyId: '11111111-1111-1111-1111-111111111111',
       folderPath: '/tmp/inbox',
       isActive: false,
@@ -94,6 +95,7 @@ describe('agency-settings-form helpers', () => {
         filePattern: '',
       }),
     ).toEqual({
+      type: 'file-watch',
       folderPath: '/tmp/inbox',
       agencyId: '11111111-1111-1111-1111-111111111111',
       isActive: true,
@@ -105,6 +107,7 @@ describe('agency-settings-form helpers', () => {
     const triggers: TriggerDto[] = [
       {
         id: 't1',
+        type: 'file-watch',
         agencyId: 'other',
         folderPath: '/tmp/other',
         isActive: true,
@@ -113,6 +116,7 @@ describe('agency-settings-form helpers', () => {
       },
       {
         id: 't2',
+        type: 'file-watch',
         agencyId: '11111111-1111-1111-1111-111111111111',
         folderPath: '/tmp/inbox',
         isActive: true,

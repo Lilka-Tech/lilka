@@ -5,22 +5,28 @@ import type { Repository } from 'typeorm';
 import { TriggerEntity } from '../entities/trigger.entity';
 
 export interface TriggerCreateData {
-  folderPath: string;
+  type: 'file-watch' | 'cron';
+  folderPath?: string;
   agencyId: string;
   isActive: boolean;
-  watchForAdditions: boolean;
-  watchForModifications: boolean;
+  watchForAdditions?: boolean;
+  watchForModifications?: boolean;
   filePattern?: string;
+  cronExpression?: string;
+  timezone?: string;
 }
 
 export interface TriggerUpdateData {
   id: string;
+  type?: 'file-watch' | 'cron';
   folderPath?: string;
   agencyId?: string;
   isActive?: boolean;
   watchForAdditions?: boolean;
   watchForModifications?: boolean;
   filePattern?: string | null;
+  cronExpression?: string | null;
+  timezone?: string | null;
 }
 
 @Injectable()

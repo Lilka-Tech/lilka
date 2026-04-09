@@ -27,7 +27,7 @@ import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsBy
 import { QueryTasksInput, QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTaskInput, MutationCreateTaskOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/modules/tasks/inbound/dtos/task.dtos";
 import { QueryToolGroupsOutput, QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput } from "@/server/modules/tools/inbound/dtos/tool-group.dtos";
 import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/modules/tools/inbound/dtos/tool.dtos";
-import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/modules/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
+import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput, QueryValidateCronInput, QueryValidateCronOutput } from "../../server/modules/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
 import { QueryUserSettingsInput, QueryUserSettingsOutput, MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput, MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput, MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput, QueryModelPreferencesInput, QueryModelPreferencesOutput } from "@/server/modules/user-settings/inbound/dtos/user-settings.dtos";
 
 const appRouter = t.router({
@@ -362,6 +362,10 @@ const appRouter = t.router({
       .input(MutationUpdateTriggerInput)
       .output(MutationUpdateTriggerOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    validateCronExpression: publicProcedure
+      .input(QueryValidateCronInput)
+      .output(QueryValidateCronOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteTrigger: publicProcedure
       .input(MutationDeleteTriggerInput)
       .output(MutationDeleteTriggerOutput)

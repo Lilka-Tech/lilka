@@ -87,6 +87,12 @@
   margin-bottom: var(--spacing-2);
 }
 
+.trigger-card-header-badges {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+
 .trigger-card-badges {
   display: flex;
   gap: var(--spacing-2);
@@ -111,3 +117,51 @@
   margin-bottom: var(--spacing-2);
 }
 
+/* Trigger type selector */
+.trigger-type-selector {
+  display: flex;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1);
+  background: var(--surface-container);
+  border-radius: var(--radius-md);
+  width: fit-content;
+}
+
+.trigger-type-btn {
+  padding: var(--spacing-2) var(--spacing-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.trigger-type-btn:hover {
+  background: var(--surface-container-high);
+}
+
+.trigger-type-btn--active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.trigger-type-btn--active:hover {
+  background: var(--accent);
+}
+
+/* Cron validation */
+.trigger-cron-validation {
+  font-size: var(--text-xs);
+  margin-top: var(--spacing-1);
+}
+
+.trigger-cron-validation--valid {
+  color: var(--success, #4caf50);
+}
+
+.trigger-cron-validation--invalid {
+  color: var(--error);
+}

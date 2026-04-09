@@ -341,6 +341,7 @@ describe('Trigger CRUD Workflow', () => {
 
   it('creates a trigger with folderPath, agencyId, isActive', async () => {
     const trigger = await triggerService.createTrigger({
+      type: 'file-watch',
       folderPath: '/tmp/trigger-watch',
       agencyId,
       isActive: false,
