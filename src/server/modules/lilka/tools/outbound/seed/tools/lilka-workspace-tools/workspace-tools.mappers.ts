@@ -82,7 +82,8 @@ export interface WorkspaceMcpSummary {
 
 export interface WorkspaceTriggerSummary {
   id: string;
-  folderPath: string;
+  type: 'file-watch' | 'cron';
+  folderPath: string | null;
   agencyId: string;
   isActive: boolean;
   watchForAdditions: boolean;
@@ -123,6 +124,7 @@ export function mapMcpSummary(mcp: McpEntity): WorkspaceMcpSummary {
 export function mapTriggerSummary(trigger: TriggerEntity): WorkspaceTriggerSummary {
   return {
     id: trigger.id,
+    type: trigger.type ?? 'file-watch',
     folderPath: trigger.folderPath,
     agencyId: trigger.agencyId,
     isActive: trigger.isActive,

@@ -10,6 +10,7 @@ import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
 import type { TriggerForm } from './trigger-form.types';
+import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
 import type { TriggerDto } from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
 import './TriggersDashboard.css';
 
@@ -24,25 +25,30 @@ export const TriggerDetailPage: React.FC = () => {
   const triggerList: TriggerDto[] = triggers ?? [];
   const trigger = triggerList.find((t) => t.id === selectedTriggerId);
 
-  const [form, setForm] = useState<TriggerForm>({
-    folderPath: '',
-    agencyId: '',
-    isActive: true,
-    watchForAdditions: true,
-    watchForModifications: false,
-    filePattern: '',
-  });
+  const [form, setForm] = useState<TriggerForm>(DEFAULT_FILE_WATCH_FORM);
 
   useEffect(() => {
     if (trigger) {
-      setForm({
-        folderPath: trigger.folderPath,
-        agencyId: trigger.agencyId,
-        isActive: trigger.isActive ?? true,
-        watchForAdditions: trigger.watchForAdditions ?? true,
-        watchForModifications: trigger.watchForModifications ?? false,
-        filePattern: trigger.filePattern || '',
-      });
+      const triggerType = trigger.type ?? 'file-watch';
+      if (triggerType === 'cron') {
+        setForm({
+          type: 'cron',
+          cronExpression: trigger.cronExpression || '',
+          timezone: trigger.timezone || '',
+          agencyId: trigger.agencyId,
+          isActive: trigger.isActive ?? true,
+        });
+      } else {
+        setForm({
+          type: 'file-watch',
+          folderPath: trigger.folderPath || '',
+          agencyId: trigger.agencyId,
+          isActive: trigger.isActive ?? true,
+          watchForAdditions: trigger.watchForAdditions ?? true,
+          watchForModifications: trigger.watchForModifications ?? false,
+          filePattern: trigger.filePattern || '',
+        });
+      }
     }
   }, [trigger?.id]);
 
@@ -61,16 +67,30 @@ export const TriggerDetailPage: React.FC = () => {
   });
 
   const handleSubmit = () => {
-    if (!selectedTriggerId || !form.folderPath || !form.agencyId) return;
-    updateTrigger.mutate({
-      id: selectedTriggerId,
-      folderPath: form.folderPath,
-      agencyId: form.agencyId,
-      isActive: form.isActive,
-      watchForAdditions: form.watchForAdditions,
-      watchForModifications: form.watchForModifications,
-      filePattern: form.filePattern || undefined,
-    });
+    if (!selectedTriggerId || !form.agencyId) return;
+    if (form.type === 'file-watch') {
+      if (!form.folderPath) return;
+      updateTrigger.mutate({
+        id: selectedTriggerId,
+        type: 'file-watch',
+        folderPath: form.folderPath,
+        agencyId: form.agencyId,
+        isActive: form.isActive,
+        watchForAdditions: form.watchForAdditions,
+        watchForModifications: form.watchForModifications,
+        filePattern: form.filePattern || undefined,
+      });
+    } else {
+      if (!form.cronExpression) return;
+      updateTrigger.mutate({
+        id: selectedTriggerId,
+        type: 'cron',
+        cronExpression: form.cronExpression,
+        agencyId: form.agencyId,
+        isActive: form.isActive,
+        timezone: form.timezone || undefined,
+      });
+    }
   };
 
   const handleDelete = async () => {
@@ -81,6 +101,18 @@ export const TriggerDetailPage: React.FC = () => {
       confirmLabel: 'Excluir',
     });
     if (confirmed) deleteTrigger.mutate(selectedTriggerId);
+  };
+
+  const isSubmitDisabled = () => {
+    if (!form.agencyId || updateTrigger.isPending) return true;
+    if (form.type === 'file-watch') return !form.folderPath;
+    return !form.cronExpression;
+  };
+
+  const getHeaderTitle = () => {
+    if (!trigger) return 'Trigger';
+    if (trigger.type === 'cron') return trigger.cronExpression || 'Cron Trigger';
+    return trigger.folderPath || 'File Watch Trigger';
   };
 
   if (!selectedTriggerId || isLoading || error || !trigger) {
@@ -103,7 +135,7 @@ export const TriggerDetailPage: React.FC = () => {
   return (
     <div className="lilka-triggers-dashboard">
       <PanelHeader
-        title={trigger.folderPath || 'Trigger'}
+        title={getHeaderTitle()}
         icon="zap"
         onBack={() => setActivePanel('TRIGGERS_DASHBOARD')}
       />
@@ -112,7 +144,7 @@ export const TriggerDetailPage: React.FC = () => {
           <Typography variant="label">Editar Trigger</Typography>
           <TriggerFormFields
             form={form}
-            onChange={(update) => setForm((f) => ({ ...f, ...update }))}
+            onChange={(newForm) => setForm(newForm)}
             agencies={agencies}
           />
           <div className="trigger-form-actions">
@@ -120,7 +152,7 @@ export const TriggerDetailPage: React.FC = () => {
               variant="primary"
               size="sm"
               onClick={handleSubmit}
-              disabled={!form.folderPath || !form.agencyId || updateTrigger.isPending}
+              disabled={isSubmitDisabled()}
             >
               Salvar
             </Button>
