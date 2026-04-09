@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  runBash,
-  runBashWithArgs,
-} from '@/server/modules/lilka/tools/outbound/ports/tools/utils/bash.util';
+import { runBash, runBashWithArgs } from '@/server/shared/common/utils/bash.util';
 
 describe('bash.util', () => {
   it('executes command strings by splitting executable and args', async () => {

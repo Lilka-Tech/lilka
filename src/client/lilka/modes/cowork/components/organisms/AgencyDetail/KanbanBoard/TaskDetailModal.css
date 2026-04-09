@@ -146,8 +146,13 @@
 }
 
 @keyframes step-pulse {
-  0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 15%, transparent); }
-  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--warning) 30%, transparent); }
+  0%,
+  100% {
+    box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 15%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 16px color-mix(in srgb, var(--warning) 30%, transparent);
+  }
 }
 
 .step-accordion-item--failed {
@@ -221,9 +226,15 @@
   margin-bottom: 2px;
 }
 
-.step-io-label--input { color: var(--accent); }
-.step-io-label--output { color: var(--success); }
-.step-io-label--error { color: var(--error); }
+.step-io-label--input {
+  color: var(--accent);
+}
+.step-io-label--output {
+  color: var(--success);
+}
+.step-io-label--error {
+  color: var(--error);
+}
 
 .step-io-block {
   display: flex;
@@ -287,8 +298,13 @@
 }
 
 @keyframes dot-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 /* Live progress inside running step */

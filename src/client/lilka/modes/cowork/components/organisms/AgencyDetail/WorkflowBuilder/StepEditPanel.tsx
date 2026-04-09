@@ -126,11 +126,13 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
               <input
                 type="checkbox"
                 checked={form.isQualityGate}
-                onChange={(e) => setForm((f) => ({
-                  ...f,
-                  isQualityGate: e.target.checked,
-                  ...(!e.target.checked ? { returnToStepId: '', maxRetries: 3 } : {}),
-                }))}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    isQualityGate: e.target.checked,
+                    ...(!e.target.checked ? { returnToStepId: '', maxRetries: 3 } : {}),
+                  }))
+                }
               />
             </div>
             {form.isQualityGate && (
@@ -146,7 +148,9 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
                     {(allSteps || [])
                       .filter((s) => s.order < step.order && s.id !== step.id)
                       .map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
                       ))}
                   </Select>
                 </div>
@@ -155,10 +159,12 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
                   <Input
                     type="number"
                     value={String(form.maxRetries)}
-                    onChange={(e) => setForm((f) => ({
-                      ...f,
-                      maxRetries: Math.max(1, Math.min(10, Number(e.target.value))),
-                    }))}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        maxRetries: Math.max(1, Math.min(10, Number(e.target.value))),
+                      }))
+                    }
                   />
                 </div>
               </>

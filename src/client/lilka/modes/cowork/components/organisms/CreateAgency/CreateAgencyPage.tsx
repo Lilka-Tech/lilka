@@ -1,12 +1,12 @@
 import type React from 'react';
 import { useState } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { trpc } from '@/client/lilka/service';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './CreateAgencyPage.css';
 
@@ -104,12 +104,19 @@ export const CreateAgencyPage: React.FC = () => {
             />
             <div className="lilka-form-field format-select">
               <label htmlFor="outputFormat">
-                <Typography variant="label" className="field-label">Formato</Typography>
+                <Typography variant="label" className="field-label">
+                  Formato
+                </Typography>
               </label>
               <Select
                 fullWidth
                 value={formData.outputFormat}
-                onChange={(e) => setFormData((prev) => ({ ...prev, outputFormat: e.target.value as 'md' | 'txt' | 'json' }))}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    outputFormat: e.target.value as 'md' | 'txt' | 'json',
+                  }))
+                }
               >
                 <option value="md">Markdown (.md)</option>
                 <option value="txt">Texto (.txt)</option>

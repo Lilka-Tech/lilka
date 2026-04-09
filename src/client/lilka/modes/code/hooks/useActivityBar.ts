@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-export type ActivityPanel = 'files' | 'search' | 'agents' | 'agencies' | 'skills';
+export type ActivityPanel = 'files' | 'search';
 
 export function useActivityBar() {
   const [activePanel, setActivePanel] = useState<ActivityPanel>('files');

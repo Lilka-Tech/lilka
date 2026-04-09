@@ -1,11 +1,15 @@
 import { useCallback } from 'react';
-import type { CreateStepInput, StepDto, UpdateStepInput } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
 import { trpc } from '@/client/lilka/service';
+import type {
+  CreateStepInput,
+  StepDto,
+  UpdateStepInput,
+} from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
 import {
   buildReorderUpdates,
   buildWorkflowColumns,
-  toStepData,
   type StepData,
+  toStepData,
   type WorkflowColumn,
 } from './workflow-step-data';
 
@@ -127,9 +131,7 @@ export function useWorkflowSteps(agencyId: string) {
     async (stepId: string, newIndex: number) => {
       const updates = buildReorderUpdates(topLevel, stepId, newIndex);
       if (updates.length === 0) return;
-      await Promise.all(
-        updates.map((update) => updateStepMutation.mutateAsync(update)),
-      );
+      await Promise.all(updates.map((update) => updateStepMutation.mutateAsync(update)));
     },
     [topLevel, updateStepMutation],
   );

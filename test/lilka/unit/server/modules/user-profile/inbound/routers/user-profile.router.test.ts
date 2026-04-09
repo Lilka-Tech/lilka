@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { UserProfileRouter } from '@/server/modules/lilka/user-profile/inbound/routers/user-profile.router';
+import { UserProfileRouter } from '@/server/lilka/user-profile/inbound/routers/user-profile.router';
 
 describe('UserProfileRouter', () => {
   it('delegates queryProfile to service', async () => {
@@ -8,7 +8,7 @@ describe('UserProfileRouter', () => {
       getOrCreateProfile: async () => mockProfile,
     } as any);
     const result = await router.queryProfile();
-    expect(result).toEqual(mockProfile);
+    expect(result).toEqual(mockProfile as any);
   });
 
   it('delegates linkProfile to service', async () => {
@@ -22,7 +22,7 @@ describe('UserProfileRouter', () => {
       name: 'Test',
       avatarUrl: null,
     });
-    expect(result).toEqual(mockProfile);
+    expect(result).toEqual(mockProfile as any);
   });
 
   it('delegates unlinkProfile to service', async () => {
@@ -31,6 +31,6 @@ describe('UserProfileRouter', () => {
       unlinkProfile: async () => mockProfile,
     } as any);
     const result = await router.unlinkProfile();
-    expect(result).toEqual(mockProfile);
+    expect(result).toEqual(mockProfile as any);
   });
 });

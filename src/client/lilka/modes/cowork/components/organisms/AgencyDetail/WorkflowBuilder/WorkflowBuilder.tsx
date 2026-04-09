@@ -27,7 +27,11 @@ const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
 const ZOOM_STEP = 0.1;
 
-export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agencyName, executingStepId }) => {
+export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
+  agencyId,
+  agencyName,
+  executingStepId,
+}) => {
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepData | null>(null);
   const [zoom, setZoom] = useState(0.85);
@@ -38,23 +42,27 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
 
   const workflow = useWorkflowSteps(agencyId);
 
-  const getAgentModalities = useCallback((agentId?: string) => {
-    if (!agentId || !workflow.agents) return { input: null, output: null };
-    const agent = workflow.agents.find((a: any) => a.id === agentId);
-    return {
-      input: (agent as any)?.inputModalities ?? null,
-      output: (agent as any)?.outputModalities ?? null,
-    };
-  }, [workflow.agents]);
+  const getAgentModalities = useCallback(
+    (agentId?: string) => {
+      if (!agentId || !workflow.agents) return { input: null, output: null };
+      const agent = workflow.agents.find((a: any) => a.id === agentId);
+      return {
+        input: (agent as any)?.inputModalities ?? null,
+        output: (agent as any)?.outputModalities ?? null,
+      };
+    },
+    [workflow.agents],
+  );
 
   const topLevelIds = workflow.columns.map((c) => c.parentStep.id);
 
   const topLevelSteps = workflow.columns.map((c) => c.parentStep);
   const selectedStep = selectedStepId
-    ? topLevelSteps.find((s) => s.id === selectedStepId) ??
-      workflow.columns.flatMap((c) => c.parallelSteps).find((s) => s.id === selectedStepId)
+    ? (topLevelSteps.find((s) => s.id === selectedStepId) ??
+      workflow.columns.flatMap((c) => c.parallelSteps).find((s) => s.id === selectedStepId))
     : null;
-  const isEntrypointSelected = selectedStep?.order === 0 && topLevelSteps.length > 0 && topLevelSteps[0].id === selectedStepId;
+  const isEntrypointSelected =
+    selectedStep?.order === 0 && topLevelSteps.length > 0 && topLevelSteps[0].id === selectedStepId;
   const isOutputSelected =
     selectedStep &&
     !selectedStep.parentId &&
@@ -108,16 +116,19 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agen
     };
   }, []);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isPanning) return;
-    const viewport = viewportRef.current;
-    if (!viewport) return;
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!isPanning) return;
+      const viewport = viewportRef.current;
+      if (!viewport) return;
 
-    const dx = e.clientX - panStart.current.x;
-    const dy = e.clientY - panStart.current.y;
-    viewport.scrollLeft = panStart.current.scrollLeft - dx;
-    viewport.scrollTop = panStart.current.scrollTop - dy;
-  }, [isPanning]);
+      const dx = e.clientX - panStart.current.x;
+      const dy = e.clientY - panStart.current.y;
+      viewport.scrollLeft = panStart.current.scrollLeft - dx;
+      viewport.scrollTop = panStart.current.scrollTop - dy;
+    },
+    [isPanning],
+  );
 
   const handleMouseUp = useCallback(() => {
     setIsPanning(false);

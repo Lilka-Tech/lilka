@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { ModelDto } from '@/server/modules/lilka/models/inbound/dtos/model.dtos';
 import { trpc } from '@/client/lilka/service';
+import type { ModelDto } from '@/server/modules/lilka/models/inbound/dtos/model.dtos';
 import { toModelOption } from './model-option';
 
 export interface ModelOption {

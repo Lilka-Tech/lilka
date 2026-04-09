@@ -12,5 +12,12 @@ export enum ProviderName {
   HUGGINGFACE = 'huggingface',
   OLLAMA = 'ollama',
   LMSTUDIO = 'lmstudio',
+  LLAMACPP = 'llamacpp',
+  VLLM = 'vllm',
   GROK = 'grok',
+  DEEPSEEK = 'deepseek',
+  PERPLEXITY = 'perplexity',
+  FIREWORKS = 'fireworks',
+  CEREBRAS = 'cerebras',
+  SAMBANOVA = 'sambanova',
 }

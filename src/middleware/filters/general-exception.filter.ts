@@ -12,7 +12,10 @@ export class GeneralExceptionFilter implements ExceptionFilter {
     const status = exception instanceof HttpException ? exception.getStatus() : 500;
     const message = exception instanceof Error ? exception.message : String(exception);
 
-    this.logger.error(`[${status}] ${message}`, exception instanceof Error ? exception.stack : undefined);
+    this.logger.error(
+      `[${status}] ${message}`,
+      exception instanceof Error ? exception.stack : undefined,
+    );
 
     if (!reply.sent) {
       reply.status(status).send({ statusCode: status, message });

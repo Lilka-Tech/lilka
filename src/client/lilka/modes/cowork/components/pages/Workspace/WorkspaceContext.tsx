@@ -1,5 +1,13 @@
 import type React from 'react';
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 export type PanelType =
   | 'AGENCY_DASHBOARD'
@@ -52,7 +60,9 @@ interface SelectionContextProps {
   selectedCommandId: string | null;
   setSelectedCommandId: (id: string | null) => void;
   selectedOnlineSkill: { name: string; description?: string; repo: string } | null;
-  setSelectedOnlineSkill: (skill: { name: string; description?: string; repo: string } | null) => void;
+  setSelectedOnlineSkill: (
+    skill: { name: string; description?: string; repo: string } | null,
+  ) => void;
   selectedFilePath: string | null;
   setSelectedFilePath: (path: string | null) => void;
 }
@@ -67,7 +77,7 @@ type WorkspaceContextProps = PanelContextProps & SelectionContextProps;
 
 export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // Panel state
-  const [activePanel, setActivePanel] = useState<PanelType>('AGENTS_DASHBOARD');
+  const [activePanel, setActivePanel] = useState<PanelType>('FILE_BROWSER');
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -91,7 +101,11 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [selectedTriggerId, setSelectedTriggerId] = useState<string | null>(null);
   const [selectedCommandId, setSelectedCommandId] = useState<string | null>(null);
-  const [selectedOnlineSkill, setSelectedOnlineSkill] = useState<{ name: string; description?: string; repo: string } | null>(null);
+  const [selectedOnlineSkill, setSelectedOnlineSkill] = useState<{
+    name: string;
+    description?: string;
+    repo: string;
+  } | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
 
   const panelValue = useMemo(
@@ -107,7 +121,16 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       sidebarInputRef,
       openSidebarWithPrompt,
     }),
-    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings, openSidebarWithPrompt],
+    [
+      activePanel,
+      isLeftSidebarOpen,
+      isRightSidebarOpen,
+      isSettingsOpen,
+      toggleLeftSidebar,
+      toggleRightSidebar,
+      toggleSettings,
+      openSidebarWithPrompt,
+    ],
   );
 
   const selectionValue = useMemo(
@@ -127,14 +150,20 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       selectedFilePath,
       setSelectedFilePath,
     }),
-    [selectedAgencyId, selectedAgentId, selectedSkillId, selectedTriggerId, selectedCommandId, selectedOnlineSkill, selectedFilePath],
+    [
+      selectedAgencyId,
+      selectedAgentId,
+      selectedSkillId,
+      selectedTriggerId,
+      selectedCommandId,
+      selectedOnlineSkill,
+      selectedFilePath,
+    ],
   );
 
   return (
     <PanelContext.Provider value={panelValue}>
-      <SelectionContext.Provider value={selectionValue}>
-        {children}
-      </SelectionContext.Provider>
+      <SelectionContext.Provider value={selectionValue}>{children}</SelectionContext.Provider>
     </PanelContext.Provider>
   );
 };

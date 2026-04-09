@@ -1,22 +1,22 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import type { Repository } from 'typeorm';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
+import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { StepService } from '@/server/lilka/steps/domain/services/step.service';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskDependencyService } from '@/server/lilka/tasks/domain/services/task-dependency.service';
+import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { createTestApp, modules } from '../setup';
-import { AgencyService } from '@/server/modules/lilka/agencies/domain/services/agency.service';
-import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
-import { StepService } from '@/server/modules/lilka/steps/domain/services/step.service';
-import { TaskRepository } from '@/server/modules/lilka/tasks/domain/repositories/task.repository';
-import { TaskDependencyService } from '@/server/modules/lilka/tasks/domain/services/task-dependency.service';
-import { TaskExecutionService } from '@/server/modules/lilka/tasks/domain/services/task-execution.service';
-import { StepEntity } from '@/server/modules/lilka/steps/domain/entities/step.entity';
-import { TaskEntity } from '@/server/modules/lilka/tasks/domain/entities/task.entity';
-import { AgentEntity } from '@/server/modules/lilka/agents/domain/entities/agent.entity';
-import { AgentToolPermissionEntity } from '@/server/modules/lilka/agents/domain/entities/agent-tool-permission.entity';
-import { ProviderEntity } from '@/server/modules/lilka/providers/domain/entities/provider.entity';
-import { ModelEntity } from '@/server/modules/lilka/models/domain/entities/model.entity';
-import { ToolEntity } from '@/server/modules/lilka/tools/domain/entities/tool.entity';
 
 const ALL_MODULES = [
   modules.agencies,
@@ -156,10 +156,20 @@ describe('Cascade integration — Agent with relations', () => {
     const toolRepo = app.get<Repository<ToolEntity>>(getRepositoryToken(ToolEntity));
 
     const tool1 = await toolRepo.save(
-      toolRepo.create({ name: 'tool-a', description: 'Tool A', source: 'test', parametersSchema: {} }),
+      toolRepo.create({
+        name: 'tool-a',
+        description: 'Tool A',
+        source: 'test',
+        parametersSchema: {},
+      }),
     );
     const tool2 = await toolRepo.save(
-      toolRepo.create({ name: 'tool-b', description: 'Tool B', source: 'test', parametersSchema: {} }),
+      toolRepo.create({
+        name: 'tool-b',
+        description: 'Tool B',
+        source: 'test',
+        parametersSchema: {},
+      }),
     );
 
     const agent = await agentService.createAgent({
@@ -191,7 +201,12 @@ describe('Cascade integration — Agent with relations', () => {
     );
 
     const tool = await toolRepo.save(
-      toolRepo.create({ name: 'cascade-tool', description: 'Cascade test', source: 'test', parametersSchema: {} }),
+      toolRepo.create({
+        name: 'cascade-tool',
+        description: 'Cascade test',
+        source: 'test',
+        parametersSchema: {},
+      }),
     );
 
     const agent = await agentService.createAgent({
@@ -362,4 +377,3 @@ describe('Cascade integration — Task dependency chain', () => {
     expect(occurrences.length).toBe(1);
   });
 });
-

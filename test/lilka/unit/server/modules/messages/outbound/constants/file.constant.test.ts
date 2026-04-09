@@ -3,7 +3,7 @@ import {
   FILE_PATH_REGEX,
   MEDIA_TYPE_MAP,
   URL_REGEX,
-} from '@/server/modules/lilka/messages/outbound/constants/file.constant';
+} from '@/server/lilka/messages/outbound/constants/file.constant';
 
 describe('File Constants', () => {
   it('URL_REGEX matches http URLs', () => {

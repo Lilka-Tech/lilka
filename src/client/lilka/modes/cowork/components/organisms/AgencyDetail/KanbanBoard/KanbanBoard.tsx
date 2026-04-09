@@ -5,9 +5,9 @@ import { Input } from '@/client/lilka/components/atoms/Input';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { useKanbanTasks } from '../../../../hooks/useKanbanTasks';
 import { useTaskProgress } from '../../../../hooks/useTaskProgress';
+import { CreateTaskModal } from './CreateTaskModal';
 import { KanbanColumn } from './KanbanColumn';
 import { TaskDetailModal } from './TaskDetailModal';
-import { CreateTaskModal } from './CreateTaskModal';
 import './KanbanBoard.css';
 
 interface KanbanBoardProps {
@@ -78,11 +78,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
             column={col}
             headerAction={
               col.step.id === '__fila__' ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateOpen(true)}
-                >
+                <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)}>
                   + Nova Task
                 </Button>
               ) : undefined

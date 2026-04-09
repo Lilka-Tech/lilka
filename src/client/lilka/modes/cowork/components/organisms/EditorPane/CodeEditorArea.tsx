@@ -1,6 +1,6 @@
 import type React from 'react';
-import { trpc } from '@/client/lilka/service';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { trpc } from '@/client/lilka/service';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { useSelection } from '../../pages/Workspace/WorkspaceContext';
 import './CodeEditorArea.css';

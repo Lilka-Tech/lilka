@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
+import { ListingService } from '../../../src/server/marketplace/listings/domain/services/listing.service';
+import { ListingsModule } from '../../../src/server/marketplace/listings/listings.module';
+import { MarketplaceUserService } from '../../../src/server/marketplace/users/domain/services/marketplace-user.service';
+import { UsersModule } from '../../../src/server/marketplace/users/users.module';
 import { createTestApp } from '../setup';
-import { UsersModule } from '../../../src/server/modules/marketplace/users/users.module';
-import { ListingsModule } from '../../../src/server/modules/marketplace/listings/listings.module';
-import { MarketplaceUserService } from '../../../src/server/modules/marketplace/users/domain/services/marketplace-user.service';
-import { ListingService } from '../../../src/server/modules/marketplace/listings/domain/services/listing.service';
 
 const validAgentPackage = {
   version: '1.0' as const,
@@ -38,7 +38,12 @@ beforeAll(async () => {
   userService = app.get(MarketplaceUserService);
   listingService = app.get(ListingService);
 
-  const seller = await userService.getOrCreateUser('auth0|seller', 'Test Seller', 'seller@test.com', null);
+  const seller = await userService.getOrCreateUser(
+    'auth0|seller',
+    'Test Seller',
+    'seller@test.com',
+    null,
+  );
   sellerId = seller.id;
 });
 
@@ -117,7 +122,9 @@ describe('Listing lifecycle integration', () => {
   });
 
   it('rejects delete of published listing', async () => {
-    await expect(listingService.deleteListing(sellerId, listingId)).rejects.toThrow('Cannot delete');
+    await expect(listingService.deleteListing(sellerId, listingId)).rejects.toThrow(
+      'Cannot delete',
+    );
   });
 
   it('unlists the listing — hidden from browse', async () => {

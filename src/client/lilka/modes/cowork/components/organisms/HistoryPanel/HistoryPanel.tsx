@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
+import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import './HistoryPanel.css';
@@ -30,9 +30,7 @@ const truncate = (text: string | undefined | null, maxLen: number) => {
 export const HistoryPanel: React.FC = () => {
   const [filter, setFilter] = useState<FilterType>('all');
 
-  const query = trpc.tasksRouter.queryTasks.useQuery(
-    filter === 'all' ? {} : { type: filter },
-  );
+  const query = trpc.tasksRouter.queryTasks.useQuery(filter === 'all' ? {} : { type: filter });
 
   const tasks = query.data || [];
 
@@ -86,7 +84,13 @@ export const HistoryPanel: React.FC = () => {
                     <Badge label={badgeInfo.label} variant={badgeInfo.variant} size="sm" />
                     <Badge
                       label={task.status}
-                      variant={task.status === 'completed' ? 'primary' : task.status === 'failed' ? 'error' : 'outline'}
+                      variant={
+                        task.status === 'completed'
+                          ? 'primary'
+                          : task.status === 'failed'
+                            ? 'error'
+                            : 'outline'
+                      }
                       size="sm"
                     />
                     <Typography variant="label" color="surface-variant">
@@ -98,7 +102,11 @@ export const HistoryPanel: React.FC = () => {
                       <Typography variant="label" color="surface-variant">
                         Input:
                       </Typography>
-                      <Typography variant="body" className="history-text-truncate" title={task.input}>
+                      <Typography
+                        variant="body"
+                        className="history-text-truncate"
+                        title={task.input}
+                      >
                         {truncate(task.input, 100)}
                       </Typography>
                     </div>
@@ -108,7 +116,11 @@ export const HistoryPanel: React.FC = () => {
                       <Typography variant="label" color="surface-variant">
                         Output:
                       </Typography>
-                      <Typography variant="body" className="history-text-truncate" title={task.output}>
+                      <Typography
+                        variant="body"
+                        className="history-text-truncate"
+                        title={task.output}
+                      >
                         {truncate(task.output, 150)}
                       </Typography>
                     </div>

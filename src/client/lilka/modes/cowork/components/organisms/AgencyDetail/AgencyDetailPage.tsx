@@ -1,21 +1,21 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useAgencyChat } from '../../../hooks/useAgencyChat';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { trpc } from '@/client/lilka/service';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { trpc } from '@/client/lilka/service';
+import { useAgencyChat } from '../../../hooks/useAgencyChat';
 import { DetailPageShell } from '../../molecules/DetailPageShell/DetailPageShell';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { AgencyChat } from './AgencyChat';
 import { AgencySettingsBar } from './AgencySettingsBar';
-import { WorkflowBuilder } from './WorkflowBuilder/WorkflowBuilder';
 import { KanbanBoard } from './KanbanBoard/KanbanBoard';
+import { WorkflowBuilder } from './WorkflowBuilder/WorkflowBuilder';
 import './AgencyDetail.css';
 
 export const AgencyDetailPage: React.FC = () => {
@@ -112,16 +112,10 @@ export const AgencyDetailPage: React.FC = () => {
               <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
               <div className="agency-workflow-actions">
-                <Button
-                  variant="primary"
-                  onClick={() => setActiveTab('tasks')}
-                >
+                <Button variant="primary" onClick={() => setActiveTab('tasks')}>
                   Salvar
                 </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setIsSettingsOpen(true)}
-                >
+                <Button variant="secondary" onClick={() => setIsSettingsOpen(true)}>
                   Gerenciar
                 </Button>
               </div>
@@ -169,11 +163,7 @@ export const AgencyDetailPage: React.FC = () => {
                       serão removidos.
                     </Typography>
                   </div>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={handleDelete}
-                  >
+                  <Button variant="danger" size="sm" onClick={handleDelete}>
                     Excluir Agência
                   </Button>
                 </div>

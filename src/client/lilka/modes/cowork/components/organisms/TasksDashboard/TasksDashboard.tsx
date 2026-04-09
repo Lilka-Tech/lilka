@@ -1,17 +1,17 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import type { TaskData } from '../../../hooks/useKanbanTasks';
-import { trpc } from '@/client/lilka/service';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { Card } from '@/client/lilka/components/molecules/Card';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { trpc } from '@/client/lilka/service';
+import type { TaskData } from '../../../hooks/useKanbanTasks';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
@@ -116,11 +116,7 @@ export const TasksDashboard: React.FC = () => {
           active={filter === 'completed'}
           onClick={() => setFilter('completed')}
         />
-        <TabItem
-          label="Falhas"
-          active={filter === 'failed'}
-          onClick={() => setFilter('failed')}
-        />
+        <TabItem label="Falhas" active={filter === 'failed'} onClick={() => setFilter('failed')} />
       </PanelHeader>
 
       <div className="tasks-content">
@@ -187,76 +183,93 @@ export const TasksDashboard: React.FC = () => {
               </Typography>
             </div>
           ) : (
-            tasks.filter((task) => {
-              if (!search.trim()) return true;
-              const q = search.toLowerCase();
-              const agencyName = task.agency?.name || '';
-              return task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q);
-            }).map((task) => {
-              const badge = STATUS_BADGE[task.status] || {
-                label: task.status,
-                variant: 'outline' as const,
-              };
-              const agencyName = task.agency?.name || 'Agência desconhecida';
-              const completedSteps = task.completedStepIds ?? [];
-              const completedCount = Array.isArray(completedSteps)
-                ? completedSteps.filter(Boolean).length
-                : String(completedSteps).split(',').filter(Boolean).length;
-              return (
-                <Card key={task.id} variant="outlined" className="task-card" onClick={() => {
-                    if (task.agency?.id) {
-                      setSelectedAgencyId(task.agency.id);
-                      setActivePanel('AGENCY_DETAIL');
-                    }
-                  }}>
-                  <div className="task-card-header">
-                    <div className="task-card-header-left">
-                      <Badge label={badge.label} variant={badge.variant} size="sm" />
-                      <Badge label={agencyName} variant="secondary" size="sm" />
+            tasks
+              .filter((task) => {
+                if (!search.trim()) return true;
+                const q = search.toLowerCase();
+                const agencyName = task.agency?.name || '';
+                return (
+                  task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q)
+                );
+              })
+              .map((task) => {
+                const badge = STATUS_BADGE[task.status] || {
+                  label: task.status,
+                  variant: 'outline' as const,
+                };
+                const agencyName = task.agency?.name || 'Agência desconhecida';
+                const completedSteps = task.completedStepIds ?? [];
+                const completedCount = Array.isArray(completedSteps)
+                  ? completedSteps.filter(Boolean).length
+                  : String(completedSteps).split(',').filter(Boolean).length;
+                return (
+                  <Card
+                    key={task.id}
+                    variant="outlined"
+                    className="task-card"
+                    onClick={() => {
+                      if (task.agency?.id) {
+                        setSelectedAgencyId(task.agency.id);
+                        setActivePanel('AGENCY_DETAIL');
+                      }
+                    }}
+                  >
+                    <div className="task-card-header">
+                      <div className="task-card-header-left">
+                        <Badge label={badge.label} variant={badge.variant} size="sm" />
+                        <Badge label={agencyName} variant="secondary" size="sm" />
+                      </div>
+                      <Typography variant="label" color="surface-variant">
+                        {new Date(task.createdAt).toLocaleString()}
+                      </Typography>
                     </div>
-                    <Typography variant="label" color="surface-variant">
-                      {new Date(task.createdAt).toLocaleString()}
+                    <Typography variant="body" className="task-card-input">
+                      {task.input}
                     </Typography>
-                  </div>
-                  <Typography variant="body" className="task-card-input">
-                    {task.input}
-                  </Typography>
-                  {task.output && (
-                    <div className="task-card-output">
-                      <Typography variant="label" color="surface-variant">
-                        Output final
-                      </Typography>
-                      <Typography variant="body" className="task-card-output-text">
-                        {task.output}
-                      </Typography>
+                    {task.output && (
+                      <div className="task-card-output">
+                        <Typography variant="label" color="surface-variant">
+                          Output final
+                        </Typography>
+                        <Typography variant="body" className="task-card-output-text">
+                          {task.output}
+                        </Typography>
+                      </div>
+                    )}
+                    <div className="task-card-meta">
+                      {completedCount > 0 && (
+                        <Typography variant="label" color="surface-variant">
+                          {completedCount} step{completedCount > 1 ? 's' : ''} concluído
+                          {completedCount > 1 ? 's' : ''}
+                        </Typography>
+                      )}
+                      {task.targetStepId && (
+                        <Typography variant="label" color="surface-variant">
+                          Com step alvo definido
+                        </Typography>
+                      )}
+                      {task.dependsOnTaskId && (
+                        <Typography variant="label" color="surface-variant">
+                          Com dependência
+                        </Typography>
+                      )}
                     </div>
-                  )}
-                  <div className="task-card-meta">
-                    {completedCount > 0 && (
-                      <Typography variant="label" color="surface-variant">
-                        {completedCount} step{completedCount > 1 ? 's' : ''} concluído{completedCount > 1 ? 's' : ''}
-                      </Typography>
-                    )}
-                    {task.targetStepId && (
-                      <Typography variant="label" color="surface-variant">
-                        Com step alvo definido
-                      </Typography>
-                    )}
-                    {task.dependsOnTaskId && (
-                      <Typography variant="label" color="surface-variant">
-                        Com dependência
-                      </Typography>
-                    )}
-                  </div>
-                  <div className="task-card-footer">
-                    <span />
-                    <Button variant="danger" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(task.id); }}>
-                      Excluir
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })
+                    <div className="task-card-footer">
+                      <span />
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(task.id);
+                        }}
+                      >
+                        Excluir
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })
           )}
         </div>
       </div>

@@ -1,52 +1,158 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage/ChatMessage';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { useEditor } from '../../../contexts/EditorContext';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useAgencyChat } from '../../../hooks/useAgencyChat';
-import { AgentPicker } from './AgentPicker';
+import { EntityInfoPanel } from './EntityInfoPanel';
+import { EntityPicker } from './EntityPicker';
 import './ChatPanel.css';
+
+function AgentBadge({ name }: { name: string }) {
+  return <span className="chat-panel__agent-badge">{name}</span>;
+}
+
+interface MessageBubbleProps {
+  msg: ChatMessageWithChunks;
+  isLast?: boolean;
+  isStreaming?: boolean;
+}
+
+function MessageBubble({ msg, isLast, isStreaming }: MessageBubbleProps) {
+  const isUser = msg.role === 'user';
+  const showBadge = !isUser && !!msg.agentName;
+  const showStreamingCursor = !isUser && isLast && isStreaming;
+
+  return (
+    <div
+      className={`chat-panel__message ${isUser ? 'chat-panel__message--user' : 'chat-panel__message--assistant'} ${msg.isError ? 'chat-panel__message--error' : ''} ${msg.agentName ? 'chat-panel__message--attributed' : ''}`}
+    >
+      {showBadge && <AgentBadge name={msg.agentName!} />}
+      <div className="chat-panel__message-content">
+        {msg.content}
+        {showStreamingCursor && <span className="chat-panel__streaming-cursor" />}
+      </div>
+    </div>
+  );
+}
+
+function AutoResizeTextarea({
+  value,
+  onChange,
+  onKeyDown,
+  disabled,
+  placeholder,
+}: {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+  disabled: boolean;
+  placeholder: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      className="chat-panel__input"
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      onKeyDown={onKeyDown}
+      disabled={disabled}
+      rows={1}
+    />
+  );
+}
 
 export function ChatPanel() {
   const [input, setInput] = useState('');
   const { projectRoot } = useProject();
   const { openFiles, activeFilePath } = useEditor();
-  const { messages, isStreaming, selectedAgentId, setSelectedAgentId, sendMessage } = useAgencyChat();
+  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages } =
+    useAgencyChat();
   const { containerRef: messagesContainerRef, endRef: messagesEndRef } = useAutoScroll([messages]);
 
+  const hasSelection = !!selection;
+  const hasAssistantMessage = messages.some((m) => m.role === 'assistant');
+  const showTypingIndicator = isStreaming && !hasAssistantMessage;
+
   const handleSend = useCallback(() => {
-    if (!input.trim() || !selectedAgentId) return;
-    sendMessage(input.trim());
+    if (!input.trim() || !hasSelection) return;
+    sendMessage(input.trim(), activeFilePath);
     setInput('');
-  }, [input, selectedAgentId, sendMessage]);
+  }, [input, hasSelection, sendMessage, activeFilePath]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
   };
 
   return (
     <div className="chat-panel">
-      <AgentPicker selectedAgentId={selectedAgentId} onSelect={setSelectedAgentId} />
+      <EntityPicker selection={selection} onSelect={setSelection} />
+      <EntityInfoPanel selection={selection} />
       <div className="chat-panel__messages" ref={messagesContainerRef}>
-        {messages.map((msg, i) => (
-          <div key={i} style={{ padding: '8px 12px', borderRadius: '8px', fontSize: '12px', maxWidth: '85%',
-            background: msg.role === 'user' ? 'var(--surface-container-highest)' : 'var(--surface-container-lowest)',
-            color: msg.isError ? 'var(--error)' : 'var(--on-surface)',
-            alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            {msg.content}
+        {messages.length === 0 && !showTypingIndicator && (
+          <div className="chat-panel__empty">
+            {hasSelection ? `Chat with ${selection!.name}` : 'Select an agent or agency to start'}
           </div>
+        )}
+        {messages.map((msg, i) => (
+          <MessageBubble
+            key={i}
+            msg={msg}
+            isLast={i === messages.length - 1}
+            isStreaming={isStreaming}
+          />
         ))}
+        {showTypingIndicator && <TypingIndicator />}
         <div ref={messagesEndRef} />
       </div>
       <div className="chat-panel__input-area">
-        <textarea className="chat-panel__input" placeholder={selectedAgentId ? 'Ask the agent...' : 'Select an agent first'}
-          value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown}
-          disabled={!selectedAgentId || isStreaming} rows={3} />
+        <AutoResizeTextarea
+          placeholder={
+            hasSelection ? `Message ${selection!.name}...` : 'Select an agent or agency first'
+          }
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={!hasSelection || isStreaming}
+        />
         <div className="chat-panel__input-actions">
           <span className="chat-panel__context-hint">
-            {activeFilePath ? `📎 ${activeFilePath.split('/').pop()}` : 'No file context'}
+            {activeFilePath ? activeFilePath.split('/').pop() : 'No file context'}
           </span>
-          <button type="button" className="chat-panel__send" onClick={handleSend}
-            disabled={!input.trim() || !selectedAgentId || isStreaming}>➤</button>
+          <div className="chat-panel__input-buttons">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className="chat-panel__clear"
+                onClick={clearMessages}
+                title="Clear chat"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              className="chat-panel__send"
+              onClick={handleSend}
+              disabled={!input.trim() || !hasSelection || isStreaming}
+            >
+              {isStreaming ? 'Thinking...' : 'Send'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

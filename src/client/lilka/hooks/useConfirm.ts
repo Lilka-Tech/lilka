@@ -17,7 +17,12 @@ export function useConfirm() {
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
 
   const confirm = useCallback(
-    (options: { title: string; message: string; confirmLabel?: string; variant?: 'danger' | 'primary' }) => {
+    (options: {
+      title: string;
+      message: string;
+      confirmLabel?: string;
+      variant?: 'danger' | 'primary';
+    }) => {
       return new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
         setState({ isOpen: true, ...options });

@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Input } from '@/client/lilka/components/atoms/Input';
-import { ModalityBadges } from '../../../atoms/ModalityBadges/ModalityBadges';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { ModalityBadges } from '../../../atoms/ModalityBadges/ModalityBadges';
 import './StepNode.css';
 
 export interface StepNodeProps {
@@ -148,7 +148,13 @@ export const StepNode: React.FC<StepNodeProps> = ({
     return () => document.removeEventListener('mousedown', handler);
   }, [isSelected, handleSaveOnly, onClick]);
 
-  const displayName = isEntrypoint ? 'Input' : isOutput ? 'Output' : isSubAgency && agencyName ? agencyName : name;
+  const displayName = isEntrypoint
+    ? 'Input'
+    : isOutput
+      ? 'Output'
+      : isSubAgency && agencyName
+        ? agencyName
+        : name;
 
   const classNames = [
     'step-node',
@@ -206,7 +212,11 @@ export const StepNode: React.FC<StepNodeProps> = ({
               {agentName}
             </Typography>
           ) : !isEntrypoint && !isOutput && !hasParallels ? (
-            <Typography variant="label" color="surface-variant" className="step-node__agent-name step-node__agent-name--empty">
+            <Typography
+              variant="label"
+              color="surface-variant"
+              className="step-node__agent-name step-node__agent-name--empty"
+            >
               Sem agente
             </Typography>
           ) : null}
@@ -218,7 +228,11 @@ export const StepNode: React.FC<StepNodeProps> = ({
             )}
             {isQualityGate && <Badge label="QA" variant="outline" size="sm" />}
             {isQualityGate && returnToStepName && (
-              <Typography variant="label" color="surface-variant" className="step-node__return-target">
+              <Typography
+                variant="label"
+                color="surface-variant"
+                className="step-node__return-target"
+              >
                 ↩ {returnToStepName}
               </Typography>
             )}

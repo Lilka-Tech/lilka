@@ -1,12 +1,12 @@
-// test/unit/server/modules/packages/domain/services/package-import.service.test.ts
+// test/unit/server/packages/domain/services/package-import.service.test.ts
 import { describe, expect, it } from 'bun:test';
-import { PackageImportService } from '@/server/modules/lilka/packages/domain/services/package-import.service';
+import { PackageImportService } from '@/server/marketplace/packages/domain/services/package-import.service';
 
 function makeValidSkillPackage() {
   return {
     version: '1.0' as const,
     type: 'skill' as const,
-    exportedAt: new Date().toISOString(),
+    exportedAt: new Date(),
     skill: {
       name: 'Imported Skill',
       description: 'A skill',
@@ -23,7 +23,7 @@ function makeValidAgentPackage() {
   return {
     version: '1.0' as const,
     type: 'agent' as const,
-    exportedAt: new Date().toISOString(),
+    exportedAt: new Date(),
     agent: {
       name: 'Imported Agent',
       description: 'An agent',
@@ -39,7 +39,9 @@ function makeValidAgentPackage() {
     },
     agents: [],
     skills: [{ name: 'Dep Skill', description: 'Dep', groupName: null, files: [] }],
-    commands: [{ name: 'Run', description: 'Run it', inputTemplate: null, agentRef: 'Imported Agent' }],
+    commands: [
+      { name: 'Run', description: 'Run it', inputTemplate: null, agentRef: 'Imported Agent' },
+    ],
   };
 }
 
@@ -165,13 +167,14 @@ function makeMockRepos() {
   };
 
   const mockDataSource = {
-    transaction: async (fn: any) => fn({
-      getRepository: (entity: any) => {
-        // entity is the class itself — its .name gives us the key
-        const name = entity.name ?? entity.constructor?.name;
-        return repoMap[name] ?? {};
-      },
-    }),
+    transaction: async (fn: any) =>
+      fn({
+        getRepository: (entity: any) => {
+          // entity is the class itself — its .name gives us the key
+          const name = entity.name ?? entity.constructor?.name;
+          return repoMap[name] ?? {};
+        },
+      }),
   } as any;
 
   return { created, mockValidator, mockDataSource, modelRepo, toolRepo };

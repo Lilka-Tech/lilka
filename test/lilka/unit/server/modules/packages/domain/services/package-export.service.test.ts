@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { PackageExportService } from '@/server/modules/lilka/packages/domain/services/package-export.service';
+import { PackageExportService } from '@/server/marketplace/packages/domain/services/package-export.service';
 
 function makeMockAgencyRepo() {
   const agencies: Record<string, any> = {

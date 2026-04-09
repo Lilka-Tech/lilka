@@ -1,11 +1,11 @@
 import type React from 'react';
-import { trpc } from '@/client/lilka/service';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgenciesDashboard.css';
@@ -25,7 +25,12 @@ export const AgenciesDashboard: React.FC = () => {
 
   return (
     <div className="lilka-agencies-dashboard">
-      <PanelHeader title="Agencias" icon="network" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
+      <PanelHeader
+        title="Agencias"
+        icon="network"
+        onActionClick={() => setActivePanel('CREATE_AGENCY')}
+        actionLabel="Nova Agência"
+      />
       <div className="agencies-content">
         <div className="agencies-header-actions">
           <Typography variant="body" color="surface-variant">
@@ -49,11 +54,7 @@ export const AgenciesDashboard: React.FC = () => {
             </Typography>
           ) : filtered.length > 0 ? (
             filtered.map((agency) => (
-              <Card
-                key={agency.id}
-                variant="outlined"
-                onClick={() => handleViewAgency(agency.id)}
-              >
+              <Card key={agency.id} variant="outlined" onClick={() => handleViewAgency(agency.id)}>
                 <Typography variant="title">{agency.name}</Typography>
                 <Typography variant="body" color="surface-variant">
                   {agency.description}

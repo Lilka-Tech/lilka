@@ -2,12 +2,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-1-5);
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(6, 182, 212, 0.2);
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline);
   border-radius: var(--radius-sm);
   padding: var(--spacing-1) var(--spacing-2);
   font-size: var(--text-xs);
-  color: var(--accent);
+  color: var(--on-surface);
   max-width: 250px;
 }
 

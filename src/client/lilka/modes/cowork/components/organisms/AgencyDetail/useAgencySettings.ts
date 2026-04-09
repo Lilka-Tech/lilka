@@ -4,6 +4,7 @@ import type { AgencyDto } from '@/server/modules/lilka/agencies/inbound/dtos/age
 import type { DirectoryEntry } from '@/server/modules/lilka/filesystem/inbound/dtos/filesystem.dtos';
 import type { TriggerDto } from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
 import {
+  type AgencyFormState,
   buildAgencyUpdateInput,
   buildParentBrowsePath,
   buildTriggerMutationInput,
@@ -11,7 +12,6 @@ import {
   createTriggerFormState,
   findAgencyTrigger,
   listDirectoryFolders,
-  type AgencyFormState,
   type TriggerFormState,
 } from './agency-settings-form';
 

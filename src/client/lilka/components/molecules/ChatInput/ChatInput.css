@@ -7,7 +7,7 @@
 .chat-attachment-bar {
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   border-bottom: none;
   padding: var(--spacing-2) var(--spacing-3);
   display: flex;
@@ -25,18 +25,22 @@
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
   padding: var(--spacing-3);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base);
 }
 
 .chat-input-area.has-attachments {
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .chat-input-area.no-attachments {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .chat-input-area:focus-within {
-  border-color: var(--accent);
+  border-color: var(--outline);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
 .chat-input-textarea {
@@ -56,6 +60,7 @@
 
 .chat-input-textarea::placeholder {
   color: var(--on-surface-variant);
+  opacity: 0.6;
 }
 
 .chat-input-textarea:disabled {
@@ -82,22 +87,40 @@
   cursor: pointer;
   color: var(--on-accent);
   font-size: var(--text-sm);
+  font-weight: 600;
+  transition:
+    background var(--transition-fast),
+    transform var(--transition-fast),
+    opacity var(--transition-fast);
 }
 
-.chat-input-send-btn:hover {
+.chat-input-send-btn:hover:not(:disabled) {
   background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.chat-input-send-btn:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .chat-input-send-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.3;
   cursor: not-allowed;
+}
+
+.chat-input-send-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface-basis), 0 0 0 3px var(--accent);
 }
 
 .chat-input-text-only {
   font-size: 10px;
   color: var(--on-surface-variant);
-  opacity: 0.6;
+  opacity: 0.5;
   white-space: nowrap;
-  padding: 0 var(--spacing-2);
+  padding: 2px var(--spacing-2);
   align-self: center;
+  background: var(--surface-container-high);
+  border-radius: var(--radius-sm);
+  letter-spacing: 0.02em;
 }

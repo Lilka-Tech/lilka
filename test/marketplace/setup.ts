@@ -1,8 +1,8 @@
 import * as path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 
 const entitiesPath = path.join(__dirname, '../src/**/*.entity{.ts,.js}');
 

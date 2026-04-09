@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test';
 
 describe('useTaskProgress helpers', () => {
   it('creates the specific step when a chunk arrives with stepId but without prior step-start', async () => {
-    const { getOrCreateTargetStep } = await import('@/client/lilka/hooks/useTaskProgress.js');
+    const { getOrCreateTargetStep } = await import(
+      '@/client/lilka/modes/cowork/hooks/useTaskProgress.js'
+    );
 
     const steps = new Map();
     steps.set('parallel-a', {

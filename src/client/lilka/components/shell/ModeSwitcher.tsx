@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
-import { useAppMode, type AppMode } from '../../contexts/AppModeContext';
+import { type AppMode, useAppMode } from '../../contexts/AppModeContext';
+import { Icon } from '../atoms/Icon/Icon';
 import './ModeSwitcher.css';
 
 export function ModeSwitcher() {
   const { activeMode, setActiveMode, availableModes } = useAppMode();
   const [expanded, setExpanded] = useState(false);
-  const collapseTimerRef = useRef<number>();
+  const collapseTimerRef = useRef<number | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const handleMouseEnterDots = useCallback(() => {
@@ -23,27 +24,33 @@ export function ModeSwitcher() {
     clearTimeout(collapseTimerRef.current);
   }, []);
 
-  const handleSelectMode = useCallback((mode: AppMode) => {
-    setActiveMode(mode);
-    setExpanded(false);
-  }, [setActiveMode]);
+  const handleSelectMode = useCallback(
+    (mode: AppMode) => {
+      setActiveMode(mode);
+      setExpanded(false);
+    },
+    [setActiveMode],
+  );
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    const modes = availableModes.map(m => m.id);
-    const currentIndex = modes.indexOf(activeMode);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const modes = availableModes.map((m) => m.id);
+      const currentIndex = modes.indexOf(activeMode);
 
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      const next = modes[(currentIndex + 1) % modes.length];
-      setActiveMode(next);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const prev = modes[(currentIndex - 1 + modes.length) % modes.length];
-      setActiveMode(prev);
-    }
-  }, [activeMode, availableModes, setActiveMode]);
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = modes[(currentIndex + 1) % modes.length];
+        setActiveMode(next);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prev = modes[(currentIndex - 1 + modes.length) % modes.length];
+        setActiveMode(prev);
+      }
+    },
+    [activeMode, availableModes, setActiveMode],
+  );
 
-  const activeConfig = availableModes.find(m => m.id === activeMode)!;
+  const activeConfig = availableModes.find((m) => m.id === activeMode)!;
 
   return (
     <div
@@ -61,7 +68,9 @@ export function ModeSwitcher() {
         aria-selected={true}
         tabIndex={0}
       >
-        <span className="mode-switcher__icon">{activeConfig.icon}</span>
+        <span className="mode-switcher__icon">
+          <Icon name={activeConfig.icon} size={14} />
+        </span>
         {activeConfig.label}
       </button>
 
@@ -76,8 +85,8 @@ export function ModeSwitcher() {
       </button>
 
       {availableModes
-        .filter(m => m.id !== activeMode)
-        .map(mode => (
+        .filter((m) => m.id !== activeMode)
+        .map((mode) => (
           <button
             key={mode.id}
             className="mode-switcher__item mode-switcher__item--inactive"
@@ -86,7 +95,9 @@ export function ModeSwitcher() {
             tabIndex={expanded ? 0 : -1}
             onClick={() => handleSelectMode(mode.id)}
           >
-            <span className="mode-switcher__icon">{mode.icon}</span>
+            <span className="mode-switcher__icon">
+              <Icon name={mode.icon} size={14} />
+            </span>
             {mode.label}
           </button>
         ))}

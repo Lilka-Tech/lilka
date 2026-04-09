@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Badge } from '@/client/components/atoms/Badge/Badge';
+import { Badge } from '@/client/lilka/components/atoms/Badge/Badge';
 
 describe('Badge', () => {
   it('exports Badge component', () => {

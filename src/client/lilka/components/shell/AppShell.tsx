@@ -1,12 +1,15 @@
-import { Suspense, lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { ModeSwitcher } from './ModeSwitcher';
 import './AppShell.css';
 
-const CodeView = lazy(() => import('../../modes/code/CodeView'));
-const ChatView = lazy(() => import('../../modes/chat/ChatView'));
-const CoworkView = lazy(() => import('../../modes/cowork/CoworkView'));
-const ManagementView = lazy(() => import('../../modes/management/ManagementView'));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const lazyImport = (importFn: () => Promise<any>) => lazy(importFn);
+
+const CodeView = lazyImport(() => import('../../modes/code/CodeView.js'));
+const ChatView = lazyImport(() => import('../../modes/chat/ChatView.js'));
+const CoworkView = lazyImport(() => import('../../modes/cowork/CoworkView.js'));
+const ManagementView = lazyImport(() => import('../../modes/management/ManagementView.js'));
 
 const MODE_VIEWS = {
   code: CodeView,
@@ -31,13 +34,12 @@ export function AppShell() {
     <div className="app-shell">
       <header className="app-shell__header">
         <div className="app-shell__header-left">
-          <span className="app-shell__brand">⬡ Lilka</span>
+          <span className="app-shell__brand">Lilka</span>
         </div>
         <div className="app-shell__header-center">
           <ModeSwitcher />
         </div>
-        <div className="app-shell__header-right">
-        </div>
+        <div className="app-shell__header-right"></div>
       </header>
       <main className="app-shell__content">
         <Suspense fallback={<LoadingFallback />}>

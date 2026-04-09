@@ -35,9 +35,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const hasAttachments = attachments.length > 0;
   const canSend = (value.trim() || hasAttachments) && !disabled;
-  const supportsNonTextInput = !inputModalities || inputModalities.some(
-    (m) => m === 'image' || m === 'audio' || m === 'video',
-  );
+  const supportsNonTextInput =
+    !inputModalities ||
+    inputModalities.some((m) => m === 'image' || m === 'audio' || m === 'video');
 
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {

@@ -65,12 +65,7 @@ export const ColumnBelowContent: React.FC<ColumnBelowContentProps> = ({
 
   if (isFirst || isLast) {
     return (
-      <AddStepButton
-        direction="below"
-        onAdd={() => {}}
-        disabled
-        disabledMessage={DISABLED_MSG}
-      />
+      <AddStepButton direction="below" onAdd={() => {}} disabled disabledMessage={DISABLED_MSG} />
     );
   }
 

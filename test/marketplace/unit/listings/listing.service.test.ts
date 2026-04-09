@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ListingService } from '../../../../src/server/modules/marketplace/listings/domain/services/listing.service';
+import { ListingService } from '../../../../src/server/marketplace/listings/domain/services/listing.service';
 
 const validPackageJson = {
   version: '1.0',
@@ -106,7 +106,10 @@ describe('ListingService', () => {
       currency: 'usd',
       packageJson: validPackageJson,
     });
-    const updated = await service.updateListing('seller-1', { id: 'listing-1', title: 'Updated Title' });
+    const updated = await service.updateListing('seller-1', {
+      id: 'listing-1',
+      title: 'Updated Title',
+    });
     expect(updated.title).toBe('Updated Title');
   });
 
@@ -122,7 +125,9 @@ describe('ListingService', () => {
       currency: 'usd',
       packageJson: validPackageJson,
     });
-    await expect(service.updateListing('seller-2', { id: 'listing-1', title: 'Hack' })).rejects.toThrow('Forbidden');
+    await expect(
+      service.updateListing('seller-2', { id: 'listing-1', title: 'Hack' }),
+    ).rejects.toThrow('Forbidden');
   });
 
   it('publishes a draft listing with valid package', async () => {

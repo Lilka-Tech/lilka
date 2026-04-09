@@ -10,11 +10,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
+  height: 38px;
   padding: 0 var(--spacing-4);
-  background: var(--surface-container-low);
+  background: var(--surface-container-lowest);
   border-bottom: 1px solid var(--outline-variant);
   flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  z-index: var(--z-sticky);
 }
 
 .app-shell__header-left {
@@ -40,9 +42,12 @@
 }
 
 .app-shell__brand {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--on-primary-container);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  letter-spacing: 0.06em;
+  font-family: var(--font-family-mono);
+  text-transform: lowercase;
 }
 
 .app-shell__content {

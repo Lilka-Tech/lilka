@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, TaskSchema, TaskStatusEnum } from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
+import {
+  CreateTaskSchema,
+  TaskSchema,
+  TaskStatusEnum,
+} from '@/server/lilka/tasks/inbound/dtos/task.dtos';
 
 describe('Task DTOs', () => {
   it('validates CreateTaskSchema', () => {

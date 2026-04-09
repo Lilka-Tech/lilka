@@ -7,9 +7,7 @@ export class AuthGuard implements CanActivate {
   private readonly bearerTokenPrefix = 'Bearer ';
 
   constructor(private readonly auth0Domain: string) {
-    this.jwks = createRemoteJWKSet(
-      new URL(`https://${auth0Domain}.well-known/jwks.json`),
-    );
+    this.jwks = createRemoteJWKSet(new URL(`https://${auth0Domain}.well-known/jwks.json`));
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

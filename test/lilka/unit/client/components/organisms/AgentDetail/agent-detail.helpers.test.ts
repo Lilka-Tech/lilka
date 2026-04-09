@@ -4,7 +4,7 @@ import {
   buildUpdatedToolPermissions,
   getToolPermissionState,
   sortAndFilterByName,
-} from '@/client/lilka/components/organisms/AgentDetail/agent-detail.helpers';
+} from '@/client/lilka/modes/cowork/components/organisms/AgentDetail/agent-detail.helpers';
 
 describe('agent-detail.helpers', () => {
   it('returns denied when no permission exists', () => {
@@ -12,12 +12,12 @@ describe('agent-detail.helpers', () => {
   });
 
   it('maps permission records to state', () => {
-    expect(
-      getToolPermissionState([{ toolId: 'tool-1', needsApproval: false }], 'tool-1'),
-    ).toBe('allowed');
-    expect(
-      getToolPermissionState([{ toolId: 'tool-1', needsApproval: true }], 'tool-1'),
-    ).toBe('ask');
+    expect(getToolPermissionState([{ toolId: 'tool-1', needsApproval: false }], 'tool-1')).toBe(
+      'allowed',
+    );
+    expect(getToolPermissionState([{ toolId: 'tool-1', needsApproval: true }], 'tool-1')).toBe(
+      'ask',
+    );
   });
 
   it('builds updated tool permissions when toggling state', () => {

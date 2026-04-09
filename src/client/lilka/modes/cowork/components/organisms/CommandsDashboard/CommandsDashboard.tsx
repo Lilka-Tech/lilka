@@ -1,17 +1,17 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { trpc } from '@/client/lilka/service';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { trpc } from '@/client/lilka/service';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CommandExecutionModal } from './CommandExecutionModal';
 import './CommandsDashboard.css';
@@ -65,7 +65,12 @@ export const CommandsDashboard: React.FC = () => {
 
   return (
     <div className="lilka-commands-dashboard">
-      <PanelHeader title="Comandos" icon="terminal" onActionClick={() => setActivePanel('CREATE_COMMAND')} actionLabel="Novo Comando" />
+      <PanelHeader
+        title="Comandos"
+        icon="terminal"
+        onActionClick={() => setActivePanel('CREATE_COMMAND')}
+        actionLabel="Novo Comando"
+      />
       <div className="commands-content">
         <div className="commands-header-actions">
           <Typography variant="body" color="surface-variant" className="commands-desc">
@@ -114,7 +119,11 @@ export const CommandsDashboard: React.FC = () => {
                   {command.description}
                 </Typography>
                 <div className="command-card-badges">
-                  <Badge label={`Agente: ${getAgentName((command.agentId as string) || '')}`} variant="secondary" size="sm" />
+                  <Badge
+                    label={`Agente: ${getAgentName((command.agentId as string) || '')}`}
+                    variant="secondary"
+                    size="sm"
+                  />
                 </div>
               </Card>
             ))

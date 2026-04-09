@@ -39,9 +39,7 @@ export function isStepExecutable(step: StepData, allSteps: StepData[]): boolean 
 export function getExecutableSteps(steps: StepData[]): StepData[] {
   return getRootSteps(steps).filter(
     (s) =>
-      s.name !== ENTRYPOINT_STEP_NAME &&
-      s.name !== OUTPUT_STEP_NAME &&
-      isStepExecutable(s, steps),
+      s.name !== ENTRYPOINT_STEP_NAME && s.name !== OUTPUT_STEP_NAME && isStepExecutable(s, steps),
   );
 }
 
@@ -63,7 +61,8 @@ export function getTaskStepStatus(
   const hasCompletedChild = childSteps.some(
     (step) =>
       completedIds.includes(step.id) ||
-      (taskStatus === 'completed' && executions.some((execution) => execution.step?.id === step.id)),
+      (taskStatus === 'completed' &&
+        executions.some((execution) => execution.step?.id === step.id)),
   );
   if (liveSteps.has(stepId) || hasRunningChild) {
     return taskStatus === 'failed' ? 'failed' : 'running';

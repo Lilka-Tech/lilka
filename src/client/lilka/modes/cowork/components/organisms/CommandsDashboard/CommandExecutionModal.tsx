@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
-import { useCommandExecution } from '../../../hooks/useExecution';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { useCommandExecution } from '../../../hooks/useExecution';
 import './CommandExecutionModal.css';
 
 interface CommandExecutionModalProps {

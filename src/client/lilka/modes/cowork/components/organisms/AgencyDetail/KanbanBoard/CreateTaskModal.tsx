@@ -55,11 +55,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       <div className="create-task-content" onClick={(e) => e.stopPropagation()}>
         <div className="create-task-header">
           <span className="create-task-header__title">Nova Task</span>
-          <button
-            type="button"
-            className="task-detail-close"
-            onClick={onClose}
-          >
+          <button type="button" className="task-detail-close" onClick={onClose}>
             <Icon name="x" size={16} />
           </button>
         </div>

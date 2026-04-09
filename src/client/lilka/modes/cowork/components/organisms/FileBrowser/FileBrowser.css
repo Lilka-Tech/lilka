@@ -22,7 +22,9 @@
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .file-browser-back-btn:hover {
@@ -53,7 +55,9 @@
   padding: var(--spacing-1) var(--spacing-2);
   border-radius: var(--radius-sm);
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .breadcrumb-segment:hover {
@@ -82,7 +86,10 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .file-browser-toggle-hidden:hover {
@@ -91,9 +98,9 @@
 }
 
 .file-browser-toggle-hidden.active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  border-color: var(--accent);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  border-color: var(--outline);
 }
 
 .file-browser-body {
@@ -132,8 +139,8 @@
 }
 
 .file-browser-entry.selected {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
 }
 
 .file-browser-entry[draggable="true"] {
@@ -187,7 +194,7 @@
 
 .file-preview-resize:hover,
 .file-preview-resize:active {
-  background: var(--accent);
+  background: var(--on-surface-variant);
 }
 
 /* File Preview Pane */

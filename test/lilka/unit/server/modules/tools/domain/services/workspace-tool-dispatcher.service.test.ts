@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { WorkspaceToolDispatcher } from '@/server/modules/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 
 describe('WorkspaceToolDispatcher', () => {
   const mockRegistry = {
@@ -51,7 +51,11 @@ describe('WorkspaceToolDispatcher', () => {
         name: 'file_read',
         description: 'Read a file',
         group: 'system',
-        parametersSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+        parametersSchema: {
+          type: 'object',
+          properties: { path: { type: 'string' } },
+          required: ['path'],
+        },
         execute: async () => 'file content',
       },
     }),

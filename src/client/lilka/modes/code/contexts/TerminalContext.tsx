@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 
 export interface TerminalSession {
   id: string;
@@ -32,7 +32,9 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   const setActiveSession = useCallback((id: string) => setActiveSessionId(id), []);
 
   return (
-    <TerminalContext.Provider value={{ sessions, activeSessionId, addSession, removeSession, setActiveSession }}>
+    <TerminalContext.Provider
+      value={{ sessions, activeSessionId, addSession, removeSession, setActiveSession }}
+    >
       {children}
     </TerminalContext.Provider>
   );

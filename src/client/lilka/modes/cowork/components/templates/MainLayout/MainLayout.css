@@ -20,7 +20,9 @@
   flex-shrink: 0;
   border-right: 1px solid var(--outline-variant);
   overflow: hidden;
-  transition: width var(--transition-base), opacity var(--transition-base);
+  transition:
+    width var(--transition-base),
+    opacity var(--transition-base);
 }
 
 /* Center */
@@ -45,14 +47,14 @@
   cursor: col-resize;
   background: transparent;
   flex-shrink: 0;
-  transition: background 0.15s;
+  transition: background var(--transition-fast);
   position: relative;
   z-index: 2;
 }
 
 .layout-resize-handle:hover,
 .layout-resize-handle:active {
-  background: var(--accent);
+  background: var(--on-surface-variant);
 }
 
 /* Right sidebar */
@@ -60,7 +62,9 @@
   flex-shrink: 0;
   border-left: 1px solid var(--outline-variant);
   overflow: hidden;
-  transition: width var(--transition-base), opacity var(--transition-base);
+  transition:
+    width var(--transition-base),
+    opacity var(--transition-base);
 }
 
 /* Overlays */

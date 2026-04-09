@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ModelService } from '@/server/modules/lilka/models/domain/services/model.service';
+import { ModelService } from '@/server/lilka/models/domain/services/model.service';
 
 describe('ModelService', () => {
   it('queries models with provider relation', async () => {
@@ -83,8 +83,18 @@ describe('ModelService', () => {
     } as any);
 
     await service.bulkUpdateCapabilities([
-      { id: 'model-1', openRouterId: 'openai/gpt-4o', inputModalities: ['text', 'image'], outputModalities: ['text'] },
-      { id: 'model-2', openRouterId: 'anthropic/claude-3.5-sonnet', inputModalities: ['text'], outputModalities: ['text'] },
+      {
+        id: 'model-1',
+        openRouterId: 'openai/gpt-4o',
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text'],
+      },
+      {
+        id: 'model-2',
+        openRouterId: 'anthropic/claude-3.5-sonnet',
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+      },
     ]);
 
     expect(updates).toHaveLength(2);

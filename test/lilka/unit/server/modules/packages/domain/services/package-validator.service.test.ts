@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { PackageValidatorService } from '@/server/modules/lilka/packages/domain/services/package-validator.service';
+import { PackageValidatorService } from '@/server/marketplace/packages/domain/services/package-validator.service';
 
 function makeValidAgencyPackage() {
   return {
     version: '1.0' as const,
     type: 'agency' as const,
-    exportedAt: new Date().toISOString(),
+    exportedAt: new Date(),
     agency: {
       name: 'Test',
       description: 'Test',
@@ -19,7 +19,7 @@ function makeValidAgencyPackage() {
           isQualityGate: false,
           maxRetries: 3,
           numberOfReexecutions: null,
-          returnToStepRef: null,
+          returnToStepRef: null as string | null,
           parentRef: null,
           agentRef: 'Agent A',
           subAgency: null,
@@ -42,9 +42,7 @@ function makeValidAgencyPackage() {
         skillRefs: ['Skill A'],
       },
     ],
-    skills: [
-      { name: 'Skill A', description: 'A skill', groupName: null, files: [] },
-    ],
+    skills: [{ name: 'Skill A', description: 'A skill', groupName: null, files: [] }],
     commands: [],
   };
 }

@@ -1,8 +1,8 @@
 import type React from 'react';
-import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { trpc } from '@/client/lilka/service';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { trpc } from '@/client/lilka/service';
 import './UserProfilePage.css';
 
 export const UserProfilePage: React.FC = () => {
@@ -61,7 +61,6 @@ export const UserProfilePage: React.FC = () => {
           Marketplace
         </Typography>
         <div className="profile-page__coming-soon">
-          <Typography variant="body">Coming soon</Typography>
           <ul className="profile-page__future-list">
             <li>My Published Templates</li>
             <li>My Purchases</li>

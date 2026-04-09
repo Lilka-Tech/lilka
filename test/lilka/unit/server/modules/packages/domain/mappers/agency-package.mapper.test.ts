@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   toPackageAgency,
   toPackageStep,
-} from '@/server/modules/lilka/packages/domain/mappers/agency-package.mapper';
+} from '@/server/marketplace/packages/domain/mappers/agency-package.mapper';
 
 describe('agency-package.mapper', () => {
   it('maps AgencyEntity to PackageAgency', () => {

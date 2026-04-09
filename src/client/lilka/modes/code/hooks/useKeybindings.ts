@@ -10,7 +10,10 @@ export function useKeybindings(actions: Record<string, ActionHandler>) {
       const binding = DEFAULT_KEYBINDINGS.find((b) => b.key === key);
       if (!binding) return;
       const handler = actions[binding.action];
-      if (handler) { e.preventDefault(); handler(); }
+      if (handler) {
+        e.preventDefault();
+        handler();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -22,7 +25,7 @@ function buildKeyString(e: KeyboardEvent): string {
   if (e.ctrlKey || e.metaKey) parts.push('ctrl');
   if (e.shiftKey) parts.push('shift');
   if (e.altKey) parts.push('alt');
-  let key = e.key.toLowerCase();
+  const key = e.key.toLowerCase();
   parts.push(key);
   return parts.join('+');
 }

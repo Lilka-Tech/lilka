@@ -1,12 +1,17 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
 import { createE2EApp, e2eModules } from './setup';
-import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
 
 let app: any;
 let service: AgentService;
 
 beforeAll(async () => {
-  ({ app } = await createE2EApp([e2eModules.agents, e2eModules.providers, e2eModules.models, e2eModules.tools]));
+  ({ app } = await createE2EApp([
+    e2eModules.agents,
+    e2eModules.providers,
+    e2eModules.models,
+    e2eModules.tools,
+  ]));
   service = app.get(AgentService);
 });
 

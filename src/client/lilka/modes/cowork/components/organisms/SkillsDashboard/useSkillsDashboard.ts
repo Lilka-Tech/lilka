@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { useToast } from '@/client/lilka/components/molecules/Toast';
+import { trpc } from '@/client/lilka/service';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import type { CreateSkillForm, OnlineSkill } from './types';
 
@@ -15,7 +15,8 @@ export const useSkillsDashboard = () => {
   const utils = trpc.useUtils();
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
-  const { data: skillGroups, isLoading: isGroupsLoading } = trpc.skillGroupRouter.querySkillGroups.useQuery();
+  const { data: skillGroups, isLoading: isGroupsLoading } =
+    trpc.skillGroupRouter.querySkillGroups.useQuery();
 
   // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
   const findOnline = (trpc.skillRouter.findOnlineSkills as any).useMutation({
@@ -142,7 +143,9 @@ export const useSkillsDashboard = () => {
   );
 
   const handleCreateGroup = useCallback(
-    (name: string) => { createSkillGroup.mutate({ name }); },
+    (name: string) => {
+      createSkillGroup.mutate({ name });
+    },
     [createSkillGroup],
   );
 
@@ -154,7 +157,9 @@ export const useSkillsDashboard = () => {
   );
 
   const handleDeleteGroup = useCallback(
-    (id: string) => { deleteSkillGroup.mutate(id); },
+    (id: string) => {
+      deleteSkillGroup.mutate(id);
+    },
     [deleteSkillGroup],
   );
 

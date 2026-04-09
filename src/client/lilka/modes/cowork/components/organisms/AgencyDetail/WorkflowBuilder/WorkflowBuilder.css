@@ -28,7 +28,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
   margin-left: var(--spacing-2);
 }
 
@@ -70,8 +72,7 @@
   overflow: auto;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle, var(--outline-variant) 1px, transparent 1px);
+  background: radial-gradient(circle, var(--outline-variant) 1px, transparent 1px);
   background-size: 20px 20px;
   background-color: var(--surface-container-lowest);
   min-height: 500px;
@@ -128,10 +129,9 @@
   gap: 0;
 }
 
-
 /* Vertical line from parent step to parallel group */
 .step-column--has-parallels > .parallel-group::before {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 100%;
   left: 50%;
@@ -303,7 +303,9 @@
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
-  transition: opacity 0.15s, color 0.15s;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
 }
 
 .sub-agency-node:hover .sub-agency-node__remove {

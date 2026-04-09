@@ -10,7 +10,7 @@
   display: flex;
   justify-content: flex-end;
   padding: var(--spacing-3) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--outline-variant);
 }
 
 .msg-user-content {
@@ -30,6 +30,7 @@
   background: var(--surface-container-high);
   padding: var(--spacing-2) var(--spacing-3);
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .msg-attachments {
@@ -43,7 +44,7 @@
 .lilka-msg--assistant {
   position: relative;
   padding: var(--spacing-3) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--outline-variant);
 }
 
 /* ========== COPY BUTTON ========== */
@@ -51,8 +52,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   margin-top: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-2);
+  padding: 3px var(--spacing-2);
   background: none;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
@@ -60,17 +62,28 @@
   font-size: var(--text-xs);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--transition-fast), background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    opacity var(--transition-base),
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .lilka-msg--assistant:hover .msg-copy-btn {
-  opacity: 1;
+  opacity: 0.7;
 }
 
 .msg-copy-btn:hover {
-  background: var(--accent-container);
-  border-color: var(--accent);
-  color: var(--accent);
+  opacity: 1 !important;
+  background: var(--surface-container-high);
+  border-color: var(--outline);
+  color: var(--on-surface);
+}
+
+.msg-copy-btn:focus-visible {
+  opacity: 1 !important;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ========== ERROR ========== */
@@ -102,12 +115,14 @@
 
 /* ========== THINKING / REASONING (body-specific) ========== */
 .thinking-body {
-  color: rgba(250, 204, 21, 0.7);
+  color: var(--on-surface-variant);
   font-size: var(--text-xs);
   font-style: italic;
   white-space: pre-wrap;
   max-height: 200px;
   overflow-y: auto;
+  opacity: 0.85;
+  line-height: 1.6;
 }
 
 /* ========== TOOL CALLS (body-specific) ========== */
@@ -125,46 +140,58 @@
 
 .toolcall-section-label {
   display: block;
-  color: rgba(96, 165, 250, 0.6);
+  color: var(--on-surface-variant);
   font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: var(--spacing-1);
+  opacity: 0.7;
 }
 
 .toolcall-pre {
   margin: 0;
   padding: var(--spacing-2);
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-sm);
   font-size: var(--text-xs);
+  font-family: var(--font-family-mono, monospace);
   color: var(--on-surface);
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 150px;
   overflow-y: auto;
+  line-height: 1.5;
 }
 
 /* ========== TOOL CALL NAVIGATE ========== */
 .toolcall-navigate {
   display: block;
   width: 100%;
-  padding: var(--spacing-1) var(--spacing-3);
+  padding: 6px var(--spacing-3);
   background: none;
   border: none;
-  border-top: 1px solid rgba(96, 165, 250, 0.1);
+  border-top: 1px solid rgba(96, 165, 250, 0.08);
   color: var(--primary);
   font-size: var(--text-xs);
   font-weight: 500;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s ease;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 .toolcall-navigate:hover {
-  background: rgba(6, 182, 212, 0.08);
-  text-decoration: underline;
+  background: rgba(96, 165, 250, 0.06);
+  color: #93bbef;
+}
+
+.toolcall-navigate:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.4);
 }
 
 /* ========== MARKDOWN ========== */
@@ -190,9 +217,15 @@
   font-weight: 600;
 }
 
-.msg-markdown h1 { font-size: 1.25em; }
-.msg-markdown h2 { font-size: 1.15em; }
-.msg-markdown h3 { font-size: 1.05em; }
+.msg-markdown h1 {
+  font-size: 1.25em;
+}
+.msg-markdown h2 {
+  font-size: 1.15em;
+}
+.msg-markdown h3 {
+  font-size: 1.05em;
+}
 
 .msg-markdown ul,
 .msg-markdown ol {
@@ -205,10 +238,11 @@
 }
 
 .msg-markdown blockquote {
-  border-left: 3px solid rgba(6, 182, 212, 0.4);
+  border-left: 2px solid var(--on-surface-variant);
   padding-left: var(--spacing-3);
   margin: var(--spacing-2) 0;
   color: var(--on-surface-variant);
+  opacity: 0.9;
 }
 
 .msg-markdown table {
@@ -220,14 +254,15 @@
 
 .msg-markdown th,
 .msg-markdown td {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--outline-variant);
   padding: var(--spacing-1) var(--spacing-2);
   text-align: left;
 }
 
 .msg-markdown th {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-container-low);
   font-weight: 600;
+  color: var(--on-surface);
 }
 
 .msg-markdown strong {
@@ -251,17 +286,18 @@
 
 .msg-markdown hr {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  margin: var(--spacing-3) 0;
+  border-top: 1px solid var(--outline-variant);
+  margin: var(--spacing-4) 0;
 }
 
 .inline-code {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.04);
   padding: 1px 5px;
   border-radius: 3px;
   font-family: var(--font-family-mono, monospace);
-  font-size: 0.9em;
-  color: #e2b86b;
+  font-size: 0.85em;
+  color: var(--on-surface);
 }
 
 /* ========== SUBAGENTS ========== */
@@ -272,22 +308,32 @@
   gap: var(--spacing-2);
 }
 
-.subagent-depth-1 { margin-left: 0; }
+.subagent-depth-1 {
+  margin-left: 0;
+}
 .subagent-depth-2 {
   margin-left: var(--spacing-4);
-  border-left-color: rgba(96, 165, 250, 0.4);
 }
 
 .subagent-text {
   font-size: var(--text-sm);
   color: var(--on-surface);
   opacity: 0.85;
+  line-height: 1.6;
+}
+
+.subagent-text p {
+  margin: 0 0 var(--spacing-1) 0;
+}
+
+.subagent-text p:last-child {
+  margin-bottom: 0;
 }
 
 /* ========== TYPING INDICATOR ========== */
 .lilka-msg--typing {
   padding: var(--spacing-3) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--outline-variant);
 }
 
 .typing-indicator {
@@ -306,13 +352,27 @@
   animation: typing-bounce 1.4s infinite ease-in-out both;
 }
 
-.typing-indicator .typing-dot:nth-child(1) { animation-delay: 0s; }
-.typing-indicator .typing-dot:nth-child(2) { animation-delay: 0.16s; }
-.typing-indicator .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+.typing-indicator .typing-dot:nth-child(1) {
+  animation-delay: 0s;
+}
+.typing-indicator .typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.typing-indicator .typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
 
 @keyframes typing-bounce {
-  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
-  40% { opacity: 1; transform: scale(1); }
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* ========== STREAMING INDICATOR (appended to message) ========== */
@@ -328,8 +388,13 @@
 }
 
 @keyframes cursor-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.2; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
 }
 
 /* Respect reduced-motion preference */

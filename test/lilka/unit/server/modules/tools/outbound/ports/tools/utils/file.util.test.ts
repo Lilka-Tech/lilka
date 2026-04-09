@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  formatDirEntry,
-  validatePath,
-} from '@/server/modules/lilka/tools/outbound/ports/tools/utils/file.util';
+import { formatDirEntry, validatePath } from '@/server/shared/common/utils/file.util';
 
 describe('file.util', () => {
   it('validates and resolves allowed paths', () => {

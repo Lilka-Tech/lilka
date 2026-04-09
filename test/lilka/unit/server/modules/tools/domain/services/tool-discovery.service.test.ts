@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolDiscoveryService } from '@/server/modules/lilka/tools/domain/services/tool-discovery.service';
+import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 
 describe('ToolDiscoveryService', () => {
   const registryTools = {
@@ -52,8 +52,7 @@ describe('ToolDiscoveryService', () => {
 
   const mockDispatcher = {
     has: (name: string) => name === 'list_agencies',
-    getSchema: (name: string) =>
-      name === 'list_agencies' ? registryTools.list_agencies : null,
+    getSchema: (name: string) => (name === 'list_agencies' ? registryTools.list_agencies : null),
     execute: async (name: string, _args: any) => {
       if (name === 'list_agencies') return [];
       throw new Error(`Workspace tool "${name}" not found`);
@@ -114,11 +113,18 @@ describe('ToolDiscoveryService', () => {
       expect(results).toHaveLength(2);
     });
 
-    it('matches multiple query terms (AND logic)', () => {
+    it('matches multiple query terms (OR logic, ranked by relevance)', () => {
       const service = createService();
       const results = service.search('file read', false, allPermissions);
-      expect(results).toHaveLength(1);
+      expect(results).toHaveLength(2);
+      // file_read matches both "file" (name) and "read" (name + desc), so it ranks first
       expect(results[0].name).toBe('file_read');
+      // file_write matches "file" (name) but not "read", so it ranks lower
+      expect(results[1].name).toBe('file_write');
+      // git_status and list_agencies should not be in results
+      const names = results.map((r: any) => r.name);
+      expect(names).not.toContain('git_status');
+      expect(names).not.toContain('list_agencies');
     });
 
     it('includes workspace tools in results', () => {
@@ -126,6 +132,34 @@ describe('ToolDiscoveryService', () => {
       const results = service.search('agencies', false, allPermissions);
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('list_agencies');
+    });
+
+    it('returns all permitted tools when query is empty', () => {
+      const service = createService();
+      const results = service.search('', false, allPermissions);
+      expect(results).toHaveLength(4);
+      const names = results.map((r: any) => r.name);
+      expect(names).toContain('file_read');
+      expect(names).toContain('file_write');
+      expect(names).toContain('git_status');
+      expect(names).toContain('list_agencies');
+    });
+
+    it('returns all permitted tools when query is whitespace-only', () => {
+      const service = createService();
+      const results = service.search('   ', false, allPermissions);
+      expect(results).toHaveLength(4);
+      const names = results.map((r: any) => r.name);
+      expect(names).toContain('file_read');
+      expect(names).toContain('file_write');
+      expect(names).toContain('git_status');
+      expect(names).toContain('list_agencies');
+    });
+
+    it('returns empty array when empty query but no permissions', () => {
+      const service = createService();
+      const results = service.search('', false, []);
+      expect(results).toHaveLength(0);
     });
   });
 
@@ -165,7 +199,11 @@ describe('ToolDiscoveryService', () => {
 
     it('returns validation error for wrong arg type', async () => {
       const service = createService();
-      const result = await service.execute('file_write', { path: 123, content: 'hello' }, allPermissions);
+      const result = await service.execute(
+        'file_write',
+        { path: 123, content: 'hello' },
+        allPermissions,
+      );
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Validation error');
     });
@@ -180,7 +218,9 @@ describe('ToolDiscoveryService', () => {
               description: 'A tool that fails',
               group: 'system',
               parametersSchema: { type: 'object', properties: {} },
-              execute: async () => { throw new Error('boom'); },
+              execute: async () => {
+                throw new Error('boom');
+              },
             };
           }
           return mockRegistry.get(name);
@@ -192,7 +232,9 @@ describe('ToolDiscoveryService', () => {
             description: 'A tool that fails',
             group: 'system',
             parametersSchema: { type: 'object', properties: {} },
-            execute: async () => { throw new Error('boom'); },
+            execute: async () => {
+              throw new Error('boom');
+            },
           },
         }),
         values: () => [
@@ -202,7 +244,9 @@ describe('ToolDiscoveryService', () => {
             description: 'A tool that fails',
             group: 'system',
             parametersSchema: { type: 'object', properties: {} },
-            execute: async () => { throw new Error('boom'); },
+            execute: async () => {
+              throw new Error('boom');
+            },
           },
         ],
       } as any;

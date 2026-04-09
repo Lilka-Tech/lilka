@@ -1,9 +1,9 @@
 import type React from 'react';
-import { useState, useRef } from 'react';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import type { SkillFile } from './types';
 
 interface SkillFileTreeProps {
@@ -77,7 +77,11 @@ interface TreeNodeItemProps {
   onFileSelect: (file: SkillFile) => void;
   onDeleteFile: (fileId: string) => void;
   onDeleteFolder: (folderPath: string) => void;
-  onConfirmDelete: (options: { title: string; message: string; confirmLabel: string }) => Promise<boolean>;
+  onConfirmDelete: (options: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+  }) => Promise<boolean>;
 }
 
 const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
@@ -374,8 +378,7 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
           />
         ) : (
           <button style={createButtonStyle} onClick={handleCreateClick} type="button">
-            <Icon name="file" size={12} />
-            + Arquivo
+            <Icon name="file" size={12} />+ Arquivo
           </button>
         )}
       </div>

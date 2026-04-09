@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MathTools } from '@/server/modules/lilka/tools/outbound/ports/tools/math.tool';
+import { MathTools } from '@/server/lilka/tools/outbound/seed/tools/general-tools/math.tool';
 
 describe('MathTools', () => {
   it('has calculate tool', () => {

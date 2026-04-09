@@ -1,9 +1,9 @@
 import type React from 'react';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import { ModelPicker } from '../../molecules/ModelPicker/ModelPicker';
 import type { AgentConfigState } from './useAgentConfig';
 
@@ -69,12 +69,17 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           placeholder="Selecione um modelo..."
         />
         <div className="agent-info-badges">
-          {temperature != null && <Badge label={`Temp: ${temperature}`} variant="outline" size="sm" />}
+          {temperature != null && (
+            <Badge label={`Temp: ${temperature}`} variant="outline" size="sm" />
+          )}
           {maxTokens != null && (
             <Badge label={`Max Tokens: ${maxTokens}`} variant="outline" size="sm" />
           )}
         </div>
-        <ModalityBadges inputModalities={inputModalities ?? null} outputModalities={outputModalities ?? null} />
+        <ModalityBadges
+          inputModalities={inputModalities ?? null}
+          outputModalities={outputModalities ?? null}
+        />
       </div>
 
       <div className="agent-config-section">
@@ -84,15 +89,26 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             <Button variant="ghost" size="sm" onClick={handleAllowAllTools}>
               Permitir Tudo
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleDenyAllTools} style={{ color: 'var(--error)' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDenyAllTools}
+              style={{ color: 'var(--error)' }}
+            >
               Negar Tudo
             </Button>
           </div>
         </div>
         <div className="tool-state-legend">
-          <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--denied" /> Negado</span>
-          <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--allowed" /> Permitido</span>
-          <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--ask" /> Perguntar</span>
+          <span className="tool-legend-item">
+            <span className="tool-legend-dot tool-legend-dot--denied" /> Negado
+          </span>
+          <span className="tool-legend-item">
+            <span className="tool-legend-dot tool-legend-dot--allowed" /> Permitido
+          </span>
+          <span className="tool-legend-item">
+            <span className="tool-legend-dot tool-legend-dot--ask" /> Perguntar
+          </span>
         </div>
         <FormField
           placeholder="Filtrar ferramentas..."
@@ -106,17 +122,31 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
               <div className="tool-group-header">
                 <Typography variant="subtitle">{group.name}</Typography>
                 <div className="tool-group-actions">
-                  <Button variant="ghost" size="sm" onClick={() => handleAllowGroupTools(group.slug)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleAllowGroupTools(group.slug)}
+                  >
                     Permitir Todas
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDenyGroupTools(group.slug)} style={{ color: 'var(--error)' }}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDenyGroupTools(group.slug)}
+                    style={{ color: 'var(--error)' }}
+                  >
                     Negar Todas
                   </Button>
                 </div>
               </div>
               <div className="agent-chips-list">
                 {group.tools.map((tool) => {
-                  const nextState = tool.permissionState === 'denied' ? 'allowed' : tool.permissionState === 'allowed' ? 'ask' : 'denied';
+                  const nextState =
+                    tool.permissionState === 'denied'
+                      ? 'allowed'
+                      : tool.permissionState === 'allowed'
+                        ? 'ask'
+                        : 'denied';
                   return (
                     <button
                       key={tool.id}
@@ -133,7 +163,9 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             </div>
           ))
         ) : (
-          <Typography variant="body" color="surface-variant">Nenhuma ferramenta disponivel.</Typography>
+          <Typography variant="body" color="surface-variant">
+            Nenhuma ferramenta disponivel.
+          </Typography>
         )}
       </div>
 
@@ -144,14 +176,23 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             <Button variant="ghost" size="sm" onClick={handleAllowAllSkills}>
               Ativar Tudo
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleDisableAllSkills} style={{ color: 'var(--error)' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDisableAllSkills}
+              style={{ color: 'var(--error)' }}
+            >
               Desativar Tudo
             </Button>
           </div>
         </div>
         <div className="tool-state-legend">
-          <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--denied" /> Desativada</span>
-          <span className="tool-legend-item"><span className="tool-legend-dot tool-legend-dot--allowed" /> Ativada</span>
+          <span className="tool-legend-item">
+            <span className="tool-legend-dot tool-legend-dot--denied" /> Desativada
+          </span>
+          <span className="tool-legend-item">
+            <span className="tool-legend-dot tool-legend-dot--allowed" /> Ativada
+          </span>
         </div>
         <FormField
           placeholder="Filtrar skills..."
@@ -165,10 +206,19 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
               <div className="tool-group-header">
                 <Typography variant="subtitle">{group.name}</Typography>
                 <div className="tool-group-actions">
-                  <Button variant="ghost" size="sm" onClick={() => handleActivateGroupSkills(group.id)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleActivateGroupSkills(group.id)}
+                  >
                     Ativar Todas
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDeactivateGroupSkills(group.id)} style={{ color: 'var(--error)' }}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeactivateGroupSkills(group.id)}
+                    style={{ color: 'var(--error)' }}
+                  >
                     Desativar Todas
                   </Button>
                 </div>
@@ -188,7 +238,9 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             </div>
           ))
         ) : (
-          <Typography variant="body" color="surface-variant">Nenhuma skill disponivel.</Typography>
+          <Typography variant="body" color="surface-variant">
+            Nenhuma skill disponivel.
+          </Typography>
         )}
       </div>
 

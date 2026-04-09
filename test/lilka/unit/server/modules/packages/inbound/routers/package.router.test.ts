@@ -1,6 +1,6 @@
-// test/unit/server/modules/packages/inbound/routers/package.router.test.ts
+// test/unit/server/packages/inbound/routers/package.router.test.ts
 import { describe, expect, it } from 'bun:test';
-import { PackageRouter } from '@/server/modules/lilka/packages/inbound/routers/package.router';
+import { PackageRouter } from '@/server/marketplace/packages/inbound/routers/package.router';
 
 describe('PackageRouter', () => {
   it('delegates exportAgency to export service', async () => {
@@ -11,7 +11,7 @@ describe('PackageRouter', () => {
       {} as any,
     );
     const result = await router.exportAgency('agency-1');
-    expect(result).toEqual(mockPackage);
+    expect(result).toEqual(mockPackage as any);
   });
 
   it('delegates exportAgent to export service', async () => {
@@ -22,7 +22,7 @@ describe('PackageRouter', () => {
       {} as any,
     );
     const result = await router.exportAgent('agent-1');
-    expect(result).toEqual(mockPackage);
+    expect(result).toEqual(mockPackage as any);
   });
 
   it('delegates exportSkill to export service', async () => {
@@ -33,7 +33,7 @@ describe('PackageRouter', () => {
       {} as any,
     );
     const result = await router.exportSkill('skill-1');
-    expect(result).toEqual(mockPackage);
+    expect(result).toEqual(mockPackage as any);
   });
 
   it('delegates importPackage to import service', async () => {

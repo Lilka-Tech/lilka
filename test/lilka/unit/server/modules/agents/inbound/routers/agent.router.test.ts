@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgentRouter } from '@/server/modules/lilka/agents/inbound/routers/agent.router';
+import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 
 describe('AgentRouter', () => {
   it('delegates queryAgents to service', async () => {
@@ -10,7 +10,9 @@ describe('AgentRouter', () => {
     } as any);
 
     const result = await router.queryAgents();
-    expect(result).toEqual(agents.map((a) => ({ ...a, inputModalities: null, outputModalities: null })));
+    expect(result).toEqual(
+      agents.map((a) => ({ ...a, inputModalities: null, outputModalities: null })),
+    );
   });
 
   it('delegates queryAgentById to service', async () => {

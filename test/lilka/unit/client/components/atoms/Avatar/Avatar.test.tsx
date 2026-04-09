@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Avatar } from '@/client/components/atoms/Avatar/Avatar';
+import { Avatar } from '@/client/lilka/components/atoms/Avatar/Avatar';
 
 describe('Avatar', () => {
   it('exports Avatar component', () => {

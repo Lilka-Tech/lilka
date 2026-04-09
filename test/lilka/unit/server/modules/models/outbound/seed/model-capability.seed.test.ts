@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ModelCapabilitySeed } from '@/server/modules/lilka/models/outbound/seed/model-capability.seed';
+import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-capability.seed';
 
 function createMockHttpPort(responseBody: unknown) {
   return {
@@ -75,9 +75,7 @@ describe('ModelCapabilitySeed', () => {
 
   it('skips models without matching OpenRouter entry', async () => {
     const openRouterResponse = { data: [] };
-    const localModels = [
-      { id: 'uuid-1', name: 'gpt-4o', provider: { name: 'openai' } },
-    ];
+    const localModels = [{ id: 'uuid-1', name: 'gpt-4o', provider: { name: 'openai' } }];
 
     const mockModelService = createMockModelService(localModels);
     const seed = new ModelCapabilitySeed(

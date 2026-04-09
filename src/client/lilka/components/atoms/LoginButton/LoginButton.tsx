@@ -33,19 +33,13 @@ export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
         ) : (
           <Icon name="user" size={16} />
         )}
-        <span className="login-button__name">
-          {user.name ?? user.email ?? 'Profile'}
-        </span>
+        <span className="login-button__name">{user.name ?? user.email ?? 'Profile'}</span>
       </button>
     );
   }
 
   return (
-    <button
-      type="button"
-      className="login-button login-button--unauthenticated"
-      onClick={login}
-    >
+    <button type="button" className="login-button login-button--unauthenticated" onClick={login}>
       <Icon name="user" size={16} />
       <span className="login-button__name">Sign in</span>
     </button>

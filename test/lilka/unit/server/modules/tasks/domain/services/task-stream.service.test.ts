@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskStreamService } from '@/server/modules/lilka/tasks/domain/services/task-stream.service';
+import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 
 describe('TaskStreamService', () => {
   it('publishes and subscribes to task updates', async () => {

@@ -12,10 +12,7 @@ export function useAttachments() {
 
   const addAttachment = useCallback((name: string, path: string) => {
     const extension = path.split('.').pop()?.toLowerCase() ?? '';
-    setAttachments((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), name, path, extension },
-    ]);
+    setAttachments((prev) => [...prev, { id: crypto.randomUUID(), name, path, extension }]);
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
@@ -29,9 +26,7 @@ export function useAttachments() {
   const serializeAttachments = useCallback(
     (text: string): string => {
       if (attachments.length === 0) return text;
-      const lines = attachments
-        .map((a) => `[arquivo: ${a.name}] (${a.path})`)
-        .join('\n');
+      const lines = attachments.map((a) => `[arquivo: ${a.name}] (${a.path})`).join('\n');
       return text ? `${text}\n\n${lines}` : lines;
     },
     [attachments],

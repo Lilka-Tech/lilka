@@ -1,18 +1,19 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import type { IconName } from '../components/atoms/Icon/Icon';
 
 export type AppMode = 'code' | 'chat' | 'cowork' | 'management';
 
 export interface ModeConfig {
   id: AppMode;
   label: string;
-  icon: string;
+  icon: IconName;
 }
 
 export const APP_MODES: ModeConfig[] = [
-  { id: 'code', label: 'Code', icon: '</>' },
-  { id: 'chat', label: 'Chat', icon: '💬' },
-  { id: 'cowork', label: 'Cowork', icon: '☆' },
-  { id: 'management', label: 'Management', icon: '⚙' },
+  { id: 'code', label: 'Code', icon: 'code' },
+  { id: 'chat', label: 'Chat', icon: 'message-square' },
+  { id: 'cowork', label: 'Cowork', icon: 'users' },
+  { id: 'management', label: 'Management', icon: 'gear' },
 ];
 
 interface AppModeContextValue {

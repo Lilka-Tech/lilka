@@ -22,7 +22,9 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--on-surface-variant);
-  transition: color var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .agent-tab:hover {
@@ -147,7 +149,10 @@
   background: transparent;
   color: var(--on-surface-variant);
   cursor: pointer;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
   text-align: center;
   word-break: break-word;
 }

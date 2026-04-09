@@ -1,6 +1,6 @@
 import type React from 'react';
-import { trpc } from '@/client/lilka/service';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { trpc } from '@/client/lilka/service';
 import './FileTreeNode.css';
 
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git', '.next', 'dist', '.turbo']);

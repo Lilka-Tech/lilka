@@ -19,11 +19,16 @@ export interface ToolCallBlockProps {
 
 function getNavigateButtonLabel(entity: string): string {
   switch (entity) {
-    case 'agency': return 'Ver agência';
-    case 'agent': return 'Ver agente';
-    case 'command': return 'Ver comandos';
-    case 'step': return 'Ver agência';
-    default: return 'Ver detalhes';
+    case 'agency':
+      return 'Ver agência';
+    case 'agent':
+      return 'Ver agente';
+    case 'command':
+      return 'Ver comandos';
+    case 'step':
+      return 'Ver agência';
+    default:
+      return 'Ver detalhes';
   }
 }
 
@@ -36,7 +41,9 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pe
   }
 
   const result = tc.result as Record<string, unknown> | undefined;
-  const navigateTo = result?.navigateTo as { panel: string; agencyId?: string; agentId?: string } | undefined;
+  const navigateTo = result?.navigateTo as
+    | { panel: string; agencyId?: string; agentId?: string }
+    | undefined;
   const entity = result?.entity as string | undefined;
 
   const handleNavigate = () => {
@@ -45,7 +52,13 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pe
   };
 
   return (
-    <CollapsibleBlock variant="tool" icon={isDone ? 'OK' : '...'} label={tc.toolName} isActive={!isDone} defaultCollapsed={true}>
+    <CollapsibleBlock
+      variant="tool"
+      icon={isDone ? '\u2713' : '\u00B7\u00B7\u00B7'}
+      label={tc.toolName}
+      isActive={!isDone}
+      defaultCollapsed={true}
+    >
       {tc.args != null && (
         <div className="toolcall-section">
           <span className="toolcall-section-label">args</span>
