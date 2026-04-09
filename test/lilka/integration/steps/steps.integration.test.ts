@@ -1,12 +1,19 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { StepService } from '@/server/lilka/steps/domain/services/step.service';
 import { createTestApp, modules } from '../setup';
-import { StepService } from '@/server/modules/lilka/steps/domain/services/step.service';
 
 let app: any;
 let service: StepService;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.steps, modules.agencies, modules.providers, modules.models, modules.tools, modules.agents]));
+  ({ app } = await createTestApp([
+    modules.steps,
+    modules.agencies,
+    modules.providers,
+    modules.models,
+    modules.tools,
+    modules.agents,
+  ]));
   service = app.get(StepService);
 });
 

@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import type React from 'react';
+import { useState } from 'react';
 
 export const CopyButton: React.FC<{ text: string }> = ({ text }) => {
   const [copied, setCopied] = useState(false);

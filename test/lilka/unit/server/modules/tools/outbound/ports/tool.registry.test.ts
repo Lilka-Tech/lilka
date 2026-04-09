@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolRegistry } from '@/server/modules/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
 
 describe('ToolRegistry', () => {
   it('has built-in tools loaded', () => {

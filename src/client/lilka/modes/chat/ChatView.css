@@ -8,12 +8,10 @@
 .chat-view__container {
   flex: 1;
   display: flex;
-  justify-content: center;
   overflow: hidden;
 }
 
 .chat-view__panel {
   width: 100%;
-  max-width: 800px;
   height: 100%;
 }

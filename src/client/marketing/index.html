@@ -1047,7 +1047,7 @@ They deliver the same thing every year.</h2>
       document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
       document.getElementById('lang-toggle').textContent = lang === 'en' ? 'EN' : 'PT';
 
-      document.querySelectorAll('[data-i18n]').forEach(function(el) {
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
         var key = el.getAttribute('data-i18n');
         var text = translations[lang] ? translations[lang][key] : null;
         if (text) {
@@ -1056,7 +1056,7 @@ They deliver the same thing every year.</h2>
       });
     }
 
-    document.getElementById('lang-toggle').addEventListener('click', function() {
+    document.getElementById('lang-toggle').addEventListener('click', () => {
       setLang(currentLang === 'en' ? 'pt' : 'en');
     });
 
@@ -1064,19 +1064,19 @@ They deliver the same thing every year.</h2>
 
     /* ── Navbar scroll ── */
     var navEl = document.getElementById('nav');
-    window.addEventListener('scroll', function() {
+    window.addEventListener('scroll', () => {
       navEl.classList.toggle('nav--scrolled', window.scrollY > 10);
     }, { passive: true });
 
     /* ── Hamburger ── */
     var hamburgerBtn = document.getElementById('hamburger');
     var navLinksEl = document.getElementById('nav-links');
-    hamburgerBtn.addEventListener('click', function() {
+    hamburgerBtn.addEventListener('click', () => {
       navLinksEl.classList.toggle('nav__links--open');
     });
 
-    navLinksEl.querySelectorAll('.nav__link').forEach(function(link) {
-      link.addEventListener('click', function() {
+    navLinksEl.querySelectorAll('.nav__link').forEach((link) => {
+      link.addEventListener('click', () => {
         navLinksEl.classList.remove('nav__links--open');
       });
     });
@@ -1084,17 +1084,17 @@ They deliver the same thing every year.</h2>
     /* ── Scroll reveal ── */
     var revealEls = document.querySelectorAll('.reveal');
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      var observer = new IntersectionObserver(function(entries) {
-        entries.forEach(function(entry) {
+      var observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add('reveal--visible');
             observer.unobserve(entry.target);
           }
         });
       }, { threshold: 0.15 });
-      revealEls.forEach(function(el) { observer.observe(el); });
+      revealEls.forEach((el) => { observer.observe(el); });
     } else {
-      revealEls.forEach(function(el) { el.classList.add('reveal--visible'); });
+      revealEls.forEach((el) => { el.classList.add('reveal--visible'); });
     }
   </script>
 

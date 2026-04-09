@@ -5,7 +5,14 @@ interface TaskProgressChunk {
   taskId: string;
   stepId?: string;
   stepName?: string;
-  type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'error';
+  type:
+    | 'text-delta'
+    | 'reasoning'
+    | 'tool-call'
+    | 'tool-result'
+    | 'step-start'
+    | 'step-done'
+    | 'error';
   text?: string;
   toolName?: string;
   args?: unknown;

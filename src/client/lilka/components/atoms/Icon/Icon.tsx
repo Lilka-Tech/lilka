@@ -1,46 +1,63 @@
 import type React from 'react';
 import type { SVGProps } from 'react';
 
+export type IconName =
+  | 'search'
+  | 'folder'
+  | 'folder-open'
+  | 'file'
+  | 'code'
+  | 'sparkles'
+  | 'chevron-right'
+  | 'chevron-down'
+  | 'more-vertical'
+  | 'gear'
+  | 'x'
+  | 'arrow-left'
+  | 'menu'
+  | 'panel-left'
+  | 'panel-right'
+  | 'bot'
+  | 'network'
+  | 'terminal'
+  | 'wand'
+  | 'list-checks'
+  | 'zap'
+  | 'clock'
+  | 'layout-dashboard'
+  | 'trash'
+  | 'eye'
+  | 'eye-off'
+  | 'home'
+  | 'monitor'
+  | 'file-text'
+  | 'download'
+  | 'grid'
+  | 'image'
+  | 'music'
+  | 'send'
+  | 'edit'
+  | 'plus'
+  | 'help-circle'
+  | 'refresh-cw'
+  | 'user'
+  | 'log-out'
+  | 'building'
+  | 'message-square'
+  | 'command'
+  | 'clipboard-list'
+  | 'hexagon'
+  | 'star'
+  | 'users'
+  | 'store'
+  | 'package'
+  | 'upload'
+  | 'check'
+  | 'tag'
+  | 'loader';
+
 export interface IconProps extends SVGProps<SVGSVGElement> {
-  name:
-    | 'search'
-    | 'folder'
-    | 'file'
-    | 'code'
-    | 'sparkles'
-    | 'chevron-right'
-    | 'more-vertical'
-    | 'gear'
-    | 'x'
-    | 'arrow-left'
-    | 'menu'
-    | 'panel-left'
-    | 'panel-right'
-    | 'bot'
-    | 'network'
-    | 'terminal'
-    | 'wand'
-    | 'list-checks'
-    | 'zap'
-    | 'clock'
-    | 'layout-dashboard'
-    | 'trash'
-    | 'eye'
-    | 'eye-off'
-    | 'home'
-    | 'monitor'
-    | 'file-text'
-    | 'download'
-    | 'grid'
-    | 'image'
-    | 'music'
-    | 'send'
-    | 'edit'
-    | 'plus'
-    | 'help-circle'
-    | 'refresh-cw'
-    | 'user'
-    | 'log-out';
+  name: IconName;
   size?: number | string;
 }
 
@@ -124,6 +141,36 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, className = '', ...
         return 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z';
       case 'log-out':
         return 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14l5-5-5-5m5 5H9';
+      case 'folder-open':
+        return 'M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2l1-5a2 2 0 00-2-2H7a2 2 0 00-2 2l-1 5a2 2 0 002 2z';
+      case 'chevron-down':
+        return 'M6 9l6 6 6-6';
+      case 'building':
+        return 'M3 21h18M3 7v14m6-14v14m6-14v14m6-14v14M3 7l9-4 9 4M6 11h.01M6 15h.01M12 11h.01M12 15h.01M18 11h.01M18 15h.01';
+      case 'message-square':
+        return 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z';
+      case 'command':
+        return 'M18 3a3 3 0 00-3 3v12a3 3 0 003 3 3 3 0 003-3 3 3 0 00-3-3H6a3 3 0 00-3 3 3 3 0 003 3 3 3 0 003-3V6a3 3 0 00-3-3 3 3 0 00-3 3 3 3 0 003 3h12a3 3 0 003-3 3 3 0 00-3-3z';
+      case 'clipboard-list':
+        return 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4';
+      case 'hexagon':
+        return 'M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z';
+      case 'star':
+        return 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z';
+      case 'users':
+        return 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm14 10v-2a4 4 0 00-3-3.87m-4-12a4 4 0 010 7.75';
+      case 'store':
+        return 'M3 9l1-4h16l1 4M3 9h18M3 9v10a1 1 0 001 1h16a1 1 0 001-1V9M7 9v3a2 2 0 004 0V9m2 0v3a2 2 0 004 0V9';
+      case 'package':
+        return 'M16.5 9.4l-9-5.19M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12';
+      case 'upload':
+        return 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4m14-7l-5-5-5 5m5-5v12';
+      case 'check':
+        return 'M20 6L9 17l-5-5';
+      case 'tag':
+        return 'M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82zM7 7h.01';
+      case 'loader':
+        return 'M12 2v4m0 12v4m-7.07-3.93l2.83-2.83m8.48-8.48l2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83';
       default:
         return '';
     }

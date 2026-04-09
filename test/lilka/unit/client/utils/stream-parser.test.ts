@@ -91,9 +91,7 @@ describe('stream-parser', () => {
     parser.addChunk(
       'data: {"type":"subagent-text-delta","subagentId":"s1","depth":0,"text":"working"}\n',
     );
-    parser.addChunk(
-      'data: {"type":"subagent-done","subagentId":"s1","depth":0,"result":"done"}\n',
-    );
+    parser.addChunk('data: {"type":"subagent-done","subagentId":"s1","depth":0,"result":"done"}\n');
     expect(parser.chunks).toHaveLength(3);
   });
 
@@ -114,7 +112,9 @@ describe('stream-parser', () => {
 
   it('skips blank lines between events', () => {
     const parser = createStreamParser();
-    parser.addChunk('data: {"type":"text-delta","text":"a"}\n\n\ndata: {"type":"text-delta","text":"b"}\n');
+    parser.addChunk(
+      'data: {"type":"text-delta","text":"a"}\n\n\ndata: {"type":"text-delta","text":"b"}\n',
+    );
     expect(parser.chunks).toHaveLength(2);
   });
 });

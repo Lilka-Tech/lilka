@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import type { SkillGroup } from './types';
 
 interface Skill {
@@ -43,17 +43,34 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   }, [newGroupName, onCreateGroup]);
 
   if (isLoading) {
-    return <Typography variant="body" color="surface-variant">Carregando skills...</Typography>;
+    return (
+      <Typography variant="body" color="surface-variant">
+        Carregando skills...
+      </Typography>
+    );
   }
 
   if (!skills || skills.length === 0) {
     return (
       <>
         <div className="skill-group-create-row">
-          <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
-          <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>Criar Grupo</Button>
+          <FormField
+            placeholder="Nome do novo grupo..."
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCreateGroup}
+            disabled={!newGroupName.trim()}
+          >
+            Criar Grupo
+          </Button>
         </div>
-        <Typography variant="body" color="surface-variant">Nenhuma skill instalada. Busque online ou crie uma nova.</Typography>
+        <Typography variant="body" color="surface-variant">
+          Nenhuma skill instalada. Busque online ou crie uma nova.
+        </Typography>
       </>
     );
   }
@@ -71,30 +88,58 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   return (
     <>
       <div className="skill-group-create-row">
-        <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
-        <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>Criar Grupo</Button>
+        <FormField
+          placeholder="Nome do novo grupo..."
+          value={newGroupName}
+          onChange={(e) => setNewGroupName(e.target.value)}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleCreateGroup}
+          disabled={!newGroupName.trim()}
+        >
+          Criar Grupo
+        </Button>
       </div>
 
-      <FormField placeholder="Buscar skill por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FormField
+        placeholder="Buscar skill por nome..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
 
       {filteredGroups.map((group) => (
         <div key={group.id} className="tool-group-section">
           <div className="tool-group-header">
             <Typography variant="subtitle">{group.name}</Typography>
             <div className="tool-group-actions">
-              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} style={{ color: 'var(--error)' }}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeleteGroup(group.id)}
+                style={{ color: 'var(--error)' }}
+              >
                 Excluir Grupo
               </Button>
             </div>
           </div>
           <div className="skills-chips-grid">
             {group.skills.map((skill) => (
-              <button key={skill.id} type="button" className="skill-card-chip" onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+              <button
+                key={skill.id}
+                type="button"
+                className="skill-card-chip"
+                onClick={() => onView(skill.id)}
+                title={skill.description || 'Sem descricao'}
+              >
                 {skill.name}
               </button>
             ))}
             {group.skills.length === 0 && (
-              <Typography variant="body" color="surface-variant">Grupo vazio</Typography>
+              <Typography variant="body" color="surface-variant">
+                Grupo vazio
+              </Typography>
             )}
           </div>
         </div>
@@ -107,7 +152,13 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
           </div>
           <div className="skills-chips-grid">
             {ungroupedSkills.map((skill) => (
-              <button key={skill.id} type="button" className="skill-card-chip" onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+              <button
+                key={skill.id}
+                type="button"
+                className="skill-card-chip"
+                onClick={() => onView(skill.id)}
+                title={skill.description || 'Sem descricao'}
+              >
                 {skill.name}
               </button>
             ))}
@@ -116,7 +167,9 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
       )}
 
       {filteredGroups.length === 0 && ungroupedSkills.length === 0 && (
-        <Typography variant="body" color="surface-variant">Nenhuma skill encontrada.</Typography>
+        <Typography variant="body" color="surface-variant">
+          Nenhuma skill encontrada.
+        </Typography>
       )}
     </>
   );

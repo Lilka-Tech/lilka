@@ -17,7 +17,7 @@ const getChunkContent = (chunk: StreamChunk): { text: string; isCollapsed?: bool
     case 'tool-input-delta':
       return { text: chunk.delta };
     case 'tool-call':
-      return { text: `🔧 Chamando ferramenta: ${chunk.toolName}` };
+      return { text: `> tool: ${chunk.toolName}` };
     case 'tool-result':
       return {
         text:
@@ -35,16 +35,16 @@ const getChunkContent = (chunk: StreamChunk): { text: string; isCollapsed?: bool
         filename?: string;
       };
       if (source.sourceType === 'url') {
-        return { text: `📄 Fonte: ${source.url}` };
+        return { text: `source: ${source.url}` };
       }
-      return { text: `📄 Fonte: ${source.title ?? source.filename ?? 'desconhecido'}` };
+      return { text: `source: ${source.title ?? source.filename ?? 'unknown'}` };
     }
     case 'file': {
       const file = chunk as unknown as { filename?: string; content?: string };
-      return { text: `📁 Arquivo: ${file.filename ?? 'desconhecido'}` };
+      return { text: `file: ${file.filename ?? 'unknown'}` };
     }
     case 'reasoning-start':
-      return { text: '🤔 Pensando...' };
+      return { text: 'thinking...' };
     case 'reasoning-end':
       return { text: '' };
     case 'text-start':
@@ -52,23 +52,23 @@ const getChunkContent = (chunk: StreamChunk): { text: string; isCollapsed?: bool
     case 'text-end':
       return { text: '' };
     case 'tool-input-start':
-      return { text: `🔧 ${chunk.toolName}`, isCollapsed: true };
+      return { text: `> ${chunk.toolName}`, isCollapsed: true };
     case 'tool-input-end':
       return { text: '' };
     case 'tool-output-denied':
-      return { text: '❌ Output negado' };
+      return { text: 'output denied' };
     case 'tool-approval-request':
-      return { text: `🤝 Aprovação necessária: ${chunk.toolCall.toolName}` };
+      return { text: `approval required: ${chunk.toolCall.toolName}` };
     case 'start-step':
-      return { text: '▶️ Iniciando passo...' };
+      return { text: 'starting step...' };
     case 'finish-step':
-      return { text: '✅ Passo concluído' };
+      return { text: 'step complete' };
     case 'start':
-      return { text: '🚀 Iniciando...' };
+      return { text: 'starting...' };
     case 'finish':
-      return { text: '🏁 Finalizado' };
+      return { text: 'done' };
     case 'abort':
-      return { text: `⏹️ Abortado: ${chunk.reason ?? 'motivo desconhecido'}` };
+      return { text: `aborted: ${chunk.reason ?? 'unknown reason'}` };
     case 'error':
       return { text: String(chunk.error) };
     case 'raw':

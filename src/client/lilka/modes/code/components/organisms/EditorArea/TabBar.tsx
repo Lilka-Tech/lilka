@@ -17,7 +17,9 @@ export function TabBar({ tabs, activeFilePath, onTabClick, onTabClose }: TabBarP
           role="tab"
           className={`tab-bar__tab ${tab.path === activeFilePath ? 'tab-bar__tab--active' : ''}`}
           onClick={() => onTabClick(tab.path)}
-          onKeyDown={(e) => { if (e.key === 'Enter') onTabClick(tab.path); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onTabClick(tab.path);
+          }}
         >
           <span className="tab-bar__tab-name">
             {tab.isDirty && <span className="tab-bar__dot">●</span>}
@@ -26,7 +28,10 @@ export function TabBar({ tabs, activeFilePath, onTabClick, onTabClose }: TabBarP
           <button
             type="button"
             className="tab-bar__close"
-            onClick={(e) => { e.stopPropagation(); onTabClose(tab.path); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTabClose(tab.path);
+            }}
           >
             ×
           </button>

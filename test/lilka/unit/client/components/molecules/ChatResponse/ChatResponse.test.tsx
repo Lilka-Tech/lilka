@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ChatResponse } from '@/client/components/molecules/ChatResponse/ChatResponse';
+import { ChatResponse } from '@/client/lilka/modes/cowork/components/molecules/ChatResponse/ChatResponse';
 
 describe('ChatResponse', () => {
   it('exports ChatResponse component', () => {

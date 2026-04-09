@@ -1,14 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { createTestApp, modules } from '../setup';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import { PackageExportService } from '@/server/modules/lilka/packages/domain/services/package-export.service';
-import { PackageImportService } from '@/server/modules/lilka/packages/domain/services/package-import.service';
-import { PackageValidatorService } from '@/server/modules/lilka/packages/domain/services/package-validator.service';
-import { AgencyEntity } from '@/server/modules/lilka/agencies/domain/entities/agency.entity';
-import { AgentEntity } from '@/server/modules/lilka/agents/domain/entities/agent.entity';
-import { SkillEntity } from '@/server/modules/lilka/skills/domain/entities/skill.entity';
-import { StepEntity } from '@/server/modules/lilka/steps/domain/entities/step.entity';
 import { Repository } from 'typeorm';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { PackageExportService } from '@/server/marketplace/packages/domain/services/package-export.service';
+import { PackageImportService } from '@/server/marketplace/packages/domain/services/package-import.service';
+import { PackageValidatorService } from '@/server/marketplace/packages/domain/services/package-validator.service';
+import { createTestApp, modules } from '../setup';
 
 let app: INestApplication;
 let exportService: PackageExportService;

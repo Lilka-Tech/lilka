@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateProviderSchema } from '@/server/modules/lilka/providers/inbound/dtos/provider.dtos';
+import { CreateProviderSchema } from '@/server/lilka/providers/inbound/dtos/provider.dtos';
 
 describe('Provider DTOs', () => {
   it('validates CreateProviderSchema', () => {

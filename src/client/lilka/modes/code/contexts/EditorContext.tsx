@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 
 export interface OpenFile {
   path: string;
@@ -20,9 +20,22 @@ const EditorContext = createContext<EditorContextValue | null>(null);
 function detectLanguage(path: string): string {
   const ext = path.split('.').pop()?.toLowerCase() || '';
   const map: Record<string, string> = {
-    ts: 'typescript', tsx: 'typescriptreact', js: 'javascript', jsx: 'javascriptreact',
-    json: 'json', css: 'css', html: 'html', md: 'markdown', yaml: 'yaml', yml: 'yaml',
-    py: 'python', rs: 'rust', go: 'go', sh: 'shell', bash: 'shell', zsh: 'shell',
+    ts: 'typescript',
+    tsx: 'typescriptreact',
+    js: 'javascript',
+    jsx: 'javascriptreact',
+    json: 'json',
+    css: 'css',
+    html: 'html',
+    md: 'markdown',
+    yaml: 'yaml',
+    yml: 'yaml',
+    py: 'python',
+    rs: 'rust',
+    go: 'go',
+    sh: 'shell',
+    bash: 'shell',
+    zsh: 'shell',
   };
   return map[ext] || 'plaintext';
 }
@@ -41,7 +54,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   const closeFile = useCallback((path: string) => {
     setOpenFiles((prev) => prev.filter((f) => f.path !== path));
-    setActiveFilePath((prev) => prev === path ? null : prev);
+    setActiveFilePath((prev) => (prev === path ? null : prev));
   }, []);
 
   const setActiveFile = useCallback((path: string) => setActiveFilePath(path), []);
@@ -51,7 +64,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <EditorContext.Provider value={{ openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty }}>
+    <EditorContext.Provider
+      value={{ openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty }}
+    >
       {children}
     </EditorContext.Provider>
   );

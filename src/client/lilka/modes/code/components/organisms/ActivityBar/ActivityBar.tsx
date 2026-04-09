@@ -1,37 +1,31 @@
-import { ActivityBarIcon } from '../../atoms/ActivityBarIcon/ActivityBarIcon';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon/Icon';
 import type { ActivityPanel } from '../../../hooks/useActivityBar';
+import { ActivityBarIcon } from '../../atoms/ActivityBarIcon/ActivityBarIcon';
 import './ActivityBar.css';
 
 interface ActivityBarProps {
   activePanel: ActivityPanel;
   onPanelChange: (panel: ActivityPanel) => void;
-  onSettingsClick: () => void;
 }
 
-const PANELS: Array<{ id: ActivityPanel; icon: string; label: string }> = [
-  { id: 'files', icon: '📁', label: 'Explorer' },
-  { id: 'search', icon: '🔍', label: 'Search' },
-  { id: 'agents', icon: '🤖', label: 'Agents' },
-  { id: 'agencies', icon: '🏢', label: 'Agencies' },
-  { id: 'skills', icon: '⚡', label: 'Skills' },
+const PANELS: Array<{ id: ActivityPanel; icon: IconName; label: string }> = [
+  { id: 'files', icon: 'folder', label: 'Explorer' },
+  { id: 'search', icon: 'search', label: 'Search' },
 ];
 
-export function ActivityBar({ activePanel, onPanelChange, onSettingsClick }: ActivityBarProps) {
+export function ActivityBar({ activePanel, onPanelChange }: ActivityBarProps) {
   return (
     <div className="activity-bar">
       <div className="activity-bar__top">
         {PANELS.map((panel) => (
           <ActivityBarIcon
             key={panel.id}
-            icon={<span>{panel.icon}</span>}
+            icon={<Icon name={panel.icon} size={18} />}
             label={panel.label}
             isActive={activePanel === panel.id}
             onClick={() => onPanelChange(panel.id)}
           />
         ))}
-      </div>
-      <div className="activity-bar__bottom">
-        <ActivityBarIcon icon={<span>⚙</span>} label="Settings" isActive={false} onClick={onSettingsClick} />
       </div>
     </div>
   );

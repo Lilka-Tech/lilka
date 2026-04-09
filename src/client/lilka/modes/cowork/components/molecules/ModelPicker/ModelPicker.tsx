@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
-import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
-import { useModelFilters } from '../../../hooks/useModelFilters';
-import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
+import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
+import { useModelFilters } from '../../../hooks/useModelFilters';
 import './ModelPicker.css';
 
 interface Model {
@@ -184,7 +184,9 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                         {m.inputModalities.length > 0 && (
                           <span className="model-picker__option-modalities">
                             {m.inputModalities.map((mod) => (
-                              <span key={mod} className="model-picker__option-modality">{mod}</span>
+                              <span key={mod} className="model-picker__option-modality">
+                                {mod}
+                              </span>
                             ))}
                           </span>
                         )}

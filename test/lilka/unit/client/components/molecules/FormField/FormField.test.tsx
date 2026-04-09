@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { FormField } from '@/client/components/molecules/FormField/FormField';
+import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 
 describe('FormField', () => {
   it('exports FormField component', () => {

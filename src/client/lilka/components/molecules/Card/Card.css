@@ -25,17 +25,20 @@
 
 .card-clickable {
   cursor: pointer;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .card-clickable:hover {
   background: var(--surface-container-high);
-  border-color: var(--accent);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  border-color: var(--outline);
+  box-shadow: var(--shadow-sm);
 }
 .card-clickable.card-var-outlined:hover {
-  background: var(--accent-container);
-  border-color: rgba(6, 182, 212, 0.2);
+  background: var(--surface-container);
+  border-color: var(--outline);
 }
 
 /* Compact typography for outlined cards in dashboard lists */

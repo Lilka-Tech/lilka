@@ -44,4 +44,5 @@ export interface ChatMessageWithChunks extends ChatMessage {
   toolCalls?: ToolCallState[];
   subagents?: Map<string, SubagentState>;
   parts?: MessagePart[];
+  agentName?: string;
 }

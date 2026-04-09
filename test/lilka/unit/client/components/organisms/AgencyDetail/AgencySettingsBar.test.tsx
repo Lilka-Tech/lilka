@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test';
 
 describe('AgencySettingsBar', () => {
   it('module exports AgencySettingsBar', async () => {
-    const mod = await import('@/client/components/organisms/AgencyDetail/AgencySettingsBar.js');
+    const mod = await import(
+      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/AgencySettingsBar.js'
+    );
     expect(mod.AgencySettingsBar || mod.default).toBeDefined();
   });
 });

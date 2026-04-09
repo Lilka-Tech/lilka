@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { createE2EApp, e2eModules } from './setup';
-import { UserSettingsService } from '@/server/modules/lilka/user-settings/domain/services/user-settings.service';
-import { UserSettingsEntity } from '@/server/modules/lilka/user-settings/domain/entities/user-settings.entity';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { Repository } from 'typeorm';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { UserSettingsService } from '@/server/lilka/user-settings/domain/services/user-settings.service';
+import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
 let service: UserSettingsService;
@@ -20,7 +20,12 @@ afterAll(async () => {
 
 describe('User Settings E2E', () => {
   it('creates and updates settings', async () => {
-    const settings = settingsRepo.create({ toolExecutionMode: 'auto', enableStreaming: true, defaultTemperature: 0.7, defaultTimeout: 60000 });
+    const settings = settingsRepo.create({
+      toolExecutionMode: 'auto',
+      enableStreaming: true,
+      defaultTemperature: 0.7,
+      defaultTimeout: 60000,
+    });
     const saved = await settingsRepo.save(settings);
 
     const found = await service.getOrCreateUserSettings(saved.id);

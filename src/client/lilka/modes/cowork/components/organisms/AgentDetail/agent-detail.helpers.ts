@@ -46,7 +46,10 @@ export function buildUpdatedSkillIds(
   return enabled ? [...currentIds, skillId] : currentIds.filter((id) => id !== skillId);
 }
 
-export function sortAndFilterByName<T extends NamedRecord>(items: T[] | undefined, query: string): T[] {
+export function sortAndFilterByName<T extends NamedRecord>(
+  items: T[] | undefined,
+  query: string,
+): T[] {
   if (!items?.length) return [];
 
   const sortedItems = [...items].sort((a, b) => a.name.localeCompare(b.name));

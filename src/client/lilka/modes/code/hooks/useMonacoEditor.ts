@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import * as monaco from 'monaco-editor';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
 import htmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
+import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 self.MonacoEnvironment = {
   getWorker(_: unknown, label: string) {
@@ -60,25 +60,31 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
     };
   }, []);
 
-  const openFile = useCallback((path: string, content: string, language: string) => {
-    if (!editorRef.current) return;
+  const openFile = useCallback(
+    (path: string, content: string, language: string) => {
+      if (!editorRef.current) return;
 
-    let model = modelsRef.current.get(path);
-    if (!model) {
-      const uri = monaco.Uri.file(path);
-      model = monaco.editor.createModel(content, language, uri);
-      model.onDidChangeContent(() => {
-        options.onContentChange?.(path, model!.getValue());
-      });
-      modelsRef.current.set(path, model);
-    }
+      let model = modelsRef.current.get(path);
+      if (!model) {
+        const uri = monaco.Uri.file(path);
+        model = monaco.editor.createModel(content, language, uri);
+        model.onDidChangeContent(() => {
+          options.onContentChange?.(path, model!.getValue());
+        });
+        modelsRef.current.set(path, model);
+      }
 
-    editorRef.current.setModel(model);
-  }, [options.onContentChange]);
+      editorRef.current.setModel(model);
+    },
+    [options.onContentChange],
+  );
 
   const closeFile = useCallback((path: string) => {
     const model = modelsRef.current.get(path);
-    if (model) { model.dispose(); modelsRef.current.delete(path); }
+    if (model) {
+      model.dispose();
+      modelsRef.current.delete(path);
+    }
   }, []);
 
   const getContent = useCallback((path: string): string | null => {

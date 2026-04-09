@@ -4,7 +4,7 @@ import {
   sanitizeCommitMessage,
   sanitizeRemoteName,
   validateFilePaths,
-} from '@/server/modules/lilka/tools/outbound/ports/tools/utils/git.util';
+} from '@/server/shared/common/utils/git.util';
 
 describe('git.util', () => {
   it('validates safe file paths', () => {

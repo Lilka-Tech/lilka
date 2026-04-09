@@ -43,7 +43,7 @@ export const PackageCommandSchema = z.object({
   agentRef: z.string().min(1),
 });
 
-interface PackageStepType {
+export interface PackageStepType {
   name: string;
   description: string | null;
   order: number;
@@ -57,7 +57,7 @@ interface PackageStepType {
   parallelChildren: PackageStepType[];
 }
 
-interface PackageAgencyType {
+export interface PackageAgencyType {
   name: string;
   description: string;
   outputFormat: 'md' | 'txt' | 'json';
@@ -95,7 +95,9 @@ export const LilkaPackageSchema = z
   .object({
     version: z.literal('1.0'),
     type: z.enum(['agency', 'agent', 'skill']),
-    exportedAt: z.date(),
+    exportedAt: z.union([z.date(), z.string().datetime()]).transform((val) =>
+      val instanceof Date ? val : new Date(val),
+    ),
     agency: PackageAgencySchema.optional(),
     agent: PackageAgentSchema.optional(),
     skill: PackageSkillSchema.optional(),

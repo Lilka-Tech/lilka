@@ -3,8 +3,8 @@ import { httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { config } from '../config';
 import type { AppRouter } from '@/middleware/trpc/server';
+import { config } from '../config';
 
 export const trpc = createTRPCReact<AppRouter>();
 

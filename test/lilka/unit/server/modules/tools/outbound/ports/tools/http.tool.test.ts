@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { HttpTools } from '@/server/modules/lilka/tools/outbound/ports/tools/http.tool';
+import { HttpTools } from '@/server/lilka/tools/outbound/seed/tools/general-tools/http.tool';
 
 describe('HttpTools', () => {
   it('has http_request tool', () => {

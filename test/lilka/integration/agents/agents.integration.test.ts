@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
-import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
-import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
-import { ModelService } from '@/server/modules/lilka/models/domain/services/model.service';
 
 let app: any;
 let service: AgentService;
@@ -10,13 +10,21 @@ let providerId: string;
 let modelId: string;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
+  ({ app } = await createTestApp([
+    modules.agents,
+    modules.providers,
+    modules.models,
+    modules.tools,
+  ]));
   service = app.get(AgentService);
 
   const providerService = app.get(ProviderService);
   const modelService = app.get(ModelService);
 
-  const provider = await providerService.createProvider({ name: 'TestProvider', baseUrl: 'https://api.test.com' });
+  const provider = await providerService.createProvider({
+    name: 'TestProvider',
+    baseUrl: 'https://api.test.com',
+  });
   providerId = provider.id;
   const model = await modelService.createModel({ providerId, name: 'test-model' });
   modelId = model.id;

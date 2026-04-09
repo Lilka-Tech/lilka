@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { config } from '../config';
-import { executeStream, type StreamCallback, type ErrorCallback } from '../utils/stream';
+import { type ErrorCallback, executeStream, type StreamCallback } from '../utils/stream';
 
 const { trpcUrl: TRPC_URL } = config;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskDependencyService } from '@/server/modules/lilka/tasks/domain/services/task-dependency.service';
+import { TaskDependencyService } from '@/server/lilka/tasks/domain/services/task-dependency.service';
 
 describe('TaskDependencyService', () => {
   it('handles step completed event gracefully when task not found', async () => {

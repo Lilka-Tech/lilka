@@ -1,16 +1,16 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import type { Repository } from 'typeorm';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { modules } from '../setup';
-import { AiContract } from '@/server/modules/lilka/messages/domain/contracts/ai.contract';
-import { MessageService } from '@/server/modules/lilka/messages/domain/services/message.service';
-import { ProviderEntity } from '@/server/modules/lilka/providers/domain/entities/provider.entity';
-import { ModelEntity } from '@/server/modules/lilka/models/domain/entities/model.entity';
-import { AgentEntity } from '@/server/modules/lilka/agents/domain/entities/agent.entity';
-import { MessageEntity } from '@/server/modules/lilka/messages/domain/entities/message.entity';
-import { TaskEntity } from '@/server/modules/lilka/tasks/domain/entities/task.entity';
+import type { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { collectGeneratorResult } from '../../utils/collect-generator-result';
+import { modules } from '../setup';
 
 // ---------------------------------------------------------------------------
 // Mock AI adapter that yields predetermined stream chunks
@@ -46,12 +46,8 @@ class ErrorMidStreamAiAdapter extends AiContract {
 // Helpers
 // ---------------------------------------------------------------------------
 async function seedProviderAndModel(app: INestApplication): Promise<ModelEntity> {
-  const providerRepo = app.get<Repository<ProviderEntity>>(
-    getRepositoryToken(ProviderEntity),
-  );
-  const modelRepo = app.get<Repository<ModelEntity>>(
-    getRepositoryToken(ModelEntity),
-  );
+  const providerRepo = app.get<Repository<ProviderEntity>>(getRepositoryToken(ProviderEntity));
+  const modelRepo = app.get<Repository<ModelEntity>>(getRepositoryToken(ModelEntity));
 
   const provider = await providerRepo.save(
     providerRepo.create({
@@ -76,9 +72,7 @@ async function seedAgent(
   model: ModelEntity,
   name = 'TestAgent',
 ): Promise<AgentEntity> {
-  const agentRepo = app.get<Repository<AgentEntity>>(
-    getRepositoryToken(AgentEntity),
-  );
+  const agentRepo = app.get<Repository<AgentEntity>>(getRepositoryToken(AgentEntity));
 
   return agentRepo.save(
     agentRepo.create({
@@ -90,13 +84,8 @@ async function seedAgent(
   );
 }
 
-async function seedTask(
-  app: INestApplication,
-  input = 'test input',
-): Promise<TaskEntity> {
-  const taskRepo = app.get<Repository<TaskEntity>>(
-    getRepositoryToken(TaskEntity),
-  );
+async function seedTask(app: INestApplication, input = 'test input'): Promise<TaskEntity> {
+  const taskRepo = app.get<Repository<TaskEntity>>(getRepositoryToken(TaskEntity));
   return taskRepo.save(
     taskRepo.create({
       type: 'raw',
@@ -116,11 +105,17 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
   const { HelpersModule } = require('@/server/shared/common/helpers/helpers.module');
-  const { WorkspaceToolsProvider } = require('@/server/modules/lilka/tools/outbound/ports/tools/workspace-tools.provider');
-  const { WorkspaceToolsPermissionsSeed } = require('@/server/modules/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
-  const { ProvidersSeed } = require('@/server/modules/lilka/providers/outbound/seed/provider.seed');
-  const { ModelPreferenceSeed } = require('@/server/modules/lilka/user-settings/outbound/seed/model-preference.seed');
-  const { ToolsSeed } = require('@/server/modules/lilka/tools/outbound/seed/tool.seed');
+  const {
+    WorkspaceToolsProvider,
+  } = require('@/server/lilka/tools/outbound/ports/tools/workspace-tools.provider');
+  const {
+    WorkspaceToolsPermissionsSeed,
+  } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
+  const { ProvidersSeed } = require('@/server/lilka/providers/outbound/seed/provider.seed');
+  const {
+    ModelPreferenceSeed,
+  } = require('@/server/lilka/user-settings/outbound/seed/model-preference.seed');
+  const { ToolsSeed } = require('@/server/lilka/tools/outbound/seed/tool.seed');
   const { Injectable } = require('@nestjs/common');
   const { Test } = require('@nestjs/testing');
 
@@ -166,11 +161,21 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
 
   builder.overrideProvider(AiContract).useClass(MockClass);
 
-  try { builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed); } catch {}
-  try { builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed); } catch {}
-  try { builder.overrideProvider(ToolsSeed).useClass(NoOpSeed); } catch {}
-  try { builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed); } catch {}
-  try { builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed); } catch {}
+  try {
+    builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+  } catch {}
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
@@ -227,9 +232,7 @@ describe('Streaming integration — Agent message streaming', () => {
     await collectGeneratorResult(stream);
 
     // Query messages directly via repository to avoid toolCalls relation issue
-    const msgRepo = app.get<Repository<MessageEntity>>(
-      getRepositoryToken(MessageEntity),
-    );
+    const msgRepo = app.get<Repository<MessageEntity>>(getRepositoryToken(MessageEntity));
     const messages = await msgRepo.find({
       where: { task: { id: task.id } },
       order: { createdAt: 'ASC' },
@@ -243,8 +246,6 @@ describe('Streaming integration — Agent message streaming', () => {
     expect(assistantMsg!.content).toBe('Hello World!');
   });
 });
-
-
 
 // ===========================================================================
 // 2. Edge Cases
@@ -263,9 +264,7 @@ describe('Streaming integration — Edge cases', () => {
   });
 
   it('executes agent without model configured — throws error', async () => {
-    const agentRepo = app.get<Repository<AgentEntity>>(
-      getRepositoryToken(AgentEntity),
-    );
+    const agentRepo = app.get<Repository<AgentEntity>>(getRepositoryToken(AgentEntity));
     const agentWithoutModel = await agentRepo.save(
       agentRepo.create({
         name: 'NoModelAgent',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { McpService } from '@/server/modules/lilka/mcp/domain/services/mcp.service';
+import { McpService } from '@/server/lilka/mcp/domain/services/mcp.service';
 
 describe('McpService', () => {
   it('queries MCPS with descending order', async () => {

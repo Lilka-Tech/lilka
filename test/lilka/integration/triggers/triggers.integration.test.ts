@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
 import { createTestApp, modules } from '../setup';
-import { TriggerService } from '@/server/modules/lilka/triggers/domain/services/trigger.service';
 
 let app: any;
 let service: TriggerService;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toPackageSkill } from '@/server/modules/lilka/packages/domain/mappers/skill-package.mapper';
+import { toPackageSkill } from '@/server/marketplace/packages/domain/mappers/skill-package.mapper';
 
 describe('skill-package.mapper', () => {
   it('maps SkillEntity to PackageSkill', () => {

@@ -25,10 +25,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ data, onClick, onRetry }) =>
   const badge = STATUS_BADGE[displayStatus];
 
   return (
-    <div
-      className={`task-card task-card--${displayStatus} task-card-enter`}
-      onClick={onClick}
-    >
+    <div className={`task-card task-card--${displayStatus} task-card-enter`} onClick={onClick}>
       <div className="task-card-header">
         <span className="task-card-id">#{task.id.slice(0, 8)}</span>
         <Badge label={badge.label} variant={badge.variant} size="sm" />
@@ -38,9 +35,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ data, onClick, onRetry }) =>
 
       {(dependencyInfo || displayStatus === 'failed') && (
         <div className="task-card-footer">
-          {dependencyInfo && (
-            <span className="task-card-dependency">{dependencyInfo}</span>
-          )}
+          {dependencyInfo && <span className="task-card-dependency">{dependencyInfo}</span>}
           {displayStatus === 'failed' && onRetry && (
             <Button
               variant="edit"

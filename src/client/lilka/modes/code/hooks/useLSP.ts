@@ -22,7 +22,7 @@ export function useLSP({ language, rootPath }: UseLSPOptions) {
   const connect = useCallback(async () => {
     if (!rootPath) return;
     try {
-      const session = await startMutation.mutateAsync({ language, rootPath });
+      const session = await startMutation.mutateAsync({ languageId: language, rootPath });
       setSessionId(session.id);
       setIsConnected(true);
     } catch (error) {
@@ -39,7 +39,9 @@ export function useLSP({ language, rootPath }: UseLSPOptions) {
 
   useEffect(() => {
     connect();
-    return () => { disconnect(); };
+    return () => {
+      disconnect();
+    };
   }, [rootPath]);
 
   return { isConnected, sessionId };

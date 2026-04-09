@@ -8,7 +8,11 @@
   cursor: pointer;
   gap: var(--spacing-2);
   letter-spacing: 0.01em;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    opacity var(--transition-fast);
 }
 
 .lilka-btn:disabled {
@@ -91,16 +95,16 @@
 
 /* Sizes */
 .btn-size-sm {
-  padding: var(--spacing-1) var(--spacing-2);
-  font-size: var(--text-sm);
+  padding: 3px 8px;
+  font-size: 12px;
 }
 .btn-size-md {
-  padding: var(--spacing-2) var(--spacing-4);
-  font-size: var(--text-base);
+  padding: 5px 14px;
+  font-size: 13px;
 }
 .btn-size-lg {
-  padding: var(--spacing-3) var(--spacing-6);
-  font-size: var(--text-lg);
+  padding: 8px 20px;
+  font-size: 14px;
 }
 
 .btn-full {

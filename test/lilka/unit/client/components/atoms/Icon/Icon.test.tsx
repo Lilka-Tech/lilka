@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Icon } from '@/client/components/atoms/Icon/Icon';
+import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
 
 describe('Icon', () => {
   it('exports Icon component', () => {

@@ -5,10 +5,23 @@
   background: var(--surface-container);
   position: relative;
 }
-.editor-area__monaco { flex: 1; min-height: 0; }
-.editor-area__empty {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: var(--spacing-2); color: var(--on-surface-variant); font-size: var(--text-sm);
+.editor-area__monaco {
+  flex: 1;
+  min-height: 0;
 }
-.editor-area__shortcut { font-size: var(--text-xs); color: var(--on-surface-variant); opacity: 0.6; }
+.editor-area__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+}
+.editor-area__shortcut {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+  opacity: 0.6;
+}

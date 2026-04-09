@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SubagentExecutorService } from '@/server/modules/lilka/messages/domain/services/subagent-executor.service';
+import { SubagentExecutorService } from '@/server/lilka/messages/domain/services/subagent-executor.service';
 
 describe('SubagentExecutorService', () => {
   const mockAiPort = { getModelInstance: () => ({}) } as any;
@@ -28,7 +28,12 @@ describe('SubagentExecutorService', () => {
   } as any;
 
   const createService = () =>
-    new SubagentExecutorService(mockAiPort, mockToolSetBuilder, mockMessageMapper, mockUserSettings);
+    new SubagentExecutorService(
+      mockAiPort,
+      mockToolSetBuilder,
+      mockMessageMapper,
+      mockUserSettings,
+    );
 
   describe('static properties', () => {
     it('has MAX_DEPTH of 3', () => {

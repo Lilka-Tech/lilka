@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolAdapter } from '@/server/modules/lilka/tools/outbound/adapters/tool.adapter';
+import { ToolAdapter } from '@/server/lilka/tools/outbound/adapters/tool.adapter';
 
 describe('ToolAdapter', () => {
   it('returns undefined when agent has no tool permissions', () => {

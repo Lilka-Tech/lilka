@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TriggerService } from '@/server/modules/lilka/triggers/domain/services/trigger.service';
+import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
 
 const mockRepo = {
   find: async () => [],

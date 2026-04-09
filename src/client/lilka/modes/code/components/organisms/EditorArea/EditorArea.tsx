@@ -11,11 +11,19 @@ interface EditorAreaProps {
 export function EditorArea({ onCursorChange }: EditorAreaProps) {
   const { openFiles, activeFilePath, setActiveFile, closeFile, markDirty } = useEditorTabs();
 
-  const onContentChange = useCallback((path: string) => {
-    markDirty(path, true);
-  }, [markDirty]);
+  const onContentChange = useCallback(
+    (path: string) => {
+      markDirty(path, true);
+    },
+    [markDirty],
+  );
 
-  const { containerRef, openFile: monacoOpen, closeFile: monacoClose, getContent } = useMonacoEditor({
+  const {
+    containerRef,
+    openFile: monacoOpen,
+    closeFile: monacoClose,
+    getContent,
+  } = useMonacoEditor({
     onCursorChange,
     onContentChange,
   });
@@ -32,7 +40,9 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
       return;
     }
 
-    fetch(`/trpc/filesystemRouter.readFile?input=${encodeURIComponent(JSON.stringify(activeFilePath))}`)
+    fetch(
+      `/trpc/filesystemRouter.readFile?input=${encodeURIComponent(JSON.stringify(activeFilePath))}`,
+    )
       .then((res) => res.json())
       .then((data) => {
         const content = data?.result?.data ?? '';
@@ -40,10 +50,13 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
       });
   }, [activeFilePath]);
 
-  const handleCloseTab = useCallback((path: string) => {
-    monacoClose(path);
-    closeFile(path);
-  }, [closeFile, monacoClose]);
+  const handleCloseTab = useCallback(
+    (path: string) => {
+      monacoClose(path);
+      closeFile(path);
+    },
+    [closeFile, monacoClose],
+  );
 
   return (
     <div className="editor-area">

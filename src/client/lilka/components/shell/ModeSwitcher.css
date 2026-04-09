@@ -1,45 +1,70 @@
 .mode-switcher {
   display: flex;
   align-items: center;
-  background: var(--surface-container-high);
-  border-radius: var(--radius-full);
-  padding: 4px;
-  cursor: pointer;
+  gap: 0;
+  height: 100%;
   overflow: hidden;
-  transition: max-width 250ms ease;
-  max-width: 180px;
+  transition: max-width 180ms ease;
+  max-width: 160px;
 }
 
 .mode-switcher--expanded {
-  max-width: 600px;
+  max-width: 520px;
+  overflow: visible;
 }
 
 .mode-switcher__item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: var(--radius-full);
+  gap: 5px;
+  padding: 0 12px;
+  height: 100%;
   white-space: nowrap;
   border: none;
   background: none;
   cursor: pointer;
   font-family: var(--font-family-base);
-  font-size: var(--text-sm);
+  font-size: 12px;
+  font-weight: 400;
   color: var(--on-surface-variant);
-  transition: opacity 200ms ease, transform 200ms ease;
+  position: relative;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    color 80ms ease;
+}
+
+.mode-switcher__item::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+  height: 1.5px;
+  background: transparent;
+  transition:
+    background 120ms ease,
+    transform 120ms ease;
+  border-radius: 1px 1px 0 0;
+}
+
+.mode-switcher__item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px 0 0 var(--on-surface-variant);
 }
 
 .mode-switcher__item--active {
-  background: var(--accent-container);
-  border: 1px solid rgba(6, 182, 212, 0.25);
-  color: var(--accent-hover);
-  font-weight: 600;
+  color: var(--on-surface);
+  font-weight: 500;
+}
+
+.mode-switcher__item--active::after {
+  background: var(--on-surface);
 }
 
 .mode-switcher__item--inactive {
   opacity: 0;
-  transform: translateX(-8px);
+  transform: translateX(-6px);
   pointer-events: none;
 }
 
@@ -47,24 +72,44 @@
   opacity: 1;
   transform: translateX(0);
   pointer-events: auto;
+  z-index: 1;
 }
 
 .mode-switcher__item--inactive:hover {
-  background: var(--surface-container-highest);
   color: var(--on-surface);
+}
+
+.mode-switcher__item--inactive:hover::after {
+  background: var(--outline);
 }
 
 .mode-switcher__dots {
   display: flex;
   align-items: center;
-  padding: 5px 8px;
+  padding: 0 6px;
   border: none;
   background: none;
   color: var(--on-surface-variant);
   cursor: pointer;
-  font-size: var(--text-sm);
+  font-size: 11px;
   font-family: var(--font-family-base);
-  transition: opacity 200ms ease;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease;
+  letter-spacing: 1px;
+  opacity: 0.5;
+}
+
+.mode-switcher__dots:hover {
+  opacity: 0.8;
+  color: var(--on-surface);
+}
+
+.mode-switcher__dots:focus-visible {
+  outline: none;
+  opacity: 0.8;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
 }
 
 .mode-switcher--expanded .mode-switcher__dots {
@@ -75,12 +120,18 @@
 }
 
 .mode-switcher__icon {
-  font-size: 14px;
+  display: flex;
+  align-items: center;
   line-height: 1;
+  opacity: 0.6;
+}
+
+.mode-switcher__item--active .mode-switcher__icon {
+  opacity: 0.8;
 }
 
 .mode-switcher:focus-within {
-  box-shadow: var(--focus-ring);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -101,7 +101,9 @@
   border-radius: var(--radius-md);
   padding: var(--spacing-3);
   cursor: pointer;
-  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
   border: 1px solid transparent;
 }
 
@@ -135,8 +137,13 @@
 }
 
 @keyframes task-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  50% { box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 20%, transparent); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 8px color-mix(in srgb, var(--warning) 20%, transparent);
+  }
 }
 
 .task-card-enter {

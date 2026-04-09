@@ -13,9 +13,7 @@ export function useFilteredList<T>(options: UseFilteredListOptions<T>) {
   const filtered = useMemo(() => {
     if (!items) return [];
     const field = sortField ?? searchFields[0];
-    const sorted = [...items].sort((a, b) =>
-      String(a[field]).localeCompare(String(b[field])),
-    );
+    const sorted = [...items].sort((a, b) => String(a[field]).localeCompare(String(b[field])));
     if (!search.trim()) return sorted;
     const q = search.toLowerCase();
     return sorted.filter((item) =>

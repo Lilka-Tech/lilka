@@ -14,7 +14,10 @@ export const AgentDefinitionTab: React.FC<AgentDefinitionTabProps> = ({
     <div className="agent-tab-content agent-definition-tab">
       <div className="definition-info-banner">
         <Icon name="help-circle" size={14} />
-        <span>A definicao e o system prompt do agente. Descreva quem ele e, como deve se comportar, qual o tom das respostas, quais tarefas executar e limites a respeitar.</span>
+        <span>
+          A definicao e o system prompt do agente. Descreva quem ele e, como deve se comportar, qual
+          o tom das respostas, quais tarefas executar e limites a respeitar.
+        </span>
       </div>
       <textarea
         className="agent-system-prompt-editor"

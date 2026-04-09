@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   CreateAgencySchema,
   ExecuteAgencySchema,
-} from '@/server/modules/lilka/agencies/inbound/dtos/agency.dtos';
+} from '@/server/lilka/agencies/inbound/dtos/agency.dtos';
 
 describe('Agency DTOs', () => {
   it('validates CreateAgencySchema with valid data', () => {

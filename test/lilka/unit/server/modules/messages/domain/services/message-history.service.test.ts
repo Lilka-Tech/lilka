@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'bun:test';
-import { MessageHistoryService } from '@/server/modules/lilka/messages/domain/services/message-history.service';
+import { MessageHistoryService } from '@/server/lilka/messages/domain/services/message-history.service';
 
 describe('MessageHistoryService', () => {
   it('loads history ordered by creation date', async () => {
     let capturedArgs: any;
-    const service = new MessageHistoryService(
-      {
-        create: (data: any) => data,
-        save: async (data: any) => data,
-        find: async (args: any) => {
-          capturedArgs = args;
-          return [];
-        },
-      } as any,
-    );
+    const service = new MessageHistoryService({
+      create: (data: any) => data,
+      save: async (data: any) => data,
+      find: async (args: any) => {
+        capturedArgs = args;
+        return [];
+      },
+    } as any);
 
     await service.getMessageHistory('task-1');
 
@@ -23,15 +21,13 @@ describe('MessageHistoryService', () => {
 
   it('saves user and assistant messages with the expected roles', async () => {
     const saved: any[] = [];
-    const service = new MessageHistoryService(
-      {
-        create: (data: any) => data,
-        save: async (data: any) => {
-          saved.push(data);
-          return data;
-        },
-      } as any,
-    );
+    const service = new MessageHistoryService({
+      create: (data: any) => data,
+      save: async (data: any) => {
+        saved.push(data);
+        return data;
+      },
+    } as any);
 
     await service.saveUserPrompt(
       [

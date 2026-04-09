@@ -21,7 +21,7 @@ export const UpdateListingInputSchema = z.object({
 
 export const ListingOutputSchema = z.object({
   id: z.string(),
-  sellerId: z.string(),
+  sellerId: z.string().nullable(),
   sellerName: z.string(),
   sellerAvatarUrl: z.string().nullable(),
   type: z.enum(['agency', 'agent', 'skill']),

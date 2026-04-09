@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createE2EApp, e2eModules } from './setup';
-import { ModelService } from '@/server/modules/lilka/models/domain/services/model.service';
-import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
 
 let app: any;
 let modelService: ModelService;
@@ -11,7 +11,10 @@ beforeAll(async () => {
   ({ app } = await createE2EApp([e2eModules.models, e2eModules.providers]));
   modelService = app.get(ModelService);
   const providerService = app.get(ProviderService);
-  const provider = await providerService.createProvider({ name: 'Provider', baseUrl: 'https://test.com' });
+  const provider = await providerService.createProvider({
+    name: 'Provider',
+    baseUrl: 'https://test.com',
+  });
   providerId = provider.id;
 });
 

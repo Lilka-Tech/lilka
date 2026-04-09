@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import type { UserSettingsDto } from '@/server/modules/lilka/user-settings/inbound/dtos/user-settings.dtos';
+import type { UserSettingsDto } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dtos';
 
 describe('user-settings-form helpers', () => {
   it('maps dto values into form state defaults', async () => {
     const { createUserSettingsFormState } = await import(
-      '@/client/lilka/components/organisms/UserSettings/user-settings-form.js'
+      '@/client/lilka/modes/cowork/components/organisms/UserSettings/user-settings-form.js'
     );
 
     const settings: UserSettingsDto = {
@@ -33,7 +33,7 @@ describe('user-settings-form helpers', () => {
 
   it('builds update payload and strips empty numeric fields', async () => {
     const { buildUserSettingsUpdateInput } = await import(
-      '@/client/lilka/components/organisms/UserSettings/user-settings-form.js'
+      '@/client/lilka/modes/cowork/components/organisms/UserSettings/user-settings-form.js'
     );
 
     expect(

@@ -1,18 +1,25 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import type { StepProgress, ToolCallProgress } from '../../../../hooks/useTaskProgress';
-import { trpc } from '@/client/lilka/service';
-import type { StepDto } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CopyButton } from '@/client/lilka/components/molecules/ChatMessage/CopyButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { trpc } from '@/client/lilka/service';
+import type { StepDto } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
 import type { TaskWithPosition } from '../../../../hooks/useKanbanTasks';
-import { findStepExecution, getChildSteps, getExecutableSteps, getTaskStepStatus, hasStepLiveTrace, type StepExecutionRecord } from './task-detail.helpers';
-import { toStepData, type StepData } from '../WorkflowBuilder/workflow-step-data';
+import type { StepProgress, ToolCallProgress } from '../../../../hooks/useTaskProgress';
+import { type StepData, toStepData } from '../WorkflowBuilder/workflow-step-data';
+import {
+  findStepExecution,
+  getChildSteps,
+  getExecutableSteps,
+  getTaskStepStatus,
+  hasStepLiveTrace,
+  type StepExecutionRecord,
+} from './task-detail.helpers';
 import './TaskDetailModal.css';
 
 interface TaskDetailModalProps {
@@ -24,7 +31,10 @@ interface TaskDetailModalProps {
   onDelete: () => void;
 }
 
-const STATUS_BADGE: Record<string, { variant: 'outline' | 'primary' | 'secondary' | 'error'; label: string }> = {
+const STATUS_BADGE: Record<
+  string,
+  { variant: 'outline' | 'primary' | 'secondary' | 'error'; label: string }
+> = {
   pending: { variant: 'outline', label: 'Pendente' },
   running: { variant: 'secondary', label: 'Executando' },
   completed: { variant: 'primary', label: 'Concluído' },
@@ -41,7 +51,9 @@ const LiveToolCall: React.FC<{ tc: ToolCallProgress }> = ({ tc }) => {
         onClick={() => setCollapsed(!collapsed)}
         style={{ cursor: 'pointer' }}
       >
-        <span className={`step-live-tool__status ${tc.status === 'done' ? 'step-live-tool__status--done' : ''}`}>
+        <span
+          className={`step-live-tool__status ${tc.status === 'done' ? 'step-live-tool__status--done' : ''}`}
+        >
           {tc.status === 'done' ? 'OK' : '...'}
         </span>
         <span className="step-live-tool__name">{tc.toolName}</span>
@@ -49,7 +61,11 @@ const LiveToolCall: React.FC<{ tc: ToolCallProgress }> = ({ tc }) => {
       {!collapsed && (
         <div className="step-live-tool__body">
           {tc.args != null && <pre>{JSON.stringify(tc.args, null, 2)}</pre>}
-          {tc.result != null && <pre>{typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}</pre>}
+          {tc.result != null && (
+            <pre>
+              {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
+            </pre>
+          )}
         </div>
       )}
     </div>
@@ -101,7 +117,9 @@ const ParallelChildProgress: React.FC<{
         <span className="parallel-child__icon">
           {status === 'completed' && <span style={{ color: 'var(--success)' }}>&#10003;</span>}
           {status === 'running' && <span style={{ color: 'var(--warning)' }}>&#9203;</span>}
-          {status === 'pending' && <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>}
+          {status === 'pending' && (
+            <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>
+          )}
         </span>
         <span className="parallel-child__name">{child.name}</span>
         {isRunning && (
@@ -120,7 +138,9 @@ const ParallelChildProgress: React.FC<{
       )}
       {execution?.output && (
         <div className="step-io-block step-io-block--output">
-          <div className={`step-io-label ${status === 'completed' ? 'step-io-label--output' : 'step-io-label--error'}`}>
+          <div
+            className={`step-io-label ${status === 'completed' ? 'step-io-label--output' : 'step-io-label--error'}`}
+          >
             Output
           </div>
           <div className="step-io-text">{execution.output}</div>
@@ -205,10 +225,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   const getStepIcon = (status: string) => {
     switch (status) {
-      case 'completed': return <span style={{ color: 'var(--success)' }}>&#10003;</span>;
-      case 'running': return <span style={{ color: 'var(--warning)' }}>&#9203;</span>;
-      case 'failed': return <span style={{ color: 'var(--error)' }}>&#10007;</span>;
-      default: return <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>;
+      case 'completed':
+        return <span style={{ color: 'var(--success)' }}>&#10003;</span>;
+      case 'running':
+        return <span style={{ color: 'var(--warning)' }}>&#9203;</span>;
+      case 'failed':
+        return <span style={{ color: 'var(--error)' }}>&#10007;</span>;
+      default:
+        return <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>;
     }
   };
 
@@ -298,7 +322,9 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 const stepIndex = rootSteps.findIndex((rootStep) => rootStep.id === step.id);
                 const children = getChildSteps(allStepData, step.id);
                 const hasParallelChildren = children.length > 0;
-                const liveProgress = hasParallelChildren ? undefined : getLiveProgress(step.id, stepStatus);
+                const liveProgress = hasParallelChildren
+                  ? undefined
+                  : getLiveProgress(step.id, stepStatus);
                 const hasLiveTrace = hasStepLiveTrace(liveProgress);
                 const isOpen = expandedSteps.has(step.id);
                 const canExpand = isExpandable(step.id, stepStatus);
@@ -318,9 +344,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       onClick={() => canExpand && toggleStep(step.id)}
                       style={{ cursor: canExpand ? 'pointer' : 'default' }}
                     >
-                      <span className="step-accordion-header__icon">
-                        {getStepIcon(stepStatus)}
-                      </span>
+                      <span className="step-accordion-header__icon">{getStepIcon(stepStatus)}</span>
                       <span className="step-accordion-header__name">{step.name}</span>
                       {hasParallelChildren && (
                         <span className="step-accordion-header__parallel-badge">
@@ -328,7 +352,9 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         </span>
                       )}
                       {canExpand && (
-                        <span className={`step-accordion-header__chevron ${isOpen ? 'step-accordion-header__chevron--open' : ''}`}>
+                        <span
+                          className={`step-accordion-header__chevron ${isOpen ? 'step-accordion-header__chevron--open' : ''}`}
+                        >
                           &#9660;
                         </span>
                       )}
@@ -372,8 +398,12 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                             </div>
                           )}
                           {!hasParallelChildren && execution?.output && (
-                            <div className={`step-io-block ${stepStatus === 'failed' ? 'step-io-block--error' : 'step-io-block--output'}`}>
-                              <div className={`step-io-label ${stepStatus === 'failed' ? 'step-io-label--error' : 'step-io-label--output'}`}>
+                            <div
+                              className={`step-io-block ${stepStatus === 'failed' ? 'step-io-block--error' : 'step-io-block--output'}`}
+                            >
+                              <div
+                                className={`step-io-label ${stepStatus === 'failed' ? 'step-io-label--error' : 'step-io-label--output'}`}
+                              >
                                 {stepStatus === 'failed' ? 'Erro' : 'Output'}
                               </div>
                               <div className="step-io-text">{execution.output}</div>
@@ -391,9 +421,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
             </div>
           </div>
 
-          {dependencyInfo && (
-            <div className="task-detail-dependencies">{dependencyInfo}</div>
-          )}
+          {dependencyInfo && <div className="task-detail-dependencies">{dependencyInfo}</div>}
         </div>
 
         <div className="task-detail-footer">
@@ -418,7 +446,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           </Button>
         </div>
       </div>
-    <ConfirmDialog {...dialogProps} />
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 };

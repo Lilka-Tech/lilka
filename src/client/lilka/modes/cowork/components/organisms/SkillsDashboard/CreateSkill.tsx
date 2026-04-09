@@ -13,7 +13,12 @@ interface CreateSkillProps {
   skillGroups?: { id: string; name: string }[];
 }
 
-export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, onAssistCreate, skillGroups }) => {
+export const CreateSkill: React.FC<CreateSkillProps> = ({
+  isPending,
+  onCreate,
+  onAssistCreate,
+  skillGroups,
+}) => {
   const [form, setForm] = useState<CreateSkillForm>({
     name: '',
     description: '',
@@ -44,7 +49,12 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
         tabIndex={0}
         aria-label="Criar skill com ajuda do agente"
         onClick={onAssistCreate}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAssistCreate(); } }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onAssistCreate();
+          }
+        }}
       >
         <div className="skills-create-cta__icon">
           <Icon name="bot" size={24} />
@@ -54,7 +64,8 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
             Crie skills com ajuda do agente
           </Typography>
           <Typography variant="label" color="surface-variant">
-            O assistente lateral te guia no processo, gerando skills de maior qualidade com prompts otimizados.
+            O assistente lateral te guia no processo, gerando skills de maior qualidade com prompts
+            otimizados.
           </Typography>
         </div>
         <Icon name="chevron-right" size={16} className="skills-create-cta__arrow" />
@@ -84,7 +95,9 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
           onChange={handleChange('description')}
         />
         <div className="form-field">
-          <label className="form-field__label" htmlFor="create-skill-group">Grupo (opcional)</label>
+          <label className="form-field__label" htmlFor="create-skill-group">
+            Grupo (opcional)
+          </label>
           <select
             id="create-skill-group"
             className="form-field__input"
@@ -93,7 +106,9 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
           >
             <option value="">Sem grupo</option>
             {(skillGroups ?? []).map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
             ))}
           </select>
         </div>
@@ -103,11 +118,7 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({ isPending, onCreate, o
         <Button variant="secondary" onClick={handleClear}>
           Limpar
         </Button>
-        <Button
-          variant="primary"
-          onClick={handleCreate}
-          disabled={isPending || !form.name.trim()}
-        >
+        <Button variant="primary" onClick={handleCreate} disabled={isPending || !form.name.trim()}>
           {isPending ? 'Criando...' : 'Criar Skill'}
         </Button>
       </div>

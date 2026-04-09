@@ -1,9 +1,9 @@
 import type React from 'react';
-import type { AgencyDto } from '@/server/modules/lilka/agencies/inbound/dtos/agency.dtos';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
+import type { AgencyDto } from '@/server/modules/lilka/agencies/inbound/dtos/agency.dtos';
 import { DirectoryPicker } from './DirectoryPicker';
 import { useAgencySettings } from './useAgencySettings';
 import './AgencySettingsBar.css';

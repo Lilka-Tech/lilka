@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useModels } from '../../../hooks/useModels';
-import type { ModelOption } from '../../../hooks/useModels';
 import { trpc } from '@/client/lilka/service';
+import type { ModelOption } from '../../../hooks/useModels';
+import { useModels } from '../../../hooks/useModels';
 import {
+  type AgentSkillRecord,
+  type AgentToolPermissionRecord,
   buildGroupSkillIds,
   buildGroupToolPermissions,
   buildSkillGroupsWithState,
@@ -12,8 +14,6 @@ import {
   filterSkillGroups,
   filterToolGroups,
   getToolPermissionState,
-  type AgentSkillRecord,
-  type AgentToolPermissionRecord,
   type SkillGroupWithState,
   type ToolGroupWithPermissions,
   type ToolPermissionState,
@@ -69,7 +69,11 @@ export interface AgentConfigState {
   handleDeactivateGroupSkills: (groupId: string | null) => void;
 }
 
-export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOptions): AgentConfigState {
+export function useAgentConfig({
+  agentId,
+  agent,
+  updateAgent,
+}: UseAgentConfigOptions): AgentConfigState {
   const { models } = useModels();
   const [toolsFilter, setToolsFilter] = useState('');
   const [skillsFilter, setSkillsFilter] = useState('');
@@ -91,12 +95,12 @@ export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOp
     [toolGroups, toolsFilter],
   );
 
-  const agentSkillIdSet = useMemo(
-    () => new Set(agentSkills.map((s) => s.id)),
-    [agentSkills],
-  );
+  const agentSkillIdSet = useMemo(() => new Set(agentSkills.map((s) => s.id)), [agentSkills]);
 
-  const allSkills = useMemo(() => (rawSkills ?? []) as { id: string; name: string; groupId?: string | null }[], [rawSkills]);
+  const allSkills = useMemo(
+    () => (rawSkills ?? []) as { id: string; name: string; groupId?: string | null }[],
+    [rawSkills],
+  );
 
   const skillGroups = useMemo(
     () => buildSkillGroupsWithState((rawSkillGroups ?? []) as any[], allSkills, agentSkillIdSet),

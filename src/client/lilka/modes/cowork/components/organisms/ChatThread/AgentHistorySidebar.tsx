@@ -1,16 +1,17 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAgentChat } from '../../../hooks/useAgentChat';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import { useModels } from '../../../hooks/useModels';
-import { trpc } from '@/client/lilka/service';
+import { FileAttachmentChip } from '@/client/lilka/components/atoms/FileAttachmentChip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
+import { SearchableSelect } from '@/client/lilka/components/atoms/SearchableSelect';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
-import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
-import { FileAttachmentChip } from '@/client/lilka/components/atoms/FileAttachmentChip';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import { trpc } from '@/client/lilka/service';
+import { useAgentChat } from '../../../hooks/useAgentChat';
+import { useModels } from '../../../hooks/useModels';
+import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
+import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgentHistorySidebar.css';
 
 interface Agent {
@@ -22,33 +23,75 @@ interface Agent {
 const DEFAULT_AGENT_NAME = 'Assistente Geral';
 const TURBO_AGENT_NAME = 'Turbo';
 
+const FILESYSTEM_MUTATING_TOOLS = new Set([
+  'file_delete',
+  'file_move',
+  'file_copy',
+  'file_rename',
+  'file_write',
+  'file_create',
+  'file_append',
+  'file_replace_text',
+  'dir_create',
+]);
+
 type ChatMode = 'assistant' | 'turbo';
 
 export const AgentHistorySidebar: React.FC = () => {
   const [mode, setMode] = useState<ChatMode>('assistant');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId, selectedFilePath, sidebarInputRef } = useWorkspace();
+  const {
+    setActivePanel,
+    setSelectedAgencyId,
+    setSelectedAgentId: setWorkspaceAgentId,
+    selectedFilePath,
+    sidebarInputRef,
+  } = useWorkspace();
 
-  const handleNavigate = useCallback((target: { panel: string; agencyId?: string; agentId?: string }) => {
-    setActivePanel(target.panel as Parameters<typeof setActivePanel>[0]);
-    if (target.agencyId) setSelectedAgencyId(target.agencyId);
-    if (target.agentId) setWorkspaceAgentId(target.agentId);
-  }, [setActivePanel, setSelectedAgencyId, setWorkspaceAgentId]);
+  const handleNavigate = useCallback(
+    (target: { panel: string; agencyId?: string; agentId?: string }) => {
+      setActivePanel(target.panel as Parameters<typeof setActivePanel>[0]);
+      if (target.agencyId) setSelectedAgencyId(target.agencyId);
+      if (target.agentId) setWorkspaceAgentId(target.agentId);
+    },
+    [setActivePanel, setSelectedAgencyId, setWorkspaceAgentId],
+  );
 
   const utils = trpc.useUtils();
-  const handleToolAction = useCallback((result: any) => {
-    if (result.entity === 'agency') utils.agencyRouter.queryAgencies.invalidate();
-    if (result.entity === 'agent') utils.agentRouter.queryAgents.invalidate();
-    if (result.entity === 'step') utils.stepRouter.queryStepsByAgency.invalidate();
-    if (result.entity === 'command') utils.commandRouter.queryCommands.invalidate();
-  }, [utils]);
+  const handleToolAction = useCallback(
+    (result: any) => {
+      if (result.entity === 'agency') utils.agencyRouter.queryAgencies.invalidate();
+      if (result.entity === 'agent') utils.agentRouter.queryAgents.invalidate();
+      if (result.entity === 'step') utils.stepRouter.queryStepsByAgency.invalidate();
+      if (result.entity === 'command') utils.commandRouter.queryCommands.invalidate();
+    },
+    [utils],
+  );
+
+  const handleToolComplete = useCallback(
+    (toolName: string) => {
+      if (FILESYSTEM_MUTATING_TOOLS.has(toolName)) {
+        utils.filesystemRouter.listDirectory.invalidate();
+      }
+    },
+    [utils],
+  );
 
   const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
   const { models } = useModels();
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => utils.agentRouter.queryAgents.invalidate(),
   });
+
+  const modelOptions = useMemo(() =>
+    models.map((m) => ({
+      value: m.id,
+      label: m.name,
+      group: m.providerName,
+    })),
+    [models],
+  );
 
   const { assistantId, turboId } = useMemo(() => {
     if (!agents?.length) return { assistantId: '', turboId: '' };
@@ -67,22 +110,33 @@ export const AgentHistorySidebar: React.FC = () => {
   const activeInputModalities = (activeAgent as any)?.inputModalities ?? null;
   const activeOutputModalities = (activeAgent as any)?.outputModalities ?? null;
 
-  const handleModelChange = useCallback((modelId: string) => {
-    if (!activeAgentId || !modelId) return;
-    updateAgent.mutate({ id: activeAgentId, modelId });
-  }, [activeAgentId, updateAgent]);
+  const handleModelChange = useCallback(
+    (modelId: string) => {
+      if (!activeAgentId || !modelId) return;
+      updateAgent.mutate({ id: activeAgentId, modelId });
+    },
+    [activeAgentId, updateAgent],
+  );
 
-  const chat = useAgentChat({ agentId: activeAgentId, onToolAction: handleToolAction, currentPath: selectedFilePath || '~' });
+  const chat = useAgentChat({
+    agentId: activeAgentId,
+    onToolAction: handleToolAction,
+    onToolComplete: handleToolComplete,
+    currentPath: selectedFilePath || '~',
+  });
 
   useEffect(() => {
     sidebarInputRef.current = (text: string) => {
       chat.setInput(text);
       inputRef.current?.focus();
     };
-    return () => { sidebarInputRef.current = null; };
+    return () => {
+      sidebarInputRef.current = null;
+    };
   }, [chat.setInput, sidebarInputRef]);
 
-  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
+  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } =
+    useAttachments();
 
   const toggleTurbo = useCallback(() => {
     setMode((prev) => (prev === 'turbo' ? 'assistant' : 'turbo'));
@@ -171,19 +225,14 @@ export const AgentHistorySidebar: React.FC = () => {
             <Icon name="zap" size={13} />
             Turbo
           </button>
-          <select
-            className="chat-header__model-select"
+          <SearchableSelect
+            options={modelOptions}
             value={activeModelId || ''}
-            onChange={(e) => handleModelChange(e.target.value)}
-            title="Trocar modelo do agente"
-          >
-            {!activeModelId && <option value="">Sem modelo</option>}
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.providerName})
-              </option>
-            ))}
-          </select>
+            onChange={handleModelChange}
+            placeholder="Selecione um modelo..."
+            searchPlaceholder="Buscar modelo ou provedor..."
+            className="chat-header__model-select"
+          />
         </div>
         <button
           type="button"
@@ -197,7 +246,11 @@ export const AgentHistorySidebar: React.FC = () => {
       </div>
       {activeInputModalities && (
         <div className="chat-header__badges">
-          <ModalityBadges inputModalities={activeInputModalities} outputModalities={activeOutputModalities} compact />
+          <ModalityBadges
+            inputModalities={activeInputModalities}
+            outputModalities={activeOutputModalities}
+            compact
+          />
         </div>
       )}
 
@@ -211,10 +264,22 @@ export const AgentHistorySidebar: React.FC = () => {
               Converse com {displayName}
             </Typography>
             <div className="chat-empty__suggestions">
-              <button type="button" className="chat-empty__suggestion" onClick={() => { chat.setInput('O que você pode fazer?'); }}>
+              <button
+                type="button"
+                className="chat-empty__suggestion"
+                onClick={() => {
+                  chat.setInput('O que você pode fazer?');
+                }}
+              >
                 O que você pode fazer?
               </button>
-              <button type="button" className="chat-empty__suggestion" onClick={() => { chat.setInput('Me ajude com uma tarefa'); }}>
+              <button
+                type="button"
+                className="chat-empty__suggestion"
+                onClick={() => {
+                  chat.setInput('Me ajude com uma tarefa');
+                }}
+              >
                 Me ajude com uma tarefa
               </button>
             </div>
@@ -238,9 +303,9 @@ export const AgentHistorySidebar: React.FC = () => {
             />
           );
         })}
-        {chat.isExecuting && (chat.messages.length === 0 || chat.messages[chat.messages.length - 1]?.role !== 'assistant') && (
-          <TypingIndicator />
-        )}
+        {chat.isExecuting &&
+          (chat.messages.length === 0 ||
+            chat.messages[chat.messages.length - 1]?.role !== 'assistant') && <TypingIndicator />}
         <div ref={chatEndRef} />
       </div>
 
@@ -265,14 +330,14 @@ export const AgentHistorySidebar: React.FC = () => {
           onChange={handleTextareaChange}
           onKeyDown={handleKeyDown}
           placeholder="Mensagem..."
-          disabled={!activeAgentId || chat.isExecuting}
+          disabled={!activeAgentId}
           rows={1}
         />
         <button
           type="button"
           className="chat-send-button"
           onClick={handleSend}
-          disabled={(!chat.input.trim() && attachments.length === 0) || !activeAgentId || chat.isExecuting}
+          disabled={(!chat.input.trim() && attachments.length === 0) || !activeAgentId}
           aria-label="Enviar"
         >
           <Icon name="send" size={14} />

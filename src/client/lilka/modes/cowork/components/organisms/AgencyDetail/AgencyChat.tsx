@@ -1,9 +1,12 @@
 import type React from 'react';
-import type { AgencyChatMessage } from '../../../hooks/useAgencyChat';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { ChatInput } from '@/client/lilka/components/molecules/ChatInput';
-import { ChatMessage as ChatMessageMolecule, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
+import {
+  ChatMessage as ChatMessageMolecule,
+  TypingIndicator,
+} from '@/client/lilka/components/molecules/ChatMessage';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import type { AgencyChatMessage } from '../../../hooks/useAgencyChat';
 
 interface AgencyChatProps {
   messages: AgencyChatMessage[];
@@ -20,7 +23,10 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
   onInputChange,
   onSend,
 }) => {
-  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([messages.length, isExecuting]);
+  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([
+    messages.length,
+    isExecuting,
+  ]);
 
   return (
     <div className="agency-chat">
@@ -30,8 +36,7 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
       <div className="chat-messages" ref={chatContainerRef}>
         {messages.map((msg, index) => {
           const isLastAssistant =
-            (msg.role === 'agency' || msg.role === 'assistant') &&
-            index === messages.length - 1;
+            (msg.role === 'agency' || msg.role === 'assistant') && index === messages.length - 1;
           return (
             <ChatMessageMolecule
               // biome-ignore lint/suspicious/noArrayIndexKey: Order is append-only

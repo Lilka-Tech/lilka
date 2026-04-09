@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mapChunkToTaskProgress } from '@/server/modules/lilka/tasks/domain/services/task-progress-chunk.mapper';
+import { mapChunkToTaskProgress } from '@/server/lilka/tasks/domain/services/task-progress-chunk.mapper';
 
 describe('mapChunkToTaskProgress', () => {
   const taskId = 'task-1';
@@ -13,7 +13,9 @@ describe('mapChunkToTaskProgress', () => {
   });
 
   it('maps text-delta with textDelta field', () => {
-    expect(mapChunkToTaskProgress(taskId, { type: 'text-delta', textDelta: 'via-textDelta' })).toEqual({
+    expect(
+      mapChunkToTaskProgress(taskId, { type: 'text-delta', textDelta: 'via-textDelta' }),
+    ).toEqual({
       taskId,
       type: 'text-delta',
       text: 'via-textDelta',
@@ -56,7 +58,11 @@ describe('mapChunkToTaskProgress', () => {
 
   it('maps tool-call chunks', () => {
     expect(
-      mapChunkToTaskProgress(taskId, { type: 'tool-call', toolName: 'read_file', args: { path: 'a' } }),
+      mapChunkToTaskProgress(taskId, {
+        type: 'tool-call',
+        toolName: 'read_file',
+        args: { path: 'a' },
+      }),
     ).toEqual({
       taskId,
       type: 'tool-call',
@@ -67,7 +73,11 @@ describe('mapChunkToTaskProgress', () => {
 
   it('maps tool-call with input field (fallback for args)', () => {
     expect(
-      mapChunkToTaskProgress(taskId, { type: 'tool-call', toolName: 'search', input: { q: 'test' } }),
+      mapChunkToTaskProgress(taskId, {
+        type: 'tool-call',
+        toolName: 'search',
+        input: { q: 'test' },
+      }),
     ).toEqual({
       taskId,
       type: 'tool-call',
@@ -112,9 +122,7 @@ describe('mapChunkToTaskProgress', () => {
   });
 
   it('maps error chunks with errorText field', () => {
-    expect(
-      mapChunkToTaskProgress(taskId, { type: 'error', errorText: 'detailed error' }),
-    ).toEqual({
+    expect(mapChunkToTaskProgress(taskId, { type: 'error', errorText: 'detailed error' })).toEqual({
       taskId,
       type: 'error',
       text: 'detailed error',

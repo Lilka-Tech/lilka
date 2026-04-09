@@ -39,7 +39,8 @@ export function createUserSettingsFormState(
   return {
     toolExecutionMode: settings.toolExecutionMode,
     enableStreaming: settings.enableStreaming,
-    defaultTemperature: settings.defaultTemperature ?? DEFAULT_USER_SETTINGS_FORM.defaultTemperature,
+    defaultTemperature:
+      settings.defaultTemperature ?? DEFAULT_USER_SETTINGS_FORM.defaultTemperature,
     defaultMaxTokens: stringifyOptionalNumber(settings.defaultMaxTokens),
     defaultTopP: stringifyOptionalNumber(settings.defaultTopP),
     defaultPresencePenalty: stringifyOptionalNumber(settings.defaultPresencePenalty),

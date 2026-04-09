@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskExecutionService } from '@/server/modules/lilka/tasks/domain/services/task-execution.service';
+import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
 
 describe('TaskExecutionService', () => {
   it('does not execute non-pending tasks', async () => {
@@ -131,7 +131,7 @@ describe('TaskExecutionService', () => {
         generateStream: async function* (input: any) {
           streamCalls.push(input);
           yield { type: 'text-delta', textDelta: 'chunk' } as any;
-          return `output-from-${input.agentIdOverride}`;
+          return `output-from-${input.agentId}`;
         },
       } as any,
       {
@@ -153,9 +153,9 @@ describe('TaskExecutionService', () => {
     await service.execute(task.id);
 
     expect(streamCalls).toHaveLength(2);
-    expect(streamCalls[0].agentIdOverride).toBe('agent-1');
+    expect(streamCalls[0].agentId).toBe('agent-1');
     expect(streamCalls[0].taskId).toBe('t-1');
-    expect(streamCalls[1].agentIdOverride).toBe('agent-2');
+    expect(streamCalls[1].agentId).toBe('agent-2');
     expect(streamCalls[1].taskId).toBe('t-1');
     // Second step receives output of first step as input
     expect(streamCalls[1].userPrompt).toBe('output-from-agent-1');

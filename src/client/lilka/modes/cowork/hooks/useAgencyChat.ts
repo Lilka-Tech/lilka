@@ -68,14 +68,24 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
                 }
                 return [
                   ...prev,
-                  { role: 'agency', content: fullResponse, timestamp: new Date(), chunks: parser.chunks },
+                  {
+                    role: 'agency',
+                    content: fullResponse,
+                    timestamp: new Date(),
+                    chunks: parser.chunks,
+                  },
                 ];
               });
             },
             onError: (err) => {
               setMessages((prev) => [
                 ...prev,
-                { role: 'agency', content: `Erro: ${err.message}`, timestamp: new Date(), isError: true },
+                {
+                  role: 'agency',
+                  content: `Erro: ${err.message}`,
+                  timestamp: new Date(),
+                  isError: true,
+                },
               ]);
             },
           });

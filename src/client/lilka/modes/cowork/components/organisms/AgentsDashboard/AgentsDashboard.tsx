@@ -1,12 +1,12 @@
 import type React from 'react';
-import { trpc } from '@/client/lilka/service';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { trpc } from '@/client/lilka/service';
+import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgentsDashboard.css';
@@ -27,7 +27,12 @@ export const AgentsDashboard: React.FC = () => {
 
   return (
     <div className="lilka-agents-dashboard">
-      <PanelHeader title="Agentes" icon="bot" onActionClick={() => setActivePanel('CREATE_AGENT')} actionLabel="Novo Agente" />
+      <PanelHeader
+        title="Agentes"
+        icon="bot"
+        onActionClick={() => setActivePanel('CREATE_AGENT')}
+        actionLabel="Novo Agente"
+      />
       <div className="agents-content">
         <div className="agents-header-actions">
           <Typography variant="body" color="surface-variant">
@@ -65,7 +70,11 @@ export const AgentsDashboard: React.FC = () => {
                 </Typography>
                 {(agent as AgentWithModel).model?.name && (
                   <div className="agent-card-badges">
-                    <Badge label={(agent as AgentWithModel).model!.name} variant="outline" size="sm" />
+                    <Badge
+                      label={(agent as AgentWithModel).model!.name}
+                      variant="outline"
+                      size="sm"
+                    />
                   </div>
                 )}
                 <ModalityBadges

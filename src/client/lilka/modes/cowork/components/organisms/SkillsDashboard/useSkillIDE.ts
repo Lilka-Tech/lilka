@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { useToast } from '@/client/lilka/components/molecules/Toast';
+import { trpc } from '@/client/lilka/service';
 import type { OpenTab, SkillFile } from './types';
 
 export const useSkillIDE = (skillId: string) => {
@@ -53,81 +53,94 @@ export const useSkillIDE = (skillId: string) => {
     }));
   }, []);
 
-  const closeTab = useCallback((fileId: string) => {
-    let newTabs: OpenTab[] = [];
-    setOpenTabs((prev) => {
-      newTabs = prev.filter((t) => t.fileId !== fileId);
-      return newTabs;
-    });
-    setActiveTabId((prev) => {
-      if (prev === fileId) {
-        return newTabs.length > 0 ? newTabs[newTabs.length - 1].fileId : null;
+  const closeTab = useCallback(
+    (fileId: string) => {
+      let newTabs: OpenTab[] = [];
+      setOpenTabs((prev) => {
+        newTabs = prev.filter((t) => t.fileId !== fileId);
+        return newTabs;
+      });
+      setActiveTabId((prev) => {
+        if (prev === fileId) {
+          return newTabs.length > 0 ? newTabs[newTabs.length - 1].fileId : null;
+        }
+        return prev;
+      });
+      // Flush pending save if dirty, then clean up timer
+      if (saveTimers.current[fileId]) {
+        clearTimeout(saveTimers.current[fileId]);
+        delete saveTimers.current[fileId];
+        const pendingContent = localContentsRef.current[fileId];
+        if (pendingContent !== undefined) {
+          updateFileMutation.mutate({ id: fileId, content: pendingContent });
+        }
       }
-      return prev;
-    });
-    // Flush pending save if dirty, then clean up timer
-    if (saveTimers.current[fileId]) {
-      clearTimeout(saveTimers.current[fileId]);
-      delete saveTimers.current[fileId];
-      const pendingContent = localContentsRef.current[fileId];
-      if (pendingContent !== undefined) {
-        updateFileMutation.mutate({ id: fileId, content: pendingContent });
+      setLocalContents((prev) => {
+        const next = { ...prev };
+        delete next[fileId];
+        localContentsRef.current = next;
+        return next;
+      });
+    },
+    [updateFileMutation],
+  );
+
+  const updateContent = useCallback(
+    (fileId: string, content: string) => {
+      setLocalContents((prev) => {
+        const next = { ...prev, [fileId]: content };
+        localContentsRef.current = next;
+        return next;
+      });
+      setOpenTabs((prev) => prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: true } : t)));
+
+      // Debounced auto-save
+      if (saveTimers.current[fileId]) {
+        clearTimeout(saveTimers.current[fileId]);
       }
-    }
-    setLocalContents((prev) => {
-      const next = { ...prev };
-      delete next[fileId];
-      localContentsRef.current = next;
-      return next;
-    });
-  }, [updateFileMutation]);
-
-  const updateContent = useCallback((fileId: string, content: string) => {
-    setLocalContents((prev) => {
-      const next = { ...prev, [fileId]: content };
-      localContentsRef.current = next;
-      return next;
-    });
-    setOpenTabs((prev) =>
-      prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: true } : t)),
-    );
-
-    // Debounced auto-save
-    if (saveTimers.current[fileId]) {
-      clearTimeout(saveTimers.current[fileId]);
-    }
-    saveTimers.current[fileId] = setTimeout(() => {
-      updateFileMutation.mutate(
-        { id: fileId, content },
-        {
-          onSuccess: () => {
-            setOpenTabs((prev) =>
-              prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)),
-            );
+      saveTimers.current[fileId] = setTimeout(() => {
+        updateFileMutation.mutate(
+          { id: fileId, content },
+          {
+            onSuccess: () => {
+              setOpenTabs((prev) =>
+                prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)),
+              );
+            },
           },
-        },
+        );
+      }, 800);
+    },
+    [updateFileMutation],
+  );
+
+  const createFile = useCallback(
+    (path: string) => {
+      createFileMutation.mutate({ skillId, path, content: '' });
+    },
+    [skillId, createFileMutation],
+  );
+
+  const deleteFile = useCallback(
+    (fileId: string) => {
+      closeTab(fileId);
+      deleteFileMutation.mutate(fileId);
+    },
+    [closeTab, deleteFileMutation],
+  );
+
+  const deleteFolder = useCallback(
+    (folderPath: string) => {
+      const folderFiles = files.filter(
+        (f) => f.path.startsWith(folderPath + '/') || f.path === folderPath,
       );
-    }, 800);
-  }, [updateFileMutation]);
-
-  const createFile = useCallback((path: string) => {
-    createFileMutation.mutate({ skillId, path, content: '' });
-  }, [skillId, createFileMutation]);
-
-  const deleteFile = useCallback((fileId: string) => {
-    closeTab(fileId);
-    deleteFileMutation.mutate(fileId);
-  }, [closeTab, deleteFileMutation]);
-
-  const deleteFolder = useCallback((folderPath: string) => {
-    const folderFiles = files.filter(
-      (f) => f.path.startsWith(folderPath + '/') || f.path === folderPath,
-    );
-    for (const file of folderFiles) {
-      closeTab(file.id);
-      deleteFileMutation.mutate(file.id);
-    }
-  }, [files, closeTab, deleteFileMutation]);
+      for (const file of folderFiles) {
+        closeTab(file.id);
+        deleteFileMutation.mutate(file.id);
+      }
+    },
+    [files, closeTab, deleteFileMutation],
+  );
 
   return {
     files,

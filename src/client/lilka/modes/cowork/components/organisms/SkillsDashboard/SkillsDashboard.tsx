@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
+import { ToastRenderer } from '@/client/lilka/components/molecules/Toast';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';
-import { ToastRenderer } from '@/client/lilka/components/molecules/Toast';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CreateSkill } from './CreateSkill';
 import { InstalledSkills } from './InstalledSkills';
@@ -72,7 +72,12 @@ export const SkillsDashboard: React.FC = () => {
         )}
 
         {activeTab === 'create' && (
-          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} onAssistCreate={handleAssistCreate} skillGroups={skills.skillGroups as any} />
+          <CreateSkill
+            isPending={skills.isCreatePending}
+            onCreate={skills.handleCreate}
+            onAssistCreate={handleAssistCreate}
+            skillGroups={skills.skillGroups as any}
+          />
         )}
       </div>
       <ToastRenderer toast={skills.toast} hideToast={skills.hideToast} />

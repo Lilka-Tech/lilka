@@ -3,7 +3,7 @@ import {
   truncateResponse,
   validateHeaders,
   validateUrl,
-} from '@/server/modules/lilka/tools/outbound/ports/tools/utils/http.util';
+} from '@/server/shared/common/utils/http.util';
 
 describe('http.util', () => {
   it('validates public URLs', () => {

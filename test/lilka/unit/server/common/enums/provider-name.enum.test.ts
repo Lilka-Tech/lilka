@@ -16,5 +16,18 @@ describe('ProviderName', () => {
     expect(String(ProviderName.TOGETHER)).toBe('together');
     expect(String(ProviderName.REPLICATE)).toBe('replicate');
     expect(String(ProviderName.GROK)).toBe('grok');
+    expect(String(ProviderName.LMSTUDIO)).toBe('lmstudio');
+    expect(String(ProviderName.LLAMACPP)).toBe('llamacpp');
+    expect(String(ProviderName.VLLM)).toBe('vllm');
+    expect(String(ProviderName.DEEPSEEK)).toBe('deepseek');
+    expect(String(ProviderName.PERPLEXITY)).toBe('perplexity');
+    expect(String(ProviderName.FIREWORKS)).toBe('fireworks');
+    expect(String(ProviderName.CEREBRAS)).toBe('cerebras');
+    expect(String(ProviderName.SAMBANOVA)).toBe('sambanova');
+  });
+
+  it('enum has exactly 21 members', () => {
+    const values = Object.values(ProviderName);
+    expect(values.length).toBe(21);
   });
 });

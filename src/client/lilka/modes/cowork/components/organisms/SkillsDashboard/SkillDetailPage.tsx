@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
-import { trpc } from '@/client/lilka/service';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
+import { trpc } from '@/client/lilka/service';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { SkillIDE } from './SkillIDE';
 import './SkillsDashboard.css';
@@ -61,23 +61,32 @@ export const SkillDetailPage: React.FC = () => {
     }
   });
 
-  const handleNameChange = useCallback((value: string) => {
-    setName(value);
-    if (value.trim()) debouncedSave('name', value);
-  }, [debouncedSave]);
+  const handleNameChange = useCallback(
+    (value: string) => {
+      setName(value);
+      if (value.trim()) debouncedSave('name', value);
+    },
+    [debouncedSave],
+  );
 
-  const handleDescriptionChange = useCallback((value: string) => {
-    setDescription(value);
-    if (value.trim()) debouncedSave('description', value);
-  }, [debouncedSave]);
+  const handleDescriptionChange = useCallback(
+    (value: string) => {
+      setDescription(value);
+      if (value.trim()) debouncedSave('description', value);
+    },
+    [debouncedSave],
+  );
 
-  const handleGroupChange = useCallback((value: string) => {
-    const newGroupId = value === '' ? null : value;
-    setGroupId(newGroupId);
-    if (selectedSkillId) {
-      updateSkill.mutate({ id: selectedSkillId, groupId: newGroupId });
-    }
-  }, [selectedSkillId, updateSkill]);
+  const handleGroupChange = useCallback(
+    (value: string) => {
+      const newGroupId = value === '' ? null : value;
+      setGroupId(newGroupId);
+      if (selectedSkillId) {
+        updateSkill.mutate({ id: selectedSkillId, groupId: newGroupId });
+      }
+    },
+    [selectedSkillId, updateSkill],
+  );
 
   const handleDelete = async () => {
     if (!selectedSkillId) return;
@@ -117,11 +126,7 @@ export const SkillDetailPage: React.FC = () => {
 
   return (
     <div className="lilka-skills-dash">
-      <PanelHeader
-        title={skill.name}
-        icon="sparkles"
-        onBack={() => setActivePanel('SKILLS')}
-      />
+      <PanelHeader title={skill.name} icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
       <div className="skills-body skill-edit-body">
         <div className="skill-edit-fields">
           <FormField
@@ -137,7 +142,9 @@ export const SkillDetailPage: React.FC = () => {
             onChange={(e) => handleDescriptionChange(e.target.value)}
           />
           <div className="form-field">
-            <label className="form-field__label" htmlFor="skill-group">Grupo</label>
+            <label className="form-field__label" htmlFor="skill-group">
+              Grupo
+            </label>
             <select
               id="skill-group"
               className="form-field__input"
@@ -146,7 +153,9 @@ export const SkillDetailPage: React.FC = () => {
             >
               <option value="">Sem grupo</option>
               {(skillGroups ?? []).map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
               ))}
             </select>
           </div>
@@ -166,11 +175,7 @@ export const SkillDetailPage: React.FC = () => {
                 Esta ação é permanente e remove o arquivo da skill.
               </Typography>
             </div>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleDelete}
-            >
+            <Button variant="danger" size="sm" onClick={handleDelete}>
               Excluir Skill
             </Button>
           </div>

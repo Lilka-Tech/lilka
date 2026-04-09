@@ -1,11 +1,11 @@
+import { AppShell } from './components/shell/AppShell';
 import { AppModeProvider } from './contexts/AppModeContext';
 import { AuthProvider } from './contexts/AuthContext';
-import { TRPCProvider } from './service';
-import { ProjectProvider } from './modes/code/contexts/ProjectContext';
 import { EditorProvider } from './modes/code/contexts/EditorContext';
+import { ProjectProvider } from './modes/code/contexts/ProjectContext';
 import { TerminalProvider } from './modes/code/contexts/TerminalContext';
 import { WorkspaceProvider } from './modes/cowork/components/pages/Workspace/WorkspaceContext';
-import { AppShell } from './components/shell/AppShell';
+import { TRPCProvider } from './service';
 
 export function App() {
   return (

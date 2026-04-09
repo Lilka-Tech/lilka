@@ -9,7 +9,12 @@ interface WorkflowCanvasProps {
   columns: WorkflowColumn[];
   selectedStepId: string | null;
   executingStepId?: string | null;
-  agents: { id: string; name: string; inputModalities?: string[] | null; outputModalities?: string[] | null }[];
+  agents: {
+    id: string;
+    name: string;
+    inputModalities?: string[] | null;
+    outputModalities?: string[] | null;
+  }[];
   agencies: { id: string; name: string }[];
   onSelectStep: (id: string | null) => void;
   onAddSequential: (afterOrder: number) => void;
@@ -67,7 +72,13 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
 
   const renderStepNode = (
     step: StepData,
-    opts: { isDraggable?: boolean; isEntrypoint?: boolean; isOutput?: boolean; isParallel?: boolean; hasParallels?: boolean } = {},
+    opts: {
+      isDraggable?: boolean;
+      isEntrypoint?: boolean;
+      isOutput?: boolean;
+      isParallel?: boolean;
+      hasParallels?: boolean;
+    } = {},
   ) => (
     <StepNode
       key={step.id}
@@ -90,9 +101,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       reexecutions={step.numberOfReexecutions}
       isQualityGate={step.isQualityGate}
       returnToStepName={
-        step.returnToStepId
-          ? allSteps.find((s) => s.id === step.returnToStepId)?.name
-          : undefined
+        step.returnToStepId ? allSteps.find((s) => s.id === step.returnToStepId)?.name : undefined
       }
       maxRetries={step.maxRetries}
       agents={agents}
@@ -125,7 +134,9 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         return (
           <React.Fragment key={col.parentStep.id}>
             {i > 0 && <StepConnector />}
-            <div className={`step-column ${hasParallels && !isFirst && !isLast ? 'step-column--has-parallels' : ''}`}>
+            <div
+              className={`step-column ${hasParallels && !isFirst && !isLast ? 'step-column--has-parallels' : ''}`}
+            >
               {hasParallels ? (
                 <>
                   {renderStepNode(col.parentStep, {

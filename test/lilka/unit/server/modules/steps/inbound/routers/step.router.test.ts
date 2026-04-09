@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { StepRouter } from '@/server/modules/lilka/steps/inbound/routers/step.router';
+import { StepRouter } from '@/server/lilka/steps/inbound/routers/step.router';
 
 describe('StepRouter', () => {
   it('delegates querySteps to service', async () => {

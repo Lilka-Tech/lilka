@@ -14,20 +14,33 @@ interface CollapsibleBlockProps {
 }
 
 export const CollapsibleBlock: React.FC<CollapsibleBlockProps> = ({
-  variant, icon, label, isActive, defaultCollapsed = false, className, children,
+  variant,
+  icon,
+  label,
+  isActive,
+  defaultCollapsed = false,
+  className,
+  children,
 }) => {
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   return (
-    <div className={`collapsible-block collapsible-block--${variant} ${isActive ? 'collapsible-block--active' : ''} ${className ?? ''}`}>
-      <button type="button" className="collapsible-block__header" onClick={() => setCollapsed(!collapsed)}>
+    <div
+      className={`collapsible-block collapsible-block--${variant} ${isActive ? 'collapsible-block--active' : ''} ${className ?? ''}`}
+    >
+      <button
+        type="button"
+        className="collapsible-block__header"
+        onClick={() => setCollapsed(!collapsed)}
+        aria-expanded={!collapsed}
+      >
         <span className="collapsible-block__icon">{icon}</span>
         <span className="collapsible-block__label">{label}</span>
-        <span className="collapsible-block__toggle">{collapsed ? '+' : '-'}</span>
+        <span className={`collapsible-block__toggle ${collapsed ? 'collapsible-block__toggle--collapsed' : ''}`}>
+          {'\u25BE'}
+        </span>
       </button>
-      {!collapsed && (
-        <div className="collapsible-block__body">{children}</div>
-      )}
+      {!collapsed && <div className="collapsible-block__body">{children}</div>}
     </div>
   );
 };

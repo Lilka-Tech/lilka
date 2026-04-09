@@ -1,7 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
-import { executeStream, type StreamCallback, type ErrorCallback } from '@/client/lilka/utils/stream';
+import {
+  type ErrorCallback,
+  executeStream,
+  type StreamCallback,
+} from '@/client/lilka/utils/stream';
 
 const { trpcUrl: TRPC_URL } = config;
 

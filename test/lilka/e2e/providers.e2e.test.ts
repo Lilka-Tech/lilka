@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createE2EApp, e2eModules } from './setup';
-import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
 
 let app: any;
 let service: ProviderService;

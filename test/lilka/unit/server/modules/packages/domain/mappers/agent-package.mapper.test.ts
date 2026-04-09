@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toPackageAgent } from '@/server/modules/lilka/packages/domain/mappers/agent-package.mapper';
+import { toPackageAgent } from '@/server/marketplace/packages/domain/mappers/agent-package.mapper';
 
 describe('agent-package.mapper', () => {
   it('maps AgentEntity to PackageAgent', () => {

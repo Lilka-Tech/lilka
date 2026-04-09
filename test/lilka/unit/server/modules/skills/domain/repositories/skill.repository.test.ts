@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillRepositoryService } from '@/server/modules/lilka/skills/domain/repositories/skill.repository';
+import { SkillRepositoryService } from '@/server/lilka/skills/domain/repositories/skill.repository';
 
 describe('SkillRepositoryService', () => {
   it('finds all skills', async () => {

@@ -9,10 +9,18 @@
   font-size: 11px;
   color: var(--on-surface-variant);
 }
-.status-bar__left, .status-bar__right {
+.status-bar__left,
+.status-bar__right {
   display: flex;
   gap: var(--spacing-4);
 }
-.status-bar__item { white-space: nowrap; }
-.status-bar__agent--idle { color: var(--success); }
-.status-bar__agent--thinking, .status-bar__agent--executing { color: var(--warning); }
+.status-bar__item {
+  white-space: nowrap;
+}
+.status-bar__agent--idle {
+  color: var(--success);
+}
+.status-bar__agent--thinking,
+.status-bar__agent--executing {
+  color: var(--warning);
+}

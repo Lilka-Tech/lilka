@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { resolveWorkspacePanel } from '@/client/lilka/components/pages/Workspace/panel-registry';
+import { resolveWorkspacePanel } from '@/client/lilka/modes/cowork/components/pages/Workspace/panel-registry';
 
 describe('resolveWorkspacePanel', () => {
   it('returns the component registered for the active panel', () => {

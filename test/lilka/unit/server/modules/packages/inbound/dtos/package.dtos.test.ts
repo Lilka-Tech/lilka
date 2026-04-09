@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { LilkaPackageSchema } from '@/server/modules/lilka/packages/inbound/dtos/package.dtos';
+import { LilkaPackageSchema } from '@/server/marketplace/packages/inbound/dtos/package.dtos';
 
 describe('LilkaPackageSchema', () => {
   const validSkillPackage = {
     version: '1.0',
     type: 'skill',
-    exportedAt: '2026-04-03T00:00:00.000Z',
+    exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     skill: {
       name: 'Test Skill',
       description: 'A test skill',
@@ -20,7 +20,7 @@ describe('LilkaPackageSchema', () => {
   const validAgentPackage = {
     version: '1.0',
     type: 'agent',
-    exportedAt: '2026-04-03T00:00:00.000Z',
+    exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     agent: {
       name: 'Test Agent',
       description: 'A test agent',
@@ -49,7 +49,7 @@ describe('LilkaPackageSchema', () => {
   const validAgencyPackage = {
     version: '1.0',
     type: 'agency',
-    exportedAt: '2026-04-03T00:00:00.000Z',
+    exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     agency: {
       name: 'Test Agency',
       description: 'A test agency',

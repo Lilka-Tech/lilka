@@ -15,7 +15,7 @@
 }
 
 .panel-icon {
-  color: var(--accent);
+  color: var(--on-surface-variant);
 }
 
 .panel-center-group {
@@ -40,7 +40,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .panel-sidebar-toggle:hover {

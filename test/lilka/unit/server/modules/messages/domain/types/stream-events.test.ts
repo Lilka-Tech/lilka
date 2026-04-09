@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { getStreamText } from '@/server/modules/lilka/messages/domain/types/stream-events';
-import type { AppStreamTextDelta, AppStreamReasoningDelta } from '@/server/modules/lilka/messages/domain/types/stream-events';
+import type {
+  AppStreamReasoningDelta,
+  AppStreamTextDelta,
+} from '@/server/lilka/messages/domain/types/stream-events';
+import { getStreamText } from '@/server/lilka/messages/domain/types/stream-events';
 
 describe('getStreamText', () => {
   it('extracts text from textDelta field (highest priority)', () => {

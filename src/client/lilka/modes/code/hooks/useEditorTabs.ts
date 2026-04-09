@@ -13,5 +13,14 @@ export function useEditorTabs() {
     for (const file of openFiles) closeFile(file.path);
   };
 
-  return { openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty, closeOtherTabs, closeAllTabs };
+  return {
+    openFiles,
+    activeFilePath,
+    openFile,
+    closeFile,
+    setActiveFile,
+    markDirty,
+    closeOtherTabs,
+    closeAllTabs,
+  };
 }

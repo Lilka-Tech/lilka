@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { TaskDto } from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
-import { trpc } from '@/client/lilka/service';
+import {
+  ENTRYPOINT_STEP_NAME,
+  isStepExecutable,
+  OUTPUT_STEP_NAME,
+} from '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
 import type { StepData } from '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data';
-import { isStepExecutable, ENTRYPOINT_STEP_NAME, OUTPUT_STEP_NAME } from '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
+import { trpc } from '@/client/lilka/service';
+import type { TaskDto } from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
 
 export interface TaskData extends TaskDto {
   id: string;
@@ -38,14 +42,14 @@ export function useKanbanTasks(agencyId: string) {
     });
   const typedTasks = tasks as unknown as TaskData[];
 
-  const hasActiveTasks = typedTasks.some(
-    (t) => t.status === 'pending' || t.status === 'running',
-  );
+  const hasActiveTasks = typedTasks.some((t) => t.status === 'pending' || t.status === 'running');
 
-  const { data: steps = [], isLoading: stepsLoading } =
-    trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, {
+  const { data: steps = [], isLoading: stepsLoading } = trpc.stepRouter.queryStepsByAgency.useQuery(
+    agencyId,
+    {
       enabled: !!agencyId,
-    });
+    },
+  );
   const typedSteps = steps as StepData[];
 
   trpc.tasksRouter.subscribeToTasks.useSubscription(agencyId, {
@@ -89,9 +93,7 @@ export function useKanbanTasks(agencyId: string) {
   });
 
   const columns = useMemo(() => {
-    const allRootSteps = typedSteps
-      .filter((s) => !s.parentId)
-      .sort((a, b) => a.order - b.order);
+    const allRootSteps = typedSteps.filter((s) => !s.parentId).sort((a, b) => a.order - b.order);
 
     if (allRootSteps.length === 0) return [];
 
@@ -140,9 +142,7 @@ export function useKanbanTasks(agencyId: string) {
       }
 
       // Find the first uncompleted executable step
-      const currentStepIndex = executableSteps.findIndex(
-        (s) => !completedIds.includes(s.id),
-      );
+      const currentStepIndex = executableSteps.findIndex((s) => !completedIds.includes(s.id));
 
       if (currentStepIndex === -1) {
         // All executable steps completed
@@ -168,17 +168,12 @@ export function useKanbanTasks(agencyId: string) {
     isLoading: tasksLoading || stepsLoading,
     searchText,
     setSearchText,
-    createTask: (input: {
-      input: string;
-      targetStepId?: string;
-      dependsOnTaskId?: string;
-    }) => createTask.mutateAsync([{ type: 'agency' as const, agencyId, ...input }]),
+    createTask: (input: { input: string; targetStepId?: string; dependsOnTaskId?: string }) =>
+      createTask.mutateAsync([{ type: 'agency' as const, agencyId, ...input }]),
     deleteTask: (taskId: string) => deleteTask.mutate(taskId),
     retryTask: (taskId: string) => retryTask.mutate(taskId),
     isCreating: createTask.isPending,
     allTasks: typedTasks,
-    rootSteps: typedSteps
-      .filter((s) => !s.parentId)
-      .sort((a, b) => a.order - b.order),
+    rootSteps: typedSteps.filter((s) => !s.parentId).sort((a, b) => a.order - b.order),
   };
 }

@@ -46,7 +46,10 @@
   font-size: var(--text-xs);
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   white-space: nowrap;
 }
 
@@ -84,7 +87,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .chat-new-btn:hover {
@@ -135,7 +141,9 @@
   font-family: var(--font-family-base);
   font-size: var(--text-xs);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .chat-empty__suggestion:hover {
@@ -197,7 +205,9 @@
   cursor: pointer;
   color: var(--on-accent);
   flex-shrink: 0;
-  transition: background 0.15s, opacity 0.15s;
+  transition:
+    background 0.15s,
+    opacity 0.15s;
 }
 
 .chat-send-button:hover:not(:disabled) {
@@ -218,34 +228,8 @@
 }
 
 .chat-header__model-select {
-  font-size: 10px;
-  font-family: var(--font-family-base);
-  color: var(--on-surface-variant);
-  background: transparent;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  padding: 2px 4px;
-  cursor: pointer;
-  max-width: 140px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  outline: none;
-  transition: border-color 0.15s, color 0.15s;
-}
-
-.chat-header__model-select:hover {
-  border-color: var(--accent);
-  color: var(--on-surface);
-}
-
-.chat-header__model-select:focus {
-  border-color: var(--accent);
-}
-
-.chat-header__model-select option {
-  background: var(--surface-container);
-  color: var(--on-surface);
+  flex: 1;
+  min-width: 0;
 }
 
 .chat-header__badges {

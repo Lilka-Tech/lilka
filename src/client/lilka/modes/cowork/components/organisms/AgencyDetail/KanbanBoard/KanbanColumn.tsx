@@ -35,11 +35,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
               key={t.task.id}
               data={t}
               onClick={() => onTaskClick(t)}
-              onRetry={
-                t.displayStatus === 'failed'
-                  ? () => onRetry(t.task.id)
-                  : undefined
-              }
+              onRetry={t.displayStatus === 'failed' ? () => onRetry(t.task.id) : undefined}
             />
           ))
         )}

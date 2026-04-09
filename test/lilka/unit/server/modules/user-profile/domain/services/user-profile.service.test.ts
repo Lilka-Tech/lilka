@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'bun:test';
-import { UserProfileService } from '@/server/modules/lilka/user-profile/domain/services/user-profile.service';
+import { UserProfileService } from '@/server/lilka/user-profile/domain/services/user-profile.service';
 
 function makeMockRepo() {
   let stored: any = null;
 
   return {
     findOne: async () => stored,
-    create: (data: any) => ({ id: 'profile-1', isLinked: false, auth0Id: null, email: null, name: null, avatarUrl: null, ...data }),
+    create: (data: any) => ({
+      id: 'profile-1',
+      isLinked: false,
+      auth0Id: null,
+      email: null,
+      name: null,
+      avatarUrl: null,
+      ...data,
+    }),
     save: async (data: any) => {
       stored = data;
       return data;

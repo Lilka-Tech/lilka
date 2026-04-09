@@ -65,7 +65,6 @@
   flex: 1;
 }
 
-
 /* Create skill */
 .skills-create-hint {
   margin-bottom: var(--spacing-2);
@@ -214,7 +213,9 @@
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .skills-create-cta:hover {
@@ -263,7 +264,7 @@
 
 .skills-create-divider::before,
 .skills-create-divider::after {
-  content: '';
+  content: "";
   flex: 1;
   height: 1px;
   background: var(--outline-variant);
