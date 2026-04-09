@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { jsonSchema, tool, type ToolSet } from 'ai';
 import { ToolDiscoveryService } from '@/server/modules/lilka/tools/domain/services/tool-discovery.service';
 
-interface ToolPermissionInput {
+export interface ToolPermissionInput {
   tool?: { name: string } | null;
   needsApproval: boolean;
 }
@@ -66,6 +66,17 @@ export class ToolSetBuilderService {
           this.discovery.execute(name, args ?? {}, permittedNames),
       }),
     };
+  }
+
+  extractApprovalRequired(permissions: ToolPermissionInput[]): Set<string> {
+    const approvalSet = new Set<string>();
+    for (const permission of permissions) {
+      const toolName = permission.tool?.name;
+      if (toolName && permission.needsApproval) {
+        approvalSet.add(toolName);
+      }
+    }
+    return approvalSet;
   }
 
   private extractPermittedNames(

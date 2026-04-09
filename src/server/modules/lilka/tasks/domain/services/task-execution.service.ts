@@ -131,7 +131,7 @@ export class TaskExecutionService {
 
   private forwardChunk(
     taskId: string,
-    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | QualityGateResultEvent,
+    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | QualityGateResultEvent | { type: string; [key: string]: unknown },
   ) {
     if (!('type' in chunk)) return;
 

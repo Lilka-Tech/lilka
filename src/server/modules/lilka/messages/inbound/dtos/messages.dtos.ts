@@ -6,3 +6,10 @@ export const GenerateMessageStreamOptionsSchema = z.object({
 });
 
 export type GenerateMessageStreamOptions = z.infer<typeof GenerateMessageStreamOptionsSchema>;
+
+export const MutationRespondToToolApprovalInput = z.object({
+  requestId: z.string(),
+  approved: z.boolean(),
+});
+
+export type RespondToToolApprovalInput = z.infer<typeof MutationRespondToToolApprovalInput>;
