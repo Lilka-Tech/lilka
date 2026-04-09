@@ -113,18 +113,12 @@ describe('ToolDiscoveryService', () => {
       expect(results).toHaveLength(2);
     });
 
-    it('matches multiple query terms (OR logic, ranked by relevance)', () => {
+    it('matches multiple query terms (AND logic, ranked by relevance)', () => {
       const service = createService();
       const results = service.search('file read', false, allPermissions);
-      expect(results).toHaveLength(2);
-      // file_read matches both "file" (name) and "read" (name + desc), so it ranks first
+      // AND logic: all terms must match — only file_read matches both "file" and "read"
+      expect(results).toHaveLength(1);
       expect(results[0].name).toBe('file_read');
-      // file_write matches "file" (name) but not "read", so it ranks lower
-      expect(results[1].name).toBe('file_write');
-      // git_status and list_agencies should not be in results
-      const names = results.map((r: any) => r.name);
-      expect(names).not.toContain('git_status');
-      expect(names).not.toContain('list_agencies');
     });
 
     it('includes workspace tools in results', () => {

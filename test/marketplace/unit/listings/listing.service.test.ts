@@ -72,6 +72,13 @@ function makeMockListingRepo() {
       store.delete(id);
       return { affected: 1 };
     },
+    increment: async (conditions: any, propertyPath: string, value: number) => {
+      const entity = store.get(conditions.id);
+      if (entity) {
+        entity[propertyPath] = (entity[propertyPath] ?? 0) + value;
+        store.set(conditions.id, entity);
+      }
+    },
     _store: store,
   } as any;
 }
