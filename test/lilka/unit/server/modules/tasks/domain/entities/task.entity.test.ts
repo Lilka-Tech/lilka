@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TaskEntity } from '@/server/modules/lilka/tasks/domain/entities/task.entity';
 
 describe('TaskEntity', () => {
   it('can be instantiated', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
+import { SkillRouter } from '@/server/modules/lilka/skills/inbound/routers/skill.router';
 
 describe('SkillRouter', () => {
   it('delegates querySkills to service', async () => {

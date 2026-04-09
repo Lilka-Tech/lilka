@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { UserSettingsRouter } from '@/server/lilka/user-settings/inbound/routers/user-settings.router';
+import { UserSettingsRouter } from '@/server/modules/lilka/user-settings/inbound/routers/user-settings.router';
 
 describe('UserSettingsRouter', () => {
   it('delegates queryUserSettings to service', async () => {

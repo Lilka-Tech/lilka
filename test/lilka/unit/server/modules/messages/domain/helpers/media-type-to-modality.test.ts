@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mediaTypeToModality } from '@/server/lilka/messages/domain/helpers/media-type-to-modality';
+import { mediaTypeToModality } from '@/server/modules/lilka/messages/domain/helpers/media-type-to-modality';
 
 describe('mediaTypeToModality', () => {
   it('returns image for image/* types', () => {

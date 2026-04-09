@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CommandRouter } from '@/server/lilka/commands/inbound/routers/command.router';
+import { CommandRouter } from '@/server/modules/lilka/commands/inbound/routers/command.router';
 
 describe('CommandRouter', () => {
   it('delegates queryCommands to service', async () => {

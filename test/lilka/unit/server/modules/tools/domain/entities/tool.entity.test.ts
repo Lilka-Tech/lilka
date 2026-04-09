@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { ToolEntity } from '@/server/modules/lilka/tools/domain/entities/tool.entity';
 
 describe('ToolEntity', () => {
   it('can be instantiated', () => {

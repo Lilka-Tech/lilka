@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GitTools } from '@/server/lilka/tools/outbound/seed/tools/git-tools/git.tool';
+import { GitTools } from '@/server/modules/lilka/tools/outbound/seed/tools/git-tools/git.tool';
 
 describe('GitTools', () => {
   it('combines all git sub-tools', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ProviderModel } from '@/server/lilka/models/outbound/seed/types/provider-model.type';
+import type { ProviderModel } from '@/server/modules/lilka/models/outbound/seed/types/provider-model.type';
 
 describe('ProviderModel type', () => {
   it('requires id field', () => {

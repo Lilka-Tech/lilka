@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { trpc } from '../../../service';
+import { trpc } from '@/client/lilka/service';
 import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from './trigger-form.types';

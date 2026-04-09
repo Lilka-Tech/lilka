@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
+import { MessageService } from '@/server/modules/lilka/messages/domain/services/message.service';
 import { collectGeneratorResult } from '../../../../../../utils/collect-generator-result';
 
 describe('MessageService.generateStream', () => {

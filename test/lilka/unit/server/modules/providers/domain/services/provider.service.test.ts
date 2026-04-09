@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
 
 describe('ProviderService', () => {
   it('queries all providers', async () => {

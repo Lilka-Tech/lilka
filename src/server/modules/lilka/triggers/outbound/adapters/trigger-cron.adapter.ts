@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import * as cron from 'node-cron';
-import { TaskRepository } from '@/server/modules/tasks/domain/repositories/task.repository';
-import { TaskExecutionService } from '@/server/modules/tasks/domain/services/task-execution.service';
+import { TaskRepository } from '@/server/modules/lilka/tasks/domain/repositories/task.repository';
+import { TaskExecutionService } from '@/server/modules/lilka/tasks/domain/services/task-execution.service';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { TriggerService } from '../../domain/services/trigger.service';
 

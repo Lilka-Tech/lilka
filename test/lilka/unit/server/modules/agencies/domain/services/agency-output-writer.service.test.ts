@@ -3,7 +3,7 @@ import {
   AgencyOutputWriterService,
   buildAgencyOutputFilename,
   resolveAgencyOutputDirectory,
-} from '@/server/lilka/agencies/domain/services/agency-output-writer.service';
+} from '@/server/modules/lilka/agencies/domain/services/agency-output-writer.service';
 
 describe('AgencyOutputWriterService helpers', () => {
   it('resolves tilde output paths against the provided home directory', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
 
 describe('AgentService', () => {
   it('queries agents with full relations', async () => {

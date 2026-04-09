@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
 
 let app: any;

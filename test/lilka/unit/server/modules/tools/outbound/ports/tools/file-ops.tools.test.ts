@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { FileOpsTools } from '@/server/lilka/tools/outbound/seed/tools/file-system-tools/file-ops.tools';
+import { FileOpsTools } from '@/server/modules/lilka/tools/outbound/seed/tools/file-system-tools/file-ops.tools';
 
 describe('FileOpsTools', () => {
   it('has file_delete, file_move, file_copy, file_rename tools', () => {

@@ -1,22 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
-import { AgentSeed } from '@/server/lilka/agents/outbound/seed/agent.seed';
-import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
-import { ModelService } from '@/server/lilka/models/domain/services/model.service';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
-import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
-import { SkillsRegistry } from '@/server/lilka/skills/outbound/adapters/skill.registry';
-import { StepService } from '@/server/lilka/steps/domain/services/step.service';
-import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.provider';
-import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
-import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
-import { TriggerWatcherAdapter } from '@/server/lilka/triggers/outbound/adapters/trigger-watcher.adapter';
-import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { UserSettingsService } from '@/server/lilka/user-settings/domain/services/user-settings.service';
+import { AgencyService } from '@/server/modules/lilka/agencies/domain/services/agency.service';
+import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
+import { AgentSeed } from '@/server/modules/lilka/agents/outbound/seed/agent.seed';
+import { CommandService } from '@/server/modules/lilka/commands/domain/services/command.service';
+import { ModelService } from '@/server/modules/lilka/models/domain/services/model.service';
+import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
+import { SkillService } from '@/server/modules/lilka/skills/domain/services/skill.service';
+import { SkillsRegistry } from '@/server/modules/lilka/skills/outbound/adapters/skill.registry';
+import { StepService } from '@/server/modules/lilka/steps/domain/services/step.service';
+import { TaskRepository } from '@/server/modules/lilka/tasks/domain/repositories/task.repository';
+import { WorkspaceToolsProvider } from '@/server/modules/lilka/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.provider';
+import { WorkspaceToolsPermissionsSeed } from '@/server/modules/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
+import { TriggerService } from '@/server/modules/lilka/triggers/domain/services/trigger.service';
+import { TriggerWatcherAdapter } from '@/server/modules/lilka/triggers/outbound/adapters/trigger-watcher.adapter';
+import { UserSettingsEntity } from '@/server/modules/lilka/user-settings/domain/entities/user-settings.entity';
+import { UserSettingsService } from '@/server/modules/lilka/user-settings/domain/services/user-settings.service';
 import { createE2EApp, e2eModules } from './setup';
 
 @Injectable()
