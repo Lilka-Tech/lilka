@@ -17,6 +17,7 @@ afterAll(async () => {
 describe('Triggers E2E', () => {
   it('creates, queries, and deletes triggers', async () => {
     const trigger = await service.createTrigger({
+      type: 'file-watch',
       folderPath: '/tmp/e2e',
       agencyId: '00000000-0000-0000-0000-000000000000',
       isActive: false,

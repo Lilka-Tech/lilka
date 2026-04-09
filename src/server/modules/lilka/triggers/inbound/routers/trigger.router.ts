@@ -1,4 +1,5 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import * as cron from 'node-cron';
 import { TriggerService } from '../../domain/services/trigger.service';
 import {
   type CreateTriggerInput,
@@ -11,6 +12,8 @@ import {
   QueryTriggerByIdInput,
   QueryTriggerByIdOutput,
   QueryTriggersOutput,
+  QueryValidateCronInput,
+  QueryValidateCronOutput,
   type UpdateTriggerInput,
 } from '../../inbound/dtos/trigger.dtos';
 
@@ -31,6 +34,14 @@ export class TriggerRouter {
   })
   queryTriggerById(@Input() id: string) {
     return this.triggerService.queryTriggerById(id);
+  }
+
+  @Query({
+    input: QueryValidateCronInput,
+    output: QueryValidateCronOutput,
+  })
+  validateCronExpression(@Input() expression: string) {
+    return { valid: cron.validate(expression) };
   }
 
   @Mutation({
