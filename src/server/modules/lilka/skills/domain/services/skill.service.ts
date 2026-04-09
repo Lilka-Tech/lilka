@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DeleteResult } from 'typeorm';
-import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillRepositoryService } from '../repositories/skill.repository';
+import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillCliService } from './skill-cli.service';
 import { SkillFileSyncService } from './skill-file-sync.service';
 import { SkillScriptService } from './skill-script.service';
@@ -39,6 +40,7 @@ export class SkillService {
     private readonly fileRepo: SkillFileRepositoryService,
     private readonly fileSyncService: SkillFileSyncService,
     private readonly scriptService: SkillScriptService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   findAll() {
@@ -63,15 +65,21 @@ export class SkillService {
     const skill = await this.repo.create(repoData);
     await this.fileSyncService.createDefaultFiles(skill);
 
-    return this.repo.findById(skill.id);
+    const result = await this.repo.findById(skill.id);
+    this.eventEmitter.emit('skill.created', result);
+    return result;
   }
 
   async update(data: SkillUpdateData) {
-    return this.repo.update(data);
+    const result = await this.repo.update(data);
+    this.eventEmitter.emit('skill.updated', result);
+    return result;
   }
 
-  delete(id: string): Promise<DeleteResult> {
-    return this.repo.delete(id);
+  async delete(id: string): Promise<DeleteResult> {
+    const result = await this.repo.delete(id);
+    this.eventEmitter.emit('skill.deleted', id);
+    return result;
   }
 
   async deleteWithFile(id: string): Promise<void> {
@@ -79,6 +87,7 @@ export class SkillService {
     if (!skill) return;
     await this.fileSyncService.removeSkillDirectory(skill.name);
     await this.repo.delete(id);
+    this.eventEmitter.emit('skill.deleted', id);
   }
 
   async findOnline(query: string) {

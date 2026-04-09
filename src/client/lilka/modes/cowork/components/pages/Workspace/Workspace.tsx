@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { useEntityChangePolling } from '../../../hooks/useEntityChangePolling';
 import { AgenciesDashboard } from '../../organisms/AgenciesDashboard/AgenciesDashboard';
 import { AgencyDetailPage } from '../../organisms/AgencyDetail/AgencyDetailPage';
 import { AgentDetailPage } from '../../organisms/AgentDetail/AgentDetailPage';
@@ -22,10 +23,12 @@ import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
 import { TriggerDetailPage } from '../../organisms/TriggersDashboard/TriggerDetailPage';
 import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDashboard';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
-import { usePanel, WorkspaceProvider } from './WorkspaceContext';
 import { resolveWorkspacePanel } from './panel-registry';
+import { usePanel, WorkspaceProvider } from './WorkspaceContext';
 
 export const WorkspaceContent: React.FC = () => {
+  useEntityChangePolling();
+
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const { activePanel, isSettingsOpen, toggleSettings } = usePanel();

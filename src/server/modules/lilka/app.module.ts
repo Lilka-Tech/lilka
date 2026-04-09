@@ -8,6 +8,7 @@ import { TRPCModule } from 'nestjs-trpc';
 import { HelpersModule } from '@/server/shared/common/helpers/helpers.module';
 import { AgencyModule } from './agencies/agency.module';
 import { AgentsModule } from './agents/agents.module';
+import { ChangesModule } from './changes/changes.module';
 import { CommandsModule } from './commands/commands.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { McpModule } from './mcp/mcp.module';
@@ -47,6 +48,7 @@ const LogModule = LoggerModule.forRoot({
 });
 
 const DomainModules = [
+  ChangesModule,
   AgencyModule,
   AgentsModule,
   FilesystemModule,

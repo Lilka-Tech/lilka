@@ -24,6 +24,7 @@ describe('AgentService', () => {
         createToolPermissions: async () => {},
         resolveSkills: async () => [],
       } as any,
+      { emit: () => {} } as any,
     );
 
     await service.queryAgents();
