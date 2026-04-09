@@ -36,3 +36,18 @@ export const ReadFileBinaryOutput = z.object({
   base64: z.string(),
   mimeType: z.string(),
 });
+
+export const SearchFilesInput = z.object({
+  path: z.string(),
+  query: z.string().min(1),
+});
+
+export const SearchResultSchema = z.object({
+  filePath: z.string(),
+  line: z.number(),
+  content: z.string(),
+});
+
+export const SearchFilesOutput = z.array(SearchResultSchema);
+
+export type SearchResult = z.infer<typeof SearchResultSchema>;
