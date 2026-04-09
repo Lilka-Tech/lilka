@@ -11,6 +11,8 @@ import {
   ReadFileOutput,
   WriteFileInput,
   WriteFileOutput,
+  SearchFilesInput,
+  SearchFilesOutput,
 } from '../dtos/filesystem.dtos';
 
 @Router()
@@ -55,5 +57,13 @@ export class FilesystemRouter {
   })
   writeFile(@Input() data: { path: string; content: string }) {
     return this.filesystemService.writeFile(data.path, data.content);
+  }
+
+  @Query({
+    input: SearchFilesInput,
+    output: SearchFilesOutput,
+  })
+  searchFiles(@Input() input: { path: string; query: string }) {
+    return this.filesystemService.searchFiles(input.path, input.query);
   }
 }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
@@ -128,8 +128,23 @@ export const FileBrowser: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(320);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const isDragging = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Focus search input when opened
+  useEffect(() => {
+    if (isSearchOpen) searchInputRef.current?.focus();
+  }, [isSearchOpen]);
 
   const handlePreviewResize = useCallback(() => {
     isDragging.current = true;
@@ -176,6 +191,11 @@ export const FileBrowser: React.FC = () => {
   const { data: binaryData } = trpc.filesystemRouter.readFileBinary.useQuery(
     selectedFile?.path || '',
     { enabled: !!canPreviewBinary },
+  );
+
+  const { data: searchResults, isLoading: isSearching } = trpc.filesystemRouter.searchFiles.useQuery(
+    { path: currentPath, query: debouncedQuery },
+    { enabled: isSearchOpen && debouncedQuery.length >= 1 },
   );
 
   const navigateTo = (path: string) => {
@@ -274,6 +294,20 @@ export const FileBrowser: React.FC = () => {
           </button>
         )}
         <button
+          className={`file-browser-toggle-hidden ${isSearchOpen ? 'active' : ''}`}
+          onClick={() => {
+            setIsSearchOpen((p) => !p);
+            if (isSearchOpen) {
+              setSearchQuery('');
+              setDebouncedQuery('');
+            }
+          }}
+          type="button"
+          title="Pesquisar nos arquivos"
+        >
+          <Icon name="search" size={14} />
+        </button>
+        <button
           className="panel-sidebar-toggle"
           onClick={toggleRightSidebar}
           type="button"
@@ -283,7 +317,85 @@ export const FileBrowser: React.FC = () => {
         </button>
       </div>
 
+      {isSearchOpen && (
+        <div className="file-browser-search-bar">
+          <Icon name="search" size={14} />
+          <input
+            ref={searchInputRef}
+            className="file-browser-search-input"
+            type="text"
+            placeholder="Pesquisar conteudo nos arquivos..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              className="file-browser-search-clear"
+              onClick={() => { setSearchQuery(''); setDebouncedQuery(''); }}
+              type="button"
+            >
+              <Icon name="x" size={12} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="file-browser-body" ref={bodyRef}>
+        {isSearchOpen && debouncedQuery.length >= 1 ? (
+          <div className="file-browser-grid">
+            {isSearching ? (
+              <div className="file-browser-empty">
+                <Typography variant="body" color="surface-variant">
+                  Pesquisando...
+                </Typography>
+              </div>
+            ) : searchResults && searchResults.length > 0 ? (
+              <>
+                <div className="file-browser-search-count">
+                  <Typography variant="label" color="surface-variant">
+                    {searchResults.length}{searchResults.length >= 100 ? '+' : ''} resultado(s)
+                  </Typography>
+                </div>
+                {searchResults.map((result, idx) => {
+                  const fileName = result.filePath.split('/').pop() || result.filePath;
+                  const relativePath = result.filePath.startsWith(currentPath.replace('~', ''))
+                    ? result.filePath.slice(currentPath.replace('~', '').length + 1)
+                    : result.filePath;
+                  return (
+                    <div
+                      key={`${result.filePath}:${result.line}:${idx}`}
+                      className="file-browser-search-result"
+                      onClick={() => {
+                        const dirPath = result.filePath.replace(/\/[^/]+$/, '');
+                        const tildeDir = dirPath.startsWith('/Users/')
+                          ? dirPath.replace(/^\/Users\/[^/]+/, '~')
+                          : dirPath;
+                        setSelectedFilePath(tildeDir);
+                        const tildePath = result.filePath.startsWith('/Users/')
+                          ? result.filePath.replace(/^\/Users\/[^/]+/, '~')
+                          : result.filePath;
+                        setSelectedFile({ name: fileName, path: tildePath });
+                      }}
+                    >
+                      <div className="search-result-header">
+                        <Icon name="file" size={14} />
+                        <span className="search-result-file">{relativePath}</span>
+                        <span className="search-result-line">:{result.line}</span>
+                      </div>
+                      <pre className="search-result-content">{result.content}</pre>
+                    </div>
+                  );
+                })}
+              </>
+            ) : (
+              <div className="file-browser-empty">
+                <Typography variant="body" color="surface-variant">
+                  Nenhum resultado encontrado
+                </Typography>
+              </div>
+            )}
+          </div>
+        ) : (
         <div className={`file-browser-grid ${selectedFile ? 'with-preview' : ''}`}>
           {isLoading ? (
             <div className="file-browser-empty">
@@ -334,6 +446,7 @@ export const FileBrowser: React.FC = () => {
             </div>
           )}
         </div>
+        )}
 
         {selectedFile && (
           <>
