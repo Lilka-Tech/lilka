@@ -49,8 +49,9 @@ export class CommandService {
   }
 
   async updateCommand(data: CommandUpdateData): Promise<CommandEntity | null> {
-    await this.repository.update(data.id, data);
-    const result = await this.queryCommandById(data.id);
+    const { id, ...payload } = data;
+    await this.repository.update(id, payload);
+    const result = await this.queryCommandById(id);
     if (result) this.eventEmitter.emit('command.updated', result);
     return result;
   }

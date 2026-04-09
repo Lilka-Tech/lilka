@@ -12,7 +12,7 @@ import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+
 
 const GeneralSkeleton: React.FC = () => (
   <div className="general-settings">

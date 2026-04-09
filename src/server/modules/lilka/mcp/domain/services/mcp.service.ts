@@ -43,8 +43,9 @@ export class McpService implements OnModuleInit {
   }
 
   async updateMcp(data: McpUpdateData): Promise<McpEntity | null> {
-    await this.repository.update(data.id, data);
-    const updated = await this.queryMcpById(data.id);
+    const { id, ...payload } = data;
+    await this.repository.update(id, payload);
+    const updated = await this.queryMcpById(id);
     if (updated) {
       this.mcpRegistry.disconnectMcp(updated.id);
       await this.mcpRegistry.connectMcp(updated);

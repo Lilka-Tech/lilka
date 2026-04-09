@@ -77,8 +77,7 @@ export class ListingService {
   async downloadPackage(listingId: string): Promise<Record<string, any>> {
     const listing = await this.repository.findOne({ where: { id: listingId } });
     if (!listing) throw new NotFoundException('Listing not found');
-    listing.downloadCount += 1;
-    await this.repository.save(listing);
+    await this.repository.increment({ id: listingId }, 'downloadCount', 1);
     return listing.packageJson;
   }
 
