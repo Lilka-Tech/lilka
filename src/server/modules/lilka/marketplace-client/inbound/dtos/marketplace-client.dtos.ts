@@ -1,13 +1,22 @@
-export {
-  CreateListingInputSchema,
-  UpdateListingInputSchema,
-  ListingOutputSchema,
-  BrowseListingsInputSchema,
-  BrowseListingsOutputSchema,
-  MarketplaceUserOutputSchema,
-  SellerProfileOutputSchema,
-  UpdateProfileInputSchema,
-} from '@/server/shared/schemas';
+import {
+  CreateListingInputSchema as _CreateListingInputSchema,
+  UpdateListingInputSchema as _UpdateListingInputSchema,
+  ListingOutputSchema as _ListingOutputSchema,
+  BrowseListingsInputSchema as _BrowseListingsInputSchema,
+  BrowseListingsOutputSchema as _BrowseListingsOutputSchema,
+  MarketplaceUserOutputSchema as _MarketplaceUserOutputSchema,
+  SellerProfileOutputSchema as _SellerProfileOutputSchema,
+  UpdateProfileInputSchema as _UpdateProfileInputSchema,
+} from '../../../../../shared/schemas/marketplace-schemas';
+
+export const CreateListingInputSchema = _CreateListingInputSchema;
+export const UpdateListingInputSchema = _UpdateListingInputSchema;
+export const ListingOutputSchema = _ListingOutputSchema;
+export const BrowseListingsInputSchema = _BrowseListingsInputSchema;
+export const BrowseListingsOutputSchema = _BrowseListingsOutputSchema;
+export const MarketplaceUserOutputSchema = _MarketplaceUserOutputSchema;
+export const SellerProfileOutputSchema = _SellerProfileOutputSchema;
+export const UpdateProfileInputSchema = _UpdateProfileInputSchema;
 
 export type {
   CreateListingInput,
@@ -18,4 +27,4 @@ export type {
   MarketplaceUserOutput,
   SellerProfileOutput,
   UpdateProfileInput,
-} from '@/server/shared/schemas';
+} from '../../../../../shared/schemas/marketplace-schemas';

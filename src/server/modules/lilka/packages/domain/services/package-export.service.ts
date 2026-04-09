@@ -74,7 +74,7 @@ export class PackageExportService {
     return {
       version: '1.0',
       type: 'agency',
-      exportedAt: new Date().toISOString(),
+      exportedAt: new Date(),
       agency: toPackageAgency(agency),
       agents: [...agents.values()],
       skills: [...skills.values()],
@@ -105,7 +105,7 @@ export class PackageExportService {
     return {
       version: '1.0',
       type: 'agent',
-      exportedAt: new Date().toISOString(),
+      exportedAt: new Date(),
       agent: packageAgent,
       agents: [],
       skills,
@@ -124,7 +124,7 @@ export class PackageExportService {
     return {
       version: '1.0',
       type: 'skill',
-      exportedAt: new Date().toISOString(),
+      exportedAt: new Date(),
       skill: toPackageSkill(skill),
       agents: [],
       skills: [],

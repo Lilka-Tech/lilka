@@ -14,10 +14,13 @@ describe('MarketplaceUserRouter', () => {
   it('delegates getMyProfile to service', async () => {
     const mockUser = {
       id: '1',
+      auth0Id: 'auth0|1',
       displayName: 'Test',
       email: 'test@test.com',
       avatarUrl: null,
       bio: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
     const router = new MarketplaceUserRouter({
       getOrCreateUser: async () => mockUser,
@@ -29,10 +32,13 @@ describe('MarketplaceUserRouter', () => {
   it('delegates updateMyProfile to service', async () => {
     const mockUser = {
       id: '1',
+      auth0Id: 'auth0|1',
       displayName: 'Updated',
       email: 'test@test.com',
       avatarUrl: null,
       bio: 'Hi',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
     const router = new MarketplaceUserRouter({
       updateProfile: async () => mockUser,
@@ -47,10 +53,13 @@ describe('MarketplaceUserRouter', () => {
   it('delegates getSellerProfile to service', async () => {
     const mockSeller = {
       id: '1',
+      auth0Id: 'auth0|seller',
       displayName: 'Seller',
       email: 's@s.com',
       avatarUrl: null,
       bio: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
       listingsCount: 5,
     };
     const router = new MarketplaceUserRouter({

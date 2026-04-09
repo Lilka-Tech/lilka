@@ -777,10 +777,10 @@ export const MarketplaceDashboard: React.FC = () => {
 
     const filtered = search
       ? items.filter(
-          (l) =>
+          (l: ListingOutput) =>
             l.title.toLowerCase().includes(search.toLowerCase()) ||
             l.description.toLowerCase().includes(search.toLowerCase()) ||
-            l.tags.some((t) => t.toLowerCase().includes(search.toLowerCase())),
+            l.tags.some((t: string) => t.toLowerCase().includes(search.toLowerCase())),
         )
       : items;
 

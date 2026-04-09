@@ -105,7 +105,7 @@ export class PackageImportService {
     }
 
     const entity = skillRepo.create({ name, description: skill.description, groupId } as any);
-    const saved = await skillRepo.save(entity);
+    const saved = await skillRepo.save(entity) as unknown as SkillEntity;
 
     for (const file of skill.files) {
       const fileEntity = skillFileRepo.create({
@@ -159,7 +159,7 @@ export class PackageImportService {
       model: modelId ? { id: modelId } : null,
       skills,
     } as any);
-    const saved = await agentRepo.save(entity);
+    const saved = await agentRepo.save(entity) as unknown as AgentEntity;
 
     // Create tool permissions
     for (const toolRef of agent.toolRefs) {
@@ -193,7 +193,7 @@ export class PackageImportService {
       inputTemplate: command.inputTemplate,
       agent: { id: agentId },
     } as any);
-    const saved = await commandRepo.save(entity);
+    const saved = await commandRepo.save(entity) as unknown as CommandEntity;
     return saved.id;
   }
 
@@ -263,7 +263,7 @@ export class PackageImportService {
       subAgency: subAgencyId ? { id: subAgencyId } : null,
       parent: parentId ? { id: parentId } : null,
     } as any);
-    const saved = await stepRepo.save(entity);
+    const saved = await stepRepo.save(entity) as unknown as StepEntity;
     stepIdMap.set(step.name, saved.id);
 
     for (const child of step.parallelChildren) {
