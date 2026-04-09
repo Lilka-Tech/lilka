@@ -9,6 +9,8 @@ import {
   ReadFileBinaryOutput,
   ReadFileInput,
   ReadFileOutput,
+  SearchFilesInput,
+  SearchFilesOutput,
 } from '../dtos/filesystem.dtos';
 
 @Router()
@@ -45,5 +47,13 @@ export class FilesystemRouter {
   })
   getFileStat(@Input() path: string) {
     return this.filesystemService.getFileStat(path);
+  }
+
+  @Query({
+    input: SearchFilesInput,
+    output: SearchFilesOutput,
+  })
+  searchFiles(@Input() input: { path: string; query: string }) {
+    return this.filesystemService.searchFiles(input.path, input.query);
   }
 }
