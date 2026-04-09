@@ -1,4 +1,4 @@
-import type { AppStreamEvent, SharedSubagentStreamEvent } from '@/server/modules/messages/domain/types/stream-events';
+import type { AppStreamEvent, AppStreamToolApprovalRequest, SharedSubagentStreamEvent } from '@/server/modules/messages/domain/types/stream-events';
 import { getStreamText } from '@/server/modules/messages/domain/types/stream-events';
 
 export type StreamCallback = (chunk: string) => void;
@@ -6,9 +6,11 @@ export type ErrorCallback = (error: Error) => void;
 
 export type SubagentStreamEvent = SharedSubagentStreamEvent;
 export type StreamEvent = AppStreamEvent;
+export type ToolApprovalRequestEvent = AppStreamToolApprovalRequest;
 
 export type SubagentEventCallback = (event: SharedSubagentStreamEvent) => void;
 export type StreamEventCallback = (event: AppStreamEvent) => void;
+export type ToolApprovalCallback = (event: AppStreamToolApprovalRequest) => void;
 
 interface ExecuteStreamOptions {
   trpcUrl: string;
@@ -18,6 +20,7 @@ interface ExecuteStreamOptions {
   onError?: ErrorCallback;
   onSubagentEvent?: SubagentEventCallback;
   onStreamEvent?: StreamEventCallback;
+  onToolApprovalRequest?: ToolApprovalCallback;
 }
 
 function parseSSEData(line: string): string | null {
@@ -57,6 +60,7 @@ export async function executeStream({
   onError,
   onSubagentEvent,
   onStreamEvent,
+  onToolApprovalRequest,
 }: ExecuteStreamOptions): Promise<void> {
   const params = new URLSearchParams({
     input: JSON.stringify(input),
@@ -147,6 +151,10 @@ export async function executeStream({
           }
           else if (streamPart.type === 'tool-result') {
             onStreamEvent?.({ type: 'tool-result', toolName: streamPart.toolName, result: streamPart.result });
+          }
+          // Tool approval request
+          else if (streamPart.type === 'tool-approval-request') {
+            onToolApprovalRequest?.(streamPart as AppStreamToolApprovalRequest);
           }
           // Subagent events
           else if (streamPart.type?.startsWith('subagent-')) {

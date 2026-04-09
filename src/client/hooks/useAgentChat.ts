@@ -8,10 +8,10 @@ import type {
   ToolCallState,
 } from '../types';
 import { executeStream } from '../utils/stream';
-import { useStreamEventHandler, type StreamTrackingState } from './useStreamEventHandler';
+import { useStreamEventHandler, type StreamTrackingState, type PendingApproval } from './useStreamEventHandler';
 import type { AppStreamToolResult } from '@/server/modules/messages/domain/types/stream-events';
 
-export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState };
+export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState, PendingApproval };
 
 const { trpcUrl: TRPC_URL } = config;
 
@@ -58,9 +58,11 @@ export function useAgentChat(options: UseAgentChatOptions) {
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState<PendingApproval[]>([]);
   const taskIdRef = useRef<string | null>(null);
 
   const createTask = trpc.tasksRouter.createTask.useMutation();
+  const respondToApprovalMutation = trpc.messageRouter.respondToToolApproval.useMutation();
 
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
@@ -72,6 +74,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
       }
       return [...prev, msgData];
     });
+    setPendingApprovals([...s.pendingApprovals]);
   }, []);
 
   const streamHandler = useStreamEventHandler({
@@ -134,6 +137,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
           onChunk: streamHandler.handleChunk,
           onStreamEvent: streamHandler.handleStreamEvent,
           onSubagentEvent: streamHandler.handleSubagentEvent,
+          onToolApprovalRequest: streamHandler.handleToolApprovalRequest,
           onError: (err) => addErrorMessage(err),
         });
       } catch (err) {
@@ -145,10 +149,23 @@ export function useAgentChat(options: UseAgentChatOptions) {
     [agentId, currentPath, createTask, addErrorMessage, streamHandler],
   );
 
+  const respondToApproval = useCallback(
+    async (requestId: string, approved: boolean) => {
+      try {
+        await respondToApprovalMutation.mutateAsync({ requestId, approved });
+        streamHandler.resolveApproval(requestId);
+      } catch (err) {
+        console.error('Failed to respond to tool approval:', err);
+      }
+    },
+    [respondToApprovalMutation, streamHandler],
+  );
+
   const resetChat = useCallback(() => {
     setMessages([]);
+    setPendingApprovals([]);
     taskIdRef.current = null;
   }, []);
 
-  return { messages, input, setInput, isExecuting, sendMessage, resetChat };
+  return { messages, input, setInput, isExecuting, sendMessage, resetChat, pendingApprovals, respondToApproval };
 }

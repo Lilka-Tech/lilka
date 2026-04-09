@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '../../outbound/types/subagent.type';
+import type { AppStreamToolApprovalRequest } from '../types/stream-events';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/modules/agents/domain/entities/agent.entity';
 import { AgentService } from '@/server/modules/agents/domain/services/agent.service';
@@ -31,7 +32,7 @@ export class MessageService {
 
   public async *generateStream(
     input: StreamInput,
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent, string, unknown> {
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     const task = await this.taskRepository.findOne({ where: { id: input.taskId } });
     if (!task) throw new Error(`Task ${input.taskId} not found`);
 
