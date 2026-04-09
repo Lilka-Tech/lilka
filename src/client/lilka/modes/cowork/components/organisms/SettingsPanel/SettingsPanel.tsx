@@ -7,10 +7,22 @@ import {
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Select } from '@/client/lilka/components/atoms/Select';
+import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import './SettingsPanel.css';
+
+const SettingsSkeleton: React.FC = () => (
+  <div className="lilka-settings-panel">
+    <PanelHeader title="Configuracoes" icon="gear" />
+    <div className="settings-content">
+      <div className="settings-skeleton-panel" />
+      <div className="settings-skeleton-panel" />
+    </div>
+  </div>
+);
 
 export const SettingsPanel: React.FC = () => {
   const { data: settings, isLoading } = trpc.userSettingsRouter.queryUserSettings.useQuery();
@@ -33,22 +45,15 @@ export const SettingsPanel: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <div className="lilka-settings-panel">
-        <PanelHeader title="Configurações" icon="gear" />
-        <div className="settings-content">
-          <Typography variant="body" color="surface-variant">Carregando...</Typography>
-        </div>
-      </div>
-    );
+    return <SettingsSkeleton />;
   }
 
   return (
     <div className="lilka-settings-panel">
-      <PanelHeader title="Configurações" icon="gear" />
+      <PanelHeader title="Configuracoes" icon="gear" />
       <div className="settings-content">
         <div className="settings-section">
-          <Typography variant="title">Geração de Texto</Typography>
+          <Typography variant="title">Geracao de Texto</Typography>
           <div className="settings-form">
             <FormField
               label="Temperatura"
@@ -58,7 +63,7 @@ export const SettingsPanel: React.FC = () => {
               step={0.1}
               value={form.defaultTemperature}
               onChange={(e) => setForm({ ...form, defaultTemperature: Number(e.target.value) })}
-              helperText="Controla a criatividade das respostas (0 = determinístico, 2 = muito criativo)"
+              helperText="Controla a criatividade das respostas (0 = deterministico, 2 = muito criativo)"
             />
             <FormField
               label="Max Tokens"
@@ -68,7 +73,7 @@ export const SettingsPanel: React.FC = () => {
               value={form.defaultMaxTokens}
               onChange={(e) => setForm({ ...form, defaultMaxTokens: e.target.value })}
               placeholder="Sem limite"
-              helperText="Limite máximo de tokens na resposta"
+              helperText="Limite maximo de tokens na resposta"
             />
             <FormField
               label="Top P"
@@ -78,11 +83,11 @@ export const SettingsPanel: React.FC = () => {
               step={0.05}
               value={form.defaultTopP}
               onChange={(e) => setForm({ ...form, defaultTopP: e.target.value })}
-              placeholder="Padrão do modelo"
-              helperText="Nucleus sampling — alternativa à temperatura (0 a 1)"
+              placeholder="Padrao do modelo"
+              helperText="Nucleus sampling — alternativa a temperatura (0 a 1)"
             />
             <FormField
-              label="Penalidade de Presença"
+              label="Penalidade de Presenca"
               type="number"
               min={-2}
               max={2}
@@ -90,10 +95,10 @@ export const SettingsPanel: React.FC = () => {
               value={form.defaultPresencePenalty}
               onChange={(e) => setForm({ ...form, defaultPresencePenalty: e.target.value })}
               placeholder="0"
-              helperText="Penaliza tokens já presentes no texto (-2 a 2)"
+              helperText="Penaliza tokens ja presentes no texto (-2 a 2)"
             />
             <FormField
-              label="Penalidade de Frequência"
+              label="Penalidade de Frequencia"
               type="number"
               min={-2}
               max={2}
@@ -107,7 +112,7 @@ export const SettingsPanel: React.FC = () => {
         </div>
 
         <div className="settings-section">
-          <Typography variant="title">Execução</Typography>
+          <Typography variant="title">Execucao</Typography>
           <div className="settings-form">
             <FormField
               label="Timeout por Step (ms)"
@@ -116,34 +121,30 @@ export const SettingsPanel: React.FC = () => {
               step={1000}
               value={form.defaultTimeout}
               onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
-              helperText={`Tempo máximo por step de execução (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
+              helperText={`Tempo maximo por step de execucao (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
             />
             <div className="settings-field-inline">
-              <Typography variant="label" className="field-label">Modo de Execução de Tools</Typography>
-              <select
-                className="settings-select"
+              <Typography variant="label" className="field-label">Modo de Execucao de Tools</Typography>
+              <Select
                 value={form.toolExecutionMode}
                 onChange={(e) => setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })}
               >
-                <option value="auto">Automático</option>
+                <option value="auto">Automatico</option>
                 <option value="manual">Manual</option>
-              </select>
+              </Select>
               <Typography variant="body" color="surface-variant" className="field-hint">
-                Auto: executa tools automaticamente. Manual: pede confirmação.
+                Auto: executa tools automaticamente. Manual: pede confirmacao.
               </Typography>
             </div>
             <div className="settings-field-inline">
               <Typography variant="label" className="field-label">Streaming</Typography>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={form.enableStreaming}
-                  onChange={(e) => setForm({ ...form, enableStreaming: e.target.checked })}
-                />
-                <span className="toggle-label">{form.enableStreaming ? 'Ativado' : 'Desativado'}</span>
-              </label>
+              <Toggle
+                checked={form.enableStreaming}
+                onChange={() => setForm({ ...form, enableStreaming: !form.enableStreaming })}
+                label={form.enableStreaming ? 'Ativado' : 'Desativado'}
+              />
               <Typography variant="body" color="surface-variant" className="field-hint">
-                Exibe a resposta em tempo real conforme é gerada
+                Exibe a resposta em tempo real conforme e gerada
               </Typography>
             </div>
           </div>
@@ -151,7 +152,7 @@ export const SettingsPanel: React.FC = () => {
 
         <div className="settings-actions">
           <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
-            {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar Configurações'}
+            {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar Configuracoes'}
           </Button>
         </div>
       </div>

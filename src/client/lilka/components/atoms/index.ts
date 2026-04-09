@@ -5,3 +5,4 @@ export { Badge, type BadgeProps } from './Badge';
 export { Select } from './Select';
 export { Typography } from './Typography';
 export { FileAttachmentChip } from './FileAttachmentChip';
+export { Toggle } from './Toggle/Toggle';
