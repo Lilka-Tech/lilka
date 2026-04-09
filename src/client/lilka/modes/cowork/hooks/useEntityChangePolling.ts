@@ -43,6 +43,7 @@ const ENTITY_QUERY_MAP: Record<string, (utils: ReturnType<typeof trpc.useUtils>)
   filesystem: (utils) => {
     utils.filesystemRouter.listDirectory.invalidate();
     utils.filesystemRouter.getFileStat.invalidate();
+    utils.filesystemRouter.searchFiles.invalidate();
   },
 };
 

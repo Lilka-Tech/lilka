@@ -45,20 +45,26 @@ export class TerminalRouter {
     const buffer: string[] = [];
     let resolve: (() => void) | null = null;
 
-    this.terminalService.onData(sessionId, (data) => {
+    const callback = (data: string) => {
       buffer.push(data);
       resolve?.();
-    });
+    };
 
-    while (this.terminalService.get(sessionId)) {
-      if (buffer.length === 0) {
-        await new Promise<void>((r) => {
-          resolve = r;
-        });
+    this.terminalService.onData(sessionId, callback);
+
+    try {
+      while (this.terminalService.get(sessionId)) {
+        if (buffer.length === 0) {
+          await new Promise<void>((r) => {
+            resolve = r;
+          });
+        }
+        while (buffer.length > 0) {
+          yield { sessionId, data: buffer.shift()! };
+        }
       }
-      while (buffer.length > 0) {
-        yield { sessionId, data: buffer.shift()! };
-      }
+    } finally {
+      this.terminalService.offData(sessionId, callback);
     }
   }
 }

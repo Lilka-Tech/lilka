@@ -121,7 +121,11 @@ export class FilesystemService {
 
   async deleteFile(filePath: string): Promise<{ success: boolean }> {
     const validatedPath = validatePath(filePath);
-    await rm(validatedPath, { recursive: true });
+    const stats = await stat(validatedPath);
+    if (stats.isDirectory()) {
+      throw new Error('Cannot delete directories with deleteFile. Use a dedicated endpoint.');
+    }
+    await rm(validatedPath);
     this.eventEmitter.emit('filesystem.deleted', { path: validatedPath });
     return { success: true };
   }
