@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, Repository } from 'typeorm';
 import { CommandEntity } from '../entities/command.entity';
@@ -19,6 +20,7 @@ export class CommandService {
   constructor(
     @InjectRepository(CommandEntity)
     private readonly repository: Repository<CommandEntity>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async queryCommands(): Promise<CommandEntity[]> {
@@ -41,15 +43,21 @@ export class CommandService {
       inputTemplate: data.inputTemplate,
     });
 
-    return this.repository.save(command);
+    const saved = await this.repository.save(command);
+    this.eventEmitter.emit('command.created', saved);
+    return saved;
   }
 
   async updateCommand(data: CommandUpdateData): Promise<CommandEntity | null> {
     await this.repository.update(data.id, data);
-    return this.queryCommandById(data.id);
+    const result = await this.queryCommandById(data.id);
+    if (result) this.eventEmitter.emit('command.updated', result);
+    return result;
   }
 
   async deleteCommand(id: string): Promise<DeleteResult> {
-    return await this.repository.delete(id);
+    const result = await this.repository.delete(id);
+    this.eventEmitter.emit('command.deleted', id);
+    return result;
   }
 }

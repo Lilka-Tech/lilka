@@ -12,6 +12,7 @@ describe('StepService', () => {
           return { data: [], total: 0 };
         },
       } as any,
+      { emit: () => {} } as any,
     );
 
     await service.querySteps({ limit: 10, offset: 0 });
@@ -30,7 +31,7 @@ describe('StepService quality-gate validations', () => {
       delete: async () => ({ affected: 1 }),
       findAll: async () => ({ data: [], total: 0 }),
     } as any;
-    return new StepService(mockRepo);
+    return new StepService(mockRepo, { emit: () => {} } as any);
   }
 
   it('rejects quality-gate without agentId', async () => {

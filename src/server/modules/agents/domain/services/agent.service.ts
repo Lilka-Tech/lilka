@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { DeepPartial, DeleteResult, Repository } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
@@ -33,6 +34,7 @@ export class AgentService {
     @InjectRepository(AgentEntity)
     private readonly repository: Repository<AgentEntity>,
     private readonly agentRelations: AgentRelationsService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async queryAgents(): Promise<AgentEntity[]> {
@@ -64,7 +66,9 @@ export class AgentService {
       await this.agentRelations.createToolPermissions(savedAgent.id, toolPermissions);
     }
 
-    return (await this.queryAgentById(savedAgent.id)) as AgentEntity;
+    const result = (await this.queryAgentById(savedAgent.id)) as AgentEntity;
+    this.eventEmitter.emit('agent.created', result);
+    return result;
   }
 
   async updateAgent(data: AgentUpdateData): Promise<AgentEntity | null> {
@@ -89,10 +93,14 @@ export class AgentService {
       }
     }
 
-    return this.queryAgentById(data.id);
+    const result = await this.queryAgentById(data.id);
+    if (result) this.eventEmitter.emit('agent.updated', result);
+    return result;
   }
 
   async deleteAgent(id: string): Promise<DeleteResult> {
-    return await this.repository.delete(id);
+    const result = await this.repository.delete(id);
+    this.eventEmitter.emit('agent.deleted', id);
+    return result;
   }
 }
