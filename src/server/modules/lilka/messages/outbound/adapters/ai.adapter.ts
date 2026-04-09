@@ -19,6 +19,7 @@ interface GenerateStreamParams {
   message: ModelMessage[];
   model: ModelEntity;
   context?: WorkspaceContext;
+  taskId: string;
 }
 
 @Injectable()
@@ -35,7 +36,7 @@ export class AiAdapter implements AiContract {
   public async *generateStream(
     params: GenerateStreamParams,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
-    const { agent, settings, message, model } = params;
+    const { agent, settings, message, model, taskId } = params;
 
     const permissions = agent.toolPermissions ?? [];
     const approvalRequired = this.toolSetBuilder.extractApprovalRequired(permissions);
@@ -45,8 +46,9 @@ export class AiAdapter implements AiContract {
 
     // Wrap tools that need approval with an intercepting execute function
     const approvalEmitter = this.createApprovalEmitter();
+    const streamRequestIds: string[] = [];
     if (approvalRequired.size > 0) {
-      this.wrapToolsWithApproval(tools, approvalRequired, approvalEmitter);
+      this.wrapToolsWithApproval(tools, approvalRequired, approvalEmitter, taskId, streamRequestIds);
     }
 
     const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
@@ -56,22 +58,44 @@ export class AiAdapter implements AiContract {
     );
 
     const state: StreamState = { accumulatedText: '', insideThinkTag: false };
-    yield* this.processChunkStreamWithApproval(agent, model, result, state, approvalEmitter);
 
-    yield* this.tryFallbackText(agent, result, state);
-    this.emitEmptyResponseWarning(agent, state);
+    try {
+      yield* this.processChunkStreamWithApproval(agent, model, result, state, approvalEmitter);
+
+      yield* this.tryFallbackText(agent, result, state);
+      this.emitEmptyResponseWarning(agent, state);
+    } finally {
+      // Clean up any pending approvals from this stream
+      for (const id of streamRequestIds) {
+        this.toolApprovalService.cancelById(id);
+      }
+    }
 
     return state.accumulatedText;
   }
 
   private createApprovalEmitter() {
     const queue: AppStreamToolApprovalRequest[] = [];
+    let notifyWaiter: (() => void) | null = null;
+
     return {
       emit(event: AppStreamToolApprovalRequest) {
         queue.push(event);
+        // Wake up any pending waitForEvent call
+        if (notifyWaiter) {
+          notifyWaiter();
+          notifyWaiter = null;
+        }
       },
       drain(): AppStreamToolApprovalRequest[] {
         return queue.splice(0, queue.length);
+      },
+      /** Returns a promise that resolves when a new event is emitted */
+      waitForEvent(): Promise<void> {
+        if (queue.length > 0) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          notifyWaiter = resolve;
+        });
       },
     };
   }
@@ -80,6 +104,8 @@ export class AiAdapter implements AiContract {
     tools: ToolSet,
     approvalRequired: Set<string>,
     approvalEmitter: ReturnType<typeof this.createApprovalEmitter>,
+    taskId: string,
+    streamRequestIds: string[],
   ): void {
     for (const toolName of approvalRequired) {
       const t = tools[toolName] as any;
@@ -91,16 +117,18 @@ export class AiAdapter implements AiContract {
 
       t.execute = async (args: unknown, context: unknown) => {
         const requestId = crypto.randomUUID();
-        logger.log(`[approval:request] tool="${toolName}" requestId="${requestId}"`);
+        streamRequestIds.push(requestId);
+        logger.log(`[approval:request] tool="${toolName}" requestId="${requestId}" taskId="${taskId}"`);
 
         approvalEmitter.emit({
           type: 'tool-approval-request',
           requestId,
+          taskId,
           toolName,
           args: (args && typeof args === 'object' ? args : {}) as Record<string, unknown>,
         });
 
-        const approved = await approvalService.requestApproval(requestId);
+        const approved = await approvalService.requestApproval(requestId, taskId);
 
         if (!approved) {
           logger.log(`[approval:denied] tool="${toolName}" requestId="${requestId}"`);
@@ -127,25 +155,62 @@ export class AiAdapter implements AiContract {
       SubagentExecutorService.SUBAGENT_TOOL_NAMES,
     );
 
-    for await (const chunk of result.fullStream) {
-      // Drain any pending approval requests before yielding the chunk
+    // Use a race-based approach to avoid deadlock: the stream may block
+    // waiting for a tool result while the tool is waiting for user approval.
+    // We need to yield approval events even when the stream is blocked.
+    const iterator = result.fullStream[Symbol.asyncIterator]();
+    let streamDone = false;
+
+    while (!streamDone) {
+      // Race: next stream chunk vs. new approval event
+      const nextChunkPromise = iterator.next().then(
+        (r) => ({ source: 'stream' as const, result: r }),
+      );
+      const approvalWaitPromise = approvalEmitter.waitForEvent().then(
+        () => ({ source: 'approval' as const }),
+      );
+
+      const winner = await Promise.race([nextChunkPromise, approvalWaitPromise]);
+
+      // Always drain approval events first
       for (const approvalEvent of approvalEmitter.drain()) {
         yield approvalEvent;
       }
 
-      this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
-      this.logChunk(chunk);
+      if (winner.source === 'approval') {
+        // Approval event was emitted while stream was blocked — loop back
+        // to race again (the stream chunk promise is still pending)
+        // We need to keep racing with the same nextChunkPromise
+        let chunkResolved = false;
+        while (!chunkResolved) {
+          const nextApprovalWait = approvalEmitter.waitForEvent().then(
+            () => ({ source: 'approval' as const }),
+          );
+          const innerWinner = await Promise.race([nextChunkPromise, nextApprovalWait]);
 
-      const isSubagentTool =
-        chunk.type === 'tool-call' &&
-        SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName);
-      const handlerKey = isSubagentTool ? `tool-call:${chunk.toolName}` : chunk.type;
+          for (const approvalEvent of approvalEmitter.drain()) {
+            yield approvalEvent;
+          }
 
-      const handler = handlers.get(handlerKey);
-      if (handler) {
-        yield* handler.handle(chunk, state);
+          if (innerWinner.source === 'stream') {
+            const { result: iterResult } = innerWinner;
+            if (iterResult.done) {
+              streamDone = true;
+            } else {
+              yield* this.handleStreamChunk(iterResult.value, handlers, state);
+            }
+            chunkResolved = true;
+          }
+          // else: another approval event came in, drain and loop
+        }
       } else {
-        yield chunk;
+        // Stream chunk arrived
+        const { result: iterResult } = winner;
+        if (iterResult.done) {
+          streamDone = true;
+        } else {
+          yield* this.handleStreamChunk(iterResult.value, handlers, state);
+        }
       }
     }
 
@@ -156,6 +221,27 @@ export class AiAdapter implements AiContract {
 
     if (state.insideThinkTag) {
       yield { type: 'reasoning-end' } as any;
+    }
+  }
+
+  private async *handleStreamChunk(
+    chunk: TextStreamPart<ToolSet>,
+    handlers: ReturnType<typeof createChunkHandlerMap>,
+    state: StreamState,
+  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest> {
+    this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
+    this.logChunk(chunk);
+
+    const isSubagentTool =
+      chunk.type === 'tool-call' &&
+      SubagentExecutorService.SUBAGENT_TOOL_NAMES.includes(chunk.toolName);
+    const handlerKey = isSubagentTool ? `tool-call:${chunk.toolName}` : chunk.type;
+
+    const handler = handlers.get(handlerKey);
+    if (handler) {
+      yield* handler.handle(chunk, state);
+    } else {
+      yield chunk;
     }
   }
 

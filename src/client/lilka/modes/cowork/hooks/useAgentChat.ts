@@ -152,8 +152,12 @@ export function useAgentChat(options: UseAgentChatOptions) {
 
   const respondToApproval = useCallback(
     async (requestId: string, approved: boolean) => {
+      if (!taskIdRef.current) {
+        console.error('Failed to respond to tool approval: no active taskId');
+        return;
+      }
       try {
-        await respondToApprovalMutation.mutateAsync({ requestId, approved });
+        await respondToApprovalMutation.mutateAsync({ requestId, approved, taskId: taskIdRef.current });
         streamHandler.resolveApproval(requestId);
       } catch (err) {
         console.error('Failed to respond to tool approval:', err);

@@ -13,5 +13,6 @@ export abstract class AiContract {
     message: ModelMessage[];
     model: ModelEntity;
     context?: WorkspaceContext;
+    taskId: string;
   }): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown>;
 }
