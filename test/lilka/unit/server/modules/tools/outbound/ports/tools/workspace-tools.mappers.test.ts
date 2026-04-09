@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test';
 describe('workspace-tools mappers', () => {
   it('maps agencies, agents, and steps into tool-safe summaries', async () => {
     const { mapAgencySummary, mapAgentSummary, mapStepSummary } = await import(
-      '@/server/lilka/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.mappers.js'
+      '@/server/modules/lilka/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.mappers.js'
     );
 
     expect(
