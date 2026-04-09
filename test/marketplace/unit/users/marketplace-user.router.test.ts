@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { MarketplaceUserRouter } from '../../../../src/server/modules/marketplace/users/inbound/routers/marketplace-user.router';
+import type { MarketplaceContextData } from '../../../../src/server/modules/marketplace/auth/marketplace-trpc.context';
+
+const mockCtx: MarketplaceContextData = {
+  sellerId: 'uuid-seller-1',
+  auth0Id: 'auth0|1',
+  displayName: 'Test',
+  email: 'test@test.com',
+  avatarUrl: null,
+};
 
 describe('MarketplaceUserRouter', () => {
   it('delegates getMyProfile to service', async () => {
@@ -13,12 +22,7 @@ describe('MarketplaceUserRouter', () => {
     const router = new MarketplaceUserRouter({
       getOrCreateUser: async () => mockUser,
     } as any);
-    const result = await router.getMyProfile({
-      auth0Id: 'auth0|1',
-      displayName: 'Test',
-      email: 'test@test.com',
-      avatarUrl: null,
-    });
+    const result = await router.getMyProfile(mockCtx);
     expect(result).toEqual(mockUser);
   });
 
@@ -33,7 +37,7 @@ describe('MarketplaceUserRouter', () => {
     const router = new MarketplaceUserRouter({
       updateProfile: async () => mockUser,
     } as any);
-    const result = await router.updateMyProfile('auth0|1', {
+    const result = await router.updateMyProfile(mockCtx, {
       displayName: 'Updated',
       bio: 'Hi',
     });

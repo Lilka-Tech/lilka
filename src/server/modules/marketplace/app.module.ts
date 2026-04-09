@@ -6,6 +6,8 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { UsersModule } from './users/users.module';
 import { ListingsModule } from './listings/listings.module';
+import { MarketplaceTrpcContext } from './auth/marketplace-trpc.context';
+import { MarketplaceUserEntity } from './users/domain/entities/marketplace-user.entity';
 
 const entitiesPath = path.join(__dirname, '**/*.entity{.ts,.js}');
 
@@ -37,12 +39,17 @@ class DeferredTrpcLogger implements LoggerService {
 
 @Module({
   imports: [
-    TRPCModule.forRoot({ logger: new DeferredTrpcLogger() }),
+    TypeOrmModule.forFeature([MarketplaceUserEntity]),
+    TRPCModule.forRoot({
+      context: MarketplaceTrpcContext,
+      logger: new DeferredTrpcLogger(),
+    }),
     EventEmitterModule.forRoot(),
     LogModule,
     OrmModule,
     UsersModule,
     ListingsModule,
   ],
+  providers: [MarketplaceTrpcContext],
 })
 export class AppModule {}
