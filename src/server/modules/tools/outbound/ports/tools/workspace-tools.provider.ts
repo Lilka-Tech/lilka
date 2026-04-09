@@ -233,7 +233,7 @@ export class WorkspaceToolsProvider implements OnApplicationBootstrap {
     });
 
     this.register('create_trigger', async ({ folderPath, agencyId, isActive, watchForAdditions, watchForModifications, filePattern }: { folderPath: string; agencyId: string; isActive?: boolean; watchForAdditions?: boolean; watchForModifications?: boolean; filePattern?: string }) => {
-      const trigger = await triggerService.createTrigger({ folderPath, agencyId, isActive: isActive ?? true, watchForAdditions: watchForAdditions ?? true, watchForModifications: watchForModifications ?? false, filePattern });
+      const trigger = await triggerService.createTrigger({ type: 'file-watch', folderPath, agencyId, isActive: isActive ?? true, watchForAdditions: watchForAdditions ?? true, watchForModifications: watchForModifications ?? false, filePattern });
       return { success: true, entity: 'trigger', action: 'created', id: trigger.id, navigateTo: { panel: 'TRIGGERS_DASHBOARD' } };
     });
 

@@ -58,7 +58,10 @@ export class TriggerWatcherAdapter implements OnApplicationBootstrap, OnApplicat
   }
 
   startWatching(trigger: TriggerEntity): void {
+    if (trigger.type !== 'file-watch') return;
     if (this.watchers.has(trigger.id)) return;
+
+    if (!trigger.folderPath) return;
 
     const watcher = chokidar.watch(trigger.folderPath, {
       ignored: /(^|[/\\])\../,
