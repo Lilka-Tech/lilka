@@ -11,6 +11,7 @@ import { MessageMapper } from './domain/mappers/message.mapper';
 import { MessageHistoryService } from './domain/services/message-history.service';
 import { MessageService } from './domain/services/message.service';
 import { SubagentExecutorService } from './domain/services/subagent-executor.service';
+import { ToolApprovalService } from './domain/services/tool-approval.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { AiPort } from './outbound/ports/ai.port';
@@ -29,6 +30,7 @@ import { MessageRouter } from './inbound/routers/message.router';
     MessageHistoryService,
     MessageMapper,
     ToolSetBuilderService,
+    ToolApprovalService,
     {
       provide: AiContract,
       useClass: AiAdapter,
@@ -37,6 +39,6 @@ import { MessageRouter } from './inbound/routers/message.router';
     SubagentExecutorService,
     MessageRouter,
   ],
-  exports: [MessageService, SubagentExecutorService],
+  exports: [MessageService, SubagentExecutorService, ToolApprovalService],
 })
 export class MessagesModule {}

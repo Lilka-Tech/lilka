@@ -1,6 +1,8 @@
 import type React from 'react';
 import type { ToolCallState } from '../../../types';
+import type { PendingApproval } from '../../../hooks/useStreamEventHandler';
 import { CollapsibleBlock } from '../../atoms/CollapsibleBlock/CollapsibleBlock';
+import { ToolApproval } from '../ToolApproval/ToolApproval';
 
 export interface NavigateTarget {
   panel: string;
@@ -11,6 +13,8 @@ export interface NavigateTarget {
 export interface ToolCallBlockProps {
   tc: ToolCallState;
   onNavigate?: (target: NavigateTarget) => void;
+  pendingApproval?: PendingApproval;
+  onRespondApproval?: (requestId: string, approved: boolean) => void;
 }
 
 function getNavigateButtonLabel(entity: string): string {
@@ -23,8 +27,13 @@ function getNavigateButtonLabel(entity: string): string {
   }
 }
 
-export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate }) => {
+export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pendingApproval, onRespondApproval }) => {
   const isDone = tc.status === 'done';
+
+  // If this tool call has a pending approval, show the approval UI
+  if (pendingApproval && onRespondApproval) {
+    return <ToolApproval approval={pendingApproval} onRespond={onRespondApproval} />;
+  }
 
   const result = tc.result as Record<string, unknown> | undefined;
   const navigateTo = result?.navigateTo as { panel: string; agencyId?: string; agentId?: string } | undefined;
