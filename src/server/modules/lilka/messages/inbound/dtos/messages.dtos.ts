@@ -10,6 +10,7 @@ export type GenerateMessageStreamOptions = z.infer<typeof GenerateMessageStreamO
 export const MutationRespondToToolApprovalInput = z.object({
   requestId: z.string(),
   approved: z.boolean(),
+  taskId: z.string(),
 });
 
 export type RespondToToolApprovalInput = z.infer<typeof MutationRespondToToolApprovalInput>;

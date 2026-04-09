@@ -49,6 +49,7 @@ export type SharedSubagentStreamEvent =
 export type AppStreamToolApprovalRequest = {
   type: 'tool-approval-request';
   requestId: string;
+  taskId: string;
   toolName: string;
   args: Record<string, unknown>;
 };

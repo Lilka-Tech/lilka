@@ -25,7 +25,7 @@ export class MessageRouter {
     input: MutationRespondToToolApprovalInput,
   })
   respondToToolApproval(@Input() data: RespondToToolApprovalInput) {
-    this.toolApprovalService.respondToApproval(data.requestId, data.approved);
+    this.toolApprovalService.respondToApproval(data.requestId, data.approved, data.taskId);
     return { success: true };
   }
 }
