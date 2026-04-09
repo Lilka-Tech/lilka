@@ -38,6 +38,7 @@ describe('AgencyService', () => {
       makeStepServiceMock() as any,
       makeOutputWriterMock() as any,
       makeDeletionServiceMock() as any,
+      { emit: () => {} } as any,
     );
 
     await service.queryAgencies();
@@ -69,6 +70,7 @@ describe('AgencyService', () => {
       makeStepServiceMock() as any,
       makeOutputWriterMock() as any,
       makeDeletionServiceMock() as any,
+      { emit: () => {} } as any,
     );
 
     const result = await service.createAgency({
@@ -104,6 +106,7 @@ describe('AgencyService', () => {
         },
       } as any,
       makeDeletionServiceMock() as any,
+      { emit: () => {} } as any,
     );
 
     await service.writeOutput('agency-1', 'Final output');

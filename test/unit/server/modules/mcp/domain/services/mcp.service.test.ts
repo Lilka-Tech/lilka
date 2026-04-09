@@ -18,6 +18,7 @@ describe('McpService', () => {
         delete: async () => ({ affected: 0 }),
       } as any,
       { connectMcp: async () => {}, disconnectMcp: () => {} } as any,
+      { emit: () => {} } as any,
     );
 
     await service.queryMcps();
@@ -42,6 +43,7 @@ describe('McpService', () => {
         },
         disconnectMcp: () => {},
       } as any,
+      { emit: () => {} } as any,
     );
 
     await service.createMcp({ name: 'Test', transport: 'stdio', command: 'echo' } as any);
