@@ -17,7 +17,7 @@ import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, Mutat
 import { QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/modules/lilka/agents/inbound/dtos/agent.dtos";
 import { QueryEntityChangesInput, QueryEntityChangesOutput } from "../../server/modules/lilka/changes/inbound/routers/../dtos/changes.dtos";
 import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput } from "@/server/modules/lilka/commands/inbound/dtos/command.dtos";
-import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput, WriteFileInput, WriteFileOutput, SearchFilesInput, SearchFilesOutput } from "../../server/modules/lilka/filesystem/inbound/routers/../dtos/filesystem.dtos";
+import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput, WriteFileInput, WriteFileOutput, DeleteFileInput, DeleteFileOutput, MoveFileInput, MoveFileOutput, SearchFilesInput, SearchFilesOutput } from "../../server/modules/lilka/filesystem/inbound/routers/../dtos/filesystem.dtos";
 import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspDestroyInput, LspSubscribeInput, LspMessageOutput } from "../../server/modules/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
 import { BrowseListingsInputSchema, BrowseListingsOutputSchema, ListingOutputSchema, CreateListingInputSchema, UpdateListingInputSchema, MarketplaceUserOutputSchema, UpdateProfileInputSchema, SellerProfileOutputSchema } from "../../server/modules/lilka/marketplace-client/inbound/routers/../dtos/marketplace-client.dtos";
 import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/lilka/mcp/inbound/dtos/mcp.dtos";
@@ -134,6 +134,14 @@ const appRouter = t.router({
     writeFile: publicProcedure
       .input(WriteFileInput)
       .output(WriteFileOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteFile: publicProcedure
+      .input(DeleteFileInput)
+      .output(DeleteFileOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    moveFile: publicProcedure
+      .input(MoveFileInput)
+      .output(MoveFileOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     searchFiles: publicProcedure
       .input(SearchFilesInput)

@@ -40,6 +40,10 @@ const ENTITY_QUERY_MAP: Record<string, (utils: ReturnType<typeof trpc.useUtils>)
     utils.mcpRouter.queryMcps.invalidate();
     utils.mcpRouter.queryMcpById.invalidate();
   },
+  filesystem: (utils) => {
+    utils.filesystemRouter.listDirectory.invalidate();
+    utils.filesystemRouter.getFileStat.invalidate();
+  },
 };
 
 export function useEntityChangePolling() {
