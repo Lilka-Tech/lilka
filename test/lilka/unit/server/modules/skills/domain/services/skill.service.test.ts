@@ -11,6 +11,7 @@ describe('SkillService', () => {
       {} as any,
       {} as any,
       {} as any,
+      { emit: () => {} } as any,
     );
 
     const result = await service.findAll();
@@ -26,6 +27,7 @@ describe('SkillService', () => {
       {} as any,
       {} as any,
       {} as any,
+      { emit: () => {} } as any,
     );
 
     const result = await service.findByName('Test');

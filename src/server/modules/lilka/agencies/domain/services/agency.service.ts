@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { StepService } from '@/server/modules/lilka/steps/domain/services/step.service';
@@ -35,6 +36,7 @@ export class AgencyService {
     private readonly stepService: StepService,
     private readonly outputWriter: AgencyOutputWriterService,
     private readonly deletionService: AgencyDeletionService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async writeOutput(agencyId: string, output: string): Promise<void> {
@@ -73,7 +75,9 @@ export class AgencyService {
       order: 1,
     });
 
-    return (await this.queryAgencyById(saved.id)) as AgencyEntity;
+    const result = (await this.queryAgencyById(saved.id)) as AgencyEntity;
+    this.eventEmitter.emit('agency.created', result);
+    return result;
   }
 
   async updateAgency(data: AgencyUpdateData): Promise<AgencyEntity | null> {
@@ -89,10 +93,13 @@ export class AgencyService {
     if (data.outputFormat !== undefined) updateData.outputFormat = data.outputFormat;
 
     await this.repository.update(data.id, updateData);
-    return this.queryAgencyById(data.id);
+    const result = await this.queryAgencyById(data.id);
+    if (result) this.eventEmitter.emit('agency.updated', result);
+    return result;
   }
 
   async deleteAgency(id: string): Promise<void> {
     await this.deletionService.deleteAgency(id);
+    this.eventEmitter.emit('agency.deleted', id);
   }
 }

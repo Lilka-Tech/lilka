@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { DeleteResult } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
 import { StepRepository } from '../repositories/step.repository';
@@ -34,6 +35,7 @@ export interface StepUpdateData {
 export class StepService {
   constructor(
     private readonly stepRepository: StepRepository,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async querySteps(
@@ -52,7 +54,9 @@ export class StepService {
 
   async createStep(data: StepCreateData): Promise<StepEntity> {
     await this.validateQualityGate(data);
-    return this.stepRepository.create(data);
+    const result = await this.stepRepository.create(data);
+    this.eventEmitter.emit('step.created', result);
+    return result;
   }
 
   async updateStep(data: StepUpdateData): Promise<StepEntity | null> {
@@ -60,12 +64,16 @@ export class StepService {
     if (data.order !== undefined) {
       await this.validateReorderDoesNotBreakQualityGates(data.id, data.order);
     }
-    return this.stepRepository.update(data);
+    const result = await this.stepRepository.update(data);
+    if (result) this.eventEmitter.emit('step.updated', result);
+    return result;
   }
 
   async deleteStep(id: string): Promise<DeleteResult> {
     try {
-      return await this.stepRepository.delete(id);
+      const result = await this.stepRepository.delete(id);
+      this.eventEmitter.emit('step.deleted', id);
+      return result;
     } catch (error: any) {
       if (error?.code === '23503' || error?.message?.includes('RESTRICT')) {
         const step = await this.stepRepository.findById(id);
@@ -140,5 +148,4 @@ export class StepService {
       }
     }
   }
-
 }

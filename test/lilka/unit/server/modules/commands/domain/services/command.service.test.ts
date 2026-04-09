@@ -17,6 +17,7 @@ describe('CommandService', () => {
         update: async () => {},
         delete: async () => ({ affected: 0 }),
       } as any,
+      { emit: () => {} } as any,
     );
 
     await service.queryCommands();
@@ -38,6 +39,7 @@ describe('CommandService', () => {
         update: async () => {},
         delete: async () => ({ affected: 0 }),
       } as any,
+      { emit: () => {} } as any,
     );
 
     await service.createCommand({
