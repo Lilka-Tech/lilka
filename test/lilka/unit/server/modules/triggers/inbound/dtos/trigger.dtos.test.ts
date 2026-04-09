@@ -5,9 +5,19 @@ import {
 } from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
 
 describe('Trigger DTOs', () => {
-  it('validates CreateTriggerSchema', () => {
+  it('validates CreateTriggerSchema with file-watch type', () => {
     const result = CreateTriggerSchema.safeParse({
+      type: 'file-watch',
       folderPath: '/watch/dir',
+      agencyId: '550e8400-e29b-41d4-a716-446655440000',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('validates CreateTriggerSchema with cron type', () => {
+    const result = CreateTriggerSchema.safeParse({
+      type: 'cron',
+      cronExpression: '0 * * * *',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
     });
     expect(result.success).toBe(true);
@@ -23,7 +33,16 @@ describe('Trigger DTOs', () => {
 
   it('rejects empty folderPath in CreateTriggerSchema', () => {
     const result = CreateTriggerSchema.safeParse({
+      type: 'file-watch',
       folderPath: '',
+      agencyId: '550e8400-e29b-41d4-a716-446655440000',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects CreateTriggerSchema without type discriminator', () => {
+    const result = CreateTriggerSchema.safeParse({
+      folderPath: '/watch/dir',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
     });
     expect(result.success).toBe(false);

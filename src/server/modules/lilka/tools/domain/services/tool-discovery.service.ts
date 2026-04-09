@@ -25,6 +25,17 @@ export class ToolDiscoveryService {
 
     const allTools = this.getAllPermittedTools(permSet);
 
+    // Empty query returns all permitted tools
+    if (terms.length === 0) {
+      return allTools.map((tool) => {
+        const result: SearchResult = { name: tool.name, description: tool.description };
+        if (includeSchema) {
+          result.parameters = tool.parametersSchema;
+        }
+        return result;
+      });
+    }
+
     const scored = allTools
       .map((tool) => ({ tool, score: this.scoreMatch(tool, terms) }))
       .filter(({ score }) => score > 0)
