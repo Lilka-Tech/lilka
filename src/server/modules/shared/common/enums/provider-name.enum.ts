@@ -1,0 +1,16 @@
+export enum ProviderName {
+  OPENCODE = 'opencode',
+  OPENROUTER = 'openrouter',
+  OPENAI = 'openai',
+  ANTHROPIC = 'anthropic',
+  GOOGLE = 'google',
+  TOGETHER = 'together',
+  REPLICATE = 'replicate',
+  GROQ = 'groq',
+  MISTRAL = 'mistral',
+  COHERE = 'cohere',
+  HUGGINGFACE = 'huggingface',
+  OLLAMA = 'ollama',
+  LMSTUDIO = 'lmstudio',
+  GROK = 'grok',
+}

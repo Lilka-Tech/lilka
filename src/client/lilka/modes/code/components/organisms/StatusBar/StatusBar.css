@@ -1,0 +1,18 @@
+.status-bar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--spacing-4);
+  background: var(--surface-container-lowest);
+  border-top: 1px solid var(--outline-variant);
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+.status-bar__left, .status-bar__right {
+  display: flex;
+  gap: var(--spacing-4);
+}
+.status-bar__item { white-space: nowrap; }
+.status-bar__agent--idle { color: var(--success); }
+.status-bar__agent--thinking, .status-bar__agent--executing { color: var(--warning); }

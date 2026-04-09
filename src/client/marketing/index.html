@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lilka — Your AI agents. Your rules.</title>
+  <meta name="description" content="Build, manage, and sell AI agents from your file explorer. No terminal required.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ── Tokens ── */
+    :root {
+      --bg: #080808;
+      --surface: #121212;
+      --surface-high: #1e1e1e;
+      --surface-border: #2a2a2a;
+      --text-primary: #e5e5e5;
+      --text-secondary: #999;
+      --text-tertiary: #666;
+      --accent: #06b6d4;
+      --accent-hover: #22d3ee;
+      --accent-glow: rgba(6, 182, 212, 0.15);
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+      --transition-fast: 150ms ease-out;
+      --transition-base: 200ms ease-out;
+      --transition-slow: 300ms ease-out;
+      --max-width: 1120px;
+      --section-padding: clamp(4rem, 10vw, 8rem) clamp(1.25rem, 5vw, 2rem);
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; }
+    img { max-width: 100%; display: block; }
+
+    /* ── Utilities ── */
+    .container { max-width: var(--max-width); margin: 0 auto; width: 100%; }
+    .accent { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    /* ── CTA Button ── */
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.875rem 2rem;
+      background: var(--accent);
+      color: var(--bg);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      border-radius: 8px;
+      transition: background var(--transition-fast), transform var(--transition-fast);
+    }
+    .cta:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .cta:active { transform: translateY(0); }
+    .cta--large { padding: 1rem 2.5rem; font-size: 1.0625rem; border-radius: 10px; }
+    .cta--ghost {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .cta--ghost:hover {
+      background: var(--accent-glow);
+      border-color: var(--accent-hover);
+      color: var(--accent-hover);
+    }
+
+    /* ── Section base ── */
+    .section { padding: var(--section-padding); }
+    .section__label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .section__title {
+      font-size: clamp(1.75rem, 4vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 1rem;
+      white-space: pre-line;
+    }
+    .section__subtitle {
+      font-size: clamp(1rem, 2vw, 1.1875rem);
+      color: var(--text-secondary);
+      max-width: 640px;
+      line-height: 1.7;
+    }
+
+    /* ── Navbar ── */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      padding: 0 clamp(1.25rem, 5vw, 2rem);
+      background: rgba(8, 8, 8, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid transparent;
+      transition: border-color var(--transition-base);
+    }
+    .nav--scrolled { border-bottom-color: var(--surface-border); }
+    .nav__inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+    .nav__logo {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .nav__links {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      list-style: none;
+    }
+    .nav__link {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      transition: color var(--transition-fast);
+    }
+    .nav__link:hover { color: var(--text-primary); }
+    .nav__actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .nav__lang {
+      font-size: 0.8125rem;
+      font-family: var(--font-mono);
+      color: var(--text-tertiary);
+      cursor: pointer;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: color var(--transition-fast), background var(--transition-fast);
+    }
+    .nav__lang:hover { color: var(--text-secondary); background: var(--surface); }
+    .nav__cta {
+      padding: 0.5rem 1.25rem;
+      font-size: 0.8125rem;
+    }
+    .nav__hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding: 4px;
+    }
+    .nav__hamburger span {
+      display: block;
+      width: 20px;
+      height: 2px;
+      background: var(--text-primary);
+      border-radius: 1px;
+      transition: transform var(--transition-base), opacity var(--transition-base);
+    }
+    /* ── Mock bars (shared) ── */
+    .mock-bar { height: 8px; border-radius: 4px; background: var(--surface-high); margin-bottom: 0.625rem; }
+    .mock-bar--short { width: 60%; }
+    .mock-bar--accent { background: var(--accent); width: 40%; opacity: 0.6; }
+    .mock-bar--dim { opacity: 0.4; }
+
+    /* ── Hero ── */
+    .hero {
+      padding: clamp(7rem, 14vw, 10rem) clamp(1.25rem, 5vw, 2rem) var(--section-padding);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .hero__title {
+      font-size: clamp(2.5rem, 6vw, 4.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 1.5rem;
+      max-width: 720px;
+    }
+    .hero__subtitle {
+      font-size: clamp(1.0625rem, 2vw, 1.25rem);
+      color: var(--text-secondary);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+    }
+    .hero__cta-group {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .hero__visual {
+      margin-top: clamp(3rem, 6vw, 5rem);
+      width: 100%;
+      max-width: 960px;
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.03);
+    }
+    .hero__mockup {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: grid;
+      grid-template-columns: 220px 1fr 280px;
+      gap: 1px;
+      background: var(--surface-border);
+    }
+    .hero__mockup-panel {
+      background: var(--surface);
+      padding: 1.25rem;
+    }
+    .hero__mockup-chat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .hero__mockup-bubble {
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      background: var(--surface-high);
+      max-width: 80%;
+    }
+    .hero__mockup-bubble--agent {
+      background: var(--accent-glow);
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      align-self: flex-start;
+    }
+    .hero__mockup-bubble--user { align-self: flex-end; }
+
+    /* ── Problem ── */
+    .problem { background: var(--surface); }
+    .problem__grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      margin-top: 3rem;
+    }
+    .problem__card {
+      padding: 2rem;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--surface-border);
+    }
+    .problem__icon {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: var(--surface-high);
+    }
+    .problem__card h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .problem__card p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* ── Solution ── */
+    .solution__content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: center;
+      margin-top: 3rem;
+    }
+    .solution__pillars {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+    .solution__pillar {
+      display: flex;
+      gap: 1.25rem;
+      align-items: flex-start;
+    }
+    .solution__pillar-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+    .solution__pillar h3 {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .solution__pillar p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .solution__visual {
+      border-radius: 12px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      padding: 1.5rem;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .solution__mock-sidebar {
+      width: 180px;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1rem;
+      flex-shrink: 0;
+    }
+    .solution__mock-main {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-left: 0.75rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .solution__mock-card {
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 0.75rem;
+      border: 1px solid var(--surface-border);
+    }
+    .solution__mock-card--active {
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    /* ── Features ── */
+    .features { background: var(--surface); }
+    .features__grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      margin-top: 3rem;
+      background: var(--surface-border);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--surface-border);
+    }
+    .features__item {
+      background: var(--surface);
+      padding: 2rem;
+      transition: background var(--transition-base);
+    }
+    .features__item:hover { background: var(--bg); }
+    .features__item-icon {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .features__item h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 0.375rem;
+    }
+    .features__item p {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* ── Marketplace ── */
+    .marketplace__flow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+      margin-top: 3rem;
+      position: relative;
+    }
+    .marketplace__step {
+      text-align: center;
+      padding: 2.5rem 2rem;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      position: relative;
+    }
+    .marketplace__step-number {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 1rem;
+    }
+    .marketplace__step-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+    .marketplace__step h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .marketplace__step p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .marketplace__arrow {
+      position: absolute;
+      top: 50%;
+      right: -1.25rem;
+      transform: translateY(-50%);
+      color: var(--text-tertiary);
+      font-size: 1.25rem;
+    }
+
+    /* ── Use Cases ── */
+    .use-cases { background: var(--surface); }
+    .use-cases__grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.5rem;
+      margin-top: 3rem;
+    }
+    .use-cases__card {
+      padding: 2rem;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--surface-border);
+      transition: border-color var(--transition-base);
+    }
+    .use-cases__card:hover { border-color: rgba(6, 182, 212, 0.25); }
+    .use-cases__card-persona {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.75rem;
+    }
+    .use-cases__card h3 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .use-cases__card p {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* ── Final CTA ── */
+    .final-cta {
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 100%, var(--accent-glow) 0%, transparent 60%);
+      padding: clamp(5rem, 12vw, 9rem) clamp(1.25rem, 5vw, 2rem);
+    }
+    .final-cta .section__title { margin-bottom: 0.75rem; }
+    .final-cta .section__subtitle {
+      margin: 0 auto 2.5rem auto;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      padding: 3rem clamp(1.25rem, 5vw, 2rem);
+      border-top: 1px solid var(--surface-border);
+    }
+    .footer__inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer__logo {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .footer__links {
+      display: flex;
+      gap: 1.5rem;
+      list-style: none;
+    }
+    .footer__link {
+      font-size: 0.8125rem;
+      color: var(--text-tertiary);
+      transition: color var(--transition-fast);
+    }
+    .footer__link:hover { color: var(--text-secondary); }
+    .footer__copy {
+      font-size: 0.8125rem;
+      color: var(--text-tertiary);
+    }
+    /* ── Animations ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+    }
+    .reveal--visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+    }
+
+    /* ── Mobile nav ── */
+    @media (max-width: 768px) {
+      .nav__links {
+        display: none;
+        position: absolute;
+        top: 64px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        background: rgba(8, 8, 8, 0.95);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 1rem clamp(1.25rem, 5vw, 2rem);
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--surface-border);
+      }
+      .nav__links--open { display: flex; }
+      .nav__link { padding: 0.5rem 0; font-size: 1rem; }
+      .nav__hamburger { display: flex; }
+      .nav__actions .nav__cta { display: none; }
+
+      .hero__mockup { grid-template-columns: 1fr; }
+      .hero__mockup-panel:first-child,
+      .hero__mockup-panel:last-child { display: none; }
+
+      .problem__grid { grid-template-columns: 1fr; }
+      .solution__content { grid-template-columns: 1fr; gap: 2rem; }
+      .features__grid { grid-template-columns: repeat(2, 1fr); }
+      .marketplace__flow { grid-template-columns: 1fr; gap: 1rem; }
+      .marketplace__arrow { display: none; }
+      .use-cases__grid { grid-template-columns: 1fr; }
+      .footer__inner { flex-direction: column; gap: 1rem; text-align: center; }
+    }
+
+    @media (max-width: 480px) {
+      .features__grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="nav" id="nav">
+    <div class="nav__inner">
+      <a href="#" class="nav__logo">Lilka</a>
+      <ul class="nav__links" id="nav-links">
+        <li><a href="#features" class="nav__link" data-i18n="nav.features">Features</a></li>
+        <li><a href="#marketplace" class="nav__link" data-i18n="nav.marketplace">Marketplace</a></li>
+        <li><a href="#use-cases" class="nav__link" data-i18n="nav.useCases">Use Cases</a></li>
+      </ul>
+      <div class="nav__actions">
+        <button class="nav__lang" id="lang-toggle" aria-label="Toggle language">EN</button>
+        <a href="#" class="cta nav__cta" data-i18n="nav.cta">Start building</a>
+      </div>
+      <button class="nav__hamburger" id="hamburger" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <main>
+
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="section__label" data-i18n="hero.label">AI Agent Platform</div>
+    <h1 class="hero__title" data-i18n="hero.title">Your AI agents. Your rules.</h1>
+    <p class="hero__subtitle" data-i18n="hero.subtitle">Build, manage, and sell AI agents from your file explorer. No terminal required. No limits imposed.</p>
+    <div class="hero__cta-group">
+      <a href="#" class="cta cta--large" data-i18n="hero.cta">Start building</a>
+    </div>
+    <div class="hero__visual" aria-hidden="true">
+      <div class="hero__mockup">
+        <div class="hero__mockup-panel">
+          <div class="mock-bar mock-bar--short"></div>
+          <div class="mock-bar" style="width:80%"></div>
+          <div class="mock-bar mock-bar--dim" style="width:70%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:55%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:65%; margin-left:1rem"></div>
+          <div class="mock-bar" style="width:75%; margin-top:0.5rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:50%; margin-left:1rem"></div>
+          <div class="mock-bar mock-bar--dim" style="width:60%; margin-left:1rem"></div>
+        </div>
+        <div class="hero__mockup-panel">
+          <div class="mock-bar mock-bar--accent" style="width:30%"></div>
+          <div class="hero__mockup-chat">
+            <div class="hero__mockup-bubble hero__mockup-bubble--user">
+              <div class="mock-bar" style="width:90%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--agent">
+              <div class="mock-bar" style="width:100%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:70%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--user">
+              <div class="mock-bar" style="width:60%; margin:0"></div>
+            </div>
+            <div class="hero__mockup-bubble hero__mockup-bubble--agent">
+              <div class="mock-bar" style="width:85%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:95%; margin:0 0 4px 0"></div>
+              <div class="mock-bar" style="width:40%; margin:0"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hero__mockup-panel">
+          <div class="mock-bar mock-bar--short"></div>
+          <div style="margin-top:0.75rem">
+            <div class="mock-bar" style="width:50%"></div>
+            <div class="mock-bar mock-bar--accent" style="width:35%"></div>
+            <div class="mock-bar" style="width:45%"></div>
+          </div>
+          <div style="margin-top:1rem">
+            <div class="mock-bar" style="width:55%"></div>
+            <div class="mock-bar" style="width:65%"></div>
+            <div class="mock-bar mock-bar--accent" style="width:30%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="section problem" id="problem">
+    <div class="container">
+      <div class="section__label" data-i18n="problem.label">The Problem</div>
+      <h2 class="section__title" data-i18n="problem.title">AI tools promise evolution.
+They deliver the same thing every year.</h2>
+      <div class="problem__grid reveal">
+        <div class="problem__card">
+          <div class="problem__icon" aria-hidden="true">&#x2328;</div>
+          <h3 data-i18n="problem.terminal.title">Locked in the terminal</h3>
+          <p data-i18n="problem.terminal.desc">Powerful tools that require you to live in the command line. Your workflow shouldn't depend on memorizing CLI commands.</p>
+        </div>
+        <div class="problem__card">
+          <div class="problem__icon" aria-hidden="true">&#x1F4E6;</div>
+          <h3 data-i18n="problem.generic.title">One-size-fits-all</h3>
+          <p data-i18n="problem.generic.desc">Generic agents that don't adapt to your workflow. Same prompts, same tools, same limitations for everyone.</p>
+        </div>
+        <div class="problem__card">
+          <div class="problem__icon" aria-hidden="true">&#x1F512;</div>
+          <h3 data-i18n="problem.walled.title">Walled gardens</h3>
+          <p data-i18n="problem.walled.desc">You build something great, but you can't share it, sell it, or take it with you. Your work lives on their terms.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Solution -->
+  <section class="section" id="solution">
+    <div class="container">
+      <div class="section__label" data-i18n="solution.label">The Solution</div>
+      <h2 class="section__title" data-i18n="solution.title">AI that lives where you work.</h2>
+      <div class="solution__content reveal">
+        <div class="solution__pillars">
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon" aria-hidden="true">&#x25CE;</div>
+            <div>
+              <h3 data-i18n="solution.visual.title">Visual management</h3>
+              <p data-i18n="solution.visual.desc">Skills, MCPs, providers — all managed through an intuitive visual interface. See everything at a glance, configure with a click.</p>
+            </div>
+          </div>
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon" aria-hidden="true">&#x2B21;</div>
+            <div>
+              <h3 data-i18n="solution.explorer.title">Your file explorer</h3>
+              <p data-i18n="solution.explorer.desc">The agent understands your workspace, your files, your context. It works where you work — not in a separate window.</p>
+            </div>
+          </div>
+          <div class="solution__pillar">
+            <div class="solution__pillar-icon" aria-hidden="true">&#x25C8;</div>
+            <div>
+              <h3 data-i18n="solution.ownership.title">True ownership</h3>
+              <p data-i18n="solution.ownership.desc">Create, customize, and control. No artificial limitations. What you build is yours — to use, share, or sell.</p>
+            </div>
+          </div>
+        </div>
+        <div class="solution__visual" aria-hidden="true">
+          <div class="solution__mock-sidebar">
+            <div class="mock-bar mock-bar--accent" style="width:50%; margin-bottom:1rem"></div>
+            <div class="mock-bar" style="width:80%"></div>
+            <div class="mock-bar mock-bar--dim" style="width:65%; margin-left:0.75rem"></div>
+            <div class="mock-bar mock-bar--dim" style="width:70%; margin-left:0.75rem"></div>
+            <div class="mock-bar" style="width:75%; margin-top:0.5rem"></div>
+            <div class="mock-bar mock-bar--dim" style="width:55%; margin-left:0.75rem"></div>
+          </div>
+          <div class="solution__mock-main">
+            <div class="solution__mock-card">
+              <div class="mock-bar" style="width:60%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:80%"></div>
+            </div>
+            <div class="solution__mock-card solution__mock-card--active">
+              <div class="mock-bar mock-bar--accent" style="width:50%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:70%"></div>
+            </div>
+            <div class="solution__mock-card">
+              <div class="mock-bar" style="width:55%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:75%"></div>
+            </div>
+            <div class="solution__mock-card">
+              <div class="mock-bar" style="width:65%"></div>
+              <div class="mock-bar mock-bar--dim" style="width:60%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="section features" id="features">
+    <div class="container">
+      <div class="section__label" data-i18n="features.label">Features</div>
+      <h2 class="section__title" data-i18n="features.title">Everything you need. Nothing you don't.</h2>
+      <p class="section__subtitle" data-i18n="features.subtitle">A complete toolkit for building, running, and managing AI agents — all from a visual interface.</p>
+      <div class="features__grid reveal">
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x2B22;</div>
+          <h3 data-i18n="features.agents.title">Agents</h3>
+          <p data-i18n="features.agents.desc">AI workers with custom skills and tools, tailored to your exact needs.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x25C7;</div>
+          <h3 data-i18n="features.agencies.title">Agencies</h3>
+          <p data-i18n="features.agencies.desc">Orchestrate multiple agents in visual workflows. Build complex automations visually.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x2726;</div>
+          <h3 data-i18n="features.skills.title">Skills</h3>
+          <p data-i18n="features.skills.desc">Reusable behaviors you can plug into any agent. Build once, use everywhere.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x25B8;</div>
+          <h3 data-i18n="features.commands.title">Commands</h3>
+          <p data-i18n="features.commands.desc">One-click automations for repetitive tasks. No typing, no remembering syntax.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x229E;</div>
+          <h3 data-i18n="features.mcp.title">MCP Support</h3>
+          <p data-i18n="features.mcp.desc">Connect to any Model Context Protocol server. Extend your agents with external tools.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x2295;</div>
+          <h3 data-i18n="features.providers.title">Multi-Provider</h3>
+          <p data-i18n="features.providers.desc">Anthropic, OpenAI, Google, Mistral, and more. Choose the best model for each task.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x25A6;</div>
+          <h3 data-i18n="features.tasks.title">Tasks</h3>
+          <p data-i18n="features.tasks.desc">Kanban-style task management built in. Track progress without leaving the workspace.</p>
+        </div>
+        <div class="features__item">
+          <div class="features__item-icon" aria-hidden="true">&#x26A1;</div>
+          <h3 data-i18n="features.triggers.title">Triggers</h3>
+          <p data-i18n="features.triggers.desc">Event-based automation that runs itself. Set it up once, let it work forever.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Marketplace -->
+  <section class="section" id="marketplace">
+    <div class="container">
+      <div class="section__label" data-i18n="marketplace.label">Marketplace</div>
+      <h2 class="section__title" data-i18n="marketplace.title">Build once. Sell everywhere.</h2>
+      <p class="section__subtitle" data-i18n="marketplace.subtitle">Create agencies, skills, and packages. Share them with the community or sell them in the marketplace.</p>
+      <div class="marketplace__flow reveal">
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">01</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F6E0;</div>
+          <h3 data-i18n="marketplace.build.title">Build</h3>
+          <p data-i18n="marketplace.build.desc">Create agents and skills in your workspace. Design workflows that solve real problems.</p>
+          <span class="marketplace__arrow">&#x2192;</span>
+        </div>
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">02</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F680;</div>
+          <h3 data-i18n="marketplace.publish.title">Publish</h3>
+          <p data-i18n="marketplace.publish.desc">Publish to the marketplace in one click. Set your price, describe your package, go live.</p>
+          <span class="marketplace__arrow">&#x2192;</span>
+        </div>
+        <div class="marketplace__step">
+          <div class="marketplace__step-number">03</div>
+          <div class="marketplace__step-icon" aria-hidden="true">&#x1F4B0;</div>
+          <h3 data-i18n="marketplace.earn.title">Earn</h3>
+          <p data-i18n="marketplace.earn.desc">Monetize your AI expertise. Turn your best automations into a revenue stream.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Use Cases -->
+  <section class="section use-cases" id="use-cases">
+    <div class="container">
+      <div class="section__label" data-i18n="useCases.label">Use Cases</div>
+      <h2 class="section__title" data-i18n="useCases.title">See what's possible.</h2>
+      <p class="section__subtitle" data-i18n="useCases.subtitle">From solo creators to small teams, Lilka adapts to the way you work.</p>
+      <div class="use-cases__grid reveal">
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.creator.persona">Content Creator</div>
+          <h3 data-i18n="useCases.creator.title">From idea to published — automatically</h3>
+          <p data-i18n="useCases.creator.desc">Automate research, drafting, and publishing with a single agency. Focus on the creative work while your agents handle the rest.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.freelancer.persona">Freelancer</div>
+          <h3 data-i18n="useCases.freelancer.title">Build for clients, sell to the world</h3>
+          <p data-i18n="useCases.freelancer.desc">Build custom AI workflows for clients, then package and sell them in the marketplace. One build, many buyers.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.team.persona">Small Team</div>
+          <h3 data-i18n="useCases.team.title">One toolkit, shared across the team</h3>
+          <p data-i18n="useCases.team.desc">Standardize your team's AI toolkit with shared skills and commands. Everyone works with the same powerful tools.</p>
+        </div>
+        <div class="use-cases__card">
+          <div class="use-cases__card-persona" data-i18n="useCases.power.persona">Power User</div>
+          <h3 data-i18n="useCases.power.title">Replace five tools with one workspace</h3>
+          <p data-i18n="useCases.power.desc">Stop juggling ChatGPT, Zapier, Notion AI, and three other tools. One workspace that does it all, the way you want it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section class="final-cta">
+    <div class="container">
+      <h2 class="section__title reveal" data-i18n="cta.title">Ready to take control?</h2>
+      <p class="section__subtitle" data-i18n="cta.subtitle">Stop waiting for tools to evolve. Build your own.</p>
+      <a href="#" class="cta cta--large" data-i18n="cta.button">Start building</a>
+    </div>
+  </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <span class="footer__logo">Lilka</span>
+      <ul class="footer__links">
+        <li><a href="#" class="footer__link" data-i18n="footer.github">GitHub</a></li>
+        <li><a href="#" class="footer__link" data-i18n="footer.docs">Documentation</a></li>
+      </ul>
+      <span class="footer__copy">&copy; 2026 Lilka</span>
+    </div>
+  </footer>
+
+  <script>
+    /* ── i18n ── */
+    const translations = {
+      en: {
+        'nav.features': 'Features',
+        'nav.marketplace': 'Marketplace',
+        'nav.useCases': 'Use Cases',
+        'nav.cta': 'Start building',
+        'hero.label': 'AI Agent Platform',
+        'hero.title': 'Your AI agents. Your rules.',
+        'hero.subtitle': 'Build, manage, and sell AI agents from your file explorer. No terminal required. No limits imposed.',
+        'hero.cta': 'Start building',
+        'problem.label': 'The Problem',
+        'problem.title': 'AI tools promise evolution.\nThey deliver the same thing every year.',
+        'problem.terminal.title': 'Locked in the terminal',
+        'problem.terminal.desc': 'Powerful tools that require you to live in the command line. Your workflow shouldn\'t depend on memorizing CLI commands.',
+        'problem.generic.title': 'One-size-fits-all',
+        'problem.generic.desc': 'Generic agents that don\'t adapt to your workflow. Same prompts, same tools, same limitations for everyone.',
+        'problem.walled.title': 'Walled gardens',
+        'problem.walled.desc': 'You build something great, but you can\'t share it, sell it, or take it with you. Your work lives on their terms.',
+        'solution.label': 'The Solution',
+        'solution.title': 'AI that lives where you work.',
+        'solution.visual.title': 'Visual management',
+        'solution.visual.desc': 'Skills, MCPs, providers \u2014 all managed through an intuitive visual interface. See everything at a glance, configure with a click.',
+        'solution.explorer.title': 'Your file explorer',
+        'solution.explorer.desc': 'The agent understands your workspace, your files, your context. It works where you work \u2014 not in a separate window.',
+        'solution.ownership.title': 'True ownership',
+        'solution.ownership.desc': 'Create, customize, and control. No artificial limitations. What you build is yours \u2014 to use, share, or sell.',
+        'features.label': 'Features',
+        'features.title': 'Everything you need. Nothing you don\'t.',
+        'features.subtitle': 'A complete toolkit for building, running, and managing AI agents \u2014 all from a visual interface.',
+        'features.agents.title': 'Agents',
+        'features.agents.desc': 'AI workers with custom skills and tools, tailored to your exact needs.',
+        'features.agencies.title': 'Agencies',
+        'features.agencies.desc': 'Orchestrate multiple agents in visual workflows. Build complex automations visually.',
+        'features.skills.title': 'Skills',
+        'features.skills.desc': 'Reusable behaviors you can plug into any agent. Build once, use everywhere.',
+        'features.commands.title': 'Commands',
+        'features.commands.desc': 'One-click automations for repetitive tasks. No typing, no remembering syntax.',
+        'features.mcp.title': 'MCP Support',
+        'features.mcp.desc': 'Connect to any Model Context Protocol server. Extend your agents with external tools.',
+        'features.providers.title': 'Multi-Provider',
+        'features.providers.desc': 'Anthropic, OpenAI, Google, Mistral, and more. Choose the best model for each task.',
+        'features.tasks.title': 'Tasks',
+        'features.tasks.desc': 'Kanban-style task management built in. Track progress without leaving the workspace.',
+        'features.triggers.title': 'Triggers',
+        'features.triggers.desc': 'Event-based automation that runs itself. Set it up once, let it work forever.',
+        'marketplace.label': 'Marketplace',
+        'marketplace.title': 'Build once. Sell everywhere.',
+        'marketplace.subtitle': 'Create agencies, skills, and packages. Share them with the community or sell them in the marketplace.',
+        'marketplace.build.title': 'Build',
+        'marketplace.build.desc': 'Create agents and skills in your workspace. Design workflows that solve real problems.',
+        'marketplace.publish.title': 'Publish',
+        'marketplace.publish.desc': 'Publish to the marketplace in one click. Set your price, describe your package, go live.',
+        'marketplace.earn.title': 'Earn',
+        'marketplace.earn.desc': 'Monetize your AI expertise. Turn your best automations into a revenue stream.',
+        'useCases.label': 'Use Cases',
+        'useCases.title': 'See what\'s possible.',
+        'useCases.subtitle': 'From solo creators to small teams, Lilka adapts to the way you work.',
+        'useCases.creator.persona': 'Content Creator',
+        'useCases.creator.title': 'From idea to published \u2014 automatically',
+        'useCases.creator.desc': 'Automate research, drafting, and publishing with a single agency. Focus on the creative work while your agents handle the rest.',
+        'useCases.freelancer.persona': 'Freelancer',
+        'useCases.freelancer.title': 'Build for clients, sell to the world',
+        'useCases.freelancer.desc': 'Build custom AI workflows for clients, then package and sell them in the marketplace. One build, many buyers.',
+        'useCases.team.persona': 'Small Team',
+        'useCases.team.title': 'One toolkit, shared across the team',
+        'useCases.team.desc': 'Standardize your team\'s AI toolkit with shared skills and commands. Everyone works with the same powerful tools.',
+        'useCases.power.persona': 'Power User',
+        'useCases.power.title': 'Replace five tools with one workspace',
+        'useCases.power.desc': 'Stop juggling ChatGPT, Zapier, Notion AI, and three other tools. One workspace that does it all, the way you want it.',
+        'cta.title': 'Ready to take control?',
+        'cta.subtitle': 'Stop waiting for tools to evolve. Build your own.',
+        'cta.button': 'Start building',
+        'footer.github': 'GitHub',
+        'footer.docs': 'Documentation',
+      },
+      pt: {
+        'nav.features': 'Features',
+        'nav.marketplace': 'Marketplace',
+        'nav.useCases': 'Casos de Uso',
+        'nav.cta': 'Comece agora',
+        'hero.label': 'Plataforma de Agentes IA',
+        'hero.title': 'Seus agentes de IA. Suas regras.',
+        'hero.subtitle': 'Crie, gerencie e venda agentes de IA direto do seu explorador de arquivos. Sem terminal. Sem limites.',
+        'hero.cta': 'Comece agora',
+        'problem.label': 'O Problema',
+        'problem.title': 'Ferramentas de IA prometem evolu\u00e7\u00e3o.\nEntregam a mesma coisa todo ano.',
+        'problem.terminal.title': 'Preso no terminal',
+        'problem.terminal.desc': 'Ferramentas poderosas que exigem que voc\u00ea viva na linha de comando. Seu workflow n\u00e3o deveria depender de memorizar comandos.',
+        'problem.generic.title': 'Tamanho \u00fanico',
+        'problem.generic.desc': 'Agentes gen\u00e9ricos que n\u00e3o se adaptam ao seu workflow. Mesmos prompts, mesmas ferramentas, mesmas limita\u00e7\u00f5es pra todo mundo.',
+        'problem.walled.title': 'Jardins murados',
+        'problem.walled.desc': 'Voc\u00ea constr\u00f3i algo incr\u00edvel, mas n\u00e3o pode compartilhar, vender ou levar com voc\u00ea. Seu trabalho vive nos termos deles.',
+        'solution.label': 'A Solu\u00e7\u00e3o',
+        'solution.title': 'IA que vive onde voc\u00ea trabalha.',
+        'solution.visual.title': 'Gest\u00e3o visual',
+        'solution.visual.desc': 'Skills, MCPs, provedores \u2014 tudo gerenciado por uma interface visual intuitiva. Veja tudo de relance, configure com um clique.',
+        'solution.explorer.title': 'Seu explorador de arquivos',
+        'solution.explorer.desc': 'O agente entende seu workspace, seus arquivos, seu contexto. Ele trabalha onde voc\u00ea trabalha \u2014 n\u00e3o em uma janela separada.',
+        'solution.ownership.title': 'Propriedade real',
+        'solution.ownership.desc': 'Crie, customize e controle. Sem limita\u00e7\u00f5es artificiais. O que voc\u00ea constr\u00f3i \u00e9 seu \u2014 pra usar, compartilhar ou vender.',
+        'features.label': 'Features',
+        'features.title': 'Tudo que voc\u00ea precisa. Nada que n\u00e3o precisa.',
+        'features.subtitle': 'Um toolkit completo para criar, executar e gerenciar agentes de IA \u2014 tudo por uma interface visual.',
+        'features.agents.title': 'Agentes',
+        'features.agents.desc': 'Workers de IA com skills e ferramentas customizadas, feitos sob medida pra voc\u00ea.',
+        'features.agencies.title': 'Ag\u00eancias',
+        'features.agencies.desc': 'Orquestre m\u00faltiplos agentes em workflows visuais. Construa automa\u00e7\u00f5es complexas visualmente.',
+        'features.skills.title': 'Skills',
+        'features.skills.desc': 'Comportamentos reutiliz\u00e1veis que voc\u00ea pode plugar em qualquer agente. Crie uma vez, use em tudo.',
+        'features.commands.title': 'Comandos',
+        'features.commands.desc': 'Automa\u00e7\u00f5es de um clique para tarefas repetitivas. Sem digitar, sem lembrar sintaxe.',
+        'features.mcp.title': 'Suporte MCP',
+        'features.mcp.desc': 'Conecte a qualquer servidor Model Context Protocol. Estenda seus agentes com ferramentas externas.',
+        'features.providers.title': 'Multi-Provedor',
+        'features.providers.desc': 'Anthropic, OpenAI, Google, Mistral e mais. Escolha o melhor modelo para cada tarefa.',
+        'features.tasks.title': 'Tarefas',
+        'features.tasks.desc': 'Gest\u00e3o de tarefas estilo Kanban integrada. Acompanhe o progresso sem sair do workspace.',
+        'features.triggers.title': 'Triggers',
+        'features.triggers.desc': 'Automa\u00e7\u00e3o baseada em eventos que roda sozinha. Configure uma vez, deixe funcionar pra sempre.',
+        'marketplace.label': 'Marketplace',
+        'marketplace.title': 'Construa uma vez. Venda em todo lugar.',
+        'marketplace.subtitle': 'Crie ag\u00eancias, skills e pacotes. Compartilhe com a comunidade ou venda no marketplace.',
+        'marketplace.build.title': 'Construa',
+        'marketplace.build.desc': 'Crie agentes e skills no seu workspace. Desenhe workflows que resolvam problemas reais.',
+        'marketplace.publish.title': 'Publique',
+        'marketplace.publish.desc': 'Publique no marketplace com um clique. Defina seu pre\u00e7o, descreva seu pacote, coloque no ar.',
+        'marketplace.earn.title': 'Ganhe',
+        'marketplace.earn.desc': 'Monetize sua expertise em IA. Transforme suas melhores automa\u00e7\u00f5es em uma fonte de receita.',
+        'useCases.label': 'Casos de Uso',
+        'useCases.title': 'Veja o que \u00e9 poss\u00edvel.',
+        'useCases.subtitle': 'De criadores solo a times pequenos, o Lilka se adapta ao jeito que voc\u00ea trabalha.',
+        'useCases.creator.persona': 'Criador de Conte\u00fado',
+        'useCases.creator.title': 'Da ideia \u00e0 publica\u00e7\u00e3o \u2014 automaticamente',
+        'useCases.creator.desc': 'Automatize pesquisa, rascunho e publica\u00e7\u00e3o com uma \u00fanica ag\u00eancia. Foque no trabalho criativo enquanto seus agentes cuidam do resto.',
+        'useCases.freelancer.persona': 'Freelancer',
+        'useCases.freelancer.title': 'Construa para clientes, venda para o mundo',
+        'useCases.freelancer.desc': 'Crie workflows de IA customizados para clientes, depois empacote e venda no marketplace. Uma constru\u00e7\u00e3o, muitos compradores.',
+        'useCases.team.persona': 'Time Pequeno',
+        'useCases.team.title': 'Um toolkit, compartilhado com o time',
+        'useCases.team.desc': 'Padronize o toolkit de IA do seu time com skills e comandos compartilhados. Todo mundo trabalha com as mesmas ferramentas poderosas.',
+        'useCases.power.persona': 'Power User',
+        'useCases.power.title': 'Substitua cinco ferramentas por um workspace',
+        'useCases.power.desc': 'Pare de fazer malabarismo com ChatGPT, Zapier, Notion AI e outras tr\u00eas ferramentas. Um workspace que faz tudo, do seu jeito.',
+        'cta.title': 'Pronto pra tomar o controle?',
+        'cta.subtitle': 'Pare de esperar ferramentas evolu\u00edrem. Construa a sua.',
+        'cta.button': 'Comece agora',
+        'footer.github': 'GitHub',
+        'footer.docs': 'Documenta\u00e7\u00e3o',
+      }
+    };
+
+    let currentLang = localStorage.getItem('lilka-lang') || 'en';
+
+    function setLang(lang) {
+      currentLang = lang;
+      localStorage.setItem('lilka-lang', lang);
+      document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+      document.getElementById('lang-toggle').textContent = lang === 'en' ? 'EN' : 'PT';
+
+      document.querySelectorAll('[data-i18n]').forEach(function(el) {
+        var key = el.getAttribute('data-i18n');
+        var text = translations[lang] ? translations[lang][key] : null;
+        if (text) {
+          el.textContent = text;
+        }
+      });
+    }
+
+    document.getElementById('lang-toggle').addEventListener('click', function() {
+      setLang(currentLang === 'en' ? 'pt' : 'en');
+    });
+
+    setLang(currentLang);
+
+    /* ── Navbar scroll ── */
+    var navEl = document.getElementById('nav');
+    window.addEventListener('scroll', function() {
+      navEl.classList.toggle('nav--scrolled', window.scrollY > 10);
+    }, { passive: true });
+
+    /* ── Hamburger ── */
+    var hamburgerBtn = document.getElementById('hamburger');
+    var navLinksEl = document.getElementById('nav-links');
+    hamburgerBtn.addEventListener('click', function() {
+      navLinksEl.classList.toggle('nav__links--open');
+    });
+
+    navLinksEl.querySelectorAll('.nav__link').forEach(function(link) {
+      link.addEventListener('click', function() {
+        navLinksEl.classList.remove('nav__links--open');
+      });
+    });
+
+    /* ── Scroll reveal ── */
+    var revealEls = document.querySelectorAll('.reveal');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('reveal--visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      revealEls.forEach(function(el) { observer.observe(el); });
+    } else {
+      revealEls.forEach(function(el) { el.classList.add('reveal--visible'); });
+    }
+  </script>
+
+</body>
+</html>
