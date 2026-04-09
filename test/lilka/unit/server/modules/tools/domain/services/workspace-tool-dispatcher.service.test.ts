@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'bun:test';
+import { WorkspaceToolDispatcher } from '@/server/modules/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+
+describe('WorkspaceToolDispatcher', () => {
+  const mockRegistry = {
+    get: (name: string) => {
+      if (name === 'list_agencies') {
+        return {
+          name: 'list_agencies',
+          description: 'List agencies',
+          group: 'workspace',
+          parametersSchema: { type: 'object', properties: {} },
+          execute: async () => [{ id: '1', name: 'Agency 1' }],
+        };
+      }
+      if (name === 'create_agent') {
+        return {
+          name: 'create_agent',
+          description: 'Create an agent',
+          group: 'workspace',
+          parametersSchema: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+            required: ['name'],
+          },
+          execute: async (args: any) => ({ id: '2', name: args.name }),
+        };
+      }
+      return undefined;
+    },
+    getAll: () => ({
+      list_agencies: {
+        name: 'list_agencies',
+        description: 'List agencies',
+        group: 'workspace',
+        parametersSchema: { type: 'object', properties: {} },
+        execute: async () => [{ id: '1', name: 'Agency 1' }],
+      },
+      create_agent: {
+        name: 'create_agent',
+        description: 'Create an agent',
+        group: 'workspace',
+        parametersSchema: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+        },
+        execute: async (args: any) => ({ id: '2', name: args.name }),
+      },
+      file_read: {
+        name: 'file_read',
+        description: 'Read a file',
+        group: 'system',
+        parametersSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+        execute: async () => 'file content',
+      },
+    }),
+    values: () => Object.values((mockRegistry as any).getAll()),
+  } as any;
+
+  const createDispatcher = () => new WorkspaceToolDispatcher(mockRegistry);
+
+  it('has() returns true for workspace tools', () => {
+    const dispatcher = createDispatcher();
+    expect(dispatcher.has('list_agencies')).toBe(true);
+    expect(dispatcher.has('create_agent')).toBe(true);
+  });
+
+  it('has() returns false for non-workspace tools', () => {
+    const dispatcher = createDispatcher();
+    expect(dispatcher.has('file_read')).toBe(false);
+    expect(dispatcher.has('nonexistent')).toBe(false);
+  });
+
+  it('getSchema() returns tool definition for workspace tools', () => {
+    const dispatcher = createDispatcher();
+    const schema = dispatcher.getSchema('list_agencies');
+    expect(schema).toBeDefined();
+    expect(schema!.name).toBe('list_agencies');
+    expect(schema!.description).toBe('List agencies');
+  });
+
+  it('getSchema() returns null for non-workspace tools', () => {
+    const dispatcher = createDispatcher();
+    expect(dispatcher.getSchema('file_read')).toBeNull();
+  });
+
+  it('execute() calls the workspace tool handler', async () => {
+    const dispatcher = createDispatcher();
+    const result = await dispatcher.execute('list_agencies', {});
+    expect(result).toEqual([{ id: '1', name: 'Agency 1' }]);
+  });
+
+  it('execute() passes args to the handler', async () => {
+    const dispatcher = createDispatcher();
+    const result = await dispatcher.execute('create_agent', { name: 'Test Agent' });
+    expect(result).toEqual({ id: '2', name: 'Test Agent' });
+  });
+
+  it('execute() throws for non-workspace tools', async () => {
+    const dispatcher = createDispatcher();
+    expect(() => dispatcher.execute('file_read', {})).toThrow();
+  });
+});

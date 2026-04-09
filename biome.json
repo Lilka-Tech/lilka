@@ -48,16 +48,5 @@
   "files": {
     "ignoreUnknown": true,
     "includes": ["**", "!dist", "!node_modules"]
-  },
-  "overrides": [
-    {
-      "includes": ["src/client/service/server.ts"],
-      "linter": {
-        "enabled": false
-      },
-      "formatter": {
-        "enabled": false
-      }
-    }
-  ]
+  }
 }
