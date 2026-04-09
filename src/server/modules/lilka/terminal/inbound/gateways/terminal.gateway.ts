@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { TerminalService } from '../../domain/services/terminal.service';
 
+// NOTE: No authentication on WebSocket upgrade. Acceptable for single-user local deployment.
+// For multi-user: validate auth token from request headers before accepting connection.
 export function registerTerminalWebSocket(
   fastify: FastifyInstance,
   terminalService: TerminalService,
