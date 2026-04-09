@@ -1,10 +1,14 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { FilesystemService } from '../../domain/services/filesystem.service';
 import {
+  DeleteFileInput,
+  DeleteFileOutput,
   FileStatInput,
   FileStatOutput,
   ListDirectoryInput,
   ListDirectoryOutput,
+  MoveFileInput,
+  MoveFileOutput,
   ReadFileBinaryInput,
   ReadFileBinaryOutput,
   ReadFileInput,
@@ -57,6 +61,22 @@ export class FilesystemRouter {
   })
   writeFile(@Input() data: { path: string; content: string }) {
     return this.filesystemService.writeFile(data.path, data.content);
+  }
+
+  @Mutation({
+    input: DeleteFileInput,
+    output: DeleteFileOutput,
+  })
+  deleteFile(@Input() path: string) {
+    return this.filesystemService.deleteFile(path);
+  }
+
+  @Mutation({
+    input: MoveFileInput,
+    output: MoveFileOutput,
+  })
+  moveFile(@Input() data: { source: string; destination: string }) {
+    return this.filesystemService.moveFile(data.source, data.destination);
   }
 
   @Query({

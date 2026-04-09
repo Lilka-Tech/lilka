@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
 
 export interface SearchResult {
   filePath: string;
@@ -8,27 +9,18 @@ export interface SearchResult {
 
 export function useProjectSearch(projectRoot: string) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
 
-  const search = useCallback(
-    async (searchQuery: string) => {
-      if (!searchQuery.trim() || !projectRoot) return;
-      setIsSearching(true);
-      try {
-        const response = await fetch(
-          `/trpc/filesystemRouter.searchFiles?input=${encodeURIComponent(JSON.stringify({ path: projectRoot, query: searchQuery }))}`,
-        );
-        const data = await response.json();
-        setResults(data?.result?.data ?? []);
-      } catch {
-        setResults([]);
-      } finally {
-        setIsSearching(false);
-      }
-    },
-    [projectRoot],
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const { data: results = [], isLoading: isSearching } = trpc.filesystemRouter.searchFiles.useQuery(
+    { path: projectRoot, query: debouncedQuery },
+    { enabled: !!projectRoot && debouncedQuery.length >= 1 },
   );
 
-  return { query, setQuery, results, isSearching, search };
+  return { query, setQuery, results, isSearching };
 }

@@ -57,6 +57,12 @@ export class TerminalService {
     session.listeners.push(callback);
   }
 
+  offData(sessionId: string, callback: (data: string) => void): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+    session.listeners = session.listeners.filter((l) => l !== callback);
+  }
+
   get(sessionId: string): TerminalSession | undefined {
     return this.sessions.get(sessionId)?.meta;
   }

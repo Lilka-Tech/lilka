@@ -9,7 +9,8 @@ export type EntityType =
   | 'command'
   | 'task'
   | 'step'
-  | 'mcp';
+  | 'mcp'
+  | 'filesystem';
 
 @Injectable()
 export class EntityChangeTrackerService implements OnModuleInit {
@@ -17,7 +18,7 @@ export class EntityChangeTrackerService implements OnModuleInit {
 
   onModuleInit() {
     const now = Date.now();
-    const entityTypes: EntityType[] = ['agent', 'agency', 'skill', 'trigger', 'command', 'task', 'step', 'mcp'];
+    const entityTypes: EntityType[] = ['agent', 'agency', 'skill', 'trigger', 'command', 'task', 'step', 'mcp', 'filesystem'];
     for (const type of entityTypes) {
       this.versions.set(type, now);
     }
@@ -172,5 +173,16 @@ export class EntityChangeTrackerService implements OnModuleInit {
   @OnEvent('mcp.deleted')
   onMcpDeleted() {
     this.notifyChange('mcp');
+  }
+
+  // --- Filesystem events ---
+  @OnEvent('filesystem.updated')
+  onFilesystemUpdated() {
+    this.notifyChange('filesystem');
+  }
+
+  @OnEvent('filesystem.deleted')
+  onFilesystemDeleted() {
+    this.notifyChange('filesystem');
   }
 }

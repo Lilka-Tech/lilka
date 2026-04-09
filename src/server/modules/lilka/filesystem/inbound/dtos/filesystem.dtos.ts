@@ -46,6 +46,19 @@ export const WriteFileOutput = z.object({
   success: z.boolean(),
 });
 
+export const DeleteFileInput = z.string();
+export const DeleteFileOutput = z.object({
+  success: z.boolean(),
+});
+
+export const MoveFileInput = z.object({
+  source: z.string(),
+  destination: z.string(),
+});
+export const MoveFileOutput = z.object({
+  success: z.boolean(),
+});
+
 export const SearchFilesInput = z.object({
   path: z.string(),
   query: z.string().min(1),

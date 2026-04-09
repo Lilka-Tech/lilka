@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdir, opendir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, opendir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, extname, join, normalize, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { validatePath } from '@/server/modules/shared/common/utils/file.util';
 
 const execFileAsync = promisify(execFile);
@@ -53,6 +54,8 @@ const MIME_MAP: Record<string, string> = {
 
 @Injectable()
 export class FilesystemService {
+  constructor(private readonly eventEmitter: EventEmitter2) {}
+
   async listDirectory(dirPath: string): Promise<DirectoryEntry[]> {
     const validatedPath = validatePath(dirPath);
     const dir = await opendir(validatedPath);
@@ -112,6 +115,24 @@ export class FilesystemService {
     const dir = dirname(validatedPath);
     await mkdir(dir, { recursive: true });
     await writeFile(validatedPath, content, 'utf-8');
+    this.eventEmitter.emit('filesystem.updated', { path: validatedPath });
+    return { success: true };
+  }
+
+  async deleteFile(filePath: string): Promise<{ success: boolean }> {
+    const validatedPath = validatePath(filePath);
+    await rm(validatedPath, { recursive: true });
+    this.eventEmitter.emit('filesystem.deleted', { path: validatedPath });
+    return { success: true };
+  }
+
+  async moveFile(sourcePath: string, destinationPath: string): Promise<{ success: boolean }> {
+    const validatedSource = validatePath(sourcePath);
+    const validatedDest = validatePath(destinationPath);
+    const destDir = dirname(validatedDest);
+    await mkdir(destDir, { recursive: true });
+    await rename(validatedSource, validatedDest);
+    this.eventEmitter.emit('filesystem.updated', { source: validatedSource, destination: validatedDest });
     return { success: true };
   }
 

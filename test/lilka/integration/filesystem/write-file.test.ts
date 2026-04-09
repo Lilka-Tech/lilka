@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FilesystemService } from '@/server/modules/lilka/filesystem/domain/services/filesystem.service';
 
 describe('FilesystemService.writeFile', () => {
@@ -9,7 +10,7 @@ describe('FilesystemService.writeFile', () => {
   let testDir: string;
 
   beforeAll(async () => {
-    service = new FilesystemService();
+    service = new FilesystemService(new EventEmitter2());
     testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
   });
 
