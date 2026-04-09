@@ -1,10 +1,12 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { trpc } from '../../../service';
+import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
+import { Input } from '../../atoms/Input/Input';
 import { Typography } from '../../atoms/Typography/Typography';
-import { ToastRenderer, useToast } from '../../molecules/Toast/Toast';
+import { Card } from '../../molecules/Card/Card';
 
 interface ProviderState {
   id: string;
@@ -29,9 +31,18 @@ const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = 
   huggingface: { label: 'Hugging Face', placeholder: 'hf_...' },
   openrouter: { label: 'OpenRouter', placeholder: 'sk-or-...' },
   opencode: { label: 'OpenCode', placeholder: 'oc-...' },
-  ollama: { label: 'Ollama (Local)', placeholder: 'Não requer chave' },
+  ollama: { label: 'Ollama (Local)', placeholder: 'Nao requer chave' },
   lmstudio: { label: 'LM Studio (Local)', placeholder: 'http://localhost:1234/v1' },
 };
+
+const ProviderSkeleton: React.FC = () => (
+  <div className="providers-settings">
+    <div className="settings-skeleton" style={{ width: '75%', height: '16px' }} />
+    {[1, 2, 3].map((i) => (
+      <div key={i} className="settings-skeleton settings-skeleton-card" />
+    ))}
+  </div>
+);
 
 export const ProvidersSettings: React.FC = () => {
   const { data: providers, isLoading } = trpc.providerRouter.queryProviders.useQuery();
@@ -40,7 +51,6 @@ export const ProvidersSettings: React.FC = () => {
     onSuccess: () => utils.providerRouter.queryProviders.invalidate(),
   });
 
-  const { toast, showError, hideToast } = useToast();
   const [providerStates, setProviderStates] = useState<ProviderState[]>([]);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
 
@@ -81,17 +91,13 @@ export const ProvidersSettings: React.FC = () => {
 
   const handleSave = async (provider: ProviderState) => {
     const isLocal = LOCAL_PROVIDERS.has(provider.name);
-    try {
-      await updateProvider.mutateAsync({
-        id: provider.id,
-        ...(isLocal ? { baseUrl: provider.baseUrl || undefined } : { apiKey: provider.apiKey || undefined }),
-      });
-      setProviderStates((prev) =>
-        prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)),
-      );
-    } catch (err) {
-      showError(`Erro ao salvar ${provider.name}: ${err instanceof Error ? err.message : 'Erro'}`);
-    }
+    await updateProvider.mutateAsync({
+      id: provider.id,
+      ...(isLocal ? { baseUrl: provider.baseUrl || undefined } : { apiKey: provider.apiKey || undefined }),
+    });
+    setProviderStates((prev) =>
+      prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)),
+    );
   };
 
   const handleSaveAll = async () => {
@@ -104,19 +110,13 @@ export const ProvidersSettings: React.FC = () => {
   const dirtyCount = providerStates.filter((p) => p.dirty).length;
 
   if (isLoading) {
-    return (
-      <div className="providers-settings">
-        <Typography variant="body" color="surface-variant">
-          Carregando provedores...
-        </Typography>
-      </div>
-    );
+    return <ProviderSkeleton />;
   }
 
   return (
     <div className="providers-settings">
       <Typography variant="body" color="surface-variant" className="providers-hint">
-        Ative os provedores adicionando suas chaves de API. Os modelos serão carregados
+        Ative os provedores adicionando suas chaves de API. Os modelos serao carregados
         automaticamente.
       </Typography>
 
@@ -127,18 +127,23 @@ export const ProvidersSettings: React.FC = () => {
             placeholder: 'Chave de API...',
           };
           const isVisible = visibleKeys.has(provider.id);
-
           const isLocal = LOCAL_PROVIDERS.has(provider.name);
 
           return (
-            <div key={provider.id} className="provider-item">
+            <Card
+              key={provider.id}
+              variant="outlined"
+              className={`provider-card ${provider.dirty ? 'provider-card--dirty' : ''}`}
+            >
               <div className="provider-item__header">
                 <div className="provider-item__info">
                   <Typography variant="body" className="provider-item__name">
                     {info.label}
                   </Typography>
-                  <span
-                    className={`provider-status-dot ${provider.enabled ? 'active' : 'inactive'}`}
+                  <Badge
+                    label={provider.enabled ? 'Ativo' : 'Inativo'}
+                    variant={provider.enabled ? 'primary' : 'outline'}
+                    size="sm"
                   />
                 </div>
                 {provider.dirty && (
@@ -154,22 +159,24 @@ export const ProvidersSettings: React.FC = () => {
               </div>
               {isLocal ? (
                 <div className="provider-item__key-row">
-                  <input
-                    className="provider-key-input"
+                  <Input
                     type="text"
                     value={provider.baseUrl}
                     onChange={(e) => handleBaseUrlChange(provider.id, e.target.value)}
                     placeholder={info.placeholder}
+                    fullWidth
+                    className="provider-key-input-mono"
                   />
                 </div>
               ) : (
                 <div className="provider-item__key-row">
-                  <input
-                    className="provider-key-input"
+                  <Input
                     type={isVisible ? 'text' : 'password'}
                     value={provider.apiKey}
                     onChange={(e) => handleKeyChange(provider.id, e.target.value)}
                     placeholder={info.placeholder}
+                    fullWidth
+                    className="provider-key-input-mono"
                   />
                   <button
                     type="button"
@@ -177,11 +184,11 @@ export const ProvidersSettings: React.FC = () => {
                     onClick={() => toggleKeyVisibility(provider.id)}
                     aria-label={isVisible ? 'Ocultar chave' : 'Mostrar chave'}
                   >
-                    <Icon name="eye" size={14} />
+                    <Icon name={isVisible ? 'eye-off' : 'eye'} size={14} />
                   </button>
                 </div>
               )}
-            </div>
+            </Card>
           );
         })}
       </div>
@@ -200,8 +207,6 @@ export const ProvidersSettings: React.FC = () => {
           </Button>
         </div>
       )}
-
-      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };

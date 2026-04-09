@@ -4,9 +4,21 @@ import { PROVIDER_COLORS } from '../../../constants/provider-colors';
 import { useModels } from '../../../hooks/useModels';
 import { trpc } from '../../../service';
 import { groupModelsByProvider } from '../../../utils/model-grouping';
+import { Badge } from '../../atoms/Badge/Badge';
 import { Button } from '../../atoms/Button/Button';
 import { Icon } from '../../atoms/Icon/Icon';
+import { Input } from '../../atoms/Input/Input';
 import { Typography } from '../../atoms/Typography/Typography';
+
+const ModelsSkeleton: React.FC = () => (
+  <div className="models-settings">
+    <div className="settings-skeleton" style={{ width: '60%', height: '16px' }} />
+    <div className="settings-skeleton" style={{ width: '100%', height: '36px' }} />
+    {[1, 2, 3].map((i) => (
+      <div key={i} className="settings-skeleton" style={{ width: '100%', height: '32px' }} />
+    ))}
+  </div>
+);
 
 export const ModelsSettings: React.FC = () => {
   const { models, isLoading } = useModels();
@@ -15,7 +27,7 @@ export const ModelsSettings: React.FC = () => {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'done'>('idle');
   const utils = trpc.useUtils();
   const syncAllModels = trpc.providerRouter.syncAllModels.useMutation({
-    onSuccess: (data) => {
+    onSuccess: () => {
       utils.modelRouter.queryModels.invalidate();
       setSyncStatus('done');
       setTimeout(() => setSyncStatus('idle'), 2000);
@@ -49,21 +61,25 @@ export const ModelsSettings: React.FC = () => {
     });
   };
 
+  const allExpanded = grouped.every(([name]) => expandedProviders.has(name));
+
+  const toggleAll = () => {
+    if (allExpanded) {
+      setExpandedProviders(new Set());
+    } else {
+      setExpandedProviders(new Set(grouped.map(([name]) => name)));
+    }
+  };
+
   if (isLoading) {
-    return (
-      <div className="models-settings">
-        <Typography variant="body" color="surface-variant">
-          Carregando modelos...
-        </Typography>
-      </div>
-    );
+    return <ModelsSkeleton />;
   }
 
   return (
     <div className="models-settings">
       <div className="models-header-row">
         <Typography variant="body" color="surface-variant" className="models-hint">
-          {models.length} modelos disponíveis de {grouped.length} provedores.
+          {models.length} modelos disponiveis de {grouped.length} provedores.
         </Typography>
         <Button
           variant="primary"
@@ -78,13 +94,22 @@ export const ModelsSettings: React.FC = () => {
 
       <div className="models-search">
         <Icon name="search" size={14} />
-        <input
-          className="models-search-input"
+        <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar modelo ou provedor..."
+          fullWidth
+          className="models-search-input-atom"
         />
       </div>
+
+      {grouped.length > 1 && (
+        <div className="models-expand-actions">
+          <Button variant="ghost" size="sm" onClick={toggleAll}>
+            {allExpanded ? 'Recolher tudo' : 'Expandir tudo'}
+          </Button>
+        </div>
+      )}
 
       <div className="models-list">
         {grouped.map(([providerName, provModels]) => {
@@ -99,8 +124,10 @@ export const ModelsSettings: React.FC = () => {
                 onClick={() => toggleProvider(providerName)}
                 style={{ borderLeftColor: color }}
               >
-                <span className="models-group__name">{providerName.toUpperCase()}</span>
-                <span className="models-group__count">{provModels.length}</span>
+                <Typography variant="label" className="models-group__name">
+                  {providerName.toUpperCase()}
+                </Typography>
+                <Badge label={String(provModels.length)} variant="outline" size="sm" />
                 <Icon
                   name="chevron-right"
                   size={12}
@@ -111,7 +138,9 @@ export const ModelsSettings: React.FC = () => {
                 <div className="models-group__items">
                   {provModels.map((m) => (
                     <div key={m.id} className="models-item">
-                      <span className="models-item__name">{m.name}</span>
+                      <Typography variant="body" className="models-item__name">
+                        {m.name}
+                      </Typography>
                     </div>
                   ))}
                 </div>
