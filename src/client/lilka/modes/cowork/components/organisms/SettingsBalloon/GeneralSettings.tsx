@@ -7,15 +7,25 @@ import {
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Select } from '@/client/lilka/components/atoms/Select';
+import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+
+const GeneralSkeleton: React.FC = () => (
+  <div className="general-settings">
+    <div className="settings-skeleton" style={{ width: '70%', height: '16px' }} />
+    <div className="settings-skeleton settings-skeleton-card" />
+    <div className="settings-skeleton settings-skeleton-card" />
+  </div>
+);
 
 export const GeneralSettings: React.FC = () => {
   const { data: settings, isLoading } = trpc.userSettingsRouter.queryUserSettings.useQuery();
   const updateSettings = trpc.userSettingsRouter.updateUserSettings.useMutation();
   const utils = trpc.useUtils();
-  const { toast, showError, hideToast } = useToast();
   const [saved, setSaved] = useState(false);
 
   const [form, setForm] = useState<UserSettingsFormState>(createUserSettingsFormState());
@@ -26,33 +36,25 @@ export const GeneralSettings: React.FC = () => {
 
   const handleSave = async () => {
     if (!settings) return;
-    try {
-      await updateSettings.mutateAsync(buildUserSettingsUpdateInput(settings.id, form));
-      utils.userSettingsRouter.queryUserSettings.invalidate();
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch (err) {
-      showError('Erro ao salvar configurações');
-    }
+    await updateSettings.mutateAsync(buildUserSettingsUpdateInput(settings.id, form));
+    utils.userSettingsRouter.queryUserSettings.invalidate();
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
   };
 
   if (isLoading) {
-    return (
-      <Typography variant="body" color="surface-variant">
-        Carregando...
-      </Typography>
-    );
+    return <GeneralSkeleton />;
   }
 
   return (
     <div className="general-settings">
       <Typography variant="body" color="surface-variant" className="general-settings-hint">
-        Configurações padrão de geração de texto e execução de agentes.
+        Configuracoes padrao de geracao de texto e execucao de agentes.
       </Typography>
 
-      <div className="general-settings-group">
+      <Card variant="outlined" className="general-settings-card">
         <Typography variant="label" className="general-settings-group-title">
-          Geração de Texto
+          Geracao de Texto
         </Typography>
         <div className="general-settings-fields">
           <FormField
@@ -63,7 +65,7 @@ export const GeneralSettings: React.FC = () => {
             step={0.1}
             value={form.defaultTemperature}
             onChange={(e) => setForm({ ...form, defaultTemperature: Number(e.target.value) })}
-            helperText="Criatividade (0 = determinístico, 2 = muito criativo)"
+            helperText="Criatividade (0 = deterministico, 2 = muito criativo)"
           />
           <FormField
             label="Max Tokens"
@@ -73,7 +75,7 @@ export const GeneralSettings: React.FC = () => {
             value={form.defaultMaxTokens}
             onChange={(e) => setForm({ ...form, defaultMaxTokens: e.target.value })}
             placeholder="Sem limite"
-            helperText="Limite máximo de tokens na resposta"
+            helperText="Limite maximo de tokens na resposta"
           />
           <div className="general-settings-row">
             <FormField
@@ -84,11 +86,11 @@ export const GeneralSettings: React.FC = () => {
               step={0.05}
               value={form.defaultTopP}
               onChange={(e) => setForm({ ...form, defaultTopP: e.target.value })}
-              placeholder="Padrão"
+              placeholder="Padrao"
               helperText="Nucleus sampling (0 a 1)"
             />
             <FormField
-              label="Penalidade Presença"
+              label="Penalidade Presenca"
               type="number"
               min={-2}
               max={2}
@@ -99,7 +101,7 @@ export const GeneralSettings: React.FC = () => {
               helperText="-2 a 2"
             />
             <FormField
-              label="Penalidade Frequência"
+              label="Penalidade Frequencia"
               type="number"
               min={-2}
               max={2}
@@ -111,11 +113,11 @@ export const GeneralSettings: React.FC = () => {
             />
           </div>
         </div>
-      </div>
+      </Card>
 
-      <div className="general-settings-group">
+      <Card variant="outlined" className="general-settings-card">
         <Typography variant="label" className="general-settings-group-title">
-          Execução
+          Execucao
         </Typography>
         <div className="general-settings-fields">
           <FormField
@@ -125,48 +127,41 @@ export const GeneralSettings: React.FC = () => {
             step={1000}
             value={form.defaultTimeout}
             onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
-            helperText="Tempo máximo por step em ms. Cada tool call reinicia o timer."
+            helperText="Tempo maximo por step em ms. Cada tool call reinicia o timer."
           />
           <div className="general-settings-row">
             <div className="general-settings-field">
               <Typography variant="label" className="field-label">
-                Execução de Tools
+                Execucao de Tools
               </Typography>
-              <select
-                className="general-settings-select"
+              <Select
                 value={form.toolExecutionMode}
                 onChange={(e) => setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })}
+                fullWidth
               >
-                <option value="auto">Automático</option>
-                <option value="manual">Manual (confirmação)</option>
-              </select>
+                <option value="auto">Automatico</option>
+                <option value="manual">Manual (confirmacao)</option>
+              </Select>
             </div>
             <div className="general-settings-field">
               <Typography variant="label" className="field-label">
                 Streaming
               </Typography>
-              <button
-                type="button"
-                className={`toggle-switch ${form.enableStreaming ? 'on' : ''}`}
-                onClick={() => setForm({ ...form, enableStreaming: !form.enableStreaming })}
-              >
-                <span className="toggle-knob" />
-              </button>
-              <Typography variant="body" color="surface-variant" style={{ fontSize: 'var(--text-xs)' }}>
-                {form.enableStreaming ? 'Ativado' : 'Desativado'}
-              </Typography>
+              <Toggle
+                checked={form.enableStreaming}
+                onChange={() => setForm({ ...form, enableStreaming: !form.enableStreaming })}
+                label={form.enableStreaming ? 'Ativado' : 'Desativado'}
+              />
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
       <div className="general-settings-actions">
         <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
           {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar'}
         </Button>
       </div>
-
-      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 };
