@@ -1,5 +1,6 @@
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { ForbiddenException } from '@nestjs/common';
 import {
   MarketplaceUserOutputSchema,
   SellerProfileOutputSchema,
@@ -7,32 +8,27 @@ import {
 } from '../dtos/marketplace-user.dtos';
 import type { UpdateProfileInput } from '@/server/shared/schemas';
 import { MarketplaceUserService } from '../../domain/services/marketplace-user.service';
+import type { MarketplaceContextData } from '../../../auth/marketplace-trpc.context';
 
 @Router()
 export class MarketplaceUserRouter {
   constructor(private readonly userService: MarketplaceUserService) {}
 
   @Query({ output: MarketplaceUserOutputSchema })
-  async getMyProfile(
-    @Input()
-    authData: {
-      auth0Id: string;
-      displayName: string;
-      email: string;
-      avatarUrl: string | null;
-    },
-  ) {
+  async getMyProfile(@Ctx() ctx: MarketplaceContextData) {
+    if (!ctx.auth0Id) throw new ForbiddenException('Authentication required');
     return this.userService.getOrCreateUser(
-      authData.auth0Id,
-      authData.displayName,
-      authData.email,
-      authData.avatarUrl,
+      ctx.auth0Id,
+      ctx.displayName,
+      ctx.email,
+      ctx.avatarUrl,
     );
   }
 
   @Mutation({ input: UpdateProfileInputSchema, output: MarketplaceUserOutputSchema })
-  async updateMyProfile(@Input('auth0Id') auth0Id: string, @Input() data: UpdateProfileInput) {
-    return this.userService.updateProfile(auth0Id, data);
+  async updateMyProfile(@Ctx() ctx: MarketplaceContextData, @Input() data: UpdateProfileInput) {
+    if (!ctx.auth0Id) throw new ForbiddenException('Authentication required');
+    return this.userService.updateProfile(ctx.auth0Id, data);
   }
 
   @Query({ input: z.string(), output: SellerProfileOutputSchema })

@@ -38,9 +38,15 @@ export class MarketplaceUserService {
   async getSellerProfile(
     sellerId: string,
   ): Promise<MarketplaceUserEntity & { listingsCount: number }> {
-    const user = await this.userRepository.findOne({ where: { id: sellerId } });
+    let user = await this.userRepository.findOne({ where: { id: sellerId } });
+    if (!user) {
+      // Fallback: try querying by auth0Id in case an Auth0 sub string was passed
+      user = await this.userRepository.findOne({ where: { auth0Id: sellerId } });
+    }
     if (!user) throw new NotFoundException('Seller not found');
-    const listingsCount = await this.listingRepository.count({ where: { sellerId, status: 'published' } });
+    const listingsCount = await this.listingRepository.count({
+      where: { sellerId: user.id, status: 'published' },
+    });
     return { ...user, listingsCount };
   }
 }
