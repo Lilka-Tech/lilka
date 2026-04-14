@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { AiPort } from '@/server/shared/ports/ai.port';
 import { TasksModule } from '../tasks/tasks.module';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
@@ -32,6 +33,7 @@ import { ToolDiscoveryAdapter } from './outbound/adapters/tool-discovery.adapter
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { MessageMapper } from './outbound/mappers/message.mapper';
 
+@Global()
 @Module({
   imports: [
     TypeOrmModule.forFeature([MessageEntity]),
@@ -42,6 +44,7 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
     TasksModule,
   ],
   providers: [
+    AiPort,
     MessagesRepository,
     MessageService,
     MessageHistoryService,
