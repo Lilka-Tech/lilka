@@ -1,2 +1,2 @@
 export * from './chunk-handler.type';
-export { createChunkHandlerMap } from './chunk-handler-map';
+export { ChunkHandlerMapFactory } from './chunk-handler-map';
