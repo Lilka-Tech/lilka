@@ -39,7 +39,7 @@ async function listDirectoryFormatted(path: string): Promise<string> {
     await dir.close();
     return entries.map((entry) => fileValidator.formatDirEntry(entry)).join('\n');
   } catch (error) {
-    fileValidator.handleFileError(error);
+    return fileValidator.handleFileError(error);
   }
 }
 

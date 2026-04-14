@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import { FilesystemService } from '@/server/lilka/filesystem/domain/services/filesystem.service';
 
 describe('FilesystemService.writeFile', () => {
@@ -10,8 +11,8 @@ describe('FilesystemService.writeFile', () => {
 
   beforeAll(async () => {
     const noopPublisher = { publish: () => {} };
-    const noopLogger = { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
-    service = new FilesystemService(noopPublisher, noopLogger);
+    const fileValidator = new FileValidationService();
+    service = new FilesystemService(noopPublisher, fileValidator);
     testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
   });
 
