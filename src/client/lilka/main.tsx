@@ -1,9 +1,12 @@
+import './globals.css';
+import './tokens/tokens.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import './tokens/tokens.css';
 
-createRoot(document.getElementById('root')!).render(
+const rootEl = document.getElementById('root');
+if (!rootEl) throw new Error('Root element #root not found');
+createRoot(rootEl).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>,
