@@ -17,24 +17,30 @@ import {
   type UpdateTriggerInput,
 } from '../../domain/dtos/trigger.dto';
 import { TriggerService } from '../../domain/services/trigger.service';
+import { TriggerFormatter } from '../formatters/trigger.formatter';
 
 @Router({ alias: 'triggerRouter' })
 export class TriggerRouter {
-  constructor(@Inject(TriggerService) private readonly triggerService: TriggerService) {}
+  constructor(
+    @Inject(TriggerService) private readonly triggerService: TriggerService,
+    private readonly triggerFormatter: TriggerFormatter,
+  ) {}
 
   @Query({
     output: QueryTriggersOutput,
   })
-  queryTriggers() {
-    return this.triggerService.queryTriggers();
+  async queryTriggers() {
+    const triggers = await this.triggerService.queryTriggers();
+    return this.triggerFormatter.toDtoList(triggers);
   }
 
   @Query({
     input: QueryTriggerByIdInput,
     output: QueryTriggerByIdOutput,
   })
-  queryTriggerById(@Input() id: string) {
-    return this.triggerService.queryTriggerById(id);
+  async queryTriggerById(@Input() id: string) {
+    const trigger = await this.triggerService.queryTriggerById(id);
+    return trigger ? this.triggerFormatter.toDto(trigger) : null;
   }
 
   @Query({
@@ -49,16 +55,18 @@ export class TriggerRouter {
     input: MutationCreateTriggerInput,
     output: MutationCreateTriggerOutput,
   })
-  createTrigger(@Input() data: CreateTriggerInput) {
-    return this.triggerService.createTrigger(data);
+  async createTrigger(@Input() data: CreateTriggerInput) {
+    const trigger = await this.triggerService.createTrigger(data);
+    return this.triggerFormatter.toDto(trigger);
   }
 
   @Mutation({
     input: MutationUpdateTriggerInput,
     output: MutationUpdateTriggerOutput,
   })
-  updateTrigger(@Input() data: UpdateTriggerInput) {
-    return this.triggerService.updateTrigger(data);
+  async updateTrigger(@Input() data: UpdateTriggerInput) {
+    const trigger = await this.triggerService.updateTrigger(data);
+    return trigger ? this.triggerFormatter.toDto(trigger) : null;
   }
 
   @Mutation({
