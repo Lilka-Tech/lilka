@@ -6,6 +6,7 @@ import { ModelServiceContract } from './domain/contracts/model-service.contract'
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
 import { ModelService } from './domain/services/model.service';
+import { ModelFormatter } from './inbound/formatters/model.formatter';
 import { ModelRouter } from './inbound/routers/model.router';
 import { ModelAdapter } from './outbound/adapters/model.adapter';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
@@ -17,6 +18,7 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     ModelsRepository,
     ModelRouter,
     ModelService,
+    ModelFormatter,
     ModelsSeed,
     ModelCapabilitySeed,
     ModelAdapter,

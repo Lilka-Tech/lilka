@@ -16,48 +16,57 @@ import {
 } from '@/server/lilka/models/domain/dtos/model.dto';
 import { ModelType } from '@/server/shared/domain/enums/model-type.enum';
 import { ModelService } from '../../domain/services/model.service';
+import { ModelFormatter } from '../formatters/model.formatter';
 
 @Router({ alias: 'modelRouter' })
 export class ModelRouter {
-  constructor(@Inject(ModelService) private readonly modelService: ModelService) {}
+  constructor(
+    @Inject(ModelService) private readonly modelService: ModelService,
+    private readonly modelFormatter: ModelFormatter,
+  ) {}
 
   @Query({
     output: QueryModelsOutput,
   })
-  queryModels() {
-    return this.modelService.queryModels();
+  async queryModels() {
+    const models = await this.modelService.queryModels();
+    return this.modelFormatter.toDtoList(models);
   }
 
   @Query({
     input: QueryModelByIdInput,
     output: QueryModelByIdOutput,
   })
-  queryModelById(@Input() id: string) {
-    return this.modelService.queryModelById(id);
+  async queryModelById(@Input() id: string) {
+    const model = await this.modelService.queryModelById(id);
+    return model ? this.modelFormatter.toDto(model) : null;
   }
 
   @Query({
     input: QueryModelsByProviderInput,
     output: QueryModelsByProviderOutput,
   })
-  queryModelsByProvider(@Input() providerId: string) {
-    return this.modelService.queryModelsByProvider(providerId);
+  async queryModelsByProvider(@Input() providerId: string) {
+    const models = await this.modelService.queryModelsByProvider(providerId);
+    return this.modelFormatter.toDtoList(models);
   }
 
   @Mutation({
     input: MutationCreateModelInput,
     output: MutationCreateModelOutput,
   })
-  createModel(@Input() data: CreateModelInput) {
-    return this.modelService.createModel(data);
+  async createModel(@Input() data: CreateModelInput) {
+    const model = await this.modelService.createModel(data);
+    return this.modelFormatter.toDto(model);
   }
 
   @Mutation({
     input: MutationUpdateModelInput,
     output: MutationUpdateModelOutput,
   })
-  updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
-    return this.modelService.updateModel(data.id, data);
+  async updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
+    const model = await this.modelService.updateModel(data.id, data);
+    return model ? this.modelFormatter.toDto(model) : null;
   }
 
   @Mutation({
