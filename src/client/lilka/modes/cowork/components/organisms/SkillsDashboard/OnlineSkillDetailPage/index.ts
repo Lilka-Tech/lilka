@@ -1,0 +1,1 @@
+export { OnlineSkillDetailPage } from './OnlineSkillDetailPage';
