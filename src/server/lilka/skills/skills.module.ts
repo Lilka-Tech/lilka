@@ -11,12 +11,27 @@ import { SkillGroupEntity } from './domain/entities/skill-group.entity';
 import { SkillRepositoryService } from './domain/repositories/skill.repository';
 import { SkillFileRepositoryService } from './domain/repositories/skill-file.repository';
 import { SkillGroupRepository } from './domain/repositories/skill-group.repository';
-import { SkillService } from './domain/services/skill.service';
 import { SkillCliService } from './domain/services/skill-cli.service';
 import { SkillFileSyncService } from './domain/services/skill-file-sync.service';
 import { SkillFilesystemService } from './domain/services/skill-filesystem.service';
 import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
+import { CreateSkillFileUseCase } from './domain/use-cases/create-skill-file.use-case';
+import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';
+import { DeleteSkillFileUseCase } from './domain/use-cases/delete-skill-file.use-case';
+import { DeleteSkillWithFileUseCase } from './domain/use-cases/delete-skill-with-file.use-case';
+import { DeleteSkillUseCase } from './domain/use-cases/delete-skill.use-case';
+import { ExecuteSkillScriptUseCase } from './domain/use-cases/execute-skill-script.use-case';
+import { FindOnlineSkillsUseCase } from './domain/use-cases/find-online-skills.use-case';
+import { GetSkillScriptsUseCase } from './domain/use-cases/get-skill-scripts.use-case';
+import { InstallSkillUseCase } from './domain/use-cases/install-skill.use-case';
+import { QuerySkillByIdUseCase } from './domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillByNameUseCase } from './domain/use-cases/query-skill-by-name.use-case';
+import { QuerySkillFilesUseCase } from './domain/use-cases/query-skill-files.use-case';
+import { QuerySkillsByIdsUseCase } from './domain/use-cases/query-skills-by-ids.use-case';
+import { QuerySkillsUseCase } from './domain/use-cases/query-skills.use-case';
+import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use-case';
+import { UpdateSkillUseCase } from './domain/use-cases/update-skill.use-case';
 import { SkillFormatter } from './inbound/formatters/skill.formatter';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
@@ -32,7 +47,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     EventsModule,
   ],
   providers: [
-    SkillService,
     SkillGroupService,
     SkillRouter,
     SkillGroupRouter,
@@ -49,6 +63,22 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillsRegistry,
     SkillBashAdapter,
     SkillAdapter,
+    QuerySkillsUseCase,
+    QuerySkillByIdUseCase,
+    QuerySkillsByIdsUseCase,
+    QuerySkillByNameUseCase,
+    CreateSkillUseCase,
+    UpdateSkillUseCase,
+    DeleteSkillUseCase,
+    DeleteSkillWithFileUseCase,
+    FindOnlineSkillsUseCase,
+    InstallSkillUseCase,
+    QuerySkillFilesUseCase,
+    CreateSkillFileUseCase,
+    UpdateSkillFileUseCase,
+    DeleteSkillFileUseCase,
+    GetSkillScriptsUseCase,
+    ExecuteSkillScriptUseCase,
     {
       provide: SkillServiceContract,
       useClass: SkillAdapter,
@@ -62,6 +92,26 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
       useClass: EventPublisherAdapter,
     },
   ],
-  exports: [SkillService, SkillGroupService, SkillServiceContract, SkillExecutionContract],
+  exports: [
+    SkillGroupService,
+    SkillServiceContract,
+    SkillExecutionContract,
+    QuerySkillsUseCase,
+    QuerySkillByIdUseCase,
+    QuerySkillsByIdsUseCase,
+    QuerySkillByNameUseCase,
+    CreateSkillUseCase,
+    UpdateSkillUseCase,
+    DeleteSkillUseCase,
+    DeleteSkillWithFileUseCase,
+    FindOnlineSkillsUseCase,
+    InstallSkillUseCase,
+    QuerySkillFilesUseCase,
+    CreateSkillFileUseCase,
+    UpdateSkillFileUseCase,
+    DeleteSkillFileUseCase,
+    GetSkillScriptsUseCase,
+    ExecuteSkillScriptUseCase,
+  ],
 })
 export class SkillsModule {}

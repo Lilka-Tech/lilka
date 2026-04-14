@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
 import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -10,7 +14,11 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class SkillWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly skillService: SkillService,
+    private readonly querySkillsUseCase: QuerySkillsUseCase,
+    private readonly querySkillByIdUseCase: QuerySkillByIdUseCase,
+    private readonly createSkillUseCase: CreateSkillUseCase,
+    private readonly updateSkillUseCase: UpdateSkillUseCase,
+    private readonly deleteSkillWithFileUseCase: DeleteSkillWithFileUseCase,
     private readonly skillGroupService: SkillGroupService,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     private readonly resultHelper: WorkspaceToolResultHelper,
@@ -20,7 +28,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_skills', async () => {
-      const skills = await this.skillService.findAll();
+      const skills = await this.querySkillsUseCase.execute();
       return skills.map((skill) => this.workspaceMappers.mapSkillSummary(skill));
     });
 
@@ -45,7 +53,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
         description: string;
         groupId?: string;
       }) => {
-        const skill = await this.skillService.create({ name, description, groupId });
+        const skill = await this.createSkillUseCase.execute({ name, description, groupId });
         return this.resultHelper.build('skill', 'created', {
           id: skill?.id,
           name: skill?.name,
@@ -66,7 +74,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
         description?: string;
         groupId?: string;
       }) => {
-        const skill = await this.skillService.update({ id, name, description, groupId });
+        const skill = await this.updateSkillUseCase.execute({ id, name, description, groupId });
         return this.resultHelper.build('skill', 'updated', {
           id: skill?.id,
           name: skill?.name,
@@ -75,8 +83,8 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_skill', async ({ id }: { id: string }) => {
-      const skill = await this.skillService.findById(id);
-      await this.skillService.deleteWithFile(id);
+      const skill = await this.querySkillByIdUseCase.execute(id);
+      await this.deleteSkillWithFileUseCase.execute(id);
       return this.resultHelper.build('skill', 'deleted', {
         id,
         name: skill?.name,

@@ -9,12 +9,35 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
-import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
+import { QueryModelByIdUseCase } from '@/server/lilka/models/domain/use-cases/query-model-by-id.use-case';
+import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
+import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
+import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
-import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
-import { StepService } from '@/server/lilka/steps/domain/services/step.service';
+import { CreateSkillFileUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill-file.use-case';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-file.use-case';
+import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
+import { QuerySkillFilesUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-files.use-case';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { UpdateSkillFileUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill-file.use-case';
+import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
+import { QueryStepsUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps.use-case';
+import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
+import { QueryTriggerByIdUseCase } from '@/server/lilka/triggers/domain/use-cases/query-trigger-by-id.use-case';
+import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { GetUserSettingsByIdUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-user-settings-by-id.use-case';
@@ -43,14 +66,45 @@ let agencyService: {
   deleteAgency: (id: string) => Promise<void>;
 };
 let commandService: CommandService;
-let skillService: SkillService;
-let triggerService: TriggerService;
+let skillService: {
+  create: (data: any) => Promise<any>;
+  findAll: () => Promise<any[]>;
+  findById: (id: string) => Promise<any>;
+  findByName: (name: string) => Promise<any>;
+  update: (data: any) => Promise<any>;
+  delete: (id: string) => Promise<any>;
+  createFile: (data: any) => Promise<any>;
+  findFilesBySkillId: (skillId: string) => Promise<any[]>;
+  updateFile: (data: any) => Promise<any>;
+  deleteFile: (fileId: string) => Promise<any>;
+};
+let triggerService: {
+  createTrigger: (data: any) => Promise<any>;
+  queryTriggers: () => Promise<any[]>;
+  queryTriggerById: (id: string) => Promise<any>;
+  updateTrigger: (data: any) => Promise<any>;
+  deleteTrigger: (id: string) => Promise<any>;
+};
 let getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase;
 let getUserSettingsByIdUseCase: GetUserSettingsByIdUseCase;
 let updateUserSettingsUseCase: UpdateUserSettingsUseCase;
 let providerService: ProviderService;
-let modelService: ModelService;
-let stepService: StepService;
+let modelService: {
+  createModel: (data: any) => Promise<any>;
+  queryModels: () => Promise<any[]>;
+  queryModelById: (id: string) => Promise<any>;
+  queryModelsByProvider: (providerId: string) => Promise<any[]>;
+  updateModel: (id: string, data: any) => Promise<any>;
+  deleteModel: (id: string) => Promise<void>;
+};
+let stepService: {
+  createStep: (data: any) => Promise<any>;
+  querySteps: (options?: { limit?: number; offset?: number }) => Promise<{ data: any[]; total: number }>;
+  queryStepById: (id: string) => Promise<any>;
+  queryStepsByAgency: (agencyId: string) => Promise<any[]>;
+  updateStep: (data: any) => Promise<any>;
+  deleteStep: (id: string) => Promise<void>;
+};
 let taskRepo: TaskRepository;
 let settingsRepo: Repository<UserSettingsEntity>;
 
@@ -102,14 +156,72 @@ beforeAll(async () => {
     deleteAgency: (id: string) => deleteAgencyUC.execute(id),
   };
   commandService = app.get(CommandService);
-  skillService = app.get(SkillService);
-  triggerService = app.get(TriggerService);
+  const createSkillUC = app.get(CreateSkillUseCase);
+  const querySkillsUC = app.get(QuerySkillsUseCase);
+  const querySkillByIdUC = app.get(QuerySkillByIdUseCase);
+  const querySkillByNameUC = app.get(QuerySkillByNameUseCase);
+  const updateSkillUC = app.get(UpdateSkillUseCase);
+  const deleteSkillUC = app.get(DeleteSkillUseCase);
+  const createSkillFileUC = app.get(CreateSkillFileUseCase);
+  const querySkillFilesUC = app.get(QuerySkillFilesUseCase);
+  const updateSkillFileUC = app.get(UpdateSkillFileUseCase);
+  const deleteSkillFileUC = app.get(DeleteSkillFileUseCase);
+  skillService = {
+    create: (data: any) => createSkillUC.execute(data),
+    findAll: () => querySkillsUC.execute(),
+    findById: (id: string) => querySkillByIdUC.execute(id),
+    findByName: (name: string) => querySkillByNameUC.execute(name),
+    update: (data: any) => updateSkillUC.execute(data),
+    delete: (id: string) => deleteSkillUC.execute(id),
+    createFile: (data: any) => createSkillFileUC.execute(data),
+    findFilesBySkillId: (skillId: string) => querySkillFilesUC.execute(skillId),
+    updateFile: (data: any) => updateSkillFileUC.execute(data),
+    deleteFile: (fileId: string) => deleteSkillFileUC.execute(fileId),
+  };
+  const createTriggerUC = app.get(CreateTriggerUseCase);
+  const queryTriggersUC = app.get(QueryTriggersUseCase);
+  const queryTriggerByIdUC = app.get(QueryTriggerByIdUseCase);
+  const updateTriggerUC = app.get(UpdateTriggerUseCase);
+  const deleteTriggerUC = app.get(DeleteTriggerUseCase);
+  triggerService = {
+    createTrigger: (data: any) => createTriggerUC.execute(data),
+    queryTriggers: () => queryTriggersUC.execute(),
+    queryTriggerById: (id: string) => queryTriggerByIdUC.execute(id),
+    updateTrigger: (data: any) => updateTriggerUC.execute(data),
+    deleteTrigger: (id: string) => deleteTriggerUC.execute(id),
+  };
   getOrCreateDefaultUserSettingsUseCase = app.get(GetOrCreateDefaultUserSettingsUseCase);
   getUserSettingsByIdUseCase = app.get(GetUserSettingsByIdUseCase);
   updateUserSettingsUseCase = app.get(UpdateUserSettingsUseCase);
   providerService = app.get(ProviderService);
-  modelService = app.get(ModelService);
-  stepService = app.get(StepService);
+  const createModelUC = app.get(CreateModelUseCase);
+  const queryModelsUC = app.get(QueryModelsUseCase);
+  const queryModelByIdUC = app.get(QueryModelByIdUseCase);
+  const queryModelsByProviderUC = app.get(QueryModelsByProviderUseCase);
+  const updateModelUC = app.get(UpdateModelUseCase);
+  const deleteModelUC = app.get(DeleteModelUseCase);
+  modelService = {
+    createModel: (data: any) => createModelUC.execute(data),
+    queryModels: () => queryModelsUC.execute(),
+    queryModelById: (id: string) => queryModelByIdUC.execute(id),
+    queryModelsByProvider: (providerId: string) => queryModelsByProviderUC.execute(providerId),
+    updateModel: (id: string, data: any) => updateModelUC.execute(id, data),
+    deleteModel: (id: string) => deleteModelUC.execute(id),
+  };
+  const createStepUC = app.get(CreateStepUseCase);
+  const queryStepsUC = app.get(QueryStepsUseCase);
+  const queryStepByIdUC = app.get(QueryStepByIdUseCase);
+  const queryStepsByAgencyUC = app.get(QueryStepsByAgencyUseCase);
+  const updateStepUC = app.get(UpdateStepUseCase);
+  const deleteStepUC = app.get(DeleteStepUseCase);
+  stepService = {
+    createStep: (data: any) => createStepUC.execute(data),
+    querySteps: (options = {}) => queryStepsUC.execute(options),
+    queryStepById: (id: string) => queryStepByIdUC.execute(id),
+    queryStepsByAgency: (agencyId: string) => queryStepsByAgencyUC.execute(agencyId),
+    updateStep: (data: any) => updateStepUC.execute(data),
+    deleteStep: (id: string) => deleteStepUC.execute(id),
+  };
   taskRepo = app.get(TaskRepository);
   settingsRepo = app.get('UserSettingsEntityRepository');
 });
@@ -209,7 +321,7 @@ describe('Agency CRUD Workflow', () => {
     expect(found).toBeDefined();
     expect(found!.steps).toBeDefined();
     expect(found!.steps.length).toBeGreaterThanOrEqual(1);
-    const entrypoint = found!.steps.find((s) => s.name === 'Entrypoint');
+    const entrypoint = found!.steps.find((s: any) => s.name === 'Entrypoint');
     expect(entrypoint).toBeDefined();
     expect(entrypoint!.order).toBe(0);
   });
@@ -230,7 +342,7 @@ describe('Agency CRUD Workflow', () => {
   it('deletes agency and verifies cascade deletes steps', async () => {
     // Grab step IDs before deletion
     const agency = await agencyService.queryAgencyById(agencyId);
-    const stepIds = agency!.steps.map((s) => s.id);
+    const stepIds = agency!.steps.map((s: any) => s.id);
     expect(stepIds.length).toBeGreaterThanOrEqual(1);
 
     await agencyService.deleteAgency(agencyId);
