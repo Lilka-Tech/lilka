@@ -1,6 +1,6 @@
 import type { Result } from '@/server/shared/common/result.helper';
 import type { McpEntity } from '../entities/mcp.entity';
-import type { McpConnectResult, McpCreateData, McpUpdateData } from '../services/mcp.service';
+import type { McpConnectResult, McpCreateData, McpUpdateData } from '../types/mcp.types';
 
 export abstract class McpServiceContract {
   abstract warmupConnections(): Promise<Result<void>>;

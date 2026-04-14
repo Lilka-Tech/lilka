@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { McpRegistry } from '@/server/lilka/mcp/domain/services/mcp.registry';
-import { McpService } from '@/server/lilka/mcp/domain/services/mcp.service';
+import { CreateMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/create-mcp.use-case';
+import { DeleteMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/delete-mcp.use-case';
+import { QueryMcpByIdUseCase } from '@/server/lilka/mcp/domain/use-cases/query-mcp-by-id.use-case';
+import { QueryMcpsUseCase } from '@/server/lilka/mcp/domain/use-cases/query-mcps.use-case';
+import { UpdateMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/update-mcp.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -10,8 +13,11 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class McpWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly mcpService: McpService,
-    private readonly mcpRegistry: McpRegistry,
+    private readonly queryMcpsUseCase: QueryMcpsUseCase,
+    private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
+    private readonly createMcpUseCase: CreateMcpUseCase,
+    private readonly updateMcpUseCase: UpdateMcpUseCase,
+    private readonly deleteMcpUseCase: DeleteMcpUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
@@ -20,7 +26,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_mcps', async () => {
-      const mcps = await this.mcpService.queryMcps();
+      const mcps = await this.queryMcpsUseCase.execute();
       return mcps.map((mcp) => this.workspaceMappers.mapMcpSummary(mcp));
     });
 
@@ -41,7 +47,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
         url?: string;
         envData?: Record<string, string>;
       }) => {
-        const { mcp } = await this.mcpService.createMcp({
+        const { mcp } = await this.createMcpUseCase.execute({
           name,
           transport,
           command,
@@ -75,7 +81,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
         url?: string;
         envData?: Record<string, string>;
       }) => {
-        const { mcp } = await this.mcpService.updateMcp({
+        const { mcp } = await this.updateMcpUseCase.execute({
           id,
           name,
           transport,
@@ -92,9 +98,8 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_mcp', async ({ id }: { id: string }) => {
-      const mcp = await this.mcpService.queryMcpById(id);
-      this.mcpRegistry.disconnectMcp(id);
-      await this.mcpService.deleteMcp(id);
+      const mcp = await this.queryMcpByIdUseCase.execute(id);
+      await this.deleteMcpUseCase.execute(id);
       return this.resultHelper.build('mcp', 'deleted', {
         id,
         name: mcp?.name,
