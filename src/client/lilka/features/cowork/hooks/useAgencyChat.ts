@@ -1,11 +1,8 @@
 import { useCallback, useState } from 'react';
-import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessage } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
 import { createStreamParser, type StreamChunk } from '@/client/lilka/utils/stream-parser';
-
-const { trpcUrl: TRPC_URL } = config;
 
 export interface UseAgencyChatOptions {
   agencyId: string;
@@ -48,8 +45,6 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
           let fullResponse = '';
 
           await executeStream({
-            trpcUrl: TRPC_URL,
-            procedure: 'messageRouter.stream',
             input: {
               taskId: task!.id,
               userPrompt: currentInput,

@@ -1,5 +1,11 @@
-import type { AppStreamEvent, AppStreamToolApprovalRequest, SharedSubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
+import { trpcClient } from '@/client/lilka/service';
 import { StreamTextHelper } from '@/server/lilka/messages/domain/helpers/stream-text.helper';
+import type {
+  AppStreamEvent,
+  AppStreamToolApprovalRequest,
+  SharedSubagentStreamEvent,
+} from '@/server/lilka/messages/domain/types/stream-events';
+import type { StreamInput } from '@/server/lilka/messages/domain/types/stream-input.type';
 
 const getStreamText = StreamTextHelper.getStreamText;
 
@@ -15,9 +21,7 @@ export type StreamEventCallback = (event: AppStreamEvent) => void;
 export type ToolApprovalCallback = (event: AppStreamToolApprovalRequest) => void;
 
 interface ExecuteStreamOptions {
-  trpcUrl: string;
-  procedure: string;
-  input: Record<string, unknown>;
+  input: StreamInput;
   onChunk?: StreamCallback;
   onError?: ErrorCallback;
   onSubagentEvent?: SubagentEventCallback;
@@ -25,38 +29,38 @@ interface ExecuteStreamOptions {
   onToolApprovalRequest?: ToolApprovalCallback;
 }
 
-function parseSSEData(line: string): string | null {
-  if (line.startsWith('data: ')) {
-    return line.slice(6);
-  }
-  return null;
-}
-
 function extractErrorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
     const e = error as Record<string, any>;
-    const raw = e.data?.error?.metadata?.raw
-      || e.lastError?.data?.error?.metadata?.raw;
+    const raw = e.data?.error?.metadata?.raw || e.lastError?.data?.error?.metadata?.raw;
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
         if (parsed.error?.message) return parsed.error.message;
-      } catch { /* not json */ }
+      } catch {
+        /* not json */
+      }
       if (typeof raw === 'string') return raw;
     }
-    return e.lastError?.data?.error?.message
-      || e.data?.error?.message
-      || e.responseBody
-      || e.message
-      || 'Erro na geração';
+    return (
+      e.lastError?.data?.error?.message ||
+      e.data?.error?.message ||
+      e.responseBody ||
+      e.message ||
+      'Erro na geração'
+    );
   }
   return 'Erro na geração';
 }
 
-export async function executeStream({
-  trpcUrl,
-  procedure,
+/**
+ * Subscribes to the `messageRouter.stream` tRPC subscription and dispatches
+ * each emitted event to the appropriate callback. Returns a Promise that
+ * resolves when the stream completes or rejects on error (after invoking
+ * `onError`), preserving the legacy `await executeStream(...)` contract.
+ */
+export function executeStream({
   input,
   onChunk,
   onError,
@@ -64,120 +68,81 @@ export async function executeStream({
   onStreamEvent,
   onToolApprovalRequest,
 }: ExecuteStreamOptions): Promise<void> {
-  const params = new URLSearchParams({
-    input: JSON.stringify(input),
-  });
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const fail = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      const msg = extractErrorMessage(err);
+      const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
+      const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg);
+      onError?.(error);
+      resolve();
+    };
 
-  let response: Response;
-
-  try {
-    response = await fetch(`${trpcUrl}/${procedure}?${params}`, {
-      method: 'GET',
-      headers: { Accept: 'text/event-stream' },
-    });
-  } catch (err) {
-    const error = err instanceof Error ? err : new Error('Erro de conexão');
-    onError?.(error);
-    return;
-  }
-
-  if (!response.ok) {
-    onError?.(new Error(`Erro do servidor (${response.status})`));
-    return;
-  }
-
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-
-  if (!reader) {
-    onError?.(new Error('Stream não disponível'));
-    return;
-  }
-
-  let buffer = '';
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-
-        if (trimmed.startsWith('event: serialized-error')) {
-          continue;
-        }
-
-        const data = parseSSEData(trimmed);
-        if (!data) continue;
-
-        try {
-          const parsed = JSON.parse(data);
-
-          // tRPC serialized error
-          if (parsed.message && parsed.code !== undefined) {
-            onError?.(new Error(parsed.message));
-            return;
-          }
-
-          // Resolve stream part: either wrapped in tRPC envelope or raw
-          const streamPart = parsed.result?.type === 'data' && parsed.result?.data
-            ? parsed.result.data
-            : parsed;
-
-          if (!streamPart.type) continue;
+    try {
+      const subscription = trpcClient.messageRouter.stream.subscribe(input, {
+        onData: (streamPart) => {
+          if (!streamPart || typeof streamPart !== 'object') return;
+          const part = streamPart as { type?: string } & Record<string, unknown>;
+          if (!part.type) return;
 
           // Text delta
-          if (streamPart.type === 'text-delta') {
-            const text = getStreamText(streamPart);
+          if (part.type === 'text-delta') {
+            const text = getStreamText(part as Parameters<typeof getStreamText>[0]);
             if (text) onChunk?.(text);
           }
           // Reasoning
-          else if (streamPart.type === 'reasoning-delta') {
-            const text = getStreamText(streamPart);
+          else if (part.type === 'reasoning-delta') {
+            const text = getStreamText(part as Parameters<typeof getStreamText>[0]);
             onStreamEvent?.({ type: 'reasoning-delta', text });
-          }
-          else if (streamPart.type === 'reasoning-start') {
+          } else if (part.type === 'reasoning-start') {
             onStreamEvent?.({ type: 'reasoning-start' });
-          }
-          else if (streamPart.type === 'reasoning-end') {
+          } else if (part.type === 'reasoning-end') {
             onStreamEvent?.({ type: 'reasoning-end' });
           }
           // Tool events
-          else if (streamPart.type === 'tool-call') {
-            onStreamEvent?.({ type: 'tool-call', toolName: streamPart.toolName, args: streamPart.args });
-          }
-          else if (streamPart.type === 'tool-result') {
-            onStreamEvent?.({ type: 'tool-result', toolName: streamPart.toolName, result: streamPart.result });
+          else if (part.type === 'tool-call') {
+            onStreamEvent?.({
+              type: 'tool-call',
+              toolName: part.toolName as string,
+              args: part.args,
+            });
+          } else if (part.type === 'tool-result') {
+            onStreamEvent?.({
+              type: 'tool-result',
+              toolName: part.toolName as string,
+              result: part.result,
+            });
           }
           // Tool approval request
-          else if (streamPart.type === 'tool-approval-request') {
-            onToolApprovalRequest?.(streamPart as AppStreamToolApprovalRequest);
+          else if (part.type === 'tool-approval-request') {
+            onToolApprovalRequest?.(part as unknown as AppStreamToolApprovalRequest);
           }
           // Subagent events
-          else if (streamPart.type?.startsWith('subagent-')) {
-            onSubagentEvent?.(streamPart as SharedSubagentStreamEvent);
+          else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {
+            onSubagentEvent?.(part as unknown as SharedSubagentStreamEvent);
           }
           // Stream error
-          else if (streamPart.type === 'error') {
-            onError?.(new Error(extractErrorMessage(streamPart.error)));
-            return;
+          else if (part.type === 'error') {
+            fail((part as { error?: unknown }).error ?? new Error('Erro na geração'));
+            subscription.unsubscribe();
           }
-        } catch {
-          if (data && data !== '{}') {
-            onChunk?.(data);
-          }
-        }
-      }
+        },
+        onError: (err) => {
+          fail(err);
+        },
+        onComplete: () => {
+          finish();
+        },
+      });
+    } catch (err) {
+      fail(err);
     }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
-    const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg || 'Erro na leitura do stream');
-    onError?.(error);
-  }
+  });
 }

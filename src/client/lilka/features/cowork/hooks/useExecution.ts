@@ -1,13 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
-import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
 import {
   type ErrorCallback,
   executeStream,
   type StreamCallback,
 } from '@/client/lilka/utils/stream';
-
-const { trpcUrl: TRPC_URL } = config;
 
 interface UseExecutionOptions {
   agentId: string;
@@ -37,8 +34,6 @@ export function useExecution(options: UseExecutionOptions) {
         taskIdRef.current = task!.id;
 
         await executeStream({
-          trpcUrl: TRPC_URL,
-          procedure: 'messageRouter.stream',
           input: {
             taskId: taskIdRef.current,
             userPrompt: input,

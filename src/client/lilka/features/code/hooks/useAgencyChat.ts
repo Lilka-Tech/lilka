@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from 'react';
-import { config } from '@/client/lilka/config';
 import {
   type StreamTrackingState,
   useStreamEventHandler,
@@ -8,8 +7,6 @@ import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
 import type { EntitySelection } from '../components/organisms/RightSidebar/EntityPicker';
-
-const { trpcUrl: TRPC_URL } = config;
 
 function formatErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
@@ -96,8 +93,6 @@ export function useAgencyChat() {
 
           streamHandler.reset();
           await executeStream({
-            trpcUrl: TRPC_URL,
-            procedure: 'messageRouter.stream',
             input: {
               taskId: taskIdRef.current,
               userPrompt: prompt,
@@ -134,8 +129,6 @@ export function useAgencyChat() {
 
             let fullResponse = '';
             await executeStream({
-              trpcUrl: TRPC_URL,
-              procedure: 'messageRouter.stream',
               input: {
                 taskId: task!.id,
                 userPrompt: currentInput,

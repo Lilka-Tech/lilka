@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { trpcClient } from '@/client/lilka/service';
 import { useEditorTabs } from '../../../hooks/useEditorTabs';
 import { useMonacoEditor } from '../../../hooks/useMonacoEditor';
 import { TabBar } from './TabBar';
@@ -40,14 +41,9 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
       return;
     }
 
-    fetch(
-      `/trpc/filesystemRouter.readFile?input=${encodeURIComponent(JSON.stringify(activeFilePath))}`,
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        const content = data?.result?.data ?? '';
-        monacoOpen(activeFilePath, content, file.language);
-      });
+    trpcClient.filesystemRouter.readFile.query(activeFilePath).then((content) => {
+      monacoOpen(activeFilePath, content ?? '', file.language);
+    });
   }, [activeFilePath]);
 
   const handleCloseTab = useCallback(
