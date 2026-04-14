@@ -2,8 +2,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
-import { LoggerContract } from '../contracts/logger.contract';
 import { McpEntity } from '../entities/mcp.entity';
 
 const MCP_CONNECTION_TIMEOUT_MS = 10_000;
@@ -16,7 +16,7 @@ export class McpRegistry {
 
   constructor(
     private readonly toolRegistry: ToolRegistryContract,
-    private readonly logger: LoggerContract,
+    private readonly logger: PinoLogger,
   ) {}
 
   async connectMcp(mcp: McpEntity): Promise<void> {

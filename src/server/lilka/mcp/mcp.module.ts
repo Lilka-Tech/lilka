@@ -4,14 +4,12 @@ import { EventPublisherAdapter } from '@/server/shared/common/events/event-publi
 import { EventsModule } from '@/server/shared/common/events/events.module';
 import { ToolsModule } from '../tools/tools.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { LoggerContract } from './domain/contracts/logger.contract';
 import { McpServiceContract } from './domain/contracts/mcp-service.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpRegistry } from './domain/services/mcp.registry';
 import { McpService } from './domain/services/mcp.service';
 import { McpRouter } from './inbound/routers/mcp.router';
-import { LoggerAdapter } from './outbound/adapters/logger.adapter';
 import { McpAdapter } from './outbound/adapters/mcp.adapter';
 import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
 

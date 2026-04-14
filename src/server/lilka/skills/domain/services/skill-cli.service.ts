@@ -1,7 +1,7 @@
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
-import { LoggerContract } from '../contracts/logger.contract';
+import { PinoLogger } from 'nestjs-pino';
 
 const execAsync = promisify(exec);
 
@@ -32,7 +32,7 @@ function getExecOutput(error: unknown): string {
 
 @Injectable()
 export class SkillCliService {
-  constructor(private readonly logger: LoggerContract) {}
+  constructor(private readonly logger: PinoLogger) {}
 
   async find(query: string): Promise<
     {

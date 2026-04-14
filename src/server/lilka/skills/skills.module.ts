@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
 import { EventsModule } from '@/server/shared/common/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { LoggerContract } from './domain/contracts/logger.contract';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
@@ -20,7 +19,6 @@ import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
-import { LoggerAdapter } from './outbound/adapters/logger.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
@@ -60,10 +58,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     {
       provide: EventPublisherContract,
       useClass: EventPublisherAdapter,
-    },
-    {
-      provide: LoggerContract,
-      useFactory: () => new LoggerAdapter('Skills'),
     },
   ],
   exports: [SkillService, SkillGroupService, SkillServiceContract, SkillExecutionContract],
