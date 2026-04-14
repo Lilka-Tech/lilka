@@ -19,8 +19,6 @@ import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { HelpersModule } from '@/server/shared/common/helpers/helpers.module';
-
 const entitiesPath = path.join(__dirname, '../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
@@ -39,7 +37,6 @@ export async function createE2EApp(modules: any[] = []) {
         autoLoadEntities: true,
       }),
       EventEmitterModule.forRoot(),
-      HelpersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),
