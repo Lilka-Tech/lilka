@@ -1,0 +1,173 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { Injectable } from '@nestjs/common';
+
+interface CommandParseResult {
+  executable: string;
+  args: string[];
+}
+
+interface TokenizeState {
+  tokens: string[];
+  current: string;
+  inSingleQuotes: boolean;
+  inDoubleQuotes: boolean;
+  escaping: boolean;
+}
+
+@Injectable()
+export class BashAdapter {
+  static readonly execAsync = promisify(execFile);
+
+  static readonly ALLOWED_COMMANDS = new Set([
+    'git',
+    'ls',
+    'cat',
+    'find',
+    'grep',
+    'mkdir',
+    'rm',
+    'cp',
+    'mv',
+    'touch',
+    'chmod',
+    'node',
+    'bun',
+    'bunx',
+  ]);
+
+  static readonly DANGEROUS_PATTERNS = [
+    /[;&|`$]/,
+    /\brm\s+-rf\b/i,
+    />\s*\/dev\//i,
+    /\|\s*sh\b/i,
+    /\$\(/,
+    /`/,
+  ];
+
+  static readonly MAX_COMMAND_LENGTH = 2000;
+  static readonly DEFAULT_TIMEOUT = 30000;
+
+  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
+    this.validateCommand(command);
+
+    try {
+      const { executable, args } = this.parseCommand(command);
+      const { stdout } = await BashAdapter.execAsync(executable, args, { timeout, shell: false });
+      return stdout;
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new Error(`Command failed: ${error.message}`);
+      }
+      throw error;
+    }
+  }
+
+  async runBashWithArgs(
+    command: string,
+    args: string[],
+    timeout = BashAdapter.DEFAULT_TIMEOUT,
+  ): Promise<string> {
+    this.validateCommand(command);
+
+    try {
+      const { stdout } = await BashAdapter.execAsync(command, args, { timeout, shell: false });
+      return stdout;
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new Error(`Command failed: ${error.message}`);
+      }
+      throw error;
+    }
+  }
+
+  validateCommand(command: string): void {
+    if (command.length > BashAdapter.MAX_COMMAND_LENGTH) {
+      throw new Error(
+        `Command exceeds maximum length of ${BashAdapter.MAX_COMMAND_LENGTH} characters`,
+      );
+    }
+
+    const firstWord = command.trim().split(/\s+/)[0];
+    const baseCmd = firstWord.replace(/^-*/, '').replace(/^x/, '');
+
+    if (!BashAdapter.ALLOWED_COMMANDS.has(baseCmd)) {
+      throw new Error(
+        `Command '${baseCmd}' is not allowed. Allowed: ${[...BashAdapter.ALLOWED_COMMANDS].join(', ')}`,
+      );
+    }
+
+    for (const pattern of BashAdapter.DANGEROUS_PATTERNS) {
+      if (pattern.test(command)) {
+        throw new Error(`Command contains dangerous pattern: ${pattern.source}`);
+      }
+    }
+  }
+
+  private parseCommand(command: string): CommandParseResult {
+    const state = this.tokenizeCommand(command);
+    this.validateTokenizeState(state);
+
+    if (state.current.length > 0) {
+      state.tokens.push(state.current);
+    }
+
+    if (state.tokens.length === 0) {
+      throw new Error('Command cannot be empty');
+    }
+
+    const [executable, ...args] = state.tokens;
+    return { executable, args };
+  }
+
+  private tokenizeCommand(command: string): TokenizeState {
+    const state: TokenizeState = {
+      tokens: [],
+      current: '',
+      inSingleQuotes: false,
+      inDoubleQuotes: false,
+      escaping: false,
+    };
+
+    for (const char of command.trim()) {
+      if (state.escaping) {
+        state.current += char;
+        state.escaping = false;
+        continue;
+      }
+
+      if (char === '\\' && !state.inSingleQuotes) {
+        state.escaping = true;
+        continue;
+      }
+
+      if (char === "'" && !state.inDoubleQuotes) {
+        state.inSingleQuotes = !state.inSingleQuotes;
+        continue;
+      }
+
+      if (char === '"' && !state.inSingleQuotes) {
+        state.inDoubleQuotes = !state.inDoubleQuotes;
+        continue;
+      }
+
+      if (/\s/.test(char) && !state.inSingleQuotes && !state.inDoubleQuotes) {
+        if (state.current.length > 0) {
+          state.tokens.push(state.current);
+          state.current = '';
+        }
+        continue;
+      }
+
+      state.current += char;
+    }
+
+    return state;
+  }
+
+  private validateTokenizeState(state: TokenizeState): void {
+    if (state.escaping || state.inSingleQuotes || state.inDoubleQuotes) {
+      throw new Error('Malformed command: unmatched quote or trailing escape');
+    }
+  }
+}
