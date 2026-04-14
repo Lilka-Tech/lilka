@@ -22,6 +22,9 @@ import { MessageHistoryService } from './domain/services/message-history.service
 import { SubagentExecutorService } from './domain/services/subagent-executor.service';
 import { ToolApprovalService } from './domain/services/tool-approval.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
+import { GenerateStreamUseCase } from './domain/use-cases/generate-stream.use-case';
+import { GetMessagesByTaskUseCase } from './domain/use-cases/get-messages-by-task.use-case';
+import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
@@ -47,6 +50,9 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
     AiPort,
     MessagesRepository,
     MessageService,
+    GenerateStreamUseCase,
+    UpdateMessageUseCase,
+    GetMessagesByTaskUseCase,
     MessageHistoryService,
     MessageMapper,
     ToolSetBuilderService,
