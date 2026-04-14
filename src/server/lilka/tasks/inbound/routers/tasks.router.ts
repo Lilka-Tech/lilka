@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
@@ -24,17 +23,31 @@ import {
   SubscriptionTasksUpdatedInput,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/domain/dtos/task.dto';
-import { TaskRepository } from '../../domain/repositories/task.repository';
-import { TaskExecutionService } from '../../domain/services/task-execution.service';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
+import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
+import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
+import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
+import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.use-case';
+import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
+import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
+import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by-status.use-case';
+import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
+import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 import { TaskFormatter } from '../formatters/task.formatter';
 
 @Router({ alias: 'tasksRouter' })
 export class TasksRouter {
   constructor(
-    @Inject(TaskRepository) private readonly repo: TaskRepository,
-    @Inject(TaskExecutionService) private readonly execution: TaskExecutionService,
-    @Inject(TaskStreamService) private readonly stream: TaskStreamService,
+    private readonly queryTasksUseCase: QueryTasksUseCase,
+    private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
+    private readonly queryTasksByAgencyUseCase: QueryTasksByAgencyUseCase,
+    private readonly queryTasksByStatusUseCase: QueryTasksByStatusUseCase,
+    private readonly createTaskUseCase: CreateTaskUseCase,
+    private readonly createTasksUseCase: CreateTasksUseCase,
+    private readonly updateTaskUseCase: UpdateTaskUseCase,
+    private readonly deleteTaskUseCase: DeleteTaskUseCase,
+    private readonly retryTaskUseCase: RetryTaskUseCase,
+    private readonly stream: TaskStreamService,
     private readonly taskFormatter: TaskFormatter,
   ) {}
 
@@ -43,7 +56,7 @@ export class TasksRouter {
     output: QueryTasksOutput,
   })
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
-    const tasks = await this.repo.findAll(filter as any);
+    const tasks = await this.queryTasksUseCase.execute(filter as any);
     return this.taskFormatter.toDtoList(tasks);
   }
 
@@ -52,7 +65,7 @@ export class TasksRouter {
     output: QueryTaskByIdOutput,
   })
   async queryTaskById(@Input() id: string) {
-    const task = await this.repo.findById(id);
+    const task = await this.queryTaskByIdUseCase.execute(id);
     return task ? this.taskFormatter.toDto(task) : null;
   }
 
@@ -61,7 +74,7 @@ export class TasksRouter {
     output: QueryTasksByAgencyOutput,
   })
   async queryTasksByAgency(@Input() agencyId: string) {
-    const tasks = await this.repo.findByAgencyId(agencyId);
+    const tasks = await this.queryTasksByAgencyUseCase.execute(agencyId);
     return this.taskFormatter.toDtoList(tasks);
   }
 
@@ -73,7 +86,7 @@ export class TasksRouter {
     @Input()
     status: 'pending' | 'running' | 'completed' | 'failed',
   ) {
-    const tasks = await this.repo.findByStatus(status);
+    const tasks = await this.queryTasksByStatusUseCase.execute(status);
     return this.taskFormatter.toDtoList(tasks);
   }
 
@@ -82,7 +95,7 @@ export class TasksRouter {
     output: MutationCreateTaskOutput,
   })
   async createTask(@Input() data: CreateTaskInput) {
-    const task = await this.repo.create(data);
+    const task = await this.createTaskUseCase.execute(data);
     return task ? this.taskFormatter.toDto(task) : null;
   }
 
@@ -91,8 +104,7 @@ export class TasksRouter {
     output: MutationCreateTasksOutput,
   })
   async createTasks(@Input() data: CreateTaskInput[]) {
-    const tasks = await this.repo.createMany(data);
-    this.execution.runIndependent(tasks);
+    const tasks = await this.createTasksUseCase.execute(data);
     return this.taskFormatter.toDtoList(tasks);
   }
 
@@ -101,7 +113,7 @@ export class TasksRouter {
     output: MutationUpdateTaskOutput,
   })
   async updateTask(@Input() data: UpdateTaskInput) {
-    const task = await this.repo.update(data);
+    const task = await this.updateTaskUseCase.execute(data);
     return task ? this.taskFormatter.toDto(task) : null;
   }
 
@@ -110,7 +122,7 @@ export class TasksRouter {
     output: MutationDeleteTaskOutput,
   })
   deleteTask(@Input() id: string) {
-    return this.repo.delete(id);
+    return this.deleteTaskUseCase.execute(id);
   }
 
   @Mutation({
@@ -118,7 +130,7 @@ export class TasksRouter {
     output: MutationRetryTaskOutput,
   })
   async retryTask(@Input() id: string) {
-    const task = await this.execution.retryTask(id);
+    const task = await this.retryTaskUseCase.execute(id);
     return task ? this.taskFormatter.toDto(task) : null;
   }
 
