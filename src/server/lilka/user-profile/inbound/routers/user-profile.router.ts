@@ -8,25 +8,30 @@ import {
   QueryProfileOutput,
 } from '../../domain/dtos/user-profile.dto';
 import { UserProfileService } from '../../domain/services/user-profile.service';
+import { UserProfileFormatter } from '../formatters/user-profile.formatter';
 
 @Router({ alias: 'userProfileRouter' })
 export class UserProfileRouter {
   constructor(
     @Inject(UserProfileService) private readonly userProfileService: UserProfileService,
+    private readonly userProfileFormatter: UserProfileFormatter,
   ) {}
 
   @Query({ output: QueryProfileOutput })
-  queryProfile() {
-    return this.userProfileService.getOrCreateProfile();
+  async queryProfile() {
+    const profile = await this.userProfileService.getOrCreateProfile();
+    return this.userProfileFormatter.toDto(profile);
   }
 
   @Mutation({ input: MutationLinkProfileInput, output: MutationLinkProfileOutput })
-  linkProfile(@Input() data: LinkProfileInput) {
-    return this.userProfileService.linkProfile(data);
+  async linkProfile(@Input() data: LinkProfileInput) {
+    const profile = await this.userProfileService.linkProfile(data);
+    return this.userProfileFormatter.toDto(profile);
   }
 
   @Mutation({ output: MutationUnlinkProfileOutput })
-  unlinkProfile() {
-    return this.userProfileService.unlinkProfile();
+  async unlinkProfile() {
+    const profile = await this.userProfileService.unlinkProfile();
+    return this.userProfileFormatter.toDto(profile);
   }
 }
