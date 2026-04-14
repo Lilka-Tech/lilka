@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '../../domain/types/tool.type';
 import { SubagentTools } from '../registry/tools/ai-specific-tools/subagent.config';
@@ -6,7 +7,7 @@ import { DirTools } from '../registry/tools/file-system-tools/dir.config';
 import { FileOpsTools } from '../registry/tools/file-system-tools/file-ops.config';
 import { FileReadTools } from '../registry/tools/file-system-tools/file-read.config';
 import { FileWriteTools } from '../registry/tools/file-system-tools/file-write.config';
-import { HttpTools } from '../registry/tools/general-tools/http.tool';
+import { createHttpTools } from '../registry/tools/general-tools/http.tool';
 import { JsonTools } from '../registry/tools/general-tools/json.tool';
 import { MathTools } from '../registry/tools/general-tools/math.tool';
 import { GitTools } from '../registry/tools/git-tools/git.tool';
@@ -15,17 +16,21 @@ import { GitTools } from '../registry/tools/git-tools/git.tool';
 export class ToolRegistryAdapter implements ToolRegistryContract {
   private readonly logger = new Logger(ToolRegistryAdapter.name);
 
-  private readonly tools: Record<string, ToolDefinition> = {
-    ...HttpTools,
-    ...JsonTools,
-    ...MathTools,
-    ...FileOpsTools,
-    ...FileReadTools,
-    ...FileWriteTools,
-    ...DirTools,
-    ...GitTools,
-    ...SubagentTools,
-  };
+  private readonly tools: Record<string, ToolDefinition>;
+
+  constructor(private readonly httpFetch: HttpFetchContract) {
+    this.tools = {
+      ...createHttpTools(this.httpFetch),
+      ...JsonTools,
+      ...MathTools,
+      ...FileOpsTools,
+      ...FileReadTools,
+      ...FileWriteTools,
+      ...DirTools,
+      ...GitTools,
+      ...SubagentTools,
+    };
+  }
 
   get(name: string): ToolDefinition | undefined {
     this.logger.log(`Getting tool: ${name}`);

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'bun:test';
+import type {
+  HttpFetchContract,
+  HttpFetchOptions,
+  HttpFetchResponse,
+} from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
+import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+
+class StubHttpFetch implements HttpFetchContract {
+  async fetch(_options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
+    return ResultHelper.ok({ status: 200, body: '' });
+  }
+}
 
 describe('ToolDiscoveryService (integration with real registry)', () => {
-  const registry = new ToolRegistry();
+  const registry = new ToolRegistry(new StubHttpFetch());
   const dispatcher = new WorkspaceToolDispatcher(registry);
   const service = new ToolDiscoveryService(registry, dispatcher);
 
