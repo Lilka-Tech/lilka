@@ -13,29 +13,21 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, MutationCreateAgencyInput, MutationCreateAgencyOutput, MutationUpdateAgencyInput, MutationUpdateAgencyOutput, MutationDeleteAgencyInput, MutationDeleteAgencyOutput, MutationWriteAgencyOutputInput } from "@/server/modules/lilka/agencies/inbound/dtos/agency.dtos";
-import { QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/modules/lilka/agents/inbound/dtos/agent.dtos";
-import { QueryEntityChangesInput, QueryEntityChangesOutput } from "../../server/modules/lilka/changes/inbound/routers/../dtos/changes.dtos";
-import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput } from "@/server/modules/lilka/commands/inbound/dtos/command.dtos";
-import { ListDirectoryInput, ListDirectoryOutput, ReadFileInput, ReadFileOutput, ReadFileBinaryInput, ReadFileBinaryOutput, FileStatInput, FileStatOutput, WriteFileInput, WriteFileOutput, DeleteFileInput, DeleteFileOutput, MoveFileInput, MoveFileOutput, SearchFilesInput, SearchFilesOutput } from "../../server/modules/lilka/filesystem/inbound/routers/../dtos/filesystem.dtos";
-import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspDestroyInput, LspSubscribeInput, LspMessageOutput } from "../../server/modules/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
-import { BrowseListingsInputSchema, BrowseListingsOutputSchema, ListingOutputSchema, CreateListingInputSchema, UpdateListingInputSchema, MarketplaceUserOutputSchema, UpdateProfileInputSchema, SellerProfileOutputSchema } from "../../server/modules/lilka/marketplace-client/inbound/routers/../dtos/marketplace-client.dtos";
-import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/modules/lilka/mcp/inbound/dtos/mcp.dtos";
-import { SubscriptionStreamInput } from "../../server/modules/lilka/messages/inbound/routers/../dtos/stream.dtos";
-import { MutationRespondToToolApprovalInput } from "../../server/modules/lilka/messages/inbound/routers/../dtos/messages.dtos";
-import { QueryModelsOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, MutationCreateModelInput, MutationCreateModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput } from "@/server/modules/lilka/models/inbound/dtos/model.dtos";
-import { QueryExportInput, QueryExportOutput, MutationImportPackageInput, MutationImportPackageOutput, MutationValidatePackageInput, MutationValidatePackageOutput } from "../../server/modules/lilka/packages/inbound/routers/../dtos/package.dtos";
-import { QueryProvidersOutput, QueryProviderByIdInput, QueryProviderByIdOutput, MutationCreateProviderInput, MutationCreateProviderOutput, MutationUpdateProviderInput, MutationUpdateProviderOutput, MutationDeleteProviderInput, MutationDeleteProviderOutput } from "@/server/modules/lilka/providers/inbound/dtos/provider.dtos";
-import { QuerySkillGroupsOutput, CreateSkillGroupSchema, SkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput, MutationDeleteSkillGroupOutput } from "@/server/modules/lilka/skills/inbound/dtos/skill-group.dtos";
-import { QuerySkillsOutput, QuerySkillByIdInput, QuerySkillByIdOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, InstallSkillMutationInput, InstallSkillMutationOutput, DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput, QuerySkillFilesInput, QuerySkillFilesOutput, CreateSkillFileSchema, SkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/modules/lilka/skills/inbound/dtos/skill.dtos";
-import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, MutationCreateStepInput, MutationCreateStepOutput, MutationUpdateStepInput, MutationUpdateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput } from "@/server/modules/lilka/steps/inbound/dtos/step.dtos";
-import { QueryTasksInput, QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTaskInput, MutationCreateTaskOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/modules/lilka/tasks/inbound/dtos/task.dtos";
-import { TerminalSessionOutput, CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput, TerminalDataOutput } from "../../server/modules/lilka/terminal/inbound/routers/../dtos/terminal.dtos";
-import { QueryToolGroupsOutput, QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput } from "@/server/modules/lilka/tools/inbound/dtos/tool-group.dtos";
-import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/modules/lilka/tools/inbound/dtos/tool.dtos";
-import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, QueryValidateCronInput, QueryValidateCronOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/modules/lilka/triggers/inbound/routers/../../inbound/dtos/trigger.dtos";
-import { QueryProfileOutput, MutationLinkProfileInput, MutationLinkProfileOutput, MutationUnlinkProfileOutput } from "../../server/modules/lilka/user-profile/inbound/routers/../dtos/user-profile.dtos";
-import { QueryUserSettingsInput, QueryUserSettingsOutput, MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput, MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput, MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput, QueryModelPreferencesInput, QueryModelPreferencesOutput } from "@/server/modules/lilka/user-settings/inbound/dtos/user-settings.dtos";
+import { QueryAgenciesOutput, QueryAgencyByIdInput, QueryAgencyByIdOutput, MutationCreateAgencyInput, MutationCreateAgencyOutput, MutationUpdateAgencyInput, MutationUpdateAgencyOutput, MutationDeleteAgencyInput, MutationDeleteAgencyOutput, MutationWriteAgencyOutputInput } from "@/server/lilka/agencies/domain/dtos/agency.dto";
+import { QueryAgentsOutput, QueryAgentByIdInput, QueryAgentByIdOutput, MutationCreateAgentInput, MutationCreateAgentOutput, MutationUpdateAgentInput, MutationUpdateAgentOutput, MutationDeleteAgentInput, MutationDeleteAgentOutput } from "@/server/lilka/agents/domain/dtos/agent.dto";
+import { QueryCommandsOutput, QueryCommandByIdInput, QueryCommandByIdOutput, QueryCommandsByAgentInput, QueryCommandsByAgentOutput, MutationCreateCommandInput, MutationCreateCommandOutput, MutationUpdateCommandInput, MutationUpdateCommandOutput, MutationDeleteCommandInput, MutationDeleteCommandOutput } from "@/server/lilka/commands/domain/dtos/command.dto";
+import { QueryMcpsOutput, QueryMcpByIdInput, QueryMcpByIdOutput, MutationCreateMcpInput, MutationCreateMcpOutput, MutationUpdateMcpInput, MutationUpdateMcpOutput, MutationDeleteMcpInput, MutationDeleteMcpOutput } from "@/server/lilka/mcp/domain/dtos/mcp.dto";
+import { QueryModelsOutput, QueryModelByIdInput, QueryModelByIdOutput, QueryModelsByProviderInput, QueryModelsByProviderOutput, MutationCreateModelInput, MutationCreateModelOutput, MutationUpdateModelInput, MutationUpdateModelOutput, MutationDeleteModelInput, MutationDeleteModelOutput } from "@/server/lilka/models/domain/dtos/model.dto";
+import { QueryProvidersOutput, QueryProviderByIdInput, QueryProviderByIdOutput, MutationCreateProviderInput, MutationCreateProviderOutput, MutationUpdateProviderInput, MutationUpdateProviderOutput, MutationDeleteProviderInput, MutationDeleteProviderOutput } from "@/server/lilka/providers/domain/dtos/provider.dto";
+import { QuerySkillGroupsOutput, CreateSkillGroupSchema, SkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput, MutationDeleteSkillGroupOutput } from "@/server/lilka/skills/domain/dtos/skill-group.dto";
+import { QuerySkillsOutput, QuerySkillByIdInput, QuerySkillByIdOutput, FindOnlineSkillsQueryInput, FindOnlineSkillsQueryOutput, MutationCreateSkillInput, MutationCreateSkillOutput, MutationUpdateSkillInput, MutationUpdateSkillOutput, MutationDeleteSkillInput, MutationDeleteSkillOutput, InstallSkillMutationInput, InstallSkillMutationOutput, DeleteSkillFileMutationInput, DeleteSkillFileMutationOutput, QuerySkillFilesInput, QuerySkillFilesOutput, CreateSkillFileSchema, SkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
+import { QueryStepsOutput, QueryStepByIdInput, QueryStepByIdOutput, QueryStepsByAgencyInput, QueryStepsByAgencyOutput, MutationCreateStepInput, MutationCreateStepOutput, MutationUpdateStepInput, MutationUpdateStepOutput, MutationDeleteStepInput, MutationDeleteStepOutput } from "@/server/lilka/steps/domain/dtos/step.dto";
+import { QueryTasksInput, QueryTasksOutput, QueryTaskByIdInput, QueryTaskByIdOutput, QueryTasksByAgencyInput, QueryTasksByAgencyOutput, QueryTasksByStatusInput, QueryTasksByStatusOutput, MutationCreateTaskInput, MutationCreateTaskOutput, MutationCreateTasksInput, MutationCreateTasksOutput, MutationUpdateTaskInput, MutationUpdateTaskOutput, MutationDeleteTaskInput, MutationDeleteTaskOutput, MutationRetryTaskInput, MutationRetryTaskOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
+import { QueryToolGroupsOutput, QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput } from "@/server/lilka/tools/domain/dtos/tool-group.dto";
+import { QueryToolsOutput, QueryToolByIdInput, QueryToolByIdOutput } from "@/server/lilka/tools/domain/dtos/tool.dto";
+import { QueryTriggersOutput, QueryTriggerByIdInput, QueryTriggerByIdOutput, QueryValidateCronInput, QueryValidateCronOutput, MutationCreateTriggerInput, MutationCreateTriggerOutput, MutationUpdateTriggerInput, MutationUpdateTriggerOutput, MutationDeleteTriggerInput, MutationDeleteTriggerOutput } from "../../server/lilka/triggers/inbound/routers/../../domain/dtos/trigger.dto";
+import { QueryProfileOutput, MutationLinkProfileInput, MutationLinkProfileOutput, MutationUnlinkProfileOutput } from "../../server/lilka/user-profile/inbound/routers/../../domain/dtos/user-profile.dto";
+import { QueryUserSettingsInput, QueryUserSettingsOutput, MutationUpdateUserSettingsInput, MutationUpdateUserSettingsOutput, MutationAddModelPreferenceInput, MutationAddModelPreferenceOutput, MutationRemoveModelPreferenceInput, MutationRemoveModelPreferenceOutput, QueryModelPreferencesInput, QueryModelPreferencesOutput } from "@/server/lilka/user-settings/domain/dtos/user-settings.dto";
 
 const appRouter = t.router({
   agencyRouter: t.router({
@@ -82,12 +74,6 @@ const appRouter = t.router({
       .input(MutationDeleteAgentInput)
       .output(MutationDeleteAgentOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  changesRouter: t.router({
-    getEntityChanges: publicProcedure
-      .input(QueryEntityChangesInput)
-      .output(QueryEntityChangesOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
     queryCommands: publicProcedure
@@ -146,73 +132,6 @@ const appRouter = t.router({
     searchFiles: publicProcedure
       .input(SearchFilesInput)
       .output(SearchFilesOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  lspRouter: t.router({
-    listSessions: publicProcedure
-      .output(z.array(LspSessionOutput))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    startSession: publicProcedure
-      .input(StartLspSessionInput)
-      .output(LspSessionOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    send: publicProcedure
-      .input(LspSendInput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    destroySession: publicProcedure
-      .input(LspDestroyInput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    subscribe: publicProcedure
-      .input(LspSubscribeInput)
-      .output(LspMessageOutput)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  marketplaceClientRouter: t.router({
-    browseListings: publicProcedure
-      .input(BrowseListingsInputSchema)
-      .output(BrowseListingsOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getListingById: publicProcedure
-      .input(z.string())
-      .output(ListingOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getMyListings: publicProcedure
-      .output(z.array(ListingOutputSchema))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createListing: publicProcedure
-      .input(CreateListingInputSchema)
-      .output(ListingOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateListing: publicProcedure
-      .input(UpdateListingInputSchema)
-      .output(ListingOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    publishListing: publicProcedure
-      .input(z.string())
-      .output(ListingOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    unlistListing: publicProcedure
-      .input(z.string())
-      .output(ListingOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deleteListing: publicProcedure
-      .input(z.string())
-      .output(z.void())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    downloadPackage: publicProcedure
-      .input(z.string())
-      .output(z.record(z.string(), z.any()))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getMyProfile: publicProcedure
-      .output(MarketplaceUserOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateMyProfile: publicProcedure
-      .input(UpdateProfileInputSchema)
-      .output(MarketplaceUserOutputSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    getSellerProfile: publicProcedure
-      .input(z.string())
-      .output(SellerProfileOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   mcpRouter: t.router({
@@ -312,7 +231,10 @@ const appRouter = t.router({
       .output(MutationDeleteProviderOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     syncAllModels: publicProcedure
-      .output(z.object({ synced: z.number() }))
+      .output(z.object({
+      synced: z.number(),
+      failed: z.array(z.object({ provider: z.string(), error: z.string() })),
+    }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   skillGroupRouter: t.router({
