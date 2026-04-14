@@ -13,6 +13,6 @@ export class AgentAdapter extends AgentContract {
 
   async queryAgentById(id: string): Promise<Result<any>> {
     this.logger.log(`Querying agent ${id} via adapter`);
-    return this.agentService.queryAgentById(id);
+    return this.agentService.findById(id);
   }
 }

@@ -147,7 +147,10 @@ ${customPrompt || ''}`;
     parentAgent: AgentEntity,
   ) {
     const tools = this.buildToolsForDepth(parentAgent, 0);
-    const userSettings = await this.userSettingsService.getOrCreateDefault();
+    const [userSettings, settingsErr] = await this.userSettingsService.getOrCreateDefault();
+    if (settingsErr || !userSettings) {
+      throw settingsErr ?? new Error('Failed to load user settings');
+    }
     const settings = this.messageMapper.mapGenerationSettings(parentAgent, userSettings);
 
     return streamText({

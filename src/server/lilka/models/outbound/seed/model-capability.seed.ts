@@ -64,10 +64,15 @@ export class ModelCapabilitySeed {
   }
 
   private async fetchOpenRouterModels(): Promise<OpenRouterModel[] | null> {
-    const response = await this.httpPort.get<OpenRouterResponse>({
+    const [response, error] = await this.httpPort.get<OpenRouterResponse>({
       url: OPENROUTER_MODELS_URL,
       timeout: 15000,
     });
+
+    if (error || !response) {
+      this.logger.warn(`OpenRouter API request failed: ${error?.message ?? 'unknown'}`);
+      return null;
+    }
 
     if (response.statusCode !== 200) {
       this.logger.warn(`OpenRouter API returned status ${response.statusCode}`);
