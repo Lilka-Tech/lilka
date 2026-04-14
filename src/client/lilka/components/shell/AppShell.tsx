@@ -6,10 +6,10 @@ import './AppShell.css';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lazyImport = (importFn: () => Promise<any>) => lazy(importFn);
 
-const CodeView = lazyImport(() => import('../../modes/code/CodeView.js'));
-const ChatView = lazyImport(() => import('../../modes/chat/ChatView.js'));
-const CoworkView = lazyImport(() => import('../../modes/cowork/CoworkView.js'));
-const ManagementView = lazyImport(() => import('../../modes/management/ManagementView.js'));
+const CodeView = lazyImport(() => import('../../features/code/CodeView.js'));
+const ChatView = lazyImport(() => import('../../features/chat/ChatView.js'));
+const CoworkView = lazyImport(() => import('../../features/cowork/CoworkView.js'));
+const ManagementView = lazyImport(() => import('../../features/management/ManagementView.js'));
 
 const MODE_VIEWS = {
   code: CodeView,

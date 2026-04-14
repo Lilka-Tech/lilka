@@ -5,7 +5,7 @@ import type { TriggerDto } from '@/server/modules/lilka/triggers/inbound/dtos/tr
 describe('agency-settings-form helpers', () => {
   it('creates agency form state from dto', async () => {
     const { createAgencyFormState } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
     );
 
     const agency: AgencyDto = {
@@ -33,7 +33,7 @@ describe('agency-settings-form helpers', () => {
 
   it('creates trigger form state from trigger dto and falls back to defaults', async () => {
     const { createTriggerFormState, EMPTY_TRIGGER_FORM } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
     );
 
     const trigger: TriggerDto = {
@@ -60,7 +60,7 @@ describe('agency-settings-form helpers', () => {
 
   it('builds update payloads and trigger payloads with empty values normalized', async () => {
     const { buildAgencyUpdateInput, buildTriggerMutationInput, findAgencyTrigger } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/agency-settings-form.js'
     );
 
     expect(

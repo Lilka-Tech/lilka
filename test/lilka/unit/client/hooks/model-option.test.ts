@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 describe('model-option helpers', () => {
   it('maps a model dto into a model option with provider fallback', async () => {
-    const { toModelOption } = await import('@/client/lilka/modes/cowork/hooks/model-option.js');
+    const { toModelOption } = await import('@/client/lilka/features/cowork/hooks/model-option.js');
 
     expect(
       toModelOption({

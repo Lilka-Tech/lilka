@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test';
 describe('task-detail helpers', () => {
   it('returns sorted root steps and derives status from completed and live state', async () => {
     const { getRootSteps, getTaskStepStatus } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     const steps = [
@@ -32,7 +32,7 @@ describe('task-detail helpers', () => {
 
   it('keeps a parallel parent as the active running step instead of advancing by child completions', async () => {
     const { getRootSteps, getTaskStepStatus } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     const steps = [
@@ -56,7 +56,7 @@ describe('task-detail helpers', () => {
 
   it('marks the last step as completed when the task is completed and its execution exists', async () => {
     const { getRootSteps, getTaskStepStatus } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     const steps = [
@@ -75,7 +75,7 @@ describe('task-detail helpers', () => {
 
   it('filters out Entrypoint and Output from executable steps', async () => {
     const { getExecutableSteps } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     const steps = [
@@ -95,7 +95,7 @@ describe('task-detail helpers', () => {
 
   it('finds execution records by step id', async () => {
     const { findStepExecution } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     const executions = [
@@ -109,7 +109,7 @@ describe('task-detail helpers', () => {
 
   it('detects whether a step still has live trace data to render', async () => {
     const { hasStepLiveTrace } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers.js'
     );
 
     expect(hasStepLiveTrace(undefined)).toBe(false);

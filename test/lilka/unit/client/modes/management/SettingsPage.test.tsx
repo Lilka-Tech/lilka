@@ -2,13 +2,13 @@ import { describe, expect, it } from 'bun:test';
 
 describe('SettingsPage', () => {
   it('module exports SettingsPage component', async () => {
-    const mod = await import('@/client/lilka/modes/management/SettingsPage');
+    const mod = await import('@/client/lilka/features/management/SettingsPage');
     expect(mod.SettingsPage).toBeDefined();
     expect(typeof mod.SettingsPage).toBe('function');
   });
 
   it('SettingsPage is a named export (not default)', async () => {
-    const mod = await import('@/client/lilka/modes/management/SettingsPage');
+    const mod = await import('@/client/lilka/features/management/SettingsPage');
     expect(mod.SettingsPage).toBeDefined();
     // Should not have a default export
     expect(mod.default).toBeUndefined();
