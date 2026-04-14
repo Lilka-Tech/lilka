@@ -1,4 +1,4 @@
-import { AppShell } from './components/shell/AppShell';
+import { AppShell } from './layouts/AppShell';
 import { AppModeProvider } from './contexts/AppModeContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { EditorProvider } from './modes/code/contexts/EditorContext';
