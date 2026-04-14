@@ -5,6 +5,7 @@ import { ProviderServiceContract } from './domain/contracts/provider-service.con
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
 import { ProviderService } from './domain/services/provider.service';
+import { ProviderFormatter } from './inbound/formatters/provider.formatter';
 import { ProviderRouter } from './inbound/routers/provider.router';
 import { ProviderAdapter } from './outbound/adapters/provider.adapter';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
@@ -15,6 +16,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     ProvidersRepository,
     ProviderRouter,
     ProviderService,
+    ProviderFormatter,
     ProvidersSeed,
     ProviderAdapter,
     {
