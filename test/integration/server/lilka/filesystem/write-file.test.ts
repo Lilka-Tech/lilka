@@ -3,16 +3,24 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
-import { FilesystemService } from '@/server/lilka/filesystem/domain/services/filesystem.service';
+import { WriteFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/write-file.use-case';
 
-describe('FilesystemService.writeFile', () => {
-  let service: FilesystemService;
+describe('WriteFileUseCase', () => {
+  let useCase: WriteFileUseCase;
   let testDir: string;
 
   beforeAll(async () => {
     const noopPublisher = { publish: () => {} };
+    const noopLogger = {
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+      debug: () => {},
+      trace: () => {},
+      fatal: () => {},
+    } as any;
     const fileValidator = new FileValidationService();
-    service = new FilesystemService(noopPublisher, fileValidator);
+    useCase = new WriteFileUseCase(noopLogger, fileValidator, noopPublisher);
     testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
   });
 
@@ -23,7 +31,7 @@ describe('FilesystemService.writeFile', () => {
   it('should write content to a new file', async () => {
     const filePath = join(testDir, 'test.txt');
     const content = 'hello world';
-    const result = await service.writeFile(filePath, content);
+    const result = await useCase.execute(filePath, content);
     expect(result.success).toBe(true);
     const written = await fs.readFile(filePath, 'utf-8');
     expect(written).toBe(content);
@@ -32,7 +40,7 @@ describe('FilesystemService.writeFile', () => {
   it('should create parent directories if they do not exist', async () => {
     const filePath = join(testDir, 'nested', 'deep', 'file.ts');
     const content = 'export const x = 1;';
-    const result = await service.writeFile(filePath, content);
+    const result = await useCase.execute(filePath, content);
     expect(result.success).toBe(true);
     const written = await fs.readFile(filePath, 'utf-8');
     expect(written).toBe(content);
@@ -41,7 +49,7 @@ describe('FilesystemService.writeFile', () => {
   it('should overwrite existing file', async () => {
     const filePath = join(testDir, 'overwrite.txt');
     await fs.writeFile(filePath, 'old content');
-    const result = await service.writeFile(filePath, 'new content');
+    const result = await useCase.execute(filePath, 'new content');
     expect(result.success).toBe(true);
     const written = await fs.readFile(filePath, 'utf-8');
     expect(written).toBe('new content');

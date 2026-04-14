@@ -1,5 +1,5 @@
 import type { Result } from '@/server/shared/common/result.helper';
-import type { DirectoryEntry, FileStat, SearchResult } from '../services/filesystem.service';
+import type { DirectoryEntry, FileStat, SearchResult } from '../types/filesystem.types';
 
 export abstract class FilesystemServiceContract {
   abstract listDirectory(dirPath: string): Promise<Result<DirectoryEntry[]>>;
