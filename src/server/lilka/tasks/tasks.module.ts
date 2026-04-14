@@ -12,6 +12,7 @@ import { TaskRepository } from './domain/repositories/task.repository';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskExecutionService } from './domain/services/task-execution.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
+import { TaskFormatter } from './inbound/formatters/task.formatter';
 import { TasksRouter } from './inbound/routers/tasks.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
@@ -24,6 +25,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
 
   providers: [
     TasksRouter,
+    TaskFormatter,
     TaskDependencyService,
     TaskExecutionService,
     TaskRepository,

@@ -1,0 +1,10 @@
+.management-layout {
+  display: flex;
+  height: 100%;
+  background: var(--surface-basis);
+}
+
+.management-layout__content {
+  flex: 1;
+  overflow: auto;
+}
