@@ -17,6 +17,7 @@ import { SkillFileSyncService } from './domain/services/skill-file-sync.service'
 import { SkillFilesystemService } from './domain/services/skill-filesystem.service';
 import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
+import { SkillFormatter } from './inbound/formatters/skill.formatter';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
@@ -35,6 +36,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillGroupService,
     SkillRouter,
     SkillGroupRouter,
+    SkillFormatter,
     SkillRepositoryService,
     SkillFileRepositoryService,
     SkillGroupRepository,
