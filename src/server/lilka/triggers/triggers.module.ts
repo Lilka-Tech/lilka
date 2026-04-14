@@ -9,6 +9,7 @@ import { TriggerServiceContract } from './domain/contracts/trigger-service.contr
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
 import { TriggerService } from './domain/services/trigger.service';
+import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
 import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
@@ -19,6 +20,7 @@ import { TriggersAdapter } from './outbound/adapters/triggers.adapter';
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, EventsModule],
   providers: [
     TriggerRouter,
+    TriggerFormatter,
     TriggerService,
     TriggerRepository,
     TriggerWatcherAdapter,
