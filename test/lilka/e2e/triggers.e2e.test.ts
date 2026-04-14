@@ -1,13 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
+import { QueryTriggerByIdUseCase } from '@/server/lilka/triggers/domain/use-cases/query-trigger-by-id.use-case';
+import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
-let service: TriggerService;
+let createTrigger: CreateTriggerUseCase;
+let queryTriggers: QueryTriggersUseCase;
+let queryTriggerById: QueryTriggerByIdUseCase;
+let deleteTrigger: DeleteTriggerUseCase;
 
 beforeAll(async () => {
   ({ app } = await createE2EApp([e2eModules.triggers]));
-  service = app.get(TriggerService);
+  createTrigger = app.get(CreateTriggerUseCase);
+  queryTriggers = app.get(QueryTriggersUseCase);
+  queryTriggerById = app.get(QueryTriggerByIdUseCase);
+  deleteTrigger = app.get(DeleteTriggerUseCase);
 });
 
 afterAll(async () => {
@@ -16,7 +25,7 @@ afterAll(async () => {
 
 describe('Triggers E2E', () => {
   it('creates, queries, and deletes triggers', async () => {
-    const trigger = await service.createTrigger({
+    const trigger = await createTrigger.execute({
       type: 'file-watch',
       folderPath: '/tmp/e2e',
       agencyId: '00000000-0000-0000-0000-000000000000',
@@ -26,11 +35,11 @@ describe('Triggers E2E', () => {
     });
     expect(trigger.id).toBeDefined();
 
-    const result = await service.queryTriggers();
+    const result = await queryTriggers.execute();
     expect(result.length).toBeGreaterThanOrEqual(1);
 
-    await service.deleteTrigger(trigger.id);
-    const found = await service.queryTriggerById(trigger.id);
+    await deleteTrigger.execute(trigger.id);
+    const found = await queryTriggerById.execute(trigger.id);
     expect(found).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
-import { TriggerService } from '../../domain/services/trigger.service';
+import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
 
 /**
  * Base class for trigger adapters (file watchers, cron, etc.). Encapsulates
@@ -22,7 +22,7 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   protected readonly active = new Set<string>();
 
   constructor(
-    protected readonly triggerService: TriggerService,
+    protected readonly queryTriggersUseCase: QueryTriggersUseCase,
     @Inject(TaskServiceContract)
     protected readonly taskService: TaskServiceContract,
     @Inject(TaskExecutionContract)
@@ -34,7 +34,7 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   protected abstract stopWatching(triggerId: string): void;
 
   async onApplicationBootstrap(): Promise<void> {
-    const triggers = await this.triggerService.queryTriggers();
+    const triggers = await this.queryTriggersUseCase.execute();
     for (const trigger of triggers) {
       if (trigger.isActive && this.supports(trigger)) {
         this.startWatching(trigger);

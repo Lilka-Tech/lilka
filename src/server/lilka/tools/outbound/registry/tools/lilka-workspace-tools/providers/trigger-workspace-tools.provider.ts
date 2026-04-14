@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
+import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
+import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
+import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -9,7 +12,10 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class TriggerWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly triggerService: TriggerService,
+    private readonly queryTriggersUseCase: QueryTriggersUseCase,
+    private readonly createTriggerUseCase: CreateTriggerUseCase,
+    private readonly updateTriggerUseCase: UpdateTriggerUseCase,
+    private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
@@ -18,7 +24,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_triggers', async () => {
-      const triggers = await this.triggerService.queryTriggers();
+      const triggers = await this.queryTriggersUseCase.execute();
       return triggers.map((trigger) => this.workspaceMappers.mapTriggerSummary(trigger));
     });
 
@@ -39,7 +45,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
         watchForModifications?: boolean;
         filePattern?: string;
       }) => {
-        const trigger = await this.triggerService.createTrigger({
+        const trigger = await this.createTriggerUseCase.execute({
           type: 'file-watch',
           folderPath,
           agencyId,
@@ -74,7 +80,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
         watchForModifications?: boolean;
         filePattern?: string;
       }) => {
-        const trigger = await this.triggerService.updateTrigger({
+        const trigger = await this.updateTriggerUseCase.execute({
           id,
           folderPath,
           agencyId,
@@ -91,7 +97,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_trigger', async ({ id }: { id: string }) => {
-      await this.triggerService.deleteTrigger(id);
+      await this.deleteTriggerUseCase.execute(id);
       return this.resultHelper.build('trigger', 'deleted', { id });
     });
   }

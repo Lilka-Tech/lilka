@@ -2,12 +2,15 @@ import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+const config = defineConfig({
   root: 'src/client/lilka',
   plugins: [react({})],
   resolve: {
     alias: {
-      '@/': path.resolve(__dirname, '../../../src/') + '/',
+      '@': path.resolve(__dirname, '../../../src'),
+      '@client': path.resolve(__dirname, '../../../src/client'),
+      '@server': path.resolve(__dirname, '../../../src/server'),
+      '@shared': path.resolve(__dirname, '../../../src/server/shared'),
     },
   },
   server: {
@@ -27,3 +30,5 @@ export default defineConfig({
     emptyOutDir: true,
   },
 });
+
+export default config;

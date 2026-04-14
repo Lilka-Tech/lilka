@@ -3,7 +3,7 @@ import { TriggerFormatter } from '@/server/lilka/triggers/inbound/formatters/tri
 import { TriggerRouter } from '@/server/lilka/triggers/inbound/routers/trigger.router';
 
 describe('TriggerRouter', () => {
-  it('delegates queryTriggers to service', async () => {
+  it('delegates queryTriggers to use-case', async () => {
     const triggers = [
       {
         id: '1',
@@ -17,9 +17,11 @@ describe('TriggerRouter', () => {
 
     const formatter = new TriggerFormatter();
     const router = new TriggerRouter(
-      {
-        queryTriggers: async () => triggers,
-      } as any,
+      { execute: async () => triggers } as any,
+      { execute: async () => null } as any,
+      { execute: async () => triggers[0] } as any,
+      { execute: async () => triggers[0] } as any,
+      { execute: async () => triggers[0] } as any,
       formatter,
     );
 
