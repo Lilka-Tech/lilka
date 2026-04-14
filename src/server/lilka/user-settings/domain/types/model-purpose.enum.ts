@@ -1,0 +1,15 @@
+export enum ModelPurpose {
+  General = 'general',
+  DeepReasoning = 'deepReasoning',
+  LongContext = 'longContext',
+  CheapTasks = 'cheapTasks',
+  Multimodal = 'multimodal',
+  ToolCallingSpecialist = 'toolCallingSpecialist',
+  SelfReflection = 'selfReflection',
+  ImageRead = 'ImageRead',
+  AudioRead = 'audioRead',
+  VideoRead = 'videoRead',
+  AudioGeneration = 'audioGeneration',
+  ImageGeneration = 'imageGeneration',
+  VideoGeneration = 'videoGeneration',
+}

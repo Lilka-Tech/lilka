@@ -35,3 +35,6 @@ export const MutationUnlinkProfileOutput = UserProfileDtoHelper.MutationUnlinkPr
 export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> &
   DomainLinkProfileInput;
 export type UserProfileDto = z.infer<typeof UserProfileDtoHelper.UserProfileOutputSchema>;
+
+
+// tRPC re-exports: expose Helper members as top-level consts

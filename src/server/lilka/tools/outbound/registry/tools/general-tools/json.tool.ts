@@ -1,0 +1,19 @@
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
+
+export const JsonTools: Record<string, ToolDefinition> = {
+  json_parse: {
+    name: 'json_parse',
+    description: 'Parse JSON string',
+    group: 'system',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        json: { type: 'string' },
+      },
+      required: ['json'],
+    },
+    async execute({ json }) {
+      return JSON.parse(json);
+    },
+  },
+};

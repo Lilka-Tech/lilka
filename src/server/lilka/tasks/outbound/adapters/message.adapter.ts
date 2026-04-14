@@ -1,0 +1,32 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { TextStreamPart, ToolSet } from 'ai';
+import { MessageServiceContract } from '@/server/lilka/messages/domain/contracts/message-service.contract';
+import type {
+  AppStreamToolApprovalRequest,
+  SubagentStreamEvent,
+} from '@/server/lilka/messages/domain/types/stream-events';
+import type { StreamInput } from '@/server/lilka/messages/domain/types/stream-input.type';
+import { MessageContract } from '../../domain/contracts/message.contract';
+
+@Injectable()
+export class MessageAdapter extends MessageContract {
+  private readonly logger = new Logger(MessageAdapter.name);
+
+  constructor(
+    @Inject(MessageServiceContract)
+    private readonly messageService: MessageServiceContract,
+  ) {
+    super();
+  }
+
+  async *generateStream(
+    input: StreamInput,
+  ): AsyncGenerator<
+    TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest,
+    string,
+    unknown
+  > {
+    this.logger.log(`Generating stream for task ${input.taskId} via tasks message adapter`);
+    yield* this.messageService.generateStream(input);
+  }
+}
