@@ -12,6 +12,7 @@ import {
   QueryExportInput,
   QueryExportOutput,
 } from '../../domain/dtos/package.dto';
+import { PackageFormatter } from '../formatters/package.formatter';
 
 @Router({ alias: 'packageRouter' })
 export class PackageRouter {
@@ -19,30 +20,36 @@ export class PackageRouter {
     @Inject(PackageExportService) private readonly exportService: PackageExportService,
     @Inject(PackageImportService) private readonly importService: PackageImportService,
     @Inject(PackageValidatorService) private readonly validatorService: PackageValidatorService,
+    private readonly packageFormatter: PackageFormatter,
   ) {}
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
-  exportAgency(@Input() id: string) {
-    return this.exportService.exportAgency(id);
+  async exportAgency(@Input() id: string) {
+    const pkg = await this.exportService.exportAgency(id);
+    return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
-  exportAgent(@Input() id: string) {
-    return this.exportService.exportAgent(id);
+  async exportAgent(@Input() id: string) {
+    const pkg = await this.exportService.exportAgent(id);
+    return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
-  exportSkill(@Input() id: string) {
-    return this.exportService.exportSkill(id);
+  async exportSkill(@Input() id: string) {
+    const pkg = await this.exportService.exportSkill(id);
+    return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Mutation({ input: MutationImportPackageInput, output: MutationImportPackageOutput })
-  importPackage(@Input() data: LilkaPackage) {
-    return this.importService.importPackage(data);
+  async importPackage(@Input() data: LilkaPackage) {
+    const result = await this.importService.importPackage(data);
+    return this.packageFormatter.toImportOutput(result);
   }
 
   @Mutation({ input: MutationValidatePackageInput, output: MutationValidatePackageOutput })
-  validatePackage(@Input() data: LilkaPackage) {
-    return this.validatorService.validate(data);
+  async validatePackage(@Input() data: LilkaPackage) {
+    const result = await this.validatorService.validate(data);
+    return this.packageFormatter.toValidateOutput(result);
   }
 }
