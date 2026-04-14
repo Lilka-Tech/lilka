@@ -4,7 +4,7 @@ import type { ListingOutput } from '@/server/shared/domain/schemas';
 import type { ListingEntity } from '../../domain/entities/listing.entity';
 
 @Injectable()
-export class ListingMapper {
+export class ListingFormatter {
   toOutput(listing: ListingEntity): ListingOutput {
     assert(
       listing.seller,
@@ -30,5 +30,9 @@ export class ListingMapper {
           ? listing.publishedAt.toISOString()
           : listing.publishedAt,
     };
+  }
+
+  toOutputList(listings: ListingEntity[]): ListingOutput[] {
+    return listings.map((listing) => this.toOutput(listing));
   }
 }
