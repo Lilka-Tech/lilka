@@ -1,5 +1,3 @@
-import { Inject } from '@nestjs/common';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgentInput,
   MutationCreateAgentInput,
@@ -14,13 +12,22 @@ import {
   type UpdateAgentInput,
 } from '@/server/lilka/agents/domain/dtos/agent.dto';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { AgentService } from '../../domain/services/agent.service';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
+import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { AgentFormatter } from '../formatters/agent.formatter';
 
 @Router({ alias: 'agentRouter' })
 export class AgentRouter {
   constructor(
-    @Inject(AgentService) private readonly agentService: AgentService,
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly updateAgentUseCase: UpdateAgentUseCase,
+    private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly agentFormatter: AgentFormatter,
     private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
@@ -29,7 +36,7 @@ export class AgentRouter {
     output: QueryAgentsOutput,
   })
   async queryAgents() {
-    const agents = await this.agentService.queryAgents();
+    const agents = await this.queryAgentsUseCase.execute();
     return this.agentFormatter.toDtoList(agents);
   }
 
@@ -38,7 +45,7 @@ export class AgentRouter {
     output: QueryAgentByIdOutput,
   })
   async queryAgentById(@Input() id: string) {
-    const agent = await this.agentService.queryAgentById(id);
+    const agent = await this.queryAgentByIdUseCase.execute(id);
     return agent ? this.agentFormatter.toDto(agent) : null;
   }
 
@@ -47,7 +54,9 @@ export class AgentRouter {
     output: MutationCreateAgentOutput,
   })
   async createAgent(@Input() data: CreateAgentInput) {
-    const agent = await this.domainErrorMapper.runMapped(() => this.agentService.createAgent(data));
+    const agent = await this.domainErrorMapper.runMapped(() =>
+      this.createAgentUseCase.execute(data),
+    );
     return this.agentFormatter.toDto(agent);
   }
 
@@ -56,7 +65,9 @@ export class AgentRouter {
     output: MutationUpdateAgentOutput,
   })
   async updateAgent(@Input() data: UpdateAgentInput) {
-    const agent = await this.domainErrorMapper.runMapped(() => this.agentService.updateAgent(data));
+    const agent = await this.domainErrorMapper.runMapped(() =>
+      this.updateAgentUseCase.execute(data),
+    );
     return agent ? this.agentFormatter.toDto(agent) : null;
   }
 
@@ -65,6 +76,6 @@ export class AgentRouter {
     output: MutationDeleteAgentOutput,
   })
   async deleteAgent(@Input() id: string) {
-    await this.agentService.deleteAgent(id);
+    await this.deleteAgentUseCase.execute(id);
   }
 }

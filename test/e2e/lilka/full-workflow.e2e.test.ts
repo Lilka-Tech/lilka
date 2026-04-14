@@ -3,7 +3,11 @@ import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
 import { ModelService } from '@/server/lilka/models/domain/services/model.service';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
@@ -24,7 +28,13 @@ class _NoOpBootstrap {
 }
 
 let app: any;
-let agentService: AgentService;
+let agentService: {
+  createAgent: (data: any) => Promise<any>;
+  queryAgents: () => Promise<any[]>;
+  queryAgentById: (id: string) => Promise<any>;
+  updateAgent: (data: any) => Promise<any>;
+  deleteAgent: (id: string) => Promise<void>;
+};
 let agencyService: {
   createAgency: (data: any) => Promise<any>;
   queryAgencies: () => Promise<any[]>;
@@ -60,7 +70,18 @@ const ALL_MODULES = [
 
 beforeAll(async () => {
   ({ app } = await createE2EApp(ALL_MODULES));
-  agentService = app.get(AgentService);
+  const createAgent = app.get(CreateAgentUseCase);
+  const queryAgents = app.get(QueryAgentsUseCase);
+  const queryAgentById = app.get(QueryAgentByIdUseCase);
+  const updateAgent = app.get(UpdateAgentUseCase);
+  const deleteAgent = app.get(DeleteAgentUseCase);
+  agentService = {
+    createAgent: (data: any) => createAgent.execute(data),
+    queryAgents: () => queryAgents.execute(),
+    queryAgentById: (id: string) => queryAgentById.execute(id),
+    updateAgent: (data: any) => updateAgent.execute(data),
+    deleteAgent: (id: string) => deleteAgent.execute(id),
+  };
   const createAgencyUC = app.get(CreateAgencyUseCase);
   const queryAgenciesUC = app.get(QueryAgenciesUseCase);
   const queryAgencyByIdUC = app.get(

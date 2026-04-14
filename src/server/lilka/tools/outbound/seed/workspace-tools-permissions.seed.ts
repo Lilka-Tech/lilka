@@ -1,8 +1,8 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentsRepository } from '@/server/lilka/agents/domain/repositories/agents.repository';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
 import { ToolService } from '../../domain/services/tool.service';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 
@@ -21,10 +21,12 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
   }
 
   private async seedPermissions() {
-    const agentService = this.moduleRef.get(AgentService, { strict: false });
+    const agentService = this.moduleRef.get(AgentServiceContract, { strict: false });
     const agentsRepository = this.moduleRef.get(AgentsRepository, { strict: false });
 
-    const agents = await agentService.queryAgents();
+    const [agents, agentsErr] = await agentService.findAll();
+    if (agentsErr || !agents) return;
+
     const defaultAgent = agents.find((a: AgentEntity) => a.name === DEFAULT_AGENT_NAME);
     if (!defaultAgent) return;
 

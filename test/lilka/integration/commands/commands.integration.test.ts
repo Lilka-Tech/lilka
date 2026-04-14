@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
 import { createTestApp, modules } from '../setup';
 
@@ -17,8 +17,8 @@ beforeAll(async () => {
   ]));
   service = app.get(CommandService);
 
-  const agentService = app.get(AgentService);
-  const agent = await agentService.createAgent({
+  const createAgentUseCase = app.get(CreateAgentUseCase);
+  const agent = await createAgentUseCase.execute({
     name: 'CmdAgent',
     description: 'Agent for commands',
     systemPrompt: 'You help',

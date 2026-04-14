@@ -1,11 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { ModelService } from '@/server/lilka/models/domain/services/model.service';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
-let service: AgentService;
+let createAgent: CreateAgentUseCase;
+let queryAgents: QueryAgentsUseCase;
+let queryAgentById: QueryAgentByIdUseCase;
+let updateAgent: UpdateAgentUseCase;
+let deleteAgent: DeleteAgentUseCase;
 let providerId: string;
 let modelId: string;
 
@@ -16,7 +24,11 @@ beforeAll(async () => {
     modules.models,
     modules.tools,
   ]));
-  service = app.get(AgentService);
+  createAgent = app.get(CreateAgentUseCase);
+  queryAgents = app.get(QueryAgentsUseCase);
+  queryAgentById = app.get(QueryAgentByIdUseCase);
+  updateAgent = app.get(UpdateAgentUseCase);
+  deleteAgent = app.get(DeleteAgentUseCase);
 
   const providerService = app.get(ProviderService);
   const modelService = app.get(ModelService);
@@ -38,7 +50,7 @@ describe('AgentService integration', () => {
   let agentId: string;
 
   it('creates an agent', async () => {
-    const agent = await service.createAgent({
+    const agent = await createAgent.execute({
       name: 'TestAgent',
       description: 'A test agent',
       systemPrompt: 'You are a helper',
@@ -49,25 +61,25 @@ describe('AgentService integration', () => {
   });
 
   it('queries agents', async () => {
-    const agents = await service.queryAgents();
+    const agents = await queryAgents.execute();
     expect(agents.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries agent by id with relations', async () => {
-    const found = await service.queryAgentById(agentId);
+    const found = await queryAgentById.execute(agentId);
     expect(found).not.toBeNull();
     expect(found!.name).toBe('TestAgent');
   });
 
   it('updates an agent', async () => {
-    const updated = await service.updateAgent({ id: agentId, name: 'UpdatedAgent' });
+    const updated = await updateAgent.execute({ id: agentId, name: 'UpdatedAgent' });
     expect(updated).not.toBeNull();
     expect(updated!.name).toBe('UpdatedAgent');
   });
 
   it('deletes an agent', async () => {
-    await service.deleteAgent(agentId);
-    const found = await service.queryAgentById(agentId);
+    await deleteAgent.execute(agentId);
+    const found = await queryAgentById.execute(agentId);
     expect(found).toBeNull();
   });
 });
