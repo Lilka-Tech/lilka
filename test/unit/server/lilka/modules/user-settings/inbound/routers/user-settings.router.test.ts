@@ -3,7 +3,7 @@ import { UserSettingsFormatter } from '@/server/lilka/user-settings/inbound/form
 import { UserSettingsRouter } from '@/server/lilka/user-settings/inbound/routers/user-settings.router';
 
 describe('UserSettingsRouter', () => {
-  it('delegates queryUserSettings to service', async () => {
+  it('delegates queryUserSettings to the proper use-case', async () => {
     const settings = {
       id: 's-1',
       toolExecutionMode: 'auto',
@@ -18,10 +18,12 @@ describe('UserSettingsRouter', () => {
 
     const formatter = new UserSettingsFormatter();
     const router = new UserSettingsRouter(
-      {
-        getOrCreateDefault: async () => settings,
-        getById: async () => settings,
-      } as any,
+      { execute: async () => settings } as any,
+      { execute: async () => settings } as any,
+      { execute: async () => settings } as any,
+      { execute: async () => ({}) } as any,
+      { execute: async () => true } as any,
+      { execute: async () => [] } as any,
       formatter,
     );
 
