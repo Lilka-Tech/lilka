@@ -3,7 +3,7 @@ import { ToolFormatter } from '@/server/lilka/tools/inbound/formatters/tool.form
 import { ToolRouter } from '@/server/lilka/tools/inbound/routers/tool.router';
 
 describe('ToolRouter', () => {
-  it('delegates queryTools to service', async () => {
+  it('delegates queryTools to use-case', async () => {
     const tools = [
       {
         id: '1',
@@ -16,9 +16,8 @@ describe('ToolRouter', () => {
 
     const formatter = new ToolFormatter();
     const router = new ToolRouter(
-      {
-        queryTools: async () => tools,
-      } as any,
+      { execute: async () => tools } as any,
+      { execute: async () => null } as any,
       formatter,
     );
 

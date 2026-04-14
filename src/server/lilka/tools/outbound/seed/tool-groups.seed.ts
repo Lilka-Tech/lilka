@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ToolGroupService } from '../../domain/services/tool-group.service';
+import { CreateToolGroupUseCase } from '../../domain/use-cases/create-tool-group.use-case';
+import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 
 const GROUPS = [
   {
@@ -31,13 +32,16 @@ const GROUPS = [
 
 @Injectable()
 export class ToolGroupsSeed {
-  constructor(private readonly toolGroupService: ToolGroupService) {}
+  constructor(
+    private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,
+    private readonly createToolGroupUseCase: CreateToolGroupUseCase,
+  ) {}
 
   async seedGroups(): Promise<void> {
     for (const group of GROUPS) {
-      const existing = await this.toolGroupService.findBySlug(group.slug);
+      const existing = await this.findToolGroupBySlugUseCase.execute(group.slug);
       if (!existing) {
-        await this.toolGroupService.createToolGroup(group);
+        await this.createToolGroupUseCase.execute(group);
       }
     }
   }

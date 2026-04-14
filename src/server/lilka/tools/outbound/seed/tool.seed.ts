@@ -1,14 +1,18 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { ToolService } from '../../domain/services/tool.service';
-import { ToolGroupService } from '../../domain/services/tool-group.service';
+import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
+import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
+import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
 import { ToolRegistry } from '../../outbound/ports/tool.registry';
 import { ToolGroupsSeed } from './tool-groups.seed';
 
 @Injectable()
 export class ToolsSeed implements OnApplicationBootstrap {
   constructor(
-    private readonly toolService: ToolService,
-    private readonly toolGroupService: ToolGroupService,
+    private readonly queryToolsUseCase: QueryToolsUseCase,
+    private readonly createToolUseCase: CreateToolUseCase,
+    private readonly updateToolUseCase: UpdateToolUseCase,
+    private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,
     private readonly toolRegistry: ToolRegistry,
     private readonly toolGroupsSeed: ToolGroupsSeed,
   ) {}
@@ -23,10 +27,10 @@ export class ToolsSeed implements OnApplicationBootstrap {
 
     for (const tool of this.toolRegistry.values()) {
       const groupId = await this.resolveGroupId(tool.group, groupCache);
-      const existing = await this.toolService.queryTools({ name: tool.name });
+      const existing = await this.queryToolsUseCase.execute({ name: tool.name });
 
       if (existing.length === 0) {
-        await this.toolService.createTool({
+        await this.createToolUseCase.execute({
           name: tool.name,
           description: tool.description,
           parametersSchema: tool.parametersSchema,
@@ -34,7 +38,7 @@ export class ToolsSeed implements OnApplicationBootstrap {
           groupId,
         });
       } else if (!existing[0].groupId && groupId) {
-        await this.toolService.updateTool(existing[0].id, { groupId });
+        await this.updateToolUseCase.execute(existing[0].id, { groupId });
       }
     }
   }
@@ -43,7 +47,7 @@ export class ToolsSeed implements OnApplicationBootstrap {
     if (!slug) return null;
     const cached = cache.get(slug);
     if (cached) return cached;
-    const group = await this.toolGroupService.findBySlug(slug);
+    const group = await this.findToolGroupBySlugUseCase.execute(slug);
     if (group) cache.set(slug, group.id);
     return group?.id ?? null;
   }

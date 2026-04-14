@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolService } from '@/server/lilka/tools/domain/services/tool.service';
+import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 
-describe('ToolService', () => {
+describe('QueryToolsUseCase', () => {
   it('delegates queryTools with name filter to findByName', async () => {
     let capturedName: string | undefined;
 
@@ -19,9 +19,11 @@ describe('ToolService', () => {
       deleteTool: async () => {},
     };
 
-    const service = new ToolService(toolsRepositoryMock as any);
+    const loggerMock = { info: () => {}, warn: () => {}, error: () => {} } as any;
 
-    await service.queryTools({ name: 'builtin_tool' });
+    const useCase = new QueryToolsUseCase(toolsRepositoryMock as any, loggerMock);
+
+    await useCase.execute({ name: 'builtin_tool' });
     expect(capturedName).toBe('builtin_tool');
   });
 });

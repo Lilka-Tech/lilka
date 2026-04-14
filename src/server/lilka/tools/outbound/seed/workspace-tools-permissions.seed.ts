@@ -3,7 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentsRepository } from '@/server/lilka/agents/domain/repositories/agents.repository';
-import { ToolService } from '../../domain/services/tool.service';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 
 const DEFAULT_AGENT_NAME = 'Assistente Geral';
@@ -13,7 +13,7 @@ const DESTRUCTIVE_TOOLS = ['delete_agency', 'delete_agent', 'delete_step'];
 export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
   constructor(
     private readonly moduleRef: ModuleRef,
-    private readonly toolService: ToolService,
+    private readonly queryToolsUseCase: QueryToolsUseCase,
   ) {}
 
   async onApplicationBootstrap() {
@@ -33,7 +33,7 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
     const toolNames = Object.keys(WorkspaceToolSchemas);
 
     for (const toolName of toolNames) {
-      const tools = await this.toolService.queryTools({ name: toolName });
+      const tools = await this.queryToolsUseCase.execute({ name: toolName });
       const toolEntity = tools[0];
       if (!toolEntity) continue;
 
