@@ -1,28 +1,41 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { StepServiceContract } from '../../domain/contracts/step-service.contract';
 import type { StepEntity } from '../../domain/entities/step.entity';
-import { StepService } from '../../domain/services/step.service';
+import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from '../../domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from '../../domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsUseCase } from '../../domain/use-cases/query-steps.use-case';
+import { QueryStepsByAgencyUseCase } from '../../domain/use-cases/query-steps-by-agency.use-case';
+import { UpdateStepUseCase } from '../../domain/use-cases/update-step.use-case';
 
 @Injectable()
 export class StepAdapter extends StepServiceContract {
-  private readonly logger = new Logger(StepAdapter.name);
-
-  constructor(private readonly stepService: StepService) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly queryStepsUseCase: QueryStepsUseCase,
+    private readonly queryStepByIdUseCase: QueryStepByIdUseCase,
+    private readonly queryStepsByAgencyUseCase: QueryStepsByAgencyUseCase,
+    private readonly createStepUseCase: CreateStepUseCase,
+    private readonly updateStepUseCase: UpdateStepUseCase,
+    private readonly deleteStepUseCase: DeleteStepUseCase,
+  ) {
     super();
+    this.logger.setContext(StepAdapter.name);
   }
 
   async findAll(options?: {
     limit?: number;
     offset?: number;
   }): Promise<Result<{ data: StepEntity[]; total: number }>> {
-    this.logger.log('Fetching all steps via adapter');
-    return ResultHelper.wrap(this.stepService.querySteps(options));
+    this.logger.info('Fetching all steps via adapter');
+    return ResultHelper.wrap(this.queryStepsUseCase.execute(options));
   }
 
   async findById(id: string): Promise<Result<StepEntity>> {
-    this.logger.log(`Fetching step ${id} via adapter`);
-    const step = await this.stepService.queryStepById(id);
+    this.logger.info(`Fetching step ${id} via adapter`);
+    const step = await this.queryStepByIdUseCase.execute(id);
     if (!step) {
       return ResultHelper.fail(new Error(`Step ${id} not found`));
     }
@@ -30,22 +43,22 @@ export class StepAdapter extends StepServiceContract {
   }
 
   async findByAgency(agencyId: string): Promise<Result<StepEntity[]>> {
-    this.logger.log(`Fetching steps for agency ${agencyId} via adapter`);
-    return ResultHelper.wrap(this.stepService.queryStepsByAgency(agencyId));
+    this.logger.info(`Fetching steps for agency ${agencyId} via adapter`);
+    return ResultHelper.wrap(this.queryStepsByAgencyUseCase.execute(agencyId));
   }
 
   async create(data: any): Promise<Result<StepEntity>> {
-    this.logger.log('Creating step via adapter');
-    return ResultHelper.wrap(this.stepService.createStep(data));
+    this.logger.info('Creating step via adapter');
+    return ResultHelper.wrap(this.createStepUseCase.execute(data));
   }
 
   async update(data: any): Promise<Result<StepEntity>> {
-    this.logger.log(`Updating step ${data.id} via adapter`);
-    return ResultHelper.wrap(this.stepService.updateStep(data));
+    this.logger.info(`Updating step ${data.id} via adapter`);
+    return ResultHelper.wrap(this.updateStepUseCase.execute(data));
   }
 
   async delete(id: string): Promise<Result<void>> {
-    this.logger.log(`Deleting step ${id} via adapter`);
-    return ResultHelper.wrap(this.stepService.deleteStep(id).then(() => {}));
+    this.logger.info(`Deleting step ${id} via adapter`);
+    return ResultHelper.wrap(this.deleteStepUseCase.execute(id).then(() => {}));
   }
 }
