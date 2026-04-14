@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { AgencyPackageMapperContract } from '../contracts/agency-package-mapper.contract';
@@ -15,10 +16,9 @@ import type {
 const MAX_SUBAGENCY_DEPTH = 5;
 
 @Injectable()
-export class PackageExportService {
-  private readonly logger = new Logger(PackageExportService.name);
-
+export class ExportAgencyUseCase {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly packagesRepository: PackagesRepository,
     @Inject(AgencyPackageMapperContract)
     private readonly agencyPackageMapper: AgencyPackageMapperContract,
@@ -26,10 +26,12 @@ export class PackageExportService {
     private readonly agentPackageMapper: AgentPackageMapperContract,
     @Inject(SkillPackageMapperContract)
     private readonly skillPackageMapper: SkillPackageMapperContract,
-  ) {}
+  ) {
+    this.logger.setContext(ExportAgencyUseCase.name);
+  }
 
-  async exportAgency(id: string): Promise<LilkaPackage> {
-    this.logger.log(`Exporting agency ${id}`);
+  async execute(id: string): Promise<LilkaPackage> {
+    this.logger.info(`Exporting agency ${id}`);
     const agency = await this.packagesRepository.findAgencyForExport(id);
 
     if (!agency) throw new Error(`Agency '${id}' not found`);
@@ -51,44 +53,6 @@ export class PackageExportService {
       agents: [...agents.values()],
       skills: [...skills.values()],
       commands,
-    };
-  }
-
-  async exportAgent(id: string): Promise<LilkaPackage> {
-    const agent = await this.packagesRepository.findAgentForExport(id);
-
-    if (!agent) throw new Error(`Agent '${id}' not found`);
-
-    const packageAgent = this.agentPackageMapper.toPackageAgent(agent);
-    const skills = (agent.skills ?? []).map((skill) =>
-      this.skillPackageMapper.toPackageSkill(skill),
-    );
-    const commands = await this.collectCommands([agent.name]);
-
-    return {
-      version: '1.0',
-      type: 'agent',
-      exportedAt: new Date(),
-      agent: packageAgent,
-      agents: [],
-      skills,
-      commands,
-    };
-  }
-
-  async exportSkill(id: string): Promise<LilkaPackage> {
-    const skill = await this.packagesRepository.findSkillForExport(id);
-
-    if (!skill) throw new Error(`Skill '${id}' not found`);
-
-    return {
-      version: '1.0',
-      type: 'skill',
-      exportedAt: new Date(),
-      skill: this.skillPackageMapper.toPackageSkill(skill),
-      agents: [],
-      skills: [],
-      commands: [],
     };
   }
 

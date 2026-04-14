@@ -1,26 +1,27 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { PackageServiceContract } from '../../domain/contracts/package-service.contract';
-import { PackageExportService } from '../../domain/services/package-export.service';
-import { PackageImportService } from '../../domain/services/package-import.service';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
+import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-case';
+import { ImportPackageUseCase } from '../../domain/use-cases/import-package.use-case';
 
 @Injectable()
 export class PackageAdapter extends PackageServiceContract {
-  private readonly logger = new Logger(PackageAdapter.name);
-
   constructor(
-    private readonly packageExportService: PackageExportService,
-    private readonly packageImportService: PackageImportService,
+    private readonly logger: PinoLogger,
+    private readonly exportAgencyUseCase: ExportAgencyUseCase,
+    private readonly importPackageUseCase: ImportPackageUseCase,
     private readonly packageValidatorService: PackageValidatorService,
   ) {
     super();
+    this.logger.setContext(PackageAdapter.name);
   }
 
   async exportPackage(agencyId: string): Promise<Result<string>> {
-    this.logger.log(`Exporting agency ${agencyId} via adapter`);
+    this.logger.info(`Exporting agency ${agencyId} via adapter`);
     try {
-      const pkg = await this.packageExportService.exportAgency(agencyId);
+      const pkg = await this.exportAgencyUseCase.execute(agencyId);
       return ResultHelper.ok(JSON.stringify(pkg));
     } catch (error) {
       return ResultHelper.fail(error instanceof Error ? error : new Error(String(error)));
@@ -29,12 +30,12 @@ export class PackageAdapter extends PackageServiceContract {
 
   async importPackage(
     json: string,
-    options?: { name?: string },
+    _options?: { name?: string },
   ): Promise<Result<{ agencies: number; agents: number; skills: number }>> {
-    this.logger.log('Importing package via adapter');
+    this.logger.info('Importing package via adapter');
     try {
       const pkg = JSON.parse(json);
-      const result = await this.packageImportService.importPackage(pkg);
+      const result = await this.importPackageUseCase.execute(pkg);
       return ResultHelper.ok({
         agencies: result.createdIds.agencies.length,
         agents: result.createdIds.agents.length,
@@ -46,7 +47,7 @@ export class PackageAdapter extends PackageServiceContract {
   }
 
   async validatePackage(json: string): Promise<Result<{ valid: boolean; errors: string[] }>> {
-    this.logger.log('Validating package via adapter');
+    this.logger.info('Validating package via adapter');
     try {
       const pkg = JSON.parse(json);
       const result = await this.packageValidatorService.validate(pkg);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { NameResolverService } from '@/server/lilka/packages/domain/services/name-resolver.service';
-import { PackageImportService } from '@/server/lilka/packages/domain/services/package-import.service';
+import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
 import { PackageImportMapper } from '@/server/lilka/packages/outbound/mappers/package-import.mapper';
+
+const loggerMock = { setContext: () => {}, info: () => {} } as any;
 
 function makeValidSkillPackage() {
   return {
@@ -150,9 +152,6 @@ function makeMockRepos() {
     validate: async () => ({ valid: true, compatible: true, errors: [], warnings: [] }),
   } as any;
 
-  // The import service uses DataSource.transaction which provides an EntityManager.
-  // We mock it so that manager.getRepository(Entity) returns the right mock repo.
-  // The Entity classes have a .name property in TypeORM at runtime.
   const repoMap: Record<string, any> = {
     SkillGroupEntity: skillGroupRepo,
     SkillEntity: skillRepo,
@@ -168,7 +167,6 @@ function makeMockRepos() {
     transaction: async (fn: any) =>
       fn({
         getRepository: (entity: any) => {
-          // entity is the class itself — its .name gives us the key
           const name = entity.name ?? entity.constructor?.name;
           return repoMap[name] ?? {};
         },
@@ -178,10 +176,11 @@ function makeMockRepos() {
   return { created, mockValidator, mockDataSource, mockPackagesRepository };
 }
 
-describe('PackageImportService', () => {
+describe('ImportPackageUseCase', () => {
   it('imports a skill package', async () => {
     const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
@@ -189,7 +188,7 @@ describe('PackageImportService', () => {
       new NameResolverService(),
     );
 
-    const result = await service.importPackage(makeValidSkillPackage());
+    const result = await useCase.execute(makeValidSkillPackage());
 
     expect(result.createdIds.skills).toHaveLength(1);
     expect(result.warnings).toHaveLength(0);
@@ -199,7 +198,8 @@ describe('PackageImportService', () => {
 
   it('creates skill group if it does not exist', async () => {
     const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
@@ -207,7 +207,7 @@ describe('PackageImportService', () => {
       new NameResolverService(),
     );
 
-    await service.importPackage(makeValidSkillPackage());
+    await useCase.execute(makeValidSkillPackage());
 
     expect(created.skillGroups).toHaveLength(1);
     expect(created.skillGroups[0].name).toBe('Dev');
@@ -215,7 +215,8 @@ describe('PackageImportService', () => {
 
   it('imports an agent package with dependencies', async () => {
     const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
@@ -223,7 +224,7 @@ describe('PackageImportService', () => {
       new NameResolverService(),
     );
 
-    const result = await service.importPackage(makeValidAgentPackage());
+    const result = await useCase.execute(makeValidAgentPackage());
 
     expect(result.createdIds.agents).toHaveLength(1);
     expect(result.createdIds.skills).toHaveLength(1);
@@ -240,7 +241,8 @@ describe('PackageImportService', () => {
       errors: [],
       warnings: ['Agent uses unknown model'],
     });
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
@@ -248,7 +250,7 @@ describe('PackageImportService', () => {
       new NameResolverService(),
     );
 
-    const result = await service.importPackage(makeValidAgentPackage());
+    const result = await useCase.execute(makeValidAgentPackage());
     expect(result.warnings).toContain('Agent uses unknown model');
   });
 
@@ -260,7 +262,8 @@ describe('PackageImportService', () => {
       errors: ['Broken ref'],
       warnings: [],
     });
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
@@ -268,22 +271,22 @@ describe('PackageImportService', () => {
       new NameResolverService(),
     );
 
-    expect(service.importPackage(makeValidSkillPackage())).rejects.toThrow('Broken ref');
+    expect(useCase.execute(makeValidSkillPackage())).rejects.toThrow('Broken ref');
   });
 
   it('renames on name conflict', async () => {
     const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
-    // Pre-populate a skill with the same name
     created.skills.push({ id: 'existing', name: 'Imported Skill' });
 
-    const service = new PackageImportService(
+    const useCase = new ImportPackageUseCase(
+      loggerMock,
       mockDataSource,
       mockValidator,
       mockPackagesRepository,
       new PackageImportMapper(),
       new NameResolverService(),
     );
-    await service.importPackage(makeValidSkillPackage());
+    await useCase.execute(makeValidSkillPackage());
 
     const newSkill = created.skills.find((s) => s.name === 'Imported Skill (imported)');
     expect(newSkill).toBeDefined();

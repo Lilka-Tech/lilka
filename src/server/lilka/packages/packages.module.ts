@@ -16,9 +16,11 @@ import { PackageServiceContract } from './domain/contracts/package-service.contr
 import { SkillPackageMapperContract } from './domain/contracts/skill-package-mapper.contract';
 import { PackagesRepository } from './domain/repositories/packages.repository';
 import { NameResolverService } from './domain/services/name-resolver.service';
-import { PackageExportService } from './domain/services/package-export.service';
-import { PackageImportService } from './domain/services/package-import.service';
 import { PackageValidatorService } from './domain/services/package-validator.service';
+import { ExportAgencyUseCase } from './domain/use-cases/export-agency.use-case';
+import { ExportAgentUseCase } from './domain/use-cases/export-agent.use-case';
+import { ExportSkillUseCase } from './domain/use-cases/export-skill.use-case';
+import { ImportPackageUseCase } from './domain/use-cases/import-package.use-case';
 import { PackageFormatter } from './inbound/formatters/package.formatter';
 import { PackageRouter } from './inbound/routers/package.router';
 import { PackageAdapter } from './outbound/adapters/package.adapter';
@@ -46,8 +48,10 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     PackageRouter,
     PackageFormatter,
     PackagesRepository,
-    PackageExportService,
-    PackageImportService,
+    ExportAgencyUseCase,
+    ExportAgentUseCase,
+    ExportSkillUseCase,
+    ImportPackageUseCase,
     PackageValidatorService,
     NameResolverService,
     AgencyPackageMapper,
@@ -73,8 +77,10 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     },
   ],
   exports: [
-    PackageExportService,
-    PackageImportService,
+    ExportAgencyUseCase,
+    ExportAgentUseCase,
+    ExportSkillUseCase,
+    ImportPackageUseCase,
     PackageValidatorService,
     PackageServiceContract,
   ],
