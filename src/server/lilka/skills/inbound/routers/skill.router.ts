@@ -28,24 +28,30 @@ import {
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/dtos/skill.dto';
 import { SkillService } from '../../domain/services/skill.service';
+import { SkillFormatter } from '../formatters/skill.formatter';
 
 @Router({ alias: 'skillRouter' })
 export class SkillRouter {
-  constructor(@Inject(SkillService) private readonly skillService: SkillService) {}
+  constructor(
+    @Inject(SkillService) private readonly skillService: SkillService,
+    private readonly skillFormatter: SkillFormatter,
+  ) {}
 
   @Query({
     output: QuerySkillsOutput,
   })
-  querySkills() {
-    return this.skillService.findAll();
+  async querySkills() {
+    const skills = await this.skillService.findAll();
+    return this.skillFormatter.toDtoList(skills);
   }
 
   @Query({
     input: QuerySkillByIdInput,
     output: QuerySkillByIdOutput,
   })
-  querySkillById(@Input() id: string) {
-    return this.skillService.findById(id);
+  async querySkillById(@Input() id: string) {
+    const skill = await this.skillService.findById(id);
+    return skill ? this.skillFormatter.toDto(skill) : null;
   }
 
   @Mutation({
@@ -60,23 +66,25 @@ export class SkillRouter {
     input: MutationCreateSkillInput,
     output: MutationCreateSkillOutput,
   })
-  createSkill(@Input() data: CreateSkillInput) {
-    return this.skillService.create(data);
+  async createSkill(@Input() data: CreateSkillInput) {
+    const skill = await this.skillService.create(data);
+    return skill ? this.skillFormatter.toDto(skill) : null;
   }
 
   @Mutation({
     input: MutationUpdateSkillInput,
     output: MutationUpdateSkillOutput,
   })
-  updateSkill(@Input() data: UpdateSkillInput) {
-    return this.skillService.update(data);
+  async updateSkill(@Input() data: UpdateSkillInput) {
+    const skill = await this.skillService.update(data);
+    return skill ? this.skillFormatter.toDto(skill) : null;
   }
 
   @Mutation({
     input: MutationDeleteSkillInput,
     output: MutationDeleteSkillOutput,
   })
-  deleteSkill(@Input() id: string) {
+  async deleteSkill(@Input() id: string) {
     return this.skillService.delete(id);
   }
 
@@ -102,24 +110,28 @@ export class SkillRouter {
     input: QuerySkillFilesInput,
     output: QuerySkillFilesOutput,
   })
-  querySkillFiles(@Input() skillId: string) {
-    return this.skillService.findFilesBySkillId(skillId);
+  async querySkillFiles(@Input() skillId: string) {
+    const files = await this.skillService.findFilesBySkillId(skillId);
+    return this.skillFormatter.toFileDtoList(files);
   }
 
   @Mutation({
     input: CreateSkillFileSchema,
     output: SkillFileSchema,
   })
-  createSkillFile(@Input() data: CreateSkillFileInput) {
-    return this.skillService.createFile(data);
+  async createSkillFile(@Input() data: CreateSkillFileInput) {
+    const file = await this.skillService.createFile(data);
+    return this.skillFormatter.toFileDto(file);
   }
 
   @Mutation({
     input: UpdateSkillFileSchema,
     output: SkillFileSchema,
   })
-  updateSkillFile(@Input() data: UpdateSkillFileInput) {
-    return this.skillService.updateFile(data);
+  async updateSkillFile(@Input() data: UpdateSkillFileInput) {
+    const file = await this.skillService.updateFile(data);
+    if (!file) throw new Error('File not found after update');
+    return this.skillFormatter.toFileDto(file);
   }
 
   @Mutation({

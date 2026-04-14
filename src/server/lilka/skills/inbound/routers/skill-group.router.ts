@@ -9,41 +9,50 @@ import {
   UpdateSkillGroupSchema,
 } from '@/server/lilka/skills/domain/dtos/skill-group.dto';
 import { SkillGroupService } from '../../domain/services/skill-group.service';
+import { SkillFormatter } from '../formatters/skill.formatter';
 
 @Router({ alias: 'skillGroupRouter' })
 export class SkillGroupRouter {
-  constructor(@Inject(SkillGroupService) private readonly skillGroupService: SkillGroupService) {}
+  constructor(
+    @Inject(SkillGroupService) private readonly skillGroupService: SkillGroupService,
+    private readonly skillFormatter: SkillFormatter,
+  ) {}
 
   @Query({
     output: QuerySkillGroupsOutput,
   })
-  querySkillGroups() {
-    return this.skillGroupService.findAll();
+  async querySkillGroups() {
+    const groups = await this.skillGroupService.findAll();
+    return this.skillFormatter.toGroupDtoList(groups);
   }
 
   @Mutation({
     input: CreateSkillGroupSchema,
     output: SkillGroupSchema,
   })
-  createSkillGroup(@Input() data: { name: string; description?: string; icon?: string }) {
-    return this.skillGroupService.create(data);
+  async createSkillGroup(@Input() data: { name: string; description?: string; icon?: string }) {
+    const group = await this.skillGroupService.create(data);
+    return this.skillFormatter.toGroupDto(group);
   }
 
   @Mutation({
     input: UpdateSkillGroupSchema,
     output: SkillGroupSchema,
   })
-  updateSkillGroup(
+  async updateSkillGroup(
     @Input() data: { id: string; name?: string; description?: string; icon?: string },
   ) {
-    return this.skillGroupService.update(data);
+    const group = await this.skillGroupService.update(data);
+    if (!group) throw new Error('Skill group not found after update');
+    return this.skillFormatter.toGroupDto(group);
   }
 
   @Mutation({
     input: MutationDeleteSkillGroupInput,
     output: MutationDeleteSkillGroupOutput,
   })
-  deleteSkillGroup(@Input() id: string) {
-    return this.skillGroupService.delete(id);
+  async deleteSkillGroup(@Input() id: string) {
+    const group = await this.skillGroupService.delete(id);
+    return group ? this.skillFormatter.toGroupDto(group) : null;
   }
 }
