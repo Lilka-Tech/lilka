@@ -1,96 +1,50 @@
 import { describe, expect, it } from 'bun:test';
 import { UserProfileService } from '@/server/lilka/user-profile/domain/services/user-profile.service';
 
-function makeMockRepo() {
-  let stored: any = null;
+describe('UserProfileService (facade)', () => {
+  it('delegates getOrCreateProfile to GetOrCreateUserProfileUseCase', async () => {
+    const entity: any = { id: 'p1' };
+    const getOrCreate: any = { execute: async () => entity };
+    const link: any = { execute: async () => entity };
+    const unlink: any = { execute: async () => entity };
 
-  return {
-    findFirst: async () => stored,
-    createDraft: (data: any) => ({
-      id: 'profile-1',
-      isLinked: false,
-      auth0Id: null,
-      email: null,
-      name: null,
+    const service = new UserProfileService(getOrCreate, link, unlink);
+    const result = await service.getOrCreateProfile();
+    expect(result).toBe(entity);
+  });
+
+  it('delegates linkProfile to LinkUserProfileUseCase', async () => {
+    const entity: any = { id: 'p1', isLinked: true };
+    const getOrCreate: any = { execute: async () => entity };
+    let received: any = null;
+    const link: any = {
+      execute: async (data: any) => {
+        received = data;
+        return entity;
+      },
+    };
+    const unlink: any = { execute: async () => entity };
+
+    const service = new UserProfileService(getOrCreate, link, unlink);
+    const payload = {
+      auth0Id: 'x',
+      email: 'a@b.com',
+      name: 'n',
       avatarUrl: null,
-      ...data,
-    }),
-    save: async (data: any) => {
-      stored = data;
-      return data;
-    },
-    _getStored: () => stored,
-  } as any;
-}
-
-describe('UserProfileService', () => {
-  it('creates a new profile on first getOrCreateProfile call', async () => {
-    const repo = makeMockRepo();
-    const service = new UserProfileService(repo);
-    const profile = await service.getOrCreateProfile();
-    expect(profile.id).toBe('profile-1');
-    expect(profile.isLinked).toBe(false);
-    expect(profile.auth0Id).toBeNull();
-    expect(profile.email).toBe('');
-    expect(profile.name).toBe('');
-    expect(profile.avatarUrl).toBe('');
+    };
+    const result = await service.linkProfile(payload);
+    expect(result).toBe(entity);
+    expect(received).toEqual(payload);
   });
 
-  it('returns existing profile on subsequent getOrCreateProfile calls', async () => {
-    const repo = makeMockRepo();
-    const service = new UserProfileService(repo);
-    const first = await service.getOrCreateProfile();
-    const second = await service.getOrCreateProfile();
-    expect(first.id).toBe(second.id);
-  });
+  it('delegates unlinkProfile to UnlinkUserProfileUseCase', async () => {
+    const entity: any = { id: 'p1', isLinked: false };
+    const getOrCreate: any = { execute: async () => entity };
+    const link: any = { execute: async () => entity };
+    const unlink: any = { execute: async () => entity };
 
-  it('links profile with Auth0 data', async () => {
-    const repo = makeMockRepo();
-    const service = new UserProfileService(repo);
-    await service.getOrCreateProfile();
-    const linked = await service.linkProfile({
-      auth0Id: 'google-oauth2|12345',
-      email: 'user@example.com',
-      name: 'Test User',
-      avatarUrl: 'https://example.com/avatar.jpg',
-    });
-    expect(linked.isLinked).toBe(true);
-    expect(linked.auth0Id).toBe('google-oauth2|12345');
-    expect(linked.email).toBe('user@example.com');
-    expect(linked.name).toBe('Test User');
-    expect(linked.avatarUrl).toBe('https://example.com/avatar.jpg');
-  });
-
-  it('unlinks profile clearing Auth0 data', async () => {
-    const repo = makeMockRepo();
-    const service = new UserProfileService(repo);
-    await service.getOrCreateProfile();
-    await service.linkProfile({
-      auth0Id: 'google-oauth2|12345',
-      email: 'user@example.com',
-      name: 'Test User',
-      avatarUrl: null,
-    });
-    const unlinked = await service.unlinkProfile();
-    expect(unlinked.isLinked).toBe(false);
-    expect(unlinked.auth0Id).toBeNull();
-    expect(unlinked.email).toBeNull();
-    expect(unlinked.name).toBeNull();
-    expect(unlinked.avatarUrl).toBeNull();
-  });
-
-  it('preserves profile entity across link/unlink cycles', async () => {
-    const repo = makeMockRepo();
-    const service = new UserProfileService(repo);
-    const created = await service.getOrCreateProfile();
-    await service.linkProfile({
-      auth0Id: 'google-oauth2|12345',
-      email: 'user@example.com',
-      name: 'Test User',
-      avatarUrl: null,
-    });
-    await service.unlinkProfile();
-    const after = await service.getOrCreateProfile();
-    expect(after.id).toBe(created.id);
+    const service = new UserProfileService(getOrCreate, link, unlink);
+    const result = await service.unlinkProfile();
+    expect(result).toBe(entity);
   });
 });

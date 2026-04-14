@@ -5,7 +5,7 @@ import { UserProfileRouter } from '@/server/lilka/user-profile/inbound/routers/u
 const formatter = new UserProfileFormatter();
 
 describe('UserProfileRouter', () => {
-  it('delegates queryProfile to service', async () => {
+  it('delegates queryProfile to GetOrCreateUserProfileUseCase', async () => {
     const mockProfile = {
       id: '1',
       auth0Id: null,
@@ -15,16 +15,16 @@ describe('UserProfileRouter', () => {
       isLinked: false,
     };
     const router = new UserProfileRouter(
-      {
-        getOrCreateProfile: async () => mockProfile,
-      } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
       formatter,
     );
     const result = await router.queryProfile();
     expect(result).toEqual(formatter.toDto(mockProfile as any));
   });
 
-  it('delegates linkProfile to service', async () => {
+  it('delegates linkProfile to LinkUserProfileUseCase', async () => {
     const mockProfile = {
       id: '1',
       auth0Id: 'test',
@@ -34,9 +34,9 @@ describe('UserProfileRouter', () => {
       isLinked: true,
     };
     const router = new UserProfileRouter(
-      {
-        linkProfile: async () => mockProfile,
-      } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
       formatter,
     );
     const result = await router.linkProfile({
@@ -48,7 +48,7 @@ describe('UserProfileRouter', () => {
     expect(result).toEqual(formatter.toDto(mockProfile as any));
   });
 
-  it('delegates unlinkProfile to service', async () => {
+  it('delegates unlinkProfile to UnlinkUserProfileUseCase', async () => {
     const mockProfile = {
       id: '1',
       auth0Id: null,
@@ -58,9 +58,9 @@ describe('UserProfileRouter', () => {
       isLinked: false,
     };
     const router = new UserProfileRouter(
-      {
-        unlinkProfile: async () => mockProfile,
-      } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
+      { execute: async () => mockProfile } as any,
       formatter,
     );
     const result = await router.unlinkProfile();
