@@ -1,0 +1,27 @@
+import { Injectable } from '@nestjs/common';
+import type { TaskEntity } from '../../domain/entities/task.entity';
+
+@Injectable()
+export class TaskFormatter {
+  toDto(entity: TaskEntity) {
+    return {
+      id: entity.id,
+      type: entity.type,
+      status: entity.status,
+      input: entity.input ?? null,
+      output: entity.output ?? null,
+      agencyId: entity.agencyId ?? null,
+      stepId: entity.stepId ?? null,
+      commandId: entity.commandId ?? null,
+      targetStepId: entity.targetStepId ?? null,
+      dependsOnTaskId: entity.dependsOnTaskId ?? null,
+      completedStepIds: entity.completedStepIds ?? null,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  toDtoList(entities: TaskEntity[]) {
+    return entities.map((entity) => this.toDto(entity));
+  }
+}

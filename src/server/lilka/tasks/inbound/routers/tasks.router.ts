@@ -27,6 +27,7 @@ import {
 import { TaskRepository } from '../../domain/repositories/task.repository';
 import { TaskExecutionService } from '../../domain/services/task-execution.service';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
+import { TaskFormatter } from '../formatters/task.formatter';
 
 @Router({ alias: 'tasksRouter' })
 export class TasksRouter {
@@ -34,41 +35,46 @@ export class TasksRouter {
     @Inject(TaskRepository) private readonly repo: TaskRepository,
     @Inject(TaskExecutionService) private readonly execution: TaskExecutionService,
     @Inject(TaskStreamService) private readonly stream: TaskStreamService,
+    private readonly taskFormatter: TaskFormatter,
   ) {}
 
   @Query({
     input: QueryTasksInput,
     output: QueryTasksOutput,
   })
-  queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
-    return this.repo.findAll(filter as any);
+  async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
+    const tasks = await this.repo.findAll(filter as any);
+    return this.taskFormatter.toDtoList(tasks);
   }
 
   @Query({
     input: QueryTaskByIdInput,
     output: QueryTaskByIdOutput,
   })
-  queryTaskById(@Input() id: string) {
-    return this.repo.findById(id);
+  async queryTaskById(@Input() id: string) {
+    const task = await this.repo.findById(id);
+    return task ? this.taskFormatter.toDto(task) : null;
   }
 
   @Query({
     input: QueryTasksByAgencyInput,
     output: QueryTasksByAgencyOutput,
   })
-  queryTasksByAgency(@Input() agencyId: string) {
-    return this.repo.findByAgencyId(agencyId);
+  async queryTasksByAgency(@Input() agencyId: string) {
+    const tasks = await this.repo.findByAgencyId(agencyId);
+    return this.taskFormatter.toDtoList(tasks);
   }
 
   @Query({
     input: QueryTasksByStatusInput,
     output: QueryTasksByStatusOutput,
   })
-  queryTasksByStatus(
+  async queryTasksByStatus(
     @Input()
     status: 'pending' | 'running' | 'completed' | 'failed',
   ) {
-    return this.repo.findByStatus(status);
+    const tasks = await this.repo.findByStatus(status);
+    return this.taskFormatter.toDtoList(tasks);
   }
 
   @Mutation({
@@ -76,7 +82,8 @@ export class TasksRouter {
     output: MutationCreateTaskOutput,
   })
   async createTask(@Input() data: CreateTaskInput) {
-    return this.repo.create(data);
+    const task = await this.repo.create(data);
+    return task ? this.taskFormatter.toDto(task) : null;
   }
 
   @Mutation({
@@ -86,15 +93,16 @@ export class TasksRouter {
   async createTasks(@Input() data: CreateTaskInput[]) {
     const tasks = await this.repo.createMany(data);
     this.execution.runIndependent(tasks);
-    return tasks;
+    return this.taskFormatter.toDtoList(tasks);
   }
 
   @Mutation({
     input: MutationUpdateTaskInput,
     output: MutationUpdateTaskOutput,
   })
-  updateTask(@Input() data: UpdateTaskInput) {
-    return this.repo.update(data);
+  async updateTask(@Input() data: UpdateTaskInput) {
+    const task = await this.repo.update(data);
+    return task ? this.taskFormatter.toDto(task) : null;
   }
 
   @Mutation({
@@ -109,8 +117,9 @@ export class TasksRouter {
     input: MutationRetryTaskInput,
     output: MutationRetryTaskOutput,
   })
-  retryTask(@Input() id: string) {
-    return this.execution.retryTask(id);
+  async retryTask(@Input() id: string) {
+    const task = await this.execution.retryTask(id);
+    return task ? this.taskFormatter.toDto(task) : null;
   }
 
   @Subscription({
