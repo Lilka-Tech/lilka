@@ -22,14 +22,17 @@ describe('TaskExecutionService', () => {
         },
       } as any,
       {
-        queryAgencyById: async () => ({
-          id: 'a-1',
-          steps: [],
-        }),
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [],
+          },
+          null,
+        ],
       } as any,
       { publish: () => {} } as any,
-      { publish: () => {} } as any,
-      { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { mapChunk: () => null } as any,
     );
 
     await service.execute('t-1');
@@ -57,8 +60,8 @@ describe('TaskExecutionService', () => {
           emittedEvent = event;
         },
       } as any,
-      { publish: () => {} } as any,
-      { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { mapChunk: () => null } as any,
     );
 
     await service.updateStatus(task, 'running');
@@ -93,14 +96,17 @@ describe('TaskExecutionService', () => {
         },
       } as any,
       {
-        queryAgencyById: async () => ({
-          id: 'a-1',
-          steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
-        }),
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+          },
+          null,
+        ],
       } as any,
       { publish: () => {} } as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
+      { mapChunk: () => null } as any,
     );
 
     await service.execute(task.id);
@@ -138,20 +144,23 @@ describe('TaskExecutionService', () => {
         },
       } as any,
       {
-        queryAgencyById: async () => ({
-          id: 'a-1',
-          steps: [
-            { id: 's-1', order: 0, agent: { id: 'agent-1' } },
-            { id: 's-2', order: 1, agent: { id: 'agent-2' } },
-          ],
-        }),
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [
+              { id: 's-1', order: 0, agent: { id: 'agent-1' } },
+              { id: 's-2', order: 1, agent: { id: 'agent-2' } },
+            ],
+          },
+          null,
+        ],
       } as any,
       { publish: () => {} } as any,
       {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
       } as any,
-      { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
+      { mapChunk: () => null } as any,
     );
 
     await service.execute(task.id);

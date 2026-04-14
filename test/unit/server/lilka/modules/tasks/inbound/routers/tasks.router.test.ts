@@ -3,7 +3,7 @@ import { TaskFormatter } from '@/server/lilka/tasks/inbound/formatters/task.form
 import { TasksRouter } from '@/server/lilka/tasks/inbound/routers/tasks.router';
 
 describe('TasksRouter', () => {
-  it('delegates queryTasks to repository', async () => {
+  it('delegates queryTasks to QueryTasksUseCase', async () => {
     const tasks = [
       {
         id: '1',
@@ -17,7 +17,14 @@ describe('TasksRouter', () => {
 
     const formatter = new TaskFormatter();
     const router = new TasksRouter(
-      { findAll: async () => tasks } as any,
+      { execute: async () => tasks } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       formatter,
