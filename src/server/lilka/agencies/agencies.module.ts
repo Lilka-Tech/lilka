@@ -11,10 +11,10 @@ import { AgencyEntity } from './domain/entities/agency.entity';
 import { AgencyRepository } from './domain/repositories/agency.repository';
 import { AgencyService } from './domain/services/agency.service';
 import { AgencyOutputWriterService } from './domain/services/agency-output-writer.service';
+import { AgencyFormatter } from './inbound/formatters/agency.formatter';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { StepAdapter } from './outbound/adapters/step.adapter';
-import { AgencyMapper } from './outbound/mappers/agency.mapper';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgencyEntity]), StepsModule, EventsModule],
@@ -23,7 +23,7 @@ import { AgencyMapper } from './outbound/mappers/agency.mapper';
     AgencyRepository,
     AgencyService,
     AgencyOutputWriterService,
-    AgencyMapper,
+    AgencyFormatter,
     DomainErrorMapper,
     AgencyAdapter,
     {
