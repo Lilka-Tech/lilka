@@ -14,40 +14,48 @@ import {
   type UpdateMcpInput,
 } from '@/server/lilka/mcp/domain/dtos/mcp.dto';
 import { McpService } from '../../domain/services/mcp.service';
+import { McpFormatter } from '../formatters/mcp.formatter';
 
 @Router({ alias: 'mcpRouter' })
 export class McpRouter {
-  constructor(@Inject(McpService) private readonly mcpService: McpService) {}
+  constructor(
+    @Inject(McpService) private readonly mcpService: McpService,
+    private readonly mcpFormatter: McpFormatter,
+  ) {}
 
   @Query({
     output: QueryMcpsOutput,
   })
-  queryMcps() {
-    return this.mcpService.queryMcps();
+  async queryMcps() {
+    const mcps = await this.mcpService.queryMcps();
+    return this.mcpFormatter.toDtoList(mcps);
   }
 
   @Query({
     input: QueryMcpByIdInput,
     output: QueryMcpByIdOutput,
   })
-  queryMcpById(@Input() id: string) {
-    return this.mcpService.queryMcpById(id);
+  async queryMcpById(@Input() id: string) {
+    const mcp = await this.mcpService.queryMcpById(id);
+    return mcp ? this.mcpFormatter.toDto(mcp) : null;
   }
 
   @Mutation({
     input: MutationCreateMcpInput,
     output: MutationCreateMcpOutput,
   })
-  createMcp(@Input() input: CreateMcpInput) {
-    return this.mcpService.createMcp(input);
+  async createMcp(@Input() input: CreateMcpInput) {
+    const result = await this.mcpService.createMcp(input);
+    return this.mcpFormatter.toCreateOutput(result);
   }
 
   @Mutation({
     input: MutationUpdateMcpInput,
     output: MutationUpdateMcpOutput,
   })
-  updateMcp(@Input() input: UpdateMcpInput) {
-    return this.mcpService.updateMcp(input);
+  async updateMcp(@Input() input: UpdateMcpInput) {
+    const result = await this.mcpService.updateMcp(input);
+    return this.mcpFormatter.toUpdateOutput(result);
   }
 
   @Mutation({
