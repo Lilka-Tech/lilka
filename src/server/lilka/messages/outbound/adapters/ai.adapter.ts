@@ -17,7 +17,7 @@ import type { AppStreamToolApprovalRequest } from '../../domain/types/stream-eve
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 import type { WorkspaceContext } from '../../domain/types/workspace-context.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
-import { createChunkHandlerMap, type StreamState } from './chunk-handlers';
+import { ChunkHandlerMapFactory, type StreamState } from './chunk-handlers';
 
 interface GenerateStreamParams {
   agent: any;
@@ -37,6 +37,7 @@ export class AiAdapter extends AiContract {
     private readonly toolSetBuilder: ToolSetBuilderService,
     private readonly subagentExecutor: SubagentExecutorService,
     private readonly toolApprovalService: ToolApprovalService,
+    private readonly chunkHandlerMapFactory: ChunkHandlerMapFactory,
   ) {
     super();
   }
@@ -169,7 +170,7 @@ export class AiAdapter extends AiContract {
     state: StreamState,
     approvalEmitter: ReturnType<typeof this.createApprovalEmitter>,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest> {
-    const handlers = createChunkHandlerMap(this.subagentExecutor, agent, model, [
+    const handlers = this.chunkHandlerMapFactory.createMap(this.subagentExecutor, agent, model, [
       ...SUBAGENT_TOOL_NAMES,
     ]);
 
@@ -243,7 +244,7 @@ export class AiAdapter extends AiContract {
 
   private async *handleStreamChunk(
     chunk: TextStreamPart<ToolSet>,
-    handlers: ReturnType<typeof createChunkHandlerMap>,
+    handlers: ReturnType<ChunkHandlerMapFactory['createMap']>,
     state: StreamState,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest> {
     this.logger.debug(`[stream:chunk] type="${chunk.type}"`);
