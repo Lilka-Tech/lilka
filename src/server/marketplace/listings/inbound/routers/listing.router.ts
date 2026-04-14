@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import type {
@@ -13,14 +13,30 @@ import {
   ListingOutputSchema,
   UpdateListingInputSchema,
 } from '../../domain/dtos/listing.dto';
-import { ListingService } from '../../domain/services/listing.service';
 import type { MarketplaceContext } from '../../domain/types/marketplace-context.type';
+import { BrowseListingsUseCase } from '../../domain/use-cases/browse-listings.use-case';
+import { CreateListingUseCase } from '../../domain/use-cases/create-listing.use-case';
+import { DeleteListingUseCase } from '../../domain/use-cases/delete-listing.use-case';
+import { DownloadPackageUseCase } from '../../domain/use-cases/download-package.use-case';
+import { GetListingByIdUseCase } from '../../domain/use-cases/get-listing-by-id.use-case';
+import { GetMyListingsUseCase } from '../../domain/use-cases/get-my-listings.use-case';
+import { PublishListingUseCase } from '../../domain/use-cases/publish-listing.use-case';
+import { UnlistListingUseCase } from '../../domain/use-cases/unlist-listing.use-case';
+import { UpdateListingUseCase } from '../../domain/use-cases/update-listing.use-case';
 import { ListingFormatter } from '../formatters/listing.formatter';
 
 @Router({ alias: 'listingRouter' })
 export class ListingRouter {
   constructor(
-    @Inject(ListingService) private readonly listingService: ListingService,
+    private readonly browseListingsUseCase: BrowseListingsUseCase,
+    private readonly getListingByIdUseCase: GetListingByIdUseCase,
+    private readonly getMyListingsUseCase: GetMyListingsUseCase,
+    private readonly createListingUseCase: CreateListingUseCase,
+    private readonly updateListingUseCase: UpdateListingUseCase,
+    private readonly publishListingUseCase: PublishListingUseCase,
+    private readonly unlistListingUseCase: UnlistListingUseCase,
+    private readonly deleteListingUseCase: DeleteListingUseCase,
+    private readonly downloadPackageUseCase: DownloadPackageUseCase,
     private readonly listingFormatter: ListingFormatter,
   ) {}
 
@@ -31,7 +47,7 @@ export class ListingRouter {
 
   @Query({ input: BrowseListingsInputSchema, output: BrowseListingsOutputSchema })
   async browseListings(@Input() input: BrowseListingsInput) {
-    const result = await this.listingService.browseListings(input);
+    const result = await this.browseListingsUseCase.execute(input);
     return {
       listings: this.listingFormatter.toOutputList(result.listings),
       total: result.total,
@@ -41,53 +57,53 @@ export class ListingRouter {
 
   @Query({ input: z.string(), output: ListingOutputSchema })
   async getListingById(@Input() id: string) {
-    const listing = await this.listingService.getListingById(id);
+    const listing = await this.getListingByIdUseCase.execute(id);
     return this.listingFormatter.toOutput(listing);
   }
 
   @Query({ output: z.array(ListingOutputSchema) })
   async getMyListings(@Ctx() ctx: MarketplaceContext) {
     const sellerId = this.requireSellerId(ctx);
-    const listings = await this.listingService.getMyListings(sellerId);
+    const listings = await this.getMyListingsUseCase.execute(sellerId);
     return this.listingFormatter.toOutputList(listings);
   }
 
   @Mutation({ input: CreateListingInputSchema, output: ListingOutputSchema })
   async createListing(@Ctx() ctx: MarketplaceContext, @Input() data: CreateListingInput) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.listingService.createListing(sellerId, data);
+    const listing = await this.createListingUseCase.execute(sellerId, data);
     return this.listingFormatter.toOutput(listing);
   }
 
   @Mutation({ input: UpdateListingInputSchema, output: ListingOutputSchema })
   async updateListing(@Ctx() ctx: MarketplaceContext, @Input() data: UpdateListingInput) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.listingService.updateListing(sellerId, data);
+    const listing = await this.updateListingUseCase.execute(sellerId, data);
     return this.listingFormatter.toOutput(listing);
   }
 
   @Mutation({ input: z.string(), output: ListingOutputSchema })
   async publishListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.listingService.publishListing(sellerId, listingId);
+    const listing = await this.publishListingUseCase.execute(sellerId, listingId);
     return this.listingFormatter.toOutput(listing);
   }
 
   @Mutation({ input: z.string(), output: ListingOutputSchema })
   async unlistListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.listingService.unlistListing(sellerId, listingId);
+    const listing = await this.unlistListingUseCase.execute(sellerId, listingId);
     return this.listingFormatter.toOutput(listing);
   }
 
   @Mutation({ input: z.string(), output: z.void() })
   async deleteListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
     const sellerId = this.requireSellerId(ctx);
-    await this.listingService.deleteListing(sellerId, listingId);
+    await this.deleteListingUseCase.execute(sellerId, listingId);
   }
 
   @Query({ input: z.string(), output: z.record(z.string(), z.any()) })
   async downloadPackage(@Input() listingId: string) {
-    return this.listingService.downloadPackage(listingId);
+    return this.downloadPackageUseCase.execute(listingId);
   }
 }
