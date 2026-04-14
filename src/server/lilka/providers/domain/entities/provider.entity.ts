@@ -6,7 +6,7 @@ export class ProviderEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column()
+  @Column({ type: 'varchar' })
   name!: ProviderName;
 
   @Column()
