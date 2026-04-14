@@ -37,7 +37,7 @@ function makeMockUserRepo() {
 describe('MarketplaceUserService', () => {
   it('creates user on first getOrCreate call', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo());
+    const service = new MarketplaceUserService(repo);
     const user = await service.getOrCreateUser('auth0|123', 'Test User', 'test@example.com', null);
     expect(user.auth0Id).toBe('auth0|123');
     expect(user.displayName).toBe('Test User');
@@ -46,7 +46,7 @@ describe('MarketplaceUserService', () => {
 
   it('returns existing user on subsequent getOrCreate call', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo());
+    const service = new MarketplaceUserService(repo);
     const first = await service.getOrCreateUser('auth0|123', 'Test User', 'test@example.com', null);
     const second = await service.getOrCreateUser(
       'auth0|123',
@@ -60,7 +60,7 @@ describe('MarketplaceUserService', () => {
 
   it('updates user profile', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo());
+    const service = new MarketplaceUserService(repo);
     await service.getOrCreateUser('auth0|123', 'Test User', 'test@example.com', null);
     const updated = await service.updateProfile('auth0|123', {
       displayName: 'New Name',
@@ -72,7 +72,7 @@ describe('MarketplaceUserService', () => {
 
   it('throws when updating profile for non-existent user', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo());
+    const service = new MarketplaceUserService(repo);
     await expect(service.updateProfile('auth0|999', { displayName: 'X' })).rejects.toThrow(
       'User not found',
     );
@@ -80,7 +80,7 @@ describe('MarketplaceUserService', () => {
 
   it('returns seller profile with listingsCount', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo(3));
+    const service = new MarketplaceUserService(repo);
     await service.getOrCreateUser('auth0|123', 'Seller', 'seller@example.com', null);
     const profile = await service.getSellerProfile('user-1');
     expect(profile.displayName).toBe('Seller');
@@ -89,7 +89,7 @@ describe('MarketplaceUserService', () => {
 
   it('throws when getting non-existent seller profile', async () => {
     const repo = makeMockUserRepo();
-    const service = new MarketplaceUserService(repo, makeMockListingRepo());
+    const service = new MarketplaceUserService(repo);
     await expect(service.getSellerProfile('non-existent')).rejects.toThrow('Seller not found');
   });
 });

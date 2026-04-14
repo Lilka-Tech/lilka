@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { ListingRouter } from '../../../../src/server/marketplace/listings/inbound/routers/listing.router';
-import type { MarketplaceContextData } from '../../../../src/server/marketplace/auth/marketplace-trpc.context';
+import type { MarketplaceContextData } from '../../../../src/server/marketplace/users/inbound/middlewares/marketplace-trpc.context';
+
+const mockFormatter = {
+  toSummaryDto: (l: any) => l,
+  toDetailDto: (l: any) => l,
+  toSummaryDtoList: (ls: any[]) => ls,
+} as any;
 
 const mockCtx: MarketplaceContextData = {
   sellerId: 'seller-1',
@@ -44,20 +50,20 @@ function makeService(overrides: Record<string, any> = {}) {
 
 describe('ListingRouter', () => {
   it('delegates browseListings to service', async () => {
-    const router = new ListingRouter(makeService());
+    const router = new ListingRouter(makeService(), mockFormatter);
     const result = await router.browseListings({ page: 1, limit: 20 });
     expect(result.total).toBe(1);
   });
 
   it('delegates getListingById to service', async () => {
-    const router = new ListingRouter(makeService());
+    const router = new ListingRouter(makeService(), mockFormatter);
     const result = await router.getListingById('listing-1');
     expect(result.id).toBe('listing-1');
   });
 
   it('delegates createListing to service with sellerId from context', async () => {
     const created = { ...mockListing, status: 'draft' };
-    const router = new ListingRouter(makeService({ createListing: async () => created }));
+    const router = new ListingRouter(makeService({ createListing: async () => created }), mockFormatter);
     const result = await router.createListing(mockCtx, {
       type: 'agent',
       title: 'New',
@@ -71,18 +77,18 @@ describe('ListingRouter', () => {
   });
 
   it('delegates publishListing to service', async () => {
-    const router = new ListingRouter(makeService());
+    const router = new ListingRouter(makeService(), mockFormatter);
     const result = await router.publishListing(mockCtx, 'listing-1');
     expect(result.status).toBe('published');
   });
 
   it('delegates deleteListing to service', async () => {
-    const router = new ListingRouter(makeService());
+    const router = new ListingRouter(makeService(), mockFormatter);
     await router.deleteListing(mockCtx, 'listing-1');
   });
 
   it('delegates downloadPackage to service', async () => {
-    const router = new ListingRouter(makeService({ downloadPackage: async () => ({ version: '1.0' }) }));
+    const router = new ListingRouter(makeService({ downloadPackage: async () => ({ version: '1.0' }) }), mockFormatter);
     const result = await router.downloadPackage('listing-1');
     expect(result).toEqual({ version: '1.0' });
   });

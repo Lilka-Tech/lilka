@@ -5,7 +5,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
-import { AgencyModule } from '@/server/lilka/agencies/agency.module';
+import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
@@ -15,14 +15,13 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { ToolsSeed } from '@/server/lilka/tools/outbound/seed/tool.seed';
-import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/seed/tools/lilka-workspace-tools/workspace-tools.provider';
+import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { UserProfileModule } from '@/server/lilka/user-profile/user-profile.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { PackagesModule } from '@/server/marketplace/packages/packages.module';
 import { HelpersModule } from '@/server/shared/common/helpers/helpers.module';
 
 const entitiesPath = path.join(__dirname, '../../src/**/*.entity{.ts,.js}');
@@ -85,7 +84,6 @@ export const modules = {
   triggers: TriggersModule,
   agencies: AgencyModule,
   tasks: TasksModule,
-  packages: PackagesModule,
   'user-profile': UserProfileModule,
 };
 
