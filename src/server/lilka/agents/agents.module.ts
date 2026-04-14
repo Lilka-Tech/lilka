@@ -4,16 +4,16 @@ import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-erro
 import { ModelsModule } from '../models/models.module';
 import { SkillsModule } from '../skills/skills.module';
 import { ToolsModule } from '../tools/tools.module';
-import { AgentSeed } from './outbound/seed/agents.seed';
 import { AgentServiceContract } from './domain/contracts/agent-service.contract';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentToolPermissionEntity } from './domain/entities/agent-tool-permission.entity';
 import { AgentsRepository } from './domain/repositories/agents.repository';
 import { AgentService } from './domain/services/agent.service';
 import { AgentRelationsService } from './domain/services/agent-relations.service';
+import { AgentFormatter } from './inbound/formatters/agent.formatter';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
-import { AgentMapper } from './outbound/mappers/agent.mapper';
+import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
   imports: [
@@ -30,7 +30,7 @@ import { AgentMapper } from './outbound/mappers/agent.mapper';
     AgentService,
     AgentSeed,
     AgentAdapter,
-    AgentMapper,
+    AgentFormatter,
     DomainErrorMapper,
     {
       provide: AgentServiceContract,
