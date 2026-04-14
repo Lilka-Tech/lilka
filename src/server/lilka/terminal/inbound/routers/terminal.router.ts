@@ -1,7 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
-import { TerminalService } from '../../domain/services/terminal.service';
 import {
   CreateTerminalInput,
   TerminalDataOutput,
@@ -11,62 +10,57 @@ import {
   TerminalSubscribeInput,
   TerminalWriteInput,
 } from '../../domain/dtos/terminal.dto';
+import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
+import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
+import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
+import { ResizeTerminalUseCase } from '../../domain/use-cases/resize-terminal.use-case';
+import { SubscribeTerminalOutputUseCase } from '../../domain/use-cases/subscribe-terminal-output.use-case';
+import { WriteTerminalInputUseCase } from '../../domain/use-cases/write-terminal-input.use-case';
 
 @Router({ alias: 'terminalRouter' })
 export class TerminalRouter {
-  constructor(@Inject(TerminalService) private readonly terminalService: TerminalService) {}
+  constructor(
+    @Inject(CreateTerminalSessionUseCase)
+    private readonly createTerminalSessionUseCase: CreateTerminalSessionUseCase,
+    @Inject(WriteTerminalInputUseCase)
+    private readonly writeTerminalInputUseCase: WriteTerminalInputUseCase,
+    @Inject(ResizeTerminalUseCase)
+    private readonly resizeTerminalUseCase: ResizeTerminalUseCase,
+    @Inject(DestroyTerminalSessionUseCase)
+    private readonly destroyTerminalSessionUseCase: DestroyTerminalSessionUseCase,
+    @Inject(ListTerminalSessionsUseCase)
+    private readonly listTerminalSessionsUseCase: ListTerminalSessionsUseCase,
+    @Inject(SubscribeTerminalOutputUseCase)
+    private readonly subscribeTerminalOutputUseCase: SubscribeTerminalOutputUseCase,
+  ) {}
 
   @Query({ output: z.array(TerminalSessionOutput) })
   listSessions() {
-    return this.terminalService.list();
+    return this.listTerminalSessionsUseCase.execute();
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalSessionOutput })
   createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
-    return this.terminalService.create(data);
+    return this.createTerminalSessionUseCase.execute(data);
   }
 
   @Mutation({ input: TerminalWriteInput })
   write(@Input() data: { sessionId: string; data: string }) {
-    this.terminalService.write(data.sessionId, data.data);
+    this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
   }
 
   @Mutation({ input: TerminalResizeInput })
   resize(@Input() data: { sessionId: string; cols: number; rows: number }) {
-    this.terminalService.resize(data.sessionId, { cols: data.cols, rows: data.rows });
+    this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
   }
 
   @Mutation({ input: TerminalDestroyInput })
   destroySession(@Input() sessionId: string) {
-    this.terminalService.destroy(sessionId);
+    this.destroyTerminalSessionUseCase.execute(sessionId);
   }
 
   @Subscription({ input: TerminalSubscribeInput, output: TerminalDataOutput })
   async *subscribe(@Input() sessionId: string) {
-    const buffer: string[] = [];
-    let resolve: (() => void) | null = null;
-
-    const callback = (data: string) => {
-      buffer.push(data);
-      resolve?.();
-    };
-
-    this.terminalService.onData(sessionId, callback);
-
-    try {
-      while (this.terminalService.get(sessionId)) {
-        if (buffer.length === 0) {
-          await new Promise<void>((r) => {
-            resolve = r;
-          });
-        }
-        while (buffer.length > 0) {
-          const data = buffer.shift();
-          if (data !== undefined) yield { sessionId, data };
-        }
-      }
-    } finally {
-      this.terminalService.offData(sessionId, callback);
-    }
+    yield* this.subscribeTerminalOutputUseCase.execute(sessionId);
   }
 }
