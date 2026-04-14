@@ -1,12 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
+import { Injectable } from '@nestjs/common';
 import type { UpdateProfileInput } from '@/server/shared/domain/schemas';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
-import { MarketplaceUserRepository } from '../repositories/marketplace-user.repository';
+import { GetOrCreateMarketplaceUserUseCase } from '../use-cases/get-or-create-marketplace-user.use-case';
+import { GetSellerProfileUseCase } from '../use-cases/get-seller-profile.use-case';
+import { UpdateMarketplaceUserProfileUseCase } from '../use-cases/update-marketplace-user-profile.use-case';
 
+/**
+ * Facade that preserves the public surface of the original service.
+ * All business logic lives in dedicated use-cases.
+ */
 @Injectable()
 export class MarketplaceUserService {
-  constructor(private readonly marketplaceUserRepository: MarketplaceUserRepository) {}
+  constructor(
+    private readonly getOrCreateMarketplaceUserUseCase: GetOrCreateMarketplaceUserUseCase,
+    private readonly updateMarketplaceUserProfileUseCase: UpdateMarketplaceUserProfileUseCase,
+    private readonly getSellerProfileUseCase: GetSellerProfileUseCase,
+  ) {}
 
   async getOrCreateUser(
     auth0Id: string,
@@ -14,48 +23,16 @@ export class MarketplaceUserService {
     email: string,
     avatarUrl: string | null,
   ): Promise<MarketplaceUserEntity> {
-    const existing = await this.marketplaceUserRepository.findByAuth0Id(auth0Id);
-    if (existing) return existing;
-    try {
-      const user = this.marketplaceUserRepository.createDraft({
-        auth0Id,
-        displayName,
-        email,
-        avatarUrl,
-        bio: null,
-      });
-      return await this.marketplaceUserRepository.save(user);
-    } catch (err) {
-      // Race condition: unique(auth0Id) rejects a concurrent insert — re-fetch.
-      if (err instanceof QueryFailedError) {
-        const retry = await this.marketplaceUserRepository.findByAuth0Id(auth0Id);
-        if (retry) return retry;
-      }
-      throw err;
-    }
+    return this.getOrCreateMarketplaceUserUseCase.execute(auth0Id, displayName, email, avatarUrl);
   }
 
   async updateProfile(auth0Id: string, data: UpdateProfileInput): Promise<MarketplaceUserEntity> {
-    const user = await this.marketplaceUserRepository.findByAuth0Id(auth0Id);
-    if (!user) throw new NotFoundException('User not found');
-    if (data.displayName !== undefined) user.displayName = data.displayName;
-    if (data.bio !== undefined) user.bio = data.bio;
-    if (data.avatarUrl !== undefined) user.avatarUrl = data.avatarUrl;
-    return this.marketplaceUserRepository.save(user);
+    return this.updateMarketplaceUserProfileUseCase.execute(auth0Id, data);
   }
 
   async getSellerProfile(
     sellerId: string,
   ): Promise<MarketplaceUserEntity & { listingsCount: number }> {
-    let user = await this.marketplaceUserRepository.findById(sellerId);
-    if (!user) {
-      // Fallback: try querying by auth0Id in case an Auth0 sub string was passed
-      user = await this.marketplaceUserRepository.findByAuth0Id(sellerId);
-    }
-    if (!user) throw new NotFoundException('Seller not found');
-    const listingsCount = await this.marketplaceUserRepository.countPublishedListingsBySeller(
-      user.id,
-    );
-    return { ...user, listingsCount };
+    return this.getSellerProfileUseCase.execute(sellerId);
   }
 }
