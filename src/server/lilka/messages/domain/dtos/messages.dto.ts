@@ -19,3 +19,8 @@ export type GenerateMessageStreamOptions = z.infer<
 export type RespondToToolApprovalInput = z.infer<
   typeof MessagesDtoHelper.MutationRespondToToolApprovalInput
 >;
+
+
+// tRPC re-exports: expose Helper members as top-level consts
+export const GenerateMessageStreamOptionsSchema = MessagesDtoHelper.GenerateMessageStreamOptionsSchema;
+export const MutationRespondToToolApprovalInput = MessagesDtoHelper.MutationRespondToToolApprovalInput;

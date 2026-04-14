@@ -11,7 +11,7 @@ import {
   MutationValidatePackageOutput,
   QueryExportInput,
   QueryExportOutput,
-} from '../dtos/package.dto';
+} from '../../domain/dtos/package.dto';
 
 @Router({ alias: 'packageRouter' })
 export class PackageRouter {

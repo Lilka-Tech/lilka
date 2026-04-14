@@ -91,3 +91,6 @@ export type RemoveModelPreferenceInput = z.infer<
 >;
 export type UserSettingsDto = z.infer<typeof UserSettingsDtoHelper.UserSettingsSchema>;
 export type ModelPreferenceDto = z.infer<typeof UserSettingsDtoHelper.ModelPreferenceSchema>;
+
+
+// tRPC re-exports: expose Helper members as top-level consts

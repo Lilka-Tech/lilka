@@ -133,3 +133,8 @@ export const QueryValidateCronOutput = TriggerDtoHelper.QueryValidateCronOutput;
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
 export type TriggerDto = z.infer<typeof TriggerDtoHelper.TriggerSchema>;
+
+
+// tRPC re-exports: expose Helper members as top-level consts
+export const CronCreateSchema = TriggerDtoHelper.CronCreateSchema;
+export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;

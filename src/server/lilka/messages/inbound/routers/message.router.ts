@@ -5,8 +5,8 @@ import { ToolApprovalService } from '../../domain/services/tool-approval.service
 import {
   MutationRespondToToolApprovalInput,
   type RespondToToolApprovalInput,
-} from '../dtos/messages.dto';
-import { type StreamInput, SubscriptionStreamInput } from '../dtos/stream.dto';
+} from '../../domain/dtos/messages.dto';
+import { type StreamInput, SubscriptionStreamInput } from '../../domain/dtos/stream.dto';
 
 @Router({ alias: 'messageRouter' })
 export class MessageRouter {
