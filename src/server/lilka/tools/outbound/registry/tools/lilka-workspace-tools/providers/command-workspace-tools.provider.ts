@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
+import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 
@@ -8,7 +8,7 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class CommandWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly commandService: CommandService,
+    private readonly createCommandUseCase: CreateCommandUseCase,
     private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
@@ -28,7 +28,7 @@ export class CommandWorkspaceTools extends BaseWorkspaceTools {
         agentId: string;
         inputTemplate?: string;
       }) => {
-        const command = await this.commandService.createCommand({
+        const command = await this.createCommandUseCase.execute({
           name,
           description,
           agentId,
