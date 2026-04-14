@@ -14,7 +14,7 @@ const ALLOWED_PROTOCOLS = ['http:', 'https:'];
 
 @Injectable()
 export class HttpValidationService {
-  static validateUrl(urlString: string): URL {
+validateUrl(urlString: string): URL {
     if (!urlString) {
       throw new Error('URL is required');
     }
@@ -56,7 +56,7 @@ export class HttpValidationService {
     return url;
   }
 
-  static validateHeaders(headers: Record<string, string>): void {
+validateHeaders(headers: Record<string, string>): void {
     if (!headers) return;
 
     Object.entries(headers).forEach(([key, value]) => {
@@ -72,7 +72,7 @@ export class HttpValidationService {
     });
   }
 
-  static truncateResponse(text: string, maxLength: number = 100000): string {
+truncateResponse(text: string, maxLength: number = 100000): string {
     if (text.length > maxLength) {
       return `${text.substring(0, maxLength)}\n... [TRUNCATED - response exceeded ${maxLength} characters]`;
     }
