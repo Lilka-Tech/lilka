@@ -1,5 +1,6 @@
 import {
   Inject,
+  Injectable,
   Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
@@ -15,6 +16,7 @@ import { TriggerService } from '../../domain/services/trigger.service';
  * the shared lifecycle and event plumbing so concrete adapters only implement
  * the parts specific to their trigger type.
  */
+@Injectable()
 export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnApplicationShutdown {
   protected readonly logger = new Logger(this.constructor.name);
   protected readonly active = new Set<string>();
