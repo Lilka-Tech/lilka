@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { HttpPort } from '@/server/shared/ports/http.port';
-import { type ModelCapabilityUpdate, ModelService } from '../../domain/services/model.service';
+import type { ModelCapabilityUpdate } from '../../domain/types/model.type';
+import { BulkUpdateCapabilitiesUseCase } from '../../domain/use-cases/bulk-update-capabilities.use-case';
+import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { OpenRouterProviderMapHelper } from './openrouter-provider-map.config';
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
@@ -23,7 +25,8 @@ export class ModelCapabilitySeed {
   constructor(
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
-    private readonly modelService: ModelService,
+    private readonly queryModelsUseCase: QueryModelsUseCase,
+    private readonly bulkUpdateCapabilitiesUseCase: BulkUpdateCapabilitiesUseCase,
   ) {}
 
   async syncCapabilities(): Promise<void> {
@@ -34,7 +37,7 @@ export class ModelCapabilitySeed {
       if (!openRouterModels) return;
 
       const openRouterLookup = this.buildLookup(openRouterModels);
-      const localModels = await this.modelService.queryModels();
+      const localModels = await this.queryModelsUseCase.execute();
 
       const updates: ModelCapabilityUpdate[] = [];
 
@@ -54,7 +57,7 @@ export class ModelCapabilitySeed {
       }
 
       if (updates.length > 0) {
-        await this.modelService.bulkUpdateCapabilities(updates);
+        await this.bulkUpdateCapabilitiesUseCase.execute(updates);
       }
 
       this.logger.info(`Synced capabilities for ${updates.length} models from OpenRouter.`);

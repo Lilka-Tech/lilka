@@ -4,7 +4,7 @@ import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
 import { RetryHelper } from '@/server/shared/domain/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';
-import { ModelService } from '../../domain/services/model.service';
+import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
 
@@ -13,7 +13,7 @@ export class ModelsSeed {
   constructor(
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
-    private readonly modelService: ModelService,
+    private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
     private readonly retryHelper: RetryHelper,
     private readonly stringHelper: StringHelper,
   ) {}
@@ -40,7 +40,7 @@ export class ModelsSeed {
         `Found ${discoveredModelNames.length} models for ${providerConfig.name}, syncing...`,
       );
 
-      const syncResult = await this.modelService.syncProviderModels(
+      const syncResult = await this.syncProviderModelsUseCase.execute(
         providerId,
         discoveredModelNames,
       );
