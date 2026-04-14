@@ -3,7 +3,7 @@ import type { AgencyDto } from '../../domain/dtos/agency.dto';
 import type { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Injectable()
-export class AgencyMapper {
+export class AgencyFormatter {
   toDto(entity: AgencyEntity): AgencyDto {
     return {
       id: entity.id,
