@@ -3,7 +3,7 @@ import { ModelFormatter } from '@/server/lilka/models/inbound/formatters/model.f
 import { ModelRouter } from '@/server/lilka/models/inbound/routers/model.router';
 
 describe('ModelRouter', () => {
-  it('delegates queryModels to service', async () => {
+  it('delegates queryModels to use-case', async () => {
     const models = [
       {
         id: '1',
@@ -15,9 +15,12 @@ describe('ModelRouter', () => {
 
     const formatter = new ModelFormatter();
     const router = new ModelRouter(
-      {
-        queryModels: async () => models,
-      } as any,
+      { execute: async () => models } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       formatter,
     );
 
