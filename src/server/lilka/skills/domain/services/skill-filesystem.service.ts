@@ -2,13 +2,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { LoggerContract } from '../contracts/logger.contract';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class SkillFilesystemService {
   private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
 
-  constructor(private readonly logger: LoggerContract) {}
+  constructor(private readonly logger: PinoLogger) {}
 
   async syncSkillToFilesystem(
     skillName: string,
