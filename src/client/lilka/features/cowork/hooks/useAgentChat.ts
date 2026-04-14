@@ -1,5 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
-import { config } from '@/client/lilka/config';
+import {
+  type PendingApproval,
+  type StreamTrackingState,
+  useStreamEventHandler,
+} from '@/client/lilka/hooks/useStreamEventHandler';
 import { trpc } from '@/client/lilka/service';
 import type {
   ChatMessageWithChunks,
@@ -8,12 +12,9 @@ import type {
   ToolCallState,
 } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
-import { useStreamEventHandler, type StreamTrackingState, type PendingApproval } from '@/client/lilka/hooks/useStreamEventHandler';
 import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 
-export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState, PendingApproval };
-
-const { trpcUrl: TRPC_URL } = config;
+export type { ChatMessageWithChunks, MessagePart, PendingApproval, SubagentState, ToolCallState };
 
 export interface UseAgentChatOptions {
   agentId: string;
@@ -34,14 +35,24 @@ function formatErrorMessage(err: unknown): string {
   if (msg.includes('not supported')) {
     return `Provedor não suportado: ${msg}`;
   }
-  if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('ETIMEDOUT') || msg.includes('ECONNABORTED') || msg.includes('network socket disconnected') || msg.includes('aborted')) {
+  if (
+    msg.includes('timeout') ||
+    msg.includes('Timeout') ||
+    msg.includes('ETIMEDOUT') ||
+    msg.includes('ECONNABORTED') ||
+    msg.includes('network socket disconnected') ||
+    msg.includes('aborted')
+  ) {
     return 'A requisição excedeu o tempo limite. O servidor pode estar sobrecarregado ou a resposta era muito longa. Tente novamente.';
   }
 
   return msg;
 }
 
-function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | undefined): ChatMessageWithChunks {
+function buildMessageFromState(
+  s: StreamTrackingState,
+  prevTimestamp: Date | undefined,
+): ChatMessageWithChunks {
   return {
     role: 'assistant',
     content: s.fullResponse,
@@ -68,7 +79,8 @@ export function useAgentChat(options: UseAgentChatOptions) {
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
       const lastMsg = prev[prev.length - 1];
-      const prevTimestamp = lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
+      const prevTimestamp =
+        lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
       const msgData = buildMessageFromState(s, prevTimestamp);
       if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
         return [...prev.slice(0, -1), msgData];
@@ -101,7 +113,12 @@ export function useAgentChat(options: UseAgentChatOptions) {
       if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
         return [
           ...prev.slice(0, -1),
-          { role: 'assistant' as const, content: errorText, timestamp: lastMsg.timestamp, isError: true },
+          {
+            role: 'assistant' as const,
+            content: errorText,
+            timestamp: lastMsg.timestamp,
+            isError: true,
+          },
         ];
       }
       return [
@@ -127,8 +144,6 @@ export function useAgentChat(options: UseAgentChatOptions) {
         }
 
         await executeStream({
-          trpcUrl: TRPC_URL,
-          procedure: 'messageRouter.stream',
           input: {
             taskId: taskIdRef.current,
             userPrompt: content,
@@ -157,7 +172,11 @@ export function useAgentChat(options: UseAgentChatOptions) {
         return;
       }
       try {
-        await respondToApprovalMutation.mutateAsync({ requestId, approved, taskId: taskIdRef.current });
+        await respondToApprovalMutation.mutateAsync({
+          requestId,
+          approved,
+          taskId: taskIdRef.current,
+        });
         streamHandler.resolveApproval(requestId);
       } catch (err) {
         console.error('Failed to respond to tool approval:', err);
@@ -172,5 +191,14 @@ export function useAgentChat(options: UseAgentChatOptions) {
     taskIdRef.current = null;
   }, []);
 
-  return { messages, input, setInput, isExecuting, sendMessage, resetChat, pendingApprovals, respondToApproval };
+  return {
+    messages,
+    input,
+    setInput,
+    isExecuting,
+    sendMessage,
+    resetChat,
+    pendingApprovals,
+    respondToApproval,
+  };
 }

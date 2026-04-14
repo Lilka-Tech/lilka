@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { trpcClient } from '@/client/lilka/service';
 
 export interface FileNode {
   name: string;
@@ -13,12 +14,8 @@ export function useFileTree(rootPath: string) {
   const [tree, setTree] = useState<FileNode[]>([]);
 
   const loadDirectory = useCallback(async (dirPath: string): Promise<FileNode[]> => {
-    const response = await fetch(
-      `/trpc/filesystemRouter.listDirectory?input=${encodeURIComponent(JSON.stringify(dirPath))}`,
-    );
-    const data = await response.json();
-    const entries = data?.result?.data ?? [];
-    return entries.map((entry: { name: string; isDirectory: boolean }) => ({
+    const entries = await trpcClient.filesystemRouter.listDirectory.query(dirPath);
+    return entries.map((entry) => ({
       name: entry.name,
       path: `${dirPath}/${entry.name}`,
       isDirectory: entry.isDirectory,
