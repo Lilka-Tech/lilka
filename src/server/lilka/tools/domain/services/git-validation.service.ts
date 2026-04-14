@@ -6,7 +6,7 @@ const SAFE_COMMIT_MSG_MAX_LENGTH = 1000;
 
 @Injectable()
 export class GitValidationService {
-  static validateFilePaths(files: string[]): void {
+validateFilePaths(files: string[]): void {
     for (const file of files) {
       if (!SAFE_FILENAME_REGEX.test(file)) {
         throw new Error(
@@ -19,7 +19,7 @@ export class GitValidationService {
     }
   }
 
-  static sanitizeBranchName(name: string): string {
+sanitizeBranchName(name: string): string {
     if (!SAFE_BRANCH_NAME_REGEX.test(name)) {
       throw new Error(
         `Invalid branch name: ${name}. Only alphanumeric, underscore, hyphen and dot allowed.`,
@@ -31,14 +31,14 @@ export class GitValidationService {
     return name;
   }
 
-  static sanitizeCommitMessage(message: string): string {
+sanitizeCommitMessage(message: string): string {
     if (message.length > SAFE_COMMIT_MSG_MAX_LENGTH) {
       throw new Error(`Commit message too long (max ${SAFE_COMMIT_MSG_MAX_LENGTH} characters)`);
     }
     return message.replace(/[`$]/g, '\\$&').replace(/"/g, '\\"');
   }
 
-  static sanitizeRemoteName(name: string): string {
+sanitizeRemoteName(name: string): string {
     if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
       throw new Error(`Invalid remote name: ${name}`);
     }

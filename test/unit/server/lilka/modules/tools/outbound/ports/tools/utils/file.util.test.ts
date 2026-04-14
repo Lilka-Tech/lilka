@@ -2,17 +2,19 @@ import { describe, expect, it } from 'bun:test';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 describe('file.util', () => {
+  const service = new FileValidationService();
+
   it('validates and resolves allowed paths', () => {
-    const result = FileValidationService.validatePath('./package.json');
+    const result = service.validatePath('./package.json');
     expect(result).toContain('package.json');
   });
 
   it('throws for paths outside allowed base', () => {
-    expect(() => FileValidationService.validatePath('/etc/passwd')).toThrow('not allowed');
+    expect(() => service.validatePath('/etc/passwd')).toThrow('not allowed');
   });
 
   it('formats directory entries', () => {
-    const entry = FileValidationService.formatDirEntry({
+    const entry = service.formatDirEntry({
       name: 'test.txt',
       isDirectory: false,
       size: 1024,

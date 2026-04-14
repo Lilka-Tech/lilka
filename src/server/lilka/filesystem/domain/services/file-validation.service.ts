@@ -7,7 +7,7 @@ const MAX_PATH_LENGTH = 4096;
 
 @Injectable()
 export class FileValidationService {
-  static validatePath(userPath: string): string {
+  validatePath(userPath: string): string {
     if (!userPath || userPath.length > MAX_PATH_LENGTH) {
       throw new Error('Invalid path');
     }
@@ -29,7 +29,7 @@ export class FileValidationService {
     return resolved;
   }
 
-  static formatDirEntry(entry: {
+  formatDirEntry(entry: {
     name: string;
     isDirectory: boolean;
     size?: number;
@@ -42,7 +42,7 @@ export class FileValidationService {
     return `${type}${permissions} 1 user group ${size} ${date} ${entry.name}`;
   }
 
-  static handleFileError(error: unknown): never {
+  handleFileError(error: unknown): never {
     const message = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(message);
   }
