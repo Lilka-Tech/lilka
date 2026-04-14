@@ -15,7 +15,7 @@ import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.se
 import type { AppStreamToolApprovalRequest } from '../../domain/types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 import type { WorkspaceContext } from '../../domain/types/workspace-context.type';
-import { AiPort } from '../ports/ai.port';
+import { AiPort } from '@/server/shared/ports/ai.port';
 import type { SubagentStreamEvent } from '../types/subagent.type';
 import { createChunkHandlerMap, type StreamState } from './chunk-handlers';
 
