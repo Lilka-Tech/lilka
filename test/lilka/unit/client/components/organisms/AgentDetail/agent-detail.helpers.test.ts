@@ -4,7 +4,7 @@ import {
   buildUpdatedToolPermissions,
   getToolPermissionState,
   sortAndFilterByName,
-} from '@/client/lilka/modes/cowork/components/organisms/AgentDetail/agent-detail.helpers';
+} from '@/client/lilka/features/cowork/components/organisms/AgentDetail/agent-detail.helpers';
 
 describe('agent-detail.helpers', () => {
   it('returns denied when no permission exists', () => {

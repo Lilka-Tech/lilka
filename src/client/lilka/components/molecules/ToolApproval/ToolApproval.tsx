@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type React from 'react';
-import type { PendingApproval } from '../../../modes/cowork/hooks/useAgentChat';
+import type { PendingApproval } from '../../../features/cowork/hooks/useAgentChat';
 import './ToolApproval.css';
 
 export interface ToolApprovalProps {

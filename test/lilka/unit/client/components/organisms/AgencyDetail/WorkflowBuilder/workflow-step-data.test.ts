@@ -4,7 +4,7 @@ import type { StepDto } from '@/server/modules/lilka/steps/inbound/dtos/step.dto
 describe('workflow-step-data helpers', () => {
   it('maps raw steps into normalized step data', async () => {
     const { toStepData } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
     );
 
     const raw: StepDto = {
@@ -32,7 +32,7 @@ describe('workflow-step-data helpers', () => {
 
   it('builds workflow columns grouping top-level and parallel children', async () => {
     const { buildWorkflowColumns } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
     );
 
     const steps = [
@@ -59,7 +59,7 @@ describe('workflow-step-data helpers', () => {
 
   it('builds reorder updates only for changed top-level orders', async () => {
     const { buildReorderUpdates } = await import(
-      '@/client/lilka/modes/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
+      '@/client/lilka/features/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data.js'
     );
 
     const steps = [
