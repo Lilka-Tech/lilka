@@ -3,7 +3,7 @@ import { McpFormatter } from '@/server/lilka/mcp/inbound/formatters/mcp.formatte
 import { McpRouter } from '@/server/lilka/mcp/inbound/routers/mcp.router';
 
 describe('McpRouter', () => {
-  it('delegates queryMcps to service', async () => {
+  it('delegates queryMcps to use-case', async () => {
     const mcps = [
       {
         id: '1',
@@ -16,9 +16,11 @@ describe('McpRouter', () => {
 
     const formatter = new McpFormatter();
     const router = new McpRouter(
-      {
-        queryMcps: async () => mcps,
-      } as any,
+      { execute: async () => mcps } as any,
+      { execute: async () => null } as any,
+      { execute: async () => ({ mcp: mcps[0], connect: { success: true } }) } as any,
+      { execute: async () => ({ mcp: mcps[0], connect: { success: true } }) } as any,
+      { execute: async () => undefined } as any,
       formatter,
     );
 

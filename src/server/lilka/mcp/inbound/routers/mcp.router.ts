@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateMcpInput,
@@ -13,13 +12,21 @@ import {
   QueryMcpsOutput,
   type UpdateMcpInput,
 } from '@/server/lilka/mcp/domain/dtos/mcp.dto';
-import { McpService } from '../../domain/services/mcp.service';
+import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
+import { DeleteMcpUseCase } from '../../domain/use-cases/delete-mcp.use-case';
+import { QueryMcpByIdUseCase } from '../../domain/use-cases/query-mcp-by-id.use-case';
+import { QueryMcpsUseCase } from '../../domain/use-cases/query-mcps.use-case';
+import { UpdateMcpUseCase } from '../../domain/use-cases/update-mcp.use-case';
 import { McpFormatter } from '../formatters/mcp.formatter';
 
 @Router({ alias: 'mcpRouter' })
 export class McpRouter {
   constructor(
-    @Inject(McpService) private readonly mcpService: McpService,
+    private readonly queryMcpsUseCase: QueryMcpsUseCase,
+    private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
+    private readonly createMcpUseCase: CreateMcpUseCase,
+    private readonly updateMcpUseCase: UpdateMcpUseCase,
+    private readonly deleteMcpUseCase: DeleteMcpUseCase,
     private readonly mcpFormatter: McpFormatter,
   ) {}
 
@@ -27,7 +34,7 @@ export class McpRouter {
     output: QueryMcpsOutput,
   })
   async queryMcps() {
-    const mcps = await this.mcpService.queryMcps();
+    const mcps = await this.queryMcpsUseCase.execute();
     return this.mcpFormatter.toDtoList(mcps);
   }
 
@@ -36,7 +43,7 @@ export class McpRouter {
     output: QueryMcpByIdOutput,
   })
   async queryMcpById(@Input() id: string) {
-    const mcp = await this.mcpService.queryMcpById(id);
+    const mcp = await this.queryMcpByIdUseCase.execute(id);
     return mcp ? this.mcpFormatter.toDto(mcp) : null;
   }
 
@@ -45,7 +52,7 @@ export class McpRouter {
     output: MutationCreateMcpOutput,
   })
   async createMcp(@Input() input: CreateMcpInput) {
-    const result = await this.mcpService.createMcp(input);
+    const result = await this.createMcpUseCase.execute(input);
     return this.mcpFormatter.toCreateOutput(result);
   }
 
@@ -54,7 +61,7 @@ export class McpRouter {
     output: MutationUpdateMcpOutput,
   })
   async updateMcp(@Input() input: UpdateMcpInput) {
-    const result = await this.mcpService.updateMcp(input);
+    const result = await this.updateMcpUseCase.execute(input);
     return this.mcpFormatter.toUpdateOutput(result);
   }
 
@@ -63,6 +70,6 @@ export class McpRouter {
     output: MutationDeleteMcpOutput,
   })
   deleteMcp(@Input() input: { id: string }) {
-    return this.mcpService.deleteMcp(input.id);
+    return this.deleteMcpUseCase.execute(input.id);
   }
 }

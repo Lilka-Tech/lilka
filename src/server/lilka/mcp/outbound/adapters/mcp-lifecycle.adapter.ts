@@ -1,16 +1,17 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { McpService } from '../../domain/services/mcp.service';
+import { WarmupMcpConnectionsUseCase } from '../../domain/use-cases/warmup-mcp-connections.use-case';
 
 /**
  * Framework adapter that bridges NestJS lifecycle events to the
- * framework-agnostic {@link McpService}. Keeping `OnModuleInit` out of the
- * domain layer is required by the hexagonal architecture spec.
+ * framework-agnostic {@link WarmupMcpConnectionsUseCase}. Keeping
+ * `OnModuleInit` out of the domain layer is required by the hexagonal
+ * architecture spec.
  */
 @Injectable()
 export class McpLifecycleAdapter implements OnModuleInit {
-  constructor(private readonly mcpService: McpService) {}
+  constructor(private readonly warmupMcpConnectionsUseCase: WarmupMcpConnectionsUseCase) {}
 
   async onModuleInit(): Promise<void> {
-    await this.mcpService.warmupConnections();
+    await this.warmupMcpConnectionsUseCase.execute();
   }
 }
