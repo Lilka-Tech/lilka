@@ -6,7 +6,9 @@ import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/cr
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { StepService } from '@/server/lilka/steps/domain/services/step.service';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
@@ -114,11 +116,15 @@ describe('Cascade integration — Agency cascade delete', () => {
 // ===========================================================================
 describe('Cascade integration — Agent with relations', () => {
   let app: INestApplication;
-  let agentService: AgentService;
+  let createAgentUseCase: CreateAgentUseCase;
+  let updateAgentUseCase: UpdateAgentUseCase;
+  let deleteAgentUseCase: DeleteAgentUseCase;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
-    agentService = app.get(AgentService);
+    createAgentUseCase = app.get(CreateAgentUseCase);
+    updateAgentUseCase = app.get(UpdateAgentUseCase);
+    deleteAgentUseCase = app.get(DeleteAgentUseCase);
   });
 
   afterAll(async () => {
@@ -138,7 +144,7 @@ describe('Cascade integration — Agent with relations', () => {
       }),
     );
 
-    const agent = await agentService.createAgent({
+    const agent = await createAgentUseCase.execute({
       name: 'AgentWithTools',
       description: 'Agent with tool permissions',
       systemPrompt: 'test',
@@ -171,7 +177,7 @@ describe('Cascade integration — Agent with relations', () => {
       }),
     );
 
-    const agent = await agentService.createAgent({
+    const agent = await createAgentUseCase.execute({
       name: 'AgentPermUpdate',
       description: 'Agent for permission update test',
       systemPrompt: 'test',
@@ -182,7 +188,7 @@ describe('Cascade integration — Agent with relations', () => {
     expect(agent.toolPermissions[0].toolId).toBe(tool1.id);
 
     // Update permissions — replace tool1 with tool2
-    const updated = await agentService.updateAgent({
+    const updated = await updateAgentUseCase.execute({
       id: agent.id,
       toolPermissions: [{ toolId: tool2.id, needsApproval: true }],
     });
@@ -208,7 +214,7 @@ describe('Cascade integration — Agent with relations', () => {
       }),
     );
 
-    const agent = await agentService.createAgent({
+    const agent = await createAgentUseCase.execute({
       name: 'CascadeDeleteAgent',
       description: 'Agent for cascade delete test',
       systemPrompt: 'test',
@@ -220,7 +226,7 @@ describe('Cascade integration — Agent with relations', () => {
     expect(permsBefore.length).toBe(1);
 
     // Delete agent
-    await agentService.deleteAgent(agent.id);
+    await deleteAgentUseCase.execute(agent.id);
 
     // Verify cascade
     const permsAfter = await permRepo.find({ where: { agentId: agent.id } });

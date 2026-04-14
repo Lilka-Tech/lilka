@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -9,7 +10,7 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class AgentWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly agentService: AgentService,
+    @Inject(AgentServiceContract) private readonly agentService: AgentServiceContract,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
@@ -18,8 +19,9 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_agents', async () => {
-      const agents = await this.agentService.queryAgents();
-      return agents.map((agent) => this.workspaceMappers.mapAgentSummary(agent));
+      const [agents, err] = await this.agentService.findAll();
+      if (err || !agents) throw err ?? new Error('Failed to list agents');
+      return agents.map((agent: AgentEntity) => this.workspaceMappers.mapAgentSummary(agent));
     });
 
     this.register(
@@ -33,11 +35,12 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
         description: string;
         systemPrompt?: string;
       }) => {
-        const agent = await this.agentService.createAgent({
+        const [agent, err] = await this.agentService.create({
           name,
           description,
           systemPrompt: systemPrompt || '',
         });
+        if (err || !agent) throw err ?? new Error('Failed to create agent');
         return this.resultHelper.build('agent', 'created', {
           id: agent.id,
           name: agent.name,
@@ -59,7 +62,12 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
         description?: string;
         systemPrompt?: string;
       }) => {
-        const agent = await this.agentService.updateAgent({ id, name, description, systemPrompt });
+        const [agent, err] = await this.agentService.update(id, {
+          name,
+          description,
+          systemPrompt,
+        });
+        if (err) throw err;
         return this.resultHelper.build('agent', 'updated', {
           id: agent?.id,
           name: agent?.name,
@@ -69,8 +77,9 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_agent', async ({ id }: { id: string }) => {
-      const agent = await this.agentService.queryAgentById(id);
-      await this.agentService.deleteAgent(id);
+      const [agent] = await this.agentService.findById(id);
+      const [, err] = await this.agentService.delete(id);
+      if (err) throw err;
       return this.resultHelper.build('agent', 'deleted', {
         id,
         name: agent?.name,

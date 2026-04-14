@@ -8,8 +8,13 @@ import { AgentServiceContract } from './domain/contracts/agent-service.contract'
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentToolPermissionEntity } from './domain/entities/agent-tool-permission.entity';
 import { AgentsRepository } from './domain/repositories/agents.repository';
-import { AgentService } from './domain/services/agent.service';
-import { AgentRelationsService } from './domain/services/agent-relations.service';
+import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
+import { GetAgentWithToolsUseCase } from './domain/use-cases/get-agent-with-tools.use-case';
+import { GetEnabledToolsForAgentUseCase } from './domain/use-cases/get-enabled-tools-for-agent.use-case';
+import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentFormatter } from './inbound/formatters/agent.formatter';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
@@ -26,8 +31,13 @@ import { AgentSeed } from './outbound/seed/agents.seed';
   providers: [
     AgentRouter,
     AgentsRepository,
-    AgentRelationsService,
-    AgentService,
+    QueryAgentsUseCase,
+    QueryAgentByIdUseCase,
+    CreateAgentUseCase,
+    UpdateAgentUseCase,
+    DeleteAgentUseCase,
+    GetAgentWithToolsUseCase,
+    GetEnabledToolsForAgentUseCase,
     AgentSeed,
     AgentAdapter,
     AgentFormatter,
@@ -37,6 +47,6 @@ import { AgentSeed } from './outbound/seed/agents.seed';
       useClass: AgentAdapter,
     },
   ],
-  exports: [AgentService, AgentServiceContract],
+  exports: [AgentServiceContract],
 })
 export class AgentsModule {}

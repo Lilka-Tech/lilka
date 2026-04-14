@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'bun:test';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+
+describe('QueryAgentsUseCase', () => {
+  it('delegates to the repository findAll', async () => {
+    let called = false;
+
+    const repositoryMock = {
+      findAll: async () => {
+        called = true;
+        return [];
+      },
+    };
+
+    const loggerMock = {
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    };
+
+    const useCase = new QueryAgentsUseCase(repositoryMock as any, loggerMock as any);
+
+    const result = await useCase.execute();
+
+    expect(called).toBe(true);
+    expect(result).toEqual([]);
+  });
+});

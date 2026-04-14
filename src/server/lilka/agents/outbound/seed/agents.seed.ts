@@ -1,12 +1,18 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { AgentService } from '../../domain/services/agent.service';
+import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
+import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 
 export const DEFAULT_AGENT_NAME = 'Assistente Geral';
 export const TURBO_AGENT_NAME = 'Turbo';
 
 @Injectable()
 export class AgentSeed implements OnApplicationBootstrap {
-  constructor(private readonly agentService: AgentService) {}
+  constructor(
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly updateAgentUseCase: UpdateAgentUseCase,
+  ) {}
 
   async onApplicationBootstrap() {
     await this.seedDefaultAgent();
@@ -14,15 +20,18 @@ export class AgentSeed implements OnApplicationBootstrap {
   }
 
   private async seedDefaultAgent() {
-    const agents = await this.agentService.queryAgents();
+    const agents = await this.queryAgentsUseCase.execute();
     const existing = agents.find((a) => a.name === DEFAULT_AGENT_NAME);
 
     if (existing) {
-      await this.agentService.updateAgent({ id: existing.id, systemPrompt: DEFAULT_SYSTEM_PROMPT });
+      await this.updateAgentUseCase.execute({
+        id: existing.id,
+        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+      });
       return;
     }
 
-    await this.agentService.createAgent({
+    await this.createAgentUseCase.execute({
       name: DEFAULT_AGENT_NAME,
       description:
         'Agente assistente de propósito geral. Responde perguntas, ajuda com tarefas e executa comandos.',
@@ -31,15 +40,18 @@ export class AgentSeed implements OnApplicationBootstrap {
     });
   }
   private async seedTurboAgent() {
-    const agents = await this.agentService.queryAgents();
+    const agents = await this.queryAgentsUseCase.execute();
     const existing = agents.find((a) => a.name === TURBO_AGENT_NAME);
 
     if (existing) {
-      await this.agentService.updateAgent({ id: existing.id, systemPrompt: TURBO_SYSTEM_PROMPT });
+      await this.updateAgentUseCase.execute({
+        id: existing.id,
+        systemPrompt: TURBO_SYSTEM_PROMPT,
+      });
       return;
     }
 
-    await this.agentService.createAgent({
+    await this.createAgentUseCase.execute({
       name: TURBO_AGENT_NAME,
       description:
         'Agente middleware que interage com o assistente principal como um humano expert faria, iterando até obter o melhor resultado.',
