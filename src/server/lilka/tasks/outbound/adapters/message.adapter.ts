@@ -27,6 +27,6 @@ export class MessageAdapter extends MessageContract {
     unknown
   > {
     this.logger.log(`Generating stream for task ${input.taskId} via tasks message adapter`);
-    yield* this.messageService.generateStream(input);
+    return yield* this.messageService.generateStream(input);
   }
 }

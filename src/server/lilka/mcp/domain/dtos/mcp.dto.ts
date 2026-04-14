@@ -73,3 +73,6 @@ export const QueryMcpByIdInput = McpDtoHelper.QueryMcpByIdInput;
 export const QueryMcpByIdOutput = McpDtoHelper.QueryMcpByIdOutput;
 export const QueryMcpsOutput = McpDtoHelper.QueryMcpsOutput;
 export const UpdateMcpSchema = McpDtoHelper.UpdateMcpSchema;
+
+export type CreateMcpInput = z.infer<typeof McpDtoHelper.CreateMcpSchema>;
+export type UpdateMcpInput = z.infer<typeof McpDtoHelper.UpdateMcpSchema>;

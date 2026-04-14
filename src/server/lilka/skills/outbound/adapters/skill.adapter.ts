@@ -33,12 +33,20 @@ export class SkillAdapter extends SkillServiceContract {
 
   async create(data: Partial<SkillEntity>): Promise<SkillEntity> {
     this.logger.log('Creating skill via adapter');
-    return this.skillService.create(data as any);
+    const result = await this.skillService.create(data as any);
+    if (!result) {
+      throw new Error('Skill creation returned no entity');
+    }
+    return result;
   }
 
   async update(id: string, data: Partial<SkillEntity>): Promise<SkillEntity> {
     this.logger.log(`Updating skill ${id} via adapter`);
-    return this.skillService.update({ id, ...data } as any);
+    const result = await this.skillService.update({ id, ...data } as any);
+    if (!result) {
+      throw new Error(`Skill ${id} update returned no entity`);
+    }
+    return result;
   }
 
   async delete(id: string): Promise<void> {
