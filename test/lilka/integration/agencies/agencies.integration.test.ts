@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
+import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
-let service: AgencyService;
+let createAgency: CreateAgencyUseCase;
+let queryAgencies: QueryAgenciesUseCase;
+let queryAgencyById: QueryAgencyByIdUseCase;
+let updateAgency: UpdateAgencyUseCase;
+let deleteAgency: DeleteAgencyUseCase;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([
@@ -14,7 +22,11 @@ beforeAll(async () => {
     modules.agents,
     modules.tools,
   ]));
-  service = app.get(AgencyService);
+  createAgency = app.get(CreateAgencyUseCase);
+  queryAgencies = app.get(QueryAgenciesUseCase);
+  queryAgencyById = app.get(QueryAgencyByIdUseCase);
+  updateAgency = app.get(UpdateAgencyUseCase);
+  deleteAgency = app.get(DeleteAgencyUseCase);
 });
 
 afterAll(async () => {
@@ -25,7 +37,7 @@ describe('AgencyService integration', () => {
   let agencyId: string;
 
   it('creates an agency', async () => {
-    const agency = await service.createAgency({
+    const agency = await createAgency.execute({
       name: 'IntegrationAgency',
       description: 'An integration test agency',
       outputPath: '/tmp/output',
@@ -38,18 +50,18 @@ describe('AgencyService integration', () => {
   });
 
   it('queries agencies', async () => {
-    const all = await service.queryAgencies();
+    const all = await queryAgencies.execute();
     expect(all.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries agency by id', async () => {
-    const found = await service.queryAgencyById(agencyId);
+    const found = await queryAgencyById.execute(agencyId);
     expect(found).not.toBeNull();
     expect(found!.name).toBe('IntegrationAgency');
   });
 
   it('updates an agency', async () => {
-    const updated = await service.updateAgency({
+    const updated = await updateAgency.execute({
       id: agencyId,
       name: 'UpdatedAgency',
     });
@@ -58,8 +70,8 @@ describe('AgencyService integration', () => {
   });
 
   it('deletes an agency', async () => {
-    await service.deleteAgency(agencyId);
-    const found = await service.queryAgencyById(agencyId);
+    await deleteAgency.execute(agencyId);
+    const found = await queryAgencyById.execute(agencyId);
     expect(found).toBeNull();
   });
 });

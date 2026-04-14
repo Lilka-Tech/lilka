@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
 import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
@@ -29,12 +31,16 @@ const ALL_MODULES = [
 // ===========================================================================
 describe('Cascade integration — Agency cascade delete', () => {
   let app: INestApplication;
-  let agencyService: AgencyService;
+  let createAgency: CreateAgencyUseCase;
+  let queryAgencyById: QueryAgencyByIdUseCase;
+  let deleteAgency: DeleteAgencyUseCase;
   let stepService: StepService;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
-    agencyService = app.get(AgencyService);
+    createAgency = app.get(CreateAgencyUseCase);
+    queryAgencyById = app.get(QueryAgencyByIdUseCase);
+    deleteAgency = app.get(DeleteAgencyUseCase);
     stepService = app.get(StepService);
   });
 
@@ -43,7 +49,7 @@ describe('Cascade integration — Agency cascade delete', () => {
   });
 
   it('deletes agency and cascades to steps', async () => {
-    const agency = await agencyService.createAgency({
+    const agency = await createAgency.execute({
       name: 'CascadeAgency',
       description: 'Agency for cascade test',
       outputPath: '/tmp/cascade',
@@ -52,7 +58,7 @@ describe('Cascade integration — Agency cascade delete', () => {
     });
 
     // Agency auto-creates entrypoint step
-    const detail = await agencyService.queryAgencyById(agency.id);
+    const detail = await queryAgencyById.execute(agency.id);
     expect(detail!.steps.length).toBeGreaterThanOrEqual(1);
 
     // Create an additional step
@@ -68,10 +74,10 @@ describe('Cascade integration — Agency cascade delete', () => {
     expect(stepsBefore.length).toBe(2);
 
     // Delete agency
-    await agencyService.deleteAgency(agency.id);
+    await deleteAgency.execute(agency.id);
 
     // Verify cascade
-    const agencyAfter = await agencyService.queryAgencyById(agency.id);
+    const agencyAfter = await queryAgencyById.execute(agency.id);
     expect(agencyAfter).toBeNull();
 
     const stepsAfter = await stepRepo.find({ where: { agency: { id: agency.id } } });
@@ -79,7 +85,7 @@ describe('Cascade integration — Agency cascade delete', () => {
   });
 
   it('deletes agency and cascades to tasks', async () => {
-    const agency = await agencyService.createAgency({
+    const agency = await createAgency.execute({
       name: 'TaskCascadeAgency',
       description: 'Agency for task cascade test',
       outputPath: '/tmp/task-cascade',
@@ -96,7 +102,7 @@ describe('Cascade integration — Agency cascade delete', () => {
     const tasksBefore = await taskRepo.findByAgencyId(agency.id);
     expect(tasksBefore.length).toBe(2);
 
-    await agencyService.deleteAgency(agency.id);
+    await deleteAgency.execute(agency.id);
 
     const tasksAfter = await taskRepo.findByAgencyId(agency.id);
     expect(tasksAfter.length).toBe(0);
@@ -227,12 +233,12 @@ describe('Cascade integration — Agent with relations', () => {
 // ===========================================================================
 describe('Cascade integration — Task dependency chain', () => {
   let app: INestApplication;
-  let agencyService: AgencyService;
+  let createAgencyForDep: CreateAgencyUseCase;
   let taskRepo: TaskRepository;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
-    agencyService = app.get(AgencyService);
+    createAgencyForDep = app.get(CreateAgencyUseCase);
     taskRepo = app.get(TaskRepository);
   });
 
@@ -241,7 +247,7 @@ describe('Cascade integration — Task dependency chain', () => {
   });
 
   it('dependent task stays pending until dependency completes', async () => {
-    const agency = await agencyService.createAgency({
+    const agency = await createAgencyForDep.execute({
       name: 'DepChainAgency',
       description: 'Agency for dependency chain test',
       outputPath: '/tmp/dep-chain',
@@ -275,7 +281,7 @@ describe('Cascade integration — Task dependency chain', () => {
   });
 
   it('tryRunPending triggers dependent task when dependency is completed', async () => {
-    const agency = await agencyService.createAgency({
+    const agency = await createAgencyForDep.execute({
       name: 'DepReadyAgency',
       description: 'Agency for ready dependency test',
       outputPath: '/tmp/dep-ready',

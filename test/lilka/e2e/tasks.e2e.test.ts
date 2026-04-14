@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { createE2EApp, e2eModules } from './setup';
 
@@ -17,12 +17,12 @@ beforeAll(async () => {
     e2eModules.tools,
   ]));
   repo = app.get(TaskRepository);
-  const agencyService = app.get(AgencyService);
-  const agency = await agencyService.createAgency({
+  const createAgencyUseCase = app.get(CreateAgencyUseCase);
+  const agency = await createAgencyUseCase.execute({
     name: 'TaskAgency',
     description: 'd',
     outputPath: '/tmp',
-  });
+  } as any);
   agencyId = agency.id;
 });
 

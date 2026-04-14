@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
-import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
+import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -9,7 +13,11 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class AgencyWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly agencyService: AgencyService,
+    private readonly queryAgenciesUseCase: QueryAgenciesUseCase,
+    private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+    private readonly createAgencyUseCase: CreateAgencyUseCase,
+    private readonly updateAgencyUseCase: UpdateAgencyUseCase,
+    private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
     private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
@@ -18,7 +26,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_agencies', async () => {
-      const agencies = await this.agencyService.queryAgencies();
+      const agencies = await this.queryAgenciesUseCase.execute();
       return agencies.map((agency) => this.workspaceMappers.mapAgencySummary(agency));
     });
 
@@ -33,7 +41,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
         description: string;
         outputPath?: string;
       }) => {
-        const agency = await this.agencyService.createAgency({
+        const agency = await this.createAgencyUseCase.execute({
           name,
           description,
           outputPath: outputPath || './output',
@@ -51,7 +59,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     this.register(
       'update_agency',
       async ({ id, name, description }: { id: string; name?: string; description?: string }) => {
-        const agency = await this.agencyService.updateAgency({ id, name, description });
+        const agency = await this.updateAgencyUseCase.execute({ id, name, description });
         return this.resultHelper.build('agency', 'updated', {
           id: agency?.id,
           name: agency?.name,
@@ -61,8 +69,8 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_agency', async ({ id }: { id: string }) => {
-      const agency = await this.agencyService.queryAgencyById(id);
-      await this.agencyService.deleteAgency(id);
+      const agency = await this.queryAgencyByIdUseCase.execute(id);
+      await this.deleteAgencyUseCase.execute(id);
       return this.resultHelper.build('agency', 'deleted', {
         id,
         name: agency?.name,
