@@ -10,7 +10,7 @@ describe('FilesystemService.writeFile', () => {
   let testDir: string;
 
   beforeAll(async () => {
-    service = new FilesystemService(new EventEmitter2());
+    service = new FilesystemService(new EventEmitter2() as any, {} as any);
     testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
   });
 
