@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { McpEntity } from '@/server/modules/lilka/mcp/domain/entities/mcp.entity';
+import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
 
 describe('McpEntity', () => {
   it('can be instantiated', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolService } from '@/server/modules/lilka/tools/domain/services/tool.service';
+import { ToolService } from '@/server/lilka/tools/domain/services/tool.service';
 
 describe('ToolService', () => {
   it('queries tools with optional filter', async () => {

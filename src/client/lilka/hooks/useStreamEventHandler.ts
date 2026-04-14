@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
 import type { StreamEvent, SubagentStreamEvent, ToolApprovalRequestEvent } from '../utils/stream';
-import type { AppStreamToolResult } from '@/server/modules/lilka/messages/domain/types/stream-events';
+import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 
 export type { SubagentState, ToolCallState, MessagePart };
 

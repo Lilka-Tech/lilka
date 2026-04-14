@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GitRemoteTools } from '@/server/modules/lilka/tools/outbound/seed/tools/git-tools/git-remote.tools';
+import { GitRemoteTools } from '@/server/lilka/tools/outbound/seed/tools/git-tools/git-remote.tools';
 
 describe('GitRemoteTools', () => {
   it('has remote tools', () => {

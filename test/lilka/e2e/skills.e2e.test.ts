@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { SkillService } from '@/server/modules/lilka/skills/domain/services/skill.service';
+import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

@@ -3,7 +3,7 @@ import {
   parseManifestScripts,
   resolveSkillScriptPath,
   SkillScriptService,
-} from '@/server/modules/lilka/skills/domain/services/skill-script.service';
+} from '@/server/lilka/skills/domain/services/skill-script.service';
 
 describe('SkillScriptService helpers', () => {
   it('parses scripts from manifest content and falls back to empty array', () => {

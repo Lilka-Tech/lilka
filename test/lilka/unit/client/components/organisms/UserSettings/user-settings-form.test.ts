@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { UserSettingsDto } from '@/server/modules/lilka/user-settings/inbound/dtos/user-settings.dtos';
+import type { UserSettingsDto } from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
 
 describe('user-settings-form helpers', () => {
   it('maps dto values into form state defaults', async () => {

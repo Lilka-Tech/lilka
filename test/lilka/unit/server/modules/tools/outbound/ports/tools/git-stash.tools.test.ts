@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GitStashTools } from '@/server/modules/lilka/tools/outbound/seed/tools/git-tools/git-stash.tools';
+import { GitStashTools } from '@/server/lilka/tools/outbound/seed/tools/git-tools/git-stash.tools';
 
 describe('GitStashTools', () => {
   it('has stash tools', () => {

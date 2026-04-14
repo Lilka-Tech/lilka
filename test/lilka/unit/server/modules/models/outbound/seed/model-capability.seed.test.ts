@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ModelCapabilitySeed } from '@/server/modules/lilka/models/outbound/seed/model-capability.seed';
+import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-capability.seed';
 
 function createMockHttpPort(responseBody: unknown) {
   return {

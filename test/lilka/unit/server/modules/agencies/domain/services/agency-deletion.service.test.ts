@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgencyDeletionService } from '@/server/modules/lilka/agencies/domain/services/agency-deletion.service';
+import { AgencyDeletionService } from '@/server/lilka/agencies/domain/services/agency-deletion.service';
 
 describe('AgencyDeletionService', () => {
   it('deletes the agency by id using the repository', async () => {

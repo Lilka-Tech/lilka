@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { Repository } from 'typeorm';
-import { UserSettingsEntity } from '@/server/modules/lilka/user-settings/domain/entities/user-settings.entity';
-import { UserSettingsService } from '@/server/modules/lilka/user-settings/domain/services/user-settings.service';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { UserSettingsService } from '@/server/lilka/user-settings/domain/services/user-settings.service';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

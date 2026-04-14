@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CommandService } from '@/server/modules/lilka/commands/domain/services/command.service';
+import { CommandService } from '@/server/lilka/commands/domain/services/command.service';
 
 describe('CommandService', () => {
   it('queries commands with agent relation', async () => {

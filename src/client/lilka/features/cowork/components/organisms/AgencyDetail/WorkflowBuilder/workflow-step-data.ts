@@ -1,4 +1,4 @@
-import type { UpdateStepInput } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
+import type { UpdateStepInput } from '@/server/lilka/steps/domain/dtos/step.dto';
 
 export interface WorkflowColumn {
   parentStep: StepData;

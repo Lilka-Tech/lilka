@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { TriggerService } from '@/server/modules/lilka/triggers/domain/services/trigger.service';
+import { TriggerService } from '@/server/lilka/triggers/domain/services/trigger.service';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

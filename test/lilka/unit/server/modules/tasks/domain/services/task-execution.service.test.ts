@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskExecutionService } from '@/server/modules/lilka/tasks/domain/services/task-execution.service';
+import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
 
 describe('TaskExecutionService', () => {
   it('does not execute non-pending tasks', async () => {

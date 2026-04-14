@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   CreateTriggerSchema,
   UpdateTriggerSchema,
-} from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
+} from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 
 describe('Trigger DTOs', () => {
   it('validates CreateTriggerSchema with file-watch type', () => {

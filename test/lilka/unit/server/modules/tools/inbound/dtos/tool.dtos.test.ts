@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolSchema } from '@/server/modules/lilka/tools/inbound/dtos/tool.dtos';
+import { ToolSchema } from '@/server/lilka/tools/domain/dtos/tool.dto';
 
 describe('Tool DTOs', () => {
   it('validates ToolSchema', () => {

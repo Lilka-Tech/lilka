@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { McpRouter } from '@/server/modules/lilka/mcp/inbound/routers/mcp.router';
+import { McpRouter } from '@/server/lilka/mcp/inbound/routers/mcp.router';
 
 describe('McpRouter', () => {
   it('delegates queryMcps to service', async () => {

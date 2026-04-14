@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillEntity } from '@/server/modules/lilka/skills/domain/entities/skill.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 
 describe('SkillEntity', () => {
   it('can be instantiated', () => {

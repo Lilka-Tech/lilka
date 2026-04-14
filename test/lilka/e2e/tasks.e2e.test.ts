@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgencyService } from '@/server/modules/lilka/agencies/domain/services/agency.service';
-import { TaskRepository } from '@/server/modules/lilka/tasks/domain/repositories/task.repository';
+import { AgencyService } from '@/server/lilka/agencies/domain/services/agency.service';
+import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

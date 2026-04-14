@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import { ListingService } from '../../../src/server/modules/marketplace/listings/domain/services/listing.service';
-import { ListingsModule } from '../../../src/server/modules/marketplace/listings/listings.module';
-import { MarketplaceUserService } from '../../../src/server/modules/marketplace/users/domain/services/marketplace-user.service';
-import { UsersModule } from '../../../src/server/modules/marketplace/users/users.module';
+import { ListingService } from '../../../src/server/marketplace/listings/domain/services/listing.service';
+import { ListingsModule } from '../../../src/server/marketplace/listings/listings.module';
+import { MarketplaceUserService } from '../../../src/server/marketplace/users/domain/services/marketplace-user.service';
+import { UsersModule } from '../../../src/server/marketplace/users/users.module';
 import { createTestApp } from '../setup';
 
 const validAgentPackage = {

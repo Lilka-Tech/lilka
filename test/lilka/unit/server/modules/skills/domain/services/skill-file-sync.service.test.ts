@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillFileSyncService } from '@/server/modules/lilka/skills/domain/services/skill-file-sync.service';
+import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 
 describe('SkillFileSyncService', () => {
   it('rejects parent directory traversal in relative paths', async () => {

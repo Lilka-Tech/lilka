@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AgentRouter } from '@/server/modules/lilka/agents/inbound/routers/agent.router';
+import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 
 describe('AgentRouter', () => {
   it('delegates queryAgents to service', async () => {

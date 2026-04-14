@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { LspManagerService } from '@/server/modules/lilka/lsp/domain/services/lsp-manager.service';
+import { LspManagerService } from '@/server/lilka/lsp/domain/services/lsp-manager.service';
 
 function isLspAvailable(): boolean {
   try {

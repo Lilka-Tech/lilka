@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderRouter } from '@/server/modules/lilka/providers/inbound/routers/provider.router';
+import { ProviderRouter } from '@/server/lilka/providers/inbound/routers/provider.router';
 
 describe('ProviderRouter', () => {
   it('delegates queryProviders to service', async () => {

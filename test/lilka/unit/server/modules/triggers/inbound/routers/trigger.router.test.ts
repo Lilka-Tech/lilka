@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TriggerRouter } from '@/server/modules/lilka/triggers/inbound/routers/trigger.router';
+import { TriggerRouter } from '@/server/lilka/triggers/inbound/routers/trigger.router';
 
 describe('TriggerRouter', () => {
   it('delegates queryTriggers to service', async () => {

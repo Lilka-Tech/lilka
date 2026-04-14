@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GenerateMessageStreamOptionsSchema } from '@/server/modules/lilka/messages/inbound/dtos/messages.dtos';
+import { GenerateMessageStreamOptionsSchema } from '@/server/lilka/messages/domain/dtos/messages.dto';
 
 describe('Messages DTOs', () => {
   it('validates GenerateMessageStreamOptionsSchema', () => {

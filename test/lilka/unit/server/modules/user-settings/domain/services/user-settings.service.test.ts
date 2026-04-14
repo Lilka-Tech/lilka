@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { UserSettingsService } from '@/server/modules/lilka/user-settings/domain/services/user-settings.service';
+import { UserSettingsService } from '@/server/lilka/user-settings/domain/services/user-settings.service';
 
 describe('UserSettingsService', () => {
   it('queries user settings by id', async () => {

@@ -6,7 +6,7 @@ import {
 } from '@/client/lilka/features/cowork/components/organisms/AgencyDetail/KanbanBoard/task-detail.helpers';
 import type { StepData } from '@/client/lilka/features/cowork/components/organisms/AgencyDetail/WorkflowBuilder/workflow-step-data';
 import { trpc } from '@/client/lilka/service';
-import type { TaskDto } from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
+import type { TaskDto } from '@/server/lilka/tasks/domain/dtos/task.dto';
 
 export interface TaskData extends TaskDto {
   id: string;
