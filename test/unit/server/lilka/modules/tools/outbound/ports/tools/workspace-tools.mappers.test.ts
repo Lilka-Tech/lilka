@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'bun:test';
+import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.mappers';
+
+const mapper = new WorkspaceToolsMappers();
+
+describe('workspace-tools mappers', () => {
+  it('maps agencies, agents, and steps into tool-safe summaries', () => {
+    expect(
+      mapper.mapAgencySummary({
+        id: 'agency-1',
+        name: 'Research',
+        description: 'Does research',
+        outputPath: '/tmp/out',
+        steps: [{ id: 'step-1' }, { id: 'step-2' }],
+      } as any),
+    ).toEqual({
+      id: 'agency-1',
+      name: 'Research',
+      description: 'Does research',
+      outputPath: '/tmp/out',
+      stepCount: 2,
+    });
+
+    expect(
+      mapper.mapAgentSummary({
+        id: 'agent-1',
+        name: 'Writer',
+        description: 'Writes content',
+      } as any),
+    ).toEqual({
+      id: 'agent-1',
+      name: 'Writer',
+      description: 'Writes content',
+    });
+
+    expect(
+      mapper.mapStepSummary({
+        id: 'step-1',
+        name: 'Draft',
+        description: 'Draft content',
+        order: 1,
+        parent: { id: 'parent-1' },
+        agent: { id: 'agent-1', name: 'Writer' },
+        subAgency: { id: 'agency-2', name: 'Polisher' },
+      } as any),
+    ).toEqual({
+      id: 'step-1',
+      name: 'Draft',
+      description: 'Draft content',
+      order: 1,
+      parentId: 'parent-1',
+      agentId: 'agent-1',
+      agentName: 'Writer',
+      subAgencyId: 'agency-2',
+      subAgencyName: 'Polisher',
+    });
+  });
+});
