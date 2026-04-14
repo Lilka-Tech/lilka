@@ -12,6 +12,7 @@ import { ToolService } from './domain/services/tool.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
 import { ToolGroupService } from './domain/services/tool-group.service';
 import { WorkspaceToolDispatcher } from './domain/services/workspace-tool-dispatcher.service';
+import { ToolFormatter } from './inbound/formatters/tool.formatter';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
@@ -28,6 +29,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     ToolsRepository,
     ToolRouter,
     ToolGroupRouter,
+    ToolFormatter,
     ToolService,
     ToolGroupService,
     ToolAdapter,
