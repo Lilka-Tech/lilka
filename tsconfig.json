@@ -21,7 +21,8 @@
     "strictNullChecks": true,
     "noImplicitAny": true,
     "moduleResolution": "NodeNext",
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "types": ["bun", "node"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
   "exclude": ["node_modules", "dist"]
