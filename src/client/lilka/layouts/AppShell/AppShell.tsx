@@ -1,12 +1,32 @@
 import { useAppMode } from '@client/lilka/contexts/AppModeContext';
-import { lazy, Suspense } from 'react';
+import { type ComponentType, lazy, Suspense } from 'react';
 import { ModeSwitcher } from '../ModeSwitcher';
 import './AppShell.css';
 
-const CodeView = lazy(() => import('@client/lilka/features/code/CodeView.js'));
-const ChatView = lazy(() => import('@client/lilka/features/chat/ChatView.js'));
-const CoworkView = lazy(() => import('@client/lilka/features/cowork/CoworkView.js'));
-const ManagementView = lazy(() => import('@client/lilka/features/management/ManagementView.js'));
+const CodeView = lazy(
+  () =>
+    import('@client/lilka/features/code/CodeView.js') as unknown as Promise<{
+      default: ComponentType;
+    }>,
+);
+const ChatView = lazy(
+  () =>
+    import('@client/lilka/features/chat/ChatView.js') as unknown as Promise<{
+      default: ComponentType;
+    }>,
+);
+const CoworkView = lazy(
+  () =>
+    import('@client/lilka/features/cowork/CoworkView.js') as unknown as Promise<{
+      default: ComponentType;
+    }>,
+);
+const ManagementView = lazy(
+  () =>
+    import('@client/lilka/features/management/ManagementView.js') as unknown as Promise<{
+      default: ComponentType;
+    }>,
+);
 
 const MODE_VIEWS = {
   code: CodeView,

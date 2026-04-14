@@ -114,7 +114,7 @@ export class McpRegistry {
     }
 
     this.registeredTools.set(mcp.id, addedToolNames);
-    this.logger.log(
+    this.logger.info(
       `Connected ${mcp.name} offering ${tools.length} tools: ${addedToolNames.join(', ')}`,
     );
   }

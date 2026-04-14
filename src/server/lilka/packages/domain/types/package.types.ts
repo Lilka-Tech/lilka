@@ -8,7 +8,7 @@ export type {
   PackageSkillFile,
   PackageStep,
   PackageToolRef,
-} from '@shared/domain/schemas/package-schemas';
+} from '@/server/shared/domain/schemas/package-schemas';
 
 export interface PackageValidationResult {
   valid: boolean;
