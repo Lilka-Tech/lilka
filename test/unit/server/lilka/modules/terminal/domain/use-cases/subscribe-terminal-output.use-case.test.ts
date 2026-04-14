@@ -3,7 +3,7 @@ import { SubscribeTerminalOutputUseCase } from '@/server/lilka/terminal/domain/u
 
 describe('SubscribeTerminalOutputUseCase', () => {
   it('yields buffered data and stops cleanly when the session disappears', async () => {
-    let listener: ((data: string) => void) | null = null;
+    let listener: any = null;
     const offCalls: Array<(data: string) => void> = [];
     let sessionAlive = true;
 
