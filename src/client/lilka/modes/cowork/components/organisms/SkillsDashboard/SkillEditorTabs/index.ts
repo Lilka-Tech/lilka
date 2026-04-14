@@ -1,0 +1,1 @@
+export { SkillEditorTabs } from './SkillEditorTabs';
