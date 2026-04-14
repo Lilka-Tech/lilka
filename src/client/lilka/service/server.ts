@@ -190,8 +190,8 @@ import {
   SearchFilesOutput,
   WriteFileInput,
   WriteFileOutput,
-} from '../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto';
-import { SubscriptionStreamInput } from '../../../server/lilka/messages/inbound/routers/../dtos/stream.dto';
+} from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
+import { SubscriptionStreamInput } from '@/server/lilka/messages/domain/dtos/stream.dto';
 import {
   MutationImportPackageInput,
   MutationImportPackageOutput,
@@ -199,7 +199,7 @@ import {
   MutationValidatePackageOutput,
   QueryExportInput,
   QueryExportOutput,
-} from '../../../server/lilka/packages/inbound/routers/../dtos/package.dto';
+} from '@/server/lilka/packages/domain/dtos/package.dto';
 import {
   CreateTerminalInput,
   TerminalDataOutput,
@@ -208,7 +208,27 @@ import {
   TerminalSessionOutput,
   TerminalSubscribeInput,
   TerminalWriteInput,
-} from '../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto';
+} from '@/server/lilka/terminal/domain/dtos/terminal.dto';
+import { MutationRespondToToolApprovalInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
+import {
+  MutationCreateTriggerInput,
+  MutationCreateTriggerOutput,
+  MutationDeleteTriggerInput,
+  MutationDeleteTriggerOutput,
+  MutationUpdateTriggerInput,
+  MutationUpdateTriggerOutput,
+  QueryTriggerByIdInput,
+  QueryTriggerByIdOutput,
+  QueryTriggersOutput,
+  QueryValidateCronInput,
+  QueryValidateCronOutput,
+} from '@/server/lilka/triggers/domain/dtos/trigger.dto';
+import {
+  MutationLinkProfileInput,
+  MutationLinkProfileOutput,
+  MutationUnlinkProfileOutput,
+  QueryProfileOutput,
+} from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
 
 const appRouter = t.router({
   agencyRouter: t.router({
