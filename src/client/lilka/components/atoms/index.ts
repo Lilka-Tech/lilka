@@ -1,8 +1,16 @@
-export { Button } from './Button';
-export { Input } from './Input';
-export { Icon } from './Icon';
+export { Avatar, type AvatarProps } from './Avatar';
 export { Badge, type BadgeProps } from './Badge';
-export { Select } from './Select';
-export { Typography } from './Typography';
+export { Button } from './Button';
+export { CollapsibleBlock, type CollapsibleVariant } from './CollapsibleBlock';
 export { FileAttachmentChip } from './FileAttachmentChip';
-export { Toggle } from './Toggle/Toggle';
+export { Icon } from './Icon';
+export { Input } from './Input';
+export { LoginButton, type LoginButtonProps } from './LoginButton';
+export {
+  SearchableSelect,
+  type SearchableSelectOption,
+  type SearchableSelectProps,
+} from './SearchableSelect';
+export { Select } from './Select';
+export { Toggle, type ToggleProps } from './Toggle';
+export { Typography } from './Typography';
