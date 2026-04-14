@@ -16,48 +16,57 @@ import {
   type UpdateStepInput,
 } from '@/server/lilka/steps/domain/dtos/step.dto';
 import { StepService } from '../../domain/services/step.service';
+import { StepFormatter } from '../formatters/step.formatter';
 
 @Router({ alias: 'stepRouter' })
 export class StepRouter {
-  constructor(@Inject(StepService) private readonly stepService: StepService) {}
+  constructor(
+    @Inject(StepService) private readonly stepService: StepService,
+    private readonly stepFormatter: StepFormatter,
+  ) {}
 
   @Query({
     output: QueryStepsOutput,
   })
-  querySteps() {
-    return this.stepService.querySteps();
+  async querySteps() {
+    const result = await this.stepService.querySteps();
+    return this.stepFormatter.toPagedOutput(result);
   }
 
   @Query({
     input: QueryStepByIdInput,
     output: QueryStepByIdOutput,
   })
-  queryStepById(@Input() id: string) {
-    return this.stepService.queryStepById(id);
+  async queryStepById(@Input() id: string) {
+    const step = await this.stepService.queryStepById(id);
+    return step ? this.stepFormatter.toDto(step) : null;
   }
 
   @Query({
     input: QueryStepsByAgencyInput,
     output: QueryStepsByAgencyOutput,
   })
-  queryStepsByAgency(@Input() agencyId: string) {
-    return this.stepService.queryStepsByAgency(agencyId);
+  async queryStepsByAgency(@Input() agencyId: string) {
+    const steps = await this.stepService.queryStepsByAgency(agencyId);
+    return this.stepFormatter.toDtoList(steps);
   }
 
   @Mutation({
     input: MutationCreateStepInput,
     output: MutationCreateStepOutput,
   })
-  createStep(@Input() data: CreateStepInput) {
-    return this.stepService.createStep(data);
+  async createStep(@Input() data: CreateStepInput) {
+    const step = await this.stepService.createStep(data);
+    return this.stepFormatter.toDto(step);
   }
 
   @Mutation({
     input: MutationUpdateStepInput,
     output: MutationUpdateStepOutput,
   })
-  updateStep(@Input() data: UpdateStepInput) {
-    return this.stepService.updateStep(data);
+  async updateStep(@Input() data: UpdateStepInput) {
+    const step = await this.stepService.updateStep(data);
+    return step ? this.stepFormatter.toDto(step) : null;
   }
 
   @Mutation({
