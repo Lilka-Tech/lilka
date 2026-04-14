@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolRouter } from '@/server/modules/lilka/tools/inbound/routers/tool.router';
+import { ToolRouter } from '@/server/lilka/tools/inbound/routers/tool.router';
 
 describe('ToolRouter', () => {
   it('delegates queryTools to service', async () => {

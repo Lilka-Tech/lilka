@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
-import { ModelService } from '@/server/modules/lilka/models/domain/services/model.service';
-import { ProviderService } from '@/server/modules/lilka/providers/domain/services/provider.service';
+import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
+import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
 
 let app: any;

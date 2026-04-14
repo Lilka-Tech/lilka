@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MarketplaceClientService } from '@/server/modules/lilka/marketplace-client/domain/services/marketplace-client.service';
+import { MarketplaceClientService } from '@/server/lilka/marketplace-client/domain/services/marketplace-client.service';
 
 function makeMockHttpPort(responseBody: any = {}, statusCode = 200) {
   return {

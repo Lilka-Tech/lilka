@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
-import type { AgencyDto } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { DirectoryPicker } from '../DirectoryPicker';
 import { useAgencySettings } from '../useAgencySettings';
 import './AgencySettingsBar.css';

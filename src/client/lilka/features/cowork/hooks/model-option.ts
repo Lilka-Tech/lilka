@@ -1,4 +1,4 @@
-import type { ModelDto } from '@/server/modules/lilka/models/inbound/dtos/model.dtos';
+import type { ModelDto } from '@/server/lilka/models/domain/dtos/model.dto';
 import type { ModelOption } from './useModels';
 
 interface ModelWithProvider

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TasksRouter } from '@/server/modules/lilka/tasks/inbound/routers/tasks.router';
+import { TasksRouter } from '@/server/lilka/tasks/inbound/routers/tasks.router';
 
 describe('TasksRouter', () => {
   it('delegates queryTasks to repository', async () => {

@@ -3,7 +3,7 @@ import {
   CreateTaskSchema,
   TaskSchema,
   TaskStatusEnum,
-} from '@/server/modules/lilka/tasks/inbound/dtos/task.dtos';
+} from '@/server/lilka/tasks/domain/dtos/task.dto';
 
 describe('Task DTOs', () => {
   it('validates CreateTaskSchema', () => {

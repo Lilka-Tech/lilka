@@ -12,7 +12,7 @@ import {
   PERPLEXITY_CONFIG,
   SAMBANOVA_CONFIG,
   VLLM_CONFIG,
-} from '@/server/modules/lilka/providers/outbound/seed/configs/providers.config';
+} from '@/server/lilka/providers/outbound/seed/configs/providers.config';
 import { ProviderName } from '@/server/shared/common/enums/provider-name.enum';
 
 describe('Provider configs', () => {

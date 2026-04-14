@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { ToolService } from '@/server/modules/lilka/tools/domain/services/tool.service';
+import { ToolService } from '@/server/lilka/tools/domain/services/tool.service';
 import { createTestApp, modules } from '../setup';
 
 let app: any;

@@ -1,7 +1,7 @@
 import type {
   UpdateUserSettingsInput,
   UserSettingsDto,
-} from '@/server/modules/lilka/user-settings/inbound/dtos/user-settings.dtos';
+} from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
 
 export interface UserSettingsFormState {
   toolExecutionMode: 'auto' | 'manual';

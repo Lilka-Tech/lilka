@@ -1,12 +1,12 @@
 import type {
   AgencyDto,
   UpdateAgencyInput,
-} from '@/server/modules/lilka/agencies/inbound/dtos/agency.dtos';
-import type { DirectoryEntry } from '@/server/modules/lilka/filesystem/inbound/dtos/filesystem.dtos';
+} from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { DirectoryEntry } from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
 import type {
   CreateTriggerInput,
   TriggerDto,
-} from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
+} from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 
 export type AgencyOutputFormat = NonNullable<UpdateAgencyInput['outputFormat']>;
 

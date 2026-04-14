@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { AgentService } from '@/server/modules/lilka/agents/domain/services/agent.service';
+import { AgentService } from '@/server/lilka/agents/domain/services/agent.service';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

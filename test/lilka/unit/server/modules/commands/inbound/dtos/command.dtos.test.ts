@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   CreateCommandSchema,
   ExecuteCommandSchema,
-} from '@/server/modules/lilka/commands/inbound/dtos/command.dtos';
+} from '@/server/lilka/commands/domain/dtos/command.dto';
 
 describe('Command DTOs', () => {
   it('validates CreateCommandSchema', () => {

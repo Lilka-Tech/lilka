@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GitCoreTools } from '@/server/modules/lilka/tools/outbound/seed/tools/git-tools/git-core.tools';
+import { GitCoreTools } from '@/server/lilka/tools/outbound/seed/tools/git-tools/git-core.tools';
 
 describe('GitCoreTools', () => {
   it('has core git tools', () => {

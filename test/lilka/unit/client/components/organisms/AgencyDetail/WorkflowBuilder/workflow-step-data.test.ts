@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { StepDto } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
+import type { StepDto } from '@/server/lilka/steps/domain/dtos/step.dto';
 
 describe('workflow-step-data helpers', () => {
   it('maps raw steps into normalized step data', async () => {

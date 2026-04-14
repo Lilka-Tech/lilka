@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { AgencyDto } from '@/server/modules/lilka/agencies/inbound/dtos/agency.dtos';
-import type { TriggerDto } from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
+import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 
 describe('agency-settings-form helpers', () => {
   it('creates agency form state from dto', async () => {

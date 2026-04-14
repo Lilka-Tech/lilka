@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';
-import type { StepDto } from '@/server/lilka/steps/inbound/dtos/step.dto';
+import type { StepDto } from '@/server/lilka/steps/domain/dtos/step.dto';
 import { type StepData, toStepData } from '../../WorkflowBuilder/workflow-step-data';
 import {
   findStepExecution,

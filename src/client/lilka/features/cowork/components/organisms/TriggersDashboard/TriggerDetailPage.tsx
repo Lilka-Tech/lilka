@@ -11,7 +11,7 @@ import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
 import type { TriggerForm } from './trigger-form.types';
 import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
-import type { TriggerDto } from '@/server/modules/lilka/triggers/inbound/dtos/trigger.dtos';
+import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 import './TriggersDashboard.css';
 
 export const TriggerDetailPage: React.FC = () => {

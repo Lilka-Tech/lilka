@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mapChunkToTaskProgress } from '@/server/modules/lilka/tasks/domain/services/task-progress-chunk.mapper';
+import { mapChunkToTaskProgress } from '@/server/lilka/tasks/domain/services/task-progress-chunk.mapper';
 
 describe('mapChunkToTaskProgress', () => {
   const taskId = 'task-1';

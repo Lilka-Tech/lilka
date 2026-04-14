@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MarketplaceUserService } from '../../../../src/server/modules/marketplace/users/domain/services/marketplace-user.service';
+import { MarketplaceUserService } from '../../../../src/server/marketplace/users/domain/services/marketplace-user.service';
 
 function makeMockListingRepo(count = 0) {
   return {

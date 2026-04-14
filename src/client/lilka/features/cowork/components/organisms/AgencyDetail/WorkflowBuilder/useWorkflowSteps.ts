@@ -4,7 +4,7 @@ import type {
   CreateStepInput,
   StepDto,
   UpdateStepInput,
-} from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
+} from '@/server/lilka/steps/domain/dtos/step.dto';
 import {
   buildReorderUpdates,
   buildWorkflowColumns,

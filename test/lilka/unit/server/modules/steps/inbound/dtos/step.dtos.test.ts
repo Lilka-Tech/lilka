@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateStepSchema } from '@/server/modules/lilka/steps/inbound/dtos/step.dtos';
+import { CreateStepSchema } from '@/server/lilka/steps/domain/dtos/step.dto';
 
 describe('Step DTOs', () => {
   it('validates CreateStepSchema', () => {

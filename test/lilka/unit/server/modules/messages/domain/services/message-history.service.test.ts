@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MessageHistoryService } from '@/server/modules/lilka/messages/domain/services/message-history.service';
+import { MessageHistoryService } from '@/server/lilka/messages/domain/services/message-history.service';
 
 describe('MessageHistoryService', () => {
   it('loads history ordered by creation date', async () => {

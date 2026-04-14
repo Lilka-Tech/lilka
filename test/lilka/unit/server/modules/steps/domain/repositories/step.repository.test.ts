@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { StepRepository } from '@/server/modules/lilka/steps/domain/repositories/step.repository';
+import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 
 describe('StepRepository.findSequenceByAgency', () => {
   it('queries only root steps', async () => {

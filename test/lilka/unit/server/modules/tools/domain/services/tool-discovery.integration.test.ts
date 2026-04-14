@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolDiscoveryService } from '@/server/modules/lilka/tools/domain/services/tool-discovery.service';
-import { WorkspaceToolDispatcher } from '@/server/modules/lilka/tools/domain/services/workspace-tool-dispatcher.service';
-import { ToolRegistry } from '@/server/modules/lilka/tools/outbound/ports/tool.registry';
+import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
 
 describe('ToolDiscoveryService (integration with real registry)', () => {
   const registry = new ToolRegistry();

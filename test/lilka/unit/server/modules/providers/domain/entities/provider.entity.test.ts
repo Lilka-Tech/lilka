@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderEntity } from '@/server/modules/lilka/providers/domain/entities/provider.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 
 describe('ProviderEntity', () => {
   it('can be instantiated', () => {

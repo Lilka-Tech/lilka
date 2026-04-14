@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { DirTools } from '@/server/modules/lilka/tools/outbound/seed/tools/file-system-tools/dir.tools';
+import { DirTools } from '@/server/lilka/tools/outbound/seed/tools/file-system-tools/dir.tools';
 
 describe('DirTools', () => {
   it('has dir_create tool', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { WorkspaceToolDispatcher } from '@/server/modules/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 
 describe('WorkspaceToolDispatcher', () => {
   const mockRegistry = {

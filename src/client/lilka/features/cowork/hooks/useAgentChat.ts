@@ -9,7 +9,7 @@ import type {
 } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
 import { useStreamEventHandler, type StreamTrackingState, type PendingApproval } from '@/client/lilka/hooks/useStreamEventHandler';
-import type { AppStreamToolResult } from '@/server/modules/lilka/messages/domain/types/stream-events';
+import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 
 export type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState, PendingApproval };
 

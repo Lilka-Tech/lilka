@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { MarketplaceUserRouter } from '../../../../src/server/modules/marketplace/users/inbound/routers/marketplace-user.router';
-import type { MarketplaceContextData } from '../../../../src/server/modules/marketplace/auth/marketplace-trpc.context';
+import { MarketplaceUserRouter } from '../../../../src/server/marketplace/users/inbound/routers/marketplace-user.router';
+import type { MarketplaceContextData } from '../../../../src/server/marketplace/auth/marketplace-trpc.context';
 
 const mockCtx: MarketplaceContextData = {
   sellerId: 'uuid-seller-1',

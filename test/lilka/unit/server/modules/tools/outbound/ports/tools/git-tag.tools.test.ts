@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GitTagTools } from '@/server/modules/lilka/tools/outbound/seed/tools/git-tools/git-tag.tools';
+import { GitTagTools } from '@/server/lilka/tools/outbound/seed/tools/git-tools/git-tag.tools';
 
 describe('GitTagTools', () => {
   it('has tag tools', () => {
