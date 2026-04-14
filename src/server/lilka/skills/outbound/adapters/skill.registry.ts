@@ -7,9 +7,13 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import * as chokidar from 'chokidar';
-import { SkillService } from '../../domain/services/skill.service';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
 import { SkillFilesystemService } from '../../domain/services/skill-filesystem.service';
+import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
+import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
+import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-name.use-case';
+import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
+import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { SkillDirectoryScanner } from './skill-directory.scanner';
 import { SkillFrontmatterParser } from './skill-frontmatter.parser';
 
@@ -19,7 +23,11 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
   private watcher?: chokidar.FSWatcher;
 
   constructor(
-    private readonly skillService: SkillService,
+    private readonly querySkillsUseCase: QuerySkillsUseCase,
+    private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,
+    private readonly createSkillUseCase: CreateSkillUseCase,
+    private readonly updateSkillUseCase: UpdateSkillUseCase,
+    private readonly createSkillFileUseCase: CreateSkillFileUseCase,
     private readonly skillFilesystemService: SkillFilesystemService,
     private readonly skillFileSyncService: SkillFileSyncService,
     private readonly frontmatterParser: SkillFrontmatterParser,
@@ -54,16 +62,16 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
    * Safe to remove once all skills have been migrated to SkillFileEntity.
    */
   private async migrateExistingSkills() {
-    const allSkills = await this.skillService.findAll();
+    const allSkills = await this.querySkillsUseCase.execute();
     let migrated = 0;
     for (const skill of allSkills) {
       if (!skill.files || skill.files.length === 0) {
-        await this.skillService.createFile({
+        await this.createSkillFileUseCase.execute({
           skillId: skill.id,
           path: 'SKILL.md',
           content: skill.promptTemplate || '',
         });
-        await this.skillService.createFile({
+        await this.createSkillFileUseCase.execute({
           skillId: skill.id,
           path: 'manifest.json',
           content: JSON.stringify(
@@ -191,10 +199,10 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
   }
 
   private async upsertSkill(data: { name: string; description: string; content: string }) {
-    const existingSkill = await this.skillService.findByName(data.name);
+    const existingSkill = await this.querySkillByNameUseCase.execute(data.name);
 
     if (existingSkill) {
-      const updated = await this.skillService.update({
+      const updated = await this.updateSkillUseCase.execute({
         id: existingSkill.id,
         description: data.description,
         promptTemplate: data.content,
@@ -202,7 +210,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
       return updated ?? existingSkill;
     }
 
-    const createdSkill = await this.skillService.create({
+    const createdSkill = await this.createSkillUseCase.execute({
       name: data.name,
       description: data.description,
       promptTemplate: data.content,

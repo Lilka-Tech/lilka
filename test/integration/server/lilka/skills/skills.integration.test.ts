@@ -1,24 +1,39 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { UpdateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill.use-case';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
-let service: SkillService;
+let createSkill: CreateSkillUseCase;
+let updateSkill: UpdateSkillUseCase;
+let deleteSkill: DeleteSkillUseCase;
+let querySkills: QuerySkillsUseCase;
+let querySkillById: QuerySkillByIdUseCase;
+let querySkillByName: QuerySkillByNameUseCase;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.skills]));
-  service = app.get(SkillService);
+  createSkill = app.get(CreateSkillUseCase);
+  updateSkill = app.get(UpdateSkillUseCase);
+  deleteSkill = app.get(DeleteSkillUseCase);
+  querySkills = app.get(QuerySkillsUseCase);
+  querySkillById = app.get(QuerySkillByIdUseCase);
+  querySkillByName = app.get(QuerySkillByNameUseCase);
 });
 
 afterAll(async () => {
   await app.close();
 });
 
-describe('SkillService integration', () => {
+describe('Skill use-cases integration', () => {
   let skillId: string;
 
   it('creates a skill', async () => {
-    const skill = await service.create({
+    const skill = await createSkill.execute({
       name: 'TestSkill',
       description: 'A test skill',
     });
@@ -31,31 +46,31 @@ describe('SkillService integration', () => {
   });
 
   it('finds all skills', async () => {
-    const all = await service.findAll();
+    const all = await querySkills.execute();
     expect(all.length).toBeGreaterThanOrEqual(1);
   });
 
   it('finds by id', async () => {
-    const found = await service.findById(skillId);
+    const found = await querySkillById.execute(skillId);
     expect(found).not.toBeNull();
     expect(found!.name).toBe('TestSkill');
   });
 
   it('finds by name', async () => {
-    const found = await service.findByName('TestSkill');
+    const found = await querySkillByName.execute('TestSkill');
     expect(found).not.toBeNull();
     expect(found!.id).toBe(skillId);
   });
 
   it('updates a skill', async () => {
-    const updated = await service.update({ id: skillId, description: 'Updated desc' });
+    const updated = await updateSkill.execute({ id: skillId, description: 'Updated desc' });
     expect(updated).not.toBeNull();
     expect(updated!.description).toBe('Updated desc');
   });
 
   it('deletes a skill', async () => {
-    await service.delete(skillId);
-    const found = await service.findById(skillId);
+    await deleteSkill.execute(skillId);
+    const found = await querySkillById.execute(skillId);
     expect(found).toBeNull();
   });
 });

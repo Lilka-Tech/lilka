@@ -1,13 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { SkillService } from '@/server/lilka/skills/domain/services/skill.service';
+import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
+import { DeleteSkillUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
+import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
-let service: SkillService;
+let createSkill: CreateSkillUseCase;
+let deleteSkill: DeleteSkillUseCase;
+let querySkillById: QuerySkillByIdUseCase;
+let querySkillByName: QuerySkillByNameUseCase;
 
 beforeAll(async () => {
   ({ app } = await createE2EApp([e2eModules.skills]));
-  service = app.get(SkillService);
+  createSkill = app.get(CreateSkillUseCase);
+  deleteSkill = app.get(DeleteSkillUseCase);
+  querySkillById = app.get(QuerySkillByIdUseCase);
+  querySkillByName = app.get(QuerySkillByNameUseCase);
 });
 
 afterAll(async () => {
@@ -16,17 +25,17 @@ afterAll(async () => {
 
 describe('Skills E2E', () => {
   it('creates, queries, and deletes a skill', async () => {
-    const skill = await service.create({ name: 'E2ESkill', description: 'test' });
+    const skill = await createSkill.execute({ name: 'E2ESkill', description: 'test' });
     if (!skill) {
       throw new Error('Expected skill to be created');
     }
     expect(skill.id).toBeDefined();
 
-    const found = await service.findByName('E2ESkill');
+    const found = await querySkillByName.execute('E2ESkill');
     expect(found).not.toBeNull();
 
-    await service.delete(skill.id);
-    const afterDelete = await service.findById(skill.id);
+    await deleteSkill.execute(skill.id);
+    const afterDelete = await querySkillById.execute(skill.id);
     expect(afterDelete).toBeNull();
   });
 });
