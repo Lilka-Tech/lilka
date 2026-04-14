@@ -1,0 +1,80 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
+import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { AgencyPackageMapperContract } from './domain/contracts/agency-package-mapper.contract';
+import { AgentPackageMapperContract } from './domain/contracts/agent-package-mapper.contract';
+import { PackageServiceContract } from './domain/contracts/package-service.contract';
+import { SkillPackageMapperContract } from './domain/contracts/skill-package-mapper.contract';
+import { PackagesRepository } from './domain/repositories/packages.repository';
+import { NameResolverService } from './domain/services/name-resolver.service';
+import { PackageExportService } from './domain/services/package-export.service';
+import { PackageImportService } from './domain/services/package-import.service';
+import { PackageValidatorService } from './domain/services/package-validator.service';
+import { PackageRouter } from './inbound/routers/package.router';
+import { PackageAdapter } from './outbound/adapters/package.adapter';
+import { AgencyPackageMapper } from './outbound/mappers/agency-package.mapper';
+import { AgentPackageMapper } from './outbound/mappers/agent-package.mapper';
+import { PackageImportMapper } from './outbound/mappers/package-import.mapper';
+import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      AgencyEntity,
+      AgentEntity,
+      AgentToolPermissionEntity,
+      CommandEntity,
+      ModelEntity,
+      SkillEntity,
+      SkillFileEntity,
+      SkillGroupEntity,
+      StepEntity,
+      ToolEntity,
+    ]),
+  ],
+  providers: [
+    PackageRouter,
+    PackagesRepository,
+    PackageExportService,
+    PackageImportService,
+    PackageValidatorService,
+    NameResolverService,
+    AgencyPackageMapper,
+    AgentPackageMapper,
+    SkillPackageMapper,
+    PackageImportMapper,
+    PackageAdapter,
+    {
+      provide: PackageServiceContract,
+      useClass: PackageAdapter,
+    },
+    {
+      provide: AgencyPackageMapperContract,
+      useClass: AgencyPackageMapper,
+    },
+    {
+      provide: AgentPackageMapperContract,
+      useClass: AgentPackageMapper,
+    },
+    {
+      provide: SkillPackageMapperContract,
+      useClass: SkillPackageMapper,
+    },
+  ],
+  exports: [
+    PackageExportService,
+    PackageImportService,
+    PackageValidatorService,
+    PackageServiceContract,
+  ],
+})
+export class PackagesModule {}
