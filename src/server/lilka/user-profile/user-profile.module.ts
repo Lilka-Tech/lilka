@@ -4,6 +4,9 @@ import { UserProfileServiceContract } from './domain/contracts/user-profile-serv
 import { UserProfileEntity } from './domain/entities/user-profile.entity';
 import { UserProfileRepository } from './domain/repositories/user-profile.repository';
 import { UserProfileService } from './domain/services/user-profile.service';
+import { GetOrCreateUserProfileUseCase } from './domain/use-cases/get-or-create-user-profile.use-case';
+import { LinkUserProfileUseCase } from './domain/use-cases/link-user-profile.use-case';
+import { UnlinkUserProfileUseCase } from './domain/use-cases/unlink-user-profile.use-case';
 import { UserProfileFormatter } from './inbound/formatters/user-profile.formatter';
 import { UserProfileRouter } from './inbound/routers/user-profile.router';
 import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
@@ -13,6 +16,9 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
   providers: [
     UserProfileRepository,
     UserProfileRouter,
+    GetOrCreateUserProfileUseCase,
+    LinkUserProfileUseCase,
+    UnlinkUserProfileUseCase,
     UserProfileService,
     UserProfileAdapter,
     UserProfileFormatter,
