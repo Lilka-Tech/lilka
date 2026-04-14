@@ -7,17 +7,17 @@ const lazyImport = <T extends ComponentType<unknown>>(importFn: () => Promise<{ 
   lazy(importFn);
 
 const CodeView = lazyImport(() =>
-  import('@client/lilka/features/code/CodeView.js').then((m) => ({ default: m.CodeView })),
+  import('@client/lilka/features/code/CodeView.js').then((m) => ({ default: m.default })),
 );
 const ChatView = lazyImport(() =>
-  import('@client/lilka/features/chat/ChatView.js').then((m) => ({ default: m.ChatView })),
+  import('@client/lilka/features/chat/ChatView.js').then((m) => ({ default: m.default })),
 );
 const CoworkView = lazyImport(() =>
-  import('@client/lilka/features/cowork/CoworkView.js').then((m) => ({ default: m.CoworkView })),
+  import('@client/lilka/features/cowork/CoworkView.js').then((m) => ({ default: m.default })),
 );
 const ManagementView = lazyImport(() =>
   import('@client/lilka/features/management/ManagementView.js').then((m) => ({
-    default: m.ManagementView,
+    default: m.default,
   })),
 );
 

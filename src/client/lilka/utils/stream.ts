@@ -1,5 +1,7 @@
 import type { AppStreamEvent, AppStreamToolApprovalRequest, SharedSubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
-import { getStreamText } from '@/server/lilka/messages/domain/helpers/stream-text.helper';
+import { StreamTextHelper } from '@/server/lilka/messages/domain/helpers/stream-text.helper';
+
+const getStreamText = StreamTextHelper.getStreamText;
 
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
