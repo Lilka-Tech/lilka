@@ -15,40 +15,48 @@ import {
   type UpdateProviderInput,
 } from '@/server/lilka/providers/domain/dtos/provider.dto';
 import { ProviderService } from '../../domain/services/provider.service';
+import { ProviderFormatter } from '../formatters/provider.formatter';
 
 @Router({ alias: 'providerRouter' })
 export class ProviderRouter {
-  constructor(@Inject(ProviderService) private readonly providerService: ProviderService) {}
+  constructor(
+    @Inject(ProviderService) private readonly providerService: ProviderService,
+    private readonly providerFormatter: ProviderFormatter,
+  ) {}
 
   @Query({
     output: QueryProvidersOutput,
   })
-  queryProviders() {
-    return this.providerService.queryProviders();
+  async queryProviders() {
+    const providers = await this.providerService.queryProviders();
+    return this.providerFormatter.toDtoList(providers);
   }
 
   @Query({
     input: QueryProviderByIdInput,
     output: QueryProviderByIdOutput,
   })
-  queryProviderById(@Input() id: string) {
-    return this.providerService.queryProviderById(id);
+  async queryProviderById(@Input() id: string) {
+    const provider = await this.providerService.queryProviderById(id);
+    return provider ? this.providerFormatter.toDto(provider) : null;
   }
 
   @Mutation({
     input: MutationCreateProviderInput,
     output: MutationCreateProviderOutput,
   })
-  createProvider(@Input() data: CreateProviderInput) {
-    return this.providerService.createProvider(data);
+  async createProvider(@Input() data: CreateProviderInput) {
+    const provider = await this.providerService.createProvider(data);
+    return this.providerFormatter.toDto(provider);
   }
 
   @Mutation({
     input: MutationUpdateProviderInput,
     output: MutationUpdateProviderOutput,
   })
-  updateProvider(@Input() data: UpdateProviderInput) {
-    return this.providerService.updateProvider(data);
+  async updateProvider(@Input() data: UpdateProviderInput) {
+    const provider = await this.providerService.updateProvider(data);
+    return provider ? this.providerFormatter.toDto(provider) : null;
   }
 
   @Mutation({
