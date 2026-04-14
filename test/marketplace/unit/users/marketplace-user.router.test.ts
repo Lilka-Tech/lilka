@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
+import { MarketplaceUserFormatter } from '../../../../src/server/marketplace/users/inbound/formatters/marketplace-user.formatter';
 import { MarketplaceUserRouter } from '../../../../src/server/marketplace/users/inbound/routers/marketplace-user.router';
 import type { MarketplaceContextData } from '../../../../src/server/marketplace/users/inbound/middlewares/marketplace-trpc.context';
+
+const formatter = new MarketplaceUserFormatter();
 
 const mockCtx: MarketplaceContextData = {
   sellerId: 'uuid-seller-1',
@@ -22,11 +25,14 @@ describe('MarketplaceUserRouter', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const router = new MarketplaceUserRouter({
-      getOrCreateUser: async () => mockUser,
-    } as any);
+    const router = new MarketplaceUserRouter(
+      {
+        getOrCreateUser: async () => mockUser,
+      } as any,
+      formatter,
+    );
     const result = await router.getMyProfile(mockCtx);
-    expect(result).toEqual(mockUser);
+    expect(result).toEqual(formatter.toDto(mockUser as any));
   });
 
   it('delegates updateMyProfile to service', async () => {
@@ -40,14 +46,17 @@ describe('MarketplaceUserRouter', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const router = new MarketplaceUserRouter({
-      updateProfile: async () => mockUser,
-    } as any);
+    const router = new MarketplaceUserRouter(
+      {
+        updateProfile: async () => mockUser,
+      } as any,
+      formatter,
+    );
     const result = await router.updateMyProfile(mockCtx, {
       displayName: 'Updated',
       bio: 'Hi',
     });
-    expect(result).toEqual(mockUser);
+    expect(result).toEqual(formatter.toDto(mockUser as any));
   });
 
   it('delegates getSellerProfile to service', async () => {
@@ -62,10 +71,13 @@ describe('MarketplaceUserRouter', () => {
       updatedAt: new Date(),
       listingsCount: 5,
     };
-    const router = new MarketplaceUserRouter({
-      getSellerProfile: async () => mockSeller,
-    } as any);
+    const router = new MarketplaceUserRouter(
+      {
+        getSellerProfile: async () => mockSeller,
+      } as any,
+      formatter,
+    );
     const result = await router.getSellerProfile('seller-1');
-    expect(result).toEqual(mockSeller);
+    expect(result).toEqual(formatter.toSellerDto(mockSeller as any));
   });
 });

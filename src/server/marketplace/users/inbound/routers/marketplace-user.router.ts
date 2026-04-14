@@ -8,28 +8,38 @@ import {
   UpdateProfileInputSchema,
 } from '../../domain/dtos/marketplace-user.dto';
 import { MarketplaceUserService } from '../../domain/services/marketplace-user.service';
+import { MarketplaceUserFormatter } from '../formatters/marketplace-user.formatter';
 import type { MarketplaceContextData } from '../middlewares/marketplace-trpc.context';
 
 @Router({ alias: 'marketplaceUserRouter' })
 export class MarketplaceUserRouter {
   constructor(
     @Inject(MarketplaceUserService) private readonly userService: MarketplaceUserService,
+    private readonly marketplaceUserFormatter: MarketplaceUserFormatter,
   ) {}
 
   @Query({ output: MarketplaceUserOutputSchema })
   async getMyProfile(@Ctx() ctx: MarketplaceContextData) {
     if (!ctx.auth0Id) throw new ForbiddenException('Authentication required');
-    return this.userService.getOrCreateUser(ctx.auth0Id, ctx.displayName, ctx.email, ctx.avatarUrl);
+    const user = await this.userService.getOrCreateUser(
+      ctx.auth0Id,
+      ctx.displayName,
+      ctx.email,
+      ctx.avatarUrl,
+    );
+    return this.marketplaceUserFormatter.toDto(user);
   }
 
   @Mutation({ input: UpdateProfileInputSchema, output: MarketplaceUserOutputSchema })
   async updateMyProfile(@Ctx() ctx: MarketplaceContextData, @Input() data: UpdateProfileInput) {
     if (!ctx.auth0Id) throw new ForbiddenException('Authentication required');
-    return this.userService.updateProfile(ctx.auth0Id, data);
+    const user = await this.userService.updateProfile(ctx.auth0Id, data);
+    return this.marketplaceUserFormatter.toDto(user);
   }
 
   @Query({ input: z.string(), output: SellerProfileOutputSchema })
   async getSellerProfile(@Input() sellerId: string) {
-    return this.userService.getSellerProfile(sellerId);
+    const seller = await this.userService.getSellerProfile(sellerId);
+    return this.marketplaceUserFormatter.toSellerDto(seller);
   }
 }
