@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateStepInput,
@@ -15,13 +14,23 @@ import {
   QueryStepsOutput,
   type UpdateStepInput,
 } from '@/server/lilka/steps/domain/dtos/step.dto';
-import { StepService } from '../../domain/services/step.service';
+import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from '../../domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from '../../domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsUseCase } from '../../domain/use-cases/query-steps.use-case';
+import { QueryStepsByAgencyUseCase } from '../../domain/use-cases/query-steps-by-agency.use-case';
+import { UpdateStepUseCase } from '../../domain/use-cases/update-step.use-case';
 import { StepFormatter } from '../formatters/step.formatter';
 
 @Router({ alias: 'stepRouter' })
 export class StepRouter {
   constructor(
-    @Inject(StepService) private readonly stepService: StepService,
+    private readonly queryStepsUseCase: QueryStepsUseCase,
+    private readonly queryStepByIdUseCase: QueryStepByIdUseCase,
+    private readonly queryStepsByAgencyUseCase: QueryStepsByAgencyUseCase,
+    private readonly createStepUseCase: CreateStepUseCase,
+    private readonly updateStepUseCase: UpdateStepUseCase,
+    private readonly deleteStepUseCase: DeleteStepUseCase,
     private readonly stepFormatter: StepFormatter,
   ) {}
 
@@ -29,7 +38,7 @@ export class StepRouter {
     output: QueryStepsOutput,
   })
   async querySteps() {
-    const result = await this.stepService.querySteps();
+    const result = await this.queryStepsUseCase.execute();
     return this.stepFormatter.toPagedOutput(result);
   }
 
@@ -38,7 +47,7 @@ export class StepRouter {
     output: QueryStepByIdOutput,
   })
   async queryStepById(@Input() id: string) {
-    const step = await this.stepService.queryStepById(id);
+    const step = await this.queryStepByIdUseCase.execute(id);
     return step ? this.stepFormatter.toDto(step) : null;
   }
 
@@ -47,7 +56,7 @@ export class StepRouter {
     output: QueryStepsByAgencyOutput,
   })
   async queryStepsByAgency(@Input() agencyId: string) {
-    const steps = await this.stepService.queryStepsByAgency(agencyId);
+    const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
     return this.stepFormatter.toDtoList(steps);
   }
 
@@ -56,7 +65,7 @@ export class StepRouter {
     output: MutationCreateStepOutput,
   })
   async createStep(@Input() data: CreateStepInput) {
-    const step = await this.stepService.createStep(data);
+    const step = await this.createStepUseCase.execute(data);
     return this.stepFormatter.toDto(step);
   }
 
@@ -65,7 +74,7 @@ export class StepRouter {
     output: MutationUpdateStepOutput,
   })
   async updateStep(@Input() data: UpdateStepInput) {
-    const step = await this.stepService.updateStep(data);
+    const step = await this.updateStepUseCase.execute(data);
     return step ? this.stepFormatter.toDto(step) : null;
   }
 
@@ -74,6 +83,6 @@ export class StepRouter {
     output: MutationDeleteStepOutput,
   })
   deleteStep(@Input() id: string) {
-    return this.stepService.deleteStep(id);
+    return this.deleteStepUseCase.execute(id);
   }
 }

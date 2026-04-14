@@ -6,7 +6,13 @@ import { EventPublisherContract } from './domain/contracts/event-publisher.contr
 import { StepServiceContract } from './domain/contracts/step-service.contract';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
-import { StepService } from './domain/services/step.service';
+import { CreateStepUseCase } from './domain/use-cases/create-step.use-case';
+import { DeleteStepUseCase } from './domain/use-cases/delete-step.use-case';
+import { QueryStepByIdUseCase } from './domain/use-cases/query-step-by-id.use-case';
+import { QueryStepsUseCase } from './domain/use-cases/query-steps.use-case';
+import { QueryStepsByAgencyUseCase } from './domain/use-cases/query-steps-by-agency.use-case';
+import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
+import { QualityGateValidator } from './domain/validators/quality-gate.validator';
 import { StepFormatter } from './inbound/formatters/step.formatter';
 import { StepRouter } from './inbound/routers/step.router';
 import { StepAdapter } from './outbound/adapters/step.adapter';
@@ -17,7 +23,13 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
     StepRouter,
     StepFormatter,
     StepRepository,
-    StepService,
+    QualityGateValidator,
+    QueryStepsUseCase,
+    QueryStepByIdUseCase,
+    QueryStepsByAgencyUseCase,
+    CreateStepUseCase,
+    UpdateStepUseCase,
+    DeleteStepUseCase,
     StepAdapter,
     {
       provide: StepServiceContract,
@@ -28,6 +40,14 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
       useClass: EventPublisherAdapter,
     },
   ],
-  exports: [StepService, StepServiceContract],
+  exports: [
+    StepServiceContract,
+    QueryStepsUseCase,
+    QueryStepByIdUseCase,
+    QueryStepsByAgencyUseCase,
+    CreateStepUseCase,
+    UpdateStepUseCase,
+    DeleteStepUseCase,
+  ],
 })
 export class StepsModule {}
