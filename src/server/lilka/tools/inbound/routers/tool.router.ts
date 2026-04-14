@@ -6,23 +6,29 @@ import {
   QueryToolsOutput,
 } from '@/server/lilka/tools/domain/dtos/tool.dto';
 import { ToolService } from '../../domain/services/tool.service';
+import { ToolFormatter } from '../formatters/tool.formatter';
 
 @Router({ alias: 'toolRouter' })
 export class ToolRouter {
-  constructor(@Inject(ToolService) private readonly toolService: ToolService) {}
+  constructor(
+    @Inject(ToolService) private readonly toolService: ToolService,
+    private readonly toolFormatter: ToolFormatter,
+  ) {}
 
   @Query({
     output: QueryToolsOutput,
   })
-  queryTools() {
-    return this.toolService.queryTools();
+  async queryTools() {
+    const tools = await this.toolService.queryTools();
+    return this.toolFormatter.toDtoList(tools);
   }
 
   @Query({
     input: QueryToolByIdInput,
     output: QueryToolByIdOutput,
   })
-  queryToolById(@Input() id: string) {
-    return this.toolService.queryToolById(id);
+  async queryToolById(@Input() id: string) {
+    const tool = await this.toolService.queryToolById(id);
+    return tool ? this.toolFormatter.toDto(tool) : null;
   }
 }

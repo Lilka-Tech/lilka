@@ -1,15 +1,28 @@
 import { describe, expect, it } from 'bun:test';
+import { ToolFormatter } from '@/server/lilka/tools/inbound/formatters/tool.formatter';
 import { ToolRouter } from '@/server/lilka/tools/inbound/routers/tool.router';
 
 describe('ToolRouter', () => {
   it('delegates queryTools to service', async () => {
-    const tools = [{ id: '1', name: 'file_read' }] as any[];
+    const tools = [
+      {
+        id: '1',
+        name: 'file_read',
+        description: 'Read file',
+        source: 'system',
+        parametersSchema: {},
+      },
+    ] as any[];
 
-    const router = new ToolRouter({
-      queryTools: async () => tools,
-    } as any);
+    const formatter = new ToolFormatter();
+    const router = new ToolRouter(
+      {
+        queryTools: async () => tools,
+      } as any,
+      formatter,
+    );
 
     const result = await router.queryTools();
-    expect(result).toEqual(tools);
+    expect(result).toEqual(formatter.toDtoList(tools));
   });
 });
