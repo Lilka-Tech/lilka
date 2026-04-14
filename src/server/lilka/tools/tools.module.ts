@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
 import { ToolServiceContract } from './domain/contracts/tool-service.contract';
 import { ToolEntity } from './domain/entities/tool.entity';
@@ -14,6 +15,7 @@ import { WorkspaceToolDispatcher } from './domain/services/workspace-tool-dispat
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
+import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { ToolAdapter } from './outbound/adapters/tool.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool.registry.adapter';
 import { ToolsSeed } from './outbound/seed/tool.seed';
@@ -33,6 +35,11 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     GitValidationService,
     HttpValidationService,
     BashAdapter,
+    HttpFetchAdapter,
+    {
+      provide: HttpFetchContract,
+      useExisting: HttpFetchAdapter,
+    },
     {
       provide: ToolRegistryContract,
       useExisting: ToolRegistryAdapter,
