@@ -1,1 +1,1 @@
-export { LoginButton } from './LoginButton';
+export { LoginButton, type LoginButtonProps } from './LoginButton';

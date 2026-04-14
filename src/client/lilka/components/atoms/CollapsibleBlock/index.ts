@@ -1,1 +1,1 @@
-export { CollapsibleBlock } from './CollapsibleBlock';
+export { CollapsibleBlock, type CollapsibleVariant } from './CollapsibleBlock';
