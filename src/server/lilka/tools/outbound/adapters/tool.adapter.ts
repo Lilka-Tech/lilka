@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { ToolServiceContract } from '../../domain/contracts/tool-service.contract';
 import type { ToolEntity } from '../../domain/entities/tool.entity';
-import { ToolService } from '../../domain/services/tool.service';
+import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
+import { DeleteToolUseCase } from '../../domain/use-cases/delete-tool.use-case';
+import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
+import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
 import { ToolRegistryAdapter } from './tool.registry.adapter';
 
 @Injectable()
@@ -12,7 +16,11 @@ export class ToolAdapter extends ToolServiceContract {
   private readonly logger = new Logger(ToolAdapter.name);
 
   constructor(
-    private readonly toolService: ToolService,
+    private readonly queryToolsUseCase: QueryToolsUseCase,
+    private readonly queryToolByIdUseCase: QueryToolByIdUseCase,
+    private readonly createToolUseCase: CreateToolUseCase,
+    private readonly updateToolUseCase: UpdateToolUseCase,
+    private readonly deleteToolUseCase: DeleteToolUseCase,
     private readonly toolRegistry: ToolRegistryAdapter,
   ) {
     super();
@@ -20,12 +28,12 @@ export class ToolAdapter extends ToolServiceContract {
 
   async findAll(): Promise<Result<ToolEntity[]>> {
     this.logger.log('Fetching all tools via adapter');
-    return ResultHelper.wrap(this.toolService.queryTools());
+    return ResultHelper.wrap(this.queryToolsUseCase.execute());
   }
 
   async findById(id: string): Promise<Result<ToolEntity>> {
     this.logger.log(`Fetching tool ${id} via adapter`);
-    const tool = await this.toolService.queryToolById(id);
+    const tool = await this.queryToolByIdUseCase.execute(id);
     if (!tool) {
       return ResultHelper.fail(new Error(`Tool ${id} not found`));
     }
@@ -34,17 +42,17 @@ export class ToolAdapter extends ToolServiceContract {
 
   async findByGroup(groupId: string): Promise<Result<ToolEntity[]>> {
     this.logger.log(`Fetching tools for group ${groupId} via adapter`);
-    return ResultHelper.wrap(this.toolService.queryTools({ groupId }));
+    return ResultHelper.wrap(this.queryToolsUseCase.execute({ groupId }));
   }
 
   async create(data: Partial<ToolEntity>): Promise<Result<ToolEntity>> {
     this.logger.log('Creating tool via adapter');
-    return ResultHelper.wrap(this.toolService.createTool(data));
+    return ResultHelper.wrap(this.createToolUseCase.execute(data));
   }
 
   async update(id: string, data: Partial<ToolEntity>): Promise<Result<ToolEntity>> {
     this.logger.log(`Updating tool ${id} via adapter`);
-    const result = await this.toolService.updateTool(id, data);
+    const result = await this.updateToolUseCase.execute(id, data);
     if (!result) {
       return ResultHelper.fail(new Error(`Tool ${id} not found for update`));
     }
@@ -53,7 +61,7 @@ export class ToolAdapter extends ToolServiceContract {
 
   async delete(id: string): Promise<Result<void>> {
     this.logger.log(`Deleting tool ${id} via adapter`);
-    return ResultHelper.wrap(this.toolService.deleteTool(id));
+    return ResultHelper.wrap(this.deleteToolUseCase.execute(id));
   }
 
   buildTools(agent: { toolPermissions?: any[] }) {

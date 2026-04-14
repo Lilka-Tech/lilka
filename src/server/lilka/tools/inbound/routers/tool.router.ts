@@ -1,17 +1,18 @@
-import { Inject } from '@nestjs/common';
 import { Input, Query, Router } from 'nestjs-trpc';
 import {
   QueryToolByIdInput,
   QueryToolByIdOutput,
   QueryToolsOutput,
 } from '@/server/lilka/tools/domain/dtos/tool.dto';
-import { ToolService } from '../../domain/services/tool.service';
+import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { ToolFormatter } from '../formatters/tool.formatter';
 
 @Router({ alias: 'toolRouter' })
 export class ToolRouter {
   constructor(
-    @Inject(ToolService) private readonly toolService: ToolService,
+    private readonly queryToolsUseCase: QueryToolsUseCase,
+    private readonly queryToolByIdUseCase: QueryToolByIdUseCase,
     private readonly toolFormatter: ToolFormatter,
   ) {}
 
@@ -19,7 +20,7 @@ export class ToolRouter {
     output: QueryToolsOutput,
   })
   async queryTools() {
-    const tools = await this.toolService.queryTools();
+    const tools = await this.queryToolsUseCase.execute();
     return this.toolFormatter.toDtoList(tools);
   }
 
@@ -28,7 +29,7 @@ export class ToolRouter {
     output: QueryToolByIdOutput,
   })
   async queryToolById(@Input() id: string) {
-    const tool = await this.toolService.queryToolById(id);
+    const tool = await this.queryToolByIdUseCase.execute(id);
     return tool ? this.toolFormatter.toDto(tool) : null;
   }
 }
