@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateModelInput,
@@ -15,13 +14,23 @@ import {
   QueryModelsOutput,
 } from '@/server/lilka/models/domain/dtos/model.dto';
 import { ModelType } from '@/server/shared/domain/enums/model-type.enum';
-import { ModelService } from '../../domain/services/model.service';
+import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
+import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
+import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.use-case';
+import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
+import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
+import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
 import { ModelFormatter } from '../formatters/model.formatter';
 
 @Router({ alias: 'modelRouter' })
 export class ModelRouter {
   constructor(
-    @Inject(ModelService) private readonly modelService: ModelService,
+    private readonly queryModelsUseCase: QueryModelsUseCase,
+    private readonly queryModelByIdUseCase: QueryModelByIdUseCase,
+    private readonly queryModelsByProviderUseCase: QueryModelsByProviderUseCase,
+    private readonly createModelUseCase: CreateModelUseCase,
+    private readonly updateModelUseCase: UpdateModelUseCase,
+    private readonly deleteModelUseCase: DeleteModelUseCase,
     private readonly modelFormatter: ModelFormatter,
   ) {}
 
@@ -29,7 +38,7 @@ export class ModelRouter {
     output: QueryModelsOutput,
   })
   async queryModels() {
-    const models = await this.modelService.queryModels();
+    const models = await this.queryModelsUseCase.execute();
     return this.modelFormatter.toDtoList(models);
   }
 
@@ -38,7 +47,7 @@ export class ModelRouter {
     output: QueryModelByIdOutput,
   })
   async queryModelById(@Input() id: string) {
-    const model = await this.modelService.queryModelById(id);
+    const model = await this.queryModelByIdUseCase.execute(id);
     return model ? this.modelFormatter.toDto(model) : null;
   }
 
@@ -47,7 +56,7 @@ export class ModelRouter {
     output: QueryModelsByProviderOutput,
   })
   async queryModelsByProvider(@Input() providerId: string) {
-    const models = await this.modelService.queryModelsByProvider(providerId);
+    const models = await this.queryModelsByProviderUseCase.execute(providerId);
     return this.modelFormatter.toDtoList(models);
   }
 
@@ -56,7 +65,7 @@ export class ModelRouter {
     output: MutationCreateModelOutput,
   })
   async createModel(@Input() data: CreateModelInput) {
-    const model = await this.modelService.createModel(data);
+    const model = await this.createModelUseCase.execute(data);
     return this.modelFormatter.toDto(model);
   }
 
@@ -65,7 +74,7 @@ export class ModelRouter {
     output: MutationUpdateModelOutput,
   })
   async updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
-    const model = await this.modelService.updateModel(data.id, data);
+    const model = await this.updateModelUseCase.execute(data.id, data);
     return model ? this.modelFormatter.toDto(model) : null;
   }
 
@@ -74,6 +83,6 @@ export class ModelRouter {
     output: MutationDeleteModelOutput,
   })
   deleteModel(@Input() id: string) {
-    return this.modelService.deleteModel(id);
+    return this.deleteModelUseCase.execute(id);
   }
 }
