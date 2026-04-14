@@ -3,16 +3,20 @@ import type { INestApplication } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { PackageExportService } from '@/server/lilka/packages/domain/services/package-export.service';
-import { PackageImportService } from '@/server/lilka/packages/domain/services/package-import.service';
 import { PackageValidatorService } from '@/server/lilka/packages/domain/services/package-validator.service';
+import { ExportAgencyUseCase } from '@/server/lilka/packages/domain/use-cases/export-agency.use-case';
+import { ExportAgentUseCase } from '@/server/lilka/packages/domain/use-cases/export-agent.use-case';
+import { ExportSkillUseCase } from '@/server/lilka/packages/domain/use-cases/export-skill.use-case';
+import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { createTestApp, modules } from '../setup';
 
 let app: INestApplication;
-let exportService: PackageExportService;
-let importService: PackageImportService;
+let exportAgencyUseCase: ExportAgencyUseCase;
+let exportAgentUseCase: ExportAgentUseCase;
+let exportSkillUseCase: ExportSkillUseCase;
+let importPackageUseCase: ImportPackageUseCase;
 let validatorService: PackageValidatorService;
 let agencyRepo: Repository<AgencyEntity>;
 let agentRepo: Repository<AgentEntity>;
@@ -32,8 +36,10 @@ beforeAll(async () => {
     modules.providers,
   ]));
 
-  exportService = app.get(PackageExportService);
-  importService = app.get(PackageImportService);
+  exportAgencyUseCase = app.get(ExportAgencyUseCase);
+  exportAgentUseCase = app.get(ExportAgentUseCase);
+  exportSkillUseCase = app.get(ExportSkillUseCase);
+  importPackageUseCase = app.get(ImportPackageUseCase);
   validatorService = app.get(PackageValidatorService);
   agencyRepo = app.get('AgencyEntityRepository');
   agentRepo = app.get('AgentEntityRepository');
@@ -53,14 +59,14 @@ describe('Package Roundtrip', () => {
     });
     const savedSkill = await skillRepo.save(skill);
 
-    const pkg = await exportService.exportSkill(savedSkill.id);
+    const pkg = await exportSkillUseCase.execute(savedSkill.id);
     expect(pkg.type).toBe('skill');
     expect(pkg.skill!.name).toBe('Roundtrip Skill');
 
     const validation = await validatorService.validate(pkg);
     expect(validation.valid).toBe(true);
 
-    const result = await importService.importPackage(pkg);
+    const result = await importPackageUseCase.execute(pkg);
     expect(result.createdIds.skills).toHaveLength(1);
 
     const imported = await skillRepo.findOne({
@@ -85,11 +91,11 @@ describe('Package Roundtrip', () => {
     });
     const savedAgent = await agentRepo.save(agent);
 
-    const pkg = await exportService.exportAgent(savedAgent.id);
+    const pkg = await exportAgentUseCase.execute(savedAgent.id);
     expect(pkg.type).toBe('agent');
     expect(pkg.agent!.skillRefs).toContain('Agent Dep Skill');
 
-    const result = await importService.importPackage(pkg);
+    const result = await importPackageUseCase.execute(pkg);
     expect(result.createdIds.agents).toHaveLength(1);
     expect(result.createdIds.skills).toHaveLength(1);
   });
@@ -119,12 +125,12 @@ describe('Package Roundtrip', () => {
     } as any);
     await stepRepo.save(step);
 
-    const pkg = await exportService.exportAgency(savedAgency.id);
+    const pkg = await exportAgencyUseCase.execute(savedAgency.id);
     expect(pkg.type).toBe('agency');
     expect(pkg.agency!.steps).toHaveLength(1);
     expect(pkg.agents).toHaveLength(1);
 
-    const result = await importService.importPackage(pkg);
+    const result = await importPackageUseCase.execute(pkg);
     expect(result.createdIds.agencies).toHaveLength(1);
     expect(result.createdIds.agents).toHaveLength(1);
 

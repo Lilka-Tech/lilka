@@ -6,10 +6,12 @@ import { PackageRouter } from '@/server/lilka/packages/inbound/routers/package.r
 const formatter = new PackageFormatter();
 
 describe('PackageRouter', () => {
-  it('delegates exportAgency to export service', async () => {
+  it('delegates exportAgency to export-agency use-case', async () => {
     const mockPackage = { version: '1.0', type: 'agency' };
     const router = new PackageRouter(
-      { exportAgency: async () => mockPackage } as any,
+      { execute: async () => mockPackage } as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       formatter,
@@ -18,10 +20,12 @@ describe('PackageRouter', () => {
     expect(result).toEqual(mockPackage as any);
   });
 
-  it('delegates exportAgent to export service', async () => {
+  it('delegates exportAgent to export-agent use-case', async () => {
     const mockPackage = { version: '1.0', type: 'agent' };
     const router = new PackageRouter(
-      { exportAgent: async () => mockPackage } as any,
+      {} as any,
+      { execute: async () => mockPackage } as any,
+      {} as any,
       {} as any,
       {} as any,
       formatter,
@@ -30,10 +34,12 @@ describe('PackageRouter', () => {
     expect(result).toEqual(mockPackage as any);
   });
 
-  it('delegates exportSkill to export service', async () => {
+  it('delegates exportSkill to export-skill use-case', async () => {
     const mockPackage = { version: '1.0', type: 'skill' };
     const router = new PackageRouter(
-      { exportSkill: async () => mockPackage } as any,
+      {} as any,
+      {} as any,
+      { execute: async () => mockPackage } as any,
       {} as any,
       {} as any,
       formatter,
@@ -42,11 +48,13 @@ describe('PackageRouter', () => {
     expect(result).toEqual(mockPackage as any);
   });
 
-  it('delegates importPackage to import service', async () => {
+  it('delegates importPackage to import-package use-case', async () => {
     const mockResult = { createdIds: { skills: ['s1'] }, warnings: [] };
     const router = new PackageRouter(
       {} as any,
-      { importPackage: async () => mockResult } as any,
+      {} as any,
+      {} as any,
+      { execute: async () => mockResult } as any,
       {} as any,
       formatter,
     );
@@ -57,6 +65,8 @@ describe('PackageRouter', () => {
   it('delegates validatePackage to validator service', async () => {
     const mockResult = { valid: true, compatible: true, errors: [], warnings: [] };
     const router = new PackageRouter(
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       { validate: async () => mockResult } as any,

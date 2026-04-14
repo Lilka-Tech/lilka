@@ -1,8 +1,9 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { PackageExportService } from '../../domain/services/package-export.service';
-import { PackageImportService } from '../../domain/services/package-import.service';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
+import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-case';
+import { ExportAgentUseCase } from '../../domain/use-cases/export-agent.use-case';
+import { ExportSkillUseCase } from '../../domain/use-cases/export-skill.use-case';
+import { ImportPackageUseCase } from '../../domain/use-cases/import-package.use-case';
 import {
   type LilkaPackage,
   MutationImportPackageInput,
@@ -17,33 +18,35 @@ import { PackageFormatter } from '../formatters/package.formatter';
 @Router({ alias: 'packageRouter' })
 export class PackageRouter {
   constructor(
-    @Inject(PackageExportService) private readonly exportService: PackageExportService,
-    @Inject(PackageImportService) private readonly importService: PackageImportService,
-    @Inject(PackageValidatorService) private readonly validatorService: PackageValidatorService,
+    private readonly exportAgencyUseCase: ExportAgencyUseCase,
+    private readonly exportAgentUseCase: ExportAgentUseCase,
+    private readonly exportSkillUseCase: ExportSkillUseCase,
+    private readonly importPackageUseCase: ImportPackageUseCase,
+    private readonly validatorService: PackageValidatorService,
     private readonly packageFormatter: PackageFormatter,
   ) {}
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
   async exportAgency(@Input() id: string) {
-    const pkg = await this.exportService.exportAgency(id);
+    const pkg = await this.exportAgencyUseCase.execute(id);
     return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
   async exportAgent(@Input() id: string) {
-    const pkg = await this.exportService.exportAgent(id);
+    const pkg = await this.exportAgentUseCase.execute(id);
     return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Query({ input: QueryExportInput, output: QueryExportOutput })
   async exportSkill(@Input() id: string) {
-    const pkg = await this.exportService.exportSkill(id);
+    const pkg = await this.exportSkillUseCase.execute(id);
     return this.packageFormatter.toExportOutput(pkg);
   }
 
   @Mutation({ input: MutationImportPackageInput, output: MutationImportPackageOutput })
   async importPackage(@Input() data: LilkaPackage) {
-    const result = await this.importService.importPackage(data);
+    const result = await this.importPackageUseCase.execute(data);
     return this.packageFormatter.toImportOutput(result);
   }
 

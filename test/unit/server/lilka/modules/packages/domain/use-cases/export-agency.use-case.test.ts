@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { PackageExportService } from '@/server/lilka/packages/domain/services/package-export.service';
+import { ExportAgencyUseCase } from '@/server/lilka/packages/domain/use-cases/export-agency.use-case';
 import { AgencyPackageMapper } from '@/server/lilka/packages/outbound/mappers/agency-package.mapper';
 import { AgentPackageMapper } from '@/server/lilka/packages/outbound/mappers/agent-package.mapper';
 import { SkillPackageMapper } from '@/server/lilka/packages/outbound/mappers/skill-package.mapper';
+
+const loggerMock = { setContext: () => {}, info: () => {} } as any;
 
 function makeAgency() {
   return {
@@ -59,56 +61,28 @@ function makeAgency() {
   };
 }
 
-function makeStandaloneAgent() {
-  return {
-    id: 'agent-1',
-    name: 'Agent A',
-    description: 'An agent',
-    systemPrompt: 'You help',
-    temperature: 0.7,
-    maxTokens: null,
-    topP: null,
-    presencePenalty: null,
-    frequencyPenalty: null,
-    model: { id: 'model-1', name: 'gpt-4o', provider: { id: 'p1', name: 'openai' } },
-    toolPermissions: [],
-    skills: [],
-  };
-}
-
-function makeStandaloneSkill() {
-  return {
-    id: 'skill-1',
-    name: 'Coding',
-    description: 'Code skill',
-    group: null,
-    files: [{ id: 'f1', path: 'SKILL.md', content: '# Coding' }],
-  };
-}
-
 function makeMockPackagesRepository(overrides?: { agency?: any }) {
   const agency = overrides?.agency ?? makeAgency();
   return {
     findAgencyForExport: async (id: string) => (id === 'agency-1' ? agency : null),
-    findAgentForExport: async (id: string) => (id === 'agent-1' ? makeStandaloneAgent() : null),
-    findSkillForExport: async (id: string) => (id === 'skill-1' ? makeStandaloneSkill() : null),
     findCommandsByAgentNames: async (_names: string[]) => [],
   } as any;
 }
 
-const buildService = (repo: any) =>
-  new PackageExportService(
+const buildUseCase = (repo: any) =>
+  new ExportAgencyUseCase(
+    loggerMock,
     repo,
     new AgencyPackageMapper(),
     new AgentPackageMapper(),
     new SkillPackageMapper(),
   );
 
-describe('PackageExportService', () => {
+describe('ExportAgencyUseCase', () => {
   it('exports an agency with all dependencies', async () => {
-    const service = buildService(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackagesRepository());
 
-    const result = await service.exportAgency('agency-1');
+    const result = await useCase.execute('agency-1');
 
     expect(result.version).toBe('1.0');
     expect(result.type).toBe('agency');
@@ -134,37 +108,15 @@ describe('PackageExportService', () => {
       order: 1,
     });
 
-    const service = buildService(makeMockPackagesRepository({ agency }));
+    const useCase = buildUseCase(makeMockPackagesRepository({ agency }));
 
-    const result = await service.exportAgency('agency-1');
+    const result = await useCase.execute('agency-1');
     expect(result.agents).toHaveLength(1);
   });
 
-  it('exports a standalone agent', async () => {
-    const service = buildService(makeMockPackagesRepository());
+  it('throws on non-existent agency', async () => {
+    const useCase = buildUseCase(makeMockPackagesRepository());
 
-    const result = await service.exportAgent('agent-1');
-
-    expect(result.type).toBe('agent');
-    expect(result.agent).toBeDefined();
-    expect(result.agent!.name).toBe('Agent A');
-    expect(result.agents).toHaveLength(0);
-  });
-
-  it('exports a standalone skill', async () => {
-    const service = buildService(makeMockPackagesRepository());
-
-    const result = await service.exportSkill('skill-1');
-
-    expect(result.type).toBe('skill');
-    expect(result.skill).toBeDefined();
-    expect(result.skill!.name).toBe('Coding');
-    expect(result.skill!.files).toHaveLength(1);
-  });
-
-  it('throws on non-existent entity', async () => {
-    const service = buildService(makeMockPackagesRepository());
-
-    expect(service.exportAgency('nonexistent')).rejects.toThrow();
+    expect(useCase.execute('nonexistent')).rejects.toThrow();
   });
 });

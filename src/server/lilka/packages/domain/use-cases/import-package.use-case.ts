@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -10,6 +11,8 @@ import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-gr
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { PackageImportMapper } from '../../outbound/mappers/package-import.mapper';
 import { PackagesRepository } from '../repositories/packages.repository';
+import { NameResolverService } from '../services/name-resolver.service';
+import { PackageValidatorService } from '../services/package-validator.service';
 import type {
   LilkaPackage,
   PackageAgency,
@@ -19,23 +22,22 @@ import type {
   PackageSkill,
   PackageStep,
 } from '../types/package.types';
-import { NameResolverService } from './name-resolver.service';
-import { PackageValidatorService } from './package-validator.service';
 
 @Injectable()
-export class PackageImportService {
-  private readonly logger = new Logger(PackageImportService.name);
-
+export class ImportPackageUseCase {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly dataSource: DataSource,
     private readonly validator: PackageValidatorService,
     private readonly packagesRepository: PackagesRepository,
     private readonly packageImportMapper: PackageImportMapper,
     private readonly nameResolver: NameResolverService,
-  ) {}
+  ) {
+    this.logger.setContext(ImportPackageUseCase.name);
+  }
 
-  async importPackage(pkg: LilkaPackage): Promise<PackageImportResult> {
-    this.logger.log(`Importing package type: ${pkg.type}`);
+  async execute(pkg: LilkaPackage): Promise<PackageImportResult> {
+    this.logger.info(`Importing package type: ${pkg.type}`);
     const validation = await this.validator.validate(pkg);
     if (!validation.valid) {
       throw new Error(`Package validation failed: ${validation.errors.join('; ')}`);
