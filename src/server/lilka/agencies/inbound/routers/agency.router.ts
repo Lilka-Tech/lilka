@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
@@ -16,13 +15,23 @@ import {
   type WriteAgencyOutputInput,
 } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { AgencyService } from '../../domain/services/agency.service';
+import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
+import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
+import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
+import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
+import { WriteAgencyOutputUseCase } from '../../domain/use-cases/write-agency-output.use-case';
 import { AgencyFormatter } from '../formatters/agency.formatter';
 
 @Router({ alias: 'agencyRouter' })
 export class AgencyRouter {
   constructor(
-    @Inject(AgencyService) private readonly agencyService: AgencyService,
+    private readonly queryAgenciesUseCase: QueryAgenciesUseCase,
+    private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+    private readonly createAgencyUseCase: CreateAgencyUseCase,
+    private readonly updateAgencyUseCase: UpdateAgencyUseCase,
+    private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
+    private readonly writeAgencyOutputUseCase: WriteAgencyOutputUseCase,
     private readonly agencyFormatter: AgencyFormatter,
     private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
@@ -31,7 +40,7 @@ export class AgencyRouter {
     output: QueryAgenciesOutput,
   })
   async queryAgencies() {
-    const agencies = await this.agencyService.queryAgencies();
+    const agencies = await this.queryAgenciesUseCase.execute();
     return this.agencyFormatter.toDtoList(agencies);
   }
 
@@ -40,7 +49,7 @@ export class AgencyRouter {
     output: QueryAgencyByIdOutput,
   })
   async queryAgencyById(@Input() id: string) {
-    const agency = await this.agencyService.queryAgencyById(id);
+    const agency = await this.queryAgencyByIdUseCase.execute(id);
     return agency ? this.agencyFormatter.toDto(agency) : null;
   }
 
@@ -50,7 +59,7 @@ export class AgencyRouter {
   })
   async createAgency(@Input() data: CreateAgencyInput) {
     const agency = await this.domainErrorMapper.runMapped(() =>
-      this.agencyService.createAgency(data),
+      this.createAgencyUseCase.execute(data),
     );
     return this.agencyFormatter.toDto(agency);
   }
@@ -61,7 +70,7 @@ export class AgencyRouter {
   })
   async updateAgency(@Input() data: UpdateAgencyInput) {
     const agency = await this.domainErrorMapper.runMapped(() =>
-      this.agencyService.updateAgency(data),
+      this.updateAgencyUseCase.execute(data),
     );
     return agency ? this.agencyFormatter.toDto(agency) : null;
   }
@@ -71,7 +80,7 @@ export class AgencyRouter {
     output: MutationDeleteAgencyOutput,
   })
   deleteAgency(@Input() id: string) {
-    return this.domainErrorMapper.runMapped(() => this.agencyService.deleteAgency(id));
+    return this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(id));
   }
 
   @Mutation({
@@ -79,7 +88,7 @@ export class AgencyRouter {
   })
   writeOutput(@Input() data: WriteAgencyOutputInput) {
     return this.domainErrorMapper.runMapped(() =>
-      this.agencyService.writeOutput(data.agencyId, data.output),
+      this.writeAgencyOutputUseCase.execute(data.agencyId, data.output),
     );
   }
 }
