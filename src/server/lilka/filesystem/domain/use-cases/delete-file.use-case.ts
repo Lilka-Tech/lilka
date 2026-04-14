@@ -1,0 +1,26 @@
+import { rm, stat } from 'node:fs/promises';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import { FileValidationService } from '../services/file-validation.service';
+
+@Injectable()
+export class DeleteFileUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly fileValidator: FileValidationService,
+    private readonly eventPublisher: EventPublisherContract,
+  ) {}
+
+  async execute(filePath: string): Promise<{ success: boolean }> {
+    this.logger.info({ filePath }, 'Deleting file');
+    const validatedPath = this.fileValidator.validatePath(filePath);
+    const stats = await stat(validatedPath);
+    if (stats.isDirectory()) {
+      throw new Error('Cannot delete directories with deleteFile. Use a dedicated endpoint.');
+    }
+    await rm(validatedPath);
+    this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
+    return { success: true };
+  }
+}

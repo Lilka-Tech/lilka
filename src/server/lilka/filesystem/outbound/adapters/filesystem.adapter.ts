@@ -1,61 +1,73 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { FilesystemServiceContract } from '../../domain/contracts/filesystem-service.contract';
-import {
-  type DirectoryEntry,
-  type FileStat,
-  FilesystemService,
-  type SearchResult,
-} from '../../domain/services/filesystem.service';
+import type { DirectoryEntry, FileStat, SearchResult } from '../../domain/types/filesystem.types';
+import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
+import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
+import { ListDirectoryUseCase } from '../../domain/use-cases/list-directory.use-case';
+import { MoveFileUseCase } from '../../domain/use-cases/move-file.use-case';
+import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
+import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
+import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
+import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
 
 @Injectable()
 export class FilesystemAdapter extends FilesystemServiceContract {
-  private readonly logger = new Logger(FilesystemAdapter.name);
-
-  constructor(private readonly filesystemService: FilesystemService) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly listDirectoryUseCase: ListDirectoryUseCase,
+    private readonly readFileUseCase: ReadFileUseCase,
+    private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
+    private readonly getFileStatUseCase: GetFileStatUseCase,
+    private readonly writeFileUseCase: WriteFileUseCase,
+    private readonly deleteFileUseCase: DeleteFileUseCase,
+    private readonly moveFileUseCase: MoveFileUseCase,
+    private readonly searchFilesUseCase: SearchFilesUseCase,
+  ) {
     super();
   }
 
   async listDirectory(dirPath: string): Promise<Result<DirectoryEntry[]>> {
-    this.logger.log(`Listing directory: ${dirPath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.listDirectory(dirPath));
+    this.logger.info({ dirPath }, 'Listing directory via adapter');
+    return ResultHelper.wrap(this.listDirectoryUseCase.execute(dirPath));
   }
 
   async readFile(filePath: string): Promise<Result<string>> {
-    this.logger.log(`Reading file: ${filePath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.readFile(filePath));
+    this.logger.info({ filePath }, 'Reading file via adapter');
+    return ResultHelper.wrap(this.readFileUseCase.execute(filePath));
   }
 
   async readFileBinary(filePath: string): Promise<Result<{ base64: string; mimeType: string }>> {
-    this.logger.log(`Reading binary file: ${filePath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.readFileBinary(filePath));
+    this.logger.info({ filePath }, 'Reading binary file via adapter');
+    return ResultHelper.wrap(this.readFileBinaryUseCase.execute(filePath));
   }
 
   async getFileStat(filePath: string): Promise<Result<FileStat>> {
-    this.logger.log(`Stat file: ${filePath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.getFileStat(filePath));
+    this.logger.info({ filePath }, 'Stat file via adapter');
+    return ResultHelper.wrap(this.getFileStatUseCase.execute(filePath));
   }
 
   async writeFile(filePath: string, content: string): Promise<Result<{ success: boolean }>> {
-    this.logger.log(`Writing file: ${filePath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.writeFile(filePath, content));
+    this.logger.info({ filePath }, 'Writing file via adapter');
+    return ResultHelper.wrap(this.writeFileUseCase.execute(filePath, content));
   }
 
   async deleteFile(filePath: string): Promise<Result<{ success: boolean }>> {
-    this.logger.log(`Deleting file: ${filePath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.deleteFile(filePath));
+    this.logger.info({ filePath }, 'Deleting file via adapter');
+    return ResultHelper.wrap(this.deleteFileUseCase.execute(filePath));
   }
 
   async moveFile(
     sourcePath: string,
     destinationPath: string,
   ): Promise<Result<{ success: boolean }>> {
-    this.logger.log(`Moving file from ${sourcePath} to ${destinationPath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.moveFile(sourcePath, destinationPath));
+    this.logger.info({ sourcePath, destinationPath }, 'Moving file via adapter');
+    return ResultHelper.wrap(this.moveFileUseCase.execute(sourcePath, destinationPath));
   }
 
   async searchFiles(dirPath: string, query: string): Promise<Result<SearchResult[]>> {
-    this.logger.log(`Searching files in ${dirPath} via adapter`);
-    return ResultHelper.wrap(this.filesystemService.searchFiles(dirPath, query));
+    this.logger.info({ dirPath }, 'Searching files via adapter');
+    return ResultHelper.wrap(this.searchFilesUseCase.execute(dirPath, query));
   }
 }
