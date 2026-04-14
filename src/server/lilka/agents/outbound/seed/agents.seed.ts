@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { AgentService } from './domain/services/agent.service';
+import { AgentService } from '../../domain/services/agent.service';
 
 export const DEFAULT_AGENT_NAME = 'Assistente Geral';
 export const TURBO_AGENT_NAME = 'Turbo';
