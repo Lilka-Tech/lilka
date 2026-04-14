@@ -74,7 +74,11 @@ export class MessageService {
   }
 
   private async getUserSettings() {
-    return await this.userSettingsService.getOrCreateDefault();
+    const [settings, error] = await this.userSettingsService.getOrCreateDefault();
+    if (error || !settings) {
+      throw error ?? new Error('Failed to load user settings');
+    }
+    return settings;
   }
 
   private async applyCommandTemplate(
@@ -83,7 +87,7 @@ export class MessageService {
   ): Promise<string> {
     if (!commandId) return rawUserPrompt;
 
-    const command = await this.commandService.queryCommandById(commandId);
+    const [command] = await this.commandService.queryCommandById(commandId);
     const template = command?.inputTemplate;
     if (!template) return rawUserPrompt;
 

@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { SkillServiceContract } from '../../domain/contracts/skill-service.contract';
 import type { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillService } from '../../domain/services/skill.service';
@@ -12,43 +11,38 @@ export class SkillAdapter extends SkillServiceContract {
     super();
   }
 
-  async findAll(): Promise<Result<SkillEntity[]>> {
+  async findAll(): Promise<SkillEntity[]> {
     this.logger.log('Fetching all skills via adapter');
-    return ResultHelper.wrap(this.skillService.findAll());
+    return this.skillService.findAll();
   }
 
-  async findById(id: string): Promise<Result<SkillEntity>> {
+  async findById(id: string): Promise<SkillEntity | null> {
     this.logger.log(`Fetching skill ${id} via adapter`);
-    const skill = await this.skillService.findById(id);
-    if (!skill) {
-      return ResultHelper.fail(new Error(`Skill ${id} not found`));
-    }
-    return ResultHelper.ok(skill);
+    return this.skillService.findById(id);
   }
 
-  async findByIds(ids: string[]): Promise<Result<SkillEntity[]>> {
+  async findByIds(ids: string[]): Promise<SkillEntity[]> {
     this.logger.log(`Fetching skills ${ids.length} via adapter`);
-    return ResultHelper.wrap(this.skillService.findByIds(ids));
+    return this.skillService.findByIds(ids);
   }
 
-  async findByGroup(groupId: string): Promise<Result<SkillEntity[]>> {
-    this.logger.log(`Fetching skills for group ${groupId} via adapter`);
-    return ResultHelper.ok([]); // Implementation pending in service
+  async findByGroup(_groupId: string): Promise<SkillEntity[]> {
+    this.logger.log(`Fetching skills for group ${_groupId} via adapter`);
+    return []; // Implementation pending in service
   }
 
-  async create(data: Partial<SkillEntity>): Promise<Result<SkillEntity>> {
+  async create(data: Partial<SkillEntity>): Promise<SkillEntity> {
     this.logger.log('Creating skill via adapter');
-    return ResultHelper.wrap(this.skillService.create(data as any));
+    return this.skillService.create(data as any);
   }
 
-  async update(id: string, data: Partial<SkillEntity>): Promise<Result<SkillEntity>> {
+  async update(id: string, data: Partial<SkillEntity>): Promise<SkillEntity> {
     this.logger.log(`Updating skill ${id} via adapter`);
-    return ResultHelper.wrap(this.skillService.update({ id, ...data } as any));
+    return this.skillService.update({ id, ...data } as any);
   }
 
-  async delete(id: string): Promise<Result<void>> {
+  async delete(id: string): Promise<void> {
     this.logger.log(`Deleting skill ${id} via adapter`);
     await this.skillService.delete(id);
-    return ResultHelper.ok(undefined);
   }
 }

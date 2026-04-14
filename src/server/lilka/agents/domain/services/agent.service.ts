@@ -77,7 +77,7 @@ export class AgentService {
     });
 
     if (data.modelId) {
-      const model = await this.modelsContract.findById(data.modelId);
+      const [model] = await this.modelsContract.findById(data.modelId);
       if (model) agent.model = model;
     }
 
@@ -127,7 +127,7 @@ export class AgentService {
       if (data.modelId === null) {
         agent.model = undefined;
       } else {
-        const model = await this.modelsContract.findById(data.modelId);
+        const [model] = await this.modelsContract.findById(data.modelId);
         agent.model = model ?? undefined;
       }
     }

@@ -120,7 +120,7 @@ export class ModelsSeed {
     headers: Record<string, string>,
     query?: Record<string, string>,
   ): Promise<T | null> {
-    const response = await this.retryHelper.withBackoff(
+    const [response, error] = await this.retryHelper.withBackoff(
       () =>
         this.httpPort.get<T>({
           url,
@@ -130,6 +130,11 @@ export class ModelsSeed {
         }),
       { retries: 2, initialMs: 500 },
     );
+
+    if (error || !response) {
+      this.logger.warn(`Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`);
+      return null;
+    }
 
     if (response.statusCode !== 200) {
       this.logger.warn(`Failed to fetch from ${providerName} API. Status: ${response.statusCode}`);
