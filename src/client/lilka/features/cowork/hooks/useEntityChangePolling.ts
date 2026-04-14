@@ -52,24 +52,17 @@ export function useEntityChangePolling() {
   const lastCheckedRef = useRef(Date.now());
 
   useEffect(() => {
-    const intervalId = setInterval(async () => {
-      try {
-        const changes = await utils.changesRouter.getEntityChanges.fetch(lastCheckedRef.current);
-
-        const changedTypes = Object.keys(changes);
-        if (changedTypes.length > 0) {
-          const maxTs = Math.max(...Object.values(changes), lastCheckedRef.current);
-          lastCheckedRef.current = maxTs;
-
-          for (const entityType of changedTypes) {
-            const invalidator = ENTITY_QUERY_MAP[entityType];
-            if (invalidator) {
-              invalidator(utils);
-            }
-          }
+    // The server-side changes router has been removed. Until a new change-feed
+    // mechanism lands, fall back to invalidating all known entity queries on a
+    // fixed interval so the UI stays roughly up to date.
+    const intervalId = setInterval(() => {
+      lastCheckedRef.current = Date.now();
+      for (const invalidator of Object.values(ENTITY_QUERY_MAP)) {
+        try {
+          invalidator(utils);
+        } catch {
+          // Silently ignore invalidation errors
         }
-      } catch {
-        // Silently ignore polling errors — server may be temporarily unavailable
       }
     }, POLLING_INTERVAL_MS);
 
