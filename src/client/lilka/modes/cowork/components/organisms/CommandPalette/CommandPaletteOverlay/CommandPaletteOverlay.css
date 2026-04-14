@@ -1,0 +1,55 @@
+.lilka-cmd-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--panel-translucent-low);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 15vh;
+  z-index: var(--z-modal);
+}
+
+.cmd-palette-container {
+  width: 100%;
+  max-width: 640px;
+  background: var(--surface-container);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  animation: slideDown 0.2s ease-out;
+}
+
+.cmd-results {
+  padding: var(--spacing-4) 0;
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.results-label {
+  padding: 0 var(--spacing-6);
+  margin-bottom: var(--spacing-2);
+  color: var(--on-surface-variant);
+}
+
+.results-list {
+  padding: 0 var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
