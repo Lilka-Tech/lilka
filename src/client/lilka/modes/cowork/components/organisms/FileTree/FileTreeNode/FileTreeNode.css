@@ -1,0 +1,47 @@
+.file-tree-node {
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  user-select: none;
+  transition: background 0.1s;
+}
+
+.file-tree-node:hover {
+  background: var(--surface-container-high);
+}
+
+.file-tree-node.selected {
+  background: var(--surface-container-highest);
+}
+
+.file-tree-chevron {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s;
+  color: var(--on-surface-variant);
+}
+
+.file-tree-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.file-tree-chevron.hidden {
+  visibility: hidden;
+}
+
+.file-tree-name {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-tree-children {
+  display: flex;
+  flex-direction: column;
+}

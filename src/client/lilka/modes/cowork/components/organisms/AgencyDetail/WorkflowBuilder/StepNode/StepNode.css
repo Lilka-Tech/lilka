@@ -1,0 +1,217 @@
+.step-node {
+  min-width: 220px;
+  max-width: 280px;
+  min-height: 72px;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--surface-container);
+  border: 2px solid var(--outline-variant);
+  border-left: 3px solid var(--node-cyan);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+  position: relative;
+}
+
+.step-node:hover {
+  border-color: var(--outline);
+}
+
+.step-node--selected {
+  border-color: var(--secondary-container);
+  box-shadow: 0 0 0 1px var(--secondary-container);
+  max-width: 400px;
+  min-width: 320px;
+  cursor: default;
+}
+
+.step-node--overlay {
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+.step-node--subagency {
+  border-left: 3px solid var(--node-green);
+}
+
+.step-node--entrypoint {
+  border-color: var(--accent);
+}
+
+.step-node--executing {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 12px rgba(var(--primary-rgb, 100, 140, 255), 0.3);
+  animation: pulse-execute 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-execute {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--primary),
+      0 0 8px rgba(100, 140, 255, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--primary),
+      0 0 16px rgba(100, 140, 255, 0.4);
+  }
+}
+
+.step-node__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.step-node__drag-handle {
+  cursor: grab;
+  color: var(--on-surface-variant);
+  opacity: 0.4;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px;
+  transition: opacity 0.15s;
+}
+
+.step-node:hover .step-node__drag-handle {
+  opacity: 0.8;
+}
+
+.step-node__drag-handle:active {
+  cursor: grabbing;
+}
+
+.step-node__name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.step-node__entrypoint-badge {
+  margin-right: var(--spacing-1);
+}
+
+.step-node__delete {
+  background: none;
+  border: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  display: flex;
+  align-items: center;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
+}
+
+.step-node:hover .step-node__delete {
+  opacity: 1;
+}
+
+.step-node__delete:hover {
+  color: var(--error);
+}
+
+.step-node__badges {
+  display: flex;
+  gap: var(--spacing-1);
+  flex-wrap: wrap;
+  margin-top: var(--spacing-2);
+}
+
+/* Inline editing */
+.step-node__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.step-edit-inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step-edit-inline-label {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.step-edit-inline-textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-2);
+  color: var(--on-surface);
+  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+  box-sizing: border-box;
+}
+
+.step-edit-inline-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.step-edit-inline-actions {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-1);
+}
+
+.step-node--parallel {
+  border-left: 3px solid var(--node-blue);
+  min-width: 220px;
+  max-width: 280px;
+}
+
+/* Sub-agência dentro de paralelo: verde prevalece */
+.step-node--parallel.step-node--subagency {
+  border-left: 3px solid var(--node-green);
+}
+
+.step-node--output {
+  border-color: var(--outline);
+}
+
+.step-node__agent-name {
+  margin-top: var(--spacing-1);
+  font-size: var(--text-xs);
+  opacity: 0.7;
+}
+
+.step-node__agent-name--empty {
+  opacity: 0.4;
+  font-style: italic;
+}
+
+.step-node--quality-gate {
+  border-color: var(--color-warning);
+  background-color: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
+}
+
+.step-node--quality-gate .step-node__header {
+  border-bottom-color: color-mix(in srgb, var(--color-warning) 20%, transparent);
+}
+
+.step-node__return-target {
+  font-size: var(--font-size-xs);
+  opacity: 0.7;
+}
