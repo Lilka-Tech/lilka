@@ -14,7 +14,17 @@ import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
 import type { TriggerForm } from './trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
-import './TriggersDashboard.css';
+import {
+  triggerCardBadges,
+  triggerCardHeader,
+  triggerCardHeaderBadges,
+  triggerForm,
+  triggerFormActions,
+  triggersContent,
+  triggersHeaderActions,
+  triggersList,
+  triggersRoot,
+} from './triggers-styles';
 
 const emptyForm: TriggerForm = DEFAULT_FILE_WATCH_FORM;
 
@@ -87,7 +97,7 @@ export const TriggersDashboard: React.FC = () => {
   };
 
   return (
-    <div className="lilka-triggers-dashboard">
+    <div className={triggersRoot}>
       <PanelHeader
         title="Triggers"
         icon="zap"
@@ -97,22 +107,22 @@ export const TriggersDashboard: React.FC = () => {
         }}
         actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'}
       />
-      <div className="triggers-content">
-        <div className="triggers-header-actions">
+      <div className={triggersContent}>
+        <div className={triggersHeaderActions}>
           <Typography variant="body" color="surface-variant">
             Configure triggers que disparam agências automaticamente.
           </Typography>
         </div>
 
         {showForm && (
-          <div ref={formRef} className="trigger-form">
+          <div ref={formRef} className={triggerForm}>
             <Typography variant="label">Novo Trigger</Typography>
             <TriggerFormFields
               form={form}
               onChange={(newForm) => setForm(newForm)}
               agencies={agencies}
             />
-            <div className="trigger-form-actions">
+            <div className={triggerFormActions}>
               <Button
                 variant="primary"
                 size="sm"
@@ -133,7 +143,7 @@ export const TriggersDashboard: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="triggers-list">
+        <div className={triggersList}>
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando triggers...
@@ -159,9 +169,9 @@ export const TriggersDashboard: React.FC = () => {
                   setActivePanel('TRIGGER_DETAIL');
                 }}
               >
-                <div className="trigger-card-header">
+                <div className={triggerCardHeader}>
                   <Typography variant="body">{getTriggerTitle(trigger)}</Typography>
-                  <div className="trigger-card-header-badges">
+                  <div className={triggerCardHeaderBadges}>
                     <Badge
                       label={trigger.type === 'cron' ? 'Cron' : 'File Watch'}
                       variant="primary"
@@ -174,7 +184,7 @@ export const TriggersDashboard: React.FC = () => {
                     />
                   </div>
                 </div>
-                <div className="trigger-card-badges">
+                <div className={triggerCardBadges}>
                   <Badge
                     label={`Agência: ${getAgencyName(trigger.agencyId)}`}
                     variant="primary"

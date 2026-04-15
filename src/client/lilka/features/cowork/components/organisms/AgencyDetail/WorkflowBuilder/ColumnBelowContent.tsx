@@ -1,8 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AddStepButton } from './AddStepButton';
-import type { StepData, WorkflowColumn } from './useWorkflowSteps';
+import { cn } from '@/client/lilka/lib/utils';
+import {
+  ADD_STEP_BTN_BASE,
+  ADD_STEP_BTN_TEXT,
+  ADD_STEP_WRAPPER_BASE,
+  ADD_STEP_WRAPPER_BELOW,
+  AddStepButton,
+} from './AddStepButton';
+import type { WorkflowColumn } from './useWorkflowSteps';
 
 interface ColumnBelowContentProps {
   column: WorkflowColumn;
@@ -19,15 +25,23 @@ interface ColumnBelowContentProps {
 const DISABLED_MSG =
   'Para criar step paralelo ou sub-agência, crie steps que não sejam entry ou output';
 
+const subAgencySelect = cn(
+  'w-full min-w-[160px] bg-[var(--surface-container-high)]',
+  'border border-[var(--outline-variant)] rounded-sm',
+  'px-[var(--spacing-2)] py-[var(--spacing-1-5)]',
+  'text-[var(--on-surface)] text-xs font-[var(--font-family-base)]',
+  'focus:outline-none focus:border-[hsl(var(--accent))]',
+);
+
 const SubAgencySelect: React.FC<{
   stepId: string;
   agencies: { id: string; name: string }[];
   onSelect: (stepId: string, agencyId: string) => void;
   onClose: () => void;
 }> = ({ stepId, agencies, onSelect, onClose }) => (
-  <div className="sub-agency-select-inline">
+  <div className="mt-[var(--spacing-2)]">
     <select
-      className="sub-agency-select"
+      className={subAgencySelect}
       defaultValue=""
       onChange={(e) => {
         if (e.target.value) onSelect(stepId, e.target.value);
@@ -90,10 +104,10 @@ export const ColumnBelowContent: React.FC<ColumnBelowContentProps> = ({
 
   if (hasParallels) {
     return (
-      <div className="add-step-btn-wrapper add-step-btn-wrapper--below">
+      <div className={cn(ADD_STEP_WRAPPER_BASE, ADD_STEP_WRAPPER_BELOW)}>
         <button
           type="button"
-          className="add-step-btn add-step-btn--text"
+          className={cn(ADD_STEP_BTN_BASE, ADD_STEP_BTN_TEXT)}
           onClick={() => onAddParallel(step.id)}
           aria-label="Adicionar step paralelo"
         >

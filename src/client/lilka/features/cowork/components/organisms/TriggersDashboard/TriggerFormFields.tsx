@@ -3,8 +3,22 @@ import { useEffect, useState } from 'react';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Input } from '@/client/lilka/components/ui/input';
 import { trpc } from '@/client/lilka/service';
+import { cn } from '@/client/lilka/lib/utils';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from './trigger-form.types';
 import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
+import {
+  triggerCheckbox,
+  triggerCronValidation,
+  triggerCronValidationInvalid,
+  triggerCronValidationValid,
+  triggerFormCheckboxes,
+  triggerFormFields,
+  triggerFormLabel,
+  triggerFormRow,
+  triggerTypeBtn,
+  triggerTypeBtnActive,
+  triggerTypeSelector,
+} from './triggers-styles';
 
 interface TriggerFormFieldsProps {
   form: TriggerForm;
@@ -59,26 +73,26 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
   };
 
   return (
-    <div className="trigger-form-fields">
-      <div className="trigger-type-selector">
+    <div className={triggerFormFields}>
+      <div className={triggerTypeSelector}>
         <button
           type="button"
-          className={`trigger-type-btn ${form.type === 'file-watch' ? 'trigger-type-btn--active' : ''}`}
+          className={cn(triggerTypeBtn, form.type === 'file-watch' && triggerTypeBtnActive)}
           onClick={() => handleTypeChange('file-watch')}
         >
           File Watch
         </button>
         <button
           type="button"
-          className={`trigger-type-btn ${form.type === 'cron' ? 'trigger-type-btn--active' : ''}`}
+          className={cn(triggerTypeBtn, form.type === 'cron' && triggerTypeBtnActive)}
           onClick={() => handleTypeChange('cron')}
         >
           Cron
         </button>
       </div>
 
-      <div className="trigger-form-row">
-        <span className="trigger-form-label">Agência</span>
+      <div className={triggerFormRow}>
+        <span className={triggerFormLabel}>Agência</span>
         <Select
           fullWidth
           value={form.agencyId}
@@ -90,16 +104,16 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
 
       {form.type === 'file-watch' && (
         <>
-          <div className="trigger-form-row">
-            <span className="trigger-form-label">Caminho da Pasta</span>
+          <div className={triggerFormRow}>
+            <span className={triggerFormLabel}>Caminho da Pasta</span>
             <Input
               fullWidth
               value={form.folderPath}
               onChange={(e) => updateField('folderPath', e.target.value)}
             />
           </div>
-          <div className="trigger-form-row">
-            <span className="trigger-form-label">Padrão de Arquivo (regex)</span>
+          <div className={triggerFormRow}>
+            <span className={triggerFormLabel}>Padrão de Arquivo (regex)</span>
             <Input
               fullWidth
               value={form.filePattern}
@@ -107,8 +121,8 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
               placeholder="Ex: \.csv$"
             />
           </div>
-          <div className="trigger-form-checkboxes">
-            <label className="trigger-checkbox">
+          <div className={triggerFormCheckboxes}>
+            <label className={triggerCheckbox}>
               <input
                 type="checkbox"
                 checked={form.isActive}
@@ -116,7 +130,7 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
               />
               Ativo
             </label>
-            <label className="trigger-checkbox">
+            <label className={triggerCheckbox}>
               <input
                 type="checkbox"
                 checked={form.watchForAdditions}
@@ -124,7 +138,7 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
               />
               Observar adições
             </label>
-            <label className="trigger-checkbox">
+            <label className={triggerCheckbox}>
               <input
                 type="checkbox"
                 checked={form.watchForModifications}
@@ -138,8 +152,8 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
 
       {form.type === 'cron' && (
         <>
-          <div className="trigger-form-row">
-            <span className="trigger-form-label">Expressão Cron</span>
+          <div className={triggerFormRow}>
+            <span className={triggerFormLabel}>Expressão Cron</span>
             <Input
               fullWidth
               value={form.cronExpression}
@@ -148,14 +162,17 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
             />
             {cronValidation !== null && form.cronExpression && (
               <span
-                className={`trigger-cron-validation ${cronValidation.valid ? 'trigger-cron-validation--valid' : 'trigger-cron-validation--invalid'}`}
+                className={cn(
+                  triggerCronValidation,
+                  cronValidation.valid ? triggerCronValidationValid : triggerCronValidationInvalid,
+                )}
               >
                 {cronValidation.valid ? 'Expressão válida' : 'Expressão inválida'}
               </span>
             )}
           </div>
-          <div className="trigger-form-row">
-            <span className="trigger-form-label">Timezone (opcional)</span>
+          <div className={triggerFormRow}>
+            <span className={triggerFormLabel}>Timezone (opcional)</span>
             <Input
               fullWidth
               value={form.timezone}
@@ -163,8 +180,8 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
               placeholder="Ex: America/Sao_Paulo"
             />
           </div>
-          <div className="trigger-form-checkboxes">
-            <label className="trigger-checkbox">
+          <div className={triggerFormCheckboxes}>
+            <label className={triggerCheckbox}>
               <input
                 type="checkbox"
                 checked={form.isActive}

@@ -7,8 +7,67 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';
+import { cn } from '@/client/lilka/lib/utils';
 import { ModalityBadges } from '../../../ModalityBadges/ModalityBadges';
-import './StepNode.css';
+
+const stepNodeBase = cn(
+  'group/step-node',
+  'min-w-[220px] max-w-[280px] min-h-[72px]',
+  'px-[var(--spacing-4)] py-[var(--spacing-3)]',
+  'bg-[var(--surface-container)] border-2 border-[var(--outline-variant)]',
+  'rounded-[var(--radius-md)] cursor-pointer select-none relative',
+  'transition-[border-color,box-shadow] duration-150',
+  'border-l-[3px] border-l-[#22d3ee]',
+  'hover:border-[var(--outline)]',
+);
+
+const stepNodeSelected =
+  'border-[var(--secondary-container)] shadow-[0_0_0_1px_var(--secondary-container)] max-w-[400px] min-w-[320px] cursor-default';
+const stepNodeOverlay = 'shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-grabbing';
+const stepNodeSubagency = 'border-l-[3px] border-l-[#10b981]';
+const stepNodeEntrypoint = 'border-[hsl(var(--accent))]';
+const stepNodeExecuting = cn(
+  'border-[hsl(var(--accent))]',
+  'shadow-[0_0_0_2px_hsl(var(--accent)),0_0_12px_rgba(100,140,255,0.3)]',
+  'motion-safe:animate-pulse-execute',
+);
+const stepNodeParallel = 'border-l-[3px] border-l-[#3b82f6] min-w-[220px] max-w-[280px]';
+const stepNodeOutput = 'border-[var(--outline)]';
+const stepNodeQualityGate =
+  'border-[hsl(var(--color-warning))] bg-[color-mix(in_srgb,hsl(var(--color-warning))_6%,var(--surface-container))]';
+
+const stepNodeHeader = 'flex justify-between items-center gap-[var(--spacing-2)]';
+const dragHandle = cn(
+  'cursor-grab text-[var(--on-surface-variant)] opacity-40 flex items-center shrink-0 p-0.5',
+  'transition-opacity duration-150',
+  'group-hover/step-node:opacity-80 active:cursor-grabbing',
+);
+const stepName = 'font-medium whitespace-nowrap overflow-hidden text-ellipsis flex-1';
+const deleteBtn = cn(
+  'bg-transparent border-0 text-[var(--on-surface-variant)] cursor-pointer p-0.5 rounded-sm',
+  'flex items-center opacity-0 transition-[opacity,color] duration-150',
+  'group-hover/step-node:opacity-100 hover:text-[var(--error)]',
+);
+const badges = 'flex gap-[var(--spacing-1)] flex-wrap mt-[var(--spacing-2)]';
+
+const editContainer = cn(
+  'flex flex-col gap-[var(--spacing-2)]',
+  'mt-[var(--spacing-3)] pt-[var(--spacing-3)]',
+  'border-t border-[var(--outline-variant)]',
+);
+const inlineField = 'flex flex-col gap-0.5';
+const inlineLabel = 'text-[11px] text-[var(--on-surface-variant)]';
+const inlineTextarea = cn(
+  'w-full min-h-[64px] resize-y box-border',
+  'bg-[var(--surface-container-high)] border border-[var(--outline-variant)]',
+  'rounded-sm p-[var(--spacing-2)]',
+  'text-[var(--on-surface)] font-sans text-sm',
+  'focus:outline-none focus:border-[hsl(var(--accent))]',
+);
+
+const agentNameClass = 'mt-[var(--spacing-1)] text-xs opacity-70';
+const agentNameEmpty = 'opacity-40 italic';
+const returnTarget = 'text-xs opacity-70';
 
 export interface StepNodeProps {
   id: string;
@@ -156,19 +215,17 @@ export const StepNode: React.FC<StepNodeProps> = ({
         ? agencyName
         : name;
 
-  const classNames = [
-    'step-node',
-    isSelected && 'step-node--selected',
-    isOverlay && 'step-node--overlay',
-    isSubAgency && 'step-node--subagency',
-    isEntrypoint && 'step-node--entrypoint',
-    isOutput && 'step-node--output',
-    isExecuting && 'step-node--executing',
-    isParallel && 'step-node--parallel',
-    isQualityGate && 'step-node--quality-gate',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const classNames = cn(
+    stepNodeBase,
+    isParallel && stepNodeParallel,
+    isSubAgency && stepNodeSubagency,
+    isEntrypoint && stepNodeEntrypoint,
+    isOutput && stepNodeOutput,
+    isQualityGate && stepNodeQualityGate,
+    isExecuting && stepNodeExecuting,
+    isSelected && stepNodeSelected,
+    isOverlay && stepNodeOverlay,
+  );
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -177,18 +234,18 @@ export const StepNode: React.FC<StepNodeProps> = ({
 
   return (
     <div ref={setRefs} style={style} className={classNames} onClick={handleClick}>
-      <div className="step-node__header">
+      <div className={stepNodeHeader}>
         {isDraggable && !isSelected && (
-          <span className="step-node__drag-handle" {...sortable.listeners} {...sortable.attributes}>
+          <span className={dragHandle} {...sortable.listeners} {...sortable.attributes}>
             <Icon name="menu" size={12} />
           </span>
         )}
-        <Typography variant="body" className="step-node__name">
+        <Typography variant="body" className={stepName}>
           {displayName}
         </Typography>
         {onDelete && !isEntrypoint && !isOutput && (
           <button
-            className="step-node__delete"
+            className={deleteBtn}
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
@@ -204,23 +261,23 @@ export const StepNode: React.FC<StepNodeProps> = ({
       {!isSelected && !isOverlay && (
         <>
           {isSubAgency ? (
-            <Typography variant="label" color="surface-variant" className="step-node__agent-name">
+            <Typography variant="label" color="surface-variant" className={agentNameClass}>
               Sub-agência
             </Typography>
           ) : agentName ? (
-            <Typography variant="label" color="surface-variant" className="step-node__agent-name">
+            <Typography variant="label" color="surface-variant" className={agentNameClass}>
               {agentName}
             </Typography>
           ) : !isEntrypoint && !isOutput && !hasParallels ? (
             <Typography
               variant="label"
               color="surface-variant"
-              className="step-node__agent-name step-node__agent-name--empty"
+              className={cn(agentNameClass, agentNameEmpty)}
             >
               Sem agente
             </Typography>
           ) : null}
-          <div className="step-node__badges">
+          <div className={badges}>
             {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
             {isOutput && <Badge label="Output" variant="outline" size="sm" />}
             {(reexecutions ?? 0) > 0 && (
@@ -228,11 +285,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
             )}
             {isQualityGate && <Badge label="QA" variant="outline" size="sm" />}
             {isQualityGate && returnToStepName && (
-              <Typography
-                variant="label"
-                color="surface-variant"
-                className="step-node__return-target"
-              >
+              <Typography variant="label" color="surface-variant" className={returnTarget}>
                 ↩ {returnToStepName}
               </Typography>
             )}
@@ -251,10 +304,10 @@ export const StepNode: React.FC<StepNodeProps> = ({
       )}
 
       {isSelected && !isOverlay && (
-        <div className="step-node__edit" onClick={(e) => e.stopPropagation()}>
+        <div className={editContainer} onClick={(e) => e.stopPropagation()}>
           {isSubAgency && !isParallel ? (
-            <div className="step-edit-inline-field">
-              <span className="step-edit-inline-label">Sub-agência</span>
+            <div className={inlineField}>
+              <span className={inlineLabel}>Sub-agência</span>
               <Select
                 fullWidth
                 value={form.subAgencyId}
@@ -265,8 +318,8 @@ export const StepNode: React.FC<StepNodeProps> = ({
             </div>
           ) : (
             <>
-              <div className="step-edit-inline-field">
-                <span className="step-edit-inline-label">Nome</span>
+              <div className={inlineField}>
+                <span className={inlineLabel}>Nome</span>
                 <Input
                   fullWidth
                   value={isEntrypoint ? 'Input' : isOutput ? 'Output' : form.name}
@@ -277,18 +330,18 @@ export const StepNode: React.FC<StepNodeProps> = ({
               </div>
               {!isEntrypoint && !isOutput && !hasParallels && (
                 <>
-                  <div className="step-edit-inline-field">
-                    <span className="step-edit-inline-label">Descrição</span>
+                  <div className={inlineField}>
+                    <span className={inlineLabel}>Descrição</span>
                     <textarea
-                      className="step-edit-inline-textarea"
+                      className={inlineTextarea}
                       value={form.description || ''}
                       onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                       placeholder="Descreva o objetivo deste step"
                       rows={3}
                     />
                   </div>
-                  <div className="step-edit-inline-field">
-                    <span className="step-edit-inline-label">Agente</span>
+                  <div className={inlineField}>
+                    <span className={inlineLabel}>Agente</span>
                     <Select
                       fullWidth
                       value={form.agentId}
@@ -297,8 +350,8 @@ export const StepNode: React.FC<StepNodeProps> = ({
                       options={agents.map((a) => ({ value: a.id, label: a.name }))}
                     />
                   </div>
-                  <div className="step-edit-inline-field">
-                    <span className="step-edit-inline-label">Re-execuções</span>
+                  <div className={inlineField}>
+                    <span className={inlineLabel}>Re-execuções</span>
                     <Input
                       type="number"
                       value={String(form.numberOfReexecutions)}

@@ -7,8 +7,8 @@ import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CreateSkill } from './CreateSkill';
 import { InstalledSkills } from './InstalledSkills';
 import { SearchSkills } from './SearchSkills';
+import { skillsBody, skillsRoot } from './skills-styles';
 import { useSkillsDashboard } from './useSkillsDashboard';
-import './SkillsDashboard.css';
 
 type Tab = 'installed' | 'search' | 'create';
 
@@ -28,7 +28,7 @@ export const SkillsDashboard: React.FC = () => {
   };
 
   return (
-    <div className="lilka-skills-dash">
+    <div className={skillsRoot}>
       <PanelHeader title="Skills" icon="sparkles">
         <TabItem
           label="Instaladas"
@@ -47,7 +47,7 @@ export const SkillsDashboard: React.FC = () => {
         />
       </PanelHeader>
 
-      <div className="skills-body">
+      <div className={skillsBody}>
         {activeTab === 'installed' && (
           <InstalledSkills
             skills={skills.skills}

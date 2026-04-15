@@ -11,11 +11,37 @@ import { useCallback, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
+import { cn } from '@/client/lilka/lib/utils';
 import { StepEditPanel } from './StepEditPanel';
 import { StepNode } from './StepNode';
 import { type StepData, useWorkflowSteps } from './useWorkflowSteps';
 import { WorkflowCanvas } from './WorkflowCanvas';
-import './WorkflowBuilder.css';
+
+const builder = 'flex flex-col gap-[var(--spacing-4)]';
+const builderExpanded =
+  'fixed inset-0 z-[100] bg-[var(--surface-basis)] p-[var(--spacing-4)] overflow-hidden';
+const builderHeader = 'flex justify-between items-center';
+const zoomControls = 'flex items-center gap-[var(--spacing-1)]';
+const zoomLabel = cn(
+  'bg-transparent border-0 text-[var(--on-surface-variant)] text-xs cursor-pointer',
+  'px-[var(--spacing-2)] py-[var(--spacing-1)] rounded-sm min-w-[44px] text-center',
+  'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+);
+const expandBtn = cn(
+  'bg-transparent border border-[var(--outline-variant)] text-[var(--on-surface-variant)]',
+  'cursor-pointer p-[var(--spacing-1)] rounded-sm flex items-center justify-center',
+  'transition-colors duration-150 ml-[var(--spacing-2)]',
+  'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+);
+const viewport = cn(
+  'overflow-auto border border-[var(--outline-variant)] rounded-[var(--radius-lg)]',
+  'bg-[var(--surface-container-lowest)] min-h-[500px] cursor-default',
+  '[background-image:radial-gradient(circle,var(--outline-variant)_1px,transparent_1px)]',
+  '[background-size:20px_20px]',
+);
+const viewportPanning = 'cursor-grabbing select-none';
+const viewportExpanded = 'flex-1 min-h-0';
+const scaler = 'origin-top-left inline-block min-w-full';
 
 interface WorkflowBuilderProps {
   agencyId: string;
@@ -147,7 +173,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
 
   if (workflow.isLoading) {
     return (
-      <div className="workflow-builder">
+      <div className={builder}>
         <Typography variant="body" color="surface-variant">
           Carregando workflow...
         </Typography>
@@ -156,14 +182,14 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
   }
 
   return (
-    <div className={`workflow-builder ${isExpanded ? 'workflow-builder--expanded' : ''}`}>
-      <div className="workflow-builder__header">
+    <div className={cn(builder, isExpanded && builderExpanded)}>
+      <div className={builderHeader}>
         <Typography variant="title">{agencyName || 'Workflow'}</Typography>
-        <div className="workflow-zoom-controls">
+        <div className={zoomControls}>
           <Button variant="ghost" size="sm" onClick={zoomOut} disabled={zoom <= ZOOM_MIN}>
             −
           </Button>
-          <button type="button" className="zoom-label" onClick={zoomReset}>
+          <button type="button" className={zoomLabel} onClick={zoomReset}>
             {Math.round(zoom * 100)}%
           </button>
           <Button variant="ghost" size="sm" onClick={zoomIn} disabled={zoom >= ZOOM_MAX}>
@@ -171,7 +197,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
           </Button>
           <button
             type="button"
-            className="workflow-expand-btn"
+            className={expandBtn}
             onClick={() => setIsExpanded(!isExpanded)}
             aria-label={isExpanded ? 'Recolher workflow' : 'Expandir workflow'}
           >
@@ -181,14 +207,14 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
       </div>
       <div
         ref={viewportRef}
-        className={`workflow-canvas-viewport ${isPanning ? 'workflow-canvas-viewport--panning' : ''}`}
+        className={cn(viewport, isPanning && viewportPanning, isExpanded && viewportExpanded)}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
       >
-        <div className="workflow-canvas-scaler" style={{ transform: `scale(${zoom})` }}>
+        <div className={scaler} style={{ transform: `scale(${zoom})` }}>
           <DndContext
             collisionDetection={closestCenter}
             onDragStart={handleDragStart}
