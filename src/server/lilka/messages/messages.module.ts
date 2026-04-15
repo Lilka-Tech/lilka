@@ -9,6 +9,7 @@ import { TasksModule } from '../tasks/tasks.module';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
+import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { MessageMapperContract } from './domain/contracts/message-mapper.contract';
 import { MessageServiceContract } from './domain/contracts/message-service.contract';
 import { ModelProviderContract } from './domain/contracts/model-provider.contract';
@@ -29,10 +30,12 @@ import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { ChunkHandlerMapFactory } from './outbound/adapters/chunk-handlers/chunk-handler-map';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { ModelProviderAdapter } from './outbound/adapters/model-provider.adapter';
 import { ToolDiscoveryAdapter } from './outbound/adapters/tool-discovery.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
+import { MessageSentListener } from './outbound/listeners/message-sent.listener';
 import { MessageMapper } from './outbound/mappers/message.mapper';
 
 @Global()
@@ -66,6 +69,12 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
     UserSettingsAdapter,
     MessageAdapter,
     ChunkHandlerMapFactory,
+    EventPublisherAdapter,
+    MessageSentListener,
+    {
+      provide: EventPublisherContract,
+      useClass: EventPublisherAdapter,
+    },
     {
       provide: MessageServiceContract,
       useClass: MessageAdapter,
