@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { trpc } from '@/client/lilka/service';
-import { TabItem } from '../../molecules/TabItem/TabItem';
 import { useSelection } from '../../pages/Workspace/WorkspaceContext';
 import './CodeEditorArea.css';
 

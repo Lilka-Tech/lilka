@@ -6,7 +6,7 @@ import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgenciesDashboard.css';
 

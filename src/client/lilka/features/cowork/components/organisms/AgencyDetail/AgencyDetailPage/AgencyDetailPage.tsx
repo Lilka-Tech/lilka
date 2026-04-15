@@ -1,6 +1,5 @@
-import { DetailPageShell } from '@client/lilka/features/cowork/components/molecules/DetailPageShell/DetailPageShell';
-import { PanelHeader } from '@client/lilka/features/cowork/components/molecules/PanelHeader/PanelHeader';
-import { TabItem } from '@client/lilka/features/cowork/components/molecules/TabItem/TabItem';
+import { DetailPageShell } from '@client/lilka/features/cowork/components/DetailPageShell/DetailPageShell';
+import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeader/PanelHeader';
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import { useAgencyChat } from '@client/lilka/features/cowork/hooks/useAgencyChat';
 import type React from 'react';
@@ -8,6 +7,7 @@ import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';

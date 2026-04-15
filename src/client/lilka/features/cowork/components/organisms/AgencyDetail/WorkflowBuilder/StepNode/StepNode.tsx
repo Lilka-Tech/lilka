@@ -1,4 +1,4 @@
-import { ModalityBadges } from '@client/lilka/features/cowork/components/atoms/ModalityBadges/ModalityBadges';
+import { ModalityBadges } from '@client/lilka/features/cowork/components/ModalityBadges/ModalityBadges';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';

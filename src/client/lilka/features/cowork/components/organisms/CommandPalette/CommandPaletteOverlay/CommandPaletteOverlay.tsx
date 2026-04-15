@@ -1,5 +1,5 @@
-import { CommandInputMolecule } from '@client/lilka/features/cowork/components/molecules/CommandInput/CommandInputMolecule';
-import { FileItem } from '@client/lilka/features/cowork/components/molecules/FileItem/FileItem';
+import { CommandInputMolecule } from '@client/lilka/features/cowork/components/CommandInput/CommandInputMolecule';
+import { FileItem } from '@client/lilka/features/cowork/components/FileItem/FileItem';
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useMemo, useState } from 'react';

@@ -1,8 +1,8 @@
 import type React from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { ToastRenderer } from '@/client/lilka/components/molecules/Toast';
-import { DetailPageShell } from '../../molecules/DetailPageShell/DetailPageShell';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { DetailPageShell } from '../../DetailPageShell/DetailPageShell';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import { AgentConfigTab } from './AgentConfigTab';
 import { AgentDefinitionTab } from './AgentDefinitionTab';

@@ -7,7 +7,7 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';
-import { ModalityBadges } from '../../../atoms/ModalityBadges/ModalityBadges';
+import { ModalityBadges } from '../../../ModalityBadges/ModalityBadges';
 import './StepNode.css';
 
 export interface StepNodeProps {

@@ -11,7 +11,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CommandExecutionModal } from './CommandExecutionModal';
 import './CommandsDashboard.css';

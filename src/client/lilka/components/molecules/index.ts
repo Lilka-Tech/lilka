@@ -16,5 +16,6 @@ export {
   type SearchableSelectProps,
 } from './SearchableSelect';
 export { Select, type SelectOption, type SelectProps } from './Select';
+export { TabItem, type TabItemProps } from './TabItem';
 export { Toast, ToastRenderer, useToast } from './Toast/Toast';
 export { ToolApproval } from './ToolApproval';

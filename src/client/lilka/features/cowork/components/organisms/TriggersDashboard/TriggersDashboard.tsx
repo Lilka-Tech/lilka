@@ -9,7 +9,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
 import type { TriggerForm } from './trigger-form.types';

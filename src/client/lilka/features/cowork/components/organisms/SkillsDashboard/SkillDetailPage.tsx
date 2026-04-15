@@ -8,7 +8,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { SkillIDE } from './SkillIDE';
 import './SkillsDashboard.css';

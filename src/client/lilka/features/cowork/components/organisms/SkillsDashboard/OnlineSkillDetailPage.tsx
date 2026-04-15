@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 export const OnlineSkillDetailPage: React.FC = () => {

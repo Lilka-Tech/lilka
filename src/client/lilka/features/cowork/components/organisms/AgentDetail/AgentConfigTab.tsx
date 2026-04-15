@@ -3,8 +3,8 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
-import { ModelPicker } from '../../molecules/ModelPicker/ModelPicker';
+import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
+import { ModelPicker } from '../../ModelPicker/ModelPicker';
 import type { AgentConfigState } from './useAgentConfig';
 
 interface ModelValue {

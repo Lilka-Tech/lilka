@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useEditor } from '../../../../contexts/EditorContext';
 import { useProject } from '../../../../contexts/ProjectContext';
 import { useFileTree } from '../../../../hooks/useFileTree';
-import { FileTreeNode } from '../../../molecules/FileTreeNode/FileTreeNode';
+import { FileTreeNode } from '../../../FileTreeNode/FileTreeNode';
 import './FileExplorer.css';
 
 export function FileExplorer() {

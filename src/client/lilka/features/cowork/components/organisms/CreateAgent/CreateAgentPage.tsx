@@ -6,8 +6,8 @@ import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toa
 import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import { useModels } from '../../../hooks/useModels';
-import { ModelPicker } from '../../molecules/ModelPicker/ModelPicker';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { ModelPicker } from '../../ModelPicker/ModelPicker';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './CreateAgentPage.css';
 

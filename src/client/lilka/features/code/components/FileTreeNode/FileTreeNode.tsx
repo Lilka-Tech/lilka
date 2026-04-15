@@ -1,5 +1,5 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
-import type { FileNode } from '../../../hooks/useFileTree';
+import type { FileNode } from '../../hooks/useFileTree';
 import './FileTreeNode.css';
 
 interface FileTreeNodeProps {

@@ -6,8 +6,8 @@ import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { trpc } from '@/client/lilka/service';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgentsDashboard.css';
 

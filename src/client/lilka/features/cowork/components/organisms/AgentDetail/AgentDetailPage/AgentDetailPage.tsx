@@ -1,5 +1,5 @@
-import { DetailPageShell } from '@client/lilka/features/cowork/components/molecules/DetailPageShell/DetailPageShell';
-import { PanelHeader } from '@client/lilka/features/cowork/components/molecules/PanelHeader/PanelHeader';
+import { DetailPageShell } from '@client/lilka/features/cowork/components/DetailPageShell/DetailPageShell';
+import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeader/PanelHeader';
 import { usePanel } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';

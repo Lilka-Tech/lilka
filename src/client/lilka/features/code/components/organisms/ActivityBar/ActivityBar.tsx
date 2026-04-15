@@ -1,6 +1,6 @@
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon/Icon';
 import type { ActivityPanel } from '../../../hooks/useActivityBar';
-import { ActivityBarIcon } from '../../atoms/ActivityBarIcon/ActivityBarIcon';
+import { ActivityBarIcon } from '../../ActivityBarIcon/ActivityBarIcon';
 import './ActivityBar.css';
 
 interface ActivityBarProps {

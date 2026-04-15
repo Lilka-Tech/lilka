@@ -6,14 +6,14 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';
 import type { TaskData } from '../../../hooks/useKanbanTasks';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { TabItem } from '../../molecules/TabItem/TabItem';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './TasksDashboard.css';
 

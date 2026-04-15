@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CommandInputMolecule } from '@/client/lilka/features/cowork/components/molecules/CommandInput/CommandInputMolecule';
+import { CommandInputMolecule } from '@/client/lilka/features/cowork/components/CommandInput/CommandInputMolecule';
 
 describe('CommandInputMolecule', () => {
   it('exports CommandInputMolecule component', () => {
