@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
+import { Input } from '@/client/lilka/components/ui/input';
 import { trpc } from '@/client/lilka/service';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from '../trigger-form.types';
 import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';

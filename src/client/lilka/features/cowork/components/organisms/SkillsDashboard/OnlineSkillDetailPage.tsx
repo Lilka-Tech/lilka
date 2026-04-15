@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';

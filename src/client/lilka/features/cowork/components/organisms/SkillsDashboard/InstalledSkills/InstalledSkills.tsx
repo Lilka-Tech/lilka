@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Button } from '@/client/lilka/components/ui/button';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import type { SkillGroup } from '../types';
 

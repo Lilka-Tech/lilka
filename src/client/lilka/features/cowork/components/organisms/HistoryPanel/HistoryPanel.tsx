@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
+import { Badge } from '@/client/lilka/components/ui/badge';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { TabItem } from '../../molecules/TabItem/TabItem';

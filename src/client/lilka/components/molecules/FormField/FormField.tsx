@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Input, type InputProps } from '../../atoms/Input/Input';
+import { Input, type InputProps } from '@/client/lilka/components/ui/input';
 import { Typography } from '../../atoms/Typography/Typography';
 import './FormField.css';
 

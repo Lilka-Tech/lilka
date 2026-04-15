@@ -5,11 +5,11 @@ import type {
 } from '@client/lilka/features/cowork/hooks/useTaskProgress';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CopyButton } from '@/client/lilka/components/molecules/ChatMessage/CopyButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';

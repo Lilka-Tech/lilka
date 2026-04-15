@@ -1,17 +1,17 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { Select } from '@/client/lilka/components/atoms/Select';
+import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
+import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
+import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import {
   buildUserSettingsUpdateInput,
   createUserSettingsFormState,
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Select } from '@/client/lilka/components/atoms/Select';
-import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
-import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import './SettingsPanel.css';
 
 const SettingsSkeleton: React.FC = () => (
@@ -124,10 +124,14 @@ export const SettingsPanel: React.FC = () => {
               helperText={`Tempo maximo por step de execucao (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
             />
             <div className="settings-field-inline">
-              <Typography variant="label" className="field-label">Modo de Execucao de Tools</Typography>
+              <Typography variant="label" className="field-label">
+                Modo de Execucao de Tools
+              </Typography>
               <Select
                 value={form.toolExecutionMode}
-                onChange={(e) => setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })}
+                onChange={(e) =>
+                  setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })
+                }
               >
                 <option value="auto">Automatico</option>
                 <option value="manual">Manual</option>
@@ -137,7 +141,9 @@ export const SettingsPanel: React.FC = () => {
               </Typography>
             </div>
             <div className="settings-field-inline">
-              <Typography variant="label" className="field-label">Streaming</Typography>
+              <Typography variant="label" className="field-label">
+                Streaming
+              </Typography>
               <Toggle
                 checked={form.enableStreaming}
                 onChange={() => setForm({ ...form, enableStreaming: !form.enableStreaming })}

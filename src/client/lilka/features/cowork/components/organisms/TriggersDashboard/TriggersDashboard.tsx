@@ -1,19 +1,19 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { trpc } from '@/client/lilka/service';
+import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
 import type { TriggerForm } from './trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
-import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 import './TriggersDashboard.css';
 
 const emptyForm: TriggerForm = DEFAULT_FILE_WATCH_FORM;
@@ -88,7 +88,15 @@ export const TriggersDashboard: React.FC = () => {
 
   return (
     <div className="lilka-triggers-dashboard">
-      <PanelHeader title="Triggers" icon="zap" onActionClick={() => { setShowForm(!showForm); if (showForm) resetForm(); }} actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'} />
+      <PanelHeader
+        title="Triggers"
+        icon="zap"
+        onActionClick={() => {
+          setShowForm(!showForm);
+          if (showForm) resetForm();
+        }}
+        actionLabel={showForm ? 'Cancelar' : 'Novo Trigger'}
+      />
       <div className="triggers-content">
         <div className="triggers-header-actions">
           <Typography variant="body" color="surface-variant">
@@ -142,7 +150,15 @@ export const TriggersDashboard: React.FC = () => {
             />
           ) : (
             filtered.map((trigger) => (
-              <Card key={trigger.id} variant="outlined" className="trigger-card" onClick={() => { setSelectedTriggerId(trigger.id); setActivePanel('TRIGGER_DETAIL'); }}>
+              <Card
+                key={trigger.id}
+                variant="outlined"
+                className="trigger-card"
+                onClick={() => {
+                  setSelectedTriggerId(trigger.id);
+                  setActivePanel('TRIGGER_DETAIL');
+                }}
+              >
                 <div className="trigger-card-header">
                   <Typography variant="body">{getTriggerTitle(trigger)}</Typography>
                   <div className="trigger-card-header-badges">
@@ -173,7 +189,11 @@ export const TriggersDashboard: React.FC = () => {
                         <Badge label="Modificações" variant="outline" size="sm" />
                       )}
                       {trigger.filePattern && (
-                        <Badge label={`Padrão: ${trigger.filePattern}`} variant="outline" size="sm" />
+                        <Badge
+                          label={`Padrão: ${trigger.filePattern}`}
+                          variant="outline"
+                          size="sm"
+                        />
                       )}
                     </>
                   )}

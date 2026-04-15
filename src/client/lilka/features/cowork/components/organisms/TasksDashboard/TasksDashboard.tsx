@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';
 import type { TaskData } from '../../../hooks/useKanbanTasks';

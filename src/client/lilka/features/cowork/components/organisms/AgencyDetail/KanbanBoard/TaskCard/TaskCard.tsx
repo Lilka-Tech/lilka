@@ -1,7 +1,7 @@
 import type { TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
 import type React from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
 
 interface TaskCardProps {
   data: TaskWithPosition;

@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
 import type { TaskWithPosition } from '../../../../hooks/useKanbanTasks';
 
 interface TaskCardProps {

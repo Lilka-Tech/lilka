@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import { useModels } from '../../../hooks/useModels';
 import { ModelPicker } from '../../molecules/ModelPicker/ModelPicker';

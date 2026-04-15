@@ -3,11 +3,11 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Input } from '@/client/lilka/components/ui/input';
 import './StepNode.css';
 
 export interface StepNodeProps {

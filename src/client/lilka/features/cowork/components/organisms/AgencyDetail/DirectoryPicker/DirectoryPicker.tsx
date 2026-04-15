@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Button } from '@/client/lilka/components/ui/button';
 
 interface DirectoryPickerProps {
   browsePath: string;

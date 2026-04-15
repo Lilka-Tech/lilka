@@ -1,18 +1,17 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { Select } from '@/client/lilka/components/atoms/Select';
+import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
+import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Card } from '@/client/lilka/components/molecules/Card';
+import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import {
   buildUserSettingsUpdateInput,
   createUserSettingsFormState,
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Select } from '@/client/lilka/components/atoms/Select';
-import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
-import { Card } from '@/client/lilka/components/molecules/Card';
-import { FormField } from '@/client/lilka/components/molecules/FormField';
-
 
 const GeneralSkeleton: React.FC = () => (
   <div className="general-settings">
@@ -136,7 +135,9 @@ export const GeneralSettings: React.FC = () => {
               </Typography>
               <Select
                 value={form.toolExecutionMode}
-                onChange={(e) => setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })}
+                onChange={(e) =>
+                  setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })
+                }
                 fullWidth
               >
                 <option value="auto">Automatico</option>

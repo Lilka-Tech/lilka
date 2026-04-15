@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
+import { Badge } from '@/client/lilka/components/ui/badge';
 import type { KanbanColumnData, TaskWithPosition } from '../../../../hooks/useKanbanTasks';
 import { TaskCard } from './TaskCard';
 
