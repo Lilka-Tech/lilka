@@ -38,8 +38,8 @@
 
 .skill-card-chip:hover {
   background: var(--accent-container);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: hsl(var(--accent));
+  color: hsl(var(--accent));
 }
 
 .skill-card-header {
@@ -101,7 +101,7 @@
 }
 
 .skill-template-textarea:focus {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .skills-create-actions {
@@ -151,7 +151,7 @@
 }
 
 .skill-template-editor:focus {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .skill-template-editor::placeholder {
@@ -209,9 +209,9 @@
   align-items: center;
   gap: var(--spacing-3);
   padding: var(--spacing-4);
-  border: 1px solid var(--accent);
+  border: 1px solid hsl(var(--accent));
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: color-mix(in srgb, hsl(var(--accent)) 8%, transparent);
   cursor: pointer;
   transition:
     background 0.15s,
@@ -219,11 +219,11 @@
 }
 
 .skills-create-cta:hover {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: color-mix(in srgb, hsl(var(--accent)) 15%, transparent);
 }
 
 .skills-create-cta:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid hsl(var(--accent));
   outline-offset: 2px;
 }
 
@@ -234,8 +234,8 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, hsl(var(--accent)) 15%, transparent);
+  color: hsl(var(--accent));
   flex-shrink: 0;
 }
 

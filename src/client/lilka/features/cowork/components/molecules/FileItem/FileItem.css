@@ -15,12 +15,12 @@
 
 .lilka-file-item.active {
   background: var(--accent-container);
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid hsl(var(--accent));
   padding-left: calc(var(--spacing-3) - 2px);
 }
 
 .lilka-file-item .file-icon {
-  color: var(--secondary);
+  color: hsl(var(--secondary));
 }
 
 .lilka-file-item .file-name {

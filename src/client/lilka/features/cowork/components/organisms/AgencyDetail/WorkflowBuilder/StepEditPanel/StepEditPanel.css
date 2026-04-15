@@ -48,7 +48,7 @@
 }
 
 .step-edit-field__textarea:focus {
-  outline: 2px solid var(--primary);
+  outline: 2px solid hsl(var(--primary));
   outline-offset: -1px;
 }
 

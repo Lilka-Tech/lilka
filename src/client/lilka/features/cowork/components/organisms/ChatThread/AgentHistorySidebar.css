@@ -10,7 +10,7 @@
 }
 
 .lilka-agent-sidebar.drag-over {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .sidebar-attachment-bar {
@@ -94,9 +94,9 @@
 }
 
 .chat-new-btn:hover {
-  color: var(--accent);
+  color: hsl(var(--accent));
   background: var(--accent-container);
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 /* Chat thread */
@@ -148,7 +148,7 @@
 
 .chat-empty__suggestion:hover {
   background: var(--surface-container-high);
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
   color: var(--on-surface);
 }
 
@@ -167,7 +167,7 @@
 }
 
 .chat-input-bar:focus-within {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .chat-input-field {
@@ -197,7 +197,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: hsl(var(--accent));
   border: none;
   display: flex;
   align-items: center;

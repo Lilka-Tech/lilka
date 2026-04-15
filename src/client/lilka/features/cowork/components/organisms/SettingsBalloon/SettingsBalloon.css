@@ -104,8 +104,13 @@
    Loading Skeletons
    ============================================================ */
 @keyframes skeletonPulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
 }
 
 .settings-skeleton {
@@ -226,8 +231,12 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .spin-animation {
@@ -375,7 +384,7 @@
 }
 
 .mcp-list-item-card.active {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
   background: var(--accent-container);
 }
 
@@ -476,7 +485,7 @@
 }
 
 .transport-btn.active {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
   background: var(--accent-container);
   color: var(--on-primary-container);
 }
@@ -502,7 +511,7 @@
 }
 
 .json-textarea:focus {
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .lilka-textarea {

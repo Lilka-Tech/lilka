@@ -17,7 +17,7 @@
 }
 
 .cmd-icon {
-  color: var(--primary);
+  color: hsl(var(--primary));
   flex-shrink: 0;
 }
 

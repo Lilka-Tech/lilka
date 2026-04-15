@@ -55,7 +55,7 @@
   justify-content: space-between;
   padding-bottom: var(--spacing-2);
   margin-bottom: var(--spacing-2);
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2px solid hsl(var(--accent));
   flex-shrink: 0;
 }
 

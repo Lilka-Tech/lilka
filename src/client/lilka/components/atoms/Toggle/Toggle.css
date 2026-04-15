@@ -17,8 +17,8 @@
 }
 
 .lilka-toggle.on {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: hsl(var(--accent));
+  border-color: hsl(var(--accent));
 }
 
 .lilka-toggle-knob {
@@ -67,7 +67,7 @@
 }
 
 .lilka-toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid hsl(var(--accent));
   outline-offset: 2px;
 }
 

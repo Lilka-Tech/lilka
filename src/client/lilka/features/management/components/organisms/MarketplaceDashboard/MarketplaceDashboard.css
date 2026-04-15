@@ -541,7 +541,7 @@
 }
 
 .mp-btn--primary:hover:not(:disabled) {
-  background: var(--primary);
+  background: hsl(var(--primary));
 }
 
 .mp-btn--primary:active:not(:disabled) {

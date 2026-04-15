@@ -31,8 +31,8 @@
 }
 
 .trigger-form--editing {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: hsl(var(--accent));
+  box-shadow: 0 0 0 1px hsl(var(--accent));
 }
 
 .trigger-form-fields {
@@ -136,7 +136,9 @@
   font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .trigger-type-btn:hover {
@@ -144,12 +146,12 @@
 }
 
 .trigger-type-btn--active {
-  background: var(--accent);
+  background: hsl(var(--accent));
   color: var(--on-accent);
 }
 
 .trigger-type-btn--active:hover {
-  background: var(--accent);
+  background: hsl(var(--accent));
 }
 
 /* Cron validation */

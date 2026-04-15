@@ -52,5 +52,5 @@
 
 .lilka-form-field.field-full select.lilka-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }

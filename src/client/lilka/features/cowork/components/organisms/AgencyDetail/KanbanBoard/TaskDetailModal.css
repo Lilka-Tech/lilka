@@ -227,7 +227,7 @@
 }
 
 .step-io-label--input {
-  color: var(--accent);
+  color: hsl(var(--accent));
 }
 .step-io-label--output {
   color: var(--success);
@@ -247,8 +247,8 @@
 }
 
 .step-io-block--input {
-  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-container-low));
+  border-color: color-mix(in srgb, hsl(var(--accent)) 24%, transparent);
+  background: color-mix(in srgb, hsl(var(--accent)) 8%, var(--surface-container-low));
 }
 
 .step-io-block--output {
@@ -384,8 +384,8 @@
   font-size: 0.6rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: hsl(var(--accent));
+  background: color-mix(in srgb, hsl(var(--accent)) 12%, transparent);
   padding: 1px 6px;
   border-radius: var(--radius-full);
 }
