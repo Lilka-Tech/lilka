@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { type Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';
 import {
   HttpFetchContract,

@@ -4,7 +4,7 @@ import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifierService } from '../services/provider-classifier.service';
-import type { ProviderUpdateData } from './provider-data.types';
+import type { ProviderUpdateData } from '../types/provider-update-data.type';
 import { QueryProviderByIdUseCase } from './query-provider-by-id.use-case';
 
 @Injectable()

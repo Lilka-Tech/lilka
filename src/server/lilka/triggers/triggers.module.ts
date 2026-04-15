@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
-import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/common/events/events.module';
+import { EventPublisherAdapter } from '@/server/shared/events/event-publisher.adapter';
+import { EventsModule } from '@/server/shared/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerServiceContract } from './domain/contracts/trigger-service.contract';

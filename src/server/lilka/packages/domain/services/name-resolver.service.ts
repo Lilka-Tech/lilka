@@ -1,8 +1,5 @@
 import { Injectable } from '@nestjs/common';
-
-export interface NameLookupRepository {
-  findOne(opts: { where: { name: string } }): Promise<unknown>;
-}
+import type { NameLookupRepository } from '../contracts/name-lookup-repository.contract';
 
 @Injectable()
 export class NameResolverService {

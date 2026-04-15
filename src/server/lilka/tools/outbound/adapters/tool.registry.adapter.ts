@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '../../domain/types/tool.type';
@@ -11,13 +12,15 @@ import { createHttpTools } from '../registry/tools/general-tools/http.tool';
 import { JsonTools } from '../registry/tools/general-tools/json.tool';
 import { MathTools } from '../registry/tools/general-tools/math.tool';
 import { GitTools } from '../registry/tools/git-tools/git.tool';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ToolRegistryAdapter implements ToolRegistryContract {
   private readonly tools: Record<string, ToolDefinition>;
 
-  constructor(private readonly logger: PinoLogger, private readonly httpFetch: HttpFetchContract) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly httpFetch: HttpFetchContract,
+  ) {
     this.logger.setContext(ToolRegistryAdapter.name);
     this.tools = {
       ...createHttpTools(this.httpFetch),

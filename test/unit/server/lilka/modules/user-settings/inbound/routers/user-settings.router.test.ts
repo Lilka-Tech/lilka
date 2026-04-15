@@ -28,6 +28,6 @@ describe('UserSettingsRouter', () => {
     );
 
     const result = await router.queryUserSettings();
-    expect(result).toEqual(formatter.toDto(settings));
+    expect(result).toEqual(formatter.toUserSettingsResponse(settings));
   });
 });

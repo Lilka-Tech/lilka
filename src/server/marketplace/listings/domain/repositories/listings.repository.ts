@@ -2,12 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { ListingEntity } from '../entities/listing.entity';
-
-export interface BrowseListingsFilter {
-  type?: ListingEntity['type'];
-  page: number;
-  limit: number;
-}
+import type { BrowseListingsFilter } from '../types/browse-listings-filter.type';
 
 @Injectable()
 export class ListingsRepository {

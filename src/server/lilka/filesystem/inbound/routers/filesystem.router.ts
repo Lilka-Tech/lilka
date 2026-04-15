@@ -1,21 +1,13 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   DeleteFileInput,
-  DeleteFileOutput,
   FileStatInput,
-  FileStatOutput,
   ListDirectoryInput,
-  ListDirectoryOutput,
   MoveFileInput,
-  MoveFileOutput,
   ReadFileBinaryInput,
-  ReadFileBinaryOutput,
   ReadFileInput,
-  ReadFileOutput,
   SearchFilesInput,
-  SearchFilesOutput,
   WriteFileInput,
-  WriteFileOutput,
 } from '../../domain/dtos/filesystem.dto';
 import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
 import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
@@ -25,6 +17,7 @@ import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
+import { FilesystemResponseDto } from '../response-dtos/filesystem.response-dto';
 
 @Router({ alias: 'filesystemRouter' })
 export class FilesystemRouter {
@@ -41,7 +34,7 @@ export class FilesystemRouter {
 
   @Query({
     input: ListDirectoryInput,
-    output: ListDirectoryOutput,
+    output: FilesystemResponseDto.ListDirectoryResponse,
   })
   listDirectory(@Input() path: string) {
     return this.listDirectoryUseCase.execute(path);
@@ -49,7 +42,7 @@ export class FilesystemRouter {
 
   @Query({
     input: ReadFileInput,
-    output: ReadFileOutput,
+    output: FilesystemResponseDto.ReadFileResponse,
   })
   readFile(@Input() path: string) {
     return this.readFileUseCase.execute(path);
@@ -57,7 +50,7 @@ export class FilesystemRouter {
 
   @Query({
     input: ReadFileBinaryInput,
-    output: ReadFileBinaryOutput,
+    output: FilesystemResponseDto.ReadFileBinaryResponse,
   })
   readFileBinary(@Input() path: string) {
     return this.readFileBinaryUseCase.execute(path);
@@ -65,7 +58,7 @@ export class FilesystemRouter {
 
   @Query({
     input: FileStatInput,
-    output: FileStatOutput,
+    output: FilesystemResponseDto.FileStatResponse,
   })
   getFileStat(@Input() path: string) {
     return this.getFileStatUseCase.execute(path);
@@ -73,7 +66,7 @@ export class FilesystemRouter {
 
   @Mutation({
     input: WriteFileInput,
-    output: WriteFileOutput,
+    output: FilesystemResponseDto.WriteFileResponse,
   })
   writeFile(@Input() data: { path: string; content: string }) {
     return this.writeFileUseCase.execute(data.path, data.content);
@@ -81,7 +74,7 @@ export class FilesystemRouter {
 
   @Mutation({
     input: DeleteFileInput,
-    output: DeleteFileOutput,
+    output: FilesystemResponseDto.DeleteFileResponse,
   })
   deleteFile(@Input() path: string) {
     return this.deleteFileUseCase.execute(path);
@@ -89,7 +82,7 @@ export class FilesystemRouter {
 
   @Mutation({
     input: MoveFileInput,
-    output: MoveFileOutput,
+    output: FilesystemResponseDto.MoveFileResponse,
   })
   moveFile(@Input() data: { source: string; destination: string }) {
     return this.moveFileUseCase.execute(data.source, data.destination);
@@ -97,7 +90,7 @@ export class FilesystemRouter {
 
   @Query({
     input: SearchFilesInput,
-    output: SearchFilesOutput,
+    output: FilesystemResponseDto.SearchFilesResponse,
   })
   searchFiles(@Input() input: { path: string; query: string }) {
     return this.searchFilesUseCase.execute(input.path, input.query);

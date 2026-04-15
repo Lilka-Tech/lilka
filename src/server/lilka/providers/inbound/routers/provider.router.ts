@@ -1,21 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { z } from 'zod';
 import {
   type CreateProviderInput,
   MutationCreateProviderInput,
-  MutationCreateProviderOutput,
   MutationDeleteProviderInput,
-  MutationDeleteProviderOutput,
   MutationUpdateProviderInput,
-  MutationUpdateProviderOutput,
   QueryProviderByIdInput,
-  QueryProviderByIdOutput,
-  QueryProvidersOutput,
   type UpdateProviderInput,
 } from '@/server/lilka/providers/domain/dtos/provider.dto';
 import { ProviderService } from '../../domain/services/provider.service';
 import { ProviderFormatter } from '../formatters/provider.formatter';
+import { ProviderResponseDto } from '../response-dtos/provider.response-dto';
 
 @Router({ alias: 'providerRouter' })
 export class ProviderRouter {
@@ -25,53 +20,50 @@ export class ProviderRouter {
   ) {}
 
   @Query({
-    output: QueryProvidersOutput,
+    output: ProviderResponseDto.QueryProvidersResponse,
   })
   async queryProviders() {
     const providers = await this.providerService.queryProviders();
-    return this.providerFormatter.toDtoList(providers);
+    return this.providerFormatter.toProviderListResponse(providers);
   }
 
   @Query({
     input: QueryProviderByIdInput,
-    output: QueryProviderByIdOutput,
+    output: ProviderResponseDto.QueryProviderByIdResponse,
   })
   async queryProviderById(@Input() id: string) {
     const provider = await this.providerService.queryProviderById(id);
-    return provider ? this.providerFormatter.toDto(provider) : null;
+    return provider ? this.providerFormatter.toProviderResponse(provider) : null;
   }
 
   @Mutation({
     input: MutationCreateProviderInput,
-    output: MutationCreateProviderOutput,
+    output: ProviderResponseDto.MutationCreateProviderResponse,
   })
   async createProvider(@Input() data: CreateProviderInput) {
     const provider = await this.providerService.createProvider(data);
-    return this.providerFormatter.toDto(provider);
+    return this.providerFormatter.toProviderResponse(provider);
   }
 
   @Mutation({
     input: MutationUpdateProviderInput,
-    output: MutationUpdateProviderOutput,
+    output: ProviderResponseDto.MutationUpdateProviderResponse,
   })
   async updateProvider(@Input() data: UpdateProviderInput) {
     const provider = await this.providerService.updateProvider(data);
-    return provider ? this.providerFormatter.toDto(provider) : null;
+    return provider ? this.providerFormatter.toProviderResponse(provider) : null;
   }
 
   @Mutation({
     input: MutationDeleteProviderInput,
-    output: MutationDeleteProviderOutput,
+    output: ProviderResponseDto.MutationDeleteProviderResponse,
   })
   deleteProvider(@Input() id: string) {
     return this.providerService.deleteProvider(id);
   }
 
   @Mutation({
-    output: z.object({
-      synced: z.number(),
-      failed: z.array(z.object({ provider: z.string(), error: z.string() })),
-    }),
+    output: ProviderResponseDto.MutationSyncAllModelsResponse,
   })
   syncAllModels() {
     return this.providerService.syncAllModels();

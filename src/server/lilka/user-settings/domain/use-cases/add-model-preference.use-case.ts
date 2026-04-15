@@ -2,12 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
-
-export interface AddModelPreferenceData {
-  settingsId: string;
-  purpose: string;
-  modelId: string;
-}
+import type { AddModelPreferenceData } from '../types/add-model-preference-data.type';
 
 @Injectable()
 export class AddModelPreferenceUseCase {

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { RetryHelper } from '@/server/shared/domain/helpers/retry.helper';
-import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
+import { RetryHelper } from '@/server/shared/helpers/retry.helper';
+import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { ModelServiceContract } from './domain/contracts/model-service.contract';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';

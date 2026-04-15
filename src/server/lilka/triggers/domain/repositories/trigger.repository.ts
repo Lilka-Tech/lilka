@@ -1,33 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { TriggerEntity } from '../entities/trigger.entity';
-import { PinoLogger } from 'nestjs-pino';
-
-export interface TriggerCreateData {
-  type: 'file-watch' | 'cron';
-  folderPath?: string;
-  agencyId: string;
-  isActive: boolean;
-  watchForAdditions?: boolean;
-  watchForModifications?: boolean;
-  filePattern?: string;
-  cronExpression?: string;
-  timezone?: string;
-}
-
-export interface TriggerUpdateData {
-  id: string;
-  type?: 'file-watch' | 'cron';
-  folderPath?: string;
-  agencyId?: string;
-  isActive?: boolean;
-  watchForAdditions?: boolean;
-  watchForModifications?: boolean;
-  filePattern?: string | null;
-  cronExpression?: string | null;
-  timezone?: string | null;
-}
+import type { TriggerCreateData } from '../types/trigger-create-data.type';
+import type { TriggerUpdateData } from '../types/trigger-update-data.type';
 
 const UPDATABLE_FIELDS = [
   'type',
@@ -48,7 +25,8 @@ export class TriggerRepository {
     @InjectRepository(TriggerEntity)
     private readonly repo: Repository<TriggerEntity>,
   ) {
-    this.logger.setContext(TriggerRepository.name);}
+    this.logger.setContext(TriggerRepository.name);
+  }
 
   findAll(): Promise<TriggerEntity[]> {
     this.logger.info('Fetching all triggers from DB');

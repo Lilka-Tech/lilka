@@ -22,6 +22,6 @@ describe('ToolRouter', () => {
     );
 
     const result = await router.queryTools();
-    expect(result).toEqual(formatter.toDtoList(tools));
+    expect(result).toEqual(formatter.toToolListResponse(tools));
   });
 });

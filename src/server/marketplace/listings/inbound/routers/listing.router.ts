@@ -8,9 +8,7 @@ import type {
 } from '../../domain/dtos/listing.dto';
 import {
   BrowseListingsInputSchema,
-  BrowseListingsOutputSchema,
   CreateListingInputSchema,
-  ListingOutputSchema,
   UpdateListingInputSchema,
 } from '../../domain/dtos/listing.dto';
 import type { MarketplaceContext } from '../../domain/types/marketplace-context.type';
@@ -24,6 +22,7 @@ import { PublishListingUseCase } from '../../domain/use-cases/publish-listing.us
 import { UnlistListingUseCase } from '../../domain/use-cases/unlist-listing.use-case';
 import { UpdateListingUseCase } from '../../domain/use-cases/update-listing.use-case';
 import { ListingFormatter } from '../formatters/listing.formatter';
+import { ListingResponseDto } from '../response-dtos/listing.response-dto';
 
 @Router({ alias: 'listingRouter' })
 export class ListingRouter {
@@ -45,55 +44,55 @@ export class ListingRouter {
     return ctx.sellerId;
   }
 
-  @Query({ input: BrowseListingsInputSchema, output: BrowseListingsOutputSchema })
+  @Query({ input: BrowseListingsInputSchema, output: ListingResponseDto.BrowseListingsResponse })
   async browseListings(@Input() input: BrowseListingsInput) {
     const result = await this.browseListingsUseCase.execute(input);
     return {
-      listings: this.listingFormatter.toOutputList(result.listings),
+      listings: this.listingFormatter.toListingListResponse(result.listings),
       total: result.total,
       page: result.page,
     };
   }
 
-  @Query({ input: z.string(), output: ListingOutputSchema })
+  @Query({ input: z.string(), output: ListingResponseDto.ListingResponse })
   async getListingById(@Input() id: string) {
     const listing = await this.getListingByIdUseCase.execute(id);
-    return this.listingFormatter.toOutput(listing);
+    return this.listingFormatter.toListingResponse(listing);
   }
 
-  @Query({ output: z.array(ListingOutputSchema) })
+  @Query({ output: ListingResponseDto.ListingListResponse })
   async getMyListings(@Ctx() ctx: MarketplaceContext) {
     const sellerId = this.requireSellerId(ctx);
     const listings = await this.getMyListingsUseCase.execute(sellerId);
-    return this.listingFormatter.toOutputList(listings);
+    return this.listingFormatter.toListingListResponse(listings);
   }
 
-  @Mutation({ input: CreateListingInputSchema, output: ListingOutputSchema })
+  @Mutation({ input: CreateListingInputSchema, output: ListingResponseDto.ListingResponse })
   async createListing(@Ctx() ctx: MarketplaceContext, @Input() data: CreateListingInput) {
     const sellerId = this.requireSellerId(ctx);
     const listing = await this.createListingUseCase.execute(sellerId, data);
-    return this.listingFormatter.toOutput(listing);
+    return this.listingFormatter.toListingResponse(listing);
   }
 
-  @Mutation({ input: UpdateListingInputSchema, output: ListingOutputSchema })
+  @Mutation({ input: UpdateListingInputSchema, output: ListingResponseDto.ListingResponse })
   async updateListing(@Ctx() ctx: MarketplaceContext, @Input() data: UpdateListingInput) {
     const sellerId = this.requireSellerId(ctx);
     const listing = await this.updateListingUseCase.execute(sellerId, data);
-    return this.listingFormatter.toOutput(listing);
+    return this.listingFormatter.toListingResponse(listing);
   }
 
-  @Mutation({ input: z.string(), output: ListingOutputSchema })
+  @Mutation({ input: z.string(), output: ListingResponseDto.ListingResponse })
   async publishListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
     const sellerId = this.requireSellerId(ctx);
     const listing = await this.publishListingUseCase.execute(sellerId, listingId);
-    return this.listingFormatter.toOutput(listing);
+    return this.listingFormatter.toListingResponse(listing);
   }
 
-  @Mutation({ input: z.string(), output: ListingOutputSchema })
+  @Mutation({ input: z.string(), output: ListingResponseDto.ListingResponse })
   async unlistListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
     const sellerId = this.requireSellerId(ctx);
     const listing = await this.unlistListingUseCase.execute(sellerId, listingId);
-    return this.listingFormatter.toOutput(listing);
+    return this.listingFormatter.toListingResponse(listing);
   }
 
   @Mutation({ input: z.string(), output: z.void() })

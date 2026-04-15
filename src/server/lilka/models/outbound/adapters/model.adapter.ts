@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { ModelServiceContract } from '../../domain/contracts/model-service.contract';
 import { ModelEntity } from '../../domain/entities/model.entity';
 import type { ModelCreateData, ModelUpdateData } from '../../domain/types/model.type';
@@ -10,7 +11,6 @@ import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case
 import { QueryModelsByIdsUseCase } from '../../domain/use-cases/query-models-by-ids.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ModelAdapter extends ModelServiceContract {

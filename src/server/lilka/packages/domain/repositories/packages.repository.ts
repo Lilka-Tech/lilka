@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -7,7 +8,6 @@ import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.e
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { PinoLogger } from 'nestjs-pino';
 
 const AGENCY_EXPORT_RELATIONS = [
   'steps',
@@ -64,7 +64,8 @@ export class PackagesRepository {
     @InjectRepository(ToolEntity)
     private readonly toolRepo: Repository<ToolEntity>,
   ) {
-    this.logger.setContext(PackagesRepository.name);}
+    this.logger.setContext(PackagesRepository.name);
+  }
 
   // ----- Export lookups -----
 

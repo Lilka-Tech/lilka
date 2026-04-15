@@ -24,63 +24,25 @@ export class UserSettingsDtoHelper {
     settingsId: z.uuid(),
   });
 
-  static UserSettingsSchema = z.object({
-    id: z.uuid(),
-    toolExecutionMode: z.enum(['auto', 'manual']),
-    enableStreaming: z.boolean(),
-    defaultTemperature: z.number().nullable(),
-    defaultMaxTokens: z.number().nullable(),
-    defaultTopP: z.number().nullable(),
-    defaultPresencePenalty: z.number().nullable(),
-    defaultFrequencyPenalty: z.number().nullable(),
-    defaultTimeout: z.number(),
-  });
-
-  static ModelPreferenceSchema = z.object({
-    id: z.uuid(),
-    purpose: z.string(),
-    modelId: z.uuid().nullable(),
-    settingsId: z.uuid(),
-  });
-
   static QueryUserSettingsInput = z.uuid().optional();
-  static QueryUserSettingsOutput = UserSettingsDtoHelper.UserSettingsSchema;
-
   static MutationUpdateUserSettingsInput = UserSettingsDtoHelper.UpdateUserSettingsSchema;
-  static MutationUpdateUserSettingsOutput = UserSettingsDtoHelper.UserSettingsSchema;
-
   static MutationAddModelPreferenceInput = UserSettingsDtoHelper.AddModelPreferenceSchema;
-  static MutationAddModelPreferenceOutput = UserSettingsDtoHelper.ModelPreferenceSchema;
-
   static MutationRemoveModelPreferenceInput = UserSettingsDtoHelper.RemoveModelPreferenceSchema;
-  static MutationRemoveModelPreferenceOutput = z.boolean();
-
   static QueryModelPreferencesInput = z.string();
-  static QueryModelPreferencesOutput = UserSettingsDtoHelper.ModelPreferenceSchema.array();
 }
 
 export const UpdateUserSettingsSchema = UserSettingsDtoHelper.UpdateUserSettingsSchema;
 export const AddModelPreferenceSchema = UserSettingsDtoHelper.AddModelPreferenceSchema;
 export const RemoveModelPreferenceSchema = UserSettingsDtoHelper.RemoveModelPreferenceSchema;
-export const UserSettingsSchema = UserSettingsDtoHelper.UserSettingsSchema;
-export const ModelPreferenceSchema = UserSettingsDtoHelper.ModelPreferenceSchema;
 
 export const QueryUserSettingsInput = UserSettingsDtoHelper.QueryUserSettingsInput;
-export const QueryUserSettingsOutput = UserSettingsDtoHelper.QueryUserSettingsOutput;
 export const MutationUpdateUserSettingsInput =
   UserSettingsDtoHelper.MutationUpdateUserSettingsInput;
-export const MutationUpdateUserSettingsOutput =
-  UserSettingsDtoHelper.MutationUpdateUserSettingsOutput;
 export const MutationAddModelPreferenceInput =
   UserSettingsDtoHelper.MutationAddModelPreferenceInput;
-export const MutationAddModelPreferenceOutput =
-  UserSettingsDtoHelper.MutationAddModelPreferenceOutput;
 export const MutationRemoveModelPreferenceInput =
   UserSettingsDtoHelper.MutationRemoveModelPreferenceInput;
-export const MutationRemoveModelPreferenceOutput =
-  UserSettingsDtoHelper.MutationRemoveModelPreferenceOutput;
 export const QueryModelPreferencesInput = UserSettingsDtoHelper.QueryModelPreferencesInput;
-export const QueryModelPreferencesOutput = UserSettingsDtoHelper.QueryModelPreferencesOutput;
 
 export type UpdateUserSettingsInput = z.infer<
   typeof UserSettingsDtoHelper.UpdateUserSettingsSchema
@@ -91,7 +53,18 @@ export type AddModelPreferenceInput = z.infer<
 export type RemoveModelPreferenceInput = z.infer<
   typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema
 >;
-export type UserSettingsDto = z.infer<typeof UserSettingsDtoHelper.UserSettingsSchema>;
-export type ModelPreferenceDto = z.infer<typeof UserSettingsDtoHelper.ModelPreferenceSchema>;
 
-// tRPC re-exports: expose Helper members as top-level consts
+// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+import { UserSettingsResponseDto } from '../../inbound/response-dtos/user-settings.response-dto';
+export const UserSettingsSchema = UserSettingsResponseDto.UserSettingsResponse;
+export const ModelPreferenceSchema = UserSettingsResponseDto.ModelPreferenceResponse;
+export const QueryUserSettingsOutput = UserSettingsResponseDto.QueryUserSettingsResponse;
+export const MutationUpdateUserSettingsOutput =
+  UserSettingsResponseDto.MutationUpdateUserSettingsResponse;
+export const MutationAddModelPreferenceOutput =
+  UserSettingsResponseDto.MutationAddModelPreferenceResponse;
+export const MutationRemoveModelPreferenceOutput =
+  UserSettingsResponseDto.MutationRemoveModelPreferenceResponse;
+export const QueryModelPreferencesOutput = UserSettingsResponseDto.QueryModelPreferencesResponse;
+export type UserSettingsDto = z.infer<typeof UserSettingsResponseDto.UserSettingsResponse>;
+export type ModelPreferenceDto = z.infer<typeof UserSettingsResponseDto.ModelPreferenceResponse>;

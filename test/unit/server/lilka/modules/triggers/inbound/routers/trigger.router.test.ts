@@ -26,6 +26,6 @@ describe('TriggerRouter', () => {
     );
 
     const result = await router.queryTriggers();
-    expect(result).toEqual(formatter.toDtoList(triggers));
+    expect(result).toEqual(formatter.toTriggerListResponse(triggers));
   });
 });

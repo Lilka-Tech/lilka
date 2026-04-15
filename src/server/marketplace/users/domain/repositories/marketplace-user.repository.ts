@@ -3,14 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ListingEntity } from '@server/marketplace/listings/domain/entities/listing.entity';
 import { Repository } from 'typeorm';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
-
-export interface MarketplaceUserCreatePayload {
-  auth0Id: string;
-  displayName: string;
-  email: string;
-  avatarUrl: string | null;
-  bio: string | null;
-}
+import type { MarketplaceUserCreatePayload } from '../types/marketplace-user-create-payload.type';
 
 @Injectable()
 export class MarketplaceUserRepository {

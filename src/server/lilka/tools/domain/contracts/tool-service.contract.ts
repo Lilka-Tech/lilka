@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { ToolEntity } from '../entities/tool.entity';
 
 export abstract class ToolServiceContract {

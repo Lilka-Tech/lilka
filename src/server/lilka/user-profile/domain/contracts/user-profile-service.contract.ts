@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { UserProfileEntity } from '../entities/user-profile.entity';
 import type { LinkProfileInput } from '../types/link-profile-input.type';
 

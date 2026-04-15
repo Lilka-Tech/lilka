@@ -3,7 +3,7 @@ import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 
 @Injectable()
 export class TriggerFormatter {
-  toDto(entity: TriggerEntity) {
+  toTriggerResponse(entity: TriggerEntity) {
     return {
       id: entity.id,
       type: entity.type,
@@ -18,7 +18,7 @@ export class TriggerFormatter {
     };
   }
 
-  toDtoList(entities: TriggerEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toTriggerListResponse(entities: TriggerEntity[]) {
+    return entities.map((entity) => this.toTriggerResponse(entity));
   }
 }

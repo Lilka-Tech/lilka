@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { TerminalServiceContract } from '../../domain/contracts/terminal-service.contract';
 import { TerminalService } from '../../domain/services/terminal.service';
 import type { TerminalResize, TerminalSession } from '../../domain/types/terminal.types';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class TerminalAdapter extends TerminalServiceContract {
-  constructor(private readonly logger: PinoLogger, private readonly terminalService: TerminalService) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly terminalService: TerminalService,
+  ) {
     super();
     this.logger.setContext(TerminalAdapter.name);
   }

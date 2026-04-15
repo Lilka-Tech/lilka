@@ -2,13 +2,10 @@ import { Injectable } from '@nestjs/common';
 import Ajv from 'ajv';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolDefinition, ToolParametersSchema } from '../types/tool.type';
+import type { ToolSearchResult as SearchResult } from '../types/tool-search-result.type';
 import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
-export interface SearchResult {
-  name: string;
-  description: string;
-  parameters?: ToolParametersSchema;
-}
+export type { ToolSearchResult as SearchResult } from '../types/tool-search-result.type';
 
 @Injectable()
 export class ToolDiscoveryService {

@@ -25,6 +25,6 @@ describe('ModelRouter', () => {
     );
 
     const result = await router.queryModels();
-    expect(result).toEqual(formatter.toDtoList(models));
+    expect(result).toEqual(formatter.toModelListResponse(models));
   });
 });

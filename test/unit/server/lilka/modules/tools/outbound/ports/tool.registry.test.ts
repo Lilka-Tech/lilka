@@ -5,7 +5,7 @@ import type {
   HttpFetchResponse,
 } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
-import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { type Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class StubHttpFetch implements HttpFetchContract {

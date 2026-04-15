@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { ProviderClassifierService } from '../services/provider-classifier.service';
-import type { SyncAllModelsResult } from './provider-data.types';
+import type { SyncAllModelsResult } from '../types/sync-all-models-result.type';
 import { QueryProvidersUseCase } from './query-providers.use-case';
 
 @Injectable()

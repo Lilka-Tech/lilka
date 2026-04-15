@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FilesystemServiceContract } from '../../domain/contracts/filesystem-service.contract';
 import type { DirectoryEntry, FileStat, SearchResult } from '../../domain/types/filesystem.types';
 import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';

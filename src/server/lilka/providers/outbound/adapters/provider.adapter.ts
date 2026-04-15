@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { ProviderServiceContract } from '../../domain/contracts/provider-service.contract';
 import type { ProviderEntity } from '../../domain/entities/provider.entity';
-import { PinoLogger } from 'nestjs-pino';
 import {
   type ProviderCreateData,
   ProviderService,
@@ -11,7 +11,10 @@ import {
 
 @Injectable()
 export class ProviderAdapter extends ProviderServiceContract {
-  constructor(private readonly logger: PinoLogger, private readonly providerService: ProviderService) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly providerService: ProviderService,
+  ) {
     super();
     this.logger.setContext(ProviderAdapter.name);
   }

@@ -1,12 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
-import { z } from 'zod';
 import {
   CreateTerminalInput,
-  TerminalDataOutput,
   TerminalDestroyInput,
   TerminalResizeInput,
-  TerminalSessionOutput,
   TerminalSubscribeInput,
   TerminalWriteInput,
 } from '../../domain/dtos/terminal.dto';
@@ -16,6 +13,7 @@ import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-termina
 import { ResizeTerminalUseCase } from '../../domain/use-cases/resize-terminal.use-case';
 import { SubscribeTerminalOutputUseCase } from '../../domain/use-cases/subscribe-terminal-output.use-case';
 import { WriteTerminalInputUseCase } from '../../domain/use-cases/write-terminal-input.use-case';
+import { TerminalResponseDto } from '../response-dtos/terminal.response-dto';
 
 @Router({ alias: 'terminalRouter' })
 export class TerminalRouter {
@@ -34,12 +32,12 @@ export class TerminalRouter {
     private readonly subscribeTerminalOutputUseCase: SubscribeTerminalOutputUseCase,
   ) {}
 
-  @Query({ output: z.array(TerminalSessionOutput) })
+  @Query({ output: TerminalResponseDto.TerminalSessionListResponse })
   listSessions() {
     return this.listTerminalSessionsUseCase.execute();
   }
 
-  @Mutation({ input: CreateTerminalInput, output: TerminalSessionOutput })
+  @Mutation({ input: CreateTerminalInput, output: TerminalResponseDto.TerminalSessionResponse })
   createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
     return this.createTerminalSessionUseCase.execute(data);
   }
@@ -59,7 +57,7 @@ export class TerminalRouter {
     this.destroyTerminalSessionUseCase.execute(sessionId);
   }
 
-  @Subscription({ input: TerminalSubscribeInput, output: TerminalDataOutput })
+  @Subscription({ input: TerminalSubscribeInput, output: TerminalResponseDto.TerminalDataResponse })
   async *subscribe(@Input() sessionId: string) {
     yield* this.subscribeTerminalOutputUseCase.execute(sessionId);
   }

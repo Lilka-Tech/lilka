@@ -26,15 +26,11 @@ describe('http.util', () => {
   });
 
   it('validates headers', () => {
-    expect(() =>
-      service.validateHeaders({ 'Content-Type': 'application/json' }),
-    ).not.toThrow();
+    expect(() => service.validateHeaders({ 'Content-Type': 'application/json' })).not.toThrow();
   });
 
   it('rejects headers with newlines', () => {
-    expect(() => service.validateHeaders({ Bad: 'value\ninjection' })).toThrow(
-      'newline',
-    );
+    expect(() => service.validateHeaders({ Bad: 'value\ninjection' })).toThrow('newline');
   });
 
   it('truncates long responses', () => {

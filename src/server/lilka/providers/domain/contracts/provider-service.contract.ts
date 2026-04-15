@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { ProviderEntity } from '../entities/provider.entity';
 import type { ProviderCreateData, ProviderUpdateData } from '../services/provider.service';
 

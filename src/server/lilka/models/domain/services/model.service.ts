@@ -1,35 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
-import { ModelEntity } from '../entities/model.entity';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  ModelsRepository,
-  type ModelTransactionalRepository,
-} from '../repositories/models.repository';
-
-export interface ModelCreateData {
-  providerId: string;
-  name: string;
-  type?: string;
-  supportsTools?: boolean;
-  supportsStreaming?: boolean;
-  contextWindow?: number;
-}
-
-export interface ModelUpdateData {
-  name?: string;
-  type?: string;
-}
-
-export interface ModelCapabilityData {
-  openRouterId: string;
-  inputModalities: string[];
-  outputModalities: string[];
-}
-
-export interface ModelCapabilityUpdate extends ModelCapabilityData {
-  id: string;
-}
+import { StringHelper } from '@/server/shared/helpers/string.helper';
+import { ModelEntity } from '../entities/model.entity';
+import { ModelsRepository } from '../repositories/models.repository';
+import type {
+  ModelCapabilityData,
+  ModelCapabilityUpdate,
+  ModelCreateData,
+  ModelSyncSummary,
+  ModelUpdateData,
+} from '../types/model.type';
+import type { ModelTransactionalRepository } from '../types/model-transactional-repository.type';
+import type { ProviderModelIndex } from '../types/provider-model-index.type';
 
 @Injectable()
 export class ModelService {
@@ -38,7 +20,8 @@ export class ModelService {
     private readonly modelsRepository: ModelsRepository,
     private readonly stringHelper: StringHelper,
   ) {
-    this.logger.setContext(ModelService.name);}
+    this.logger.setContext(ModelService.name);
+  }
 
   async queryModels(): Promise<ModelEntity[]> {
     this.logger.info('Querying all models');
@@ -195,14 +178,4 @@ export class ModelService {
 
     return staleModelIds.length;
   }
-}
-
-interface ModelSyncSummary {
-  created: number;
-  removed: number;
-  deduplicated: number;
-}
-interface ProviderModelIndex {
-  all: ModelEntity[];
-  byName: Map<string, ModelEntity[]>;
 }

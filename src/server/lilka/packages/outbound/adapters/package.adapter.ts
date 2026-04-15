@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { PackageServiceContract } from '../../domain/contracts/package-service.contract';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
 import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-case';

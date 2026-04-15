@@ -32,7 +32,7 @@ describe('MarketplaceUserRouter', () => {
       formatter,
     );
     const result = await router.getMyProfile(mockCtx);
-    expect(result).toEqual(formatter.toDto(mockUser as any));
+    expect(result).toEqual(formatter.toMarketplaceUserResponse(mockUser as any));
   });
 
   it('delegates updateMyProfile to service', async () => {
@@ -56,7 +56,7 @@ describe('MarketplaceUserRouter', () => {
       displayName: 'Updated',
       bio: 'Hi',
     });
-    expect(result).toEqual(formatter.toDto(mockUser as any));
+    expect(result).toEqual(formatter.toMarketplaceUserResponse(mockUser as any));
   });
 
   it('delegates getSellerProfile to service', async () => {
@@ -78,6 +78,6 @@ describe('MarketplaceUserRouter', () => {
       formatter,
     );
     const result = await router.getSellerProfile('seller-1');
-    expect(result).toEqual(formatter.toSellerDto(mockSeller as any));
+    expect(result).toEqual(formatter.toSellerProfileResponse(mockSeller as any));
   });
 });

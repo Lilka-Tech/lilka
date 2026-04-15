@@ -5,11 +5,11 @@ import { PinoLogger } from 'nestjs-pino';
 import { FileValidationService } from '../services/file-validation.service';
 import type { DirectoryEntry } from '../types/filesystem.types';
 
-interface NodeErrnoLike {
+type NodeErrnoLike = {
   code?: string | number;
   killed?: boolean;
   message?: string;
-}
+};
 
 function toNodeErrno(error: unknown): NodeErrnoLike | null {
   if (typeof error !== 'object' || error === null) return null;

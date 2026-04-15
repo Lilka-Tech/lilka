@@ -4,7 +4,7 @@ import type { ToolGroupEntity } from '../../domain/entities/tool-group.entity';
 
 @Injectable()
 export class ToolFormatter {
-  toDto(entity: ToolEntity) {
+  toToolResponse(entity: ToolEntity) {
     return {
       id: entity.id,
       name: entity.name,
@@ -23,22 +23,22 @@ export class ToolFormatter {
     };
   }
 
-  toDtoList(entities: ToolEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toToolListResponse(entities: ToolEntity[]) {
+    return entities.map((entity) => this.toToolResponse(entity));
   }
 
-  toGroupDto(entity: ToolGroupEntity) {
+  toToolGroupResponse(entity: ToolGroupEntity) {
     return {
       id: entity.id,
       name: entity.name,
       slug: entity.slug,
       description: entity.description,
       icon: entity.icon ?? null,
-      tools: (entity.tools ?? []).map((tool) => this.toDto(tool)),
+      tools: (entity.tools ?? []).map((tool) => this.toToolResponse(tool)),
     };
   }
 
-  toGroupDtoList(entities: ToolGroupEntity[]) {
-    return entities.map((entity) => this.toGroupDto(entity));
+  toToolGroupListResponse(entities: ToolGroupEntity[]) {
+    return entities.map((entity) => this.toToolGroupResponse(entity));
   }
 }

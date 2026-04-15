@@ -21,7 +21,7 @@ describe('UserProfileRouter', () => {
       formatter,
     );
     const result = await router.queryProfile();
-    expect(result).toEqual(formatter.toDto(mockProfile as any));
+    expect(result).toEqual(formatter.toUserProfileResponse(mockProfile as any));
   });
 
   it('delegates linkProfile to LinkUserProfileUseCase', async () => {
@@ -45,7 +45,7 @@ describe('UserProfileRouter', () => {
       name: 'Test',
       avatarUrl: null,
     });
-    expect(result).toEqual(formatter.toDto(mockProfile as any));
+    expect(result).toEqual(formatter.toUserProfileResponse(mockProfile as any));
   });
 
   it('delegates unlinkProfile to UnlinkUserProfileUseCase', async () => {
@@ -64,6 +64,6 @@ describe('UserProfileRouter', () => {
       formatter,
     );
     const result = await router.unlinkProfile();
-    expect(result).toEqual(formatter.toDto(mockProfile as any));
+    expect(result).toEqual(formatter.toUserProfileResponse(mockProfile as any));
   });
 });
