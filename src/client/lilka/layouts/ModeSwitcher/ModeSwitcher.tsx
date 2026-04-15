@@ -1,7 +1,18 @@
 import { Icon } from '@client/lilka/components/atoms/Icon/Icon';
 import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
 import { useCallback, useRef, useState } from 'react';
-import './ModeSwitcher.css';
+import { cn } from '@/client/lilka/lib/utils';
+
+const ITEM_BASE =
+  "relative flex h-full cursor-pointer items-center gap-[5px] border-none bg-transparent px-3 font-sans text-[12px] font-normal whitespace-nowrap text-[var(--on-surface-variant)] transition-[opacity,transform,color] duration-[120ms] ease-out after:absolute after:bottom-0 after:left-3 after:right-3 after:h-[1.5px] after:rounded-t-[1px] after:bg-transparent after:transition-[background,transform] after:duration-[120ms] after:ease-out after:content-[''] focus-visible:shadow-[inset_0_-2px_0_0_var(--on-surface-variant)] focus-visible:outline-none motion-reduce:transition-none motion-reduce:after:transition-none";
+
+const ITEM_ACTIVE = 'font-medium text-[var(--on-surface)] after:bg-[var(--on-surface)]';
+
+const ITEM_INACTIVE =
+  'pointer-events-none -translate-x-[6px] opacity-0 group-data-[expanded=true]:pointer-events-auto group-data-[expanded=true]:z-[1] group-data-[expanded=true]:translate-x-0 group-data-[expanded=true]:opacity-100 hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
+
+const DOTS_BASE =
+  'flex cursor-pointer items-center border-none bg-transparent px-1.5 font-sans text-[11px] tracking-[1px] text-[var(--on-surface-variant)] opacity-50 transition-[opacity,color] duration-[120ms] ease-out hover:text-[var(--on-surface)] hover:opacity-80 focus-visible:rounded-[var(--radius-sm)] focus-visible:opacity-80 focus-visible:shadow-[var(--focus-ring)] focus-visible:outline-none group-data-[expanded=true]:w-0 group-data-[expanded=true]:overflow-hidden group-data-[expanded=true]:p-0 group-data-[expanded=true]:opacity-0 motion-reduce:transition-none';
 
 export function ModeSwitcher() {
   const { activeMode, setActiveMode, availableModes } = useAppMode();
@@ -57,7 +68,11 @@ export function ModeSwitcher() {
   return (
     <div
       ref={containerRef}
-      className={`mode-switcher ${expanded ? 'mode-switcher--expanded' : ''}`}
+      data-expanded={expanded ? 'true' : 'false'}
+      className={cn(
+        'group flex h-full items-center gap-0 transition-[max-width] duration-[180ms] ease-in-out motion-reduce:transition-none',
+        expanded ? 'max-w-[520px] overflow-visible' : 'max-w-[160px] overflow-hidden',
+      )}
       onMouseLeave={handleMouseLeave}
       onMouseEnter={handleMouseEnterContainer}
       role="tablist"
@@ -66,12 +81,12 @@ export function ModeSwitcher() {
     >
       <button
         type="button"
-        className="mode-switcher__item mode-switcher__item--active"
+        className={cn(ITEM_BASE, ITEM_ACTIVE)}
         role="tab"
         aria-selected={true}
         tabIndex={0}
       >
-        <span className="mode-switcher__icon">
+        <span className="flex items-center leading-none opacity-80">
           <Icon name={activeConfig.icon} size={14} />
         </span>
         {activeConfig.label}
@@ -79,7 +94,7 @@ export function ModeSwitcher() {
 
       <button
         type="button"
-        className="mode-switcher__dots"
+        className={DOTS_BASE}
         onMouseEnter={handleMouseEnterDots}
         aria-expanded={expanded}
         aria-label="Show all modes"
@@ -94,13 +109,13 @@ export function ModeSwitcher() {
           <button
             key={mode.id}
             type="button"
-            className="mode-switcher__item mode-switcher__item--inactive"
+            className={cn(ITEM_BASE, ITEM_INACTIVE)}
             role="tab"
             aria-selected={false}
             tabIndex={expanded ? 0 : -1}
             onClick={() => handleSelectMode(mode.id)}
           >
-            <span className="mode-switcher__icon">
+            <span className="flex items-center leading-none opacity-60">
               <Icon name={mode.icon} size={14} />
             </span>
             {mode.label}

@@ -1,7 +1,6 @@
 import { useAppMode } from '@client/lilka/contexts/AppModeContext';
 import { type ComponentType, lazy, Suspense } from 'react';
 import { ModeSwitcher } from '../ModeSwitcher';
-import './AppShell.css';
 
 const CodeView = lazy(
   () =>
@@ -37,7 +36,7 @@ const MODE_VIEWS = {
 
 function LoadingFallback() {
   return (
-    <div className="flex-center" style={{ height: '100%', color: 'var(--on-surface-variant)' }}>
+    <div className="flex h-full items-center justify-center text-[var(--on-surface-variant)]">
       Loading...
     </div>
   );
@@ -48,17 +47,19 @@ export function AppShell() {
   const ActiveView = MODE_VIEWS[activeMode];
 
   return (
-    <div className="app-shell">
-      <header className="app-shell__header">
-        <div className="app-shell__header-left">
-          <span className="app-shell__brand">Lilka</span>
+    <div className="flex h-full w-full flex-col bg-[var(--surface-basis)]">
+      <header className="z-[var(--z-sticky)] flex h-[38px] flex-shrink-0 items-center justify-between border-b border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-[var(--spacing-4)] shadow-[var(--shadow-sm)]">
+        <div className="flex min-w-[120px] items-center gap-[var(--spacing-2)]">
+          <span className="font-mono text-[12px] font-medium lowercase tracking-[0.06em] text-[var(--on-surface-variant)]">
+            Lilka
+          </span>
         </div>
-        <div className="app-shell__header-center">
+        <div className="flex flex-1 items-center justify-center">
           <ModeSwitcher />
         </div>
-        <div className="app-shell__header-right"></div>
+        <div className="flex min-w-[120px] items-center justify-end gap-[var(--spacing-2)]" />
       </header>
-      <main className="app-shell__content">
+      <main className="flex-1 overflow-hidden">
         <Suspense fallback={<LoadingFallback />}>
           <ActiveView />
         </Suspense>
