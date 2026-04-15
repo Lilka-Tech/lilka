@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TabItem } from '@/client/lilka/features/cowork/components/molecules/TabItem/TabItem';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 
 describe('TabItem', () => {
   it('exports TabItem component', () => {

@@ -4,7 +4,7 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 import './AgencyDashboard.css';
 

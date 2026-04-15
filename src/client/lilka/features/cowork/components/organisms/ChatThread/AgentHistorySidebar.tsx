@@ -1,16 +1,16 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
+import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { trpc } from '@/client/lilka/service';
 import { useAgentChat } from '../../../hooks/useAgentChat';
 import { useModels } from '../../../hooks/useModels';
-import { ModalityBadges } from '../../atoms/ModalityBadges/ModalityBadges';
+import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './AgentHistorySidebar.css';
 

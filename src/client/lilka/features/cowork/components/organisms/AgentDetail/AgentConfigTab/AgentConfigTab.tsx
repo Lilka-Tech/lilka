@@ -1,5 +1,5 @@
-import { ModalityBadges } from '@client/lilka/features/cowork/components/atoms/ModalityBadges/ModalityBadges';
-import { ModelPicker } from '@client/lilka/features/cowork/components/molecules/ModelPicker/ModelPicker';
+import { ModalityBadges } from '@client/lilka/features/cowork/components/ModalityBadges/ModalityBadges';
+import { ModelPicker } from '@client/lilka/features/cowork/components/ModelPicker/ModelPicker';
 import type React from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';

@@ -1,9 +1,9 @@
 import type React from 'react';
 import { type IconProps } from '@/client/lilka/components/atoms/Icon';
-import { LoginButton } from './LoginButton';
 import { Typography } from '@/client/lilka/components/atoms/typography';
-import { FileItem } from '../../molecules/FileItem/FileItem';
+import { FileItem } from '../../FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { LoginButton } from './LoginButton';
 import './FileExplorerSidebar.css';
 
 const FAVORITES: { name: string; path: string; icon: IconProps['name'] }[] = [

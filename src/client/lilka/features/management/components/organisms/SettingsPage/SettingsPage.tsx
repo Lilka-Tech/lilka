@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
-import { TabItem } from '../../../../cowork/components/molecules/TabItem/TabItem';
 import { HistoryPanel } from '../../../../cowork/components/organisms/HistoryPanel/HistoryPanel';
 import { GeneralSettings } from '../../../../cowork/components/organisms/SettingsBalloon/GeneralSettings';
 import { McpForm } from '../../../../cowork/components/organisms/SettingsBalloon/McpForm';

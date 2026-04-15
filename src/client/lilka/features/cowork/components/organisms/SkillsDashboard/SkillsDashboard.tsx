@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer } from '@/client/lilka/components/molecules/Toast';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { TabItem } from '../../molecules/TabItem/TabItem';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CreateSkill } from './CreateSkill';
 import { InstalledSkills } from './InstalledSkills';

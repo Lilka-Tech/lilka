@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
+import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { trpc } from '@/client/lilka/service';
-import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
-import { TabItem } from '../../molecules/TabItem/TabItem';
+import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import './HistoryPanel.css';
 
 type FilterType = 'all' | 'agency' | 'step' | 'command';
