@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { UserProfileServiceContract } from '../../domain/contracts/user-profile-service.contract';
 import type { UserProfileEntity } from '../../domain/entities/user-profile.entity';
 import { UserProfileService } from '../../domain/services/user-profile.service';
 import type { LinkProfileInput } from '../../domain/types/link-profile-input.type';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class UserProfileAdapter extends UserProfileServiceContract {
-  constructor(private readonly logger: PinoLogger, private readonly userProfileService: UserProfileService) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly userProfileService: UserProfileService,
+  ) {
     super();
     this.logger.setContext(UserProfileAdapter.name);
   }

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { type Tool, tool } from 'ai';
+import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { ToolServiceContract } from '../../domain/contracts/tool-service.contract';
 import type { ToolEntity } from '../../domain/entities/tool.entity';
 import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
@@ -10,7 +11,6 @@ import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.us
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
 import { ToolRegistryAdapter } from './tool.registry.adapter';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ToolAdapter extends ToolServiceContract {

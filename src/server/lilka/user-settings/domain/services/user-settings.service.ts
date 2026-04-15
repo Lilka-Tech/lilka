@@ -1,36 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
-import { PinoLogger } from 'nestjs-pino';
-
-export interface UserSettingsUpdateData {
-  id: string;
-  toolExecutionMode?: 'auto' | 'manual';
-  enableStreaming?: boolean;
-  defaultTemperature?: number;
-  defaultMaxTokens?: number;
-  defaultTopP?: number;
-  defaultPresencePenalty?: number;
-  defaultFrequencyPenalty?: number;
-  defaultTimeout?: number;
-}
-
-export interface AddModelPreferenceData {
-  settingsId: string;
-  purpose: string;
-  modelId: string;
-}
-
-export interface RemoveModelPreferenceData {
-  preferenceId: string;
-  settingsId: string;
-}
+import type { AddModelPreferenceData } from '../types/add-model-preference-data.type';
+import type { RemoveModelPreferenceData } from '../types/remove-model-preference-data.type';
+import type { UserSettingsUpdateData } from '../types/user-settings-update-data.type';
 
 @Injectable()
 export class UserSettingsService {
-  constructor(private readonly logger: PinoLogger, private readonly userSettingsRepository: UserSettingsRepository) {
-    this.logger.setContext(UserSettingsService.name);}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly userSettingsRepository: UserSettingsRepository,
+  ) {
+    this.logger.setContext(UserSettingsService.name);
+  }
 
   async getOrCreateDefault(): Promise<UserSettingsEntity> {
     this.logger.info('Fetching or creating default user settings');

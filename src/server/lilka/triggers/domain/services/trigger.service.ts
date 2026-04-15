@@ -1,14 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
-import { PinoLogger } from 'nestjs-pino';
-import {
-  type TriggerCreateData,
-  TriggerRepository,
-  type TriggerUpdateData,
-} from '../repositories/trigger.repository';
-
-export type { TriggerCreateData, TriggerUpdateData };
+import { TriggerRepository } from '../repositories/trigger.repository';
+import type { TriggerCreateData } from '../types/trigger-create-data.type';
+import type { TriggerUpdateData } from '../types/trigger-update-data.type';
 
 @Injectable()
 export class TriggerService {
@@ -17,7 +13,8 @@ export class TriggerService {
     private readonly triggerRepository: TriggerRepository,
     private readonly eventPublisher: EventPublisherContract,
   ) {
-    this.logger.setContext(TriggerService.name);}
+    this.logger.setContext(TriggerService.name);
+  }
 
   async queryTriggers(): Promise<TriggerEntity[]> {
     this.logger.info('Fetching all triggers');

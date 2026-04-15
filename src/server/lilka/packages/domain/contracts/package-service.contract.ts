@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 
 export abstract class PackageServiceContract {
   abstract exportPackage(agencyId: string): Promise<Result<string>>;

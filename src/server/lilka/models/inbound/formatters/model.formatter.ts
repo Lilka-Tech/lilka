@@ -3,7 +3,7 @@ import type { ModelEntity } from '../../domain/entities/model.entity';
 
 @Injectable()
 export class ModelFormatter {
-  toDto(entity: ModelEntity) {
+  toModelResponse(entity: ModelEntity) {
     return {
       id: entity.id,
       name: entity.name,
@@ -16,7 +16,7 @@ export class ModelFormatter {
     };
   }
 
-  toDtoList(entities: ModelEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toModelListResponse(entities: ModelEntity[]) {
+    return entities.map((entity) => this.toModelResponse(entity));
   }
 }

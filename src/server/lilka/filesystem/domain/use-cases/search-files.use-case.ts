@@ -37,11 +37,11 @@ const SEARCH_EXCLUDE_DIRS = ['node_modules', '.git', 'dist', '.next', '.turbo', 
 const SENSITIVE_PATH_PATTERNS = ['.ssh/id_', '.aws/credentials', '.gnupg'];
 const SENSITIVE_DOTDIRS = ['.ssh', '.gnupg', '.aws'];
 
-interface NodeErrnoLike {
+type NodeErrnoLike = {
   code?: string | number;
   killed?: boolean;
   message?: string;
-}
+};
 
 function toNodeErrno(error: unknown): NodeErrnoLike | null {
   if (typeof error !== 'object' || error === null) return null;

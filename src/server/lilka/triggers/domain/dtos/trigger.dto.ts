@@ -83,57 +83,35 @@ export class TriggerDtoHelper {
       }
     });
 
-  static TriggerSchema = z.object({
-    id: z.uuid(),
-    type: z.enum(['file-watch', 'cron']),
-    folderPath: z.string().nullable().optional(),
-    agencyId: z.string(),
-    isActive: z.boolean(),
-    watchForAdditions: z.boolean(),
-    watchForModifications: z.boolean(),
-    filePattern: z.string().nullable().optional(),
-    cronExpression: z.string().nullable().optional(),
-    timezone: z.string().nullable().optional(),
-  });
-
   static MutationCreateTriggerInput = TriggerDtoHelper.CreateTriggerSchema;
-  static MutationCreateTriggerOutput = TriggerDtoHelper.TriggerSchema;
-
   static MutationUpdateTriggerInput = TriggerDtoHelper.UpdateTriggerSchema;
-  static MutationUpdateTriggerOutput = TriggerDtoHelper.TriggerSchema;
-
   static MutationDeleteTriggerInput = z.string();
-  static MutationDeleteTriggerOutput = z.object({ success: z.boolean() });
-
-  static QueryTriggersOutput = z.array(TriggerDtoHelper.TriggerSchema);
-
   static QueryTriggerByIdInput = z.string();
-  static QueryTriggerByIdOutput = TriggerDtoHelper.TriggerSchema;
-
   static QueryValidateCronInput = z.string();
-  static QueryValidateCronOutput = z.object({ valid: z.boolean() });
 }
 
 export const CreateTriggerSchema = TriggerDtoHelper.CreateTriggerSchema;
 export const UpdateTriggerSchema = TriggerDtoHelper.UpdateTriggerSchema;
-export const TriggerSchema = TriggerDtoHelper.TriggerSchema;
 
 export const MutationCreateTriggerInput = TriggerDtoHelper.MutationCreateTriggerInput;
-export const MutationCreateTriggerOutput = TriggerDtoHelper.MutationCreateTriggerOutput;
 export const MutationUpdateTriggerInput = TriggerDtoHelper.MutationUpdateTriggerInput;
-export const MutationUpdateTriggerOutput = TriggerDtoHelper.MutationUpdateTriggerOutput;
 export const MutationDeleteTriggerInput = TriggerDtoHelper.MutationDeleteTriggerInput;
-export const MutationDeleteTriggerOutput = TriggerDtoHelper.MutationDeleteTriggerOutput;
-export const QueryTriggersOutput = TriggerDtoHelper.QueryTriggersOutput;
 export const QueryTriggerByIdInput = TriggerDtoHelper.QueryTriggerByIdInput;
-export const QueryTriggerByIdOutput = TriggerDtoHelper.QueryTriggerByIdOutput;
 export const QueryValidateCronInput = TriggerDtoHelper.QueryValidateCronInput;
-export const QueryValidateCronOutput = TriggerDtoHelper.QueryValidateCronOutput;
+
+export const CronCreateSchema = TriggerDtoHelper.CronCreateSchema;
+export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
 
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
-export type TriggerDto = z.infer<typeof TriggerDtoHelper.TriggerSchema>;
 
-// tRPC re-exports: expose Helper members as top-level consts
-export const CronCreateSchema = TriggerDtoHelper.CronCreateSchema;
-export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
+// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+import { TriggerResponseDto } from '../../inbound/response-dtos/trigger.response-dto';
+export const TriggerSchema = TriggerResponseDto.TriggerResponse;
+export const QueryTriggersOutput = TriggerResponseDto.QueryTriggersResponse;
+export const QueryTriggerByIdOutput = TriggerResponseDto.QueryTriggerByIdResponse;
+export const QueryValidateCronOutput = TriggerResponseDto.QueryValidateCronResponse;
+export const MutationCreateTriggerOutput = TriggerResponseDto.MutationCreateTriggerResponse;
+export const MutationUpdateTriggerOutput = TriggerResponseDto.MutationUpdateTriggerResponse;
+export const MutationDeleteTriggerOutput = TriggerResponseDto.MutationDeleteTriggerResponse;
+export type TriggerDto = z.infer<typeof TriggerResponseDto.TriggerResponse>;

@@ -3,7 +3,7 @@ import type { UserProfileEntity } from '../../domain/entities/user-profile.entit
 
 @Injectable()
 export class UserProfileFormatter {
-  toDto(entity: UserProfileEntity) {
+  toUserProfileResponse(entity: UserProfileEntity) {
     return {
       id: entity.id,
       auth0Id: entity.auth0Id,
@@ -14,7 +14,7 @@ export class UserProfileFormatter {
     };
   }
 
-  toDtoList(entities: UserProfileEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toUserProfileListResponse(entities: UserProfileEntity[]) {
+    return entities.map((entity) => this.toUserProfileResponse(entity));
   }
 }

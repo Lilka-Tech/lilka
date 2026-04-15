@@ -15,18 +15,18 @@ export interface ValidateResult {
 
 @Injectable()
 export class PackageFormatter {
-  toExportOutput(pkg: LilkaPackage) {
+  toPackageExportResponse(pkg: LilkaPackage) {
     return pkg;
   }
 
-  toImportOutput(result: ImportResult) {
+  toPackageImportResponse(result: ImportResult) {
     return {
       createdIds: result.createdIds,
       warnings: result.warnings,
     };
   }
 
-  toValidateOutput(result: ValidateResult) {
+  toPackageValidateResponse(result: ValidateResult) {
     return {
       valid: result.valid,
       compatible: result.compatible,

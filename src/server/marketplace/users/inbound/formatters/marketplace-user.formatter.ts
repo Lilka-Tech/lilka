@@ -3,7 +3,7 @@ import type { MarketplaceUserEntity } from '../../domain/entities/marketplace-us
 
 @Injectable()
 export class MarketplaceUserFormatter {
-  toDto(entity: MarketplaceUserEntity) {
+  toMarketplaceUserResponse(entity: MarketplaceUserEntity) {
     return {
       id: entity.id,
       displayName: entity.displayName,
@@ -13,13 +13,13 @@ export class MarketplaceUserFormatter {
     };
   }
 
-  toDtoList(entities: MarketplaceUserEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toMarketplaceUserListResponse(entities: MarketplaceUserEntity[]) {
+    return entities.map((entity) => this.toMarketplaceUserResponse(entity));
   }
 
-  toSellerDto(entity: MarketplaceUserEntity & { listingsCount: number }) {
+  toSellerProfileResponse(entity: MarketplaceUserEntity & { listingsCount: number }) {
     return {
-      ...this.toDto(entity),
+      ...this.toMarketplaceUserResponse(entity),
       listingsCount: entity.listingsCount,
     };
   }

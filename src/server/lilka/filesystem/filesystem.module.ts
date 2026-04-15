@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/common/events/events.module';
+import { EventPublisherAdapter } from '@/server/shared/events/event-publisher.adapter';
+import { EventsModule } from '@/server/shared/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { FilesystemServiceContract } from './domain/contracts/filesystem-service.contract';
 import { FileValidationService } from './domain/services/file-validation.service';

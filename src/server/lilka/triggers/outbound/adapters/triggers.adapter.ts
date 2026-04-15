@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { TriggerServiceContract } from '../../domain/contracts/trigger-service.contract';
 import { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { ActivateTriggerUseCase } from '../../domain/use-cases/activate-trigger.use-case';

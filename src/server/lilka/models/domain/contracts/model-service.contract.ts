@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { ModelEntity } from '../entities/model.entity';
 
 export abstract class ModelServiceContract {

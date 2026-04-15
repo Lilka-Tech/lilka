@@ -15,42 +15,29 @@ export class ProviderDtoHelper {
     apiKey: z.string().optional(),
   });
 
-  static ProviderSchema = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    baseUrl: z.string(),
-    apiKey: z.string().nullable().optional(),
-  });
-
-  static MutationCreateProviderInput = this.CreateProviderSchema;
-  static MutationCreateProviderOutput = this.ProviderSchema;
-
-  static MutationUpdateProviderInput = this.UpdateProviderSchema;
-  static MutationUpdateProviderOutput = this.ProviderSchema;
-
+  static MutationCreateProviderInput = ProviderDtoHelper.CreateProviderSchema;
+  static MutationUpdateProviderInput = ProviderDtoHelper.UpdateProviderSchema;
   static MutationDeleteProviderInput = z.string();
-  static MutationDeleteProviderOutput = z.any();
-
-  static QueryProvidersOutput = z.array(this.ProviderSchema);
-
   static QueryProviderByIdInput = z.string();
-  static QueryProviderByIdOutput = this.ProviderSchema;
 }
 
 export type CreateProviderInput = z.infer<typeof ProviderDtoHelper.CreateProviderSchema>;
 export type UpdateProviderInput = z.infer<typeof ProviderDtoHelper.UpdateProviderSchema>;
-export type ProviderDto = z.infer<typeof ProviderDtoHelper.ProviderSchema>;
 
-// tRPC re-exports: expose Helper members as top-level consts
+// tRPC re-exports
 export const CreateProviderSchema = ProviderDtoHelper.CreateProviderSchema;
-export const MutationCreateProviderInput = ProviderDtoHelper.MutationCreateProviderInput;
-export const MutationCreateProviderOutput = ProviderDtoHelper.MutationCreateProviderOutput;
-export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
-export const MutationDeleteProviderOutput = ProviderDtoHelper.MutationDeleteProviderOutput;
-export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProviderInput;
-export const MutationUpdateProviderOutput = ProviderDtoHelper.MutationUpdateProviderOutput;
-export const ProviderSchema = ProviderDtoHelper.ProviderSchema;
-export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
-export const QueryProviderByIdOutput = ProviderDtoHelper.QueryProviderByIdOutput;
-export const QueryProvidersOutput = ProviderDtoHelper.QueryProvidersOutput;
 export const UpdateProviderSchema = ProviderDtoHelper.UpdateProviderSchema;
+export const MutationCreateProviderInput = ProviderDtoHelper.MutationCreateProviderInput;
+export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProviderInput;
+export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
+export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
+
+// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+import { ProviderResponseDto } from '../../inbound/response-dtos/provider.response-dto';
+export const ProviderSchema = ProviderResponseDto.ProviderResponse;
+export const QueryProvidersOutput = ProviderResponseDto.QueryProvidersResponse;
+export const QueryProviderByIdOutput = ProviderResponseDto.QueryProviderByIdResponse;
+export const MutationCreateProviderOutput = ProviderResponseDto.MutationCreateProviderResponse;
+export const MutationUpdateProviderOutput = ProviderResponseDto.MutationUpdateProviderResponse;
+export const MutationDeleteProviderOutput = ProviderResponseDto.MutationDeleteProviderResponse;
+export type ProviderDto = z.infer<typeof ProviderResponseDto.ProviderResponse>;

@@ -1,21 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import type { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
-import { ProviderEntity } from '../entities/provider.entity';
 import { PinoLogger } from 'nestjs-pino';
-
-export interface ProviderCreatePayload {
-  name: ProviderName;
-  baseUrl: string;
-  apiKey?: string;
-}
-
-export interface ProviderUpdatePayload {
-  name?: ProviderName;
-  baseUrl?: string;
-  apiKey?: string;
-}
+import { Repository } from 'typeorm';
+import { ProviderEntity } from '../entities/provider.entity';
+import type { ProviderCreatePayload } from '../types/provider-create-payload.type';
+import type { ProviderUpdatePayload } from '../types/provider-update-payload.type';
 
 @Injectable()
 export class ProvidersRepository {
@@ -24,7 +13,8 @@ export class ProvidersRepository {
     @InjectRepository(ProviderEntity)
     private readonly repo: Repository<ProviderEntity>,
   ) {
-    this.logger.setContext(ProvidersRepository.name);}
+    this.logger.setContext(ProvidersRepository.name);
+  }
 
   async findAll(): Promise<ProviderEntity[]> {
     return this.repo.find();

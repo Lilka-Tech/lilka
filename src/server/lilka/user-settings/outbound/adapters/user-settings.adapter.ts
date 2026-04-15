@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { UserSettingsServiceContract } from '../../domain/contracts/user-settings-service.contract';
 import type { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import type { UserSettingsEntity } from '../../domain/entities/user-settings.entity';

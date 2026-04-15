@@ -5,7 +5,7 @@ import type {
   HttpFetchResponse,
 } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { createHttpTools } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
-import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { type Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 
 class StubHttpFetch implements HttpFetchContract {
   public lastOptions: HttpFetchOptions | null = null;
@@ -59,8 +59,8 @@ describe('HttpTools (factory)', () => {
     stub.response = ResultHelper.fail(new Error('boom'));
 
     const tools = createHttpTools(stub);
-    await expect(
-      tools.http_request.execute?.({ url: 'https://example.com' }),
-    ).rejects.toThrow('HTTP request failed: boom');
+    await expect(tools.http_request.execute?.({ url: 'https://example.com' })).rejects.toThrow(
+      'HTTP request failed: boom',
+    );
   });
 });

@@ -2,15 +2,10 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type AddModelPreferenceInput,
   MutationAddModelPreferenceInput,
-  MutationAddModelPreferenceOutput,
   MutationRemoveModelPreferenceInput,
-  MutationRemoveModelPreferenceOutput,
   MutationUpdateUserSettingsInput,
-  MutationUpdateUserSettingsOutput,
   QueryModelPreferencesInput,
-  QueryModelPreferencesOutput,
   QueryUserSettingsInput,
-  QueryUserSettingsOutput,
   type RemoveModelPreferenceInput,
   type UpdateUserSettingsInput,
 } from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
@@ -21,6 +16,7 @@ import { QueryModelPreferencesUseCase } from '../../domain/use-cases/query-model
 import { RemoveModelPreferenceUseCase } from '../../domain/use-cases/remove-model-preference.use-case';
 import { UpdateUserSettingsUseCase } from '../../domain/use-cases/update-user-settings.use-case';
 import { UserSettingsFormatter } from '../formatters/user-settings.formatter';
+import { UserSettingsResponseDto } from '../response-dtos/user-settings.response-dto';
 
 @Router({ alias: 'userSettingsRouter' })
 export class UserSettingsRouter {
@@ -36,36 +32,36 @@ export class UserSettingsRouter {
 
   @Query({
     input: QueryUserSettingsInput,
-    output: QueryUserSettingsOutput,
+    output: UserSettingsResponseDto.QueryUserSettingsResponse,
   })
   async queryUserSettings(@Input() id?: string) {
     const settings = id
       ? await this.getUserSettingsByIdUseCase.execute(id)
       : await this.getOrCreateDefaultUserSettingsUseCase.execute();
-    return this.userSettingsFormatter.toDto(settings);
+    return this.userSettingsFormatter.toUserSettingsResponse(settings);
   }
 
   @Mutation({
     input: MutationUpdateUserSettingsInput,
-    output: MutationUpdateUserSettingsOutput,
+    output: UserSettingsResponseDto.MutationUpdateUserSettingsResponse,
   })
   async updateUserSettings(@Input() data: UpdateUserSettingsInput) {
     const settings = await this.updateUserSettingsUseCase.execute(data);
-    return settings ? this.userSettingsFormatter.toDto(settings) : null;
+    return settings ? this.userSettingsFormatter.toUserSettingsResponse(settings) : null;
   }
 
   @Mutation({
     input: MutationAddModelPreferenceInput,
-    output: MutationAddModelPreferenceOutput,
+    output: UserSettingsResponseDto.MutationAddModelPreferenceResponse,
   })
   async addModelPreference(@Input() data: AddModelPreferenceInput) {
     const preference = await this.addModelPreferenceUseCase.execute(data);
-    return this.userSettingsFormatter.toPreferenceDto(preference, data.settingsId);
+    return this.userSettingsFormatter.toModelPreferenceResponse(preference, data.settingsId);
   }
 
   @Mutation({
     input: MutationRemoveModelPreferenceInput,
-    output: MutationRemoveModelPreferenceOutput,
+    output: UserSettingsResponseDto.MutationRemoveModelPreferenceResponse,
   })
   removeModelPreference(@Input() data: RemoveModelPreferenceInput) {
     return this.removeModelPreferenceUseCase.execute(data);
@@ -73,10 +69,10 @@ export class UserSettingsRouter {
 
   @Query({
     input: QueryModelPreferencesInput,
-    output: QueryModelPreferencesOutput,
+    output: UserSettingsResponseDto.QueryModelPreferencesResponse,
   })
   async queryModelPreferences(@Input() settingsId: string) {
     const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
-    return this.userSettingsFormatter.toPreferenceDtoList(preferences, settingsId);
+    return this.userSettingsFormatter.toModelPreferenceListResponse(preferences, settingsId);
   }
 }

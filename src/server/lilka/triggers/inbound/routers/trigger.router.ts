@@ -3,16 +3,10 @@ import * as cron from 'node-cron';
 import {
   type CreateTriggerInput,
   MutationCreateTriggerInput,
-  MutationCreateTriggerOutput,
   MutationDeleteTriggerInput,
-  MutationDeleteTriggerOutput,
   MutationUpdateTriggerInput,
-  MutationUpdateTriggerOutput,
   QueryTriggerByIdInput,
-  QueryTriggerByIdOutput,
-  QueryTriggersOutput,
   QueryValidateCronInput,
-  QueryValidateCronOutput,
   type UpdateTriggerInput,
 } from '../../domain/dtos/trigger.dto';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
@@ -21,6 +15,7 @@ import { QueryTriggerByIdUseCase } from '../../domain/use-cases/query-trigger-by
 import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '../../domain/use-cases/update-trigger.use-case';
 import { TriggerFormatter } from '../formatters/trigger.formatter';
+import { TriggerResponseDto } from '../response-dtos/trigger.response-dto';
 
 @Router({ alias: 'triggerRouter' })
 export class TriggerRouter {
@@ -34,25 +29,25 @@ export class TriggerRouter {
   ) {}
 
   @Query({
-    output: QueryTriggersOutput,
+    output: TriggerResponseDto.QueryTriggersResponse,
   })
   async queryTriggers() {
     const triggers = await this.queryTriggersUseCase.execute();
-    return this.triggerFormatter.toDtoList(triggers);
+    return this.triggerFormatter.toTriggerListResponse(triggers);
   }
 
   @Query({
     input: QueryTriggerByIdInput,
-    output: QueryTriggerByIdOutput,
+    output: TriggerResponseDto.QueryTriggerByIdResponse,
   })
   async queryTriggerById(@Input() id: string) {
     const trigger = await this.queryTriggerByIdUseCase.execute(id);
-    return trigger ? this.triggerFormatter.toDto(trigger) : null;
+    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
   }
 
   @Query({
     input: QueryValidateCronInput,
-    output: QueryValidateCronOutput,
+    output: TriggerResponseDto.QueryValidateCronResponse,
   })
   validateCronExpression(@Input() expression: string) {
     return { valid: cron.validate(expression) };
@@ -60,25 +55,25 @@ export class TriggerRouter {
 
   @Mutation({
     input: MutationCreateTriggerInput,
-    output: MutationCreateTriggerOutput,
+    output: TriggerResponseDto.MutationCreateTriggerResponse,
   })
   async createTrigger(@Input() data: CreateTriggerInput) {
     const trigger = await this.createTriggerUseCase.execute(data);
-    return this.triggerFormatter.toDto(trigger);
+    return this.triggerFormatter.toTriggerResponse(trigger);
   }
 
   @Mutation({
     input: MutationUpdateTriggerInput,
-    output: MutationUpdateTriggerOutput,
+    output: TriggerResponseDto.MutationUpdateTriggerResponse,
   })
   async updateTrigger(@Input() data: UpdateTriggerInput) {
     const trigger = await this.updateTriggerUseCase.execute(data);
-    return trigger ? this.triggerFormatter.toDto(trigger) : null;
+    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
   }
 
   @Mutation({
     input: MutationDeleteTriggerInput,
-    output: MutationDeleteTriggerOutput,
+    output: TriggerResponseDto.MutationDeleteTriggerResponse,
   })
   async deleteTrigger(@Input() id: string) {
     await this.deleteTriggerUseCase.execute(id);

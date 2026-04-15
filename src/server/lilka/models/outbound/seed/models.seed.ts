@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
-import { RetryHelper } from '@/server/shared/domain/helpers/retry.helper';
-import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
+import { RetryHelper } from '@/server/shared/helpers/retry.helper';
+import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
@@ -14,8 +14,6 @@ export class ModelsSeed {
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
-    private readonly retryHelper: RetryHelper,
-    private readonly stringHelper: StringHelper,
   ) {}
 
   async seedModels(
@@ -120,7 +118,7 @@ export class ModelsSeed {
     headers: Record<string, string>,
     query?: Record<string, string>,
   ): Promise<T | null> {
-    const [response, error] = await this.retryHelper.withBackoff(
+    const [response, error] = await RetryHelper.withBackoff(
       () =>
         this.httpPort.get<T>({
           url,
@@ -185,7 +183,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.name === 'string' ? entry.name.replace('models/', '') : ''));
 
-    return this.stringHelper.uniqueNonEmpty(names);
+    return StringHelper.uniqueNonEmpty(names);
   }
 
   private extractCohereModelNames(modelsField: unknown): string[] {
@@ -195,7 +193,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.name === 'string' ? entry.name : ''));
 
-    return this.stringHelper.uniqueNonEmpty(names);
+    return StringHelper.uniqueNonEmpty(names);
   }
 
   private extractModelNamesFromList(modelsField: unknown): string[] {
@@ -205,7 +203,7 @@ export class ModelsSeed {
       .map((entry) => this.asRecord(entry))
       .map((entry) => (typeof entry?.id === 'string' ? entry.id : ''));
 
-    return this.stringHelper.uniqueNonEmpty(names);
+    return StringHelper.uniqueNonEmpty(names);
   }
 
   private asRecord(value: unknown): Record<string, unknown> | null {

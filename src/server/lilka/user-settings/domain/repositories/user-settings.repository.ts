@@ -1,26 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
-import { PinoLogger } from 'nestjs-pino';
-
-export interface UserSettingsUpdatePayload {
-  toolExecutionMode?: 'auto' | 'manual';
-  enableStreaming?: boolean;
-  defaultTemperature?: number;
-  defaultMaxTokens?: number;
-  defaultTopP?: number;
-  defaultPresencePenalty?: number;
-  defaultFrequencyPenalty?: number;
-  defaultTimeout?: number;
-}
-
-export interface ModelPreferenceCreatePayload {
-  settingsId: string;
-  purpose: string;
-  modelId: string;
-}
+import type { ModelPreferenceCreatePayload } from '../types/model-preference-create-payload.type';
+import type { UserSettingsUpdatePayload } from '../types/user-settings-update-payload.type';
 
 @Injectable()
 export class UserSettingsRepository {
@@ -31,7 +16,8 @@ export class UserSettingsRepository {
     @InjectRepository(ModelPreferenceEntity)
     private readonly preferenceRepo: Repository<ModelPreferenceEntity>,
   ) {
-    this.logger.setContext(UserSettingsRepository.name);}
+    this.logger.setContext(UserSettingsRepository.name);
+  }
 
   // ----- Settings -----
 

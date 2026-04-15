@@ -1,33 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ModelEntity } from '../entities/model.entity';
-import { PinoLogger } from 'nestjs-pino';
-
-export interface ModelCreatePayload {
-  providerId: string;
-  name: string;
-  supportsTools?: boolean;
-  supportsStreaming?: boolean;
-  contextWindow?: number;
-}
-
-export interface ModelUpdatePayload {
-  name?: string;
-  type?: string;
-}
-
-export interface ModelCapabilityPayload {
-  openRouterId: string;
-  inputModalities: string[];
-  outputModalities: string[];
-}
-
-export interface ModelTransactionalRepository {
-  findByProvider(providerId: string): Promise<ModelEntity[]>;
-  createAndSave(data: ModelCreatePayload): Promise<ModelEntity>;
-  deleteByIds(ids: string[]): Promise<void>;
-}
+import type { ModelCapabilityPayload } from '../types/model-capability-payload.type';
+import type { ModelCreatePayload } from '../types/model-create-payload.type';
+import type { ModelTransactionalRepository } from '../types/model-transactional-repository.type';
+import type { ModelUpdatePayload } from '../types/model-update-payload.type';
 
 @Injectable()
 export class ModelsRepository {
@@ -36,7 +15,8 @@ export class ModelsRepository {
     @InjectRepository(ModelEntity)
     private readonly repo: Repository<ModelEntity>,
   ) {
-    this.logger.setContext(ModelsRepository.name);}
+    this.logger.setContext(ModelsRepository.name);
+  }
 
   async findAll(): Promise<ModelEntity[]> {
     this.logger.info('Fetching all models');

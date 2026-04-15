@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
+import { PinoLogger } from 'nestjs-pino';
 import type { ContextOptions, TRPCContext } from 'nestjs-trpc';
 import { QueryFailedError, Repository } from 'typeorm';
 import { MarketplaceUserEntity } from '../../domain/entities/marketplace-user.entity';
-import { PinoLogger } from 'nestjs-pino';
 
 export interface MarketplaceContextData {
   sellerId: string | null;

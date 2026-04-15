@@ -15,6 +15,6 @@ describe('ProviderRouter', () => {
     );
 
     const result = await router.queryProviders();
-    expect(result).toEqual(formatter.toDtoList(providers));
+    expect(result).toEqual(formatter.toProviderListResponse(providers));
   });
 });

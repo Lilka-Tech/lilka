@@ -2,19 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
+import type { UserSettingsUpdateData } from '../types/user-settings-update-data.type';
 import { GetUserSettingsByIdUseCase } from './get-user-settings-by-id.use-case';
-
-export interface UserSettingsUpdateData {
-  id: string;
-  toolExecutionMode?: 'auto' | 'manual';
-  enableStreaming?: boolean;
-  defaultTemperature?: number;
-  defaultMaxTokens?: number;
-  defaultTopP?: number;
-  defaultPresencePenalty?: number;
-  defaultFrequencyPenalty?: number;
-  defaultTimeout?: number;
-}
 
 @Injectable()
 export class UpdateUserSettingsUseCase {

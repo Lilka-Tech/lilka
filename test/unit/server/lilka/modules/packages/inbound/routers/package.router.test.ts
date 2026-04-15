@@ -59,7 +59,7 @@ describe('PackageRouter', () => {
       formatter,
     );
     const result = await router.importPackage({} as any);
-    expect(result).toEqual(formatter.toImportOutput(mockResult));
+    expect(result).toEqual(formatter.toPackageImportResponse(mockResult));
   });
 
   it('delegates validatePackage to validator service', async () => {
@@ -73,6 +73,6 @@ describe('PackageRouter', () => {
       formatter,
     );
     const result = await router.validatePackage({} as any);
-    expect(result).toEqual(formatter.toValidateOutput(mockResult));
+    expect(result).toEqual(formatter.toPackageValidateResponse(mockResult));
   });
 });

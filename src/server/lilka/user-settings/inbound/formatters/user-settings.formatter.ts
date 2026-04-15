@@ -4,7 +4,7 @@ import type { UserSettingsEntity } from '../../domain/entities/user-settings.ent
 
 @Injectable()
 export class UserSettingsFormatter {
-  toDto(entity: UserSettingsEntity) {
+  toUserSettingsResponse(entity: UserSettingsEntity) {
     return {
       id: entity.id,
       toolExecutionMode: entity.toolExecutionMode,
@@ -18,11 +18,11 @@ export class UserSettingsFormatter {
     };
   }
 
-  toDtoList(entities: UserSettingsEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toUserSettingsListResponse(entities: UserSettingsEntity[]) {
+    return entities.map((entity) => this.toUserSettingsResponse(entity));
   }
 
-  toPreferenceDto(entity: ModelPreferenceEntity, settingsId: string) {
+  toModelPreferenceResponse(entity: ModelPreferenceEntity, settingsId: string) {
     return {
       id: entity.id,
       purpose: entity.purpose,
@@ -31,7 +31,7 @@ export class UserSettingsFormatter {
     };
   }
 
-  toPreferenceDtoList(entities: ModelPreferenceEntity[], settingsId: string) {
-    return entities.map((entity) => this.toPreferenceDto(entity, settingsId));
+  toModelPreferenceListResponse(entities: ModelPreferenceEntity[], settingsId: string) {
+    return entities.map((entity) => this.toModelPreferenceResponse(entity, settingsId));
   }
 }

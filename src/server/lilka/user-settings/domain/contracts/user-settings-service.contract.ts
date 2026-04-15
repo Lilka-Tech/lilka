@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 

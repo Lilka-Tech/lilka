@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { Injectable } from '@nestjs/common';
-import type { ListingOutput } from '@/server/shared/domain/schemas';
+import type { ListingOutput } from '../../domain/dtos/listing.dto';
 import type { ListingEntity } from '../../domain/entities/listing.entity';
 
 @Injectable()
 export class ListingFormatter {
-  toOutput(listing: ListingEntity): ListingOutput {
+  toListingResponse(listing: ListingEntity): ListingOutput {
     assert(
       listing.seller,
       `Listing ${listing.id} loaded without seller relation — include relations seller in the query`,
@@ -32,7 +32,7 @@ export class ListingFormatter {
     };
   }
 
-  toOutputList(listings: ListingEntity[]): ListingOutput[] {
-    return listings.map((listing) => this.toOutput(listing));
+  toListingListResponse(listings: ListingEntity[]): ListingOutput[] {
+    return listings.map((listing) => this.toListingResponse(listing));
   }
 }

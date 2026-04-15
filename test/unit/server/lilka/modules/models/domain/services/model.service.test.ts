@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ModelService } from '@/server/lilka/models/domain/services/model.service';
-import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
+import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ModelService', () => {

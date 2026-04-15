@@ -2,14 +2,14 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { TerminalResize, TerminalSession } from '../types/terminal.types';
 import { PinoLogger } from 'nestjs-pino';
+import type { TerminalResize, TerminalSession } from '../types/terminal.types';
 
-interface ManagedSession {
+type ManagedSession = {
   meta: TerminalSession;
   process: ChildProcess;
   listeners: Array<(data: string) => void>;
-}
+};
 
 // tsconfig is NodeNext/CJS (no "type": "module" in package.json), so __dirname is available.
 const PTY_BRIDGE_PATH = resolve(__dirname, 'pty-bridge.py');
@@ -38,10 +38,9 @@ const PTY_BRIDGE_PATH = resolve(__dirname, 'pty-bridge.py');
 export class TerminalService {
   private sessions = new Map<string, ManagedSession>();
 
-  constructor(
-    private readonly logger: PinoLogger,
-  ) {
-    this.logger.setContext(TerminalService.name);}
+  constructor(private readonly logger: PinoLogger) {
+    this.logger.setContext(TerminalService.name);
+  }
 
   create(options: { cols: number; rows: number; cwd: string }): TerminalSession {
     const id = randomUUID();

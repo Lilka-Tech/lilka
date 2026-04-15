@@ -9,31 +9,19 @@ export class UserProfileDtoHelper {
     avatarUrl: z.string().url().nullable(),
   });
 
-  static UserProfileOutputSchema = z.object({
-    id: z.string(),
-    auth0Id: z.string().nullable(),
-    email: z.string().nullable(),
-    name: z.string().nullable(),
-    avatarUrl: z.string().nullable(),
-    isLinked: z.boolean(),
-  });
-
-  static QueryProfileOutput = UserProfileDtoHelper.UserProfileOutputSchema;
   static MutationLinkProfileInput = UserProfileDtoHelper.LinkProfileInputSchema;
-  static MutationLinkProfileOutput = UserProfileDtoHelper.UserProfileOutputSchema;
-  static MutationUnlinkProfileOutput = UserProfileDtoHelper.UserProfileOutputSchema;
 }
 
 export const LinkProfileInputSchema = UserProfileDtoHelper.LinkProfileInputSchema;
-export const UserProfileOutputSchema = UserProfileDtoHelper.UserProfileOutputSchema;
-
-export const QueryProfileOutput = UserProfileDtoHelper.QueryProfileOutput;
 export const MutationLinkProfileInput = UserProfileDtoHelper.MutationLinkProfileInput;
-export const MutationLinkProfileOutput = UserProfileDtoHelper.MutationLinkProfileOutput;
-export const MutationUnlinkProfileOutput = UserProfileDtoHelper.MutationUnlinkProfileOutput;
 
 export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> &
   DomainLinkProfileInput;
-export type UserProfileDto = z.infer<typeof UserProfileDtoHelper.UserProfileOutputSchema>;
 
-// tRPC re-exports: expose Helper members as top-level consts
+// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+import { UserProfileResponseDto } from '../../inbound/response-dtos/user-profile.response-dto';
+export const UserProfileOutputSchema = UserProfileResponseDto.UserProfileResponse;
+export const QueryProfileOutput = UserProfileResponseDto.QueryProfileResponse;
+export const MutationLinkProfileOutput = UserProfileResponseDto.MutationLinkProfileResponse;
+export const MutationUnlinkProfileOutput = UserProfileResponseDto.MutationUnlinkProfileResponse;
+export type UserProfileDto = z.infer<typeof UserProfileResponseDto.UserProfileResponse>;
