@@ -14,7 +14,6 @@ import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CommandExecutionModal } from './CommandExecutionModal';
-import './CommandsDashboard.css';
 
 export const CommandsDashboard: React.FC = () => {
   const { data: commands, isLoading, error } = trpc.commandRouter.queryCommands.useQuery();
@@ -64,16 +63,16 @@ export const CommandsDashboard: React.FC = () => {
   };
 
   return (
-    <div className="lilka-commands-dashboard">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader
         title="Comandos"
         icon="terminal"
         onActionClick={() => setActivePanel('CREATE_COMMAND')}
         actionLabel="Novo Comando"
       />
-      <div className="commands-content">
-        <div className="commands-header-actions">
-          <Typography variant="body" color="surface-variant" className="commands-desc">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
+        <div className="flex items-center justify-between">
+          <Typography variant="body" color="surface-variant">
             Gerencie os comandos disponíveis para seus agentes executarem.
           </Typography>
         </div>
@@ -83,7 +82,7 @@ export const CommandsDashboard: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="commands-list">
+        <div className="flex flex-col gap-[var(--spacing-2)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando comandos...
@@ -95,9 +94,9 @@ export const CommandsDashboard: React.FC = () => {
           ) : filtered.length > 0 ? (
             filtered.map((command) => (
               <Card key={command.id} variant="outlined" onClick={() => handleEdit(command.id)}>
-                <div className="command-card-header">
+                <div className="flex items-center justify-between">
                   <Typography variant="title">{command.name}</Typography>
-                  <div className="command-card-actions">
+                  <div className="flex gap-[var(--spacing-2)]">
                     <Button
                       variant="primary"
                       size="sm"
@@ -118,7 +117,7 @@ export const CommandsDashboard: React.FC = () => {
                 <Typography variant="body" color="surface-variant">
                   {command.description}
                 </Typography>
-                <div className="command-card-badges">
+                <div className="flex flex-wrap gap-[var(--spacing-2)]">
                   <Badge
                     label={`Agente: ${getAgentName((command.agentId as string) || '')}`}
                     variant="secondary"

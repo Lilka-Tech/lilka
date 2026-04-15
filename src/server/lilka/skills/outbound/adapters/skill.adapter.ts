@@ -5,8 +5,8 @@ import type { SkillEntity } from '../../domain/entities/skill.entity';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { DeleteSkillUseCase } from '../../domain/use-cases/delete-skill.use-case';
 import { QuerySkillByIdUseCase } from '../../domain/use-cases/query-skill-by-id.use-case';
-import { QuerySkillsByIdsUseCase } from '../../domain/use-cases/query-skills-by-ids.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
+import { QuerySkillsByIdsUseCase } from '../../domain/use-cases/query-skills-by-ids.use-case';
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 
 @Injectable()

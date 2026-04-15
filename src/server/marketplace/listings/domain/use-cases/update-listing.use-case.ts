@@ -21,7 +21,9 @@ export class UpdateListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(`Seller ${sellerId} attempted to update listing ${data.id} owned by ${listing.sellerId}`);
+      this.logger.warn(
+        `Seller ${sellerId} attempted to update listing ${data.id} owned by ${listing.sellerId}`,
+      );
       throw new ForbiddenException('Forbidden');
     }
     if (data.title !== undefined) listing.title = data.title;

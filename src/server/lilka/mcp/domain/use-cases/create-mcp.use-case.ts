@@ -15,9 +15,7 @@ export class CreateMcpUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(
-    data: McpCreateData,
-  ): Promise<{ mcp: McpEntity; connect: McpConnectResult }> {
+  async execute(data: McpCreateData): Promise<{ mcp: McpEntity; connect: McpConnectResult }> {
     this.logger.info(`Creating MCP: ${data.name}`);
     const draft = this.mcpRepository.createDraft(data);
     const saved = await this.mcpRepository.save(draft);

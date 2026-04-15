@@ -5,7 +5,6 @@ import { SkillEditor } from './SkillEditor';
 import { SkillEditorTabs } from './SkillEditorTabs';
 import { SkillFileTree } from './SkillFileTree';
 import { useSkillIDE } from './useSkillIDE';
-import './SkillIDE.css';
 
 interface SkillIDEProps {
   skillId: string;
@@ -21,8 +20,8 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
     : '';
 
   return (
-    <div className="skill-ide">
-      <div className="skill-ide__tree">
+    <div className="grid min-h-0 flex-1 grid-cols-[200px_1fr] grid-rows-[auto_1fr] overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)]">
+      <div className="row-span-full overflow-y-auto border-r border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-2)]">
         <SkillFileTree
           files={ide.files}
           activeFileId={ide.activeTabId}
@@ -34,7 +33,7 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
       </div>
       {ide.openTabs.length > 0 ? (
         <>
-          <div className="skill-ide__tabs">
+          <div className="border-b border-[var(--outline-variant)] bg-surface-container">
             <SkillEditorTabs
               tabs={ide.openTabs}
               activeTabId={ide.activeTabId}
@@ -42,7 +41,7 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
               onTabClose={ide.closeTab}
             />
           </div>
-          <div className="skill-ide__editor">
+          <div className="flex min-h-0 flex-col overflow-auto">
             {activeFile && (
               <SkillEditor
                 content={activeContent}
@@ -53,7 +52,7 @@ export const SkillIDE: React.FC<SkillIDEProps> = ({ skillId }) => {
           </div>
         </>
       ) : (
-        <div className="skill-ide__empty">
+        <div className="col-start-2 row-span-full flex items-center justify-center text-[var(--on-surface-variant)]">
           <Typography variant="body" color="surface-variant">
             Selecione um arquivo para editar
           </Typography>

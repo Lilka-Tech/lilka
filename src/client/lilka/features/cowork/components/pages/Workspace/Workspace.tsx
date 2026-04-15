@@ -16,12 +16,12 @@ import { FileExplorerSidebar } from '../../organisms/FileTree/FileExplorerSideba
 import { QuickViewModal } from '../../organisms/QuickView/QuickViewModal';
 import { SettingsBalloon } from '../../organisms/SettingsBalloon/SettingsBalloon';
 import { OnlineSkillDetailPage } from '../../organisms/SkillsDashboard/OnlineSkillDetailPage';
-import { UserProfilePage } from '../../organisms/UserProfilePage/UserProfilePage';
 import { SkillDetailPage } from '../../organisms/SkillsDashboard/SkillDetailPage';
 import { SkillsDashboard } from '../../organisms/SkillsDashboard/SkillsDashboard';
 import { TasksDashboard } from '../../organisms/TasksDashboard/TasksDashboard';
 import { TriggerDetailPage } from '../../organisms/TriggersDashboard/TriggerDetailPage';
 import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDashboard';
+import { UserProfilePage } from '../../organisms/UserProfilePage/UserProfilePage';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
 import { resolveWorkspacePanel } from './panel-registry';
 import { usePanel, WorkspaceProvider } from './WorkspaceContext';

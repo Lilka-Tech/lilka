@@ -6,7 +6,6 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './CreateCommandPage.css';
 
 export const CreateCommandPage: React.FC = () => {
   const { setActivePanel, selectedCommandId, setSelectedCommandId } = useWorkspace();
@@ -88,14 +87,14 @@ export const CreateCommandPage: React.FC = () => {
   const isPending = createCommand.isPending || updateCommand.isPending;
 
   return (
-    <div className="lilka-create-command-page">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader
         title={editingId ? 'Editar Comando' : 'Novo Comando'}
         icon="terminal"
         onBack={handleBack}
       />
-      <div className="create-command-content">
-        <div className="command-form">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-6)] overflow-y-auto p-[var(--spacing-6)]">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[600px]">
           <FormField
             label="Nome"
             id="name"
@@ -116,7 +115,7 @@ export const CreateCommandPage: React.FC = () => {
             </label>
             <select
               id="agentId"
-              className="lilka-input"
+              className="w-full rounded-sm border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-low))] px-[var(--spacing-3)] py-[var(--spacing-2)] text-sm text-[var(--on-surface)] focus:border-accent focus:outline-none"
               value={form.agentId}
               onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
             >
@@ -135,7 +134,7 @@ export const CreateCommandPage: React.FC = () => {
             value={form.inputTemplate}
             onChange={(e) => setForm((f) => ({ ...f, inputTemplate: e.target.value }))}
           />
-          <div className="command-form-actions">
+          <div className="mt-[var(--spacing-4)] flex max-w-[600px] justify-start gap-[var(--spacing-4)]">
             <Button variant="cancel" type="button" onClick={handleBack}>
               Cancelar
             </Button>

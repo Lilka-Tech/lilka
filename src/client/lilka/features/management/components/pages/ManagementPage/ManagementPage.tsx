@@ -1,14 +1,17 @@
 import type React from 'react';
 import { useState } from 'react';
-import { type PanelType, usePanel } from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
+import {
+  type PanelType,
+  usePanel,
+} from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
 import { ManagementContent } from '../../organisms/ManagementContent/ManagementContent';
 import {
+  isLocalPanel,
   type LocalPanel,
+  ManagementNav,
   type ManagementNavItem,
   type ManagementSection,
-  ManagementNav,
   PANEL_TO_SECTION,
-  isLocalPanel,
 } from '../../organisms/ManagementNav/ManagementNav';
 import { ManagementLayout } from '../../templates/ManagementLayout/ManagementLayout';
 

@@ -69,7 +69,6 @@ export type QueryModelsByProviderOutput = z.infer<
   typeof ModelDtoHelper.QueryModelsByProviderOutput
 >;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateModelSchema = ModelDtoHelper.CreateModelSchema;
 export const ModelSchema = ModelDtoHelper.ModelSchema;

@@ -13,9 +13,7 @@ export class GetAgentWithToolsUseCase {
   async execute(agentId: string): Promise<AgentEntity | null> {
     this.logger.info(`Fetching agent with tools ${agentId}`);
     const agent = await this.agentsRepository.findByIdWithTools(agentId);
-    this.logger.info(
-      agent ? `Fetched agent with tools ${agentId}` : `Agent ${agentId} not found`,
-    );
+    this.logger.info(agent ? `Fetched agent with tools ${agentId}` : `Agent ${agentId} not found`);
     return agent;
   }
 }

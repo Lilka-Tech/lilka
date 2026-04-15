@@ -1,7 +1,4 @@
-import type {
-  AgencyDto,
-  UpdateAgencyInput,
-} from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { AgencyDto, UpdateAgencyInput } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { DirectoryEntry } from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
 import type {
   CreateTriggerInput,

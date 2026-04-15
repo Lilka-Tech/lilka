@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
-import './MainLayout.css';
 
 export interface MainLayoutProps {
   leftSidebar: React.ReactNode;
@@ -44,21 +43,23 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   }, []);
 
   return (
-    <div className="lilka-main-layout">
-      <div className="layout-content">
-        <aside className="layout-left">{leftSidebar}</aside>
+    <div className="relative h-full w-full overflow-hidden bg-surface-basis">
+      <div className="relative z-[1] flex h-full w-full">
+        <aside className="w-[180px] shrink-0 overflow-hidden border-r border-[var(--outline-variant)] transition-[width,opacity] duration-[var(--transition-base)]">
+          {leftSidebar}
+        </aside>
 
-        <main className="layout-center">
-          <div className="layout-center-content">{centerWorkspace}</div>
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{centerWorkspace}</div>
         </main>
 
         <div
-          className="layout-resize-handle"
+          className="relative z-[2] w-1 shrink-0 cursor-col-resize bg-transparent transition-colors duration-[var(--transition-fast)] hover:bg-[var(--on-surface-variant)] active:bg-[var(--on-surface-variant)]"
           onMouseDown={handleMouseDown}
           style={{ display: isRightSidebarOpen ? undefined : 'none' }}
         />
         <aside
-          className="layout-right"
+          className="shrink-0 overflow-hidden border-l border-[var(--outline-variant)] transition-[width,opacity] duration-[var(--transition-base)]"
           style={{
             width: rightWidth,
             display: isRightSidebarOpen ? undefined : 'none',
@@ -68,7 +69,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         </aside>
       </div>
 
-      {overlays && <div className="layout-overlays">{overlays}</div>}
+      {overlays && (
+        <div className="pointer-events-none absolute inset-0 z-[9000] [&>*]:pointer-events-auto">
+          {overlays}
+        </div>
+      )}
     </div>
   );
 };

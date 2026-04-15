@@ -51,6 +51,24 @@ import {
   QueryCommandsOutput,
 } from '@/server/lilka/commands/domain/dtos/command.dto';
 import {
+  DeleteFileInput,
+  DeleteFileOutput,
+  FileStatInput,
+  FileStatOutput,
+  ListDirectoryInput,
+  ListDirectoryOutput,
+  MoveFileInput,
+  MoveFileOutput,
+  ReadFileBinaryInput,
+  ReadFileBinaryOutput,
+  ReadFileInput,
+  ReadFileOutput,
+  SearchFilesInput,
+  SearchFilesOutput,
+  WriteFileInput,
+  WriteFileOutput,
+} from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
+import {
   MutationCreateMcpInput,
   MutationCreateMcpOutput,
   MutationDeleteMcpInput,
@@ -61,6 +79,8 @@ import {
   QueryMcpByIdOutput,
   QueryMcpsOutput,
 } from '@/server/lilka/mcp/domain/dtos/mcp.dto';
+import { MutationRespondToToolApprovalInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
+import { SubscriptionStreamInput } from '@/server/lilka/messages/domain/dtos/stream.dto';
 import {
   MutationCreateModelInput,
   MutationCreateModelOutput,
@@ -74,6 +94,14 @@ import {
   QueryModelsByProviderOutput,
   QueryModelsOutput,
 } from '@/server/lilka/models/domain/dtos/model.dto';
+import {
+  MutationImportPackageInput,
+  MutationImportPackageOutput,
+  MutationValidatePackageInput,
+  MutationValidatePackageOutput,
+  QueryExportInput,
+  QueryExportOutput,
+} from '@/server/lilka/packages/domain/dtos/package.dto';
 import {
   MutationCreateProviderInput,
   MutationCreateProviderOutput,
@@ -152,6 +180,15 @@ import {
   SubscriptionTasksUpdatedInput,
 } from '@/server/lilka/tasks/domain/dtos/task.dto';
 import {
+  CreateTerminalInput,
+  TerminalDataOutput,
+  TerminalDestroyInput,
+  TerminalResizeInput,
+  TerminalSessionOutput,
+  TerminalSubscribeInput,
+  TerminalWriteInput,
+} from '@/server/lilka/terminal/domain/dtos/terminal.dto';
+import {
   QueryToolByIdInput,
   QueryToolByIdOutput,
   QueryToolsOutput,
@@ -161,55 +198,6 @@ import {
   QueryToolGroupBySlugOutput,
   QueryToolGroupsOutput,
 } from '@/server/lilka/tools/domain/dtos/tool-group.dto';
-import {
-  MutationAddModelPreferenceInput,
-  MutationAddModelPreferenceOutput,
-  MutationRemoveModelPreferenceInput,
-  MutationRemoveModelPreferenceOutput,
-  MutationUpdateUserSettingsInput,
-  MutationUpdateUserSettingsOutput,
-  QueryModelPreferencesInput,
-  QueryModelPreferencesOutput,
-  QueryUserSettingsInput,
-  QueryUserSettingsOutput,
-} from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
-import {
-  DeleteFileInput,
-  DeleteFileOutput,
-  FileStatInput,
-  FileStatOutput,
-  ListDirectoryInput,
-  ListDirectoryOutput,
-  MoveFileInput,
-  MoveFileOutput,
-  ReadFileBinaryInput,
-  ReadFileBinaryOutput,
-  ReadFileInput,
-  ReadFileOutput,
-  SearchFilesInput,
-  SearchFilesOutput,
-  WriteFileInput,
-  WriteFileOutput,
-} from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
-import { SubscriptionStreamInput } from '@/server/lilka/messages/domain/dtos/stream.dto';
-import {
-  MutationImportPackageInput,
-  MutationImportPackageOutput,
-  MutationValidatePackageInput,
-  MutationValidatePackageOutput,
-  QueryExportInput,
-  QueryExportOutput,
-} from '@/server/lilka/packages/domain/dtos/package.dto';
-import {
-  CreateTerminalInput,
-  TerminalDataOutput,
-  TerminalDestroyInput,
-  TerminalResizeInput,
-  TerminalSessionOutput,
-  TerminalSubscribeInput,
-  TerminalWriteInput,
-} from '@/server/lilka/terminal/domain/dtos/terminal.dto';
-import { MutationRespondToToolApprovalInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
 import {
   MutationCreateTriggerInput,
   MutationCreateTriggerOutput,
@@ -229,6 +217,18 @@ import {
   MutationUnlinkProfileOutput,
   QueryProfileOutput,
 } from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
+import {
+  MutationAddModelPreferenceInput,
+  MutationAddModelPreferenceOutput,
+  MutationRemoveModelPreferenceInput,
+  MutationRemoveModelPreferenceOutput,
+  MutationUpdateUserSettingsInput,
+  MutationUpdateUserSettingsOutput,
+  QueryModelPreferencesInput,
+  QueryModelPreferencesOutput,
+  QueryUserSettingsInput,
+  QueryUserSettingsOutput,
+} from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
 
 const appRouter = t.router({
   agencyRouter: t.router({

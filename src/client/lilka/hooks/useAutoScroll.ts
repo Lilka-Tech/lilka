@@ -40,8 +40,8 @@ export function useAutoScroll(deps: unknown[]) {
     return () => el.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Auto-scroll on content changes, unless user scrolled up
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency on caller-provided deps
+  // Auto-scroll on content changes, unless user scrolled up.
+  // Biome requires an array literal for deps, so we spread the caller-provided deps here.
   useEffect(() => {
     const el = containerRef.current;
     if (!el || userScrolledUp.current) return;
@@ -54,7 +54,7 @@ export function useAutoScroll(deps: unknown[]) {
       programmaticScroll.current = false;
       lastScrollTop.current = el.scrollTop;
     });
-  }, deps);
+  }, [...deps]);
 
   return { containerRef, endRef };
 }

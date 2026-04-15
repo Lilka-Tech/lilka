@@ -110,7 +110,6 @@ export type AgentDto = z.infer<typeof AgentDtoHelper.AgentOutputSchema>;
 export type ExecuteAgentInput = z.infer<typeof AgentDtoHelper.ExecuteAgentSchema>;
 export type SubscriptionOnAgentExecuteInput = z.infer<typeof AgentDtoHelper.ExecuteAgentSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const AgentOutputSchema = AgentDtoHelper.AgentOutputSchema;
 export const CreateAgentSchema = AgentDtoHelper.CreateAgentSchema;

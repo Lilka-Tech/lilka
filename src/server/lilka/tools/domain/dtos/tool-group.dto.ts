@@ -26,7 +26,6 @@ export type QueryToolGroupBySlugOutput = z.infer<
   typeof ToolGroupDtoHelper.QueryToolGroupBySlugOutput
 >;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const QueryToolGroupBySlugInput = ToolGroupDtoHelper.QueryToolGroupBySlugInput;
 export const QueryToolGroupBySlugOutput = ToolGroupDtoHelper.QueryToolGroupBySlugOutput;

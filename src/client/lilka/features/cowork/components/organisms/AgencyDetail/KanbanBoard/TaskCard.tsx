@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { cn } from '@/client/lilka/lib/utils';
 import type { TaskWithPosition } from '../../../../hooks/useKanbanTasks';
 
 interface TaskCardProps {
@@ -20,22 +21,44 @@ const STATUS_BADGE: Record<
   waiting: { variant: 'outline', label: 'Aguardando' },
 };
 
+const STATUS_BORDER: Record<TaskWithPosition['displayStatus'], string> = {
+  pending: 'border-l-[3px] border-l-[var(--on-surface-variant)] border-transparent',
+  running:
+    'border-l-[3px] border-l-[var(--warning)] border-transparent animate-task-pulse motion-reduce:animate-none',
+  completed: 'border-l-[3px] border-l-[var(--success)] border-transparent',
+  failed:
+    'border-l-[3px] border-l-[var(--error)] border-[color-mix(in_srgb,var(--error)_20%,transparent)]',
+  waiting: 'border-l-[3px] border-l-[var(--on-surface-variant)] border-transparent opacity-70',
+};
+
 export const TaskCard: React.FC<TaskCardProps> = ({ data, onClick, onRetry }) => {
   const { task, displayStatus, dependencyInfo } = data;
   const badge = STATUS_BADGE[displayStatus];
 
   return (
-    <div className={`task-card task-card--${displayStatus} task-card-enter`} onClick={onClick}>
-      <div className="task-card-header">
-        <span className="task-card-id">#{task.id.slice(0, 8)}</span>
+    <div
+      className={cn(
+        'cursor-pointer animate-task-card-enter rounded-md bg-[hsl(var(--surface-container))] p-[var(--spacing-3)] transition-all hover:bg-[hsl(var(--surface-container-high))] hover:shadow-[0_4px_12px_rgba(0,0,0,0.2)]',
+        STATUS_BORDER[displayStatus],
+      )}
+      onClick={onClick}
+    >
+      <div className="mb-[var(--spacing-1)] flex items-center justify-between">
+        <span className="text-xs text-[var(--on-surface-variant)]">#{task.id.slice(0, 8)}</span>
         <Badge label={badge.label} variant={badge.variant} size="sm" />
       </div>
 
-      <div className="task-card-body">{task.input}</div>
+      <div className="line-clamp-2 overflow-hidden whitespace-pre-wrap text-sm text-[var(--on-surface)]">
+        {task.input}
+      </div>
 
       {(dependencyInfo || displayStatus === 'failed') && (
-        <div className="task-card-footer">
-          {dependencyInfo && <span className="task-card-dependency">{dependencyInfo}</span>}
+        <div className="mt-[var(--spacing-2)] flex items-center justify-between gap-[var(--spacing-2)]">
+          {dependencyInfo && (
+            <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-[var(--on-surface-variant)]">
+              {dependencyInfo}
+            </span>
+          )}
           {displayStatus === 'failed' && onRetry && (
             <Button
               variant="edit"

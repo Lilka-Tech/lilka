@@ -22,7 +22,9 @@ export class DeleteListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(`Seller ${sellerId} attempted to delete listing ${listingId} owned by ${listing.sellerId}`);
+      this.logger.warn(
+        `Seller ${sellerId} attempted to delete listing ${listingId} owned by ${listing.sellerId}`,
+      );
       throw new ForbiddenException('Forbidden');
     }
     if (listing.status === 'published') {

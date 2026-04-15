@@ -15,7 +15,6 @@ import { trpc } from '@/client/lilka/service';
 import type { TaskData } from '../../../hooks/useKanbanTasks';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './TasksDashboard.css';
 
 type StatusFilter = 'all' | 'pending' | 'running' | 'completed' | 'failed';
 
@@ -93,7 +92,7 @@ export const TasksDashboard: React.FC = () => {
   };
 
   return (
-    <div className="lilka-tasks-dashboard">
+    <div className="flex h-full flex-1 flex-col">
       <PanelHeader
         title="Tasks"
         icon="list-checks"
@@ -119,16 +118,18 @@ export const TasksDashboard: React.FC = () => {
         <TabItem label="Falhas" active={filter === 'failed'} onClick={() => setFilter('failed')} />
       </PanelHeader>
 
-      <div className="tasks-content">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
         <FormField
           placeholder="Buscar task..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         {showCreateForm && (
-          <div className="task-create-form">
-            <div className="task-form-row">
-              <span className="task-form-label">Agência</span>
+          <div className="flex flex-col gap-[var(--spacing-3)] rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-4)]">
+            <div className="flex flex-col gap-[var(--spacing-1)]">
+              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">
+                Agência
+              </span>
               <Select
                 fullWidth
                 value={newTask.agencyId}
@@ -137,8 +138,10 @@ export const TasksDashboard: React.FC = () => {
                 options={(agencies ?? []).map((a) => ({ value: a.id, label: a.name }))}
               />
             </div>
-            <div className="task-form-row">
-              <span className="task-form-label">Input</span>
+            <div className="flex flex-col gap-[var(--spacing-1)]">
+              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">
+                Input
+              </span>
               <Input
                 fullWidth
                 value={newTask.input}
@@ -156,7 +159,7 @@ export const TasksDashboard: React.FC = () => {
           </div>
         )}
 
-        <div className="tasks-list">
+        <div className="flex flex-col gap-[var(--spacing-2)]">
           {query.isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando tasks...
@@ -166,8 +169,12 @@ export const TasksDashboard: React.FC = () => {
               Erro: {query.error.message}
             </Typography>
           ) : tasks.length === 0 ? (
-            <div className="dashboard-empty-state">
-              <Icon name="list-checks" size={48} className="empty-state-icon" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-[var(--spacing-2)] py-[var(--spacing-6)] text-center">
+              <Icon
+                name="list-checks"
+                size={48}
+                className="mb-[var(--spacing-2)] text-[var(--on-surface-variant)] opacity-40"
+              />
               <Typography variant="body" color="surface-variant">
                 Nenhuma task encontrada.
               </Typography>
@@ -201,7 +208,7 @@ export const TasksDashboard: React.FC = () => {
                   <Card
                     key={task.id}
                     variant="outlined"
-                    className="task-card"
+                    className="group"
                     onClick={() => {
                       if (task.agency?.id) {
                         setSelectedAgencyId(task.agency.id);
@@ -209,8 +216,8 @@ export const TasksDashboard: React.FC = () => {
                       }
                     }}
                   >
-                    <div className="task-card-header">
-                      <div className="task-card-header-left">
+                    <div className="mb-[var(--spacing-2)] flex items-center justify-between">
+                      <div className="flex items-center gap-[var(--spacing-2)]">
                         <Badge label={badge.label} variant={badge.variant} size="sm" />
                         <Badge label={agencyName} variant="secondary" size="sm" />
                       </div>
@@ -218,20 +225,20 @@ export const TasksDashboard: React.FC = () => {
                         {new Date(task.createdAt).toLocaleString()}
                       </Typography>
                     </div>
-                    <Typography variant="body" className="task-card-input">
+                    <Typography variant="body" className="whitespace-pre-wrap break-words">
                       {task.input}
                     </Typography>
                     {task.output && (
-                      <div className="task-card-output">
+                      <div className="mt-[var(--spacing-2)] flex flex-col gap-[var(--spacing-1)] rounded-[var(--radius-sm)] border border-[color-mix(in_srgb,hsl(var(--color-success))_20%,transparent)] bg-[color-mix(in_srgb,hsl(var(--color-success))_8%,var(--surface-container-low))] px-[var(--spacing-3)] py-[var(--spacing-2)]">
                         <Typography variant="label" color="surface-variant">
                           Output final
                         </Typography>
-                        <Typography variant="body" className="task-card-output-text">
+                        <Typography variant="body" className="whitespace-pre-wrap break-words">
                           {task.output}
                         </Typography>
                       </div>
                     )}
-                    <div className="task-card-meta">
+                    <div className="mt-[var(--spacing-2)] flex flex-wrap gap-[var(--spacing-4)]">
                       {completedCount > 0 && (
                         <Typography variant="label" color="surface-variant">
                           {completedCount} step{completedCount > 1 ? 's' : ''} concluído
@@ -249,8 +256,10 @@ export const TasksDashboard: React.FC = () => {
                         </Typography>
                       )}
                     </div>
-                    <div className="task-card-footer">
-                      <span />
+                    <div className="mt-[var(--spacing-2)] flex items-center justify-between border-t border-[var(--outline-variant)] pt-[var(--spacing-2)]">
+                      <span className="font-mono text-[length:var(--text-xs)] opacity-0 transition-opacity duration-150 group-hover:opacity-50">
+                        {task.id}
+                      </span>
                       <Button
                         variant="danger"
                         size="sm"

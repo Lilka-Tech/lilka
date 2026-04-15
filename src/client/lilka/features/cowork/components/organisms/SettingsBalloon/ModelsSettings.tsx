@@ -6,16 +6,20 @@ import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
 import { useModels } from '../../../hooks/useModels';
 
+const SKELETON_CLASS =
+  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+
 const ModelsSkeleton: React.FC = () => (
-  <div className="models-settings">
-    <div className="settings-skeleton" style={{ width: '60%', height: '16px' }} />
-    <div className="settings-skeleton" style={{ width: '100%', height: '36px' }} />
+  <div className="flex flex-col gap-[var(--spacing-3)]">
+    <div className={SKELETON_CLASS} style={{ width: '60%', height: '16px' }} />
+    <div className={SKELETON_CLASS} style={{ width: '100%', height: '36px' }} />
     {[1, 2, 3].map((i) => (
-      <div key={i} className="settings-skeleton" style={{ width: '100%', height: '32px' }} />
+      <div key={i} className={SKELETON_CLASS} style={{ width: '100%', height: '32px' }} />
     ))}
   </div>
 );
@@ -76,9 +80,13 @@ export const ModelsSettings: React.FC = () => {
   }
 
   return (
-    <div className="models-settings">
-      <div className="models-header-row">
-        <Typography variant="body" color="surface-variant" className="models-hint">
+    <div className="flex flex-col gap-[var(--spacing-3)]">
+      <div className="flex items-center justify-between gap-[var(--spacing-3)]">
+        <Typography
+          variant="body"
+          color="surface-variant"
+          className="mb-0 flex-1"
+        >
           {models.length} modelos disponiveis de {grouped.length} provedores.
         </Typography>
         <Button
@@ -90,7 +98,7 @@ export const ModelsSettings: React.FC = () => {
           <Icon
             name="refresh-cw"
             size={12}
-            className={syncStatus === 'syncing' ? 'spin-animation' : ''}
+            className={syncStatus === 'syncing' ? 'animate-spin' : ''}
           />
           {syncStatus === 'syncing'
             ? ' Sincronizando...'
@@ -100,53 +108,65 @@ export const ModelsSettings: React.FC = () => {
         </Button>
       </div>
 
-      <div className="models-search">
+      <div className="flex items-center gap-[var(--spacing-2)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-surface-container-low px-[var(--spacing-3)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] focus-within:border-[rgba(6,182,212,0.3)]">
         <Icon name="search" size={14} />
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar modelo ou provedor..."
           fullWidth
-          className="models-search-input-atom"
+          className="border-transparent bg-transparent text-[length:var(--text-sm)] shadow-none focus-visible:border-transparent focus-visible:shadow-none"
         />
       </div>
 
       {grouped.length > 1 && (
-        <div className="models-expand-actions">
+        <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={toggleAll}>
             {allExpanded ? 'Recolher tudo' : 'Expandir tudo'}
           </Button>
         </div>
       )}
 
-      <div className="models-list">
+      <div className="flex flex-col gap-[var(--spacing-2)]">
         {grouped.map(([providerName, provModels]) => {
           const isExpanded = expandedProviders.has(providerName) || !!search;
           const color = PROVIDER_COLORS[providerName] || '#666';
 
           return (
-            <div key={providerName} className="models-group">
+            <div key={providerName}>
               <button
                 type="button"
-                className="models-group__header"
+                className="flex w-full cursor-pointer items-center gap-[var(--spacing-3)] rounded-r-[var(--radius-sm)] border-none border-l-[3px] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-3)] text-left font-[var(--font-family-base)] text-[length:var(--text-xs)] font-bold tracking-[0.06em] text-[var(--on-surface)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-highest"
                 onClick={() => toggleProvider(providerName)}
                 style={{ borderLeftColor: color }}
               >
-                <Typography variant="label" className="models-group__name">
+                <Typography
+                  variant="label"
+                  className="flex-1 font-bold tracking-[0.06em]"
+                >
                   {providerName.toUpperCase()}
                 </Typography>
                 <Badge label={String(provModels.length)} variant="outline" size="sm" />
                 <Icon
                   name="chevron-right"
                   size={12}
-                  className={`models-group__chevron ${isExpanded ? 'expanded' : ''}`}
+                  className={cn(
+                    'text-[var(--on-surface-variant)] transition-transform duration-[var(--transition-fast)]',
+                    isExpanded && 'rotate-90',
+                  )}
                 />
               </button>
               {isExpanded && (
-                <div className="models-group__items">
+                <div className="flex flex-col">
                   {provModels.map((m) => (
-                    <div key={m.id} className="models-item">
-                      <Typography variant="body" className="models-item__name">
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between py-[var(--spacing-2)] pl-[var(--spacing-8)] pr-[var(--spacing-4)] text-[length:var(--text-sm)] text-[var(--on-surface)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high"
+                    >
+                      <Typography
+                        variant="body"
+                        className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]"
+                      >
                         {m.name}
                       </Typography>
                     </div>

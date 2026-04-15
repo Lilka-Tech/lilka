@@ -122,7 +122,6 @@ export type DeleteSkillFileMutationOutput = z.infer<
   typeof SkillDtoHelper.DeleteSkillFileMutationOutput
 >;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateSkillFileSchema = SkillDtoHelper.CreateSkillFileSchema;
 export const CreateSkillSchema = SkillDtoHelper.CreateSkillSchema;

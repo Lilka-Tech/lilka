@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { Input, Mutation, Router, Subscription } from 'nestjs-trpc';
-import { MessageService } from '../../domain/services/message.service';
-import { ToolApprovalService } from '../../domain/services/tool-approval.service';
 import {
   MutationRespondToToolApprovalInput,
   type RespondToToolApprovalInput,
 } from '../../domain/dtos/messages.dto';
 import { type StreamInput, SubscriptionStreamInput } from '../../domain/dtos/stream.dto';
+import { MessageService } from '../../domain/services/message.service';
+import { ToolApprovalService } from '../../domain/services/tool-approval.service';
 
 @Router({ alias: 'messageRouter' })
 export class MessageRouter {

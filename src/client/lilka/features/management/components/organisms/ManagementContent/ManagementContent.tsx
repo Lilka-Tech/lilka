@@ -14,9 +14,9 @@ import { TasksDashboard } from '../../../../cowork/components/organisms/TasksDas
 import { TriggerDetailPage } from '../../../../cowork/components/organisms/TriggersDashboard/TriggerDetailPage';
 import { TriggersDashboard } from '../../../../cowork/components/organisms/TriggersDashboard/TriggersDashboard';
 import type { PanelType } from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
+import type { LocalPanel } from '../ManagementNav/ManagementNav';
 import { MarketplaceDashboard } from '../MarketplaceDashboard/MarketplaceDashboard';
 import { SettingsPage } from '../SettingsPage/SettingsPage';
-import type { LocalPanel } from '../ManagementNav/ManagementNav';
 
 export interface ManagementContentProps {
   localPanel: LocalPanel | null;

@@ -1,3 +1,4 @@
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgentInput,
   MutationCreateAgentInput,
@@ -12,7 +13,6 @@ import {
   type UpdateAgentInput,
 } from '@/server/lilka/agents/domain/dtos/agent.dto';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';

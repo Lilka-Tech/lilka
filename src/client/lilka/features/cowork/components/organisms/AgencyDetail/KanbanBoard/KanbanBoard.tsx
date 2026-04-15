@@ -8,7 +8,6 @@ import { useTaskProgress } from '../../../../hooks/useTaskProgress';
 import { CreateTaskModal } from './CreateTaskModal';
 import { KanbanColumn } from './KanbanColumn';
 import { TaskDetailModal } from './TaskDetailModal';
-import './KanbanBoard.css';
 
 interface KanbanBoardProps {
   agencyId: string;
@@ -53,7 +52,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
 
   if (kanban.isLoading) {
     return (
-      <div className="kanban-board">
+      <div className="flex flex-1 flex-col min-h-0">
         <Typography variant="body" color="surface-variant">
           Carregando...
         </Typography>
@@ -62,8 +61,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
   }
 
   return (
-    <div className="kanban-board">
-      <div className="kanban-header">
+    <div className="flex flex-1 flex-col min-h-0">
+      <div className="mb-[var(--spacing-4)] flex shrink-0 items-center justify-between gap-[var(--spacing-3)] [&_.lilka-input]:max-w-[280px]">
         <Input
           placeholder="Buscar tasks..."
           value={kanban.searchText}
@@ -71,7 +70,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
         />
       </div>
 
-      <div className="kanban-columns">
+      <div className="flex flex-1 min-h-0 gap-[var(--spacing-3)] overflow-x-auto overflow-y-hidden pb-[var(--spacing-2)] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[hsl(var(--surface-container-highest))]">
         {kanban.columns.map((col) => (
           <KanbanColumn
             key={col.step.id}

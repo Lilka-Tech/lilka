@@ -21,8 +21,8 @@ import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
 import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from '../../domain/use-cases/list-directory.use-case';
 import { MoveFileUseCase } from '../../domain/use-cases/move-file.use-case';
-import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
 import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
+import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
 

@@ -6,6 +6,7 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
 
 interface ProviderState {
@@ -35,11 +36,17 @@ const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = 
   lmstudio: { label: 'LM Studio (Local)', placeholder: 'http://localhost:1234/v1' },
 };
 
+const SKELETON_CLASS =
+  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CARD_CLASS =
+  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const KEY_INPUT_CLASS = 'font-mono text-[length:var(--text-sm)]';
+
 const ProviderSkeleton: React.FC = () => (
-  <div className="providers-settings">
-    <div className="settings-skeleton" style={{ width: '75%', height: '16px' }} />
+  <div className="flex flex-col gap-[var(--spacing-4)]">
+    <div className={SKELETON_CLASS} style={{ width: '75%', height: '16px' }} />
     {[1, 2, 3].map((i) => (
-      <div key={i} className="settings-skeleton settings-skeleton-card" />
+      <div key={i} className={SKELETON_CARD_CLASS} />
     ))}
   </div>
 );
@@ -116,13 +123,17 @@ export const ProvidersSettings: React.FC = () => {
   }
 
   return (
-    <div className="providers-settings">
-      <Typography variant="body" color="surface-variant" className="providers-hint">
+    <div className="flex flex-col gap-[var(--spacing-4)]">
+      <Typography
+        variant="body"
+        color="surface-variant"
+        className="mb-[var(--spacing-2)]"
+      >
         Ative os provedores adicionando suas chaves de API. Os modelos serao carregados
         automaticamente.
       </Typography>
 
-      <div className="providers-list">
+      <div className="flex flex-col gap-[var(--spacing-3)]">
         {providerStates.map((provider) => {
           const info = PROVIDER_LABELS[provider.name] || {
             label: provider.name,
@@ -135,11 +146,14 @@ export const ProvidersSettings: React.FC = () => {
             <Card
               key={provider.id}
               variant="outlined"
-              className={`provider-card ${provider.dirty ? 'provider-card--dirty' : ''}`}
+              className={cn(
+                'px-[var(--spacing-4)] py-[var(--spacing-3)] transition-colors duration-[var(--transition-fast)]',
+                provider.dirty && 'border-[var(--warning)]',
+              )}
             >
-              <div className="provider-item__header">
-                <div className="provider-item__info">
-                  <Typography variant="body" className="provider-item__name">
+              <div className="mb-[var(--spacing-2)] flex items-center justify-between">
+                <div className="flex items-center gap-[var(--spacing-3)]">
+                  <Typography variant="body" className="font-medium">
                     {info.label}
                   </Typography>
                   <Badge
@@ -160,29 +174,29 @@ export const ProvidersSettings: React.FC = () => {
                 )}
               </div>
               {isLocal ? (
-                <div className="provider-item__key-row">
+                <div className="flex items-center gap-[var(--spacing-2)]">
                   <Input
                     type="text"
                     value={provider.baseUrl}
                     onChange={(e) => handleBaseUrlChange(provider.id, e.target.value)}
                     placeholder={info.placeholder}
                     fullWidth
-                    className="provider-key-input-mono"
+                    className={KEY_INPUT_CLASS}
                   />
                 </div>
               ) : (
-                <div className="provider-item__key-row">
+                <div className="flex items-center gap-[var(--spacing-2)]">
                   <Input
                     type={isVisible ? 'text' : 'password'}
                     value={provider.apiKey}
                     onChange={(e) => handleKeyChange(provider.id, e.target.value)}
                     placeholder={info.placeholder}
                     fullWidth
-                    className="provider-key-input-mono"
+                    className={KEY_INPUT_CLASS}
                   />
                   <button
                     type="button"
-                    className="provider-key-toggle"
+                    className="flex shrink-0 cursor-pointer items-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] hover:text-[var(--on-surface)]"
                     onClick={() => toggleKeyVisibility(provider.id)}
                     aria-label={isVisible ? 'Ocultar chave' : 'Mostrar chave'}
                   >
@@ -196,7 +210,7 @@ export const ProvidersSettings: React.FC = () => {
       </div>
 
       {dirtyCount > 0 && (
-        <div className="providers-save-all">
+        <div className="sticky bottom-0 pt-[var(--spacing-3)]">
           <Button
             variant="primary"
             onClick={handleSaveAll}

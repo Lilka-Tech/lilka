@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import './CommandInputMolecule.css';
+import { cn } from '@/client/lilka/lib/utils';
 
 export interface CommandInputMoleculeProps {
   value: string;
@@ -26,10 +26,15 @@ export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
   };
 
   return (
-    <div className="lilka-cmd-input-wrapper">
-      <Icon name="search" className="cmd-icon" size={24} />
+    <div
+      className={cn(
+        'relative flex items-center gap-[var(--spacing-4)] rounded-full bg-surface-container-lowest px-[var(--spacing-6)] py-[var(--spacing-4)] transition-all duration-200',
+        'focus-within:bg-surface-basis focus-within:shadow-[0_0_0_3px_rgba(6,182,212,0.08),0_0_20px_rgba(0,0,0,0.5)]',
+      )}
+    >
+      <Icon name="search" className="shrink-0 text-primary" size={24} />
       <input
-        className="cmd-input"
+        className="flex-1 border-none bg-transparent font-[var(--font-family-base)] text-[length:var(--text-xl)] text-[var(--on-surface)] outline-none placeholder:text-[var(--on-surface-variant)] placeholder:opacity-50"
         value={value}
         onChange={onChange}
         onKeyDown={handleKeyDown}
@@ -37,7 +42,11 @@ export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
         autoFocus={autoFocus}
         disabled={disabled}
       />
-      {value && <div className="cmd-shortcut">↵</div>}
+      {value && (
+        <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-surface-container-high text-[length:var(--text-lg)] font-bold text-[var(--on-surface-variant)]">
+          ↵
+        </div>
+      )}
     </div>
   );
 };

@@ -8,7 +8,6 @@ import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './AgenciesDashboard.css';
 
 export const AgenciesDashboard: React.FC = () => {
   const { data: agencies, isLoading, error } = trpc.agencyRouter.queryAgencies.useQuery();
@@ -24,15 +23,15 @@ export const AgenciesDashboard: React.FC = () => {
   };
 
   return (
-    <div className="lilka-agencies-dashboard">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader
         title="Agencias"
         icon="network"
         onActionClick={() => setActivePanel('CREATE_AGENCY')}
         actionLabel="Nova Agência"
       />
-      <div className="agencies-content">
-        <div className="agencies-header-actions">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
+        <div className="flex items-center justify-between">
           <Typography variant="body" color="surface-variant">
             Gerencie as agencias de aplicativos disponiveis no sistema.
           </Typography>
@@ -43,7 +42,7 @@ export const AgenciesDashboard: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="agencies-list">
+        <div className="flex flex-col gap-[var(--spacing-2)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando agencias...
@@ -59,7 +58,7 @@ export const AgenciesDashboard: React.FC = () => {
                 <Typography variant="body" color="surface-variant">
                   {agency.description}
                 </Typography>
-                <div className="agency-card-badges">
+                <div className="flex flex-wrap gap-[var(--spacing-2)]">
                   <Badge
                     label={`${(agency.steps as unknown[] | undefined)?.length || 0} etapa(s)`}
                     variant="outline"

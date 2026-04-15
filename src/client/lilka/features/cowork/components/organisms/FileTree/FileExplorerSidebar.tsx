@@ -4,7 +4,6 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FileItem } from '../../FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { LoginButton } from './LoginButton';
-import './FileExplorerSidebar.css';
 
 const FAVORITES: { name: string; path: string; icon: IconProps['name'] }[] = [
   { name: 'Início', path: '~', icon: 'home' },
@@ -24,10 +23,13 @@ export const FileExplorerSidebar: React.FC = () => {
   };
 
   return (
-    <div className="lilka-file-sidebar">
-      <div className="sidebar-scrollable">
-        <div className="sidebar-section">
-          <Typography variant="label" className="section-title">
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[var(--spacing-4)] pt-[var(--spacing-4)]">
+        <div className="mb-[var(--spacing-4)]">
+          <Typography
+            variant="label"
+            className="mb-[var(--spacing-3)] pl-[var(--spacing-3)] text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-[var(--on-surface-variant)]"
+          >
             Favoritos
           </Typography>
           {FAVORITES.map((fav) => (
@@ -43,7 +45,7 @@ export const FileExplorerSidebar: React.FC = () => {
         </div>
       </div>
 
-      <div className="sidebar-footer">
+      <div className="shrink-0 border-t border-[var(--outline-variant)] px-[var(--spacing-4)] py-[var(--spacing-3)]">
         <LoginButton />
       </div>
     </div>

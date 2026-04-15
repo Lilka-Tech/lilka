@@ -113,7 +113,6 @@ export type TaskDto = z.infer<typeof TaskDtoHelper.TaskSchema>;
 export type QueryTasksInput = z.infer<typeof TaskDtoHelper.QueryTasksInput>;
 export type TaskProgressChunk = z.infer<typeof TaskDtoHelper.TaskProgressChunkSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateTaskSchema = TaskDtoHelper.CreateTaskSchema;
 export const MutationCreateTaskInput = TaskDtoHelper.MutationCreateTaskInput;

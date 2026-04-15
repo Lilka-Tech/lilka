@@ -18,12 +18,12 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
   onExecute,
 }) => {
   return (
-    <div className="execution-panel">
+    <div className="flex flex-col gap-[var(--spacing-3)]">
       <Typography variant="label" color="surface-variant">
         Input de Execução
       </Typography>
       <textarea
-        className="execution-input"
+        className="box-border min-h-[60px] w-full resize-y rounded-sm border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] p-[var(--spacing-3)] text-sm text-[var(--on-surface)] font-sans focus:border-accent focus:outline-none"
         value={input}
         onChange={(e) => onInputChange(e.target.value)}
         placeholder="Digite o input para a agência..."
@@ -33,11 +33,13 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
         {isExecuting ? 'Executando...' : 'Executar Agência'}
       </Button>
       {output && (
-        <div className="execution-output">
+        <div className="max-h-[300px] overflow-y-auto rounded-sm bg-[hsl(var(--surface-container))] p-[var(--spacing-3)]">
           <Typography variant="label" color="surface-variant">
             Saída:
           </Typography>
-          <pre>{output}</pre>
+          <pre className="m-0 whitespace-pre-wrap break-words font-mono text-sm text-[var(--on-surface)]">
+            {output}
+          </pre>
         </div>
       )}
     </div>

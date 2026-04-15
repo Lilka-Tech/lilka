@@ -1,9 +1,9 @@
 import { useCallback, useRef } from 'react';
+import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
 import type { StreamEvent, SubagentStreamEvent, ToolApprovalRequestEvent } from '../utils/stream';
-import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 
-export type { SubagentState, ToolCallState, MessagePart };
+export type { MessagePart, SubagentState, ToolCallState };
 
 export interface PendingApproval {
   requestId: string;
@@ -118,7 +118,11 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
             tc.result = event.result;
             tc.status = 'done';
           }
-          if (event.result && typeof event.result === 'object' && 'entity' in (event.result as Record<string, unknown>)) {
+          if (
+            event.result &&
+            typeof event.result === 'object' &&
+            'entity' in (event.result as Record<string, unknown>)
+          ) {
             onToolAction?.(event.result);
           }
           onUpdate({ ...s });
@@ -194,5 +198,13 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
     [onUpdate],
   );
 
-  return { stateRef, reset, handleChunk, handleStreamEvent, handleSubagentEvent, handleToolApprovalRequest, resolveApproval };
+  return {
+    stateRef,
+    reset,
+    handleChunk,
+    handleStreamEvent,
+    handleSubagentEvent,
+    handleToolApprovalRequest,
+    resolveApproval,
+  };
 }

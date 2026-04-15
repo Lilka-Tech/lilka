@@ -45,7 +45,6 @@ export type TerminalDestroyInput = z.infer<typeof TerminalDtoHelper.TerminalDest
 export type TerminalDataOutput = z.infer<typeof TerminalDtoHelper.TerminalDataOutput>;
 export type TerminalSubscribeInput = z.infer<typeof TerminalDtoHelper.TerminalSubscribeInput>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateTerminalInput = TerminalDtoHelper.CreateTerminalInput;
 export const TerminalDataOutput = TerminalDtoHelper.TerminalDataOutput;

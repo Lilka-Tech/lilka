@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { cn } from '@/client/lilka/lib/utils';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
@@ -23,6 +24,32 @@ interface AgentConfigTabProps {
   onModelChange: (modelId: string) => void;
   onDelete: () => void;
 }
+
+const sectionCls =
+  'flex flex-col gap-[var(--spacing-3)] rounded-lg border border-[var(--outline-variant)] p-[var(--spacing-4)]';
+const sectionHeaderCls = 'flex items-center justify-between';
+const sectionActionsCls = 'flex gap-[var(--spacing-1)]';
+const legendCls = 'flex gap-[var(--spacing-4)] mb-[var(--spacing-2)]';
+const legendItemCls =
+  'flex items-center gap-[var(--spacing-1-5)] text-xs text-[var(--on-surface-variant)]';
+const legendDotCls = 'w-[10px] h-[10px] rounded-full';
+const chipsListCls = 'grid gap-[var(--spacing-2)] grid-cols-[repeat(auto-fill,minmax(150px,1fr))]';
+const chipBase =
+  'px-[var(--spacing-4)] py-[var(--spacing-1-5)] text-sm font-medium font-sans rounded-md border bg-transparent cursor-pointer transition-colors text-center break-words';
+const chipDefault =
+  'border-[var(--outline-variant)] text-[var(--on-surface-variant)] hover:bg-[hsl(var(--surface-container))] hover:border-[var(--outline)] hover:text-[var(--on-surface)]';
+const chipDenied =
+  'bg-[rgba(244,71,71,0.08)] border-[var(--error)] text-[var(--error)] hover:bg-[rgba(244,71,71,0.12)] hover:brightness-110';
+const chipAllowed =
+  'bg-[var(--accent-container)] border-accent text-accent hover:brightness-110';
+const chipAsk =
+  'bg-[var(--warning-container)] border-[var(--warning)] text-[var(--warning)] hover:brightness-110';
+
+const getToolChipClass = (state: 'denied' | 'allowed' | 'ask') => {
+  if (state === 'denied') return cn(chipBase, chipDenied);
+  if (state === 'allowed') return cn(chipBase, chipAllowed);
+  return cn(chipBase, chipAsk);
+};
 
 export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
   config,
@@ -56,8 +83,8 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
   } = config;
 
   return (
-    <div className="agent-tab-content agent-config-tab">
-      <div className="agent-config-section">
+    <div className="flex flex-1 flex-col gap-[var(--spacing-5)] min-h-0 overflow-y-auto p-[var(--spacing-4)]">
+      <div className={sectionCls}>
         <Typography variant="title">Modelo</Typography>
         <ModelPicker
           models={models}
@@ -68,7 +95,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           }}
           placeholder="Selecione um modelo..."
         />
-        <div className="agent-info-badges">
+        <div className="flex flex-wrap gap-[var(--spacing-2)]">
           {temperature != null && (
             <Badge label={`Temp: ${temperature}`} variant="outline" size="sm" />
           )}
@@ -82,10 +109,10 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
         />
       </div>
 
-      <div className="agent-config-section">
-        <div className="agent-config-section-header">
+      <div className={sectionCls}>
+        <div className={sectionHeaderCls}>
           <Typography variant="title">Ferramentas</Typography>
-          <div className="agent-config-section-actions">
+          <div className={sectionActionsCls}>
             <Button variant="ghost" size="sm" onClick={handleAllowAllTools}>
               Permitir Tudo
             </Button>
@@ -99,15 +126,15 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             </Button>
           </div>
         </div>
-        <div className="tool-state-legend">
-          <span className="tool-legend-item">
-            <span className="tool-legend-dot tool-legend-dot--denied" /> Negado
+        <div className={legendCls}>
+          <span className={legendItemCls}>
+            <span className={cn(legendDotCls, 'bg-[var(--error)]')} /> Negado
           </span>
-          <span className="tool-legend-item">
-            <span className="tool-legend-dot tool-legend-dot--allowed" /> Permitido
+          <span className={legendItemCls}>
+            <span className={cn(legendDotCls, 'bg-accent')} /> Permitido
           </span>
-          <span className="tool-legend-item">
-            <span className="tool-legend-dot tool-legend-dot--ask" /> Perguntar
+          <span className={legendItemCls}>
+            <span className={cn(legendDotCls, 'bg-[var(--warning)]')} /> Perguntar
           </span>
         </div>
         <FormField
@@ -118,10 +145,10 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
 
         {filteredToolGroups.length > 0 ? (
           filteredToolGroups.map((group) => (
-            <div key={group.id} className="tool-group-section">
-              <div className="tool-group-header">
+            <div key={group.id} className="mb-[var(--spacing-4)]">
+              <div className="mb-[var(--spacing-2)] flex items-center justify-between">
                 <Typography variant="subtitle">{group.name}</Typography>
-                <div className="tool-group-actions">
+                <div className="flex gap-[var(--spacing-2)]">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -139,7 +166,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
                   </Button>
                 </div>
               </div>
-              <div className="agent-chips-list">
+              <div className={chipsListCls}>
                 {group.tools.map((tool) => {
                   const nextState =
                     tool.permissionState === 'denied'
@@ -151,7 +178,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
                     <button
                       key={tool.id}
                       type="button"
-                      className={`agent-chip agent-chip--tool-${tool.permissionState}`}
+                      className={getToolChipClass(tool.permissionState)}
                       onClick={() => handleToolPermissionChange(tool.id, nextState)}
                       title={`${tool.name}: ${tool.permissionState === 'denied' ? 'Negado' : tool.permissionState === 'allowed' ? 'Permitido' : 'Perguntar'}`}
                     >
@@ -169,10 +196,10 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
         )}
       </div>
 
-      <div className="agent-config-section">
-        <div className="agent-config-section-header">
+      <div className={sectionCls}>
+        <div className={sectionHeaderCls}>
           <Typography variant="title">Skills</Typography>
-          <div className="agent-config-section-actions">
+          <div className={sectionActionsCls}>
             <Button variant="ghost" size="sm" onClick={handleAllowAllSkills}>
               Ativar Tudo
             </Button>
@@ -186,12 +213,12 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             </Button>
           </div>
         </div>
-        <div className="tool-state-legend">
-          <span className="tool-legend-item">
-            <span className="tool-legend-dot tool-legend-dot--denied" /> Desativada
+        <div className={legendCls}>
+          <span className={legendItemCls}>
+            <span className={cn(legendDotCls, 'bg-[var(--error)]')} /> Desativada
           </span>
-          <span className="tool-legend-item">
-            <span className="tool-legend-dot tool-legend-dot--allowed" /> Ativada
+          <span className={legendItemCls}>
+            <span className={cn(legendDotCls, 'bg-accent')} /> Ativada
           </span>
         </div>
         <FormField
@@ -202,10 +229,10 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
 
         {filteredSkillGroups.length > 0 ? (
           filteredSkillGroups.map((group) => (
-            <div key={group.id ?? 'ungrouped'} className="tool-group-section">
-              <div className="tool-group-header">
+            <div key={group.id ?? 'ungrouped'} className="mb-[var(--spacing-4)]">
+              <div className="mb-[var(--spacing-2)] flex items-center justify-between">
                 <Typography variant="subtitle">{group.name}</Typography>
-                <div className="tool-group-actions">
+                <div className="flex gap-[var(--spacing-2)]">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -223,12 +250,12 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
                   </Button>
                 </div>
               </div>
-              <div className="agent-chips-list">
+              <div className={chipsListCls}>
                 {group.skills.map((skill) => (
                   <button
                     key={skill.id}
                     type="button"
-                    className={`agent-chip ${skill.isEnabled ? 'agent-chip--active' : 'agent-chip--inactive'}`}
+                    className={cn(chipBase, skill.isEnabled ? chipAllowed : chipDenied)}
                     onClick={() => handleSkillToggle(skill.id, !skill.isEnabled)}
                   >
                     {skill.name}
@@ -244,7 +271,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
         )}
       </div>
 
-      <div className="agent-actions">
+      <div className="flex gap-[var(--spacing-3)]">
         <Button variant="ghost" onClick={onDelete} style={{ color: 'var(--error)' }}>
           Excluir Agente
         </Button>

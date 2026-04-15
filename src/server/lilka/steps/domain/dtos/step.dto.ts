@@ -78,7 +78,6 @@ export type UpdateStepInput = z.infer<typeof StepDtoHelper.UpdateStepSchema>;
 export type StepDto = z.infer<typeof StepDtoHelper.StepOutputSchema>;
 export type ExecuteStepSequenceInput = z.infer<typeof StepDtoHelper.ExecuteStepSequenceSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateStepSchema = StepDtoHelper.CreateStepSchema;
 export const ExecuteStepSequenceSchema = StepDtoHelper.ExecuteStepSequenceSchema;
