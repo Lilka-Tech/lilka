@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
 import { ModelEntity } from '../entities/model.entity';
+import { PinoLogger } from 'nestjs-pino';
 import {
   ModelsRepository,
   type ModelTransactionalRepository,
@@ -32,39 +33,39 @@ export interface ModelCapabilityUpdate extends ModelCapabilityData {
 
 @Injectable()
 export class ModelService {
-  private readonly logger = new Logger(ModelService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly modelsRepository: ModelsRepository,
     private readonly stringHelper: StringHelper,
-  ) {}
+  ) {
+    this.logger.setContext(ModelService.name);}
 
   async queryModels(): Promise<ModelEntity[]> {
-    this.logger.log('Querying all models');
+    this.logger.info('Querying all models');
     const models = await this.modelsRepository.findAll();
-    this.logger.log(`Found ${models.length} models`);
+    this.logger.info(`Found ${models.length} models`);
     return models;
   }
 
   async queryModelById(id: string): Promise<ModelEntity | null> {
-    this.logger.log(`Querying model by id: ${id}`);
+    this.logger.info(`Querying model by id: ${id}`);
     const model = await this.modelsRepository.findById(id);
-    this.logger.log(model ? `Found model: ${model.name}` : `Model not found: ${id}`);
+    this.logger.info(model ? `Found model: ${model.name}` : `Model not found: ${id}`);
     return model;
   }
 
   async queryModelsByProvider(providerId: string): Promise<ModelEntity[]> {
-    this.logger.log(`Querying models for provider: ${providerId}`);
+    this.logger.info(`Querying models for provider: ${providerId}`);
     return this.modelsRepository.findByProvider(providerId);
   }
 
   async queryModelsByIds(ids: string[]): Promise<ModelEntity[]> {
-    this.logger.log(`Querying models by ids: ${ids.length}`);
+    this.logger.info(`Querying models by ids: ${ids.length}`);
     return this.modelsRepository.findByIds(ids);
   }
 
   async createModel(data: ModelCreateData): Promise<ModelEntity> {
-    this.logger.log(`Creating model: ${data.name} for provider: ${data.providerId}`);
+    this.logger.info(`Creating model: ${data.name} for provider: ${data.providerId}`);
     const model = await this.modelsRepository.create({
       providerId: data.providerId,
       name: data.name,
@@ -72,21 +73,21 @@ export class ModelService {
       supportsStreaming: data.supportsStreaming,
       contextWindow: data.contextWindow,
     });
-    this.logger.log(`Model created: ${model.id}`);
+    this.logger.info(`Model created: ${model.id}`);
     return model;
   }
 
   async updateModel(id: string, data: ModelUpdateData): Promise<ModelEntity | null> {
-    this.logger.log(`Updating model: ${id}`);
+    this.logger.info(`Updating model: ${id}`);
     await this.modelsRepository.update(id, data);
-    this.logger.log(`Model ${id} updated`);
+    this.logger.info(`Model ${id} updated`);
     return this.queryModelById(id);
   }
 
   async deleteModel(id: string): Promise<void> {
-    this.logger.log(`Deleting model: ${id}`);
+    this.logger.info(`Deleting model: ${id}`);
     await this.modelsRepository.delete(id);
-    this.logger.log(`Model ${id} deleted`);
+    this.logger.info(`Model ${id} deleted`);
   }
 
   async updateCapabilities(id: string, data: ModelCapabilityData): Promise<void> {

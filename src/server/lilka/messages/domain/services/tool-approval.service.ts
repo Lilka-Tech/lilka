@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -10,7 +11,10 @@ interface PendingApproval {
 
 @Injectable()
 export class ToolApprovalService {
-  private readonly logger = new Logger(ToolApprovalService.name);
+  constructor(private readonly logger: PinoLogger) {
+    this.logger.setContext(ToolApprovalService.name);
+  }
+
   private readonly pending = new Map<string, PendingApproval>();
 
   requestApproval(requestId: string, taskId: string): Promise<boolean> {
@@ -22,7 +26,7 @@ export class ToolApprovalService {
       }, APPROVAL_TIMEOUT_MS);
 
       this.pending.set(requestId, { resolve, timer, taskId });
-      this.logger.log(`[approval:pending] requestId="${requestId}" taskId="${taskId}"`);
+      this.logger.info(`[approval:pending] requestId="${requestId}" taskId="${taskId}"`);
     });
   }
 
@@ -43,7 +47,7 @@ export class ToolApprovalService {
     clearTimeout(entry.timer);
     this.pending.delete(requestId);
     entry.resolve(approved);
-    this.logger.log(`[approval:responded] requestId="${requestId}" approved=${approved}`);
+    this.logger.info(`[approval:responded] requestId="${requestId}" approved=${approved}`);
   }
 
   cancelById(requestId: string): void {
@@ -53,14 +57,14 @@ export class ToolApprovalService {
     clearTimeout(entry.timer);
     this.pending.delete(requestId);
     entry.resolve(false);
-    this.logger.log(`[approval:cancelled] requestId="${requestId}"`);
+    this.logger.info(`[approval:cancelled] requestId="${requestId}"`);
   }
 
   cancelAll(): void {
     for (const [requestId, entry] of this.pending) {
       clearTimeout(entry.timer);
       entry.resolve(false);
-      this.logger.log(`[approval:cancelled] requestId="${requestId}"`);
+      this.logger.info(`[approval:cancelled] requestId="${requestId}"`);
     }
     this.pending.clear();
   }

@@ -40,19 +40,19 @@ export class AgencyService {
   }
 
   async writeOutput(agencyId: string, output: string): Promise<void> {
-    this.logger.log(`Writing output for agency: ${agencyId}`);
+    this.logger.info(`Writing output for agency: ${agencyId}`);
     const agency = await this.queryAgencyById(agencyId);
     if (!agency) throw new NotFoundException(`Agency ${agencyId} not found`);
     await this.outputWriter.writeOutputFile(agency, output);
   }
 
   async queryAgencies(): Promise<AgencyEntity[]> {
-    this.logger.log('Fetching all agencies');
+    this.logger.info('Fetching all agencies');
     return this.agencyRepository.findAll();
   }
 
   async queryAgencyById(id: string): Promise<AgencyEntity | null> {
-    this.logger.log(`Fetching agency by id: ${id}`);
+    this.logger.info(`Fetching agency by id: ${id}`);
     return this.agencyRepository.findById(id);
   }
 

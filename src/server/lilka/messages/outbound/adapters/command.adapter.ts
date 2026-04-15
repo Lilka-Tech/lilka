@@ -1,20 +1,21 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CommandServiceContract } from '@/server/lilka/commands/domain/contracts/command-service.contract';
 import { Result } from '@/server/shared/common/result.helper';
 import { CommandContract } from '../../domain/contracts/command.contract';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class CommandAdapter extends CommandContract {
-  private readonly logger = new Logger(CommandAdapter.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @Inject(CommandServiceContract) private readonly commandService: CommandServiceContract,
   ) {
     super();
+    this.logger.setContext(CommandAdapter.name);
   }
 
   async queryCommandById(id: string): Promise<Result<any>> {
-    this.logger.log(`Querying command ${id} via adapter`);
+    this.logger.info(`Querying command ${id} via adapter`);
     return this.commandService.findById(id);
   }
 }

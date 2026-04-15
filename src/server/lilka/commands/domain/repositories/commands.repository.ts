@@ -1,29 +1,30 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type DeepPartial, Repository } from 'typeorm';
 import { CommandEntity } from '../entities/command.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class CommandsRepository {
-  private readonly logger = new Logger(CommandsRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(CommandEntity)
     private readonly repo: Repository<CommandEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(CommandsRepository.name);}
 
   async findAll(): Promise<CommandEntity[]> {
-    this.logger.log('Fetching all commands from DB');
+    this.logger.info('Fetching all commands from DB');
     return this.repo.find({ relations: ['agent'] });
   }
 
   async findById(id: string): Promise<CommandEntity | null> {
-    this.logger.log(`Fetching command ${id} from DB`);
+    this.logger.info(`Fetching command ${id} from DB`);
     return this.repo.findOne({ where: { id }, relations: ['agent'] });
   }
 
   async findByAgentId(agentId: string): Promise<CommandEntity[]> {
-    this.logger.log(`Fetching commands for agent ${agentId} from DB`);
+    this.logger.info(`Fetching commands for agent ${agentId} from DB`);
     return this.repo.find({ where: { agent: { id: agentId } } });
   }
 

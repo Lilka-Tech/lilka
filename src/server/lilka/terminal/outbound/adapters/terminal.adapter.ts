@@ -1,15 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { TerminalServiceContract } from '../../domain/contracts/terminal-service.contract';
 import { TerminalService } from '../../domain/services/terminal.service';
 import type { TerminalResize, TerminalSession } from '../../domain/types/terminal.types';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class TerminalAdapter extends TerminalServiceContract {
-  private readonly logger = new Logger(TerminalAdapter.name);
-
-  constructor(private readonly terminalService: TerminalService) {
+  constructor(private readonly logger: PinoLogger, private readonly terminalService: TerminalService) {
     super();
+    this.logger.setContext(TerminalAdapter.name);
   }
 
   async create(options: {
@@ -17,32 +17,32 @@ export class TerminalAdapter extends TerminalServiceContract {
     rows: number;
     cwd: string;
   }): Promise<Result<TerminalSession>> {
-    this.logger.log('Creating terminal session via adapter');
+    this.logger.info('Creating terminal session via adapter');
     return ResultHelper.wrap(Promise.resolve(this.terminalService.create(options)));
   }
 
   async write(sessionId: string, data: string): Promise<Result<void>> {
-    this.logger.log(`Writing to terminal session ${sessionId} via adapter`);
+    this.logger.info(`Writing to terminal session ${sessionId} via adapter`);
     return ResultHelper.wrap(Promise.resolve(this.terminalService.write(sessionId, data)));
   }
 
   async resize(sessionId: string, size: TerminalResize): Promise<Result<void>> {
-    this.logger.log(`Resizing terminal session ${sessionId} via adapter`);
+    this.logger.info(`Resizing terminal session ${sessionId} via adapter`);
     return ResultHelper.wrap(Promise.resolve(this.terminalService.resize(sessionId, size)));
   }
 
   async onData(sessionId: string, callback: (data: string) => void): Promise<Result<void>> {
-    this.logger.log(`Registering data listener for terminal session ${sessionId} via adapter`);
+    this.logger.info(`Registering data listener for terminal session ${sessionId} via adapter`);
     return ResultHelper.wrap(Promise.resolve(this.terminalService.onData(sessionId, callback)));
   }
 
   async offData(sessionId: string, callback: (data: string) => void): Promise<Result<void>> {
-    this.logger.log(`Unregistering data listener for terminal session ${sessionId} via adapter`);
+    this.logger.info(`Unregistering data listener for terminal session ${sessionId} via adapter`);
     return ResultHelper.wrap(Promise.resolve(this.terminalService.offData(sessionId, callback)));
   }
 
   async get(sessionId: string): Promise<Result<TerminalSession>> {
-    this.logger.log(`Fetching terminal session ${sessionId} via adapter`);
+    this.logger.info(`Fetching terminal session ${sessionId} via adapter`);
     const session = this.terminalService.get(sessionId);
     if (!session) {
       return ResultHelper.fail(new Error(`Terminal session ${sessionId} not found`));
@@ -51,17 +51,17 @@ export class TerminalAdapter extends TerminalServiceContract {
   }
 
   async list(): Promise<Result<TerminalSession[]>> {
-    this.logger.log('Listing terminal sessions via adapter');
+    this.logger.info('Listing terminal sessions via adapter');
     return ResultHelper.wrap(Promise.resolve(this.terminalService.list()));
   }
 
   async destroy(sessionId: string): Promise<Result<void>> {
-    this.logger.log(`Destroying terminal session ${sessionId} via adapter`);
+    this.logger.info(`Destroying terminal session ${sessionId} via adapter`);
     return ResultHelper.wrap(Promise.resolve(this.terminalService.destroy(sessionId)));
   }
 
   async destroyAll(): Promise<Result<void>> {
-    this.logger.log('Destroying all terminal sessions via adapter');
+    this.logger.info('Destroying all terminal sessions via adapter');
     return ResultHelper.wrap(Promise.resolve(this.terminalService.destroyAll()));
   }
 }

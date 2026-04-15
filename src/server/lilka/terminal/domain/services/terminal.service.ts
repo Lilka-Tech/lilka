@@ -1,8 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { TerminalResize, TerminalSession } from '../types/terminal.types';
+import { PinoLogger } from 'nestjs-pino';
 
 interface ManagedSession {
   meta: TerminalSession;
@@ -35,10 +36,12 @@ const PTY_BRIDGE_PATH = resolve(__dirname, 'pty-bridge.py');
  */
 @Injectable()
 export class TerminalService {
-  private readonly logger = new Logger(TerminalService.name);
   private sessions = new Map<string, ManagedSession>();
 
-  constructor() {}
+  constructor(
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(TerminalService.name);}
 
   create(options: { cols: number; rows: number; cwd: string }): TerminalSession {
     const id = randomUUID();
@@ -116,7 +119,7 @@ export class TerminalService {
     });
 
     this.sessions.set(id, managed);
-    this.logger.log(`Created terminal session ${id} (pid ${managed.meta.pid})`);
+    this.logger.info(`Created terminal session ${id} (pid ${managed.meta.pid})`);
     return managed.meta;
   }
 

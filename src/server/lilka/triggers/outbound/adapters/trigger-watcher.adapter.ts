@@ -44,7 +44,7 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
     }
 
     this.watchers.set(trigger.id, { watcher, pattern });
-    this.logger.log(`Started watching ${trigger.folderPath} for trigger ${trigger.id}`);
+    this.logger.info(`Started watching ${trigger.folderPath} for trigger ${trigger.id}`);
   }
 
   protected stopWatching(triggerId: string): void {
@@ -52,7 +52,7 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
     if (entry) {
       void entry.watcher.close();
       this.watchers.delete(triggerId);
-      this.logger.log(`Stopped watching for trigger ${triggerId}`);
+      this.logger.info(`Stopped watching for trigger ${triggerId}`);
     }
   }
 

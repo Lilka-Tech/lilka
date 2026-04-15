@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, In, Repository } from 'typeorm';
 import { SkillEntity } from '../entities/skill.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 interface SkillCreateData {
   name: string;
@@ -18,20 +19,20 @@ interface SkillUpdateData extends Omit<Partial<SkillCreateData>, 'groupId'> {
 
 @Injectable()
 export class SkillRepositoryService {
-  private readonly logger = new Logger(SkillRepositoryService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(SkillEntity)
     private readonly repo: Repository<SkillEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(SkillRepositoryService.name);}
 
   findAll() {
-    this.logger.log('Fetching all skills from DB');
+    this.logger.info('Fetching all skills from DB');
     return this.repo.find({ relations: ['files', 'group'] });
   }
 
   findById(id: string) {
-    this.logger.log(`Fetching skill ${id} from DB`);
+    this.logger.info(`Fetching skill ${id} from DB`);
     return this.repo.findOne({ where: { id }, relations: ['files', 'group'] });
   }
 

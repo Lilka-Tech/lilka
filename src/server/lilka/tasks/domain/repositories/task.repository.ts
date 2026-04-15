@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { TaskEntity, type TaskType } from '../entities/task.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 interface TaskCreateData {
   type: TaskType;
@@ -25,15 +26,15 @@ interface TaskUpdateData {
 
 @Injectable()
 export class TaskRepository {
-  private readonly logger = new Logger(TaskRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(TaskEntity)
     private readonly repo: Repository<TaskEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(TaskRepository.name);}
 
   findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
-    this.logger.log('Fetching all tasks from DB');
+    this.logger.info('Fetching all tasks from DB');
     const where: FindOptionsWhere<TaskEntity> = {};
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
@@ -42,7 +43,7 @@ export class TaskRepository {
   }
 
   findById(id: string) {
-    this.logger.log(`Fetching task ${id} from DB`);
+    this.logger.info(`Fetching task ${id} from DB`);
     return this.repo.findOne({ where: { id }, relations: ['agency', 'messages'] });
   }
 

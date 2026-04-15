@@ -29,7 +29,7 @@ export class CreateAgencyUseCase {
   }
 
   async execute(data: AgencyCreateData): Promise<AgencyEntity> {
-    this.logger.log(`Creating agency: ${data.name}`);
+    this.logger.info(`Creating agency: ${data.name}`);
     const saved = await this.agencyRepository.create(data as Partial<AgencyEntity>);
 
     await this.stepService.createStep({
@@ -50,7 +50,7 @@ export class CreateAgencyUseCase {
     const result = await this.queryAgencyByIdUseCase.execute(saved.id);
     if (!result) throw new NotFoundException(`Agency ${saved.id} not found`);
     this.eventPublisher.publish('agency.created', result);
-    this.logger.log(`Agency ${result.id} created successfully`);
+    this.logger.info(`Agency ${result.id} created successfully`);
     return result;
   }
 }

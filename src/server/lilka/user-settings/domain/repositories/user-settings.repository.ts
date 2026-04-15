@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface UserSettingsUpdatePayload {
   toolExecutionMode?: 'auto' | 'manual';
@@ -23,19 +24,19 @@ export interface ModelPreferenceCreatePayload {
 
 @Injectable()
 export class UserSettingsRepository {
-  private readonly logger = new Logger(UserSettingsRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(UserSettingsEntity)
     private readonly settingsRepo: Repository<UserSettingsEntity>,
     @InjectRepository(ModelPreferenceEntity)
     private readonly preferenceRepo: Repository<ModelPreferenceEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(UserSettingsRepository.name);}
 
   // ----- Settings -----
 
   async findFirstWithPreferences(): Promise<UserSettingsEntity | null> {
-    this.logger.log('Fetching first user settings with preferences');
+    this.logger.info('Fetching first user settings with preferences');
     return this.settingsRepo.findOne({
       where: {},
       relations: ['modelPreferences'],

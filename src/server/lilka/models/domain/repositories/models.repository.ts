@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ModelEntity } from '../entities/model.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface ModelCreatePayload {
   providerId: string;
@@ -30,20 +31,20 @@ export interface ModelTransactionalRepository {
 
 @Injectable()
 export class ModelsRepository {
-  private readonly logger = new Logger(ModelsRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(ModelEntity)
     private readonly repo: Repository<ModelEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(ModelsRepository.name);}
 
   async findAll(): Promise<ModelEntity[]> {
-    this.logger.log('Fetching all models');
+    this.logger.info('Fetching all models');
     return this.repo.find({ relations: ['provider'] });
   }
 
   async findById(id: string): Promise<ModelEntity | null> {
-    this.logger.log(`Fetching model by id: ${id}`);
+    this.logger.info(`Fetching model by id: ${id}`);
     return this.repo.findOne({ where: { id }, relations: ['provider'] });
   }
 

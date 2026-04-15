@@ -1,12 +1,7 @@
-import {
-  type ArgumentsHost,
-  Catch,
-  type ExceptionFilter,
-  HttpException,
-  Logger,
-} from '@nestjs/common';
+import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
+import { PinoLogger } from 'nestjs-pino';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -17,7 +12,9 @@ interface ErrorResponseBody {
 
 @Catch()
 export class GeneralExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger('GeneralExceptionFilter');
+  constructor(private readonly logger: PinoLogger) {
+    this.logger.setContext(GeneralExceptionFilter.name);
+  }
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();

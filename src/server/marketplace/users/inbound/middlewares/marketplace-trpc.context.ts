@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
 import type { ContextOptions, TRPCContext } from 'nestjs-trpc';
 import { QueryFailedError, Repository } from 'typeorm';
 import { MarketplaceUserEntity } from '../../domain/entities/marketplace-user.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface MarketplaceContextData {
   sellerId: string | null;
@@ -32,15 +33,16 @@ const BEARER_PREFIX = 'Bearer ';
 
 @Injectable()
 export class MarketplaceTrpcContext implements TRPCContext {
-  private readonly logger = new Logger(MarketplaceTrpcContext.name);
   private readonly auth0Domain: string | undefined;
   private readonly jwks: ReturnType<typeof createRemoteJWKSet> | null;
   private readonly isProduction: boolean;
 
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(MarketplaceUserEntity)
     private readonly userRepository: Repository<MarketplaceUserEntity>,
   ) {
+    this.logger.setContext(MarketplaceTrpcContext.name);
     this.auth0Domain = process.env.AUTH0_DOMAIN;
     this.isProduction = process.env.NODE_ENV === 'production';
 

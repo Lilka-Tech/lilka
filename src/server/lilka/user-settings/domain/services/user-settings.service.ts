@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface UserSettingsUpdateData {
   id: string;
@@ -28,15 +29,14 @@ export interface RemoveModelPreferenceData {
 
 @Injectable()
 export class UserSettingsService {
-  private readonly logger = new Logger(UserSettingsService.name);
-
-  constructor(private readonly userSettingsRepository: UserSettingsRepository) {}
+  constructor(private readonly logger: PinoLogger, private readonly userSettingsRepository: UserSettingsRepository) {
+    this.logger.setContext(UserSettingsService.name);}
 
   async getOrCreateDefault(): Promise<UserSettingsEntity> {
-    this.logger.log('Fetching or creating default user settings');
+    this.logger.info('Fetching or creating default user settings');
     let settings = await this.userSettingsRepository.findFirstWithPreferences();
     if (!settings) {
-      this.logger.log('Default settings not found, creating new draft');
+      this.logger.info('Default settings not found, creating new draft');
       settings = this.userSettingsRepository.createSettingsDraft({
         toolExecutionMode: 'auto',
         enableStreaming: true,
@@ -47,7 +47,7 @@ export class UserSettingsService {
   }
 
   async getById(id: string): Promise<UserSettingsEntity> {
-    this.logger.log(`Fetching user settings by id: ${id}`);
+    this.logger.info(`Fetching user settings by id: ${id}`);
     return this.userSettingsRepository.findByIdWithPreferencesOrFail(id);
   }
 

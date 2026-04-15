@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type {
   AppExecutionStreamChunk,
@@ -12,19 +12,20 @@ import { MessageContract } from '../contracts/message.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { type TaskProgressChunk, TaskStreamService } from './task-stream.service';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class TaskExecutionService {
-  private readonly logger = new Logger(TaskExecutionService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     @Inject(MessageContract) private readonly messageService: MessageContract,
     @Inject(AgencyContract) private readonly agencyService: AgencyContract,
     @Inject(EventPublisherContract) private readonly eventPublisher: EventPublisherContract,
     private readonly stream: TaskStreamService,
     private readonly taskProgressChunkMapper: TaskProgressChunkMapper,
-  ) {}
+  ) {
+    this.logger.setContext(TaskExecutionService.name);}
 
   async execute(taskId: string) {
     const task = await this.repo.findById(taskId);

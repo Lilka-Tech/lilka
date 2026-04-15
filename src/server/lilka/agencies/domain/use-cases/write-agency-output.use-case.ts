@@ -14,10 +14,10 @@ export class WriteAgencyOutputUseCase {
   }
 
   async execute(agencyId: string, output: string): Promise<void> {
-    this.logger.log(`Writing output for agency: ${agencyId}`);
+    this.logger.info(`Writing output for agency: ${agencyId}`);
     const agency = await this.queryAgencyByIdUseCase.execute(agencyId);
     if (!agency) throw new NotFoundException(`Agency ${agencyId} not found`);
     await this.outputWriter.writeOutputFile(agency, output);
-    this.logger.log(`Output written for agency ${agencyId}`);
+    this.logger.info(`Output written for agency ${agencyId}`);
   }
 }

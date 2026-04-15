@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { ModelServiceContract } from '../../domain/contracts/model-service.contract';
 import { ModelEntity } from '../../domain/entities/model.entity';
@@ -10,12 +10,12 @@ import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case
 import { QueryModelsByIdsUseCase } from '../../domain/use-cases/query-models-by-ids.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ModelAdapter extends ModelServiceContract {
-  private readonly logger = new Logger(ModelAdapter.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryModelsUseCase: QueryModelsUseCase,
     private readonly queryModelByIdUseCase: QueryModelByIdUseCase,
     private readonly queryModelsByIdsUseCase: QueryModelsByIdsUseCase,
@@ -25,15 +25,16 @@ export class ModelAdapter extends ModelServiceContract {
     private readonly deleteModelUseCase: DeleteModelUseCase,
   ) {
     super();
+    this.logger.setContext(ModelAdapter.name);
   }
 
   async findAll(): Promise<Result<ModelEntity[]>> {
-    this.logger.log('Fetching all models via adapter');
+    this.logger.info('Fetching all models via adapter');
     return ResultHelper.wrap(this.queryModelsUseCase.execute());
   }
 
   async findById(id: string): Promise<Result<ModelEntity>> {
-    this.logger.log(`Fetching model ${id} via adapter`);
+    this.logger.info(`Fetching model ${id} via adapter`);
     const model = await this.queryModelByIdUseCase.execute(id);
     if (!model) {
       return ResultHelper.fail(new Error(`Model ${id} not found`));
@@ -42,22 +43,22 @@ export class ModelAdapter extends ModelServiceContract {
   }
 
   async findByIds(ids: string[]): Promise<Result<ModelEntity[]>> {
-    this.logger.log(`Fetching models ${ids.length} via adapter`);
+    this.logger.info(`Fetching models ${ids.length} via adapter`);
     return ResultHelper.wrap(this.queryModelsByIdsUseCase.execute(ids));
   }
 
   async findByProvider(providerId: string): Promise<Result<ModelEntity[]>> {
-    this.logger.log(`Fetching models for provider ${providerId} via adapter`);
+    this.logger.info(`Fetching models for provider ${providerId} via adapter`);
     return ResultHelper.wrap(this.queryModelsByProviderUseCase.execute(providerId));
   }
 
   async create(data: Partial<ModelEntity>): Promise<Result<ModelEntity>> {
-    this.logger.log('Creating model via adapter');
+    this.logger.info('Creating model via adapter');
     return ResultHelper.wrap(this.createModelUseCase.execute(data as ModelCreateData));
   }
 
   async update(id: string, data: Partial<ModelEntity>): Promise<Result<ModelEntity>> {
-    this.logger.log(`Updating model ${id} via adapter`);
+    this.logger.info(`Updating model ${id} via adapter`);
     const updateData: ModelUpdateData = data as ModelUpdateData;
     const result = await this.updateModelUseCase.execute(id, updateData);
     if (!result) {
@@ -67,7 +68,7 @@ export class ModelAdapter extends ModelServiceContract {
   }
 
   async delete(id: string): Promise<Result<void>> {
-    this.logger.log(`Deleting model ${id} via adapter`);
+    this.logger.info(`Deleting model ${id} via adapter`);
     return ResultHelper.wrap(this.deleteModelUseCase.execute(id));
   }
 }
