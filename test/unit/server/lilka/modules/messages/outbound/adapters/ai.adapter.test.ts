@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AiAdapter', () => {
   it('creates an instance with generateStream method', () => {
     const adapter = new AiAdapter(
+      createPinoLoggerMock() as any,
       { getModelInstance: () => ({}) } as any,
       { get: () => undefined, getAll: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,

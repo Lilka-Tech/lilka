@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { MessageHistoryService } from '@/server/lilka/messages/domain/services/message-history.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('MessageHistoryService', () => {
   it('loads history ordered by creation date', async () => {
     let capturedArgs: any;
-    const service = new MessageHistoryService({
+    const service = new MessageHistoryService(createPinoLoggerMock() as any, {
       findHistoryByTaskId: async (taskId: string) => {
         capturedArgs = {
           where: { task: { id: taskId } },
@@ -22,7 +23,7 @@ describe('MessageHistoryService', () => {
 
   it('saves user and assistant messages with the expected roles', async () => {
     const saved: any[] = [];
-    const service = new MessageHistoryService({
+    const service = new MessageHistoryService(createPinoLoggerMock() as any, {
       createMessageDraft: (data: any) => data,
       saveMessage: async (data: any) => {
         saved.push(data);

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { TerminalService } from '@/server/lilka/terminal/domain/services/terminal.service';
+import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 describe('TerminalService', () => {
   let service: TerminalService;
 
   beforeEach(() => {
-    service = new TerminalService();
+    service = new TerminalService(createPinoLoggerMock() as any);
   });
 
   afterEach(() => {

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import { ModelService } from '@/server/lilka/models/domain/services/model.service';
 import { StringHelper } from '@/server/shared/domain/helpers/string.helper';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ModelService', () => {
   it('queries models with provider relation', async () => {
-    const service = new ModelService({ findAll: async () => [] } as any, new StringHelper());
+    const service = new ModelService(
+      createPinoLoggerMock() as any,
+      { findAll: async () => [] } as any,
+      new StringHelper(),
+    );
 
     const models = await service.queryModels();
     expect(models).toEqual([]);
@@ -14,6 +19,7 @@ describe('ModelService', () => {
     let capturedProviderId = '';
 
     const service = new ModelService(
+      createPinoLoggerMock() as any,
       {
         findByProvider: async (providerId: string) => {
           capturedProviderId = providerId;
@@ -32,6 +38,7 @@ describe('ModelService', () => {
     let capturedId: any;
 
     const service = new ModelService(
+      createPinoLoggerMock() as any,
       {
         updateCapabilities: async (id: any, data: any) => {
           capturedId = id;
@@ -57,6 +64,7 @@ describe('ModelService', () => {
     const updates: any[] = [];
 
     const service = new ModelService(
+      createPinoLoggerMock() as any,
       {
         updateCapabilities: async (id: any, data: any) => {
           updates.push({ id, ...data });

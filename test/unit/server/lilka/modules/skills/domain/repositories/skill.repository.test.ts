@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { SkillRepositoryService } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SkillRepositoryService', () => {
   it('finds all skills', async () => {
     let called = false;
 
-    const repo = new SkillRepositoryService({
+    const repo = new SkillRepositoryService(createPinoLoggerMock() as any, {
       find: async () => {
         called = true;
         return [];
@@ -24,7 +25,7 @@ describe('SkillRepositoryService', () => {
   it('finds skill by name', async () => {
     let capturedWhere: any;
 
-    const repo = new SkillRepositoryService({
+    const repo = new SkillRepositoryService(createPinoLoggerMock() as any, {
       find: async () => [],
       findOne: async (args: any) => {
         capturedWhere = args;

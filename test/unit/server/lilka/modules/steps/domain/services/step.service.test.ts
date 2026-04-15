@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { StepService } from '@/server/lilka/steps/domain/services/step.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('StepService', () => {
   it('queries steps with options', async () => {
     let capturedOptions: any;
 
     const service = new StepService(
+      createPinoLoggerMock() as any,
       {
         findAll: async (opts: any) => {
           capturedOptions = opts;
@@ -32,7 +34,7 @@ describe('StepService quality-gate validations', () => {
       delete: async () => ({ affected: 1 }),
       findAll: async () => ({ data: [], total: 0 }),
     } as any;
-    return new StepService(mockRepo, { publish: () => {} } as any);
+    return new StepService(createPinoLoggerMock() as any, mockRepo, { publish: () => {} } as any);
   }
 
   it('rejects quality-gate without agentId', async () => {

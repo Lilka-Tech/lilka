@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('UpdateAgencyUseCase', () => {
   it('updates agency, strips id/undefined, publishes event and returns reloaded entity', async () => {
@@ -22,7 +23,12 @@ describe('UpdateAgencyUseCase', () => {
       execute: async (id: string) => ({ id, name: 'Updated' }),
     } as any;
 
-    const useCase = new UpdateAgencyUseCase(repo, eventPublisher, queryById);
+    const useCase = new UpdateAgencyUseCase(
+      createPinoLoggerMock() as any,
+      repo,
+      eventPublisher,
+      queryById,
+    );
 
     const result = await useCase.execute({
       id: 'a1',
@@ -45,7 +51,12 @@ describe('UpdateAgencyUseCase', () => {
     } as any;
     const queryById = { execute: async () => null } as any;
 
-    const useCase = new UpdateAgencyUseCase(repo, eventPublisher, queryById);
+    const useCase = new UpdateAgencyUseCase(
+      createPinoLoggerMock() as any,
+      repo,
+      eventPublisher,
+      queryById,
+    );
     const result = await useCase.execute({ id: 'missing', name: 'X' });
 
     expect(result).toBeNull();

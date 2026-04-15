@@ -6,6 +6,7 @@ import type {
 } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
 import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class StubHttpFetch implements HttpFetchContract {
   async fetch(_options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
@@ -15,7 +16,7 @@ class StubHttpFetch implements HttpFetchContract {
 
 describe('ToolRegistry', () => {
   it('has built-in tools loaded', () => {
-    const registry = new ToolRegistry(new StubHttpFetch());
+    const registry = new ToolRegistry(createPinoLoggerMock() as any, new StubHttpFetch());
     const all = registry.getAll();
 
     expect(all.file_read).toBeDefined();
@@ -26,7 +27,7 @@ describe('ToolRegistry', () => {
   });
 
   it('registers and unregisters tools', () => {
-    const registry = new ToolRegistry(new StubHttpFetch());
+    const registry = new ToolRegistry(createPinoLoggerMock() as any, new StubHttpFetch());
 
     registry.register('custom_tool', {
       name: 'custom_tool',
@@ -43,7 +44,7 @@ describe('ToolRegistry', () => {
   });
 
   it('returns all values', () => {
-    const registry = new ToolRegistry(new StubHttpFetch());
+    const registry = new ToolRegistry(createPinoLoggerMock() as any, new StubHttpFetch());
     const values = registry.values();
     expect(values.length).toBeGreaterThan(0);
   });
