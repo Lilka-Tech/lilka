@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon/Icon';
+import { cn } from '@/client/lilka/lib/utils';
 import type { PanelType } from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
-import './ManagementNav.css';
 
 export type ManagementSection =
   | 'agents'
@@ -64,19 +64,28 @@ export interface ManagementNavProps {
 
 export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onSelect }) => {
   return (
-    <nav className="management-nav">
-      <div className="management-nav__label">Management</div>
-      {MANAGEMENT_NAV_ITEMS.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className={`management-nav__item ${activeSection === item.id ? 'management-nav__item--active' : ''}`}
-          onClick={() => onSelect(item)}
-        >
-          <Icon name={item.icon} size={16} />
-          {item.label}
-        </button>
-      ))}
+    <nav className="flex w-[180px] flex-shrink-0 flex-col gap-0 border-r border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-[var(--spacing-3)]">
+      <div className="px-[var(--spacing-3)] py-[var(--spacing-2)] pl-4 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--on-surface-variant)] opacity-60">
+        Management
+      </div>
+      {MANAGEMENT_NAV_ITEMS.map((item) => {
+        const isActive = activeSection === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={cn(
+              'flex w-full cursor-pointer items-center gap-[var(--spacing-2)] rounded-none border-0 border-l-2 border-transparent bg-transparent py-[5px] pl-[14px] pr-[var(--spacing-3)] text-left font-sans text-xs text-[var(--on-surface-variant)] transition-[background-color,color,border-color] duration-[var(--transition-fast)] hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+              isActive &&
+                'border-l-[var(--on-surface)] bg-[var(--surface-container)] text-[var(--on-surface)]',
+            )}
+            onClick={() => onSelect(item)}
+          >
+            <Icon name={item.icon} size={16} />
+            {item.label}
+          </button>
+        );
+      })}
     </nav>
   );
 };
