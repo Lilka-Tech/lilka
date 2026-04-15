@@ -40,7 +40,7 @@
 
 .chat-input-area:focus-within {
   border-color: var(--outline);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 1px var(--tint-white-soft);
 }
 
 .chat-input-textarea {
@@ -79,7 +79,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: hsl(var(--accent));
   border: none;
   display: flex;
   align-items: center;
@@ -110,7 +110,9 @@
 
 .chat-input-send-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--surface-basis), 0 0 0 3px var(--accent);
+  box-shadow:
+    0 0 0 2px var(--surface-basis),
+    0 0 0 3px hsl(var(--accent));
 }
 
 .chat-input-text-only {

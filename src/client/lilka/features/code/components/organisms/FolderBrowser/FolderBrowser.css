@@ -214,7 +214,7 @@
 
 .folder-browser__btn-select {
   padding: var(--spacing-1) var(--spacing-3);
-  background: var(--primary);
+  background: hsl(var(--primary));
   border: none;
   border-radius: var(--radius-md);
   color: var(--on-primary);

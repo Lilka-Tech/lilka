@@ -1,5 +1,4 @@
 import './globals.css';
-import './tokens/tokens.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

@@ -54,7 +54,7 @@
 
 .lilka-form-field.field-full select.lilka-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }
 
 .lilka-form-field.field-checkbox {
@@ -73,13 +73,13 @@
 .checkbox-label input[type="checkbox"] {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent);
+  accent-color: hsl(var(--accent));
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .checkbox-label input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid hsl(var(--accent));
   outline-offset: 2px;
 }
 

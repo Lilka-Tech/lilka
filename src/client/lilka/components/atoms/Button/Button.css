@@ -22,7 +22,7 @@
 
 /* Primary — solid accent button */
 .btn-var-primary {
-  background: var(--accent);
+  background: hsl(var(--accent));
   color: var(--on-accent);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -60,12 +60,12 @@
 .btn-var-danger {
   background: var(--surface-container-lowest);
   color: var(--error);
-  border: 1px solid rgba(248, 113, 113, 0.2);
+  border: 1px solid var(--error-soft-border);
   border-radius: var(--radius-md);
 }
 .btn-var-danger:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.08);
-  border-color: rgba(248, 113, 113, 0.4);
+  background: var(--error-soft-bg);
+  border-color: var(--error-soft-border-strong);
 }
 
 /* Cancel — neutral secondary action */
@@ -85,12 +85,12 @@
 .btn-var-edit {
   background: var(--surface-container-lowest);
   color: var(--warning);
-  border: 1px solid rgba(251, 191, 36, 0.2);
+  border: 1px solid var(--amber-soft-border);
   border-radius: var(--radius-md);
 }
 .btn-var-edit:hover:not(:disabled) {
-  background: rgba(251, 191, 36, 0.08);
-  border-color: rgba(251, 191, 36, 0.4);
+  background: var(--amber-soft-bg);
+  border-color: var(--amber-soft-border-strong);
 }
 
 /* Sizes */

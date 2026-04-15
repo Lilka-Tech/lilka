@@ -211,7 +211,7 @@
   border-radius: var(--radius-sm);
   padding: var(--spacing-1) var(--spacing-2);
   font-size: var(--text-xs);
-  color: var(--accent);
+  color: hsl(var(--accent));
   cursor: pointer;
   margin-top: var(--spacing-2);
   transition: background 0.15s;
@@ -335,5 +335,5 @@
 
 .sub-agency-select:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: hsl(var(--accent));
 }

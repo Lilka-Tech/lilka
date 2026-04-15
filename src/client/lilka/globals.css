@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* shadcn slate palette — light */
+    /* shadcn slate palette — light (HSL triplets, consumed via hsl(var(...))) */
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
@@ -26,36 +26,149 @@
     --ring: 222.2 84% 4.9%;
     --radius: 0.5rem;
 
-    /* Domain-specific surface layers (migrated from tokens.css) */
-    --surface-basis: 0 0% 4%;
-    --surface-container-lowest: 0 0% 6%;
-    --surface-container-low: 0 0% 8%;
-    --surface-container: 0 0% 9%;
-    --surface-container-high: 0 0% 12%;
-    --surface-container-highest: 0 0% 15%;
-
-    /* Domain semantic status colors */
+    /* Domain semantic status colors (HSL triplets for shadcn-style consumption) */
     --color-success: 150 48% 47%;
     --color-warning: 41 65% 51%;
     --color-info: 216 71% 69%;
 
-    /* Category accents */
-    --accent-blue: 213 70% 70%;
-    --accent-cyan: 187 66% 58%;
-    --accent-yellow: 41 65% 51%;
+    /* === Domain tokens (used bare via var(...), hex / rgba values) === */
+
+    /* Surface layers — flatter, less contrast between steps */
+    --surface-basis: #0a0a0a;
+    --surface-container-lowest: #0f0f0f;
+    --surface-container-low: #141414;
+    --surface-container: #181818;
+    --surface-container-high: #1e1e1e;
+    --surface-container-highest: #252525;
+
+    /* Primary text tokens (paired with shadcn --primary HSL above; used bare) */
+    --on-primary: #0f0f0f;
+    --primary-container: rgba(255, 255, 255, 0.04);
+    --on-primary-container: #e0e0e0;
+
+    /* Accent companion tokens (used bare) */
+    --accent-hover: #e0e0e0;
+    --accent-container: rgba(255, 255, 255, 0.05);
+    --on-accent: #0a0a0a;
+
+    /* Secondary companion tokens */
+    --secondary-container: #1e1e1e;
+    --on-secondary: #0a0a0a;
+    --on-secondary-container: #888888;
+
+    /* Text & content — slightly muted, never pure white */
+    --on-surface: #c8c8c8;
+    --on-surface-variant: #707070;
+
+    /* Status / utility (bare hex) */
+    --error: #e06c60;
+    --error-container: rgba(224, 108, 96, 0.1);
+    --success: #3fb380;
+    --success-container: rgba(63, 179, 128, 0.08);
+    --warning: #d4a030;
+    --warning-container: rgba(212, 160, 48, 0.08);
+
+    /* Outline / borders (bare hex; legacy css uses var(--outline) directly) */
+    --outline: #262626;
+    --outline-variant: #1e1e1e;
+
+    /* Semantic soft tints — translucent backgrounds/borders for status states */
+    --error-soft-bg: rgba(248, 113, 113, 0.08);
+    --error-soft-bg-hover: rgba(248, 113, 113, 0.12);
+    --error-soft-border: rgba(248, 113, 113, 0.2);
+    --error-soft-border-strong: rgba(248, 113, 113, 0.4);
+    --error-soft-fg: #f87171;
+    --success-soft-bg: rgba(34, 197, 94, 0.1);
+    --success-soft-bg-hover: rgba(34, 197, 94, 0.2);
+    --success-soft-border: rgba(34, 197, 94, 0.3);
+    --success-soft-border-strong: rgba(34, 197, 94, 0.5);
+    --success-soft-fg: #22c55e;
+    --warning-soft-bg: rgba(250, 204, 21, 0.04);
+    --warning-soft-bg-hover: rgba(250, 204, 21, 0.08);
+    --warning-soft-border: rgba(250, 204, 21, 0.3);
+    --warning-soft-border-subtle: rgba(250, 204, 21, 0.1);
+    --warning-soft-fg: rgba(250, 204, 21, 0.9);
+    --warning-soft-fg-muted: rgba(250, 204, 21, 0.5);
+    --amber-soft-bg: rgba(251, 191, 36, 0.08);
+    --amber-soft-border: rgba(251, 191, 36, 0.2);
+    --amber-soft-border-strong: rgba(251, 191, 36, 0.4);
+    --error-denied-bg: rgba(244, 71, 71, 0.08);
+    --error-denied-bg-hover: rgba(244, 71, 71, 0.12);
+
+    /* Black overlays — modals, backdrops, code blocks */
+    --overlay-backdrop: rgba(0, 0, 0, 0.6);
+    --overlay-scrim: rgba(0, 0, 0, 0.5);
+    --overlay-code: rgba(0, 0, 0, 0.25);
+    --overlay-subtle: rgba(0, 0, 0, 0.2);
+
+    /* Semi-transparent dark panel — balloons/overlays with backdrop blur */
+    --panel-translucent-low: rgba(12, 14, 16, 0.6);
+    --panel-translucent: rgba(12, 14, 16, 0.7);
+    --panel-translucent-high: rgba(12, 14, 16, 0.85);
+
+    /* White tints — translucent light surfaces on dark bg */
+    --tint-white-subtle: rgba(255, 255, 255, 0.03);
+    --tint-white-soft: rgba(255, 255, 255, 0.04);
+    --tint-white-medium: rgba(255, 255, 255, 0.06);
+
+    /* Category accents — semantic labels for taxonomies */
+    --accent-blue: #7aabe8;
+    --accent-blue-strong: #93bbef;
+    --accent-blue-bg: rgba(96, 165, 250, 0.08);
+    --accent-blue-bg-subtle: rgba(96, 165, 250, 0.06);
+    --accent-blue-border: rgba(96, 165, 250, 0.12);
+    --accent-cyan: #4ec8db;
+    --accent-cyan-bg: rgba(6, 182, 212, 0.06);
+    --accent-cyan-border: rgba(6, 182, 212, 0.1);
+    --accent-yellow: #d4a030;
+    --accent-yellow-bg: rgba(250, 204, 21, 0.06);
+    --accent-yellow-border: rgba(250, 204, 21, 0.1);
 
     /* Node / flow indicators */
-    --node-cyan: 187 85% 53%;
-    --node-green: 160 84% 39%;
-    --node-blue: 217 91% 60%;
+    --node-cyan: #22d3ee;
+    --node-green: #10b981;
+    --node-blue: #3b82f6;
 
-    /* Outline / borders */
-    --outline: 0 0% 15%;
-    --outline-variant: 0 0% 12%;
+    /* Spacing */
+    --spacing-1: 0.25rem;
+    --spacing-1-5: 0.375rem;
+    --spacing-2: 0.5rem;
+    --spacing-3: 0.75rem;
+    --spacing-4: 1rem;
+    --spacing-5: 1.25rem;
+    --spacing-6: 1.5rem;
+    --spacing-8: 2rem;
+    --spacing-10: 2.5rem;
+
+    /* Rounding (domain radii; --radius above is shadcn's scale base) */
+    --radius-sm: 3px;
+    --radius-md: 5px;
+    --radius-lg: 7px;
+    --radius-full: 9999px;
+
+    /* Shadows — very subtle, used sparingly */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.24);
+    --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.28);
+    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.32);
+
+    /* Transitions — snappier */
+    --transition-fast: 80ms ease-out;
+    --transition-base: 120ms ease-out;
+    --transition-slow: 200ms ease-out;
+
+    /* Focus ring — subtle */
+    --focus-ring: 0 0 0 1px var(--surface-basis), 0 0 0 2px var(--on-surface-variant);
 
     /* Typography */
     --font-family-base: "Inter", system-ui, -apple-system, sans-serif;
     --font-family-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
 
     /* Z-index scale */
     --z-base: 1;
@@ -106,9 +219,104 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-family-base);
+    background-color: var(--surface-basis);
+    color: var(--on-surface);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* === Layout Utilities === */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.flex-start {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+.flex-wrap {
+  flex-wrap: wrap;
+}
+
+/* === Gap Utilities === */
+.gap-1 {
+  gap: var(--spacing-1);
+}
+.gap-2 {
+  gap: var(--spacing-2);
+}
+.gap-3 {
+  gap: var(--spacing-3);
+}
+.gap-4 {
+  gap: var(--spacing-4);
+}
+
+/* Ambient Floating Layers */
+.floating-layer {
+  box-shadow: var(--shadow-xl);
+}
+
+/* Focus-visible for keyboard navigation */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* === Global Form Inputs === */
+input[type="text"],
+input[type="number"],
+input[type="url"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+textarea,
+select {
+  background: var(--surface-container);
+  color: var(--on-surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-family: var(--font-family-base);
+  padding: 6px 10px;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+  outline: none;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="url"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="search"]:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--on-surface-variant);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.5;
+}
+
+/* === Global Button Reset === */
+button {
+  font-family: var(--font-family-base);
 }
 
 /* Reduced motion support */
