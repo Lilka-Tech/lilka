@@ -1,11 +1,11 @@
 import {
   Inject,
   Injectable,
-  Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { PinoLogger } from 'nestjs-pino';
 import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
@@ -18,16 +18,18 @@ import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-
  */
 @Injectable()
 export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnApplicationShutdown {
-  protected readonly logger = new Logger(this.constructor.name);
   protected readonly active = new Set<string>();
 
   constructor(
+    protected readonly logger: PinoLogger,
     protected readonly queryTriggersUseCase: QueryTriggersUseCase,
     @Inject(TaskServiceContract)
     protected readonly taskService: TaskServiceContract,
     @Inject(TaskExecutionContract)
     protected readonly taskExecution: TaskExecutionContract,
-  ) {}
+  ) {
+    this.logger.setContext(this.constructor.name);
+  }
 
   protected abstract supports(trigger: TriggerEntity): boolean;
   protected abstract startWatching(trigger: TriggerEntity): void;
@@ -79,7 +81,7 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   }
 
   protected triggerAgency(agencyId: string, input: string): void {
-    this.logger.log(`Triggering agency ${agencyId} — ${input}`);
+    this.logger.info(`Triggering agency ${agencyId} — ${input}`);
 
     void (async () => {
       try {

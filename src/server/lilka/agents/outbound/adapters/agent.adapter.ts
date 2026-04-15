@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Result, ResultHelper } from '@/server/shared/common/result.helper';
 import { AgentServiceContract } from '../../domain/contracts/agent-service.contract';
 import { AgentEntity } from '../../domain/entities/agent.entity';
@@ -8,12 +8,12 @@ import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class AgentAdapter extends AgentServiceContract {
-  private readonly logger = new Logger(AgentAdapter.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly createAgentUseCase: CreateAgentUseCase,
@@ -21,15 +21,16 @@ export class AgentAdapter extends AgentServiceContract {
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
   ) {
     super();
+    this.logger.setContext(AgentAdapter.name);
   }
 
   async findAll(): Promise<Result<AgentEntity[]>> {
-    this.logger.log('Fetching all agents via adapter');
+    this.logger.info('Fetching all agents via adapter');
     return ResultHelper.wrap(this.queryAgentsUseCase.execute());
   }
 
   async findById(id: string): Promise<Result<AgentEntity>> {
-    this.logger.log(`Fetching agent ${id} via adapter`);
+    this.logger.info(`Fetching agent ${id} via adapter`);
     const agent = await this.queryAgentByIdUseCase.execute(id);
     if (!agent) {
       return ResultHelper.fail(new Error(`Agent ${id} not found`));
@@ -38,12 +39,12 @@ export class AgentAdapter extends AgentServiceContract {
   }
 
   async create(data: Partial<AgentEntity>): Promise<Result<AgentEntity>> {
-    this.logger.log('Creating agent via adapter');
+    this.logger.info('Creating agent via adapter');
     return ResultHelper.wrap(this.createAgentUseCase.execute(data as AgentCreateData));
   }
 
   async update(id: string, data: Partial<AgentEntity>): Promise<Result<AgentEntity>> {
-    this.logger.log(`Updating agent ${id} via adapter`);
+    this.logger.info(`Updating agent ${id} via adapter`);
     const updateData: AgentUpdateData = { id, ...data } as AgentUpdateData;
     const result = await this.updateAgentUseCase.execute(updateData);
     if (!result) {
@@ -53,7 +54,7 @@ export class AgentAdapter extends AgentServiceContract {
   }
 
   async delete(id: string): Promise<Result<void>> {
-    this.logger.log(`Deleting agent ${id} via adapter`);
+    this.logger.info(`Deleting agent ${id} via adapter`);
     return ResultHelper.wrap(this.deleteAgentUseCase.execute(id));
   }
 }

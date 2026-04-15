@@ -36,7 +36,7 @@ export class TriggerCronAdapter extends BaseTriggerAdapter {
 
     job.start();
     this.jobs.set(trigger.id, job);
-    this.logger.log(`Started cron job "${expression}" for trigger ${trigger.id}`);
+    this.logger.info(`Started cron job "${expression}" for trigger ${trigger.id}`);
   }
 
   protected stopWatching(triggerId: string): void {
@@ -44,7 +44,7 @@ export class TriggerCronAdapter extends BaseTriggerAdapter {
     if (job) {
       job.stop();
       this.jobs.delete(triggerId);
-      this.logger.log(`Stopped cron job for trigger ${triggerId}`);
+      this.logger.info(`Stopped cron job for trigger ${triggerId}`);
     }
   }
 }

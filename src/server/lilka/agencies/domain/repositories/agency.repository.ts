@@ -1,24 +1,25 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgencyEntity } from '../entities/agency.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class AgencyRepository {
-  private readonly logger = new Logger(AgencyRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(AgencyEntity)
     private readonly repo: Repository<AgencyEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(AgencyRepository.name);}
 
   async findAll(): Promise<AgencyEntity[]> {
-    this.logger.log('Fetching all agencies from DB');
+    this.logger.info('Fetching all agencies from DB');
     return this.repo.find({ relations: ['steps', 'parentAgency'] });
   }
 
   async findById(id: string): Promise<AgencyEntity | null> {
-    this.logger.log(`Fetching agency ${id} from DB`);
+    this.logger.info(`Fetching agency ${id} from DB`);
     return this.repo.findOne({
       where: { id },
       relations: ['steps', 'steps.agent', 'steps.subAgency', 'parentAgency', 'childAgencies'],
@@ -26,7 +27,7 @@ export class AgencyRepository {
   }
 
   async create(data: Partial<AgencyEntity>): Promise<AgencyEntity> {
-    this.logger.log('Creating agency in DB');
+    this.logger.info('Creating agency in DB');
     const entity = this.repo.create(data);
     return this.repo.save(entity);
   }

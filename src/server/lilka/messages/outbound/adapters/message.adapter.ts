@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
 import { MessageServiceContract } from '../../domain/contracts/message-service.contract';
 import { MessageService } from '../../domain/services/message.service';
@@ -7,13 +7,13 @@ import type {
   SubagentStreamEvent,
 } from '../../domain/types/stream-events';
 import type { StreamInput } from '../../domain/types/stream-input.type';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class MessageAdapter extends MessageServiceContract {
-  private readonly logger = new Logger(MessageAdapter.name);
-
-  constructor(private readonly messageService: MessageService) {
+  constructor(private readonly logger: PinoLogger, private readonly messageService: MessageService) {
     super();
+    this.logger.setContext(MessageAdapter.name);
   }
 
   async *generateStream(
@@ -23,7 +23,7 @@ export class MessageAdapter extends MessageServiceContract {
     string,
     unknown
   > {
-    this.logger.log(`Generating stream for task ${input.taskId} via adapter`);
+    this.logger.info(`Generating stream for task ${input.taskId} via adapter`);
     return yield* this.messageService.generateStream(input);
   }
 }

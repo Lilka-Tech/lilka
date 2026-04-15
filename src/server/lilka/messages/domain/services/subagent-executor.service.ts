@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { streamText } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { AppStreamToolCall } from '@/server/lilka/messages/domain/types/stream-events';
@@ -10,6 +10,7 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import type { SubagentStreamEvent } from '../types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../types/subagent-tools.const';
 import { ToolSetBuilderService } from './tool-set-builder.service';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface ExecuteSubagentParams {
   parentAgent: AgentEntity;
@@ -39,17 +40,17 @@ interface SubagentToolCallArgs {
 @Injectable()
 export class SubagentExecutorService {
   static readonly MAX_DEPTH = 3;
-  private readonly logger = new Logger(SubagentExecutorService.name);
-
   /** @deprecated Use SUBAGENT_TOOL_NAMES from constants/subagent-tools.const instead. */
   static readonly SUBAGENT_TOOL_NAMES: readonly string[] = SUBAGENT_TOOL_NAMES;
 
   constructor(
+    private readonly logger: PinoLogger,
     private readonly modelProvider: ModelProviderContract,
     private readonly toolSetBuilder: ToolSetBuilderService,
     @Inject(MessageMapperContract) private readonly messageMapper: MessageMapperContract,
     private readonly userSettingsService: UserSettingsContract,
-  ) {}
+  ) {
+    this.logger.setContext(SubagentExecutorService.name);}
 
   async *executeSubagentStream(
     params: ExecuteSubagentParams,
@@ -64,7 +65,7 @@ export class SubagentExecutorService {
       return 'Error: Maximum subagent depth reached';
     }
 
-    this.logger.log(`Starting subagent ${subagentId} at depth ${depth}`);
+    this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     yield { type: 'subagent-start', subagentId, depth, role };
 
     const systemPrompt = this.buildSystemPrompt(params.systemPrompt);

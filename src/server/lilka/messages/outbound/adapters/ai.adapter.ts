@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type CallSettings,
   type ModelMessage,
@@ -18,6 +18,7 @@ import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 import type { WorkspaceContext } from '../../domain/types/workspace-context.type';
 import type { SubagentStreamEvent } from '../types/subagent.type';
 import { ChunkHandlerMapFactory, type StreamState } from './chunk-handlers';
+import { PinoLogger } from 'nestjs-pino';
 
 interface GenerateStreamParams {
   agent: any;
@@ -30,9 +31,8 @@ interface GenerateStreamParams {
 
 @Injectable()
 export class AiAdapter extends AiContract {
-  private readonly logger = new Logger(AiAdapter.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderService,
     private readonly subagentExecutor: SubagentExecutorService,
@@ -40,6 +40,7 @@ export class AiAdapter extends AiContract {
     private readonly chunkHandlerMapFactory: ChunkHandlerMapFactory,
   ) {
     super();
+    this.logger.setContext(AiAdapter.name);
   }
 
   public async *generateStream(
@@ -71,7 +72,7 @@ export class AiAdapter extends AiContract {
 
     const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
 
-    this.logger.log(
+    this.logger.info(
       `[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}] approvalRequired=[${Array.from(approvalRequired).join(', ')}]`,
     );
 
@@ -138,7 +139,7 @@ export class AiAdapter extends AiContract {
       t.execute = async (args: unknown, context: unknown) => {
         const requestId = crypto.randomUUID();
         streamRequestIds.push(requestId);
-        logger.log(
+        logger.info(
           `[approval:request] tool="${toolName}" requestId="${requestId}" taskId="${taskId}"`,
         );
 
@@ -153,11 +154,11 @@ export class AiAdapter extends AiContract {
         const approved = await approvalService.requestApproval(requestId, taskId);
 
         if (!approved) {
-          logger.log(`[approval:denied] tool="${toolName}" requestId="${requestId}"`);
+          logger.info(`[approval:denied] tool="${toolName}" requestId="${requestId}"`);
           return { error: 'Tool execution denied by user' };
         }
 
-        logger.log(`[approval:approved] tool="${toolName}" requestId="${requestId}"`);
+        logger.info(`[approval:approved] tool="${toolName}" requestId="${requestId}"`);
         return originalExecute(args, context);
       };
     }
@@ -297,7 +298,7 @@ export class AiAdapter extends AiContract {
       if (finalText) {
         state.accumulatedText = finalText;
         yield { type: 'text-delta', textDelta: finalText } as unknown as TextStreamPart<ToolSet>;
-        this.logger.log(`[stream:fallback] used result.text, length=${finalText.length}`);
+        this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
       }
     } catch (err) {
       this.logger.warn('AI fallback text retrieval failed', err);
@@ -332,10 +333,10 @@ export class AiAdapter extends AiContract {
     };
     switch (chunk.type) {
       case 'start-step':
-        this.logger.log(`[stream:step-start] step=${c.stepNumber ?? '?'}`);
+        this.logger.info(`[stream:step-start] step=${c.stepNumber ?? '?'}`);
         break;
       case 'finish-step':
-        this.logger.log(
+        this.logger.info(
           `[stream:step-finish] step=${c.stepNumber ?? '?'} finishReason="${c.finishReason}" textLen=${(c.text ?? '').length}`,
         );
         break;
@@ -347,19 +348,19 @@ export class AiAdapter extends AiContract {
         break;
       }
       case 'finish':
-        this.logger.log(
+        this.logger.info(
           `[stream:finish] usage=${JSON.stringify(c.usage)} finishReason="${c.finishReason}"`,
         );
         break;
       case 'tool-call':
         if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
-          this.logger.log(
+          this.logger.info(
             `[stream:tool-call] tool="${chunk.toolName}" args=${JSON.stringify(c.args ?? c.input)}`,
           );
         }
         break;
       case 'tool-result':
-        this.logger.log(
+        this.logger.info(
           `[stream:tool-result] tool="${c.toolName}" result=${JSON.stringify(c.result ?? c.output).slice(0, 500)}`,
         );
         break;

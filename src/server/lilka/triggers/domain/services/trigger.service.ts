@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
+import { PinoLogger } from 'nestjs-pino';
 import {
   type TriggerCreateData,
   TriggerRepository,
@@ -11,20 +12,20 @@ export type { TriggerCreateData, TriggerUpdateData };
 
 @Injectable()
 export class TriggerService {
-  private readonly logger = new Logger(TriggerService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(TriggerService.name);}
 
   async queryTriggers(): Promise<TriggerEntity[]> {
-    this.logger.log('Fetching all triggers');
+    this.logger.info('Fetching all triggers');
     return this.triggerRepository.findAll();
   }
 
   async queryTriggerById(id: string): Promise<TriggerEntity | null> {
-    this.logger.log(`Fetching trigger by id: ${id}`);
+    this.logger.info(`Fetching trigger by id: ${id}`);
     return this.triggerRepository.findById(id);
   }
 
@@ -42,7 +43,7 @@ export class TriggerService {
   }
 
   async deleteTrigger(id: string): Promise<TriggerEntity | null> {
-    this.logger.log(`Deleting trigger: ${id}`);
+    this.logger.info(`Deleting trigger: ${id}`);
     const trigger = await this.triggerRepository.remove(id);
     if (!trigger) return null;
     this.eventPublisher.publish('trigger.deleted', trigger);
@@ -50,14 +51,14 @@ export class TriggerService {
   }
 
   async activate(id: string): Promise<void> {
-    this.logger.log(`Activating trigger: ${id}`);
+    this.logger.info(`Activating trigger: ${id}`);
     await this.triggerRepository.update({ id, isActive: true });
     const trigger = await this.queryTriggerById(id);
     if (trigger) this.eventPublisher.publish('trigger.updated', trigger);
   }
 
   async deactivate(id: string): Promise<void> {
-    this.logger.log(`Deactivating trigger: ${id}`);
+    this.logger.info(`Deactivating trigger: ${id}`);
     await this.triggerRepository.update({ id, isActive: false });
     const trigger = await this.queryTriggerById(id);
     if (trigger) this.eventPublisher.publish('trigger.updated', trigger);

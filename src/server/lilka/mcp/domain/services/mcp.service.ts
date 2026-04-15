@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 import { McpRegistry } from './mcp.registry';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface McpCreateData {
   name: string;
@@ -24,13 +25,13 @@ export interface McpConnectResult {
 
 @Injectable()
 export class McpService {
-  private readonly logger = new Logger(McpService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly mcpRepository: McpRepository,
     private readonly mcpRegistry: McpRegistry,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(McpService.name);}
 
   /**
    * Warm up all persisted MCP connections. Invoked by
@@ -38,7 +39,7 @@ export class McpService {
    * framework-agnostic by exposing this as a plain method.
    */
   async warmupConnections(): Promise<void> {
-    this.logger.log('Warming up all MCP connections');
+    this.logger.info('Warming up all MCP connections');
     const mcps = await this.queryMcps();
     for (const mcp of mcps) {
       await this.tryConnect(mcp);

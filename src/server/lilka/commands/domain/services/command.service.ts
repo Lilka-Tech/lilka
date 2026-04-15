@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { type DeepPartial } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandsRepository } from '../repositories/commands.repository';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface CommandCreateData {
   name: string;
@@ -17,30 +18,30 @@ export interface CommandUpdateData extends Partial<CommandCreateData> {
 
 @Injectable()
 export class CommandService {
-  private readonly logger = new Logger(CommandService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly commandsRepository: CommandsRepository,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(CommandService.name);}
 
   async queryCommands(): Promise<CommandEntity[]> {
-    this.logger.log('Fetching all commands');
+    this.logger.info('Fetching all commands');
     return this.commandsRepository.findAll();
   }
 
   async queryCommandById(id: string): Promise<CommandEntity | null> {
-    this.logger.log(`Fetching command by id: ${id}`);
+    this.logger.info(`Fetching command by id: ${id}`);
     return this.commandsRepository.findById(id);
   }
 
   async queryCommandsByAgent(agentId: string): Promise<CommandEntity[]> {
-    this.logger.log(`Fetching commands for agent: ${agentId}`);
+    this.logger.info(`Fetching commands for agent: ${agentId}`);
     return this.commandsRepository.findByAgentId(agentId);
   }
 
   async createCommand(data: CommandCreateData): Promise<CommandEntity> {
-    this.logger.log(`Creating command: ${data.name}`);
+    this.logger.info(`Creating command: ${data.name}`);
     const payload: DeepPartial<CommandEntity> = {
       name: data.name,
       description: data.description,
@@ -50,7 +51,7 @@ export class CommandService {
 
     const saved = await this.commandsRepository.create(payload);
     this.eventPublisher.publish('command.created', saved);
-    this.logger.log(`Command created: ${saved.id}`);
+    this.logger.info(`Command created: ${saved.id}`);
     return saved;
   }
 

@@ -1,11 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-} from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import * as chokidar from 'chokidar';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
 import { SkillFilesystemService } from '../../domain/services/skill-filesystem.service';
@@ -16,13 +11,14 @@ import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { SkillDirectoryScanner } from './skill-directory.scanner';
 import { SkillFrontmatterParser } from './skill-frontmatter.parser';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly logger = new Logger(SkillsRegistry.name);
   private watcher?: chokidar.FSWatcher;
 
   constructor(
+    private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,
     private readonly createSkillUseCase: CreateSkillUseCase,
@@ -32,7 +28,8 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
     private readonly skillFileSyncService: SkillFileSyncService,
     private readonly frontmatterParser: SkillFrontmatterParser,
     private readonly directoryScanner: SkillDirectoryScanner,
-  ) {}
+  ) {
+    this.logger.setContext(SkillsRegistry.name);}
 
   async onApplicationBootstrap() {
     await this.syncAllSkillDirectories();

@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface StepCreateData {
   agencyId: string;
@@ -32,17 +33,17 @@ export interface StepUpdateData {
 
 @Injectable()
 export class StepRepository {
-  private readonly logger = new Logger(StepRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(StepEntity)
     private readonly repository: Repository<StepEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(StepRepository.name);}
 
   async findAll(
     options: { limit?: number; offset?: number } = {},
   ): Promise<{ data: StepEntity[]; total: number }> {
-    this.logger.log('Fetching all steps from DB');
+    this.logger.info('Fetching all steps from DB');
     const { limit = 50, offset = 0 } = options;
     const [data, total] = await this.repository.findAndCount({
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
@@ -53,7 +54,7 @@ export class StepRepository {
   }
 
   async findById(id: string): Promise<StepEntity | null> {
-    this.logger.log(`Fetching step ${id} from DB`);
+    this.logger.info(`Fetching step ${id} from DB`);
     return this.repository.findOne({
       where: { id },
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],

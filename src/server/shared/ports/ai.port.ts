@@ -13,16 +13,15 @@ import { createPerplexity } from '@ai-sdk/perplexity';
 import { createReplicate } from '@ai-sdk/replicate';
 import { createTogetherAI } from '@ai-sdk/togetherai';
 import { createXai } from '@ai-sdk/xai';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class AiPort {
-  private readonly logger = new Logger(AiPort.name);
-
   private readonly factoryMap: Record<
     string,
     (name: string, apiKey: string, baseUrl?: string) => LanguageModel
@@ -61,7 +60,10 @@ export class AiPort {
       createOpenAI({ apiKey, baseURL: baseUrl ?? '' }).chat(name),
   };
 
-  constructor() {}
+  constructor(
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(AiPort.name);}
 
   /**
    * Get the model instance for the given model configuration.
@@ -69,7 +71,7 @@ export class AiPort {
    * @returns The language model instance
    */
   getModelInstance(model: any): LanguageModel {
-    this.logger.log(`Creating model instance for ${model.name}`);
+    this.logger.info(`Creating model instance for ${model.name}`);
     const providerName = model.provider?.name?.toLowerCase();
     const apiKey = model.provider?.apiKey || '';
     const baseUrl = model.provider?.baseUrl;

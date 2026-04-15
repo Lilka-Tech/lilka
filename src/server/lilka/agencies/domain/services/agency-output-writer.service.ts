@@ -1,15 +1,18 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AgencyEntity } from '../entities/agency.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 const TIMESTAMP_LENGTH = 19;
 const NAME_MAX_LENGTH = 50;
 
 @Injectable()
 export class AgencyOutputWriterService {
-  private readonly logger = new Logger(AgencyOutputWriterService.name);
+  constructor(private readonly logger: PinoLogger) {
+    this.logger.setContext(AgencyOutputWriterService.name);
+  }
 
   async writeOutputFile(agency: AgencyEntity, output: string): Promise<void> {
     if (!agency.outputPath) return;
@@ -23,7 +26,7 @@ export class AgencyOutputWriterService {
       const filePath = path.join(resolvedDir, filename);
 
       await fs.writeFile(filePath, output, 'utf-8');
-      this.logger.log(`Output written to ${filePath}`);
+      this.logger.info(`Output written to ${filePath}`);
     } catch (err) {
       this.logger.error(
         `Failed to write output file for agency ${agency.id} (${agency.name}) at ${agency.outputPath}: ${err instanceof Error ? err.message : String(err)}`,

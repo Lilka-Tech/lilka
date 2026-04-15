@@ -1,16 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { ParsedUserPrompt } from '../types/parsed-user-prompt.type';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class MessageHistoryService {
-  private readonly logger = new Logger(MessageHistoryService.name);
-
-  constructor(private readonly messagesRepository: MessagesRepository) {}
+  constructor(private readonly logger: PinoLogger, private readonly messagesRepository: MessagesRepository) {
+    this.logger.setContext(MessageHistoryService.name);}
 
   async getMessageHistory(taskId: string): Promise<MessageEntity[]> {
-    this.logger.log(`Fetching history for task: ${taskId}`);
+    this.logger.info(`Fetching history for task: ${taskId}`);
     return this.messagesRepository.findHistoryByTaskId(taskId);
   }
 

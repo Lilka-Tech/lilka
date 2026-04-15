@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { TriggerEntity } from '../entities/trigger.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface TriggerCreateData {
   type: 'file-watch' | 'cron';
@@ -42,20 +43,20 @@ const UPDATABLE_FIELDS = [
 
 @Injectable()
 export class TriggerRepository {
-  private readonly logger = new Logger(TriggerRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(TriggerEntity)
     private readonly repo: Repository<TriggerEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(TriggerRepository.name);}
 
   findAll(): Promise<TriggerEntity[]> {
-    this.logger.log('Fetching all triggers from DB');
+    this.logger.info('Fetching all triggers from DB');
     return this.repo.find();
   }
 
   findById(id: string): Promise<TriggerEntity | null> {
-    this.logger.log(`Fetching trigger ${id} from DB`);
+    this.logger.info(`Fetching trigger ${id} from DB`);
     return this.repo.findOne({ where: { id } });
   }
 

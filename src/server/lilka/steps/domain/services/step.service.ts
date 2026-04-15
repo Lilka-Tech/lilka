@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { DeleteResult } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { StepEntity } from '../entities/step.entity';
+import { PinoLogger } from 'nestjs-pino';
 import {
   type StepCreateData,
   StepRepository,
@@ -12,27 +13,27 @@ export type { StepCreateData, StepUpdateData };
 
 @Injectable()
 export class StepService {
-  private readonly logger = new Logger(StepService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(StepService.name);}
 
   async querySteps(
     options: { limit?: number; offset?: number } = {},
   ): Promise<{ data: StepEntity[]; total: number }> {
-    this.logger.log('Querying all steps');
+    this.logger.info('Querying all steps');
     return this.stepRepository.findAll(options);
   }
 
   async queryStepById(id: string): Promise<StepEntity | null> {
-    this.logger.log(`Querying step by id: ${id}`);
+    this.logger.info(`Querying step by id: ${id}`);
     return this.stepRepository.findById(id);
   }
 
   async queryStepsByAgency(agencyId: string): Promise<StepEntity[]> {
-    this.logger.log(`Querying steps for agency: ${agencyId}`);
+    this.logger.info(`Querying steps for agency: ${agencyId}`);
     return this.stepRepository.findByAgency(agencyId);
   }
 

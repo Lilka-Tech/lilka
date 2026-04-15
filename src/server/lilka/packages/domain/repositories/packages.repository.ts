@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
@@ -7,6 +7,7 @@ import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.e
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 const AGENCY_EXPORT_RELATIONS = [
   'steps',
@@ -48,9 +49,8 @@ const SKILL_EXPORT_RELATIONS = ['group', 'files'] as const;
 
 @Injectable()
 export class PackagesRepository {
-  private readonly logger = new Logger(PackagesRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(AgencyEntity)
     private readonly agencyRepo: Repository<AgencyEntity>,
     @InjectRepository(AgentEntity)
@@ -63,12 +63,13 @@ export class PackagesRepository {
     private readonly modelRepo: Repository<ModelEntity>,
     @InjectRepository(ToolEntity)
     private readonly toolRepo: Repository<ToolEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(PackagesRepository.name);}
 
   // ----- Export lookups -----
 
   async findAgencyForExport(id: string): Promise<AgencyEntity | null> {
-    this.logger.log(`Fetching agency ${id} for export`);
+    this.logger.info(`Fetching agency ${id} for export`);
     return this.agencyRepo.findOne({
       where: { id },
       relations: [...AGENCY_EXPORT_RELATIONS],

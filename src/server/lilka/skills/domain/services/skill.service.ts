@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DeleteResult } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { SkillRepositoryService } from '../repositories/skill.repository';
@@ -6,6 +6,7 @@ import { SkillFileRepositoryService } from '../repositories/skill-file.repositor
 import { SkillCliService } from './skill-cli.service';
 import { SkillFileSyncService } from './skill-file-sync.service';
 import { SkillScriptService } from './skill-script.service';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface SkillCreateData {
   name: string;
@@ -34,39 +35,39 @@ export interface SkillFileUpdateData {
 
 @Injectable()
 export class SkillService {
-  private readonly logger = new Logger(SkillService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly repo: SkillRepositoryService,
     private readonly cli: SkillCliService,
     private readonly fileRepo: SkillFileRepositoryService,
     private readonly fileSyncService: SkillFileSyncService,
     private readonly scriptService: SkillScriptService,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(SkillService.name);}
 
   findAll() {
-    this.logger.log('Fetching all skills');
+    this.logger.info('Fetching all skills');
     return this.repo.findAll();
   }
 
   findById(id: string) {
-    this.logger.log(`Fetching skill by id: ${id}`);
+    this.logger.info(`Fetching skill by id: ${id}`);
     return this.repo.findById(id);
   }
 
   findByIds(ids: string[]) {
-    this.logger.log(`Fetching skills by ids: ${ids.length}`);
+    this.logger.info(`Fetching skills by ids: ${ids.length}`);
     return this.repo.findByIds(ids);
   }
 
   findByName(name: string) {
-    this.logger.log(`Fetching skill by name: ${name}`);
+    this.logger.info(`Fetching skill by name: ${name}`);
     return this.repo.findByName(name);
   }
 
   async create(data: SkillCreateData) {
-    this.logger.log(`Creating skill: ${data.name}`);
+    this.logger.info(`Creating skill: ${data.name}`);
     const repoData = {
       name: data.name,
       description: data.description,
@@ -78,23 +79,23 @@ export class SkillService {
 
     const result = await this.repo.findById(skill.id);
     this.eventPublisher.publish('skill.created', result);
-    this.logger.log(`Skill created: ${skill.id}`);
+    this.logger.info(`Skill created: ${skill.id}`);
     return result;
   }
 
   async update(data: SkillUpdateData) {
-    this.logger.log(`Updating skill: ${data.id}`);
+    this.logger.info(`Updating skill: ${data.id}`);
     const result = await this.repo.update(data);
     this.eventPublisher.publish('skill.updated', result);
-    this.logger.log(`Skill updated: ${data.id}`);
+    this.logger.info(`Skill updated: ${data.id}`);
     return result;
   }
 
   async delete(id: string): Promise<DeleteResult> {
-    this.logger.log(`Deleting skill: ${id}`);
+    this.logger.info(`Deleting skill: ${id}`);
     const result = await this.repo.delete(id);
     this.eventPublisher.publish('skill.deleted', id);
-    this.logger.log(`Skill deleted: ${id}`);
+    this.logger.info(`Skill deleted: ${id}`);
     return result;
   }
 

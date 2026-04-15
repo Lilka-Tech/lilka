@@ -1,20 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { AgencyRepository } from '../repositories/agency.repository';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class DeleteAgencyUseCase {
-  private readonly logger = new Logger(DeleteAgencyUseCase.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(DeleteAgencyUseCase.name);}
 
   async execute(id: string): Promise<void> {
-    this.logger.log(`Deleting agency: ${id}`);
+    this.logger.info(`Deleting agency: ${id}`);
     await this.agencyRepository.delete(id);
     this.eventPublisher.publish('agency.deleted', id);
-    this.logger.log(`Agency ${id} deleted successfully`);
+    this.logger.info(`Agency ${id} deleted successfully`);
   }
 }

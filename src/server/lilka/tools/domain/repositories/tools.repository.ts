@@ -1,29 +1,30 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, Repository } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ToolsRepository {
-  private readonly logger = new Logger(ToolsRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(ToolEntity)
     private readonly toolRepo: Repository<ToolEntity>,
     @InjectRepository(ToolGroupEntity)
     private readonly groupRepo: Repository<ToolGroupEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(ToolsRepository.name);}
 
   // ----- Tools -----
 
   async findAll(): Promise<ToolEntity[]> {
-    this.logger.log('Fetching all tools from DB');
+    this.logger.info('Fetching all tools from DB');
     return this.toolRepo.find({ relations: ['group'] });
   }
 
   async findById(id: string): Promise<ToolEntity | null> {
-    this.logger.log(`Fetching tool ${id} from DB`);
+    this.logger.info(`Fetching tool ${id} from DB`);
     return this.toolRepo.findOne({ where: { id }, relations: ['group'] });
   }
 

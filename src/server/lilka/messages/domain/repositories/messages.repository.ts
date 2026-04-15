@@ -1,26 +1,27 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MessageEntity } from '../entities/message.entity';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class MessagesRepository {
-  private readonly logger = new Logger(MessagesRepository.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
-  ) {}
+  ) {
+    this.logger.setContext(MessagesRepository.name);}
 
   // ----- Messages -----
 
   async findById(id: string): Promise<MessageEntity | null> {
-    this.logger.log(`Fetching message by id: ${id}`);
+    this.logger.info(`Fetching message by id: ${id}`);
     return this.messageRepo.findOne({ where: { id } });
   }
 
   async findHistoryByTaskId(taskId: string): Promise<MessageEntity[]> {
-    this.logger.log(`Fetching history for task: ${taskId}`);
+    this.logger.info(`Fetching history for task: ${taskId}`);
     return this.messageRepo.find({
       where: { task: { id: taskId } },
       order: { createdAt: 'ASC' },
@@ -32,12 +33,12 @@ export class MessagesRepository {
   }
 
   async saveMessage(message: MessageEntity): Promise<MessageEntity> {
-    this.logger.log(`Saving message: ${message.id || 'new'}`);
+    this.logger.info(`Saving message: ${message.id || 'new'}`);
     return this.messageRepo.save(message);
   }
 
   async updateMessageContent(id: string, content: string): Promise<void> {
-    this.logger.log(`Updating content for message: ${id}`);
+    this.logger.info(`Updating content for message: ${id}`);
     await this.messageRepo.update(id, { content });
   }
 }
