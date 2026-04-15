@@ -1,11 +1,11 @@
 import type React from 'react';
 import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
@@ -132,15 +132,10 @@ export const TasksDashboard: React.FC = () => {
               <Select
                 fullWidth
                 value={newTask.agencyId}
-                onChange={(e) => setNewTask((p) => ({ ...p, agencyId: e.target.value }))}
-              >
-                <option value="">Selecione...</option>
-                {agencies?.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
+                onValueChange={(val) => setNewTask((p) => ({ ...p, agencyId: val }))}
+                placeholder="Selecione..."
+                options={(agencies ?? []).map((a) => ({ value: a.id, label: a.name }))}
+              />
             </div>
             <div className="task-form-row">
               <span className="task-form-label">Input</span>

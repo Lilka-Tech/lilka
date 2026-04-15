@@ -1,7 +1,7 @@
-import { CollapsibleBlock } from '@client/lilka/components/atoms/CollapsibleBlock/CollapsibleBlock';
 import type { PendingApproval } from '@client/lilka/hooks/useStreamEventHandler';
 import type { ToolCallState } from '@client/lilka/types';
 import type React from 'react';
+import { CollapsibleBlock } from '@/client/lilka/components/molecules/CollapsibleBlock';
 import { ToolApproval } from '../../ToolApproval/ToolApproval';
 
 export interface NavigateTarget {

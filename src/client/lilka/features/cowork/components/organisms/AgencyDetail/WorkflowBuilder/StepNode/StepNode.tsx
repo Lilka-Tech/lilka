@@ -4,8 +4,8 @@ import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';
 import './StepNode.css';
@@ -253,15 +253,10 @@ export const StepNode: React.FC<StepNodeProps> = ({
               <Select
                 fullWidth
                 value={form.subAgencyId}
-                onChange={(e) => setForm((f) => ({ ...f, subAgencyId: e.target.value }))}
-              >
-                <option value="">Nenhuma</option>
-                {agencies.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
+                onValueChange={(val) => setForm((f) => ({ ...f, subAgencyId: val }))}
+                placeholder="Nenhuma"
+                options={agencies.map((a) => ({ value: a.id, label: a.name }))}
+              />
             </div>
           ) : (
             <>
@@ -292,15 +287,10 @@ export const StepNode: React.FC<StepNodeProps> = ({
                     <Select
                       fullWidth
                       value={form.agentId}
-                      onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
-                    >
-                      <option value="">Nenhum</option>
-                      {agents.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </Select>
+                      onValueChange={(val) => setForm((f) => ({ ...f, agentId: val }))}
+                      placeholder="Nenhum"
+                      options={agents.map((a) => ({ value: a.id, label: a.name }))}
+                    />
                   </div>
                   <div className="step-edit-inline-field">
                     <span className="step-edit-inline-label">Re-execuções</span>

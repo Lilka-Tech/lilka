@@ -1,8 +1,19 @@
-export { ChatMessage, TypingIndicator } from './ChatMessage';
-export { ChatInput } from './ChatInput';
-export { Toast, ToastRenderer, useToast } from './Toast/Toast';
-export { FormField } from './FormField';
 export { Card } from './Card';
+export { ChatInput } from './ChatInput';
+export { ChatMessage, TypingIndicator } from './ChatMessage';
+export {
+  CollapsibleBlock,
+  type CollapsibleBlockProps,
+  type CollapsibleVariant,
+} from './CollapsibleBlock';
 export { ConfirmDialog } from './ConfirmDialog';
 export { EmptyState } from './EmptyState';
+export { FormField } from './FormField';
+export {
+  SearchableSelect,
+  type SearchableSelectOption,
+  type SearchableSelectProps,
+} from './SearchableSelect';
+export { Select, type SelectOption, type SelectProps } from './Select';
+export { Toast, ToastRenderer, useToast } from './Toast/Toast';
 export { ToolApproval } from './ToolApproval';
