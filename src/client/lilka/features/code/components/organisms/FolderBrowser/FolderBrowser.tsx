@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
-import './FolderBrowser.css';
 
 interface FolderBrowserProps {
   onSelect: (absolutePath: string) => void;
@@ -46,19 +46,31 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
   };
 
   return (
-    <div className="folder-browser-overlay" onClick={onCancel}>
-      <div className="folder-browser" onClick={(e) => e.stopPropagation()}>
-        <div className="folder-browser__header">
-          <span className="folder-browser__title">Select Project Folder</span>
-          <button type="button" className="folder-browser__close" onClick={onCancel}>
+    <div
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50"
+      onClick={onCancel}
+    >
+      <div
+        className="flex max-h-[520px] w-[480px] flex-col overflow-hidden rounded-lg border border-[color:var(--outline-variant)] bg-[color:var(--surface-container)] shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[color:var(--outline-variant)] px-4 py-3">
+          <span className="text-sm font-medium text-[color:var(--on-surface)]">
+            Select Project Folder
+          </span>
+          <button
+            type="button"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
+            onClick={onCancel}
+          >
             <Icon name="x" size={14} />
           </button>
         </div>
 
-        <div className="folder-browser__breadcrumb">
+        <div className="flex items-center gap-[2px] overflow-x-auto border-b border-[color:var(--outline-variant)] px-4 py-2 text-xs">
           <button
             type="button"
-            className="folder-browser__nav-btn"
+            className="mr-1 flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] hover:enabled:bg-[color:var(--surface-container-high)] hover:enabled:text-[color:var(--on-surface)] disabled:cursor-default disabled:opacity-30"
             onClick={goUp}
             disabled={isHome}
             title="Go up"
@@ -67,10 +79,14 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           </button>
           {breadcrumbSegments.map((seg, i) => (
             <span key={seg.path} style={{ display: 'contents' }}>
-              {i > 0 && <span className="folder-browser__sep">/</span>}
+              {i > 0 && (
+                <span className="mx-[1px] text-[color:var(--on-surface-variant)] opacity-50">
+                  /
+                </span>
+              )}
               <button
                 type="button"
-                className="folder-browser__crumb"
+                className="cursor-pointer rounded-[var(--radius-sm)] border-none bg-transparent px-1 py-[2px] font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
                 onClick={() => setCurrentPath(seg.path)}
               >
                 {seg.label}
@@ -79,39 +95,60 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           ))}
         </div>
 
-        <div className="folder-browser__list">
-          {isLoading && <div className="folder-browser__empty">Loading...</div>}
+        <div className="max-h-[320px] min-h-[200px] flex-1 overflow-y-auto py-1">
+          {isLoading && (
+            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">
+              Loading...
+            </div>
+          )}
           {error && (
-            <div className="folder-browser__empty folder-browser__empty--error">
+            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--error)]">
               {error.message.includes('EACCES') ? 'Permission denied' : `Error: ${error.message}`}
             </div>
           )}
           {!isLoading && !error && directories.length === 0 && (
-            <div className="folder-browser__empty">No subdirectories</div>
+            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">
+              No subdirectories
+            </div>
           )}
           {directories.map((dir) => (
             <button
               key={dir.name}
               type="button"
-              className="folder-browser__item"
+              className={cn(
+                'group flex w-full cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-2 text-left font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)]',
+                '[transition:background_var(--transition-fast)] hover:bg-[color:var(--surface-container-high)]',
+              )}
               onClick={() => navigateInto(dir.name)}
             >
               <Icon name="folder" size={14} />
-              <span className="folder-browser__item-name">{dir.name}</span>
-              <Icon name="chevron-right" size={12} className="folder-browser__item-arrow" />
+              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                {dir.name}
+              </span>
+              <Icon
+                name="chevron-right"
+                size={12}
+                className="text-[color:var(--on-surface-variant)] opacity-0 [transition:opacity_var(--transition-fast)] group-hover:opacity-100"
+              />
             </button>
           ))}
         </div>
 
-        <div className="folder-browser__footer">
-          <span className="folder-browser__path">{currentPath}</span>
-          <div className="folder-browser__actions">
-            <button type="button" className="folder-browser__btn-cancel" onClick={onCancel}>
+        <div className="flex items-center justify-between gap-3 border-t border-[color:var(--outline-variant)] px-4 py-3">
+          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-[var(--font-family-mono,monospace)] text-xs text-[color:var(--on-surface-variant)]">
+            {currentPath}
+          </span>
+          <div className="flex flex-shrink-0 gap-2">
+            <button
+              type="button"
+              className="cursor-pointer rounded-md border border-[color:var(--outline)] bg-transparent px-3 py-1 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),color_var(--transition-fast)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
+              onClick={onCancel}
+            >
               Cancel
             </button>
             <button
               type="button"
-              className="folder-browser__btn-select"
+              className="cursor-pointer rounded-md border-none bg-primary px-3 py-1 font-[var(--font-family-base)] text-xs font-medium text-[color:var(--on-primary)] [transition:opacity_var(--transition-fast)] hover:opacity-90"
               onClick={() => onSelect(currentPath)}
             >
               Select this folder

@@ -3,7 +3,6 @@ import 'allotment/dist/style.css';
 import type { ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import type { PanelVisibility } from '../../../hooks/usePanelLayout';
-import './IDELayout.css';
 
 interface IDELayoutProps {
   titleBar: ReactNode;
@@ -51,10 +50,10 @@ export function IDELayout({
   }, []);
 
   return (
-    <div className="ide-layout">
+    <div className="flex h-full w-full flex-col bg-[color:var(--surface-basis)] font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)]">
       {titleBar}
-      <div className="ide-layout__activity-bar">{activityBar}</div>
-      <div className="ide-layout__body">
+      <div className="flex-shrink-0">{activityBar}</div>
+      <div className="flex flex-1 overflow-hidden">
         <Allotment proportionalLayout={false}>
           {visibility.leftSidebar && (
             <Allotment.Pane preferredSize={220} minSize={150} maxSize={500}>
@@ -70,9 +69,12 @@ export function IDELayout({
         </Allotment>
       </div>
       {visibility.bottomPanel && (
-        <div className="ide-layout__bottom-panel" style={{ height: bottomHeight }}>
+        <div
+          className="flex w-full flex-shrink-0 flex-col border-t border-[color:var(--outline-variant)]"
+          style={{ height: bottomHeight }}
+        >
           <div
-            className="ide-layout__bottom-resize-handle"
+            className="h-1 flex-shrink-0 cursor-row-resize bg-transparent [transition:background_var(--transition-fast)] hover:bg-[color:var(--outline-variant)]"
             onMouseDown={handleBottomResizeMouseDown}
           />
           {bottomPanel}

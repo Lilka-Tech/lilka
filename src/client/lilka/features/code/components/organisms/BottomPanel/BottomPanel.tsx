@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { trpc } from '@/client/lilka/service';
+import { cn } from '@/client/lilka/lib/utils';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useTerminalContext } from '../../../contexts/TerminalContext';
 import { TerminalPanel } from './TerminalPanel';
-import './BottomPanel.css';
 
 interface BottomPanelProps {
   onAllClosed?: () => void;
@@ -50,18 +50,22 @@ export function BottomPanel({ onAllClosed }: BottomPanelProps) {
   }, [projectRoot]);
 
   return (
-    <div className="bottom-panel">
-      <div className="bottom-panel__tabs">
+    <div className="flex h-full flex-col bg-[color:var(--surface-container-lowest)]">
+      <div className="flex border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)]">
         {sessions.map((session) => (
           <button
             key={session.id}
             type="button"
-            className={`bottom-panel__tab ${session.id === activeSessionId ? 'bottom-panel__tab--active' : ''}`}
+            className={cn(
+              'flex cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-1.5 font-[var(--font-family-base)] text-[11px] text-[color:var(--on-surface-variant)]',
+              session.id === activeSessionId &&
+                'border-b border-[color:var(--on-surface)] text-[color:var(--on-surface)]',
+            )}
             onClick={() => setActiveSession(session.id)}
           >
             {session.label}
             <span
-              className="bottom-panel__tab-close"
+              className="cursor-pointer opacity-50 hover:opacity-100"
               onClick={(e) => {
                 e.stopPropagation();
                 closeTerminal(session.id);
@@ -71,11 +75,15 @@ export function BottomPanel({ onAllClosed }: BottomPanelProps) {
             </span>
           </button>
         ))}
-        <button type="button" className="bottom-panel__tab-add" onClick={createTerminal}>
+        <button
+          type="button"
+          className="cursor-pointer border-none bg-transparent px-3 py-1.5 text-sm text-[color:var(--on-surface-variant)]"
+          onClick={createTerminal}
+        >
           +
         </button>
       </div>
-      <div className="bottom-panel__content">
+      <div className="min-h-0 flex-1">
         <TerminalPanel sessionId={activeSessionId} />
       </div>
     </div>

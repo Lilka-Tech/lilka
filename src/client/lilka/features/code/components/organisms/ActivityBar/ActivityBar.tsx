@@ -1,7 +1,6 @@
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon/Icon';
 import type { ActivityPanel } from '../../../hooks/useActivityBar';
 import { ActivityBarIcon } from '../../ActivityBarIcon/ActivityBarIcon';
-import './ActivityBar.css';
 
 interface ActivityBarProps {
   activePanel: ActivityPanel;
@@ -15,8 +14,8 @@ const PANELS: Array<{ id: ActivityPanel; icon: IconName; label: string }> = [
 
 export function ActivityBar({ activePanel, onPanelChange }: ActivityBarProps) {
   return (
-    <div className="activity-bar">
-      <div className="activity-bar__top">
+    <div className="flex h-7 w-full flex-shrink-0 items-center border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-2">
+      <div className="flex flex-row items-center gap-1">
         {PANELS.map((panel) => (
           <ActivityBarIcon
             key={panel.id}
