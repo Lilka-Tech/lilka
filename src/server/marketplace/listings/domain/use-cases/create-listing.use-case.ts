@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { CreateListingInput } from '@/server/shared/domain/schemas';
 import { ListingEntity } from '../entities/listing.entity';
 import { ListingsRepository } from '../repositories/listings.repository';
 import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
+import { CreateListingInput } from '../dtos/listing.dto';
 
 @Injectable()
 export class CreateListingUseCase {

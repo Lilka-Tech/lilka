@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { StepEntity } from '../entities/step.entity';
 
 export abstract class StepServiceContract {

@@ -1,14 +1,8 @@
-import { type INestApplication, type LogLevel, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
-
-export interface CreateNestAppOptions {
-  logLevels?: LogLevel[];
-  bufferLogs?: boolean;
-  disableValidationPipe?: boolean;
-  configure?: (app: NestFastifyApplication) => void | Promise<void>;
-}
+import { CreateNestAppOptions } from '../types/nest-options.type';
 
 export class NestAppFactory {
   static async create<TModule>(
@@ -45,5 +39,3 @@ export class NestAppFactory {
     return app;
   }
 }
-
-export type { INestApplication, NestFastifyApplication };

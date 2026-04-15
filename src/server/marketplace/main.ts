@@ -1,4 +1,4 @@
-import { NestAppFactory } from '@/server/shared/common/bootstrap/create-nest-app';
+import { NestAppFactory } from '@/server/shared/helpers/create-nest-app.helper';
 import { AppModule } from './app.module';
 
 async function bootstrap() {

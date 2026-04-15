@@ -35,7 +35,7 @@ export class TriggerRepository {
 
   findById(id: string): Promise<TriggerEntity | null> {
     this.logger.info(`Fetching trigger ${id} from DB`);
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id: id as string } });
   }
 
   async create(data: TriggerCreateData): Promise<TriggerEntity> {
@@ -44,7 +44,7 @@ export class TriggerRepository {
   }
 
   async update(data: TriggerUpdateData): Promise<TriggerEntity | null> {
-    const trigger = await this.repo.findOne({ where: { id: data.id } });
+    const trigger = await this.repo.findOne({ where: { id: data.id as string } });
     if (!trigger) return null;
 
     // Explicit field assignment — never spread arbitrary input into the entity.
@@ -59,7 +59,7 @@ export class TriggerRepository {
   }
 
   async remove(id: string): Promise<TriggerEntity | null> {
-    const trigger = await this.repo.findOne({ where: { id } });
+    const trigger = await this.repo.findOne({ where: { id: id as string } });
     if (!trigger) return null;
     await this.repo.remove(trigger);
     return trigger;

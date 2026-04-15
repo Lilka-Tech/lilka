@@ -38,7 +38,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        agencyId: { type: 'string', description: 'UUID da agência cujos steps serão listados' },
+        agencyId: { type: 'string', description: 'string da agência cujos steps serão listados' },
       },
       required: ['agencyId'],
     },
@@ -113,7 +113,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        agencyId: { type: 'string', description: 'UUID da agência onde o step será adicionado' },
+        agencyId: { type: 'string', description: 'string da agência onde o step será adicionado' },
         name: {
           type: 'string',
           description: 'Nome descritivo do step (ex: "Pesquisa de Mercado", "Redação do Roteiro")',
@@ -127,7 +127,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         agentId: {
           type: 'string',
           description:
-            'UUID do agente que executará este step. Obtenha o ID ao criar o agente com create_agent ' +
+            'string do agente que executará este step. Obtenha o ID ao criar o agente com create_agent ' +
             'ou ao listar agentes com list_agents. Sem agente, o step não pode executar.',
         },
         description: {
@@ -149,10 +149,10 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        agencyId: { type: 'string', description: 'UUID da agência' },
+        agencyId: { type: 'string', description: 'string da agência' },
         parentStepId: {
           type: 'string',
-          description: 'UUID do step pai ao qual este step paralelo será adicionado',
+          description: 'string do step pai ao qual este step paralelo será adicionado',
         },
         name: { type: 'string', description: 'Nome do step paralelo' },
       },
@@ -169,10 +169,10 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        stepId: { type: 'string', description: 'UUID do step que receberá a sub-agência' },
+        stepId: { type: 'string', description: 'string do step que receberá a sub-agência' },
         subAgencyId: {
           type: 'string',
-          description: 'UUID da agência que será usada como sub-agência',
+          description: 'string da agência que será usada como sub-agência',
         },
       },
       required: ['stepId', 'subAgencyId'],
@@ -194,7 +194,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
           description: 'Nome do comando (ex: "Resumir Texto", "Gerar Ideias")',
         },
         description: { type: 'string', description: 'Descrição do que o comando faz' },
-        agentId: { type: 'string', description: 'UUID do agente que executará o comando' },
+        agentId: { type: 'string', description: 'string do agente que executará o comando' },
         inputTemplate: {
           type: 'string',
           description:
@@ -214,7 +214,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID da agência a atualizar' },
+        id: { type: 'string', description: 'string da agência a atualizar' },
         name: { type: 'string', description: 'Novo nome' },
         description: { type: 'string', description: 'Nova descrição' },
       },
@@ -231,7 +231,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do agente a atualizar' },
+        id: { type: 'string', description: 'string do agente a atualizar' },
         name: { type: 'string', description: 'Novo nome' },
         description: { type: 'string', description: 'Nova descrição' },
         systemPrompt: { type: 'string', description: 'Novo system prompt' },
@@ -249,11 +249,11 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do step a atualizar' },
+        id: { type: 'string', description: 'string do step a atualizar' },
         name: { type: 'string', description: 'Novo nome' },
         description: { type: 'string', description: 'Nova descrição' },
-        agentId: { type: 'string', description: 'UUID do novo agente a atribuir' },
-        subAgencyId: { type: 'string', description: 'UUID da sub-agência a anexar' },
+        agentId: { type: 'string', description: 'string do novo agente a atribuir' },
+        subAgencyId: { type: 'string', description: 'string da sub-agência a anexar' },
         numberOfReexecutions: {
           type: 'number',
           description: 'Número de vezes que o step deve ser reexecutado',
@@ -270,7 +270,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID da agência a deletar' },
+        id: { type: 'string', description: 'string da agência a deletar' },
       },
       required: ['id'],
     },
@@ -284,7 +284,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do agente a deletar' },
+        id: { type: 'string', description: 'string do agente a deletar' },
       },
       required: ['id'],
     },
@@ -297,7 +297,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do step a deletar' },
+        id: { type: 'string', description: 'string do step a deletar' },
       },
       required: ['id'],
     },
@@ -343,7 +343,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         description: { type: 'string', description: 'Descrição do que a skill faz' },
         groupId: {
           type: 'string',
-          description: 'UUID do grupo de skills (opcional, use list_skill_groups para ver grupos)',
+          description: 'string do grupo de skills (opcional, use list_skill_groups para ver grupos)',
         },
       },
       required: ['name', 'description'],
@@ -357,12 +357,12 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID da skill a atualizar' },
+        id: { type: 'string', description: 'string da skill a atualizar' },
         name: { type: 'string', description: 'Novo nome' },
         description: { type: 'string', description: 'Nova descrição' },
         groupId: {
           type: 'string',
-          description: 'UUID do novo grupo (ou null para remover do grupo)',
+          description: 'string do novo grupo (ou null para remover do grupo)',
         },
       },
       required: ['id'],
@@ -376,7 +376,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID da skill a deletar' },
+        id: { type: 'string', description: 'string da skill a deletar' },
       },
       required: ['id'],
     },
@@ -446,7 +446,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do MCP a atualizar' },
+        id: { type: 'string', description: 'string do MCP a atualizar' },
         name: { type: 'string', description: 'Novo nome' },
         transport: {
           type: 'string',
@@ -479,7 +479,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do MCP a deletar' },
+        id: { type: 'string', description: 'string do MCP a deletar' },
       },
       required: ['id'],
     },
@@ -512,7 +512,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         },
         agencyId: {
           type: 'string',
-          description: 'UUID da agência a executar quando um arquivo é detectado',
+          description: 'string da agência a executar quando um arquivo é detectado',
         },
         isActive: { type: 'boolean', description: 'Se o trigger está ativo (padrão: true)' },
         watchForAdditions: {
@@ -539,9 +539,9 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do trigger a atualizar' },
+        id: { type: 'string', description: 'string do trigger a atualizar' },
         folderPath: { type: 'string', description: 'Novo caminho da pasta' },
-        agencyId: { type: 'string', description: 'UUID da nova agência' },
+        agencyId: { type: 'string', description: 'string da nova agência' },
         isActive: { type: 'boolean', description: 'Ativar ou desativar' },
         watchForAdditions: { type: 'boolean', description: 'Monitorar adições' },
         watchForModifications: { type: 'boolean', description: 'Monitorar modificações' },
@@ -558,7 +558,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID do trigger a deletar' },
+        id: { type: 'string', description: 'string do trigger a deletar' },
       },
       required: ['id'],
     },
@@ -585,7 +585,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'UUID da task' },
+        id: { type: 'string', description: 'string da task' },
       },
       required: ['id'],
     },
@@ -609,11 +609,11 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         },
         agencyId: {
           type: 'string',
-          description: 'UUID da agência (obrigatório para type="agency")',
+          description: 'string da agência (obrigatório para type="agency")',
         },
         commandId: {
           type: 'string',
-          description: 'UUID do comando (obrigatório para type="command")',
+          description: 'string do comando (obrigatório para type="command")',
         },
         input: { type: 'string', description: 'Input/prompt inicial para a execução' },
       },
@@ -630,7 +630,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        taskId: { type: 'string', description: 'UUID da task a executar' },
+        taskId: { type: 'string', description: 'string da task a executar' },
       },
       required: ['taskId'],
     },
@@ -644,7 +644,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     parametersSchema: {
       type: 'object',
       properties: {
-        agencyId: { type: 'string', description: 'UUID da agência' },
+        agencyId: { type: 'string', description: 'string da agência' },
       },
       required: ['agencyId'],
     },

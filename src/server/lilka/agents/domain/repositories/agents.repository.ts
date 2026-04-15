@@ -20,7 +20,8 @@ export class AgentsRepository {
     @InjectRepository(AgentToolPermissionEntity)
     private readonly toolPermissionRepo: Repository<AgentToolPermissionEntity>,
   ) {
-    this.logger.setContext(AgentsRepository.name);}
+    this.logger.setContext(AgentsRepository.name);
+  }
 
   // ----- Agents -----
 
@@ -32,20 +33,20 @@ export class AgentsRepository {
   async findById(id: string): Promise<AgentEntity | null> {
     this.logger.info(`Fetching agent by id: ${id}`);
     return this.agentRepo.findOne({
-      where: { id },
+      where: { id: id as string },
       relations: [...AGENT_RELATIONS],
     });
   }
 
   async findByIdBare(id: string): Promise<AgentEntity | null> {
     this.logger.info(`Fetching agent bare by id: ${id}`);
-    return this.agentRepo.findOne({ where: { id } });
+    return this.agentRepo.findOne({ where: { id: id as string } });
   }
 
   async findByIdWithTools(id: string): Promise<AgentEntity | null> {
     this.logger.info(`Fetching agent with tools by id: ${id}`);
     return this.agentRepo.findOne({
-      where: { id },
+      where: { id: id as string },
       relations: [...AGENT_TOOL_RELATIONS],
     });
   }
@@ -68,14 +69,14 @@ export class AgentsRepository {
 
   async findEnabledToolIds(agentId: string): Promise<string[]> {
     const permissions = await this.toolPermissionRepo.find({
-      where: { agentId },
+      where: { agentId: agentId as string },
       select: ['toolId'],
     });
     return permissions.map((p) => p.toolId);
   }
 
   async deleteToolPermissionsByAgent(agentId: string): Promise<void> {
-    await this.toolPermissionRepo.delete({ agentId });
+    await this.toolPermissionRepo.delete({ agentId: agentId as string });
   }
 
   async saveToolPermissions(
@@ -89,7 +90,7 @@ export class AgentsRepository {
     agentId: string,
     toolId: string,
   ): Promise<AgentToolPermissionEntity | null> {
-    return this.toolPermissionRepo.findOne({ where: { agentId, toolId } });
+    return this.toolPermissionRepo.findOne({ where: { agentId: agentId as string, toolId: toolId as string } });
   }
 
   async saveToolPermission(

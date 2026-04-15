@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { BrowseListingsInput } from '@/server/shared/domain/schemas';
 import { ListingEntity } from '../entities/listing.entity';
 import { ListingsRepository } from '../repositories/listings.repository';
+import { BrowseListingsInput } from '../dtos/listing.dto';
 
 @Injectable()
 export class BrowseListingsUseCase {

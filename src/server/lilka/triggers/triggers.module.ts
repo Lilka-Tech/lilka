@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
-import { EventPublisherAdapter } from '@/server/shared/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerServiceContract } from './domain/contracts/trigger-service.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
@@ -23,7 +22,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
 import { TriggersAdapter } from './outbound/adapters/triggers.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, EventsModule],
+  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],
   providers: [
     TriggerRouter,
     TriggerFormatter,

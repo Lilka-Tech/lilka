@@ -5,9 +5,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { EventsModule } from '@/server/shared/common/events/events.module';
 import { HttpModule } from '@/server/shared/common/http.module';
-import { DeferredTrpcLogger } from '@/server/shared/common/logging/deferred-trpc.logger';
+import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 import { EnvModule } from '@/server/shared/infrastructure/env/env.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgentsModule } from './agents/agents.module';
@@ -77,7 +76,6 @@ const DomainModules = [
     EventEmitterModule.forRoot(),
     EnvModule,
     HttpModule,
-    EventsModule,
     LogModule,
     OrmModule,
     ...DomainModules,

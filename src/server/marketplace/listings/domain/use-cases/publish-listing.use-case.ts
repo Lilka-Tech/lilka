@@ -5,10 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { LilkaPackageSchema } from '@/server/shared/domain/schemas';
 import { ListingEntity } from '../entities/listing.entity';
 import { ListingsRepository } from '../repositories/listings.repository';
 import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
+import { LilkaPackageSchema } from '@/server/lilka/packages/domain/dtos/package.dto';
 
 @Injectable()
 export class PublishListingUseCase {

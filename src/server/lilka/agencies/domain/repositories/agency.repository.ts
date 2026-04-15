@@ -11,7 +11,8 @@ export class AgencyRepository {
     @InjectRepository(AgencyEntity)
     private readonly repo: Repository<AgencyEntity>,
   ) {
-    this.logger.setContext(AgencyRepository.name);}
+    this.logger.setContext(AgencyRepository.name);
+  }
 
   async findAll(): Promise<AgencyEntity[]> {
     this.logger.info('Fetching all agencies from DB');
@@ -21,7 +22,7 @@ export class AgencyRepository {
   async findById(id: string): Promise<AgencyEntity | null> {
     this.logger.info(`Fetching agency ${id} from DB`);
     return this.repo.findOne({
-      where: { id },
+      where: { id: id as string },
       relations: ['steps', 'steps.agent', 'steps.subAgency', 'parentAgency', 'childAgencies'],
     });
   }
@@ -33,10 +34,10 @@ export class AgencyRepository {
   }
 
   async update(id: string, data: Partial<AgencyEntity>): Promise<void> {
-    await this.repo.update(id, data);
+    await this.repo.update(id as string, data);
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.delete(id as string);
   }
 }

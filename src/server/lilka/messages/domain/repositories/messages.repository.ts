@@ -11,19 +11,20 @@ export class MessagesRepository {
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
   ) {
-    this.logger.setContext(MessagesRepository.name);}
+    this.logger.setContext(MessagesRepository.name);
+  }
 
   // ----- Messages -----
 
   async findById(id: string): Promise<MessageEntity | null> {
     this.logger.info(`Fetching message by id: ${id}`);
-    return this.messageRepo.findOne({ where: { id } });
+    return this.messageRepo.findOne({ where: { id: id as string } });
   }
 
   async findHistoryByTaskId(taskId: string): Promise<MessageEntity[]> {
     this.logger.info(`Fetching history for task: ${taskId}`);
     return this.messageRepo.find({
-      where: { task: { id: taskId } },
+      where: { task: { id: taskId as string } },
       order: { createdAt: 'ASC' },
     });
   }
@@ -39,6 +40,6 @@ export class MessagesRepository {
 
   async updateMessageContent(id: string, content: string): Promise<void> {
     this.logger.info(`Updating content for message: ${id}`);
-    await this.messageRepo.update(id, { content });
+    await this.messageRepo.update(id as string, { content });
   }
 }

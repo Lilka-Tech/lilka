@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandServiceContract } from '@/server/lilka/commands/domain/contracts/command-service.contract';
-import { Result } from '@/server/shared/common/result.helper';
+import { Result } from '@/server/shared/helpers/result.helper';
 import { CommandContract } from '../../domain/contracts/command.contract';
 import { PinoLogger } from 'nestjs-pino';
 

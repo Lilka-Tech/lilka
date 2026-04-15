@@ -15,7 +15,8 @@ export class TaskRepository {
     @InjectRepository(TaskEntity)
     private readonly repo: Repository<TaskEntity>,
   ) {
-    this.logger.setContext(TaskRepository.name);}
+    this.logger.setContext(TaskRepository.name);
+  }
 
   findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
     this.logger.info('Fetching all tasks from DB');
@@ -28,7 +29,7 @@ export class TaskRepository {
 
   findById(id: string) {
     this.logger.info(`Fetching task ${id} from DB`);
-    return this.repo.findOne({ where: { id }, relations: ['agency', 'messages'] });
+    return this.repo.findOne({ where: { id: id as string }, relations: ['agency', 'messages'] });
   }
 
   findByStatus(status: TaskEntity['status']) {
@@ -37,7 +38,7 @@ export class TaskRepository {
 
   findByAgencyId(agencyId: string) {
     return this.repo.find({
-      where: { agency: { id: agencyId } },
+      where: { agency: { id: agencyId as string } },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
     });
@@ -47,11 +48,11 @@ export class TaskRepository {
     const task = this.repo.create({
       type: data.type,
       input: data.input ?? '',
-      agencyId: data.agencyId,
-      stepId: data.stepId,
-      commandId: data.commandId,
-      targetStepId: data.targetStepId,
-      dependsOnTaskId: data.dependsOnTaskId,
+      agencyId: data.agencyId as string,
+      stepId: data.stepId as string,
+      commandId: data.commandId as string,
+      targetStepId: data.targetStepId as string,
+      dependsOnTaskId: data.dependsOnTaskId as string,
       status: 'pending',
     });
     const saved = await this.repo.save(task);
@@ -63,17 +64,17 @@ export class TaskRepository {
       this.repo.create({
         type: input.type,
         input: input.input ?? '',
-        agencyId: input.agencyId,
-        stepId: input.stepId,
-        commandId: input.commandId,
-        targetStepId: input.targetStepId,
-        dependsOnTaskId: input.dependsOnTaskId,
+        agencyId: input.agencyId as string,
+        stepId: input.stepId as string,
+        commandId: input.commandId as string,
+        targetStepId: input.targetStepId as string,
+        dependsOnTaskId: input.dependsOnTaskId as string,
         status: 'pending',
       }),
     );
     const saved = await this.repo.save(tasks);
     return this.repo.find({
-      where: saved.map((t) => ({ id: t.id })),
+      where: saved.map((t) => ({ id: t.id as string })),
       relations: ['agency'],
     });
   }
@@ -85,14 +86,14 @@ export class TaskRepository {
       if (v !== undefined) clean[k] = v;
     }
     if (Object.keys(clean).length > 0) {
-      await this.repo.update(id, clean);
+      await this.repo.update(id as string, clean);
     }
     return this.findById(id);
   }
 
   async delete(id: string) {
     const task = await this.findById(id);
-    if (task) await this.repo.delete(id);
+    if (task) await this.repo.delete(id as string);
     return task;
   }
 
@@ -102,18 +103,18 @@ export class TaskRepository {
   }
 
   async updateStatus(id: string, status: TaskEntity['status']) {
-    await this.repo.update(id, { status });
+    await this.repo.update(id as string, { status });
   }
 
   async updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null) {
-    await this.repo.update(id, {
+    await this.repo.update(id as string, {
       status,
       ...(output !== undefined ? { output } : {}),
     });
   }
 
   async resetForRetry(id: string) {
-    await this.repo.update(id, {
+    await this.repo.update(id as string, {
       status: 'pending',
       completedStepIds: [],
       output: null,

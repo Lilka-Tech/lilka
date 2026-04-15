@@ -24,7 +24,7 @@ import { PinoLogger } from 'nestjs-pino';
 type ModelFactory = (name: string, apiKey: string, baseUrl?: string) => LanguageModel;
 
 @Injectable()
-export class ModelProviderAdapter extends ModelProviderContract {
+export class ModelProviderAdapter implements ModelProviderContract {
   constructor(private readonly logger: PinoLogger) {
     this.logger.setContext(ModelProviderAdapter.name);
   }

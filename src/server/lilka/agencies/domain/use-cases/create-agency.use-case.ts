@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { StepContract } from '../contracts/step.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
@@ -15,7 +14,6 @@ export class CreateAgencyUseCase {
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
     private readonly stepService: StepContract,
-    private readonly eventPublisher: EventPublisherContract,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {
     this.logger.setContext(CreateAgencyUseCase.name);
@@ -42,7 +40,6 @@ export class CreateAgencyUseCase {
 
     const result = await this.queryAgencyByIdUseCase.execute(saved.id);
     if (!result) throw new NotFoundException(`Agency ${saved.id} not found`);
-    this.eventPublisher.publish('agency.created', result);
     this.logger.info(`Agency ${result.id} created successfully`);
     return result;
   }

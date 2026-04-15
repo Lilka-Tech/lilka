@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/common/events/events.module';
 import { CommandServiceContract } from './domain/contracts/command-service.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { CommandEntity } from './domain/entities/command.entity';
 import { CommandsRepository } from './domain/repositories/commands.repository';
 import { CreateCommandUseCase } from './domain/use-cases/create-command.use-case';
@@ -17,7 +16,7 @@ import { CommandRouter } from './inbound/routers/command.router';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CommandEntity]), EventsModule],
+  imports: [TypeOrmModule.forFeature([CommandEntity])],
 
   providers: [
     CommandRouter,

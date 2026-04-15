@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { McpEntity } from '../entities/mcp.entity';
 import type { McpConnectResult, McpCreateData, McpUpdateData } from '../types/mcp.types';
 

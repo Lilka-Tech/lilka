@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { AgentServiceContract } from '../../domain/contracts/agent-service.contract';
 import { AgentEntity } from '../../domain/entities/agent.entity';
 import type { AgentCreateData, AgentUpdateData } from '../../domain/types/agent.type';

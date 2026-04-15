@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { UserSettingsServiceContract } from '@/server/lilka/user-settings/domain/contracts/user-settings-service.contract';
-import { Result } from '@/server/shared/common/result.helper';
+import { Result } from '@/server/shared/helpers/result.helper';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import { PinoLogger } from 'nestjs-pino';
 

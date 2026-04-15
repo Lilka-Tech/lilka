@@ -25,16 +25,16 @@ export class ModelsRepository {
 
   async findById(id: string): Promise<ModelEntity | null> {
     this.logger.info(`Fetching model by id: ${id}`);
-    return this.repo.findOne({ where: { id }, relations: ['provider'] });
+    return this.repo.findOne({ where: { id: id as string }, relations: ['provider'] });
   }
 
   async findByProvider(providerId: string): Promise<ModelEntity[]> {
-    return this.repo.find({ where: { provider: { id: providerId } } });
+    return this.repo.find({ where: { provider: { id: providerId as string } } });
   }
 
   async findByIds(ids: string[]): Promise<ModelEntity[]> {
     if (ids.length === 0) return [];
-    return this.repo.find({ where: { id: In(ids) }, relations: ['provider'] });
+    return this.repo.find({ where: { id: In(ids as string[]) }, relations: ['provider'] });
   }
 
   async create(data: ModelCreatePayload): Promise<ModelEntity> {
@@ -49,15 +49,15 @@ export class ModelsRepository {
   }
 
   async update(id: string, data: ModelUpdatePayload): Promise<void> {
-    await this.repo.update(id, data);
+    await this.repo.update(id as string, data);
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.delete(id as string);
   }
 
   async updateCapabilities(id: string, data: ModelCapabilityPayload): Promise<void> {
-    await this.repo.update(id, {
+    await this.repo.update(id as string, {
       openRouterId: data.openRouterId,
       inputModalities: data.inputModalities,
       outputModalities: data.outputModalities,
@@ -69,7 +69,7 @@ export class ModelsRepository {
       const innerRepo = manager.getRepository(ModelEntity);
       const txRepo: ModelTransactionalRepository = {
         async findByProvider(providerId: string) {
-          return innerRepo.find({ where: { provider: { id: providerId } } });
+          return innerRepo.find({ where: { provider: { id: providerId as string } } });
         },
         async createAndSave(data: ModelCreatePayload) {
           return innerRepo.save(
@@ -84,7 +84,7 @@ export class ModelsRepository {
         },
         async deleteByIds(ids: string[]) {
           if (ids.length === 0) return;
-          await innerRepo.delete(ids);
+          await innerRepo.delete(ids as string[]);
         },
       };
       return fn(txRepo);

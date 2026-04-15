@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EventPublisherSharedContract } from './event-publisher-shared.contract';
+import { EventPublisherContract } from '../../domain/contracts/event-publisher.contract';
 
 @Injectable()
-export class EventPublisherAdapter extends EventPublisherSharedContract {
+export class EventPublisherAdapter extends EventPublisherContract {
   constructor(private readonly eventEmitter: EventEmitter2) {
     super();
   }

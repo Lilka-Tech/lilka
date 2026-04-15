@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { ToolDiscoveryContract } from '../../domain/contracts/tool-discovery.contract';
 import { PinoLogger } from 'nestjs-pino';
 
