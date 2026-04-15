@@ -10,8 +10,18 @@ import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
+import { cn } from '@/client/lilka/lib/utils';
 import { SkillIDE } from './SkillIDE';
-import './SkillsDashboard.css';
+import {
+  skillDangerZone,
+  skillDangerZoneContent,
+  skillDangerZoneInfo,
+  skillDangerZoneTitle,
+  skillEditBody,
+  skillEditFields,
+  skillsBody,
+  skillsRoot,
+} from './skills-styles';
 
 export const SkillDetailPage: React.FC = () => {
   const { selectedSkillId, setActivePanel } = useWorkspace();
@@ -100,9 +110,9 @@ export const SkillDetailPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="lilka-skills-dash">
+      <div className={skillsRoot}>
         <PanelHeader title="Skill" icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
-        <div className="skills-body">
+        <div className={skillsBody}>
           <Typography variant="body" color="surface-variant">
             Carregando...
           </Typography>
@@ -113,9 +123,9 @@ export const SkillDetailPage: React.FC = () => {
 
   if (!skill) {
     return (
-      <div className="lilka-skills-dash">
+      <div className={skillsRoot}>
         <PanelHeader title="Skill" icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
-        <div className="skills-body">
+        <div className={skillsBody}>
           <Typography variant="body" color="surface-variant">
             Skill não encontrada.
           </Typography>
@@ -125,10 +135,10 @@ export const SkillDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="lilka-skills-dash">
+    <div className={skillsRoot}>
       <PanelHeader title={skill.name} icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
-      <div className="skills-body skill-edit-body">
-        <div className="skill-edit-fields">
+      <div className={cn(skillsBody, skillEditBody)}>
+        <div className={skillEditFields}>
           <FormField
             label="Nome"
             id="skill-name"
@@ -164,12 +174,12 @@ export const SkillDetailPage: React.FC = () => {
         <SkillIDE skillId={selectedSkillId!} />
 
         {/* Danger Zone */}
-        <div className="skill-danger-zone">
-          <Typography variant="label" className="skill-danger-zone__title">
+        <div className={skillDangerZone}>
+          <Typography variant="label" className={skillDangerZoneTitle}>
             Zona de Perigo
           </Typography>
-          <div className="skill-danger-zone__content">
-            <div className="skill-danger-zone__info">
+          <div className={skillDangerZoneContent}>
+            <div className={skillDangerZoneInfo}>
               <Typography variant="body">Excluir esta skill</Typography>
               <Typography variant="label" color="surface-variant">
                 Esta ação é permanente e remove o arquivo da skill.

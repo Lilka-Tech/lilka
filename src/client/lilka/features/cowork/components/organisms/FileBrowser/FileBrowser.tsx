@@ -2,9 +2,126 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './FileBrowser.css';
+
+const root = 'h-full flex flex-col';
+const toolbar = cn(
+  'flex items-center gap-[var(--spacing-3)]',
+  'px-[var(--spacing-4)] py-[var(--spacing-3)]',
+  'border-b border-[var(--outline-variant)] shrink-0',
+);
+const iconBtn = cn(
+  'bg-transparent border-0 cursor-pointer text-[var(--on-surface-variant)]',
+  'p-[var(--spacing-1)] rounded-sm flex items-center',
+  'transition-colors duration-150',
+  'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+  'disabled:opacity-30 disabled:cursor-default',
+);
+const breadcrumb = cn('flex items-center gap-[var(--spacing-1)] flex-1 min-w-0 overflow-x-auto');
+const breadcrumbSegment = cn(
+  'bg-transparent border-0 cursor-pointer text-[var(--on-surface-variant)]',
+  'text-sm px-[var(--spacing-2)] py-[var(--spacing-1)] rounded-sm whitespace-nowrap',
+  'transition-colors duration-150',
+  'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+  'last:text-[var(--on-surface)] last:font-medium',
+);
+const breadcrumbSeparator = 'text-[var(--on-surface-variant)] text-xs shrink-0';
+const toggleBtn = cn(
+  'bg-transparent border border-[var(--outline-variant)] cursor-pointer',
+  'text-[var(--on-surface-variant)] px-[var(--spacing-2)] py-[var(--spacing-1)] rounded-sm',
+  'flex items-center shrink-0',
+  'transition-[background,color,border-color] duration-150',
+  'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+);
+const toggleBtnActive =
+  'bg-[var(--surface-container-high)] text-[var(--on-surface)] border-[var(--outline)]';
+const body = 'flex-1 flex min-h-0';
+const grid = cn(
+  'flex-1 overflow-y-auto p-[var(--spacing-4)]',
+  'flex flex-col gap-[var(--spacing-1)]',
+);
+const gridWithPreview = 'border-r border-[var(--outline-variant)]';
+const entry = cn(
+  'flex items-center gap-[var(--spacing-3)]',
+  'px-[var(--spacing-3)] py-[var(--spacing-2)] rounded-sm cursor-pointer',
+  'transition-colors duration-150 select-none',
+  'hover:bg-[var(--surface-container-high)]',
+  '[&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing [&[draggable=true]]:active:opacity-70',
+);
+const entrySelected = 'bg-[var(--surface-container-high)] text-[var(--on-surface)]';
+const entryName = 'flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap';
+const entryMeta = 'text-[var(--on-surface-variant)] text-xs whitespace-nowrap';
+const empty = 'flex-1 flex items-center justify-center text-[var(--on-surface-variant)]';
+const hiddenBanner = cn(
+  'inline-flex items-center px-[var(--spacing-2)] py-[var(--spacing-1)]',
+  'bg-[var(--surface-container-low)] rounded-full mb-[var(--spacing-2)] text-xs',
+);
+const previewResize = cn(
+  'w-1 cursor-col-resize bg-transparent shrink-0 transition-colors duration-150',
+  'hover:bg-[var(--on-surface-variant)] active:bg-[var(--on-surface-variant)]',
+);
+const previewPane = 'shrink-0 flex flex-col overflow-hidden';
+const previewHeader = cn(
+  'flex items-center justify-between',
+  'px-[var(--spacing-3)] py-[var(--spacing-2)]',
+  'border-b border-[var(--outline-variant)] shrink-0',
+);
+const previewName = 'text-sm whitespace-nowrap overflow-hidden text-ellipsis opacity-70';
+const previewClose = cn(
+  'bg-transparent border-0 cursor-pointer text-[var(--on-surface-variant)]',
+  'p-0.5 rounded-sm flex items-center shrink-0',
+  'hover:text-[var(--on-surface)]',
+);
+const previewContent = 'flex-1 min-h-0 overflow-auto';
+const previewCode = cn(
+  'm-0 p-[var(--spacing-3)] font-mono text-[11px] leading-[1.5]',
+  'text-[var(--on-surface)] whitespace-pre-wrap break-all',
+);
+const previewVisual = cn(
+  'flex-1 min-h-0 flex items-center justify-center',
+  'p-[var(--spacing-3)] overflow-auto',
+);
+const previewVisualFull = '!p-0';
+const previewImage = 'max-w-full max-h-full object-contain';
+const previewPdf = 'w-full h-full border-0';
+const previewHint = cn(
+  'flex-1 flex flex-col items-center justify-center',
+  'gap-[var(--spacing-2)] text-center p-[var(--spacing-4)]',
+);
+const searchBar = cn(
+  'flex items-center gap-[var(--spacing-2)]',
+  'px-[var(--spacing-4)] py-[var(--spacing-2)]',
+  'border-b border-[var(--outline-variant)] bg-[var(--surface-container-low)]',
+  'shrink-0 text-[var(--on-surface-variant)]',
+);
+const searchInput = cn(
+  'flex-1 bg-transparent border-0 outline-none',
+  'text-[var(--on-surface)] text-sm font-sans',
+  'placeholder:text-[var(--on-surface-variant)] placeholder:opacity-60',
+);
+const searchClear = cn(
+  'bg-transparent border-0 cursor-pointer text-[var(--on-surface-variant)]',
+  'p-0.5 rounded-sm flex items-center',
+  'hover:text-[var(--on-surface)]',
+);
+const searchCount = 'py-[var(--spacing-1)] mb-[var(--spacing-1)]';
+const searchResult = cn(
+  'px-[var(--spacing-3)] py-[var(--spacing-2)] rounded-sm cursor-pointer',
+  'transition-colors duration-150 hover:bg-[var(--surface-container-high)]',
+);
+const searchResultHeader = 'flex items-center gap-[var(--spacing-2)] mb-[var(--spacing-1)]';
+const searchResultFile = cn(
+  'text-sm text-[var(--on-surface)] font-medium',
+  'overflow-hidden text-ellipsis whitespace-nowrap min-w-0',
+);
+const searchResultLine = 'text-xs text-[var(--on-surface-variant)] shrink-0';
+const searchResultContent = cn(
+  'm-0 px-[var(--spacing-2)] py-[var(--spacing-1)] font-mono text-[11px] leading-[1.4]',
+  'text-[var(--on-surface-variant)] whitespace-nowrap overflow-hidden text-ellipsis',
+  'bg-[var(--surface-container-low)] rounded-[var(--radius-xs)]',
+);
 
 function formatSize(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -265,10 +382,10 @@ export const FileBrowser: React.FC = () => {
   const hiddenCount = entries?.filter((e) => e.name.startsWith('.')).length || 0;
 
   return (
-    <div className="lilka-file-browser">
-      <div className="file-browser-toolbar">
+    <div className={root}>
+      <div className={toolbar}>
         <button
-          className="file-browser-back-btn"
+          className={iconBtn}
           onClick={goUp}
           disabled={isHome}
           type="button"
@@ -276,12 +393,12 @@ export const FileBrowser: React.FC = () => {
         >
           <Icon name="arrow-left" size={18} />
         </button>
-        <div className="file-browser-breadcrumb">
+        <div className={breadcrumb}>
           {breadcrumbSegments.map((seg, i) => (
             <span key={seg.path} style={{ display: 'contents' }}>
-              {i > 0 && <span className="breadcrumb-separator">/</span>}
+              {i > 0 && <span className={breadcrumbSeparator}>/</span>}
               <button
-                className="breadcrumb-segment"
+                className={breadcrumbSegment}
                 onClick={() => navigateTo(seg.path)}
                 type="button"
               >
@@ -292,7 +409,7 @@ export const FileBrowser: React.FC = () => {
         </div>
         {hiddenCount > 0 && (
           <button
-            className={`file-browser-toggle-hidden ${showHidden ? 'active' : ''}`}
+            className={cn(toggleBtn, showHidden && toggleBtnActive)}
             onClick={() => setShowHidden((p) => !p)}
             type="button"
             title={showHidden ? 'Ocultar arquivos ocultos' : 'Mostrar arquivos ocultos'}
@@ -301,7 +418,7 @@ export const FileBrowser: React.FC = () => {
           </button>
         )}
         <button
-          className={`file-browser-toggle-hidden ${isSearchOpen ? 'active' : ''}`}
+          className={cn(toggleBtn, isSearchOpen && toggleBtnActive)}
           onClick={() => {
             setIsSearchOpen((p) => !p);
             if (isSearchOpen) {
@@ -325,11 +442,11 @@ export const FileBrowser: React.FC = () => {
       </div>
 
       {isSearchOpen && (
-        <div className="file-browser-search-bar">
+        <div className={searchBar}>
           <Icon name="search" size={14} />
           <input
             ref={searchInputRef}
-            className="file-browser-search-input"
+            className={searchInput}
             type="text"
             placeholder="Pesquisar conteudo nos arquivos..."
             value={searchQuery}
@@ -337,7 +454,7 @@ export const FileBrowser: React.FC = () => {
           />
           {searchQuery && (
             <button
-              className="file-browser-search-clear"
+              className={searchClear}
               onClick={() => {
                 setSearchQuery('');
                 setDebouncedQuery('');
@@ -350,18 +467,18 @@ export const FileBrowser: React.FC = () => {
         </div>
       )}
 
-      <div className="file-browser-body" ref={bodyRef}>
+      <div className={body} ref={bodyRef}>
         {isSearchOpen && debouncedQuery.length >= 1 ? (
-          <div className="file-browser-grid">
+          <div className={grid}>
             {isSearching ? (
-              <div className="file-browser-empty">
+              <div className={empty}>
                 <Typography variant="body" color="surface-variant">
                   Pesquisando...
                 </Typography>
               </div>
             ) : searchResults && searchResults.length > 0 ? (
               <>
-                <div className="file-browser-search-count">
+                <div className={searchCount}>
                   <Typography variant="label" color="surface-variant">
                     {searchResults.length}
                     {searchResults.length >= 100 ? '+' : ''} resultado(s)
@@ -375,7 +492,7 @@ export const FileBrowser: React.FC = () => {
                   return (
                     <div
                       key={`${result.filePath}:${result.line}:${idx}`}
-                      className="file-browser-search-result"
+                      className={searchResult}
                       onClick={() => {
                         const dirPath = result.filePath.replace(/\/[^/]+$/, '');
                         const tildeDir = dirPath.startsWith('/Users/')
@@ -388,18 +505,18 @@ export const FileBrowser: React.FC = () => {
                         setSelectedFile({ name: fileName, path: tildePath });
                       }}
                     >
-                      <div className="search-result-header">
+                      <div className={searchResultHeader}>
                         <Icon name="file" size={14} />
-                        <span className="search-result-file">{relativePath}</span>
-                        <span className="search-result-line">:{result.line}</span>
+                        <span className={searchResultFile}>{relativePath}</span>
+                        <span className={searchResultLine}>:{result.line}</span>
                       </div>
-                      <pre className="search-result-content">{result.content}</pre>
+                      <pre className={searchResultContent}>{result.content}</pre>
                     </div>
                   );
                 })}
               </>
             ) : (
-              <div className="file-browser-empty">
+              <div className={empty}>
                 <Typography variant="body" color="surface-variant">
                   Nenhum resultado encontrado
                 </Typography>
@@ -407,15 +524,15 @@ export const FileBrowser: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className={`file-browser-grid ${selectedFile ? 'with-preview' : ''}`}>
+          <div className={cn(grid, selectedFile && gridWithPreview)}>
             {isLoading ? (
-              <div className="file-browser-empty">
+              <div className={empty}>
                 <Typography variant="body" color="surface-variant">
                   Carregando...
                 </Typography>
               </div>
             ) : error ? (
-              <div className="file-browser-empty">
+              <div className={empty}>
                 <Typography variant="body" color="surface-variant">
                   Erro ao listar: {error.message}
                 </Typography>
@@ -423,32 +540,35 @@ export const FileBrowser: React.FC = () => {
             ) : filteredEntries && filteredEntries.length > 0 ? (
               <>
                 {!showHidden && hiddenCount > 0 && (
-                  <div className="file-browser-hidden-banner">
+                  <div className={hiddenBanner}>
                     <Typography variant="body" color="surface-variant">
                       {hiddenCount} oculto(s)
                     </Typography>
                   </div>
                 )}
-                {filteredEntries.map((entry) => (
+                {filteredEntries.map((fsEntry) => (
                   <div
-                    key={entry.name}
-                    className={`file-browser-entry ${selectedFile?.name === entry.name && !entry.isDirectory ? 'selected' : ''}`}
-                    onClick={() => handleEntryClick(entry)}
-                    draggable={!entry.isDirectory}
-                    onDragStart={(e) => handleDragStart(e, entry)}
+                    key={fsEntry.name}
+                    className={cn(
+                      entry,
+                      selectedFile?.name === fsEntry.name && !fsEntry.isDirectory && entrySelected,
+                    )}
+                    onClick={() => handleEntryClick(fsEntry)}
+                    draggable={!fsEntry.isDirectory}
+                    onDragStart={(e) => handleDragStart(e, fsEntry)}
                   >
-                    <Icon name={entry.isDirectory ? 'folder' : 'file'} size={18} />
-                    <span className="file-browser-entry-name">
-                      <Typography variant="body">{entry.name}</Typography>
+                    <Icon name={fsEntry.isDirectory ? 'folder' : 'file'} size={18} />
+                    <span className={entryName}>
+                      <Typography variant="body">{fsEntry.name}</Typography>
                     </span>
-                    <span className="file-browser-entry-meta">
-                      {entry.isDirectory ? '' : formatSize(entry.size)}
+                    <span className={entryMeta}>
+                      {fsEntry.isDirectory ? '' : formatSize(fsEntry.size)}
                     </span>
                   </div>
                 ))}
               </>
             ) : (
-              <div className="file-browser-empty">
+              <div className={empty}>
                 <Typography variant="body" color="surface-variant">
                   {totalCount > 0 && hiddenCount > 0
                     ? `${hiddenCount} arquivo(s) oculto(s). Clique no ícone de olho para exibir.`
@@ -461,14 +581,14 @@ export const FileBrowser: React.FC = () => {
 
         {selectedFile && (
           <>
-            <div className="file-preview-resize" onMouseDown={handlePreviewResize} />
-            <div className="file-preview-pane" style={{ width: previewWidth }}>
-              <div className="file-preview-header">
-                <Typography variant="body" className="file-preview-name">
+            <div className={previewResize} onMouseDown={handlePreviewResize} />
+            <div className={previewPane} style={{ width: previewWidth }}>
+              <div className={previewHeader}>
+                <Typography variant="body" className={previewName}>
                   {selectedFile.name}
                 </Typography>
                 <button
-                  className="file-preview-close"
+                  className={previewClose}
                   onClick={() => setSelectedFile(null)}
                   type="button"
                 >
@@ -477,35 +597,35 @@ export const FileBrowser: React.FC = () => {
               </div>
 
               {isImageFile(selectedFile.name) && binaryData && (
-                <div className="file-preview-visual">
+                <div className={previewVisual}>
                   <img
                     src={`data:${binaryData.mimeType};base64,${binaryData.base64}`}
                     alt={selectedFile.name}
-                    className="file-preview-image"
+                    className={previewImage}
                   />
                 </div>
               )}
 
               {isPdfFile(selectedFile.name) && binaryData && (
-                <div className="file-preview-visual file-preview-visual--full">
+                <div className={cn(previewVisual, previewVisualFull)}>
                   <iframe
                     src={`data:application/pdf;base64,${binaryData.base64}`}
                     title={selectedFile.name}
-                    className="file-preview-pdf"
+                    className={previewPdf}
                   />
                 </div>
               )}
 
               {isTextFile(selectedFile.name) && fileContent !== undefined && (
-                <div className="file-preview-content">
-                  <pre className="file-preview-code">{fileContent.slice(0, 10000)}</pre>
+                <div className={previewContent}>
+                  <pre className={previewCode}>{fileContent.slice(0, 10000)}</pre>
                 </div>
               )}
 
               {!isTextFile(selectedFile.name) &&
                 !isImageFile(selectedFile.name) &&
                 !isPdfFile(selectedFile.name) && (
-                  <div className="file-preview-hint">
+                  <div className={previewHint}>
                     <Typography variant="body" color="surface-variant">
                       Pré-visualização não disponível.
                     </Typography>

@@ -4,6 +4,7 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { skillCardChip, skillGroupCreateRow, skillsChipsGrid } from '../skills-styles';
 import type { SkillGroup } from '../types';
 
 interface Skill {
@@ -53,7 +54,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   if (!skills || skills.length === 0) {
     return (
       <>
-        <div className="skill-group-create-row">
+        <div className={skillGroupCreateRow}>
           <FormField
             placeholder="Nome do novo grupo..."
             value={newGroupName}
@@ -87,7 +88,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
 
   return (
     <>
-      <div className="skill-group-create-row">
+      <div className={skillGroupCreateRow}>
         <FormField
           placeholder="Nome do novo grupo..."
           value={newGroupName}
@@ -124,12 +125,12 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
               </Button>
             </div>
           </div>
-          <div className="skills-chips-grid">
+          <div className={skillsChipsGrid}>
             {group.skills.map((skill) => (
               <button
                 key={skill.id}
                 type="button"
-                className="skill-card-chip"
+                className={skillCardChip}
                 onClick={() => onView(skill.id)}
                 title={skill.description || 'Sem descricao'}
               >
@@ -150,12 +151,12 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
           <div className="tool-group-header">
             <Typography variant="subtitle">Sem grupo</Typography>
           </div>
-          <div className="skills-chips-grid">
+          <div className={skillsChipsGrid}>
             {ungroupedSkills.map((skill) => (
               <button
                 key={skill.id}
                 type="button"
-                className="skill-card-chip"
+                className={skillCardChip}
                 onClick={() => onView(skill.id)}
                 title={skill.description || 'Sem descricao'}
               >

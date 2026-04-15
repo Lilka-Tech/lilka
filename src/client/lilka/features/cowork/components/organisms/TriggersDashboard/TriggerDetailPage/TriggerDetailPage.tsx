@@ -9,10 +9,17 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
+import { cn } from '@/client/lilka/lib/utils';
 import { TriggerFormFields } from '../TriggerFormFields';
 import type { TriggerForm } from '../trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';
-import '../TriggersDashboard.css';
+import {
+  triggerForm,
+  triggerFormActions,
+  triggerFormEditing,
+  triggersContent,
+  triggersRoot,
+} from '../triggers-styles';
 
 export const TriggerDetailPage: React.FC = () => {
   const { setActivePanel, selectedTriggerId } = useWorkspace();
@@ -135,7 +142,7 @@ export const TriggerDetailPage: React.FC = () => {
         error={error || (!isLoading && !trigger)}
         entityName="trigger"
         onBack={() => setActivePanel('TRIGGERS_DASHBOARD')}
-        wrapperClassName="lilka-triggers-dashboard"
+        wrapperClassName={triggersRoot}
       >
         <div />
       </DetailPageShell>
@@ -143,21 +150,21 @@ export const TriggerDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="lilka-triggers-dashboard">
+    <div className={triggersRoot}>
       <PanelHeader
         title={getHeaderTitle()}
         icon="zap"
         onBack={() => setActivePanel('TRIGGERS_DASHBOARD')}
       />
-      <div className="triggers-content">
-        <div className="trigger-form trigger-form--editing">
+      <div className={triggersContent}>
+        <div className={cn(triggerForm, triggerFormEditing)}>
           <Typography variant="label">Editar Trigger</Typography>
           <TriggerFormFields
             form={form}
             onChange={(newForm) => setForm(newForm)}
             agencies={agencies}
           />
-          <div className="trigger-form-actions">
+          <div className={triggerFormActions}>
             <Button
               variant="primary"
               size="sm"

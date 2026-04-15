@@ -4,8 +4,28 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
+import { cn } from '@/client/lilka/lib/utils';
 import type { StepData } from './useWorkflowSteps';
-import './StepEditPanel.css';
+
+const panel = cn(
+  'p-[var(--spacing-6)] border border-[var(--outline-variant)]',
+  'rounded-[var(--radius-md)] bg-[var(--surface-container-low)]',
+  'min-w-[520px]',
+);
+
+const header = 'flex justify-between items-center mb-[var(--spacing-4)]';
+const fieldsGrid = 'grid grid-cols-2 gap-[var(--spacing-3)]';
+const field = 'flex flex-col gap-[var(--spacing-1)]';
+const fieldFull = 'col-[1/-1]';
+const label = 'text-sm text-[var(--on-surface-variant)]';
+const textarea = cn(
+  'w-full min-h-[100px] p-[var(--spacing-2)]',
+  'border border-[var(--outline-variant)] rounded-sm',
+  'bg-[var(--surface-container)] text-[var(--on-surface)]',
+  'font-sans text-sm resize-y',
+  'focus:outline-2 focus:outline-[hsl(var(--primary))] focus:[outline-offset:-1px]',
+);
+const actions = 'flex gap-[var(--spacing-2)] mt-[var(--spacing-4)]';
 
 interface StepEditPanelProps {
   step: StepData;
@@ -69,33 +89,33 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
   };
 
   return (
-    <div className="step-edit-panel">
-      <div className="step-edit-panel__header">
+    <div className={panel}>
+      <div className={header}>
         <Typography variant="title">Editar Step</Typography>
         <Button variant="ghost" size="sm" onClick={onClose}>
           Fechar
         </Button>
       </div>
-      <div className="step-edit-panel__fields">
-        <div className="step-edit-field">
-          <span className="step-edit-label">Nome</span>
+      <div className={fieldsGrid}>
+        <div className={field}>
+          <span className={label}>Nome</span>
           <Input
             fullWidth
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           />
         </div>
-        <div className="step-edit-field step-edit-field--full">
-          <span className="step-edit-label">Descrição</span>
+        <div className={cn(field, fieldFull)}>
+          <span className={label}>Descrição</span>
           <textarea
-            className="step-edit-field__textarea"
+            className={textarea}
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             rows={5}
           />
         </div>
-        <div className="step-edit-field">
-          <span className="step-edit-label">Agente</span>
+        <div className={field}>
+          <span className={label}>Agente</span>
           <Select
             fullWidth
             value={form.agentId}
@@ -104,8 +124,8 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
             options={agents.map((a) => ({ value: a.id, label: a.name }))}
           />
         </div>
-        <div className="step-edit-field">
-          <span className="step-edit-label">Re-execu&#231;&#245;es</span>
+        <div className={field}>
+          <span className={label}>Re-execu&#231;&#245;es</span>
           <Input
             type="number"
             value={String(form.numberOfReexecutions)}
@@ -116,8 +136,8 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
         </div>
         {!isFirstOrLast && (
           <>
-            <div className="step-edit-field">
-              <span className="step-edit-label">Quality Gate</span>
+            <div className={field}>
+              <span className={label}>Quality Gate</span>
               <input
                 type="checkbox"
                 checked={form.isQualityGate}
@@ -132,8 +152,8 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
             </div>
             {form.isQualityGate && (
               <>
-                <div className="step-edit-field">
-                  <span className="step-edit-label">Retornar para</span>
+                <div className={field}>
+                  <span className={label}>Retornar para</span>
                   <Select
                     fullWidth
                     value={form.returnToStepId}
@@ -144,8 +164,8 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
                       .map((s) => ({ value: s.id, label: s.name }))}
                   />
                 </div>
-                <div className="step-edit-field">
-                  <span className="step-edit-label">Máximo de tentativas</span>
+                <div className={field}>
+                  <span className={label}>Máximo de tentativas</span>
                   <Input
                     type="number"
                     value={String(form.maxRetries)}
@@ -162,7 +182,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           </>
         )}
       </div>
-      <div className="step-edit-panel__actions">
+      <div className={actions}>
         <Button variant="primary" size="sm" onClick={handleSave} disabled={!form.name || isPending}>
           Salvar
         </Button>

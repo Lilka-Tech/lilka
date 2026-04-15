@@ -3,7 +3,7 @@ import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { MSG_MARKDOWN } from '@/client/lilka/components/molecules/ChatMessage/ChatMessage';
-import './SkillsDashboard.css';
+import { skillTemplateEditor } from './skills-styles';
 
 interface SkillEditorProps {
   content: string;
@@ -65,7 +65,7 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
         </div>
       ) : (
         <textarea
-          className="skill-template-editor"
+          className={skillTemplateEditor}
           value={content}
           onChange={(e) => onChange(e.target.value)}
           style={{

@@ -4,6 +4,17 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import {
+  skillsCreateActions,
+  skillsCreateCta,
+  skillsCreateCtaArrow,
+  skillsCreateCtaContent,
+  skillsCreateCtaIcon,
+  skillsCreateCtaTitle,
+  skillsCreateDivider,
+  skillsCreateHint,
+  skillsForm,
+} from './skills-styles';
 import type { CreateSkillForm } from './types';
 
 interface CreateSkillProps {
@@ -42,9 +53,9 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({
   };
 
   return (
-    <div className="skills-create">
+    <div>
       <div
-        className="skills-create-cta"
+        className={skillsCreateCta}
         role="button"
         tabIndex={0}
         aria-label="Criar skill com ajuda do agente"
@@ -56,11 +67,11 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({
           }
         }}
       >
-        <div className="skills-create-cta__icon">
+        <div className={skillsCreateCtaIcon}>
           <Icon name="bot" size={24} />
         </div>
-        <div className="skills-create-cta__content">
-          <Typography variant="body" className="skills-create-cta__title">
+        <div className={skillsCreateCtaContent}>
+          <Typography variant="body" className={skillsCreateCtaTitle}>
             Crie skills com ajuda do agente
           </Typography>
           <Typography variant="label" color="surface-variant">
@@ -68,19 +79,19 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({
             otimizados.
           </Typography>
         </div>
-        <Icon name="chevron-right" size={16} className="skills-create-cta__arrow" />
+        <Icon name="chevron-right" size={16} className={skillsCreateCtaArrow} />
       </div>
 
-      <div className="skills-create-divider">
+      <div className={skillsCreateDivider}>
         <span>Ou crie manualmente</span>
       </div>
 
-      <Typography variant="body" color="surface-variant" className="skills-create-hint">
+      <Typography variant="body" color="surface-variant" className={skillsCreateHint}>
         Crie uma skill local. O arquivo será salvo em <code>~/.agents/skills/</code> e ficará
         disponível automaticamente.
       </Typography>
 
-      <div className="skills-form">
+      <div className={skillsForm}>
         <FormField
           label="Nome da Skill"
           placeholder="minha-skill"
@@ -114,7 +125,7 @@ export const CreateSkill: React.FC<CreateSkillProps> = ({
         </div>
       </div>
 
-      <div className="skills-create-actions">
+      <div className={skillsCreateActions}>
         <Button variant="secondary" onClick={handleClear}>
           Limpar
         </Button>

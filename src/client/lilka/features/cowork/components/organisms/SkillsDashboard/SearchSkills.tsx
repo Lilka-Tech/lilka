@@ -2,6 +2,7 @@ import type React from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import { skillCardChip, skillsChipsGrid, skillsSearch, skillsSearchBar } from './skills-styles';
 import type { OnlineSkill } from './types';
 
 interface SearchSkillsProps {
@@ -24,8 +25,8 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
   onView,
 }) => {
   return (
-    <div className="skills-search">
-      <div className="skills-search-bar">
+    <div className={skillsSearch}>
+      <div className={skillsSearchBar}>
         <FormField
           label=""
           placeholder="Buscar skills (ex: github, database, frontend)"
@@ -45,12 +46,12 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
       )}
 
       {searchResults.length > 0 ? (
-        <div className="skills-chips-grid">
+        <div className={skillsChipsGrid}>
           {searchResults.map((skill) => (
             <button
               key={skill.repo}
               type="button"
-              className="skill-card-chip"
+              className={skillCardChip}
               onClick={() => onView(skill)}
               title={skill.description || skill.repo}
             >
