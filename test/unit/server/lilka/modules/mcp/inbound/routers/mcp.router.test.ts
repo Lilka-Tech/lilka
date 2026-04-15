@@ -25,6 +25,6 @@ describe('McpRouter', () => {
     );
 
     const result = await router.queryMcps();
-    expect(result).toEqual(formatter.toDtoList(mcps));
+    expect(result).toEqual(formatter.toMcpListResponse(mcps));
   });
 });

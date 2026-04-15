@@ -2,27 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { TaskEntity, type TaskType } from '../entities/task.entity';
+import type {
+  TaskCreatePayload as TaskCreateData,
+  TaskUpdatePayload as TaskUpdateData,
+} from '../types/task-persistence.type';
 import { PinoLogger } from 'nestjs-pino';
-
-interface TaskCreateData {
-  type: TaskType;
-  input?: string;
-  agencyId?: string;
-  stepId?: string;
-  commandId?: string;
-  targetStepId?: string;
-  dependsOnTaskId?: string;
-}
-
-interface TaskUpdateData {
-  id: string;
-  input?: string;
-  output?: string | null;
-  targetStepId?: string;
-  dependsOnTaskId?: string;
-  completedStepIds?: string[];
-  status?: TaskEntity['status'];
-}
 
 @Injectable()
 export class TaskRepository {

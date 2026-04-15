@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { TaskEntity, TaskType } from '../entities/task.entity';
+import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import type { QueryTasksFilter } from '../types/query-tasks-filter.type';
 
-export interface QueryTasksFilter {
-  type?: TaskType;
-  status?: TaskEntity['status'];
-  agencyId?: string;
-}
+export type { QueryTasksFilter };
 
 @Injectable()
 export class QueryTasksUseCase {

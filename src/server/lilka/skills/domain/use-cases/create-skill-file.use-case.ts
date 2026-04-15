@@ -3,12 +3,9 @@ import { PinoLogger } from 'nestjs-pino';
 import type { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
+import type { SkillFileCreateData } from '../types/skill.type';
 
-export interface SkillFileCreateData {
-  skillId: string;
-  path: string;
-  content: string;
-}
+export type { SkillFileCreateData };
 
 @Injectable()
 export class CreateSkillFileUseCase {

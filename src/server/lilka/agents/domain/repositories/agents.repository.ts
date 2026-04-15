@@ -3,16 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
+import type { AgentToolPermissionData } from '../types/agent.type';
 import { PinoLogger } from 'nestjs-pino';
 
 const AGENT_RELATIONS = ['model', 'skills', 'toolPermissions', 'toolPermissions.tool'] as const;
 const AGENT_TOOL_RELATIONS = ['toolPermissions', 'toolPermissions.tool'] as const;
 
-export interface AgentToolPermissionData {
-  agentId: string;
-  toolId: string;
-  needsApproval: boolean;
-}
+export type { AgentToolPermissionData };
 
 @Injectable()
 export class AgentsRepository {

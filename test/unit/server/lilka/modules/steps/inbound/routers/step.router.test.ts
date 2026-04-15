@@ -3,7 +3,7 @@ import { StepFormatter } from '@/server/lilka/steps/inbound/formatters/step.form
 import { StepRouter } from '@/server/lilka/steps/inbound/routers/step.router';
 
 describe('StepRouter', () => {
-  it('delegates querySteps to service', async () => {
+  it('delegates querySteps to use-case', async () => {
     const result = {
       data: [
         {
@@ -20,13 +20,16 @@ describe('StepRouter', () => {
 
     const formatter = new StepFormatter();
     const router = new StepRouter(
-      {
-        querySteps: async () => result,
-      } as any,
+      { execute: async () => result } as any, // queryStepsUseCase
+      { execute: async () => null } as any, // queryStepByIdUseCase
+      { execute: async () => [] } as any, // queryStepsByAgencyUseCase
+      { execute: async () => ({}) } as any, // createStepUseCase
+      { execute: async () => null } as any, // updateStepUseCase
+      { execute: async () => ({}) } as any, // deleteStepUseCase
       formatter,
     );
 
     const output = await router.querySteps();
-    expect(output).toEqual(formatter.toPagedOutput(result));
+    expect(output).toEqual(formatter.toStepPagedListResponse(result));
   });
 });

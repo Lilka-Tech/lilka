@@ -3,12 +3,9 @@ import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepositoryService } from '../repositories/skill.repository';
-import type { SkillCreateData } from './create-skill.use-case';
+import type { SkillUpdateData } from '../types/skill.type';
 
-export interface SkillUpdateData extends Omit<Partial<SkillCreateData>, 'groupId'> {
-  id: string;
-  groupId?: string | null;
-}
+export type { SkillUpdateData };
 
 @Injectable()
 export class UpdateSkillUseCase {

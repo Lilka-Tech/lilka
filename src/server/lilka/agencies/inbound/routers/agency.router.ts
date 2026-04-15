@@ -2,18 +2,14 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
   MutationCreateAgencyInput,
-  MutationCreateAgencyOutput,
   MutationDeleteAgencyInput,
-  MutationDeleteAgencyOutput,
   MutationUpdateAgencyInput,
-  MutationUpdateAgencyOutput,
   MutationWriteAgencyOutputInput,
-  QueryAgenciesOutput,
   QueryAgencyByIdInput,
-  QueryAgencyByIdOutput,
   type UpdateAgencyInput,
   type WriteAgencyOutputInput,
 } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import { AgencyResponseDto } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
@@ -37,47 +33,47 @@ export class AgencyRouter {
   ) {}
 
   @Query({
-    output: QueryAgenciesOutput,
+    output: AgencyResponseDto.QueryAgenciesOutput,
   })
   async queryAgencies() {
     const agencies = await this.queryAgenciesUseCase.execute();
-    return this.agencyFormatter.toDtoList(agencies);
+    return this.agencyFormatter.toAgencyListResponse(agencies);
   }
 
   @Query({
     input: QueryAgencyByIdInput,
-    output: QueryAgencyByIdOutput,
+    output: AgencyResponseDto.QueryAgencyByIdOutput,
   })
   async queryAgencyById(@Input() id: string) {
     const agency = await this.queryAgencyByIdUseCase.execute(id);
-    return agency ? this.agencyFormatter.toDto(agency) : null;
+    return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
   }
 
   @Mutation({
     input: MutationCreateAgencyInput,
-    output: MutationCreateAgencyOutput,
+    output: AgencyResponseDto.MutationCreateAgencyOutput,
   })
   async createAgency(@Input() data: CreateAgencyInput) {
     const agency = await this.domainErrorMapper.runMapped(() =>
       this.createAgencyUseCase.execute(data),
     );
-    return this.agencyFormatter.toDto(agency);
+    return this.agencyFormatter.toAgencyResponse(agency);
   }
 
   @Mutation({
     input: MutationUpdateAgencyInput,
-    output: MutationUpdateAgencyOutput,
+    output: AgencyResponseDto.MutationUpdateAgencyOutput,
   })
   async updateAgency(@Input() data: UpdateAgencyInput) {
     const agency = await this.domainErrorMapper.runMapped(() =>
       this.updateAgencyUseCase.execute(data),
     );
-    return agency ? this.agencyFormatter.toDto(agency) : null;
+    return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
   }
 
   @Mutation({
     input: MutationDeleteAgencyInput,
-    output: MutationDeleteAgencyOutput,
+    output: AgencyResponseDto.MutationDeleteAgencyOutput,
   })
   deleteAgency(@Input() id: string) {
     return this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(id));

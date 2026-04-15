@@ -3,35 +3,18 @@ import { DeleteResult } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
+import type {
+  SkillCreateData,
+  SkillFileCreateData,
+  SkillFileUpdateData,
+  SkillUpdateData,
+} from '../types/skill.type';
 import { SkillCliService } from './skill-cli.service';
 import { SkillFileSyncService } from './skill-file-sync.service';
 import { SkillScriptService } from './skill-script.service';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface SkillCreateData {
-  name: string;
-  description: string;
-  /** @deprecated Used only by SkillsRegistry migration. Will be removed with the column. */
-  promptTemplate?: string;
-  groupId?: string;
-}
-
-export interface SkillUpdateData extends Omit<Partial<SkillCreateData>, 'groupId'> {
-  id: string;
-  groupId?: string | null;
-}
-
-export interface SkillFileCreateData {
-  skillId: string;
-  path: string;
-  content: string;
-}
-
-export interface SkillFileUpdateData {
-  id: string;
-  path?: string;
-  content?: string;
-}
+export type { SkillCreateData, SkillFileCreateData, SkillFileUpdateData, SkillUpdateData };
 
 @Injectable()
 export class SkillService {

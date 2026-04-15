@@ -30,6 +30,6 @@ describe('SkillRouter', () => {
     );
 
     const result = await router.querySkills();
-    expect(result).toEqual(formatter.toDtoList(skills));
+    expect(result).toEqual(formatter.toSkillListResponse(skills));
   });
 });

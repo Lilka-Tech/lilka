@@ -31,6 +31,6 @@ describe('TasksRouter', () => {
     );
 
     const result = await router.queryTasks();
-    expect(result).toEqual(formatter.toDtoList(tasks));
+    expect(result).toEqual(formatter.toTaskListResponse(tasks));
   });
 });

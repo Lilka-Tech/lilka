@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { AgencyDto } from '../../domain/dtos/agency.dto';
+import type { AgencyResponse } from '../../inbound/response-dtos/agency.response-dto';
 import type { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Injectable()
 export class AgencyFormatter {
-  toDto(entity: AgencyEntity): AgencyDto {
+  toAgencyResponse(entity: AgencyEntity): AgencyResponse {
     return {
       id: entity.id,
       name: entity.name,
@@ -28,7 +28,7 @@ export class AgencyFormatter {
     };
   }
 
-  toDtoList(entities: AgencyEntity[]): AgencyDto[] {
-    return entities.map((entity) => this.toDto(entity));
+  toAgencyListResponse(entities: AgencyEntity[]): AgencyResponse[] {
+    return entities.map((entity) => this.toAgencyResponse(entity));
   }
 }

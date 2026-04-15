@@ -15,3 +15,13 @@ export interface McpConnectResult {
   success: boolean;
   error?: string;
 }
+
+/** Persistence-only update payload (no id). Used by McpRepository.update(). */
+export interface McpUpdatePayload {
+  name?: string;
+  transport?: 'sse' | 'stdio';
+  command?: string;
+  args?: string[];
+  url?: string;
+  envData?: Record<string, string>;
+}

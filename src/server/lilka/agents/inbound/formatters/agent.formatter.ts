@@ -3,7 +3,7 @@ import type { AgentEntity } from '../../domain/entities/agent.entity';
 
 @Injectable()
 export class AgentFormatter {
-  toDto(entity: AgentEntity) {
+  toAgentResponse(entity: AgentEntity) {
     return {
       ...entity,
       inputModalities: entity.model?.inputModalities ?? null,
@@ -11,7 +11,7 @@ export class AgentFormatter {
     };
   }
 
-  toDtoList(entities: AgentEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toAgentListResponse(entities: AgentEntity[]) {
+    return entities.map((entity) => this.toAgentResponse(entity));
   }
 }

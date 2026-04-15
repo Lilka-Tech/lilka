@@ -5,14 +5,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
+import type { ManifestScript } from '../types/skill.type';
 import { SkillFileSyncService } from './skill-file-sync.service';
 
-export interface ManifestScript {
-  name: string;
-  description: string;
-  entrypoint: string;
-  arguments: { name: string; type: string; required: boolean; description: string }[];
-}
+export type { ManifestScript };
 
 @Injectable()
 export class SkillScriptService {

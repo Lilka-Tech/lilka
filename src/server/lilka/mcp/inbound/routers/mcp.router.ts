@@ -2,16 +2,12 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateMcpInput,
   MutationCreateMcpInput,
-  MutationCreateMcpOutput,
   MutationDeleteMcpInput,
-  MutationDeleteMcpOutput,
   MutationUpdateMcpInput,
-  MutationUpdateMcpOutput,
   QueryMcpByIdInput,
-  QueryMcpByIdOutput,
-  QueryMcpsOutput,
   type UpdateMcpInput,
 } from '@/server/lilka/mcp/domain/dtos/mcp.dto';
+import { McpResponseDto } from '@/server/lilka/mcp/inbound/response-dtos/mcp.response-dto';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '../../domain/use-cases/delete-mcp.use-case';
 import { QueryMcpByIdUseCase } from '../../domain/use-cases/query-mcp-by-id.use-case';
@@ -31,43 +27,43 @@ export class McpRouter {
   ) {}
 
   @Query({
-    output: QueryMcpsOutput,
+    output: McpResponseDto.QueryMcpsOutput,
   })
   async queryMcps() {
     const mcps = await this.queryMcpsUseCase.execute();
-    return this.mcpFormatter.toDtoList(mcps);
+    return this.mcpFormatter.toMcpListResponse(mcps);
   }
 
   @Query({
     input: QueryMcpByIdInput,
-    output: QueryMcpByIdOutput,
+    output: McpResponseDto.QueryMcpByIdOutput,
   })
   async queryMcpById(@Input() id: string) {
     const mcp = await this.queryMcpByIdUseCase.execute(id);
-    return mcp ? this.mcpFormatter.toDto(mcp) : null;
+    return mcp ? this.mcpFormatter.toMcpResponse(mcp) : null;
   }
 
   @Mutation({
     input: MutationCreateMcpInput,
-    output: MutationCreateMcpOutput,
+    output: McpResponseDto.MutationCreateMcpOutput,
   })
   async createMcp(@Input() input: CreateMcpInput) {
     const result = await this.createMcpUseCase.execute(input);
-    return this.mcpFormatter.toCreateOutput(result);
+    return this.mcpFormatter.toMcpCreateConnectResponse(result);
   }
 
   @Mutation({
     input: MutationUpdateMcpInput,
-    output: MutationUpdateMcpOutput,
+    output: McpResponseDto.MutationUpdateMcpOutput,
   })
   async updateMcp(@Input() input: UpdateMcpInput) {
     const result = await this.updateMcpUseCase.execute(input);
-    return this.mcpFormatter.toUpdateOutput(result);
+    return this.mcpFormatter.toMcpUpdateConnectResponse(result);
   }
 
   @Mutation({
     input: MutationDeleteMcpInput,
-    output: MutationDeleteMcpOutput,
+    output: McpResponseDto.MutationDeleteMcpOutput,
   })
   deleteMcp(@Input() input: { id: string }) {
     return this.deleteMcpUseCase.execute(input.id);

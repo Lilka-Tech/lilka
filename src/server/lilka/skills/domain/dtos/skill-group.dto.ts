@@ -1,55 +1,42 @@
 import { z } from 'zod';
+import { SkillGroupResponseDto } from '../../inbound/response-dtos/skill-group.response-dto';
 
-export class SkillGroupDtoHelper {
-  static SkillRefSchema = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    description: z.string(),
-  });
-
-  static SkillGroupSchema = z.object({
-    id: z.uuid(),
-    name: z.string().min(1),
-    description: z.string().nullable(),
-    icon: z.string().nullable(),
-    skills: z.array(SkillGroupDtoHelper.SkillRefSchema),
-  });
-
-  static QuerySkillGroupsOutput = z.array(SkillGroupDtoHelper.SkillGroupSchema);
-
-  static CreateSkillGroupSchema = z.object({
+export namespace SkillGroupDto {
+  export const CreateInput = z.object({
     name: z.string().min(1),
     description: z.string().optional(),
     icon: z.string().optional(),
   });
 
-  static UpdateSkillGroupSchema = z.object({
+  export const UpdateInput = z.object({
     id: z.uuid(),
     name: z.string().min(1).optional(),
     description: z.string().optional(),
     icon: z.string().optional(),
   });
 
-  static MutationDeleteSkillGroupInput = z.string();
-  static MutationDeleteSkillGroupOutput = SkillGroupDtoHelper.SkillGroupSchema.nullable();
+  export const MutationDeleteSkillGroupInput = z.string();
 }
 
-export type SkillGroupDto = z.infer<typeof SkillGroupDtoHelper.SkillGroupSchema>;
-export type QuerySkillGroupsOutput = z.infer<typeof SkillGroupDtoHelper.QuerySkillGroupsOutput>;
-export type CreateSkillGroupInput = z.infer<typeof SkillGroupDtoHelper.CreateSkillGroupSchema>;
-export type UpdateSkillGroupInput = z.infer<typeof SkillGroupDtoHelper.UpdateSkillGroupSchema>;
-export type MutationDeleteSkillGroupInput = z.infer<
-  typeof SkillGroupDtoHelper.MutationDeleteSkillGroupInput
->;
-export type MutationDeleteSkillGroupOutput = z.infer<
-  typeof SkillGroupDtoHelper.MutationDeleteSkillGroupOutput
->;
+export type CreateSkillGroupInput = z.infer<typeof SkillGroupDto.CreateInput>;
+export type UpdateSkillGroupInput = z.infer<typeof SkillGroupDto.UpdateInput>;
+export type MutationDeleteSkillGroupInput = z.infer<typeof SkillGroupDto.MutationDeleteSkillGroupInput>;
 
-// tRPC re-exports: expose Helper members as top-level consts
-export const CreateSkillGroupSchema = SkillGroupDtoHelper.CreateSkillGroupSchema;
-export const MutationDeleteSkillGroupInput = SkillGroupDtoHelper.MutationDeleteSkillGroupInput;
-export const MutationDeleteSkillGroupOutput = SkillGroupDtoHelper.MutationDeleteSkillGroupOutput;
-export const QuerySkillGroupsOutput = SkillGroupDtoHelper.QuerySkillGroupsOutput;
-export const SkillGroupSchema = SkillGroupDtoHelper.SkillGroupSchema;
-export const SkillRefSchema = SkillGroupDtoHelper.SkillRefSchema;
-export const UpdateSkillGroupSchema = SkillGroupDtoHelper.UpdateSkillGroupSchema;
+// tRPC re-exports: expose namespace members as top-level consts
+export const CreateSkillGroupSchema = SkillGroupDto.CreateInput;
+export const UpdateSkillGroupSchema = SkillGroupDto.UpdateInput;
+export const MutationDeleteSkillGroupInput = SkillGroupDto.MutationDeleteSkillGroupInput;
+
+// Backward-compat output re-exports for generated tRPC clients.
+export const QuerySkillGroupsOutput = SkillGroupResponseDto.QuerySkillGroupsOutput;
+export const MutationDeleteSkillGroupOutput = SkillGroupResponseDto.MutationDeleteSkillGroupOutput;
+export const SkillGroupSchema = SkillGroupResponseDto.SkillGroupResponse;
+export const SkillRefSchema = SkillGroupResponseDto.SkillRef;
+
+export type MutationDeleteSkillGroupOutput = z.infer<
+  typeof SkillGroupResponseDto.MutationDeleteSkillGroupOutput
+>;
+export type QuerySkillGroupsOutput = z.infer<typeof SkillGroupResponseDto.QuerySkillGroupsOutput>;
+
+// Backward-compat type re-exports for client consumers.
+export type { SkillGroupResponse as SkillGroupDto } from '../../inbound/response-dtos/skill-group.response-dto';
