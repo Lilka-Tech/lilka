@@ -2,26 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
+import type { McpConnectResult, McpCreateData, McpUpdateData } from '../types/mcp.types';
 import { McpRegistry } from './mcp.registry';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface McpCreateData {
-  name: string;
-  transport: 'sse' | 'stdio';
-  command?: string;
-  args?: string[];
-  url?: string;
-  envData?: Record<string, string>;
-}
-
-export interface McpUpdateData extends Partial<McpCreateData> {
-  id: string;
-}
-
-export interface McpConnectResult {
-  success: boolean;
-  error?: string;
-}
+export type { McpConnectResult, McpCreateData, McpUpdateData };
 
 @Injectable()
 export class McpService {

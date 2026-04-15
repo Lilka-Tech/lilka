@@ -1,0 +1,39 @@
+import { z } from 'zod';
+
+export namespace AgencyResponseDto {
+  export const StepRef = z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable().optional(),
+    order: z.number().optional(),
+    agent: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
+  });
+
+  export const AgencyRef = z.object({ id: z.string(), name: z.string() });
+
+  export const AgencyResponse = z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    outputPath: z.string().nullable().optional(),
+    outputFormat: z.string().optional(),
+    parentAgencyId: z.string().nullable().optional(),
+    triggerFolder: z.string().nullable().optional(),
+    enableDirectChat: z.boolean(),
+    steps: z.array(StepRef).optional(),
+    parentAgency: AgencyRef.nullable().optional(),
+    childAgencies: z.array(AgencyRef).optional(),
+  });
+
+  export const AgencyListResponse = z.array(AgencyResponse);
+
+  export const MutationCreateAgencyOutput = AgencyResponse;
+  export const MutationUpdateAgencyOutput = AgencyResponse.nullable();
+  export const MutationDeleteAgencyOutput = z.void();
+  export const QueryAgenciesOutput = AgencyListResponse;
+  export const QueryAgencyByIdOutput = AgencyResponse.nullable();
+}
+
+export type AgencyResponse = z.infer<typeof AgencyResponseDto.AgencyResponse>;
+export type AgencyRefResponse = z.infer<typeof AgencyResponseDto.AgencyRef>;
+export type StepRefResponse = z.infer<typeof AgencyResponseDto.StepRef>;

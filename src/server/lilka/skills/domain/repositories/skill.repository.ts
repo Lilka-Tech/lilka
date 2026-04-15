@@ -2,20 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, In, Repository } from 'typeorm';
 import { SkillEntity } from '../entities/skill.entity';
+import type { SkillCreateData, SkillUpdateData } from '../types/skill.type';
 import { PinoLogger } from 'nestjs-pino';
-
-interface SkillCreateData {
-  name: string;
-  description: string;
-  /** @deprecated Only used by legacy migration path. */
-  promptTemplate?: string;
-  groupId?: string;
-}
-
-interface SkillUpdateData extends Omit<Partial<SkillCreateData>, 'groupId'> {
-  id: string;
-  groupId?: string | null;
-}
 
 @Injectable()
 export class SkillRepositoryService {

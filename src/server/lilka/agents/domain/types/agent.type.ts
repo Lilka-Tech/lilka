@@ -3,6 +3,13 @@ export interface AgentToolPermissionInput {
   needsApproval: boolean;
 }
 
+/** Persistence shape for creating/updating a tool permission row. */
+export interface AgentToolPermissionData {
+  agentId: string;
+  toolId: string;
+  needsApproval: boolean;
+}
+
 export interface AgentCreateData {
   name: string;
   description: string;

@@ -2,18 +2,13 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateCommandInput,
   MutationCreateCommandInput,
-  MutationCreateCommandOutput,
   MutationDeleteCommandInput,
-  MutationDeleteCommandOutput,
   MutationUpdateCommandInput,
-  MutationUpdateCommandOutput,
   QueryCommandByIdInput,
-  QueryCommandByIdOutput,
   QueryCommandsByAgentInput,
-  QueryCommandsByAgentOutput,
-  QueryCommandsOutput,
   type UpdateCommandInput,
 } from '@/server/lilka/commands/domain/dtos/command.dto';
+import { CommandResponseDto } from '@/server/lilka/commands/inbound/response-dtos/command.response-dto';
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from '../../domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from '../../domain/use-cases/query-command-by-id.use-case';
@@ -35,52 +30,52 @@ export class CommandRouter {
   ) {}
 
   @Query({
-    output: QueryCommandsOutput,
+    output: CommandResponseDto.QueryCommandsOutput,
   })
   async queryCommands() {
     const commands = await this.queryCommandsUseCase.execute();
-    return this.commandFormatter.toDtoList(commands);
+    return this.commandFormatter.toCommandListResponse(commands);
   }
 
   @Query({
     input: QueryCommandByIdInput,
-    output: QueryCommandByIdOutput,
+    output: CommandResponseDto.QueryCommandByIdOutput,
   })
   async queryCommandById(@Input() id: string) {
     const command = await this.queryCommandByIdUseCase.execute(id);
-    return command ? this.commandFormatter.toDto(command) : null;
+    return command ? this.commandFormatter.toCommandResponse(command) : null;
   }
 
   @Query({
     input: QueryCommandsByAgentInput,
-    output: QueryCommandsByAgentOutput,
+    output: CommandResponseDto.QueryCommandsByAgentOutput,
   })
   async queryCommandsByAgent(@Input() agentId: string) {
     const commands = await this.queryCommandsByAgentUseCase.execute(agentId);
-    return this.commandFormatter.toDtoList(commands);
+    return this.commandFormatter.toCommandListResponse(commands);
   }
 
   @Mutation({
     input: MutationCreateCommandInput,
-    output: MutationCreateCommandOutput,
+    output: CommandResponseDto.MutationCreateCommandOutput,
   })
   async createCommand(@Input() data: CreateCommandInput) {
     const command = await this.createCommandUseCase.execute(data);
-    return this.commandFormatter.toDto(command);
+    return this.commandFormatter.toCommandResponse(command);
   }
 
   @Mutation({
     input: MutationUpdateCommandInput,
-    output: MutationUpdateCommandOutput,
+    output: CommandResponseDto.MutationUpdateCommandOutput,
   })
   async updateCommand(@Input() data: UpdateCommandInput) {
     const command = await this.updateCommandUseCase.execute(data);
-    return command ? this.commandFormatter.toDto(command) : null;
+    return command ? this.commandFormatter.toCommandResponse(command) : null;
   }
 
   @Mutation({
     input: MutationDeleteCommandInput,
-    output: MutationDeleteCommandOutput,
+    output: CommandResponseDto.MutationDeleteCommandOutput,
   })
   async deleteCommand(@Input() id: string) {
     await this.deleteCommandUseCase.execute(id);

@@ -20,6 +20,6 @@ describe('CommandRouter', () => {
     );
 
     const result = await router.queryCommands();
-    expect(result).toEqual(commandFormatter.toDtoList(commands));
+    expect(result).toEqual(commandFormatter.toCommandListResponse(commands));
   });
 });

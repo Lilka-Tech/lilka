@@ -2,18 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SkillGroupEntity } from '../entities/skill-group.entity';
+import type {
+  SkillGroupCreatePayload,
+  SkillGroupUpdatePayload,
+} from '../types/skill.type';
 
-export interface SkillGroupCreatePayload {
-  name: string;
-  description?: string;
-  icon?: string;
-}
-
-export interface SkillGroupUpdatePayload {
-  name?: string;
-  description?: string;
-  icon?: string;
-}
+export type { SkillGroupCreatePayload, SkillGroupUpdatePayload };
 
 @Injectable()
 export class SkillGroupRepository {

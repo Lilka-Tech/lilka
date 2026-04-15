@@ -3,12 +3,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandsRepository } from '../repositories/commands.repository';
-import type { CommandCreateData } from './create-command.use-case';
+import type { CommandUpdateData } from '../types/command.type';
 import { QueryCommandByIdUseCase } from './query-command-by-id.use-case';
 
-export interface CommandUpdateData extends Partial<CommandCreateData> {
-  id: string;
-}
+export type { CommandUpdateData };
 
 @Injectable()
 export class UpdateCommandUseCase {

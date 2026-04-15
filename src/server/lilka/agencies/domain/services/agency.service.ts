@@ -4,28 +4,10 @@ import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { StepContract } from '../contracts/step.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
+import type { AgencyCreateData, AgencyUpdateData } from '../types/agency.type';
 import { AgencyOutputWriterService } from './agency-output-writer.service';
 
-export interface AgencyCreateData {
-  name: string;
-  description: string;
-  outputPath?: string;
-  outputFormat: 'md' | 'txt' | 'json';
-  parentAgencyId?: string;
-  triggerFolder?: string;
-  enableDirectChat: boolean;
-}
-
-export interface AgencyUpdateData {
-  id: string;
-  name?: string;
-  description?: string;
-  outputPath?: string;
-  outputFormat?: 'md' | 'txt' | 'json';
-  parentAgencyId?: string | null;
-  triggerFolder?: string | null;
-  enableDirectChat?: boolean;
-}
+export type { AgencyCreateData, AgencyUpdateData };
 
 @Injectable()
 export class AgencyService {

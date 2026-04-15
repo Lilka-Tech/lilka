@@ -3,18 +3,10 @@ import { type DeepPartial } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandsRepository } from '../repositories/commands.repository';
+import type { CommandCreateData, CommandUpdateData } from '../types/command.type';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface CommandCreateData {
-  name: string;
-  description: string;
-  agentId: string;
-  inputTemplate?: string;
-}
-
-export interface CommandUpdateData extends Partial<CommandCreateData> {
-  id: string;
-}
+export type { CommandCreateData, CommandUpdateData };
 
 @Injectable()
 export class CommandService {

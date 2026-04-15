@@ -3,7 +3,7 @@ import type { CommandEntity } from '../../domain/entities/command.entity';
 
 @Injectable()
 export class CommandFormatter {
-  toDto(entity: CommandEntity) {
+  toCommandResponse(entity: CommandEntity) {
     return {
       id: entity.id,
       name: entity.name,
@@ -13,7 +13,7 @@ export class CommandFormatter {
     };
   }
 
-  toDtoList(entities: CommandEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toCommandListResponse(entities: CommandEntity[]) {
+    return entities.map((entity) => this.toCommandResponse(entity));
   }
 }

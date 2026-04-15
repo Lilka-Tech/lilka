@@ -2,24 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { McpEntity } from '../entities/mcp.entity';
+import type { McpCreateData, McpUpdatePayload } from '../types/mcp.types';
 
-export interface McpCreateData {
-  name: string;
-  transport: 'sse' | 'stdio';
-  command?: string;
-  args?: string[];
-  url?: string;
-  envData?: Record<string, string>;
-}
-
-export interface McpUpdatePayload {
-  name?: string;
-  transport?: 'sse' | 'stdio';
-  command?: string;
-  args?: string[];
-  url?: string;
-  envData?: Record<string, string>;
-}
+export type { McpCreateData, McpUpdatePayload };
 
 @Injectable()
 export class McpRepository {

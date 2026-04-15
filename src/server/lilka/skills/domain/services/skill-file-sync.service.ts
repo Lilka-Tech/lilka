@@ -1,14 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
+import type { SkillRecord } from '../types/skill.type';
 import { SkillFilesystemService } from './skill-filesystem.service';
-
-interface SkillRecord {
-  id: string;
-  name: string;
-  description?: string;
-  promptTemplate?: string;
-}
 
 @Injectable()
 export class SkillFileSyncService {

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { StepEntity } from '../../domain/entities/step.entity';
 
-export interface StepDtoShape {
+export interface StepResponseShape {
   id: string;
   name: string;
   description: string | null;
@@ -14,12 +14,12 @@ export interface StepDtoShape {
   isQualityGate: boolean;
   returnToStepId: string | null;
   maxRetries: number;
-  parallelChildren: StepDtoShape[] | undefined;
+  parallelChildren: StepResponseShape[] | undefined;
 }
 
 @Injectable()
 export class StepFormatter {
-  toDto(entity: StepEntity): StepDtoShape {
+  toStepResponse(entity: StepEntity): StepResponseShape {
     return {
       id: entity.id,
       name: entity.name,
@@ -33,17 +33,17 @@ export class StepFormatter {
       isQualityGate: entity.isQualityGate,
       returnToStepId: entity.returnToStepId ?? null,
       maxRetries: entity.maxRetries,
-      parallelChildren: entity.parallelChildren?.map((child) => this.toDto(child)),
+      parallelChildren: entity.parallelChildren?.map((child) => this.toStepResponse(child)),
     };
   }
 
-  toDtoList(entities: StepEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toStepListResponse(entities: StepEntity[]) {
+    return entities.map((entity) => this.toStepResponse(entity));
   }
 
-  toPagedOutput(result: { data: StepEntity[]; total: number }) {
+  toStepPagedListResponse(result: { data: StepEntity[]; total: number }) {
     return {
-      data: this.toDtoList(result.data),
+      data: this.toStepListResponse(result.data),
       total: result.total,
     };
   }

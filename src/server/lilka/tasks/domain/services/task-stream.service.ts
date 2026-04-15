@@ -1,30 +1,9 @@
 import { EventEmitter, on } from 'node:events';
 import { Injectable } from '@nestjs/common';
 import { TaskEntity } from '../entities/task.entity';
+import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
 
-export interface TaskProgressChunk {
-  taskId: string;
-  stepId?: string;
-  stepName?: string;
-  type:
-    | 'text-delta'
-    | 'reasoning'
-    | 'tool-call'
-    | 'tool-result'
-    | 'step-start'
-    | 'step-done'
-    | 'quality-gate-result'
-    | 'error';
-  text?: string;
-  toolName?: string;
-  args?: unknown;
-  result?: unknown;
-  passed?: boolean;
-  feedback?: string;
-  attempt?: number;
-  maxRetries?: number;
-  returnToStepId?: string;
-}
+export type { TaskProgressChunk };
 
 @Injectable()
 export class TaskStreamService {

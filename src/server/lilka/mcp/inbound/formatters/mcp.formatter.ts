@@ -1,14 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
-
-export interface McpConnectResult {
-  success: boolean;
-  error?: string;
-}
+import type { McpConnectResult } from '../../domain/types/mcp.types';
 
 @Injectable()
 export class McpFormatter {
-  toDto(entity: McpEntity) {
+  toMcpResponse(entity: McpEntity) {
     return {
       id: entity.id,
       name: entity.name,
@@ -22,20 +18,20 @@ export class McpFormatter {
     };
   }
 
-  toDtoList(entities: McpEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toMcpListResponse(entities: McpEntity[]) {
+    return entities.map((entity) => this.toMcpResponse(entity));
   }
 
-  toCreateOutput(result: { mcp: McpEntity; connect: McpConnectResult }) {
+  toMcpCreateConnectResponse(result: { mcp: McpEntity; connect: McpConnectResult }) {
     return {
-      mcp: this.toDto(result.mcp),
+      mcp: this.toMcpResponse(result.mcp),
       connect: result.connect,
     };
   }
 
-  toUpdateOutput(result: { mcp: McpEntity | null; connect: McpConnectResult }) {
+  toMcpUpdateConnectResponse(result: { mcp: McpEntity | null; connect: McpConnectResult }) {
     return {
-      mcp: result.mcp ? this.toDto(result.mcp) : null,
+      mcp: result.mcp ? this.toMcpResponse(result.mcp) : null,
       connect: result.connect,
     };
   }

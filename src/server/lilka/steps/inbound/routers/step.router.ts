@@ -2,18 +2,13 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateStepInput,
   MutationCreateStepInput,
-  MutationCreateStepOutput,
   MutationDeleteStepInput,
-  MutationDeleteStepOutput,
   MutationUpdateStepInput,
-  MutationUpdateStepOutput,
   QueryStepByIdInput,
-  QueryStepByIdOutput,
   QueryStepsByAgencyInput,
-  QueryStepsByAgencyOutput,
-  QueryStepsOutput,
   type UpdateStepInput,
 } from '@/server/lilka/steps/domain/dtos/step.dto';
+import { StepResponseDto } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '../../domain/use-cases/delete-step.use-case';
 import { QueryStepByIdUseCase } from '../../domain/use-cases/query-step-by-id.use-case';
@@ -35,52 +30,52 @@ export class StepRouter {
   ) {}
 
   @Query({
-    output: QueryStepsOutput,
+    output: StepResponseDto.QueryStepsOutput,
   })
   async querySteps() {
     const result = await this.queryStepsUseCase.execute();
-    return this.stepFormatter.toPagedOutput(result);
+    return this.stepFormatter.toStepPagedListResponse(result);
   }
 
   @Query({
     input: QueryStepByIdInput,
-    output: QueryStepByIdOutput,
+    output: StepResponseDto.QueryStepByIdOutput,
   })
   async queryStepById(@Input() id: string) {
     const step = await this.queryStepByIdUseCase.execute(id);
-    return step ? this.stepFormatter.toDto(step) : null;
+    return step ? this.stepFormatter.toStepResponse(step) : null;
   }
 
   @Query({
     input: QueryStepsByAgencyInput,
-    output: QueryStepsByAgencyOutput,
+    output: StepResponseDto.QueryStepsByAgencyOutput,
   })
   async queryStepsByAgency(@Input() agencyId: string) {
     const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
-    return this.stepFormatter.toDtoList(steps);
+    return this.stepFormatter.toStepListResponse(steps);
   }
 
   @Mutation({
     input: MutationCreateStepInput,
-    output: MutationCreateStepOutput,
+    output: StepResponseDto.MutationCreateStepOutput,
   })
   async createStep(@Input() data: CreateStepInput) {
     const step = await this.createStepUseCase.execute(data);
-    return this.stepFormatter.toDto(step);
+    return this.stepFormatter.toStepResponse(step);
   }
 
   @Mutation({
     input: MutationUpdateStepInput,
-    output: MutationUpdateStepOutput,
+    output: StepResponseDto.MutationUpdateStepOutput,
   })
   async updateStep(@Input() data: UpdateStepInput) {
     const step = await this.updateStepUseCase.execute(data);
-    return step ? this.stepFormatter.toDto(step) : null;
+    return step ? this.stepFormatter.toStepResponse(step) : null;
   }
 
   @Mutation({
     input: MutationDeleteStepInput,
-    output: MutationDeleteStepOutput,
+    output: StepResponseDto.MutationDeleteStepOutput,
   })
   deleteStep(@Input() id: string) {
     return this.deleteStepUseCase.execute(id);

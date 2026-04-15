@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { UpdateMessageInput } from '../dtos/messages.dto';
 import { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 
-export interface UpdateMessageInput {
-  messageId: string;
-  content: string;
-}
+export type { UpdateMessageInput };
 
 @Injectable()
 export class UpdateMessageUseCase {

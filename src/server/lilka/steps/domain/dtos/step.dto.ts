@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { StepResponseDto } from '../../inbound/response-dtos/step.response-dto';
 
-export class StepDtoHelper {
-  static CreateStepSchema = z.object({
+export namespace StepDto {
+  export const CreateInput = z.object({
     agencyId: z.uuid(),
     agentId: z.uuid().optional(),
     subAgencyId: z.uuid().optional(),
@@ -15,7 +16,7 @@ export class StepDtoHelper {
     maxRetries: z.number().int().min(1).max(10).optional(),
   });
 
-  static UpdateStepSchema = z.object({
+  export const UpdateInput = z.object({
     id: z.uuid(),
     name: z.string().min(1).optional(),
     description: z.string().optional(),
@@ -28,71 +29,43 @@ export class StepDtoHelper {
     maxRetries: z.number().int().min(1).max(10).optional(),
   });
 
-  static StepOutputSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string().nullable().optional(),
-    order: z.number(),
-    numberOfReexecutions: z.number().nullable().optional(),
-    agencyId: z.string().optional(),
-    agentId: z.string().nullable().optional(),
-    subAgencyId: z.string().nullable().optional(),
-    parentId: z.string().nullable().optional(),
-    isQualityGate: z.boolean().optional(),
-    returnToStepId: z.string().nullable().optional(),
-    maxRetries: z.number().optional(),
-    parallelChildren: z.array(z.any()).optional(),
-  });
-
-  static MutationCreateStepInput = StepDtoHelper.CreateStepSchema;
-  static MutationCreateStepOutput = StepDtoHelper.StepOutputSchema;
-
-  static MutationUpdateStepInput = StepDtoHelper.UpdateStepSchema;
-  static MutationUpdateStepOutput = StepDtoHelper.StepOutputSchema.nullable();
-
-  static MutationDeleteStepInput = z.string();
-  static MutationDeleteStepOutput = z.any();
-
-  static QueryStepsOutput = z.object({
-    data: z.array(StepDtoHelper.StepOutputSchema),
-    total: z.number(),
-  });
-
-  static QueryStepByIdInput = z.string();
-  static QueryStepByIdOutput = StepDtoHelper.StepOutputSchema.nullable();
-
-  static QueryStepsByAgencyInput = z.string();
-  static QueryStepsByAgencyOutput = z.array(StepDtoHelper.StepOutputSchema);
-
-  static ExecuteStepSequenceSchema = z.object({
+  export const ExecuteStepSequenceInput = z.object({
     agencyId: z.uuid(),
     initialInput: z.string(),
   });
 
-  static MutationExecuteStepSequenceInput = StepDtoHelper.ExecuteStepSequenceSchema;
-  static MutationExecuteStepSequenceOutput = z.string();
+  export const MutationCreateStepInput = CreateInput;
+  export const MutationUpdateStepInput = UpdateInput;
+  export const MutationDeleteStepInput = z.string();
+  export const MutationExecuteStepSequenceInput = ExecuteStepSequenceInput;
+  export const QueryStepByIdInput = z.string();
+  export const QueryStepsByAgencyInput = z.string();
 }
 
-export type CreateStepInput = z.infer<typeof StepDtoHelper.CreateStepSchema>;
-export type UpdateStepInput = z.infer<typeof StepDtoHelper.UpdateStepSchema>;
-export type StepDto = z.infer<typeof StepDtoHelper.StepOutputSchema>;
-export type ExecuteStepSequenceInput = z.infer<typeof StepDtoHelper.ExecuteStepSequenceSchema>;
+export type CreateStepInput = z.infer<typeof StepDto.CreateInput>;
+export type UpdateStepInput = z.infer<typeof StepDto.UpdateInput>;
+export type ExecuteStepSequenceInput = z.infer<typeof StepDto.ExecuteStepSequenceInput>;
 
-// tRPC re-exports: expose Helper members as top-level consts
-export const CreateStepSchema = StepDtoHelper.CreateStepSchema;
-export const ExecuteStepSequenceSchema = StepDtoHelper.ExecuteStepSequenceSchema;
-export const MutationCreateStepInput = StepDtoHelper.MutationCreateStepInput;
-export const MutationCreateStepOutput = StepDtoHelper.MutationCreateStepOutput;
-export const MutationDeleteStepInput = StepDtoHelper.MutationDeleteStepInput;
-export const MutationDeleteStepOutput = StepDtoHelper.MutationDeleteStepOutput;
-export const MutationExecuteStepSequenceInput = StepDtoHelper.MutationExecuteStepSequenceInput;
-export const MutationExecuteStepSequenceOutput = StepDtoHelper.MutationExecuteStepSequenceOutput;
-export const MutationUpdateStepInput = StepDtoHelper.MutationUpdateStepInput;
-export const MutationUpdateStepOutput = StepDtoHelper.MutationUpdateStepOutput;
-export const QueryStepByIdInput = StepDtoHelper.QueryStepByIdInput;
-export const QueryStepByIdOutput = StepDtoHelper.QueryStepByIdOutput;
-export const QueryStepsByAgencyInput = StepDtoHelper.QueryStepsByAgencyInput;
-export const QueryStepsByAgencyOutput = StepDtoHelper.QueryStepsByAgencyOutput;
-export const QueryStepsOutput = StepDtoHelper.QueryStepsOutput;
-export const StepOutputSchema = StepDtoHelper.StepOutputSchema;
-export const UpdateStepSchema = StepDtoHelper.UpdateStepSchema;
+// tRPC re-exports: expose namespace members as top-level consts
+export const CreateStepSchema = StepDto.CreateInput;
+export const UpdateStepSchema = StepDto.UpdateInput;
+export const ExecuteStepSequenceSchema = StepDto.ExecuteStepSequenceInput;
+export const MutationCreateStepInput = StepDto.MutationCreateStepInput;
+export const MutationUpdateStepInput = StepDto.MutationUpdateStepInput;
+export const MutationDeleteStepInput = StepDto.MutationDeleteStepInput;
+export const MutationExecuteStepSequenceInput = StepDto.MutationExecuteStepSequenceInput;
+export const QueryStepByIdInput = StepDto.QueryStepByIdInput;
+export const QueryStepsByAgencyInput = StepDto.QueryStepsByAgencyInput;
+
+// Backward-compat output re-exports for generated tRPC clients.
+export const MutationCreateStepOutput = StepResponseDto.MutationCreateStepOutput;
+export const MutationUpdateStepOutput = StepResponseDto.MutationUpdateStepOutput;
+export const MutationDeleteStepOutput = StepResponseDto.MutationDeleteStepOutput;
+export const MutationExecuteStepSequenceOutput = StepResponseDto.MutationExecuteStepSequenceOutput;
+export const QueryStepsOutput = StepResponseDto.QueryStepsOutput;
+export const QueryStepByIdOutput = StepResponseDto.QueryStepByIdOutput;
+export const QueryStepsByAgencyOutput = StepResponseDto.QueryStepsByAgencyOutput;
+export const StepOutputSchema = StepResponseDto.StepResponse;
+
+// Backward-compat type re-exports for client consumers.
+export type { StepResponse as StepDto } from '../../inbound/response-dtos/step.response-dto';

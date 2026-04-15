@@ -4,13 +4,9 @@ import type { DeepPartial } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandsRepository } from '../repositories/commands.repository';
+import type { CommandCreateData } from '../types/command.type';
 
-export interface CommandCreateData {
-  name: string;
-  description: string;
-  agentId: string;
-  inputTemplate?: string;
-}
+export type { CommandCreateData };
 
 @Injectable()
 export class CreateCommandUseCase {

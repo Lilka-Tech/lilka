@@ -2,27 +2,19 @@ import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
   MutationCreateTaskInput,
-  MutationCreateTaskOutput,
   MutationCreateTasksInput,
-  MutationCreateTasksOutput,
   MutationDeleteTaskInput,
-  MutationDeleteTaskOutput,
   MutationRetryTaskInput,
-  MutationRetryTaskOutput,
   MutationUpdateTaskInput,
-  MutationUpdateTaskOutput,
   QueryTaskByIdInput,
-  QueryTaskByIdOutput,
   QueryTasksByAgencyInput,
-  QueryTasksByAgencyOutput,
   QueryTasksByStatusInput,
-  QueryTasksByStatusOutput,
   QueryTasksInput,
-  QueryTasksOutput,
   SubscriptionTaskProgressInput,
   SubscriptionTasksUpdatedInput,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/domain/dtos/task.dto';
+import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
@@ -53,73 +45,73 @@ export class TasksRouter {
 
   @Query({
     input: QueryTasksInput,
-    output: QueryTasksOutput,
+    output: TaskResponseDto.QueryTasksOutput,
   })
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
     const tasks = await this.queryTasksUseCase.execute(filter as any);
-    return this.taskFormatter.toDtoList(tasks);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTaskByIdInput,
-    output: QueryTaskByIdOutput,
+    output: TaskResponseDto.QueryTaskByIdOutput,
   })
   async queryTaskById(@Input() id: string) {
     const task = await this.queryTaskByIdUseCase.execute(id);
-    return task ? this.taskFormatter.toDto(task) : null;
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Query({
     input: QueryTasksByAgencyInput,
-    output: QueryTasksByAgencyOutput,
+    output: TaskResponseDto.QueryTasksByAgencyOutput,
   })
   async queryTasksByAgency(@Input() agencyId: string) {
     const tasks = await this.queryTasksByAgencyUseCase.execute(agencyId);
-    return this.taskFormatter.toDtoList(tasks);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTasksByStatusInput,
-    output: QueryTasksByStatusOutput,
+    output: TaskResponseDto.QueryTasksByStatusOutput,
   })
   async queryTasksByStatus(
     @Input()
     status: 'pending' | 'running' | 'completed' | 'failed',
   ) {
     const tasks = await this.queryTasksByStatusUseCase.execute(status);
-    return this.taskFormatter.toDtoList(tasks);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationCreateTaskInput,
-    output: MutationCreateTaskOutput,
+    output: TaskResponseDto.MutationCreateTaskOutput,
   })
   async createTask(@Input() data: CreateTaskInput) {
     const task = await this.createTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toDto(task) : null;
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationCreateTasksInput,
-    output: MutationCreateTasksOutput,
+    output: TaskResponseDto.MutationCreateTasksOutput,
   })
   async createTasks(@Input() data: CreateTaskInput[]) {
     const tasks = await this.createTasksUseCase.execute(data);
-    return this.taskFormatter.toDtoList(tasks);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationUpdateTaskInput,
-    output: MutationUpdateTaskOutput,
+    output: TaskResponseDto.MutationUpdateTaskOutput,
   })
   async updateTask(@Input() data: UpdateTaskInput) {
     const task = await this.updateTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toDto(task) : null;
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationDeleteTaskInput,
-    output: MutationDeleteTaskOutput,
+    output: TaskResponseDto.MutationDeleteTaskOutput,
   })
   deleteTask(@Input() id: string) {
     return this.deleteTaskUseCase.execute(id);
@@ -127,11 +119,11 @@ export class TasksRouter {
 
   @Mutation({
     input: MutationRetryTaskInput,
-    output: MutationRetryTaskOutput,
+    output: TaskResponseDto.MutationRetryTaskOutput,
   })
   async retryTask(@Input() id: string) {
     const task = await this.retryTaskUseCase.execute(id);
-    return task ? this.taskFormatter.toDto(task) : null;
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Subscription({

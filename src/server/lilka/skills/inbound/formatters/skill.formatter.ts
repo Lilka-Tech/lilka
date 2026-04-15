@@ -5,12 +5,12 @@ import type { SkillGroupEntity } from '../../domain/entities/skill-group.entity'
 
 @Injectable()
 export class SkillFormatter {
-  toDto(entity: SkillEntity) {
+  toSkillResponse(entity: SkillEntity) {
     return {
       id: entity.id,
       name: entity.name,
       description: entity.description,
-      files: entity.files ? entity.files.map((file) => this.toFileDto(file)) : undefined,
+      files: entity.files ? entity.files.map((file) => this.toSkillFileResponse(file)) : undefined,
       groupId: entity.groupId ?? null,
       group: entity.group
         ? {
@@ -23,11 +23,11 @@ export class SkillFormatter {
     };
   }
 
-  toDtoList(entities: SkillEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toSkillListResponse(entities: SkillEntity[]) {
+    return entities.map((entity) => this.toSkillResponse(entity));
   }
 
-  toFileDto(entity: SkillFileEntity) {
+  toSkillFileResponse(entity: SkillFileEntity) {
     return {
       id: entity.id,
       path: entity.path,
@@ -35,11 +35,11 @@ export class SkillFormatter {
     };
   }
 
-  toFileDtoList(entities: SkillFileEntity[]) {
-    return entities.map((entity) => this.toFileDto(entity));
+  toSkillFileListResponse(entities: SkillFileEntity[]) {
+    return entities.map((entity) => this.toSkillFileResponse(entity));
   }
 
-  toGroupDto(entity: SkillGroupEntity) {
+  toSkillGroupResponse(entity: SkillGroupEntity) {
     return {
       id: entity.id,
       name: entity.name,
@@ -53,7 +53,7 @@ export class SkillFormatter {
     };
   }
 
-  toGroupDtoList(entities: SkillGroupEntity[]) {
-    return entities.map((entity) => this.toGroupDto(entity));
+  toSkillGroupListResponse(entities: SkillGroupEntity[]) {
+    return entities.map((entity) => this.toSkillGroupResponse(entity));
   }
 }

@@ -1,13 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { PendingApproval } from '../types/tool-approval.type';
 
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
-
-interface PendingApproval {
-  resolve: (approved: boolean) => void;
-  timer: ReturnType<typeof setTimeout>;
-  taskId: string;
-}
 
 @Injectable()
 export class ToolApprovalService {

@@ -35,7 +35,7 @@ describe('AgencyRouter', () => {
     });
 
     const result = await router.queryAgencies();
-    expect(result).toEqual(agencyFormatter.toDtoList(mockResult));
+    expect(result).toEqual(agencyFormatter.toAgencyListResponse(mockResult));
   });
 
   it('delegates createAgency to use-case', async () => {

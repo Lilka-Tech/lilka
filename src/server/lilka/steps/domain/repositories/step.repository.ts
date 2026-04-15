@@ -2,34 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
+import type { StepCreateData, StepUpdateData } from '../types/step-persistence.type';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface StepCreateData {
-  agencyId: string;
-  agentId?: string;
-  subAgencyId?: string;
-  name: string;
-  description?: string;
-  order?: number;
-  parentId?: string;
-  numberOfReexecutions?: number;
-  isQualityGate?: boolean;
-  returnToStepId?: string;
-  maxRetries?: number;
-}
-
-export interface StepUpdateData {
-  id: string;
-  name?: string;
-  description?: string;
-  order?: number;
-  agentId?: string;
-  subAgencyId?: string | null;
-  numberOfReexecutions?: number;
-  isQualityGate?: boolean;
-  returnToStepId?: string | null;
-  maxRetries?: number;
-}
+export type { StepCreateData, StepUpdateData };
 
 @Injectable()
 export class StepRepository {

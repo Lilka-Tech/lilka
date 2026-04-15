@@ -1,17 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
 import { ToolDiscoveryContract } from '../contracts/tool-discovery.contract';
+import type {
+  ToolPermissionInput,
+  ToolSetBuildOptions,
+} from '../types/tool-set-builder.type';
 
-export interface ToolPermissionInput {
-  tool?: { name: string } | null;
-  needsApproval: boolean;
-}
-
-export interface ToolSetBuildOptions {
-  currentDepth?: number;
-  maxDepth?: number;
-  subagentToolNames?: string[];
-}
+export type { ToolPermissionInput, ToolSetBuildOptions };
 
 const SEARCH_TOOLS_SCHEMA = {
   type: 'object' as const,

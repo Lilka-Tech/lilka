@@ -3,7 +3,7 @@ import type { TaskEntity } from '../../domain/entities/task.entity';
 
 @Injectable()
 export class TaskFormatter {
-  toDto(entity: TaskEntity) {
+  toTaskResponse(entity: TaskEntity) {
     return {
       id: entity.id,
       type: entity.type,
@@ -21,7 +21,7 @@ export class TaskFormatter {
     };
   }
 
-  toDtoList(entities: TaskEntity[]) {
-    return entities.map((entity) => this.toDto(entity));
+  toTaskListResponse(entities: TaskEntity[]) {
+    return entities.map((entity) => this.toTaskResponse(entity));
   }
 }

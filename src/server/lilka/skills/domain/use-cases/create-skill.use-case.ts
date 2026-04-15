@@ -4,14 +4,9 @@ import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepositoryService } from '../repositories/skill.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
+import type { SkillCreateData } from '../types/skill.type';
 
-export interface SkillCreateData {
-  name: string;
-  description: string;
-  /** @deprecated Used only by SkillsRegistry migration. Will be removed with the column. */
-  promptTemplate?: string;
-  groupId?: string;
-}
+export type { SkillCreateData };
 
 @Injectable()
 export class CreateSkillUseCase {

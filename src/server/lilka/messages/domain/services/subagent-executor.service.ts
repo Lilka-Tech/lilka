@@ -9,33 +9,15 @@ import { ModelProviderContract } from '../contracts/model-provider.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import type { SubagentStreamEvent } from '../types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../types/subagent-tools.const';
+import type {
+  ExecuteSubagentParams,
+  ExecuteTeamParams,
+  SubagentToolCallArgs,
+} from '../types/subagent-executor.type';
 import { ToolSetBuilderService } from './tool-set-builder.service';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface ExecuteSubagentParams {
-  parentAgent: AgentEntity;
-  model: ModelEntity;
-  prompt: string;
-  systemPrompt?: string;
-  depth: number;
-}
-
-export interface ExecuteTeamParams {
-  parentAgent: AgentEntity;
-  model: ModelEntity;
-  objective: string;
-  suggestedTasks: string[];
-  leaderSystemPrompt?: string;
-  depth: number;
-}
-
-interface SubagentToolCallArgs {
-  prompt?: string;
-  systemPrompt?: string;
-  objective?: string;
-  suggestedTasks?: string[];
-  leaderSystemPrompt?: string;
-}
+export type { ExecuteSubagentParams, ExecuteTeamParams };
 
 @Injectable()
 export class SubagentExecutorService {

@@ -2,19 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
+import type { AgencyUpdateData } from '../types/agency.type';
 import { QueryAgencyByIdUseCase } from './query-agency-by-id.use-case';
 import { PinoLogger } from 'nestjs-pino';
 
-export interface AgencyUpdateData {
-  id: string;
-  name?: string;
-  description?: string;
-  outputPath?: string;
-  outputFormat?: 'md' | 'txt' | 'json';
-  parentAgencyId?: string | null;
-  triggerFolder?: string | null;
-  enableDirectChat?: boolean;
-}
+export type { AgencyUpdateData };
 
 @Injectable()
 export class UpdateAgencyUseCase {

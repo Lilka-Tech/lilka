@@ -1,47 +1,48 @@
 import { z } from 'zod';
+import { CommandResponseDto } from '../../inbound/response-dtos/command.response-dto';
 
-export const CreateCommandSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().min(1),
-  agentId: z.uuid(),
-  inputTemplate: z.string().optional(),
-});
+export namespace CommandDto {
+  export const CreateInput = z.object({
+    name: z.string().min(1),
+    description: z.string().min(1),
+    agentId: z.uuid(),
+    inputTemplate: z.string().optional(),
+  });
 
-export const UpdateCommandSchema = z.object({
-  id: z.uuid(),
-  name: z.string().min(1).optional(),
-  description: z.string().min(1).optional(),
-  agentId: z.uuid().optional(),
-  inputTemplate: z.string().optional(),
-});
+  export const UpdateInput = z.object({
+    id: z.uuid(),
+    name: z.string().min(1).optional(),
+    description: z.string().min(1).optional(),
+    agentId: z.uuid().optional(),
+    inputTemplate: z.string().optional(),
+  });
 
-export type CreateCommandInput = z.infer<typeof CreateCommandSchema>;
-export type UpdateCommandInput = z.infer<typeof UpdateCommandSchema>;
+  export const MutationCreateCommandInput = CreateInput;
+  export const MutationUpdateCommandInput = UpdateInput;
+  export const MutationDeleteCommandInput = z.string();
+  export const QueryCommandByIdInput = z.string();
+  export const QueryCommandsByAgentInput = z.string();
+}
 
-// Output schema matches entity shape with loaded relations
-const CommandOutputSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  inputTemplate: z.string().nullable().optional(),
-  agentId: z.string().nullable().optional(),
-});
+export type CreateCommandInput = z.infer<typeof CommandDto.CreateInput>;
+export type UpdateCommandInput = z.infer<typeof CommandDto.UpdateInput>;
 
-export type CommandDto = z.infer<typeof CommandOutputSchema>;
+// tRPC re-exports: expose namespace members as top-level consts
+export const CreateCommandSchema = CommandDto.CreateInput;
+export const UpdateCommandSchema = CommandDto.UpdateInput;
+export const MutationCreateCommandInput = CommandDto.MutationCreateCommandInput;
+export const MutationUpdateCommandInput = CommandDto.MutationUpdateCommandInput;
+export const MutationDeleteCommandInput = CommandDto.MutationDeleteCommandInput;
+export const QueryCommandByIdInput = CommandDto.QueryCommandByIdInput;
+export const QueryCommandsByAgentInput = CommandDto.QueryCommandsByAgentInput;
 
-export const MutationCreateCommandInput = CreateCommandSchema;
-export const MutationCreateCommandOutput = CommandOutputSchema;
+// Backward-compat output re-exports for generated tRPC clients.
+export const MutationCreateCommandOutput = CommandResponseDto.MutationCreateCommandOutput;
+export const MutationUpdateCommandOutput = CommandResponseDto.MutationUpdateCommandOutput;
+export const MutationDeleteCommandOutput = CommandResponseDto.MutationDeleteCommandOutput;
+export const QueryCommandsOutput = CommandResponseDto.QueryCommandsOutput;
+export const QueryCommandByIdOutput = CommandResponseDto.QueryCommandByIdOutput;
+export const QueryCommandsByAgentOutput = CommandResponseDto.QueryCommandsByAgentOutput;
 
-export const MutationUpdateCommandInput = UpdateCommandSchema;
-export const MutationUpdateCommandOutput = CommandOutputSchema.nullable();
-
-export const MutationDeleteCommandInput = z.string();
-export const MutationDeleteCommandOutput = z.void();
-
-export const QueryCommandsOutput = z.array(CommandOutputSchema);
-
-export const QueryCommandByIdInput = z.string();
-export const QueryCommandByIdOutput = CommandOutputSchema.nullable();
-
-export const QueryCommandsByAgentInput = z.string();
-export const QueryCommandsByAgentOutput = z.array(CommandOutputSchema);
+// Backward-compat type re-exports for client consumers.
+export type { CommandResponse as CommandDto } from '../../inbound/response-dtos/command.response-dto';
