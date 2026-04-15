@@ -1,7 +1,7 @@
 import type React from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Button } from '@/client/lilka/components/ui/button';
 import type { OnlineSkill } from './types';
 
 interface SearchSkillsProps {

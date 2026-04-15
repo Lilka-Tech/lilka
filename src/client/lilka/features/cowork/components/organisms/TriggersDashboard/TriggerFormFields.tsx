@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
+import { Input } from '@/client/lilka/components/ui/input';
+import { trpc } from '@/client/lilka/service';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from './trigger-form.types';
 import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from './trigger-form.types';
 
@@ -12,7 +12,11 @@ interface TriggerFormFieldsProps {
   agencies: Array<{ id: string; name: string }> | undefined;
 }
 
-export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({ form, onChange, agencies }) => {
+export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
+  form,
+  onChange,
+  agencies,
+}) => {
   const [cronValidation, setCronValidation] = useState<{ valid: boolean } | null>(null);
   const [cronDebounce, setCronDebounce] = useState<ReturnType<typeof setTimeout> | null>(null);
 
@@ -148,7 +152,9 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({ form, onCh
               placeholder="Ex: */5 * * * * (a cada 5 min)"
             />
             {cronValidation !== null && form.cronExpression && (
-              <span className={`trigger-cron-validation ${cronValidation.valid ? 'trigger-cron-validation--valid' : 'trigger-cron-validation--invalid'}`}>
+              <span
+                className={`trigger-cron-validation ${cronValidation.valid ? 'trigger-cron-validation--valid' : 'trigger-cron-validation--invalid'}`}
+              >
                 {cronValidation.valid ? 'Expressão válida' : 'Expressão inválida'}
               </span>
             )}

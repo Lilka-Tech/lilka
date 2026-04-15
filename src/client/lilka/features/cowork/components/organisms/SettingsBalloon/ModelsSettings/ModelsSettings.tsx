@@ -1,11 +1,11 @@
 import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { trpc } from '@/client/lilka/service';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';

@@ -1,10 +1,9 @@
 import type React from 'react';
-
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Button } from '@/client/lilka/components/ui/button';
 import type { McpFormState } from './types';
 
 interface McpFormProps {

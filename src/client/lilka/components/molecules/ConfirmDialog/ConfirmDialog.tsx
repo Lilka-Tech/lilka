@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Button } from '../../atoms/Button/Button';
+import { Button } from '@/client/lilka/components/ui/button';
 import { Typography } from '../../atoms/Typography/Typography';
 import './ConfirmDialog.css';
 

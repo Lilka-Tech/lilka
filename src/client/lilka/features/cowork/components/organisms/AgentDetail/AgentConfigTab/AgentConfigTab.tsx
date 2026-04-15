@@ -1,10 +1,10 @@
 import { ModalityBadges } from '@client/lilka/features/cowork/components/atoms/ModalityBadges/ModalityBadges';
 import { ModelPicker } from '@client/lilka/features/cowork/components/molecules/ModelPicker/ModelPicker';
 import type React from 'react';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
 import type { AgentConfigState } from '../useAgentConfig';
 
 interface ModelValue {

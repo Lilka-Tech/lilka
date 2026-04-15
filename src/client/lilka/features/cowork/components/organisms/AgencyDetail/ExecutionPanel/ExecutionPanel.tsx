@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
 
 interface ExecutionPanelProps {
   input: string;

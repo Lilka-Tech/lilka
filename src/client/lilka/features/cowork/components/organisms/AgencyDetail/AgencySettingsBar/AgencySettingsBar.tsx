@@ -1,8 +1,8 @@
 import type React from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { DirectoryPicker } from '../DirectoryPicker';
 import { useAgencySettings } from '../useAgencySettings';

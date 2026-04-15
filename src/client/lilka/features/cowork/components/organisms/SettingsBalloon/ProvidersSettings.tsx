@@ -1,13 +1,12 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
-
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
+import { trpc } from '@/client/lilka/service';
 
 interface ProviderState {
   id: string;
@@ -94,7 +93,9 @@ export const ProvidersSettings: React.FC = () => {
     const isLocal = LOCAL_PROVIDERS.has(provider.name);
     await updateProvider.mutateAsync({
       id: provider.id,
-      ...(isLocal ? { baseUrl: provider.baseUrl || undefined } : { apiKey: provider.apiKey || undefined }),
+      ...(isLocal
+        ? { baseUrl: provider.baseUrl || undefined }
+        : { apiKey: provider.apiKey || undefined }),
     });
     setProviderStates((prev) =>
       prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)),

@@ -1,9 +1,9 @@
 import type React from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
+import { Button } from '@/client/lilka/components/ui/button';
 import type { McpListItem } from './types';
 
 interface McpSettingsProps {

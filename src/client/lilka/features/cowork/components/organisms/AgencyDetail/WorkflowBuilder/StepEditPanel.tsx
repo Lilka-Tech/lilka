@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import type { StepData } from './useWorkflowSteps';
 import './StepEditPanel.css';
 

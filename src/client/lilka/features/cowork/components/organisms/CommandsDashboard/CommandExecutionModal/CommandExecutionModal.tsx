@@ -1,8 +1,8 @@
 import { useCommandExecution } from '@client/lilka/features/cowork/hooks/useExecution';
 import type React from 'react';
 import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
 import './CommandExecutionModal.css';
 
 interface CommandExecutionModalProps {

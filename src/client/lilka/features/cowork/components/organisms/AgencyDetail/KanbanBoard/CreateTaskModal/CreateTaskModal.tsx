@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
 import './CreateTaskModal.css';
 
 interface StepData {

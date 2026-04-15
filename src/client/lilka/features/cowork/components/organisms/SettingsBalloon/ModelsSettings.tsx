@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Badge } from '@/client/lilka/components/ui/badge';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
-import { useModels } from '../../../hooks/useModels';
 import { trpc } from '@/client/lilka/service';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
-import { Badge } from '@/client/lilka/components/atoms/Badge';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Input } from '@/client/lilka/components/atoms/Input';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { useModels } from '../../../hooks/useModels';
 
 const ModelsSkeleton: React.FC = () => (
   <div className="models-settings">
@@ -87,8 +87,16 @@ export const ModelsSettings: React.FC = () => {
           onClick={handleSync}
           disabled={syncStatus === 'syncing'}
         >
-          <Icon name="refresh-cw" size={12} className={syncStatus === 'syncing' ? 'spin-animation' : ''} />
-          {syncStatus === 'syncing' ? ' Sincronizando...' : syncStatus === 'done' ? ' Atualizado!' : ' Atualizar Modelos'}
+          <Icon
+            name="refresh-cw"
+            size={12}
+            className={syncStatus === 'syncing' ? 'spin-animation' : ''}
+          />
+          {syncStatus === 'syncing'
+            ? ' Sincronizando...'
+            : syncStatus === 'done'
+              ? ' Atualizado!'
+              : ' Atualizar Modelos'}
         </Button>
       </div>
 

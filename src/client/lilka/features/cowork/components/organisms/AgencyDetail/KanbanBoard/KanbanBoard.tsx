@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Input } from '@/client/lilka/components/atoms/Input';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Input } from '@/client/lilka/components/ui/input';
 import { useKanbanTasks } from '../../../../hooks/useKanbanTasks';
 import { useTaskProgress } from '../../../../hooks/useTaskProgress';
 import { CreateTaskModal } from './CreateTaskModal';
