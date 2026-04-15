@@ -19,7 +19,6 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
     private readonly updateMcpUseCase: UpdateMcpUseCase,
     private readonly deleteMcpUseCase: DeleteMcpUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -55,7 +54,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
           url,
           envData,
         });
-        return this.resultHelper.build('mcp', 'created', {
+        return WorkspaceToolResultHelper.build('mcp', 'created', {
           id: mcp.id,
           name: mcp.name,
         });
@@ -90,7 +89,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
           url,
           envData,
         });
-        return this.resultHelper.build('mcp', 'updated', {
+        return WorkspaceToolResultHelper.build('mcp', 'updated', {
           id: mcp?.id,
           name: mcp?.name,
         });
@@ -100,7 +99,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
     this.register('delete_mcp', async ({ id }: { id: string }) => {
       const mcp = await this.queryMcpByIdUseCase.execute(id);
       await this.deleteMcpUseCase.execute(id);
-      return this.resultHelper.build('mcp', 'deleted', {
+      return WorkspaceToolResultHelper.build('mcp', 'deleted', {
         id,
         name: mcp?.name,
       });

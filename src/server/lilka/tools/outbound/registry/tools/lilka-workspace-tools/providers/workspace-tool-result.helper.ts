@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-
 export interface WorkspaceToolResult {
   success: true;
   entity: string;
@@ -17,9 +15,8 @@ export interface WorkspaceToolResultOptions {
   extra?: Record<string, unknown>;
 }
 
-@Injectable()
 export class WorkspaceToolResultHelper {
-  build(
+  static build(
     entity: string,
     action: string,
     options: WorkspaceToolResultOptions = {},

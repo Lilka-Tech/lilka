@@ -21,7 +21,6 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
     private readonly deleteSkillWithFileUseCase: DeleteSkillWithFileUseCase,
     private readonly skillGroupService: SkillGroupService,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -54,7 +53,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
         groupId?: string;
       }) => {
         const skill = await this.createSkillUseCase.execute({ name, description, groupId });
-        return this.resultHelper.build('skill', 'created', {
+        return WorkspaceToolResultHelper.build('skill', 'created', {
           id: skill?.id,
           name: skill?.name,
         });
@@ -75,7 +74,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
         groupId?: string;
       }) => {
         const skill = await this.updateSkillUseCase.execute({ id, name, description, groupId });
-        return this.resultHelper.build('skill', 'updated', {
+        return WorkspaceToolResultHelper.build('skill', 'updated', {
           id: skill?.id,
           name: skill?.name,
         });
@@ -85,7 +84,7 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
     this.register('delete_skill', async ({ id }: { id: string }) => {
       const skill = await this.querySkillByIdUseCase.execute(id);
       await this.deleteSkillWithFileUseCase.execute(id);
-      return this.resultHelper.build('skill', 'deleted', {
+      return WorkspaceToolResultHelper.build('skill', 'deleted', {
         id,
         name: skill?.name,
       });

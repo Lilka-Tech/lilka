@@ -13,7 +13,6 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
     private readonly taskRepository: TaskRepository,
     private readonly taskExecutionService: TaskExecutionService,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -58,7 +57,7 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
           commandId,
           input,
         });
-        return this.resultHelper.build('task', 'created', {
+        return WorkspaceToolResultHelper.build('task', 'created', {
           id: task?.id,
           navigateTo: { panel: 'TASKS_DASHBOARD' },
           extra: { status: task?.status },
@@ -72,7 +71,7 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
       if (task.status !== 'pending')
         return { error: `Task ${taskId} não está pendente (status: ${task.status})` };
       this.taskExecutionService.executeSafely(taskId);
-      return this.resultHelper.build('task', 'executing', {
+      return WorkspaceToolResultHelper.build('task', 'executing', {
         id: taskId,
         extra: { status: 'running' },
       });
