@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 import type { AgencyUpdateData } from '../types/agency.type';
@@ -13,7 +12,6 @@ export class UpdateAgencyUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
-    private readonly eventPublisher: EventPublisherContract,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {
     this.logger.setContext(UpdateAgencyUseCase.name);}
@@ -26,7 +24,6 @@ export class UpdateAgencyUseCase {
 
     await this.agencyRepository.update(data.id, updateData);
     const result = await this.queryAgencyByIdUseCase.execute(data.id);
-    if (result) this.eventPublisher.publish('agency.updated', result);
     this.logger.info(`Agency ${data.id} update ${result ? 'successful' : 'not found'}`);
     return result;
   }

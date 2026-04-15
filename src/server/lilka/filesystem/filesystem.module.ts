@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
-import { EventPublisherAdapter } from '@/server/shared/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { FilesystemServiceContract } from './domain/contracts/filesystem-service.contract';
 import { FileValidationService } from './domain/services/file-validation.service';
 import { DeleteFileUseCase } from './domain/use-cases/delete-file.use-case';
@@ -16,7 +15,7 @@ import { FilesystemRouter } from './inbound/routers/filesystem.router';
 import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
 
 @Module({
-  imports: [EventsModule],
+  imports: [],
   providers: [
     FilesystemRouter,
     FileValidationService,

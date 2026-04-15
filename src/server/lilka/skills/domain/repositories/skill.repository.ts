@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, In, Repository } from 'typeorm';
 import { SkillEntity } from '../entities/skill.entity';
-import type { SkillCreateData, SkillUpdateData } from '../types/skill.type';
 import { PinoLogger } from 'nestjs-pino';
+import { SkillDto } from '../dtos/skill.dto';
+import z from 'zod';
 
 @Injectable()
 export class SkillRepositoryService {
@@ -11,8 +12,7 @@ export class SkillRepositoryService {
     private readonly logger: PinoLogger,
     @InjectRepository(SkillEntity)
     private readonly repo: Repository<SkillEntity>,
-  ) {
-    this.logger.setContext(SkillRepositoryService.name);}
+  ) {}
 
   findAll() {
     this.logger.info('Fetching all skills from DB');
@@ -33,23 +33,22 @@ export class SkillRepositoryService {
     return this.repo.findOne({ where: { name }, relations: ['files', 'group'] });
   }
 
-  async create(data: SkillCreateData) {
+  async create(data: z.infer<typeof SkillDto.CreateInput>) {
     const skill = this.repo.create(data);
     return this.repo.save(skill);
   }
 
-  async update(data: SkillUpdateData) {
-    const { id, name, description, promptTemplate, groupId } = data;
+  async update(data: z.infer<typeof SkillDto.UpdateInput>) {
+    const { id, name, description, groupId } = data;
     const fields: Record<string, unknown> = {};
     if (name !== undefined) fields.name = name;
     if (description !== undefined) fields.description = description;
-    if (promptTemplate !== undefined) fields.promptTemplate = promptTemplate;
     if (groupId !== undefined) fields.groupId = groupId;
     await this.repo.update(id, fields);
     return this.findById(id);
   }
 
   delete(id: string): Promise<DeleteResult> {
-    return this.repo.delete(id);
+    return this.repo.delete(id as string);
   }
 }

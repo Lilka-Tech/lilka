@@ -1,7 +1,9 @@
 import { Injectable, RequestMethod } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type Dispatcher, request } from 'undici';
-import { Result, ResultHelper } from '../common/result.helper';
+import { ResultHelper } from '../helpers/result.helper';
+import { Result } from '../types/result-helper.type';
+import { HttpRequestOptions, HttpResponse } from '../types/http-port.type';
 
 @Injectable()
 export class HttpPort {
@@ -38,8 +40,8 @@ export class HttpPort {
 
     this.logger.debug({ urlWithQuery, body, headers, query, timeout }, 'HTTP request');
 
-    try {
-      const response = await request(urlWithQuery, {
+    const [response, error] = await ResultHelper.execute(() =>
+      request(urlWithQuery, {
         method: RequestMethod[method],
         headers: {
           'Content-Type': 'application/json',
@@ -47,21 +49,26 @@ export class HttpPort {
         },
         body: body ? JSON.stringify(body) : undefined,
         signal,
-      });
+      }),
+    );
 
-      const responseBody = await this.parseResponseBody<T>(response);
+    if (error || !response) {
+      this.logger.error({ error, urlWithQuery }, 'HTTP request failed');
+      return [null, error || new Error('HTTP request failed')];
+    }
 
-      this.logger.debug({ statusCode: response.statusCode, body: responseBody }, 'HTTP response');
+    const responseBody = await this.parseResponseBody<T>(response);
 
-      return ResultHelper.ok({
+    this.logger.debug({ statusCode: response.statusCode, body: responseBody }, 'HTTP response');
+
+    return [
+      {
         statusCode: response.statusCode,
         headers: response.headers as Record<string, string | string[] | undefined>,
         body: responseBody,
-      });
-    } catch (error) {
-      this.logger.error({ error, urlWithQuery }, 'HTTP request failed');
-      return ResultHelper.fail(error instanceof Error ? error : new Error(String(error)));
-    }
+      },
+      null,
+    ];
   }
 
   private buildUrlWithQuery(
@@ -87,18 +94,4 @@ export class HttpPort {
       return (await response.body.text()) as T;
     }
   }
-}
-
-export interface HttpRequestOptions {
-  url: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-  query?: Record<string, string | number | boolean>;
-  timeout?: number;
-}
-
-export interface HttpResponse<T> {
-  statusCode: number;
-  headers: Record<string, string | string[] | undefined>;
-  body: T;
 }

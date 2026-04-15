@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/common/events/events.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
@@ -42,10 +41,7 @@ import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scann
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity]),
-    EventsModule,
-  ],
+  imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
     SkillGroupService,
     SkillRouter,

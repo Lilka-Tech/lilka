@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { AgencyServiceContract } from '../../domain/contracts/agency-service.contract';
 import type { AgencyEntity } from '../../domain/entities/agency.entity';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';

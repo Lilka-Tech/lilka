@@ -11,11 +11,11 @@ export class SkillFileRepositoryService {
   ) {}
 
   findBySkillId(skillId: string) {
-    return this.repo.find({ where: { skill: { id: skillId } } });
+    return this.repo.find({ where: { skill: { id: skillId as string } } });
   }
 
   findById(id: string) {
-    return this.repo.findOne({ where: { id }, relations: ['skill'] });
+    return this.repo.findOne({ where: { id: id as string }, relations: ['skill'] });
   }
 
   async create(data: { path: string; content: string; skill: { id: string } }) {
@@ -24,15 +24,15 @@ export class SkillFileRepositoryService {
   }
 
   async update(id: string, data: { path?: string; content?: string }) {
-    await this.repo.update(id, data);
+    await this.repo.update(id as string, data);
     return this.findById(id);
   }
 
   async delete(id: string) {
-    return this.repo.delete(id);
+    return this.repo.delete(id as string);
   }
 
   async deleteBySkillId(skillId: string) {
-    return this.repo.delete({ skill: { id: skillId } });
+    return this.repo.delete({ skill: { id: skillId as string } });
   }
 }

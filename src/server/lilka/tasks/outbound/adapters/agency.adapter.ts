@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AgencyServiceContract } from '@/server/lilka/agencies/domain/contracts/agency-service.contract';
-import { Result } from '@/server/shared/common/result.helper';
+import { Result } from '@/server/shared/helpers/result.helper';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
 import { PinoLogger } from 'nestjs-pino';
 

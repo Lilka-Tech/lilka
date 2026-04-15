@@ -31,7 +31,7 @@ export class UserSettingsRepository {
 
   async findByIdWithPreferencesOrFail(id: string): Promise<UserSettingsEntity> {
     return this.settingsRepo.findOneOrFail({
-      where: { id },
+      where: { id: id as string },
       relations: ['modelPreferences', 'modelPreferences.model'],
     });
   }
@@ -45,7 +45,7 @@ export class UserSettingsRepository {
   }
 
   async updateSettings(id: string, data: UserSettingsUpdatePayload): Promise<void> {
-    await this.settingsRepo.update(id, data);
+    await this.settingsRepo.update(id as string, data);
   }
 
   // ----- Model Preferences -----

@@ -24,52 +24,37 @@ import { PinoLogger } from 'nestjs-pino';
 export class AiPort {
   private readonly factoryMap: Record<
     string,
-    (name: string, apiKey: string, baseUrl?: string) => LanguageModel
+    (name: string, apiKey: string, baseUrl: string) => LanguageModel
   > = {
-    [ProviderName.OPENAI]: (name, apiKey) => createOpenAI({ apiKey })(name),
-    [ProviderName.ANTHROPIC]: (name, apiKey) => createAnthropic({ apiKey })(name),
-    [ProviderName.GOOGLE]: (name, apiKey) => createGoogleGenerativeAI({ apiKey })(name),
-    [ProviderName.TOGETHER]: (name, apiKey) => createTogetherAI({ apiKey })(name),
-    [ProviderName.REPLICATE]: (name, apiKey) =>
-      createReplicate({ apiToken: apiKey }).languageModel(name),
-    [ProviderName.GROQ]: (name, apiKey) => createGroq({ apiKey })(name),
-    [ProviderName.MISTRAL]: (name, apiKey) => createMistral({ apiKey })(name),
-    [ProviderName.COHERE]: (name, apiKey) => createCohere({ apiKey })(name),
-    [ProviderName.HUGGINGFACE]: (name, apiKey) => createHuggingFace({ apiKey })(name),
-    [ProviderName.OLLAMA]: (name, _apiKey, baseUrl) =>
-      createOllama({ baseURL: baseUrl ?? '' })(name),
-    [ProviderName.LMSTUDIO]: (name, _apiKey, baseUrl) =>
-      createOpenAI({ apiKey: 'lm-studio', baseURL: baseUrl ?? '' }).chat(name),
-    [ProviderName.LLAMACPP]: (name, _apiKey, baseUrl) =>
-      createOpenAI({ apiKey: 'llama-cpp', baseURL: baseUrl ?? '' }).chat(name),
-    [ProviderName.VLLM]: (name, apiKey, baseUrl) =>
-      createOpenAI({ apiKey: apiKey || 'vllm', baseURL: baseUrl ?? '' }).chat(name),
-    [ProviderName.GROK]: (name, apiKey) => createXai({ apiKey })(name),
-    [ProviderName.DEEPSEEK]: (name, apiKey) => createDeepSeek({ apiKey })(name),
-    [ProviderName.PERPLEXITY]: (name, apiKey) => createPerplexity({ apiKey })(name),
-    [ProviderName.FIREWORKS]: (name, apiKey) => createFireworks({ apiKey })(name),
-    [ProviderName.CEREBRAS]: (name, apiKey) => createCerebras({ apiKey })(name),
-    [ProviderName.SAMBANOVA]: (name, apiKey, baseUrl) =>
-      createOpenAICompatible({
-        name: 'sambanova',
-        apiKey,
-        baseURL: baseUrl ?? 'https://api.sambanova.ai/v1',
-      }).chatModel(name),
-    [ProviderName.OPENROUTER]: (name, apiKey) => createOpenRouter({ apiKey })(name),
-    [ProviderName.OPENCODE]: (name, apiKey, baseUrl) =>
-      createOpenAI({ apiKey, baseURL: baseUrl ?? '' }).chat(name),
-  };
+      [ProviderName.OPENAI]: (name, apiKey) => createOpenAI({ apiKey })(name),
+      [ProviderName.ANTHROPIC]: (name, apiKey) => createAnthropic({ apiKey })(name),
+      [ProviderName.GOOGLE]: (name, apiKey) => createGoogleGenerativeAI({ apiKey })(name),
+      [ProviderName.TOGETHER]: (name, apiKey) => createTogetherAI({ apiKey })(name),
+      [ProviderName.REPLICATE]: (name, apiKey) => createReplicate({ apiToken: apiKey }).languageModel(name),
+      [ProviderName.GROQ]: (name, apiKey) => createGroq({ apiKey })(name),
+      [ProviderName.MISTRAL]: (name, apiKey) => createMistral({ apiKey })(name),
+      [ProviderName.COHERE]: (name, apiKey) => createCohere({ apiKey })(name),
+      [ProviderName.HUGGINGFACE]: (name, apiKey) => createHuggingFace({ apiKey })(name),
+      [ProviderName.OLLAMA]: (name, _apiKey, baseUrl) => createOllama({ baseURL: baseUrl })(name),
+      [ProviderName.LMSTUDIO]: (name, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(name),
+      [ProviderName.LLAMACPP]: (name, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(name),
+      [ProviderName.VLLM]: (name, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(name),
+      [ProviderName.GROK]: (name, apiKey) => createXai({ apiKey })(name),
+      [ProviderName.DEEPSEEK]: (name, apiKey) => createDeepSeek({ apiKey })(name),
+      [ProviderName.PERPLEXITY]: (name, apiKey) => createPerplexity({ apiKey })(name),
+      [ProviderName.FIREWORKS]: (name, apiKey) => createFireworks({ apiKey })(name),
+      [ProviderName.CEREBRAS]: (name, apiKey) => createCerebras({ apiKey })(name),
+      [ProviderName.SAMBANOVA]: (name, apiKey, baseUrl) => createOpenAICompatible({ name, apiKey, baseURL: baseUrl }).chatModel(name),
+      [ProviderName.OPENROUTER]: (name, apiKey) => createOpenRouter({ apiKey })(name),
+      [ProviderName.OPENCODE]: (name, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(name),
+    };
 
   constructor(
     private readonly logger: PinoLogger,
   ) {
-    this.logger.setContext(AiPort.name);}
+    this.logger.setContext(AiPort.name);
+  }
 
-  /**
-   * Get the model instance for the given model configuration.
-   * @param model - The model configuration
-   * @returns The language model instance
-   */
   getModelInstance(model: any): LanguageModel {
     this.logger.info(`Creating model instance for ${model.name}`);
     const providerName = model.provider?.name?.toLowerCase();

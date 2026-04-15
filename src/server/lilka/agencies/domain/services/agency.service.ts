@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { StepContract } from '../contracts/step.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
@@ -16,7 +15,6 @@ export class AgencyService {
     private readonly agencyRepository: AgencyRepository,
     private readonly stepService: StepContract,
     private readonly outputWriter: AgencyOutputWriterService,
-    private readonly eventPublisher: EventPublisherContract,
   ) {
     this.logger.setContext(AgencyService.name);
   }
@@ -58,7 +56,6 @@ export class AgencyService {
 
     const result = await this.queryAgencyById(saved.id);
     if (!result) throw new NotFoundException(`Agency ${saved.id} not found`);
-    this.eventPublisher.publish('agency.created', result);
     return result;
   }
 
@@ -68,13 +65,10 @@ export class AgencyService {
     ) as Partial<AgencyEntity>;
 
     await this.agencyRepository.update(data.id, updateData);
-    const result = await this.queryAgencyById(data.id);
-    if (result) this.eventPublisher.publish('agency.updated', result);
-    return result;
+    return this.queryAgencyById(data.id);
   }
 
   async deleteAgency(id: string): Promise<void> {
     await this.agencyRepository.delete(id);
-    this.eventPublisher.publish('agency.deleted', id);
   }
 }

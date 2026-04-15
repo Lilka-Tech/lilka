@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { CommandServiceContract } from '../../domain/contracts/command-service.contract';
 import type { CommandEntity } from '../../domain/entities/command.entity';
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';

@@ -18,7 +18,7 @@ export class McpRepository {
   }
 
   async findById(id: string): Promise<McpEntity | null> {
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id: id as string } });
   }
 
   createDraft(data: McpCreateData): McpEntity {
@@ -30,10 +30,10 @@ export class McpRepository {
   }
 
   async update(id: string, payload: McpUpdatePayload): Promise<void> {
-    await this.repo.update(id, payload);
+    await this.repo.update(id as string, payload);
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.delete(id as string);
   }
 }

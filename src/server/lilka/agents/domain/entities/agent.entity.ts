@@ -10,11 +10,10 @@ import {
 } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import type { GenerationConfigFields } from '@/server/shared/domain/types/generation-config.type';
 import { AgentToolPermissionEntity } from './agent-tool-permission.entity';
 
 @Entity()
-export class AgentEntity implements GenerationConfigFields {
+export class AgentEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

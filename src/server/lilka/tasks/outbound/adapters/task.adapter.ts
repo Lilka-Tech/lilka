@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { TaskServiceContract } from '../../domain/contracts/task-service.contract';
 import { TaskEntity } from '../../domain/entities/task.entity';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';

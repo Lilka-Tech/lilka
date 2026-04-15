@@ -26,7 +26,7 @@ export class ToolsRepository {
 
   async findById(id: string): Promise<ToolEntity | null> {
     this.logger.info(`Fetching tool ${id} from DB`);
-    return this.toolRepo.findOne({ where: { id }, relations: ['group'] });
+    return this.toolRepo.findOne({ where: { id: id as string }, relations: ['group'] });
   }
 
   async findByName(name: string): Promise<ToolEntity[]> {
@@ -34,7 +34,7 @@ export class ToolsRepository {
   }
 
   async findByGroupId(groupId: string): Promise<ToolEntity[]> {
-    return this.toolRepo.find({ where: { group: { id: groupId } }, relations: ['group'] });
+    return this.toolRepo.find({ where: { group: { id: groupId as string } }, relations: ['group'] });
   }
 
   async createTool(data: DeepPartial<ToolEntity>): Promise<ToolEntity> {
@@ -42,15 +42,15 @@ export class ToolsRepository {
   }
 
   async updateTool(id: string, data: DeepPartial<ToolEntity>): Promise<void> {
-    await this.toolRepo.update(id, data as Parameters<typeof this.toolRepo.update>[1]);
+    await this.toolRepo.update(id as string, data as Parameters<typeof this.toolRepo.update>[1]);
   }
 
   async findToolByIdBare(id: string): Promise<ToolEntity | null> {
-    return this.toolRepo.findOne({ where: { id } });
+    return this.toolRepo.findOne({ where: { id: id as string } });
   }
 
   async deleteTool(id: string): Promise<void> {
-    await this.toolRepo.delete(id);
+    await this.toolRepo.delete(id as string);
   }
 
   // ----- Tool Groups -----

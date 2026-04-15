@@ -1,16 +1,5 @@
-import {
-  type CanActivate,
-  type ExecutionContext,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    auth0Id?: string;
-  }
-}
 
 @Injectable()
 export class AuthGuard implements CanActivate {

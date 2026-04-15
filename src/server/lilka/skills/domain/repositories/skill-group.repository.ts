@@ -21,7 +21,7 @@ export class SkillGroupRepository {
   }
 
   async findById(id: string): Promise<SkillGroupEntity | null> {
-    return this.repo.findOne({ where: { id }, relations: ['skills'] });
+    return this.repo.findOne({ where: { id: id as string }, relations: ['skills'] });
   }
 
   async findByName(name: string): Promise<SkillGroupEntity | null> {
@@ -33,10 +33,10 @@ export class SkillGroupRepository {
   }
 
   async update(id: string, data: SkillGroupUpdatePayload): Promise<void> {
-    await this.repo.update(id, data);
+    await this.repo.update(id as string, data);
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.delete(id as string);
   }
 }

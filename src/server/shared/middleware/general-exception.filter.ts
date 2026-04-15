@@ -2,13 +2,7 @@ import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '
 import type { FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { PinoLogger } from 'nestjs-pino';
-
-interface ErrorResponseBody {
-  statusCode: number;
-  message: string;
-  errorCode: string;
-  issues?: unknown;
-}
+import { ErrorResponseBody } from '../types/error-response.type';
 
 @Catch()
 export class GeneralExceptionFilter implements ExceptionFilter {

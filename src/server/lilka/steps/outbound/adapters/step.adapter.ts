@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { StepServiceContract } from '../../domain/contracts/step-service.contract';
 import type { StepEntity } from '../../domain/entities/step.entity';
 import { CreateStepUseCase } from '../../domain/use-cases/create-step.use-case';

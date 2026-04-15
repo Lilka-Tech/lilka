@@ -22,7 +22,7 @@ export class ProvidersRepository {
 
   async findById(id: string): Promise<ProviderEntity | null> {
     this.logger.info(`Fetching provider ${id}`);
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id: id as string } });
   }
 
   async create(data: ProviderCreatePayload): Promise<ProviderEntity> {
@@ -30,10 +30,10 @@ export class ProvidersRepository {
   }
 
   async update(id: string, data: ProviderUpdatePayload): Promise<void> {
-    await this.repo.update(id, data);
+    await this.repo.update(id as string, data);
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.delete(id as string);
   }
 }

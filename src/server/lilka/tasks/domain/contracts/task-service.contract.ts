@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/common/result.helper';
+import type { Result } from '@/server/shared/helpers/result.helper';
 import type { TaskEntity } from '../entities/task.entity';
 
 export abstract class TaskServiceContract {

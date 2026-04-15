@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
 import { McpServiceContract } from '../../domain/contracts/mcp-service.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
 import type { McpConnectResult, McpCreateData, McpUpdateData } from '../../domain/types/mcp.types';

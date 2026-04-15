@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventPublisherAdapter } from '@/server/shared/common/events/event-publisher.adapter';
-import { EventsModule } from '@/server/shared/common/events/events.module';
 import { ToolsModule } from '../tools/tools.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { McpServiceContract } from './domain/contracts/mcp-service.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
@@ -21,7 +20,7 @@ import { McpAdapter } from './outbound/adapters/mcp.adapter';
 import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([McpEntity]), ToolsModule, EventsModule],
+  imports: [TypeOrmModule.forFeature([McpEntity]), ToolsModule],
   providers: [
     McpRepository,
     McpRegistry,
