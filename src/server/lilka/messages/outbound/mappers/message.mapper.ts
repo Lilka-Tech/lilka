@@ -4,12 +4,7 @@ import { UserSettingsEntity } from '@server/lilka/user-settings/domain/entities/
 import type { CallSettings, ModelMessage } from 'ai';
 import { MessageMapperContract } from '../../domain/contracts/message-mapper.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
-import {
-  DEFAULT_MEDIA_TYPE,
-  FILE_PATH_REGEX,
-  MEDIA_TYPE_MAP,
-  URL_REGEX,
-} from '../../domain/helpers/file-content.helper';
+import { FileContentHelper } from '../../domain/helpers/file-content.helper';
 
 import { ParsedUserPrompt } from '../../domain/types/parsed-user-prompt.type';
 
@@ -81,10 +76,10 @@ export class MessageMapper extends MessageMapperContract {
 
   private getMediaType(pathOrUrl: string): string {
     const fileExtension = pathOrUrl.split('.').pop()?.toLowerCase();
-    if (fileExtension && MEDIA_TYPE_MAP[`.${fileExtension}`]) {
-      return MEDIA_TYPE_MAP[`.${fileExtension}`];
+    if (fileExtension && FileContentHelper.MEDIA_TYPE_MAP[`.${fileExtension}`]) {
+      return FileContentHelper.MEDIA_TYPE_MAP[`.${fileExtension}`];
     }
-    return DEFAULT_MEDIA_TYPE;
+    return FileContentHelper.DEFAULT_MEDIA_TYPE;
   }
 
   private isUrl(str: string): boolean {
@@ -92,7 +87,7 @@ export class MessageMapper extends MessageMapperContract {
   }
 
   private extractUrls(prompt: string, attachments: AttachmentMatch[]): void {
-    for (const match of prompt.matchAll(URL_REGEX)) {
+    for (const match of prompt.matchAll(FileContentHelper.URL_REGEX)) {
       attachments.push({
         match: match[0],
         index: match.index,
@@ -101,7 +96,7 @@ export class MessageMapper extends MessageMapperContract {
   }
 
   private extractFiles(prompt: string, attachments: AttachmentMatch[]): void {
-    for (const match of prompt.matchAll(FILE_PATH_REGEX)) {
+    for (const match of prompt.matchAll(FileContentHelper.FILE_PATH_REGEX)) {
       const value = match[0];
 
       if (!this.isUrl(value)) {
