@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { AgencyOutputWriterService } from '@/server/lilka/agencies/domain/services/agency-output-writer.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AgencyOutputWriterService helpers', () => {
   it('resolves tilde output paths against the provided home directory', () => {
@@ -20,7 +21,7 @@ describe('AgencyOutputWriterService helpers', () => {
 
 describe('AgencyOutputWriterService', () => {
   it('skips writes when no output path is configured', async () => {
-    const service = new AgencyOutputWriterService();
+    const service = new AgencyOutputWriterService(createPinoLoggerMock() as any);
 
     await service.writeOutputFile({ outputPath: '', name: 'A', outputFormat: 'md' } as any, 'text');
     expect(true).toBe(true);

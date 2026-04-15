@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('DeleteAgencyUseCase', () => {
   it('deletes the agency and publishes event', async () => {
@@ -16,7 +17,7 @@ describe('DeleteAgencyUseCase', () => {
       publish: (topic: string, payload: any) => events.push({ topic, payload }),
     } as any;
 
-    const useCase = new DeleteAgencyUseCase(repo, eventPublisher);
+    const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo, eventPublisher);
     await useCase.execute('a1');
 
     expect(deletedId).toBe('a1');

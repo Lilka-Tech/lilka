@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { McpService } from '@/server/lilka/mcp/domain/services/mcp.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('McpService', () => {
   it('queries MCPS with descending order', async () => {
     const service = new McpService(
+      createPinoLoggerMock() as any,
       {
         findAll: async () => [],
       } as any,
@@ -19,6 +21,7 @@ describe('McpService', () => {
     let connectedMcp: any;
 
     const service = new McpService(
+      createPinoLoggerMock() as any,
       {
         createDraft: (data: any) => data,
         save: async (data: any) => ({ ...data, id: 'mcp-1' }),

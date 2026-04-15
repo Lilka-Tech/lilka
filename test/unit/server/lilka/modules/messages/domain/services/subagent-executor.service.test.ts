@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { SubagentExecutorService } from '@/server/lilka/messages/domain/services/subagent-executor.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SubagentExecutorService', () => {
   const mockAiPort = { getModelInstance: () => ({}) } as any;
@@ -29,6 +30,7 @@ describe('SubagentExecutorService', () => {
 
   const createService = () =>
     new SubagentExecutorService(
+      createPinoLoggerMock() as any,
       mockAiPort,
       mockToolSetBuilder,
       mockMessageMapper,

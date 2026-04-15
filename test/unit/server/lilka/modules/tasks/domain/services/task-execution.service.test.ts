@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskExecutionService', () => {
   it('does not execute non-pending tasks', async () => {
     let executeCalled = false;
 
     const service = new TaskExecutionService(
+      createPinoLoggerMock() as any,
       {
         findById: async () => ({ id: 't-1', status: 'completed', agency: { id: 'a-1' } }),
         save: async () => {
@@ -44,6 +46,7 @@ describe('TaskExecutionService', () => {
     let emittedEvent: any;
 
     const service = new TaskExecutionService(
+      createPinoLoggerMock() as any,
       {
         findById: async () => ({ ...task }),
         save: async () => {},
@@ -80,6 +83,7 @@ describe('TaskExecutionService', () => {
     const persistedStates: Array<{ status: string; output: string | null }> = [];
 
     const service = new TaskExecutionService(
+      createPinoLoggerMock() as any,
       {
         findById: async () => ({ ...task }),
         updateExecutionState: async (_id: string, status: string, output?: string | null) => {
@@ -128,6 +132,7 @@ describe('TaskExecutionService', () => {
     const publishedChunks: any[] = [];
 
     const service = new TaskExecutionService(
+      createPinoLoggerMock() as any,
       {
         findById: async () => ({ ...task }),
         updateExecutionState: async (_id: string, status: string, output?: string | null) => {

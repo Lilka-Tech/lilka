@@ -8,6 +8,7 @@ import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { ToolRegistry } from '@/server/lilka/tools/outbound/ports/tool.registry';
 import { type Result, ResultHelper } from '@/server/shared/common/result.helper';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class StubHttpFetch implements HttpFetchContract {
   async fetch(_options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
@@ -16,7 +17,7 @@ class StubHttpFetch implements HttpFetchContract {
 }
 
 describe('ToolDiscoveryService (integration with real registry)', () => {
-  const registry = new ToolRegistry(new StubHttpFetch());
+  const registry = new ToolRegistry(createPinoLoggerMock() as any, new StubHttpFetch());
   const dispatcher = new WorkspaceToolDispatcher(registry);
   const service = new ToolDiscoveryService(registry, dispatcher);
 
