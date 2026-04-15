@@ -2,8 +2,8 @@ import { FileItem } from '@client/lilka/features/cowork/components/molecules/Fil
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { type IconProps } from '@/client/lilka/components/atoms/Icon';
-import { LoginButton } from '@/client/lilka/components/atoms/LoginButton';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { LoginButton } from '../LoginButton';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import './FileExplorerSidebar.css';
 
 const FAVORITES: { name: string; path: string; icon: IconProps['name'] }[] = [

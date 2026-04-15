@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { trpc } from '@/client/lilka/service';

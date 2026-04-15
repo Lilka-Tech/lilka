@@ -9,7 +9,7 @@ import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortabl
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { StepEditPanel } from './StepEditPanel';
 import { StepNode } from './StepNode';

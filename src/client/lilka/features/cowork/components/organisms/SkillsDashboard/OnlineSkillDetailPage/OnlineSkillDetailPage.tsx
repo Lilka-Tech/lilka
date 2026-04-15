@@ -2,7 +2,7 @@ import { PanelHeader } from '@client/lilka/features/cowork/components/molecules/
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 

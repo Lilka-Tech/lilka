@@ -2,7 +2,7 @@ import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';

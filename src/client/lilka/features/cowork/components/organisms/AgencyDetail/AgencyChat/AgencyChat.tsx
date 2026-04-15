@@ -1,6 +1,6 @@
 import type { AgencyChatMessage } from '@client/lilka/features/cowork/hooks/useAgencyChat';
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { ChatInput } from '@/client/lilka/components/molecules/ChatInput';
 import {
   ChatMessage as ChatMessageMolecule,

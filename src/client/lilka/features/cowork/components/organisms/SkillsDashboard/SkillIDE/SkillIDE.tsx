@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { ToastRenderer } from '@/client/lilka/components/molecules/Toast';
 import { SkillEditor } from '../SkillEditor';
 import { SkillEditorTabs } from '../SkillEditorTabs';

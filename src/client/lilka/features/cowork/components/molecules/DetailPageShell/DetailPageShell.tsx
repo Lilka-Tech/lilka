@@ -1,6 +1,6 @@
 import type React from 'react';
 import type { IconProps } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { PanelHeader } from '../PanelHeader/PanelHeader';
 
 interface DetailPageShellProps {

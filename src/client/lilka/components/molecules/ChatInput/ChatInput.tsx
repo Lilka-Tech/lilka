@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { Attachment } from '../../../hooks/useAttachments';
-import { FileAttachmentChip } from '../../atoms/FileAttachmentChip/FileAttachmentChip';
+import { FileAttachmentChip } from '../../molecules/FileAttachmentChip';
 import './ChatInput.css';
 
 export interface ChatInputProps {

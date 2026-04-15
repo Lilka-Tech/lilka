@@ -1,6 +1,6 @@
-export { FileAttachmentChip } from '@/client/lilka/components/atoms/FileAttachmentChip';
 export { Icon } from '@/client/lilka/components/atoms/Icon';
-export { Typography } from '@/client/lilka/components/atoms/Typography';
+export { Typography } from '@/client/lilka/components/atoms/typography';
+export { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 export { Select } from '@/client/lilka/components/molecules/Select';
 export { Badge } from '@/client/lilka/components/ui/badge';
 export { Button } from '@/client/lilka/components/ui/button';

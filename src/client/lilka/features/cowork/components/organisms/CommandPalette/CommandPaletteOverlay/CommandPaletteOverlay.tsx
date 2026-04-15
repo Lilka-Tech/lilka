@@ -3,7 +3,7 @@ import { FileItem } from '@client/lilka/features/cowork/components/molecules/Fil
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { trpc } from '@/client/lilka/service';
 import './CommandPaletteOverlay.css';
 

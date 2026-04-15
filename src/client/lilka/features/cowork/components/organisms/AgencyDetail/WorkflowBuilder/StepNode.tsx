@@ -3,7 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';

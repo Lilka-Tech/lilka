@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { trpc } from '@/client/lilka/service';
 import { TabItem } from '../../molecules/TabItem/TabItem';
 import { useSelection } from '../../pages/Workspace/WorkspaceContext';

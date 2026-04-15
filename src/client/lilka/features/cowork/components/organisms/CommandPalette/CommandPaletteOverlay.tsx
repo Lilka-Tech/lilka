@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { trpc } from '@/client/lilka/service';
 import { CommandInputMolecule } from '../../molecules/CommandInput/CommandInputMolecule';
 import { FileItem } from '../../molecules/FileItem/FileItem';

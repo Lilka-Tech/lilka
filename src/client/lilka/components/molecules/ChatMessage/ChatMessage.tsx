@@ -9,7 +9,7 @@ import { ThinkingBlock } from './ThinkingBlock';
 import { SubagentBlock } from './SubagentBlock';
 import { ToolCallBlock } from './ToolCallBlock';
 import type { NavigateTarget } from './ToolCallBlock';
-import { FileAttachmentChip } from '../../atoms/FileAttachmentChip/FileAttachmentChip';
+import { FileAttachmentChip } from '../../molecules/FileAttachmentChip';
 import './ChatMessage.css';
 
 export interface ChatMessageProps {

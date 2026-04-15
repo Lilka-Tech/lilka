@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileAttachmentChip } from '@/client/lilka/components/atoms/FileAttachmentChip';
+import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
