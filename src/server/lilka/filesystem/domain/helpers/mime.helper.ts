@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-
 const MIME_MAP: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.png': 'image/png',
@@ -21,7 +19,6 @@ const MIME_MAP: Record<string, string> = {
   '.zip': 'application/zip',
 };
 
-@Injectable()
 export class MimeHelper {
   static resolveMimeType(extension: string): string {
     return MIME_MAP[extension] ?? 'application/octet-stream';

@@ -1,5 +1,4 @@
 import type React from 'react';
-import './ManagementLayout.css';
 
 export interface ManagementLayoutProps {
   sidebar: React.ReactNode;
@@ -8,9 +7,9 @@ export interface ManagementLayoutProps {
 
 export const ManagementLayout: React.FC<ManagementLayoutProps> = ({ sidebar, content }) => {
   return (
-    <div className="management-layout">
+    <div className="flex h-full bg-[var(--surface-basis)]">
       {sidebar}
-      <div className="management-layout__content">{content}</div>
+      <div className="flex-1 overflow-auto">{content}</div>
     </div>
   );
 };

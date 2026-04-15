@@ -1,5 +1,4 @@
 import type React from 'react';
-import './ChatLayout.css';
 
 export interface ChatLayoutProps {
   panel: React.ReactNode;
@@ -7,9 +6,9 @@ export interface ChatLayoutProps {
 
 export const ChatLayout: React.FC<ChatLayoutProps> = ({ panel }) => {
   return (
-    <div className="chat-layout">
-      <div className="chat-layout__container">
-        <div className="chat-layout__panel">{panel}</div>
+    <div className="flex h-full flex-col bg-[var(--surface-basis)]">
+      <div className="flex flex-1 overflow-hidden">
+        <div className="h-full w-full">{panel}</div>
       </div>
     </div>
   );

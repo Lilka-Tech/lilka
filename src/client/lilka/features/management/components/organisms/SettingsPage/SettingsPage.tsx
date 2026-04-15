@@ -10,7 +10,6 @@ import { McpSettings } from '../../../../cowork/components/organisms/SettingsBal
 import { ModelsSettings } from '../../../../cowork/components/organisms/SettingsBalloon/ModelsSettings';
 import { ProvidersSettings } from '../../../../cowork/components/organisms/SettingsBalloon/ProvidersSettings';
 import { useMcpForm } from '../../../../cowork/components/organisms/SettingsBalloon/useMcpForm';
-import './SettingsPage.css';
 
 type Tab = 'general' | 'providers' | 'models' | 'mcps' | 'history';
 
@@ -20,8 +19,8 @@ export const SettingsPage: React.FC = () => {
   const mcpForm = useMcpForm();
 
   return (
-    <div className="settings-page">
-      <div className="settings-page__tabs">
+    <div className="flex h-full flex-col overflow-auto px-[var(--spacing-6)] py-[var(--spacing-5)]">
+      <div className="mb-[var(--spacing-5)] flex flex-shrink-0 gap-0 border-b border-[var(--outline-variant)]">
         <TabItem
           label="Geral"
           active={activeTab === 'general'}
@@ -45,7 +44,7 @@ export const SettingsPage: React.FC = () => {
         />
       </div>
 
-      <div className="settings-page__body">
+      <div className="max-w-[680px] flex-1 overflow-auto">
         {activeTab === 'general' && <GeneralSettings />}
         {activeTab === 'providers' && <ProvidersSettings />}
         {activeTab === 'models' && <ModelsSettings />}
