@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Input, type InputProps } from '@/client/lilka/components/ui/input';
+import { cn } from '@/client/lilka/lib/utils';
 import { Typography } from '../../atoms/typography';
-import './FormField.css';
 
 export interface FormFieldProps extends InputProps {
   label?: string;
@@ -20,10 +20,15 @@ export const FormField: React.FC<FormFieldProps> = ({
   const isError = Boolean(errorText) || inputProps.error;
 
   return (
-    <div className={`lilka-form-field ${fullWidth ? 'field-full' : ''}`}>
+    <div
+      className={cn(
+        'flex flex-col gap-[var(--spacing-2)] mb-[var(--spacing-4)]',
+        fullWidth && 'w-full',
+      )}
+    >
       {label && (
         <label htmlFor={id}>
-          <Typography variant="label" className="field-label">
+          <Typography variant="label" className="text-[var(--on-surface-variant)]">
             {label}
           </Typography>
         </label>
@@ -33,7 +38,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         <Typography
           variant="body"
           color={isError ? 'error' : 'surface-variant'}
-          className="field-hint"
+          className="text-xs mt-[var(--spacing-1)]"
         >
           {errorText || helperText}
         </Typography>

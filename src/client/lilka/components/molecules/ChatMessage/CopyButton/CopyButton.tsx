@@ -14,7 +14,15 @@ export const CopyButton: React.FC<{ text: string }> = ({ text }) => {
   return (
     <button
       type="button"
-      className="msg-copy-btn"
+      className={
+        'mt-[var(--spacing-2)] inline-flex cursor-pointer items-center justify-center gap-1 ' +
+        'rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-transparent ' +
+        'px-[var(--spacing-2)] py-[3px] text-xs text-[var(--on-surface-variant)] ' +
+        'opacity-0 transition-[opacity,background,color,border-color] duration-[120ms] ease-out ' +
+        'group-hover:opacity-70 ' +
+        'hover:opacity-100 hover:bg-[var(--surface-container-high)] hover:border-[var(--outline)] hover:text-[var(--on-surface)] ' +
+        'focus-visible:opacity-100 focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]'
+      }
       onClick={handleCopy}
       title={copied ? 'Copiado!' : 'Copiar texto'}
     >

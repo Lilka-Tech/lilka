@@ -70,10 +70,20 @@ const config: Config = {
           from: { height: 'var(--radix-accordion-content-height)' },
           to: { height: '0' },
         },
+        'typing-bounce': {
+          '0%, 80%, 100%': { opacity: '0.25', transform: 'scale(0.8)' },
+          '40%': { opacity: '1', transform: 'scale(1)' },
+        },
+        'cursor-blink': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.2' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'typing-bounce': 'typing-bounce 1.4s infinite ease-in-out both',
+        'cursor-blink': 'cursor-blink 0.8s infinite',
       },
     },
   },

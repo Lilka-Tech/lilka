@@ -22,5 +22,9 @@ export const CodeBlock: React.FC<{ className?: string; children?: React.ReactNod
     );
   }
 
-  return <code className="inline-code">{children}</code>;
+  return (
+    <code className="rounded-[3px] border border-[var(--tint-white-soft)] bg-[var(--tint-white-medium)] px-[5px] py-px font-mono text-[0.85em] text-[var(--on-surface)]">
+      {children}
+    </code>
+  );
 };

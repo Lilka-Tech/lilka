@@ -65,21 +65,38 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({
       defaultCollapsed={true}
     >
       {tc.args != null && (
-        <div className="toolcall-section">
-          <span className="toolcall-section-label">args</span>
-          <pre className="toolcall-pre">{JSON.stringify(tc.args, null, 2)}</pre>
+        <div className="mb-[var(--spacing-2)] last:mb-0">
+          <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--on-surface-variant)] opacity-70">
+            args
+          </span>
+          <pre className="m-0 max-h-[150px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:break-all]">
+            {JSON.stringify(tc.args, null, 2)}
+          </pre>
         </div>
       )}
       {tc.result != null && (
-        <div className="toolcall-section">
-          <span className="toolcall-section-label">result</span>
-          <pre className="toolcall-pre">
+        <div className="mb-[var(--spacing-2)] last:mb-0">
+          <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--on-surface-variant)] opacity-70">
+            result
+          </span>
+          <pre className="m-0 max-h-[150px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:break-all]">
             {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
           </pre>
         </div>
       )}
       {isDone && navigateTo && entity && onNavigate && (
-        <button type="button" className="toolcall-navigate" onClick={handleNavigate}>
+        <button
+          type="button"
+          className={
+            'block w-full cursor-pointer border-0 border-t border-t-[var(--accent-blue-bg)] bg-transparent ' +
+            'rounded-none rounded-b-[var(--radius-sm)] ' +
+            'px-[var(--spacing-3)] py-[6px] text-left text-xs font-medium text-primary ' +
+            'transition-[background,color] duration-[80ms] ease-out ' +
+            'hover:bg-[var(--accent-blue-bg-subtle)] hover:text-[var(--accent-blue-strong)] ' +
+            'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.4)]'
+          }
+          onClick={handleNavigate}
+        >
           {getNavigateButtonLabel(entity)}
         </button>
       )}
