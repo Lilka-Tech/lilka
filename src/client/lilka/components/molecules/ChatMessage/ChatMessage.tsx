@@ -36,7 +36,9 @@ const MSG_USER_BASE =
 
 // msg-markdown typography: scoped prose styling via descendant selectors.
 // Uses arbitrary-value selectors because markdown output tags are anonymous.
-const MSG_MARKDOWN =
+// Exported so other surfaces (e.g. SkillEditor preview pane) can reuse the
+// same typographic treatment for rendered markdown.
+export const MSG_MARKDOWN =
   'text-sm text-[var(--on-surface)] ' +
   '[&_p]:my-0 [&_p]:mb-[var(--spacing-2)] [&_p:last-child]:mb-0 ' +
   '[&_h1]:text-[1.25em] [&_h2]:text-[1.15em] [&_h3]:text-[1.05em] ' +
