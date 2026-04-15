@@ -5,6 +5,7 @@ import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { CommandContract } from '../contracts/command.contract';
+import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageMapperContract } from '../contracts/message-mapper.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MediaTypeHelper } from '../helpers/media-type.helper';
@@ -23,6 +24,7 @@ export class GenerateStreamUseCase {
     @Inject(AgentContract) private readonly agentService: AgentContract,
     @Inject(CommandContract) private readonly commandService: CommandContract,
     @Inject(TaskServiceContract) private readonly taskService: TaskServiceContract,
+    private readonly eventPublisher: EventPublisherContract,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -48,7 +50,10 @@ export class GenerateStreamUseCase {
     this.validateInputModalities(parsedPrompt, model);
 
     const history = await this.historyService.getMessageHistory(input.taskId);
-    await this.historyService.saveUserPrompt(parsedPrompt, input.taskId);
+    this.eventPublisher.publish('message.user-sent', {
+      taskId: input.taskId,
+      prompt: parsedPrompt,
+    });
 
     const modelMessages = this.messageMapper.toModelMessages(parsedPrompt, history);
     const settings = this.messageMapper.mapGenerationSettings(agent, userSettings);
@@ -64,7 +69,10 @@ export class GenerateStreamUseCase {
 
     const accumulatedText = yield* resultStream;
 
-    await this.historyService.saveAssistantResponse(input.taskId, accumulatedText);
+    this.eventPublisher.publish('message.assistant-sent', {
+      taskId: input.taskId,
+      content: accumulatedText,
+    });
 
     return accumulatedText;
   }

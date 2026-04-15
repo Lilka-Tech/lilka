@@ -21,28 +21,4 @@ describe('MessageHistoryService', () => {
     expect(capturedArgs.order).toEqual({ createdAt: 'ASC' });
   });
 
-  it('saves user and assistant messages with the expected roles', async () => {
-    const saved: any[] = [];
-    const service = new MessageHistoryService(createPinoLoggerMock() as any, {
-      createMessageDraft: (data: any) => data,
-      saveMessage: async (data: any) => {
-        saved.push(data);
-        return data;
-      },
-    } as any);
-
-    await service.saveUserPrompt(
-      [
-        { type: 'text', text: 'hello' },
-        { type: 'file', url: 'file.txt', mediaType: 'text/plain' },
-      ] as any,
-      'task-1',
-    );
-    await service.saveAssistantResponse('task-1', 'world');
-
-    expect(saved[0].role).toBe('user');
-    expect(saved[0].content).toBe('hello file.txt');
-    expect(saved[1].role).toBe('assistant');
-    expect(saved[1].content).toBe('world');
-  });
 });

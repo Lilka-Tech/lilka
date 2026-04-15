@@ -38,8 +38,6 @@ describe('GenerateStreamUseCase', () => {
           callOrder.push('getMessageHistory');
           return history as any;
         },
-        saveUserPrompt: async () => ({}),
-        saveAssistantResponse: async () => {},
       } as any,
       {
         queryAgentById: async () => [{ id: 'agent-1', model: { name: 'test-model' } }, null],
@@ -50,6 +48,7 @@ describe('GenerateStreamUseCase', () => {
       {
         findById: async () => [{ id: 'task-1', commandId: null }, null],
       } as any,
+      { publish: () => {} } as any,
       logger,
     );
 
@@ -76,6 +75,7 @@ describe('GenerateStreamUseCase', () => {
       {} as any,
       {} as any,
       { findById: async () => [null, new Error('not found')] } as any,
+      { publish: () => {} } as any,
       logger,
     );
 
