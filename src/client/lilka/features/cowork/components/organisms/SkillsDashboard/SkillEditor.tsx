@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { MSG_MARKDOWN } from '@/client/lilka/components/molecules/ChatMessage/ChatMessage';
 import './SkillsDashboard.css';
 
 interface SkillEditorProps {
@@ -50,7 +51,7 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
 
       {isMarkdown && isPreview ? (
         <div
-          className="msg-markdown"
+          className={MSG_MARKDOWN}
           style={{
             flex: 1,
             padding: 'var(--spacing-4)',
