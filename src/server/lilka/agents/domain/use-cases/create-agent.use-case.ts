@@ -1,9 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelServiceContract } from '@/server/lilka/models/domain/contracts/model-service.contract';
 import { SkillServiceContract } from '@/server/lilka/skills/domain/contracts/skill-service.contract';
 import { AgentEntity } from '../entities/agent.entity';
-import { AgentNotFoundError } from '../errors/agent-not-found.error';
 import { AgentsRepository } from '../repositories/agents.repository';
 import type { AgentCreateData } from '../types/agent.type';
 import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
@@ -55,7 +54,7 @@ export class CreateAgentUseCase {
     const result = await this.queryAgentByIdUseCase.execute(saved.id);
     if (!result) {
       this.logger.error(`Failed to retrieve created agent ${saved.id}`);
-      throw new AgentNotFoundError(saved.id);
+      throw new NotFoundException(`Agent ${saved.id} not found`);
     }
     this.logger.info(`Agent created successfully: ${result.id}`);
     return result;

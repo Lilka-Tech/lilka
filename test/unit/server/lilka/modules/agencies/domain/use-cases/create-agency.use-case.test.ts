@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { AgencyNotFoundError } from '@/server/lilka/agencies/domain/errors/agency-not-found.error';
+import { NotFoundException } from '@nestjs/common';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 
 const makeStepMock = () => ({
   createStep: async () => ({ id: 'step-id' }),
 });
+
+const makeLogger = () => ({ setContext: () => {}, log: () => {} }) as any;
 
 describe('CreateAgencyUseCase', () => {
   it('creates agency, creates default steps, publishes event and returns reloaded entity', async () => {
@@ -34,7 +36,13 @@ describe('CreateAgencyUseCase', () => {
       execute: async (id: string) => ({ id, name: 'Test', steps: createdSteps }),
     } as any;
 
-    const useCase = new CreateAgencyUseCase(repo, stepService, eventPublisher, queryById);
+    const useCase = new CreateAgencyUseCase(
+      makeLogger(),
+      repo,
+      stepService,
+      eventPublisher,
+      queryById,
+    );
 
     const result = await useCase.execute({
       name: 'Test',
@@ -53,7 +61,7 @@ describe('CreateAgencyUseCase', () => {
     expect(result.id).toBe('new-id');
   });
 
-  it('throws AgencyNotFoundError if reload returns null', async () => {
+  it('throws NotFoundException if reload returns null', async () => {
     const repo = {
       create: async (data: any) => ({ ...data, id: 'orphan' }),
     } as any;
@@ -61,7 +69,13 @@ describe('CreateAgencyUseCase', () => {
     const eventPublisher = { publish: () => {} } as any;
     const queryById = { execute: async () => null } as any;
 
-    const useCase = new CreateAgencyUseCase(repo, stepService, eventPublisher, queryById);
+    const useCase = new CreateAgencyUseCase(
+      makeLogger(),
+      repo,
+      stepService,
+      eventPublisher,
+      queryById,
+    );
 
     await expect(
       useCase.execute({
@@ -70,6 +84,6 @@ describe('CreateAgencyUseCase', () => {
         outputFormat: 'md',
         enableDirectChat: false,
       }),
-    ).rejects.toBeInstanceOf(AgencyNotFoundError);
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

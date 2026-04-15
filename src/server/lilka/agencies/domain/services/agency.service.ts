@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { StepContract } from '../contracts/step.contract';
 import { AgencyEntity } from '../entities/agency.entity';
-import { AgencyNotFoundError } from '../errors/agency-not-found.error';
 import { AgencyRepository } from '../repositories/agency.repository';
 import { AgencyOutputWriterService } from './agency-output-writer.service';
 
@@ -29,19 +29,20 @@ export interface AgencyUpdateData {
 
 @Injectable()
 export class AgencyService {
-  private readonly logger = new Logger(AgencyService.name);
-
   constructor(
+    private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
     private readonly stepService: StepContract,
     private readonly outputWriter: AgencyOutputWriterService,
     private readonly eventPublisher: EventPublisherContract,
-  ) {}
+  ) {
+    this.logger.setContext(AgencyService.name);
+  }
 
   async writeOutput(agencyId: string, output: string): Promise<void> {
     this.logger.log(`Writing output for agency: ${agencyId}`);
     const agency = await this.queryAgencyById(agencyId);
-    if (!agency) throw new AgencyNotFoundError(agencyId);
+    if (!agency) throw new NotFoundException(`Agency ${agencyId} not found`);
     await this.outputWriter.writeOutputFile(agency, output);
   }
 
@@ -74,7 +75,7 @@ export class AgencyService {
     });
 
     const result = await this.queryAgencyById(saved.id);
-    if (!result) throw new AgencyNotFoundError(saved.id);
+    if (!result) throw new NotFoundException(`Agency ${saved.id} not found`);
     this.eventPublisher.publish('agency.created', result);
     return result;
   }
