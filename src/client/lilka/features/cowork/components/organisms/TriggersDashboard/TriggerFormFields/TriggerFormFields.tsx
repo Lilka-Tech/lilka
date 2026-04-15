@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Select } from '@/client/lilka/components/atoms/Select';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Input } from '@/client/lilka/components/ui/input';
 import { trpc } from '@/client/lilka/service';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from '../trigger-form.types';
@@ -85,15 +85,10 @@ export const TriggerFormFields: React.FC<TriggerFormFieldsProps> = ({
         <Select
           fullWidth
           value={form.agencyId}
-          onChange={(e) => updateField('agencyId', e.target.value)}
-        >
-          <option value="">Selecione...</option>
-          {agencies?.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </Select>
+          onValueChange={(val) => updateField('agencyId', val)}
+          placeholder="Selecione..."
+          options={(agencies ?? []).map((a) => ({ value: a.id, label: a.name }))}
+        />
       </div>
 
       {form.type === 'file-watch' && (

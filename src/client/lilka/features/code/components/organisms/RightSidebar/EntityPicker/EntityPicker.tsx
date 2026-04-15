@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { SearchableSelect } from '@/client/lilka/components/atoms/SearchableSelect';
+import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
 import { trpc } from '@/client/lilka/service';
 
 export type EntityType = 'agent' | 'agency';

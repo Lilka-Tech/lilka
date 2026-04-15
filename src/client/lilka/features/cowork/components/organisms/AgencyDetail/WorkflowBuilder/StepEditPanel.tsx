@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import type { StepData } from './useWorkflowSteps';
@@ -99,15 +99,10 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           <Select
             fullWidth
             value={form.agentId}
-            onChange={(e) => setForm((f) => ({ ...f, agentId: e.target.value }))}
-          >
-            <option value="">Nenhum</option>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+            onValueChange={(val) => setForm((f) => ({ ...f, agentId: val }))}
+            placeholder="Nenhum"
+            options={agents.map((a) => ({ value: a.id, label: a.name }))}
+          />
         </div>
         <div className="step-edit-field">
           <span className="step-edit-label">Re-execu&#231;&#245;es</span>
@@ -142,17 +137,12 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
                   <Select
                     fullWidth
                     value={form.returnToStepId}
-                    onChange={(e) => setForm((f) => ({ ...f, returnToStepId: e.target.value }))}
-                  >
-                    <option value="">Selecione...</option>
-                    {(allSteps || [])
+                    onValueChange={(val) => setForm((f) => ({ ...f, returnToStepId: val }))}
+                    placeholder="Selecione..."
+                    options={(allSteps || [])
                       .filter((s) => s.order < step.order && s.id !== step.id)
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                  </Select>
+                      .map((s) => ({ value: s.id, label: s.name }))}
+                  />
                 </div>
                 <div className="step-edit-field">
                   <span className="step-edit-label">Máximo de tentativas</span>

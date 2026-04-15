@@ -1,6 +1,6 @@
-import { CollapsibleBlock } from '@client/lilka/components/atoms/CollapsibleBlock/CollapsibleBlock';
 import { useAutoScroll } from '@client/lilka/hooks/useAutoScroll';
 import type React from 'react';
+import { CollapsibleBlock } from '@/client/lilka/components/molecules/CollapsibleBlock';
 
 export const ThinkingBlock: React.FC<{ text: string; isActive: boolean }> = ({
   text,

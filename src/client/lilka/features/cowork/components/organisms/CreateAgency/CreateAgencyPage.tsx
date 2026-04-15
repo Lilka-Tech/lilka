@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Select } from '@/client/lilka/components/atoms/Select';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
@@ -111,17 +111,18 @@ export const CreateAgencyPage: React.FC = () => {
               <Select
                 fullWidth
                 value={formData.outputFormat}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setFormData((prev) => ({
                     ...prev,
-                    outputFormat: e.target.value as 'md' | 'txt' | 'json',
+                    outputFormat: val as 'md' | 'txt' | 'json',
                   }))
                 }
-              >
-                <option value="md">Markdown (.md)</option>
-                <option value="txt">Texto (.txt)</option>
-                <option value="json">JSON (.json)</option>
-              </Select>
+                options={[
+                  { value: 'md', label: 'Markdown (.md)' },
+                  { value: 'txt', label: 'Texto (.txt)' },
+                  { value: 'json', label: 'JSON (.json)' },
+                ]}
+              />
             </div>
           </div>
         </div>

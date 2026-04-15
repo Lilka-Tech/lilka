@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Select } from '@/client/lilka/components/atoms/Select';
-import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Switch } from '@/client/lilka/components/ui/switch';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../molecules/PanelHeader/PanelHeader';
 import {
@@ -129,13 +129,14 @@ export const SettingsPanel: React.FC = () => {
               </Typography>
               <Select
                 value={form.toolExecutionMode}
-                onChange={(e) =>
-                  setForm({ ...form, toolExecutionMode: e.target.value as 'auto' | 'manual' })
+                onValueChange={(val) =>
+                  setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })
                 }
-              >
-                <option value="auto">Automatico</option>
-                <option value="manual">Manual</option>
-              </Select>
+                options={[
+                  { value: 'auto', label: 'Automatico' },
+                  { value: 'manual', label: 'Manual' },
+                ]}
+              />
               <Typography variant="body" color="surface-variant" className="field-hint">
                 Auto: executa tools automaticamente. Manual: pede confirmacao.
               </Typography>
@@ -144,11 +145,15 @@ export const SettingsPanel: React.FC = () => {
               <Typography variant="label" className="field-label">
                 Streaming
               </Typography>
-              <Toggle
-                checked={form.enableStreaming}
-                onChange={() => setForm({ ...form, enableStreaming: !form.enableStreaming })}
-                label={form.enableStreaming ? 'Ativado' : 'Desativado'}
-              />
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={form.enableStreaming}
+                  onCheckedChange={(checked) => setForm({ ...form, enableStreaming: checked })}
+                />
+                <Typography variant="body" color="surface-variant">
+                  {form.enableStreaming ? 'Ativado' : 'Desativado'}
+                </Typography>
+              </div>
               <Typography variant="body" color="surface-variant" className="field-hint">
                 Exibe a resposta em tempo real conforme e gerada
               </Typography>

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Select } from '@/client/lilka/components/atoms/Select';
+import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
@@ -86,12 +86,13 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           <Select
             fullWidth
             value={agencyForm.outputFormat}
-            onChange={(e) => handleAgencyChange('outputFormat', e.target.value)}
-          >
-            <option value="md">Markdown (.md)</option>
-            <option value="txt">Texto (.txt)</option>
-            <option value="json">JSON (.json)</option>
-          </Select>
+            onValueChange={(val) => handleAgencyChange('outputFormat', val)}
+            options={[
+              { value: 'md', label: 'Markdown (.md)' },
+              { value: 'txt', label: 'Texto (.txt)' },
+              { value: 'json', label: 'JSON (.json)' },
+            ]}
+          />
         </div>
       </div>
 
@@ -101,15 +102,10 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
           <Select
             fullWidth
             value={agencyForm.parentAgencyId}
-            onChange={(e) => handleAgencyChange('parentAgencyId', e.target.value)}
-          >
-            <option value="">Nenhuma</option>
-            {parentOptions.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+            onValueChange={(val) => handleAgencyChange('parentAgencyId', val)}
+            placeholder="Nenhuma"
+            options={parentOptions.map((a) => ({ value: a.id, label: a.name }))}
+          />
         </div>
         <div className="settings-field settings-field--checkbox">
           <label className="settings-checkbox">

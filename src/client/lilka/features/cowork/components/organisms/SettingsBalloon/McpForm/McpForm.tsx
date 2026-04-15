@@ -1,9 +1,9 @@
 import type React from 'react';
-import { Toggle } from '@/client/lilka/components/atoms/Toggle/Toggle';
 import { Typography } from '@/client/lilka/components/atoms/Typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Switch } from '@/client/lilka/components/ui/switch';
 import type { McpFormState } from '../types';
 
 interface McpFormProps {
@@ -39,7 +39,7 @@ export const McpForm: React.FC<McpFormProps> = ({
           <Typography variant="label" color="surface-variant">
             JSON
           </Typography>
-          <Toggle checked={useJsonMode} onChange={onJsonModeToggle} size="sm" />
+          <Switch checked={useJsonMode} onCheckedChange={onJsonModeToggle} />
         </div>
       </div>
 
