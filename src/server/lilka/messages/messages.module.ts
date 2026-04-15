@@ -15,7 +15,6 @@ import { ModelProviderContract } from './domain/contracts/model-provider.contrac
 import { ToolDiscoveryContract } from './domain/contracts/tool-discovery.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { MessageEntity } from './domain/entities/message.entity';
-import { MediaTypeHelper } from './domain/helpers/media-type.helper';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { MessageService } from './domain/services/message.service';
 import { MessageHistoryService } from './domain/services/message-history.service';
@@ -66,7 +65,6 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
     ToolDiscoveryAdapter,
     UserSettingsAdapter,
     MessageAdapter,
-    MediaTypeHelper,
     ChunkHandlerMapFactory,
     {
       provide: MessageServiceContract,

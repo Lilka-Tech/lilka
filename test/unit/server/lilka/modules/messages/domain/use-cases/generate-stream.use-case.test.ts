@@ -50,7 +50,6 @@ describe('GenerateStreamUseCase', () => {
       {
         findById: async () => [{ id: 'task-1', commandId: null }, null],
       } as any,
-      {} as any,
       logger,
     );
 
@@ -77,7 +76,6 @@ describe('GenerateStreamUseCase', () => {
       {} as any,
       {} as any,
       { findById: async () => [null, new Error('not found')] } as any,
-      {} as any,
       logger,
     );
 

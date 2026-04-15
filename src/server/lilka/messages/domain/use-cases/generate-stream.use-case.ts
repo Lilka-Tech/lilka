@@ -23,7 +23,6 @@ export class GenerateStreamUseCase {
     @Inject(AgentContract) private readonly agentService: AgentContract,
     @Inject(CommandContract) private readonly commandService: CommandContract,
     @Inject(TaskServiceContract) private readonly taskService: TaskServiceContract,
-    private readonly mediaTypeHelper: MediaTypeHelper,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -108,7 +107,7 @@ export class GenerateStreamUseCase {
 
     for (const part of parts) {
       if (part.type !== 'file') continue;
-      const requiredModality = this.mediaTypeHelper.toModality(part.mediaType);
+      const requiredModality = MediaTypeHelper.toModality(part.mediaType);
       if (requiredModality && !inputModalities.includes(requiredModality)) {
         throw new Error(
           `Este agente não suporta ${requiredModality} como input. Modalidades suportadas: ${inputModalities.join(', ')}`,
