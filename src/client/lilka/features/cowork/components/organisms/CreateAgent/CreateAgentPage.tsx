@@ -9,7 +9,6 @@ import { useModels } from '../../../hooks/useModels';
 import { ModelPicker } from '../../ModelPicker/ModelPicker';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
-import './CreateAgentPage.css';
 
 export const CreateAgentPage: React.FC = () => {
   const { setActivePanel } = usePanel();
@@ -65,14 +64,14 @@ export const CreateAgentPage: React.FC = () => {
   };
 
   return (
-    <div className="lilka-create-agent-page">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader title="Criar Novo Agente" icon="bot" />
-      <div className="create-agent-content">
-        <Typography variant="body" color="surface-variant" className="create-agent-desc">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-6)] overflow-y-auto p-[var(--spacing-6)]">
+        <Typography variant="body" color="surface-variant" className="max-w-[640px]">
           Configure as regras, personalidade e modelo do seu novo agente.
         </Typography>
 
-        <div className="create-agent-form">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Informações Básicas</Typography>
 
           <FormField
@@ -101,7 +100,7 @@ export const CreateAgentPage: React.FC = () => {
             </label>
             <textarea
               id="systemPrompt"
-              className="lilka-input"
+              className="lilka-input min-h-[120px] resize-y p-[var(--spacing-3)] font-mono"
               placeholder="Instruções e personalidade do agente..."
               value={formData.systemPrompt}
               onChange={handleChange}
@@ -109,7 +108,7 @@ export const CreateAgentPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="create-agent-form">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Modelo</Typography>
           <div className="lilka-form-field field-full">
             <Typography variant="label" className="field-label">
@@ -130,9 +129,9 @@ export const CreateAgentPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="create-agent-form">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Configurações Avançadas</Typography>
-          <div className="form-row">
+          <div className="flex items-start gap-[var(--spacing-3)] [&>*]:flex-1">
             <FormField
               id="temperature"
               label="Temperatura (0 - 2)"
@@ -154,7 +153,7 @@ export const CreateAgentPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="create-agent-actions">
+        <div className="mt-[var(--spacing-4)] flex max-w-[640px] justify-start gap-[var(--spacing-4)]">
           <Button variant="cancel" onClick={() => setActivePanel('AGENTS_DASHBOARD')}>
             Cancelar
           </Button>

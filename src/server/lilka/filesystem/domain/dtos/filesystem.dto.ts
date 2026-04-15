@@ -90,7 +90,6 @@ export type SearchFilesInput = z.infer<typeof FilesystemDtoHelper.SearchFilesInp
 export type SearchResult = z.infer<typeof FilesystemDtoHelper.SearchResultSchema>;
 export type SearchFilesOutput = z.infer<typeof FilesystemDtoHelper.SearchFilesOutput>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const DeleteFileInput = FilesystemDtoHelper.DeleteFileInput;
 export const DeleteFileOutput = FilesystemDtoHelper.DeleteFileOutput;

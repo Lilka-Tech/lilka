@@ -6,7 +6,13 @@ import { Input } from '@/client/lilka/components/ui/input';
 import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { DirectoryPicker } from './DirectoryPicker';
 import { useAgencySettings } from './useAgencySettings';
-import './AgencySettingsBar.css';
+
+const rowCls = 'flex items-end gap-[var(--spacing-3)]';
+const fieldCls = 'flex flex-1 flex-col gap-[var(--spacing-1)]';
+const labelCls =
+  'flex items-center gap-[var(--spacing-1)] text-sm text-[var(--on-surface-variant)]';
+const checkboxCls =
+  'flex cursor-pointer items-center gap-[var(--spacing-2)] whitespace-nowrap text-sm text-[var(--on-surface)]';
 
 interface AgencySettingsBarProps {
   agency: AgencyDto;
@@ -35,18 +41,18 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
   } = useAgencySettings(agencyId, agency);
 
   return (
-    <div className="agency-settings-bar">
-      <div className="settings-row">
-        <div className="settings-field settings-field--name">
-          <span className="settings-label">Nome</span>
+    <div className="flex flex-col gap-[var(--spacing-3)] rounded-md border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-low))] p-[var(--spacing-4)]">
+      <div className={rowCls}>
+        <div className={`${fieldCls} flex-[0.7]`}>
+          <span className={labelCls}>Nome</span>
           <Input
             fullWidth
             value={agencyForm.name}
             onChange={(e) => handleAgencyChange('name', e.target.value)}
           />
         </div>
-        <div className="settings-field">
-          <span className="settings-label">Descrição</span>
+        <div className={fieldCls}>
+          <span className={labelCls}>Descrição</span>
           <Input
             fullWidth
             value={agencyForm.description}
@@ -55,12 +61,12 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
         </div>
       </div>
 
-      <div className="settings-row">
-        <div className="settings-field">
-          <span className="settings-label">
+      <div className={rowCls}>
+        <div className={fieldCls}>
+          <span className={labelCls}>
             <Icon name="folder" size={14} /> Pasta de Saída
           </span>
-          <div style={{ display: 'flex', gap: 'var(--spacing-2)' }}>
+          <div className="flex gap-[var(--spacing-2)]">
             <Input
               fullWidth
               value={agencyForm.outputPath}
@@ -81,8 +87,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
             />
           )}
         </div>
-        <div className="settings-field" style={{ maxWidth: 120 }}>
-          <span className="settings-label">Formato</span>
+        <div className={`${fieldCls} max-w-[120px]`}>
+          <span className={labelCls}>Formato</span>
           <Select
             fullWidth
             value={agencyForm.outputFormat}
@@ -96,9 +102,9 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
         </div>
       </div>
 
-      <div className="settings-row">
-        <div className="settings-field">
-          <span className="settings-label">Agência Pai</span>
+      <div className={rowCls}>
+        <div className={fieldCls}>
+          <span className={labelCls}>Agência Pai</span>
           <Select
             fullWidth
             value={agencyForm.parentAgencyId}
@@ -107,8 +113,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
             options={parentOptions.map((a) => ({ value: a.id, label: a.name }))}
           />
         </div>
-        <div className="settings-field settings-field--checkbox">
-          <label className="settings-checkbox">
+        <div className="flex min-w-fit flex-none flex-col justify-end gap-[var(--spacing-1)]">
+          <label className={checkboxCls}>
             <input
               type="checkbox"
               checked={agencyForm.enableDirectChat}
@@ -120,8 +126,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
       </div>
 
       {/* Trigger Section */}
-      <div className="settings-trigger-toggle">
-        <label className="settings-checkbox">
+      <div className="border-t border-[var(--outline-variant)] pt-[var(--spacing-2)]">
+        <label className={checkboxCls}>
           <input
             type="checkbox"
             checked={showTrigger}
@@ -132,10 +138,10 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
       </div>
 
       {showTrigger && (
-        <div className="settings-trigger">
-          <div className="settings-row">
-            <div className="settings-field">
-              <span className="settings-label">Pasta do Trigger</span>
+        <div className="flex flex-col gap-[var(--spacing-3)] rounded-sm border border-dashed border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] p-[var(--spacing-3)]">
+          <div className={rowCls}>
+            <div className={fieldCls}>
+              <span className={labelCls}>Pasta do Trigger</span>
               <Input
                 fullWidth
                 value={triggerForm.folderPath}
@@ -143,8 +149,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
                 placeholder="/pasta/monitorada"
               />
             </div>
-            <div className="settings-field">
-              <span className="settings-label">Padrão de Arquivo (regex)</span>
+            <div className={fieldCls}>
+              <span className={labelCls}>Padrão de Arquivo (regex)</span>
               <Input
                 fullWidth
                 value={triggerForm.filePattern}
@@ -153,8 +159,8 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
               />
             </div>
           </div>
-          <div className="settings-trigger-checks">
-            <label className="settings-checkbox">
+          <div className="flex flex-wrap gap-[var(--spacing-4)]">
+            <label className={checkboxCls}>
               <input
                 type="checkbox"
                 checked={triggerForm.isActive}
@@ -162,7 +168,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
               />
               Ativo
             </label>
-            <label className="settings-checkbox">
+            <label className={checkboxCls}>
               <input
                 type="checkbox"
                 checked={triggerForm.watchForAdditions}
@@ -170,7 +176,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
               />
               Observar adições
             </label>
-            <label className="settings-checkbox">
+            <label className={checkboxCls}>
               <input
                 type="checkbox"
                 checked={triggerForm.watchForModifications}
@@ -183,7 +189,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
       )}
 
       {isDirty && (
-        <div className="settings-save-row">
+        <div className="flex justify-end border-t border-[var(--outline-variant)] pt-[var(--spacing-2)]">
           <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving}>
             {isSaving ? 'Salvando...' : 'Salvar Configurações'}
           </Button>

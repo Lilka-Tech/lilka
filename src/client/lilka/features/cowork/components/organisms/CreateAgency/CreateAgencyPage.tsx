@@ -8,7 +8,6 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
-import './CreateAgencyPage.css';
 
 export const CreateAgencyPage: React.FC = () => {
   const { setActivePanel } = usePanel();
@@ -65,14 +64,14 @@ export const CreateAgencyPage: React.FC = () => {
   };
 
   return (
-    <div className="lilka-create-agency-page">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader title="Criar Nova Agência" icon="network" />
-      <div className="create-agency-content">
-        <Typography variant="body" color="surface-variant" className="create-agency-desc">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-6)] overflow-y-auto p-[var(--spacing-6)]">
+        <Typography variant="body" color="surface-variant" className="max-w-[600px]">
           Configure as informações da sua nova agência de aplicativos.
         </Typography>
 
-        <div className="create-agency-form">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Informações Básicas</Typography>
 
           <FormField
@@ -93,7 +92,7 @@ export const CreateAgencyPage: React.FC = () => {
             fullWidth
           />
 
-          <div className="output-row">
+          <div className="flex items-end gap-[var(--spacing-3)]">
             <FormField
               id="outputPath"
               label="Pasta de Saída"
@@ -102,7 +101,7 @@ export const CreateAgencyPage: React.FC = () => {
               onChange={handleChange}
               fullWidth
             />
-            <div className="lilka-form-field format-select">
+            <div className="lilka-form-field min-w-[140px]">
               <label htmlFor="outputFormat">
                 <Typography variant="label" className="field-label">
                   Formato
@@ -127,10 +126,10 @@ export const CreateAgencyPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="create-agency-form">
+        <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Configurações</Typography>
 
-          <div className="lilka-form-field field-full">
+          <div className="lilka-form-field">
             <label htmlFor="parentAgencyId">
               <Typography variant="label" className="field-label">
                 Agência Pai (Opcional)
@@ -138,7 +137,7 @@ export const CreateAgencyPage: React.FC = () => {
             </label>
             <select
               id="parentAgencyId"
-              className="lilka-input"
+              className="w-full rounded-sm border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-low))] px-[var(--spacing-3)] py-[var(--spacing-2)] text-sm text-[var(--on-surface)] focus:border-accent focus:outline-none"
               value={formData.parentAgencyId}
               onChange={handleChange}
             >
@@ -161,23 +160,24 @@ export const CreateAgencyPage: React.FC = () => {
             fullWidth
           />
 
-          <div className="lilka-form-field field-checkbox">
-            <label className="checkbox-label">
+          <div className="lilka-form-field flex flex-col gap-[var(--spacing-1)]">
+            <label className="flex cursor-pointer items-center gap-[var(--spacing-2)]">
               <input
                 type="checkbox"
                 id="enableDirectChat"
                 checked={formData.enableDirectChat}
                 onChange={handleChange}
+                className="h-[18px] w-[18px] cursor-pointer rounded-sm accent-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               />
               <Typography variant="body">Habilitar Chat Direto</Typography>
             </label>
-            <Typography variant="label" color="surface-variant" className="field-helper">
+            <Typography variant="label" color="surface-variant" className="mt-[var(--spacing-1)]">
               Permite que o usuário envie mensagens diretamente para esta agência
             </Typography>
           </div>
         </div>
 
-        <div className="create-agency-actions">
+        <div className="mt-[var(--spacing-4)] flex justify-end gap-[var(--spacing-3)]">
           <Button variant="cancel" onClick={() => setActivePanel('AGENCIES_DASHBOARD')}>
             Cancelar
           </Button>

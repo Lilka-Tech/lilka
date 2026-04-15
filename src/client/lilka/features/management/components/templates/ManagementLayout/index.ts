@@ -1,2 +1,2 @@
-export { ManagementLayout } from './ManagementLayout';
 export type { ManagementLayoutProps } from './ManagementLayout';
+export { ManagementLayout } from './ManagementLayout';

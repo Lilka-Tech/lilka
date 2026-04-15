@@ -10,9 +10,7 @@ export class GetSellerProfileUseCase {
     private readonly marketplaceUserRepository: MarketplaceUserRepository,
   ) {}
 
-  async execute(
-    sellerId: string,
-  ): Promise<MarketplaceUserEntity & { listingsCount: number }> {
+  async execute(sellerId: string): Promise<MarketplaceUserEntity & { listingsCount: number }> {
     this.logger.debug({ sellerId }, 'Fetching seller profile');
     let user = await this.marketplaceUserRepository.findById(sellerId);
     if (!user) {

@@ -26,18 +26,18 @@ import {
   UpdateSkillFileSchema,
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/dtos/skill.dto';
-import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
+import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
+import { DeleteSkillUseCase } from '../../domain/use-cases/delete-skill.use-case';
 import { DeleteSkillFileUseCase } from '../../domain/use-cases/delete-skill-file.use-case';
 import { DeleteSkillWithFileUseCase } from '../../domain/use-cases/delete-skill-with-file.use-case';
-import { DeleteSkillUseCase } from '../../domain/use-cases/delete-skill.use-case';
 import { FindOnlineSkillsUseCase } from '../../domain/use-cases/find-online-skills.use-case';
 import { InstallSkillUseCase } from '../../domain/use-cases/install-skill.use-case';
 import { QuerySkillByIdUseCase } from '../../domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillFilesUseCase } from '../../domain/use-cases/query-skill-files.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
-import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
+import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
 import { SkillFormatter } from '../formatters/skill.formatter';
 
 @Router({ alias: 'skillRouter' })

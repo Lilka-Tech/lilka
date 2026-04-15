@@ -12,7 +12,6 @@ import { McpSettings } from './McpSettings';
 import { ModelsSettings } from './ModelsSettings';
 import { ProvidersSettings } from './ProvidersSettings';
 import { useMcpForm } from './useMcpForm';
-import './SettingsBalloon.css';
 
 export interface SettingsBalloonProps {
   isOpen: boolean;
@@ -29,16 +28,26 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
   if (!isOpen) return null;
 
   return (
-    <div className="lilka-settings-overlay" onClick={onClose}>
-      <div className="lilka-settings-balloon" onClick={(e) => e.stopPropagation()}>
-        <div className="settings-balloon-header">
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(12,14,16,0.7)] p-[var(--spacing-4)] backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[80vh] w-full max-w-[720px] animate-scale-in flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container shadow-[var(--shadow-xl)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--outline-variant)] p-[var(--spacing-6)]">
           <Typography variant="title">Configurações</Typography>
-          <button type="button" className="balloon-close-btn" onClick={onClose}>
+          <button
+            type="button"
+            className="flex cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-2)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high hover:text-[var(--on-surface)]"
+            onClick={onClose}
+          >
             <Icon name="x" size={18} />
           </button>
         </div>
 
-        <div className="settings-tabs">
+        <div className="flex shrink-0 gap-[var(--spacing-2)] border-b border-[var(--outline-variant)] px-[var(--spacing-6)]">
           <TabItem
             label="Geral"
             active={activeTab === 'general'}
@@ -66,7 +75,7 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
           />
         </div>
 
-        <div className="settings-balloon-body">
+        <div className="flex-1 overflow-y-auto p-[var(--spacing-5)]">
           {activeTab === 'general' && <GeneralSettings />}
 
           {activeTab === 'providers' && <ProvidersSettings />}
@@ -74,7 +83,7 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
           {activeTab === 'models' && <ModelsSettings />}
 
           {activeTab === 'mcps' && (
-            <div className="mcps-section">
+            <div className="grid h-full grid-cols-[1fr_1.5fr] gap-[var(--spacing-6)]">
               <McpSettings
                 mcps={mcpForm.mcps}
                 isLoading={mcpForm.mcpsLoading}

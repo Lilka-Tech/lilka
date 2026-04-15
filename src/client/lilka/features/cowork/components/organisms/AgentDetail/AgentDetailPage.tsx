@@ -10,7 +10,7 @@ import { AgentTestTab } from './AgentTestTab';
 import { useAgentConfig } from './useAgentConfig';
 import { useAgentDetailController } from './useAgentDetailController';
 import { useAgentTest } from './useAgentTest';
-import './AgentDetail.css';
+import { cn } from '@/client/lilka/lib/utils';
 
 const SYSTEM_AGENT_NAMES = ['Assistente Geral', 'Turbo'];
 
@@ -51,7 +51,7 @@ export const AgentDetailPage: React.FC = () => {
         error={error || (!isLoading && !agent)}
         entityName="agente"
         onBack={() => setActivePanel('AGENTS_DASHBOARD')}
-        wrapperClassName="lilka-agent-detail-page"
+        wrapperClassName="flex flex-1 flex-col h-full"
       >
         <div />
       </DetailPageShell>
@@ -61,7 +61,7 @@ export const AgentDetailPage: React.FC = () => {
   const isSystemAgent = SYSTEM_AGENT_NAMES.includes(agent.name);
 
   return (
-    <div className="lilka-agent-detail-page">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader
         title={agent.name}
         icon="sparkles"
@@ -69,11 +69,14 @@ export const AgentDetailPage: React.FC = () => {
       />
 
       {/* Tabs */}
-      <div className="agent-tabs">
+      <div className="flex shrink-0 border-b border-[var(--outline-variant)]">
         {!isSystemAgent && (
           <button
             type="button"
-            className={`agent-tab ${activeTab === 'definition' ? 'agent-tab-active' : ''}`}
+            className={cn(
+              'flex-1 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-[var(--spacing-4)] py-[var(--spacing-3)] text-sm font-medium text-[var(--on-surface-variant)] transition-colors hover:border-b-[var(--outline-variant)] hover:text-[var(--on-surface)]',
+              activeTab === 'definition' && 'border-b-accent text-accent',
+            )}
             onClick={() => setActiveTab('definition')}
           >
             Definição
@@ -81,14 +84,21 @@ export const AgentDetailPage: React.FC = () => {
         )}
         <button
           type="button"
-          className={`agent-tab ${activeTab === 'config' || (isSystemAgent && activeTab === 'definition') ? 'agent-tab-active' : ''}`}
+          className={cn(
+            'flex-1 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-[var(--spacing-4)] py-[var(--spacing-3)] text-sm font-medium text-[var(--on-surface-variant)] transition-colors hover:border-b-[var(--outline-variant)] hover:text-[var(--on-surface)]',
+            (activeTab === 'config' || (isSystemAgent && activeTab === 'definition')) &&
+              'border-b-accent text-accent',
+          )}
           onClick={() => setActiveTab('config')}
         >
           Configuração
         </button>
         <button
           type="button"
-          className={`agent-tab ${activeTab === 'test' ? 'agent-tab-active' : ''}`}
+          className={cn(
+            'flex-1 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-[var(--spacing-4)] py-[var(--spacing-3)] text-sm font-medium text-[var(--on-surface-variant)] transition-colors hover:border-b-[var(--outline-variant)] hover:text-[var(--on-surface)]',
+            activeTab === 'test' && 'border-b-accent text-accent',
+          )}
           onClick={() => setActiveTab('test')}
         >
           Teste

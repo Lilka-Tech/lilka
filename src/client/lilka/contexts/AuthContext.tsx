@@ -44,22 +44,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
 
     const init = async () => {
+      if (!AUTH0_DOMAIN || !AUTH0_CLIENT_ID) {
+        setIsLoading(false);
+        return;
+      }
       const auth0 = await createAuth0Client({
-        domain: AUTH0_DOMAIN!,
-        clientId: AUTH0_CLIENT_ID!,
+        domain: AUTH0_DOMAIN,
+        clientId: AUTH0_CLIENT_ID,
       });
       setClient(auth0);
 
       const authenticated = await auth0.isAuthenticated();
       if (authenticated) {
         const auth0User = await auth0.getUser();
-        if (auth0User) {
+        if (auth0User?.sub && auth0User.email && auth0User.name) {
           setUser(auth0User);
           setIsAuthenticated(true);
           linkProfileMutation.mutate({
-            auth0Id: auth0User.sub!,
-            email: auth0User.email!,
-            name: auth0User.name!,
+            auth0Id: auth0User.sub,
+            email: auth0User.email,
+            name: auth0User.name,
             avatarUrl: auth0User.picture ?? null,
           });
         }
@@ -68,20 +72,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     init();
-  }, [isAuthEnabled]);
+  }, [isAuthEnabled, linkProfileMutation]);
 
   const login = useCallback(async () => {
     if (!client) return;
     await client.loginWithPopup();
 
     const auth0User = await client.getUser();
-    if (auth0User) {
+    if (auth0User?.sub && auth0User.email && auth0User.name) {
       setUser(auth0User);
       setIsAuthenticated(true);
       linkProfileMutation.mutate({
-        auth0Id: auth0User.sub!,
-        email: auth0User.email!,
-        name: auth0User.name!,
+        auth0Id: auth0User.sub,
+        email: auth0User.email,
+        name: auth0User.name,
         avatarUrl: auth0User.picture ?? null,
       });
     }

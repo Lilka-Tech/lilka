@@ -6,14 +6,13 @@ import { Badge } from '@/client/lilka/components/ui/badge';
 import { trpc } from '@/client/lilka/service';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
-import './AgencyDashboard.css';
 
 export const AgencyDashboard: React.FC = () => {
   const { data: agencies, isLoading, error } = trpc.agencyRouter.queryAgencies.useQuery();
   const { setActivePanel } = usePanel();
 
   return (
-    <div className="lilka-agency-dash">
+    <div className="flex h-full flex-col overflow-hidden rounded-md bg-[hsl(var(--surface-container))]">
       <PanelHeader
         title="Agências (Aplicativos)"
         icon="network"
@@ -21,8 +20,8 @@ export const AgencyDashboard: React.FC = () => {
         actionLabel="Nova Agência"
       />
 
-      <div className="dash-content">
-        <Typography variant="body" color="surface-variant" className="dash-desc">
+      <div className="flex-1 overflow-y-auto p-[var(--spacing-6)]">
+        <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-6)]">
           Gerencie e interaja com suas agências operacionais.
         </Typography>
 
@@ -33,11 +32,11 @@ export const AgencyDashboard: React.FC = () => {
           </Typography>
         )}
 
-        <div className="agents-grid">
+        <div className="grid gap-[var(--spacing-6)] grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
           {agencies?.map((agency) => (
             <Card key={agency.id} variant="elevated" onClick={() => {}}>
-              <div className="agent-card-header">
-                <Icon name="code" size={24} className="agent-icon" />
+              <div className="flex items-start justify-between">
+                <Icon name="code" size={24} className="text-primary" />
                 <Badge label="Active" variant="secondary" size="sm" />
               </div>
               <Typography variant="title">{agency.name}</Typography>

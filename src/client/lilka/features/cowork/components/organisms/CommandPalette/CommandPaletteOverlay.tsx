@@ -5,7 +5,6 @@ import { trpc } from '@/client/lilka/service';
 import { CommandInputMolecule } from '../../CommandInput/CommandInputMolecule';
 import { FileItem } from '../../FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './CommandPaletteOverlay.css';
 
 export interface CommandPaletteOverlayProps {
   isOpen: boolean;
@@ -67,8 +66,14 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="lilka-cmd-overlay" onClick={onClose}>
-      <div className="cmd-palette-container" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[var(--z-modal)] flex items-start justify-center bg-[rgba(12,14,16,0.6)] pt-[15vh] backdrop-blur-lg"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[640px] animate-slide-down overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] shadow-[0_24px_64px_rgba(0,0,0,0.6)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         <CommandInputMolecule
           value={cmd}
           onChange={(e) => setCmd(e.target.value)}
@@ -78,19 +83,19 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
         />
 
         {search && (
-          <div className="cmd-results">
+          <div className="border-t border-[var(--outline-variant)] bg-[hsl(var(--surface-container-low))] py-[var(--spacing-4)]">
             {!hasResults && (
-              <Typography variant="label" className="results-label">
+              <Typography variant="label" className="mb-[var(--spacing-2)] px-[var(--spacing-6)] text-[var(--on-surface-variant)]">
                 Nenhum resultado
               </Typography>
             )}
 
             {filteredAgents.length > 0 && (
               <>
-                <Typography variant="label" className="results-label">
+                <Typography variant="label" className="mb-[var(--spacing-2)] px-[var(--spacing-6)] text-[var(--on-surface-variant)]">
                   Agentes
                 </Typography>
-                <div className="results-list">
+                <div className="flex flex-col px-[var(--spacing-4)]">
                   {filteredAgents.map((agent) => (
                     <FileItem
                       key={agent.id}
@@ -105,10 +110,10 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
 
             {filteredAgencies.length > 0 && (
               <>
-                <Typography variant="label" className="results-label">
+                <Typography variant="label" className="mb-[var(--spacing-2)] px-[var(--spacing-6)] text-[var(--on-surface-variant)]">
                   Agências
                 </Typography>
-                <div className="results-list">
+                <div className="flex flex-col px-[var(--spacing-4)]">
                   {filteredAgencies.map((agency) => (
                     <FileItem
                       key={agency.id}
@@ -123,10 +128,10 @@ export const CommandPaletteOverlay: React.FC<CommandPaletteOverlayProps> = ({
 
             {filteredCommands.length > 0 && (
               <>
-                <Typography variant="label" className="results-label">
+                <Typography variant="label" className="mb-[var(--spacing-2)] px-[var(--spacing-6)] text-[var(--on-surface-variant)]">
                   Comandos
                 </Typography>
-                <div className="results-list">
+                <div className="flex flex-col px-[var(--spacing-4)]">
                   {filteredCommands.map((command) => (
                     <FileItem
                       key={command.id}

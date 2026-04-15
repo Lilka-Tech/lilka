@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
 import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';

@@ -12,14 +12,24 @@ import {
   createUserSettingsFormState,
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
-import './SettingsPanel.css';
+
+const PANEL_CLASS =
+  'flex h-full flex-col overflow-hidden rounded-[var(--radius-md)] bg-surface-container';
+const CONTENT_CLASS =
+  'flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-6)]';
+const SECTION_CLASS =
+  'rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high p-[var(--spacing-5)] [&_.typography-title]:mb-[var(--spacing-4)]';
+const FORM_CLASS = 'flex flex-col gap-[var(--spacing-4)]';
+const INLINE_FIELD_CLASS = 'flex flex-col gap-[var(--spacing-2)]';
+const SKELETON_CLASS =
+  'h-[200px] rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high animate-settings-skeleton-pulse';
 
 const SettingsSkeleton: React.FC = () => (
-  <div className="lilka-settings-panel">
+  <div className={PANEL_CLASS}>
     <PanelHeader title="Configuracoes" icon="gear" />
-    <div className="settings-content">
-      <div className="settings-skeleton-panel" />
-      <div className="settings-skeleton-panel" />
+    <div className={CONTENT_CLASS}>
+      <div className={SKELETON_CLASS} />
+      <div className={SKELETON_CLASS} />
     </div>
   </div>
 );
@@ -49,12 +59,12 @@ export const SettingsPanel: React.FC = () => {
   }
 
   return (
-    <div className="lilka-settings-panel">
+    <div className={PANEL_CLASS}>
       <PanelHeader title="Configuracoes" icon="gear" />
-      <div className="settings-content">
-        <div className="settings-section">
+      <div className={CONTENT_CLASS}>
+        <div className={SECTION_CLASS}>
           <Typography variant="title">Geracao de Texto</Typography>
-          <div className="settings-form">
+          <div className={FORM_CLASS}>
             <FormField
               label="Temperatura"
               type="number"
@@ -111,9 +121,9 @@ export const SettingsPanel: React.FC = () => {
           </div>
         </div>
 
-        <div className="settings-section">
+        <div className={SECTION_CLASS}>
           <Typography variant="title">Execucao</Typography>
-          <div className="settings-form">
+          <div className={FORM_CLASS}>
             <FormField
               label="Timeout por Step (ms)"
               type="number"
@@ -123,8 +133,8 @@ export const SettingsPanel: React.FC = () => {
               onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
               helperText={`Tempo maximo por step de execucao (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
             />
-            <div className="settings-field-inline">
-              <Typography variant="label" className="field-label">
+            <div className={INLINE_FIELD_CLASS}>
+              <Typography variant="label" className="mb-[var(--spacing-1)]">
                 Modo de Execucao de Tools
               </Typography>
               <Select
@@ -137,12 +147,16 @@ export const SettingsPanel: React.FC = () => {
                   { value: 'manual', label: 'Manual' },
                 ]}
               />
-              <Typography variant="body" color="surface-variant" className="field-hint">
+              <Typography
+                variant="body"
+                color="surface-variant"
+                className="text-[length:var(--text-xs)]"
+              >
                 Auto: executa tools automaticamente. Manual: pede confirmacao.
               </Typography>
             </div>
-            <div className="settings-field-inline">
-              <Typography variant="label" className="field-label">
+            <div className={INLINE_FIELD_CLASS}>
+              <Typography variant="label" className="mb-[var(--spacing-1)]">
                 Streaming
               </Typography>
               <div className="flex items-center gap-2">
@@ -154,14 +168,18 @@ export const SettingsPanel: React.FC = () => {
                   {form.enableStreaming ? 'Ativado' : 'Desativado'}
                 </Typography>
               </div>
-              <Typography variant="body" color="surface-variant" className="field-hint">
+              <Typography
+                variant="body"
+                color="surface-variant"
+                className="text-[length:var(--text-xs)]"
+              >
                 Exibe a resposta em tempo real conforme e gerada
               </Typography>
             </div>
           </div>
         </div>
 
-        <div className="settings-actions">
+        <div className="flex justify-end pt-[var(--spacing-2)]">
           <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
             {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar Configuracoes'}
           </Button>

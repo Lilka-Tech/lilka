@@ -29,11 +29,14 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
   ]);
 
   return (
-    <div className="agency-chat">
+    <div className="flex flex-col gap-[var(--spacing-3)] rounded-md border border-[var(--outline-variant)] p-[var(--spacing-4)]">
       <Typography variant="label" color="surface-variant">
         Chat com Agência
       </Typography>
-      <div className="chat-messages" ref={chatContainerRef}>
+      <div
+        className="flex flex-1 flex-col gap-[var(--spacing-3)] overflow-y-auto rounded-sm bg-[hsl(var(--surface-container))] p-[var(--spacing-2)]"
+        ref={chatContainerRef}
+      >
         {messages.map((msg, index) => {
           const isLastAssistant =
             (msg.role === 'agency' || msg.role === 'assistant') && index === messages.length - 1;

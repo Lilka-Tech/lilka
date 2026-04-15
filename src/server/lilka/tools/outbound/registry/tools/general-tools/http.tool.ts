@@ -13,9 +13,7 @@ const HTTP_REQUEST_TIMEOUT_MS = 30_000;
  * registry adapter (which is DI-aware) to inject the contract and preserve
  * the Contract+Adapter pattern end-to-end — no direct `fetch()` usage here.
  */
-export function createHttpTools(
-  httpFetch: HttpFetchContract,
-): Record<string, ToolDefinition> {
+export function createHttpTools(httpFetch: HttpFetchContract): Record<string, ToolDefinition> {
   return {
     http_request: {
       name: 'http_request',

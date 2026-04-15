@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Typography } from '@/client/lilka/components/atoms/typography';
+import { trpc } from '@/client/lilka/service';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './FileBrowser.css';
 
@@ -124,7 +124,13 @@ interface SelectedFile {
 }
 
 export const FileBrowser: React.FC = () => {
-  const { selectedFilePath, setSelectedFilePath, setActivePanel, isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
+  const {
+    selectedFilePath,
+    setSelectedFilePath,
+    setActivePanel,
+    isRightSidebarOpen,
+    toggleRightSidebar,
+  } = useWorkspace();
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(320);
@@ -193,10 +199,11 @@ export const FileBrowser: React.FC = () => {
     { enabled: !!canPreviewBinary },
   );
 
-  const { data: searchResults, isLoading: isSearching } = trpc.filesystemRouter.searchFiles.useQuery(
-    { path: currentPath, query: debouncedQuery },
-    { enabled: isSearchOpen && debouncedQuery.length >= 1 },
-  );
+  const { data: searchResults, isLoading: isSearching } =
+    trpc.filesystemRouter.searchFiles.useQuery(
+      { path: currentPath, query: debouncedQuery },
+      { enabled: isSearchOpen && debouncedQuery.length >= 1 },
+    );
 
   const navigateTo = (path: string) => {
     setSelectedFilePath(path);
@@ -331,7 +338,10 @@ export const FileBrowser: React.FC = () => {
           {searchQuery && (
             <button
               className="file-browser-search-clear"
-              onClick={() => { setSearchQuery(''); setDebouncedQuery(''); }}
+              onClick={() => {
+                setSearchQuery('');
+                setDebouncedQuery('');
+              }}
               type="button"
             >
               <Icon name="x" size={12} />
@@ -353,7 +363,8 @@ export const FileBrowser: React.FC = () => {
               <>
                 <div className="file-browser-search-count">
                   <Typography variant="label" color="surface-variant">
-                    {searchResults.length}{searchResults.length >= 100 ? '+' : ''} resultado(s)
+                    {searchResults.length}
+                    {searchResults.length >= 100 ? '+' : ''} resultado(s)
                   </Typography>
                 </div>
                 {searchResults.map((result, idx) => {
@@ -396,56 +407,56 @@ export const FileBrowser: React.FC = () => {
             )}
           </div>
         ) : (
-        <div className={`file-browser-grid ${selectedFile ? 'with-preview' : ''}`}>
-          {isLoading ? (
-            <div className="file-browser-empty">
-              <Typography variant="body" color="surface-variant">
-                Carregando...
-              </Typography>
-            </div>
-          ) : error ? (
-            <div className="file-browser-empty">
-              <Typography variant="body" color="surface-variant">
-                Erro ao listar: {error.message}
-              </Typography>
-            </div>
-          ) : filteredEntries && filteredEntries.length > 0 ? (
-            <>
-              {!showHidden && hiddenCount > 0 && (
-                <div className="file-browser-hidden-banner">
-                  <Typography variant="body" color="surface-variant">
-                    {hiddenCount} oculto(s)
-                  </Typography>
-                </div>
-              )}
-              {filteredEntries.map((entry) => (
-              <div
-                key={entry.name}
-                className={`file-browser-entry ${selectedFile?.name === entry.name && !entry.isDirectory ? 'selected' : ''}`}
-                onClick={() => handleEntryClick(entry)}
-                draggable={!entry.isDirectory}
-                onDragStart={(e) => handleDragStart(e, entry)}
-              >
-                <Icon name={entry.isDirectory ? 'folder' : 'file'} size={18} />
-                <span className="file-browser-entry-name">
-                  <Typography variant="body">{entry.name}</Typography>
-                </span>
-                <span className="file-browser-entry-meta">
-                  {entry.isDirectory ? '' : formatSize(entry.size)}
-                </span>
+          <div className={`file-browser-grid ${selectedFile ? 'with-preview' : ''}`}>
+            {isLoading ? (
+              <div className="file-browser-empty">
+                <Typography variant="body" color="surface-variant">
+                  Carregando...
+                </Typography>
               </div>
-            ))}
-            </>
-          ) : (
-            <div className="file-browser-empty">
-              <Typography variant="body" color="surface-variant">
-                {totalCount > 0 && hiddenCount > 0
-                  ? `${hiddenCount} arquivo(s) oculto(s). Clique no ícone de olho para exibir.`
-                  : 'Pasta vazia'}
-              </Typography>
-            </div>
-          )}
-        </div>
+            ) : error ? (
+              <div className="file-browser-empty">
+                <Typography variant="body" color="surface-variant">
+                  Erro ao listar: {error.message}
+                </Typography>
+              </div>
+            ) : filteredEntries && filteredEntries.length > 0 ? (
+              <>
+                {!showHidden && hiddenCount > 0 && (
+                  <div className="file-browser-hidden-banner">
+                    <Typography variant="body" color="surface-variant">
+                      {hiddenCount} oculto(s)
+                    </Typography>
+                  </div>
+                )}
+                {filteredEntries.map((entry) => (
+                  <div
+                    key={entry.name}
+                    className={`file-browser-entry ${selectedFile?.name === entry.name && !entry.isDirectory ? 'selected' : ''}`}
+                    onClick={() => handleEntryClick(entry)}
+                    draggable={!entry.isDirectory}
+                    onDragStart={(e) => handleDragStart(e, entry)}
+                  >
+                    <Icon name={entry.isDirectory ? 'folder' : 'file'} size={18} />
+                    <span className="file-browser-entry-name">
+                      <Typography variant="body">{entry.name}</Typography>
+                    </span>
+                    <span className="file-browser-entry-meta">
+                      {entry.isDirectory ? '' : formatSize(entry.size)}
+                    </span>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <div className="file-browser-empty">
+                <Typography variant="body" color="surface-variant">
+                  {totalCount > 0 && hiddenCount > 0
+                    ? `${hiddenCount} arquivo(s) oculto(s). Clique no ícone de olho para exibir.`
+                    : 'Pasta vazia'}
+                </Typography>
+              </div>
+            )}
+          </div>
         )}
 
         {selectedFile && (

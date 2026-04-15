@@ -58,7 +58,6 @@ export class McpDtoHelper {
   static MutationDeleteMcpOutput = McpDtoHelper.McpSchema;
 }
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateMcpSchema = McpDtoHelper.CreateMcpSchema;
 export const McpConnectResultSchema = McpDtoHelper.McpConnectResultSchema;

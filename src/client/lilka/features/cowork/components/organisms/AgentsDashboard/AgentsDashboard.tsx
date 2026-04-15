@@ -9,7 +9,6 @@ import { trpc } from '@/client/lilka/service';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './AgentsDashboard.css';
 
 type AgentWithModel = {
   model?: { name: string } | null;
@@ -26,15 +25,15 @@ export const AgentsDashboard: React.FC = () => {
   });
 
   return (
-    <div className="lilka-agents-dashboard">
+    <div className="flex flex-1 flex-col h-full">
       <PanelHeader
         title="Agentes"
         icon="bot"
         onActionClick={() => setActivePanel('CREATE_AGENT')}
         actionLabel="Novo Agente"
       />
-      <div className="agents-content">
-        <div className="agents-header-actions">
+      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
+        <div className="flex items-center justify-between">
           <Typography variant="body" color="surface-variant">
             Gerencie os agentes de inteligência artificial disponíveis no sistema.
           </Typography>
@@ -45,7 +44,7 @@ export const AgentsDashboard: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="agents-list">
+        <div className="flex flex-col gap-[var(--spacing-2)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando agentes...
@@ -69,7 +68,7 @@ export const AgentsDashboard: React.FC = () => {
                   {agent.description}
                 </Typography>
                 {(agent as AgentWithModel).model?.name && (
-                  <div className="agent-card-badges">
+                  <div className="flex flex-wrap gap-[var(--spacing-2)]">
                     <Badge
                       label={(agent as AgentWithModel).model!.name}
                       variant="outline"

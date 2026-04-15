@@ -12,7 +12,7 @@ import { useAgentChat } from '../../../hooks/useAgentChat';
 import { useModels } from '../../../hooks/useModels';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import './AgentHistorySidebar.css';
+import { cn } from '@/client/lilka/lib/utils';
 
 interface Agent {
   id: string;
@@ -209,16 +209,23 @@ export const AgentHistorySidebar: React.FC = () => {
 
   return (
     <div
-      className={`lilka-agent-sidebar ${isDragOver ? 'drag-over' : ''}`}
+      className={cn(
+        'relative flex h-full w-full flex-col border-2 border-transparent bg-[hsl(var(--surface-container-high))] transition-colors',
+        isDragOver && 'border-accent',
+      )}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="chat-header">
-        <div className="chat-header__left">
+      <div className="flex shrink-0 items-center justify-between gap-[var(--spacing-2)] border-b border-[var(--outline-variant)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
+        <div className="flex min-w-0 flex-1 items-center gap-[var(--spacing-2)]">
           <button
             type="button"
-            className={`chat-turbo-btn ${isTurbo ? 'chat-turbo-btn--active' : ''}`}
+            className={cn(
+              'flex cursor-pointer items-center gap-[var(--spacing-1)] whitespace-nowrap rounded-md border border-[var(--outline-variant)] bg-transparent px-[var(--spacing-2)] py-[var(--spacing-1)] font-sans text-xs font-medium text-[var(--on-surface-variant)] transition-colors enabled:hover:border-[var(--warning)] enabled:hover:bg-[hsl(var(--surface-container))] enabled:hover:text-[var(--warning)] disabled:cursor-default disabled:opacity-35',
+              isTurbo &&
+                'bg-[color-mix(in_srgb,var(--warning)_15%,transparent)] border-[var(--warning)] text-[var(--warning)] enabled:hover:bg-[color-mix(in_srgb,var(--warning)_25%,transparent)]',
+            )}
             onClick={toggleTurbo}
             disabled={!turboId}
             title={isTurbo ? 'Turbo ativado — consome mais tokens' : 'Ativar Turbo'}
@@ -232,12 +239,12 @@ export const AgentHistorySidebar: React.FC = () => {
             onChange={handleModelChange}
             placeholder="Selecione um modelo..."
             searchPlaceholder="Buscar modelo ou provedor..."
-            className="chat-header__model-select"
+            className="min-w-0 flex-1"
           />
         </div>
         <button
           type="button"
-          className="chat-new-btn"
+          className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--outline-variant)] bg-transparent text-[var(--on-surface-variant)] transition-colors hover:border-accent hover:bg-[var(--accent-container)] hover:text-accent"
           onClick={() => chat.resetChat()}
           aria-label="Nova conversa"
           title="Nova conversa"
@@ -246,7 +253,7 @@ export const AgentHistorySidebar: React.FC = () => {
         </button>
       </div>
       {activeInputModalities && (
-        <div className="chat-header__badges">
+        <div className="px-[var(--spacing-3)] pb-[var(--spacing-1)]">
           <ModalityBadges
             inputModalities={activeInputModalities}
             outputModalities={activeOutputModalities}
@@ -255,19 +262,22 @@ export const AgentHistorySidebar: React.FC = () => {
         </div>
       )}
 
-      <div className="chat-thread" ref={chatContainerRef}>
+      <div
+        className="relative flex flex-1 min-h-0 flex-col overflow-y-auto p-[var(--spacing-4)]"
+        ref={chatContainerRef}
+      >
         {chat.messages.length === 0 && !isDragOver && (
-          <div className="chat-empty">
-            <div className="chat-empty__icon">
+          <div className="flex flex-1 flex-col items-center justify-center gap-[var(--spacing-3)] text-center">
+            <div className="text-[var(--on-surface-variant)] opacity-30">
               <Icon name={mode === 'turbo' ? 'zap' : 'bot'} size={32} />
             </div>
             <Typography variant="body" color="surface-variant">
               Converse com {displayName}
             </Typography>
-            <div className="chat-empty__suggestions">
+            <div className="mt-[var(--spacing-2)] flex flex-col gap-[var(--spacing-2)]">
               <button
                 type="button"
-                className="chat-empty__suggestion"
+                className="cursor-pointer rounded-md border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] px-[var(--spacing-3)] py-[var(--spacing-2)] font-sans text-xs text-[var(--on-surface-variant)] transition-colors hover:border-accent hover:bg-[hsl(var(--surface-container-high))] hover:text-[var(--on-surface)]"
                 onClick={() => {
                   chat.setInput('O que você pode fazer?');
                 }}
@@ -276,7 +286,7 @@ export const AgentHistorySidebar: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="chat-empty__suggestion"
+                className="cursor-pointer rounded-md border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] px-[var(--spacing-3)] py-[var(--spacing-2)] font-sans text-xs text-[var(--on-surface-variant)] transition-colors hover:border-accent hover:bg-[hsl(var(--surface-container-high))] hover:text-[var(--on-surface)]"
                 onClick={() => {
                   chat.setInput('Me ajude com uma tarefa');
                 }}
@@ -311,7 +321,7 @@ export const AgentHistorySidebar: React.FC = () => {
       </div>
 
       {attachments.length > 0 && (
-        <div className="chat-attachment-bar sidebar-attachment-bar">
+        <div className="flex flex-wrap gap-[var(--spacing-1)] border-t border-[var(--outline-variant)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
           {attachments.map((a) => (
             <FileAttachmentChip
               key={a.id}
@@ -323,10 +333,10 @@ export const AgentHistorySidebar: React.FC = () => {
         </div>
       )}
 
-      <div className="chat-input-bar">
+      <div className="mx-[var(--spacing-3)] mb-[var(--spacing-3)] mt-[var(--spacing-2)] flex shrink-0 items-end gap-[var(--spacing-2)] rounded-md border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] p-[var(--spacing-3)] transition-colors focus-within:border-accent">
         <textarea
           ref={inputRef}
-          className="chat-input-field"
+          className="max-h-[30vh] min-h-[24px] flex-1 resize-none overflow-y-auto border-0 bg-transparent font-sans text-sm leading-[1.5] text-[var(--on-surface)] outline-none disabled:opacity-50 placeholder:text-[var(--on-surface-variant)]"
           value={chat.input}
           onChange={handleTextareaChange}
           onKeyDown={handleKeyDown}
@@ -336,7 +346,7 @@ export const AgentHistorySidebar: React.FC = () => {
         />
         <button
           type="button"
-          className="chat-send-button"
+          className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-accent text-[var(--on-accent)] transition-colors enabled:hover:bg-[var(--accent-hover)] disabled:cursor-default disabled:opacity-30"
           onClick={handleSend}
           disabled={(!chat.input.trim() && attachments.length === 0) || !activeAgentId}
           aria-label="Enviar"

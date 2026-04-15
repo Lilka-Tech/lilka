@@ -17,8 +17,8 @@ import {
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from '../../domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from '../../domain/use-cases/query-command-by-id.use-case';
-import { QueryCommandsByAgentUseCase } from '../../domain/use-cases/query-commands-by-agent.use-case';
 import { QueryCommandsUseCase } from '../../domain/use-cases/query-commands.use-case';
+import { QueryCommandsByAgentUseCase } from '../../domain/use-cases/query-commands-by-agent.use-case';
 import { UpdateCommandUseCase } from '../../domain/use-cases/update-command.use-case';
 import { CommandFormatter } from '../formatters/command.formatter';
 

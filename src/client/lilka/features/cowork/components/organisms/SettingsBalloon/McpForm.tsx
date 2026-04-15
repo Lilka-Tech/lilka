@@ -4,6 +4,7 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
+import { cn } from '@/client/lilka/lib/utils';
 import type { McpFormState } from './types';
 
 interface McpFormProps {
@@ -18,6 +19,11 @@ interface McpFormProps {
   onCancel: () => void;
 }
 
+const TRANSPORT_BTN_BASE =
+  'flex-1 cursor-pointer rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-2)] text-[length:var(--text-xs)] font-medium text-[var(--on-surface-variant)] transition-[border-color,background,color] duration-[var(--transition-fast)]';
+const TRANSPORT_BTN_ACTIVE =
+  'border-accent bg-[var(--accent-container)] text-[var(--on-primary-container)]';
+
 export const McpForm: React.FC<McpFormProps> = ({
   editingId,
   formState,
@@ -30,12 +36,10 @@ export const McpForm: React.FC<McpFormProps> = ({
   onCancel,
 }) => {
   return (
-    <div className="mcps-form-pane">
-      <div className="mcp-form-header">
-        <Typography variant="title" className="section-title">
-          {editingId ? 'Editar MCP' : 'Novo MCP'}
-        </Typography>
-        <div className="json-toggle">
+    <div className="flex flex-col gap-[var(--spacing-4)]">
+      <div className="flex items-center justify-between">
+        <Typography variant="title">{editingId ? 'Editar MCP' : 'Novo MCP'}</Typography>
+        <div className="flex items-center gap-[var(--spacing-2)]">
           <Typography variant="label" color="surface-variant">
             JSON
           </Typography>
@@ -44,15 +48,13 @@ export const McpForm: React.FC<McpFormProps> = ({
       </div>
 
       {useJsonMode ? (
-        <Card variant="outlined" className="mcp-form-section">
-          <div className="json-editor-wrap">
+        <Card variant="outlined" className="p-[var(--spacing-4)]">
+          <div className="flex flex-col gap-[var(--spacing-2)]">
             <label htmlFor="mcp-json">
-              <Typography variant="label" className="field-label">
-                Configuracao JSON
-              </Typography>
+              <Typography variant="label">Configuracao JSON</Typography>
               <textarea
                 id="mcp-json"
-                className="lilka-textarea json-textarea"
+                className="box-border w-full resize-y rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-3)] font-[var(--font-family-mono)] text-[length:var(--text-xs)] text-[var(--on-surface)] outline-none transition-colors duration-[var(--transition-fast)] focus:border-accent"
                 placeholder={'{\n  "name": "...",\n  "transport": "...",\n  ...\n}'}
                 value={formState.jsonRaw}
                 onChange={(e) => onFormChange({ jsonRaw: e.target.value })}
@@ -70,8 +72,8 @@ export const McpForm: React.FC<McpFormProps> = ({
           </div>
         </Card>
       ) : (
-        <Card variant="outlined" className="mcp-form-section">
-          <div className="settings-form">
+        <Card variant="outlined" className="p-[var(--spacing-4)]">
+          <div className="flex flex-col gap-[var(--spacing-4)]">
             <FormField
               label="Nome"
               placeholder="github-mcp"
@@ -81,20 +83,24 @@ export const McpForm: React.FC<McpFormProps> = ({
               required
             />
 
-            <div className="transport-select-wrap">
-              <Typography variant="label" className="field-label">
-                Transporte
-              </Typography>
-              <div className="transport-options">
+            <div className="flex flex-col gap-[var(--spacing-2)]">
+              <Typography variant="label">Transporte</Typography>
+              <div className="flex gap-[var(--spacing-2)]">
                 <button
-                  className={`transport-btn ${formState.transport === 'stdio' ? 'active' : ''}`}
+                  className={cn(
+                    TRANSPORT_BTN_BASE,
+                    formState.transport === 'stdio' && TRANSPORT_BTN_ACTIVE,
+                  )}
                   onClick={() => onFormChange({ transport: 'stdio' })}
                   type="button"
                 >
                   STDIO
                 </button>
                 <button
-                  className={`transport-btn ${formState.transport === 'sse' ? 'active' : ''}`}
+                  className={cn(
+                    TRANSPORT_BTN_BASE,
+                    formState.transport === 'sse' && TRANSPORT_BTN_ACTIVE,
+                  )}
                   onClick={() => onFormChange({ transport: 'sse' })}
                   type="button"
                 >
@@ -143,7 +149,7 @@ export const McpForm: React.FC<McpFormProps> = ({
         </Card>
       )}
 
-      <div className="mcp-form-actions">
+      <div className="mt-[var(--spacing-2)] flex justify-end gap-[var(--spacing-3)]">
         <Button variant="cancel" onClick={onCancel}>
           Cancelar
         </Button>

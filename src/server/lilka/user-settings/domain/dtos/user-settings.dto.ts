@@ -67,10 +67,12 @@ export const ModelPreferenceSchema = UserSettingsDtoHelper.ModelPreferenceSchema
 
 export const QueryUserSettingsInput = UserSettingsDtoHelper.QueryUserSettingsInput;
 export const QueryUserSettingsOutput = UserSettingsDtoHelper.QueryUserSettingsOutput;
-export const MutationUpdateUserSettingsInput = UserSettingsDtoHelper.MutationUpdateUserSettingsInput;
+export const MutationUpdateUserSettingsInput =
+  UserSettingsDtoHelper.MutationUpdateUserSettingsInput;
 export const MutationUpdateUserSettingsOutput =
   UserSettingsDtoHelper.MutationUpdateUserSettingsOutput;
-export const MutationAddModelPreferenceInput = UserSettingsDtoHelper.MutationAddModelPreferenceInput;
+export const MutationAddModelPreferenceInput =
+  UserSettingsDtoHelper.MutationAddModelPreferenceInput;
 export const MutationAddModelPreferenceOutput =
   UserSettingsDtoHelper.MutationAddModelPreferenceOutput;
 export const MutationRemoveModelPreferenceInput =
@@ -91,6 +93,5 @@ export type RemoveModelPreferenceInput = z.infer<
 >;
 export type UserSettingsDto = z.infer<typeof UserSettingsDtoHelper.UserSettingsSchema>;
 export type ModelPreferenceDto = z.infer<typeof UserSettingsDtoHelper.ModelPreferenceSchema>;
-
 
 // tRPC re-exports: expose Helper members as top-level consts

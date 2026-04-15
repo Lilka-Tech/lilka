@@ -95,6 +95,5 @@ export type StepOutputDto = z.infer<typeof AgencyDtoHelper.StepOutputSchema>;
 export type AgencyRefDto = z.infer<typeof AgencyDtoHelper.AgencyRefSchema>;
 export type WriteAgencyOutputInput = z.infer<typeof AgencyDtoHelper.WriteAgencyOutputInputSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const OutputFormatEnum = AgencyDtoHelper.OutputFormatEnum;

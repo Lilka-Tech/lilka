@@ -1,101 +1,56 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
-import { ProviderEntity } from '../entities/provider.entity';
-import { ProvidersRepository } from '../repositories/providers.repository';
-import { ProviderClassifierService } from './provider-classifier.service';
+import { Injectable } from '@nestjs/common';
+import type { ProviderEntity } from '../entities/provider.entity';
+import { CreateProviderUseCase } from '../use-cases/create-provider.use-case';
+import { DeleteProviderUseCase } from '../use-cases/delete-provider.use-case';
+import type {
+  ProviderCreateData,
+  ProviderUpdateData,
+  SyncAllModelsResult,
+} from '../use-cases/provider-data.types';
+import { QueryProviderByIdUseCase } from '../use-cases/query-provider-by-id.use-case';
+import { QueryProvidersUseCase } from '../use-cases/query-providers.use-case';
+import { SyncAllModelsUseCase } from '../use-cases/sync-all-models.use-case';
+import { UpdateProviderUseCase } from '../use-cases/update-provider.use-case';
 
-export interface ProviderCreateData {
-  name: ProviderName;
-  baseUrl: string;
-  apiKey?: string;
-}
-
-export interface ProviderUpdateData extends Partial<ProviderCreateData> {
-  id: string;
-}
+// Re-export data types for backward compatibility (adapter/contract import from here).
+export type {
+  ProviderCreateData,
+  ProviderUpdateData,
+  SyncAllModelsResult,
+} from '../use-cases/provider-data.types';
 
 @Injectable()
 export class ProviderService {
-  private readonly logger = new Logger(ProviderService.name);
-
   constructor(
-    private readonly providersRepository: ProvidersRepository,
-    private readonly modelSync: ModelsSeed,
+    private readonly queryProvidersUseCase: QueryProvidersUseCase,
+    private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
+    private readonly createProviderUseCase: CreateProviderUseCase,
+    private readonly updateProviderUseCase: UpdateProviderUseCase,
+    private readonly deleteProviderUseCase: DeleteProviderUseCase,
+    private readonly syncAllModelsUseCase: SyncAllModelsUseCase,
   ) {}
 
-  async queryProviders(): Promise<ProviderEntity[]> {
-    return this.providersRepository.findAll();
+  queryProviders(): Promise<ProviderEntity[]> {
+    return this.queryProvidersUseCase.execute();
   }
 
-  async queryProviderById(id: string): Promise<ProviderEntity | null> {
-    this.logger.log(`Fetching provider: ${id}`);
-    return this.providersRepository.findById(id);
+  queryProviderById(id: string): Promise<ProviderEntity | null> {
+    return this.queryProviderByIdUseCase.execute(id);
   }
 
-  async createProvider(data: ProviderCreateData): Promise<ProviderEntity> {
-    return this.providersRepository.create(data);
+  createProvider(data: ProviderCreateData): Promise<ProviderEntity> {
+    return this.createProviderUseCase.execute(data);
   }
 
-  async updateProvider(data: ProviderUpdateData): Promise<ProviderEntity | null> {
-    const existingProvider = await this.queryProviderById(data.id);
-    if (!existingProvider) return null;
-
-    // Re-seed models whenever the apiKey changes (remote providers) or
-    // whenever a local provider's baseUrl changes (e.g. LM Studio was
-    // reconfigured), since either can shift the remote model catalogue.
-    const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
-    const baseUrlChanged = data.baseUrl && data.baseUrl !== existingProvider.baseUrl;
-    const isLocal = ProviderClassifierService.isLocalProvider(existingProvider.name);
-    const shouldSeedModels = apiKeyChanged || (isLocal && baseUrlChanged);
-
-    const { id, ...payload } = data;
-    await this.providersRepository.update(id, payload);
-    const updatedProvider = await this.queryProviderById(id);
-
-    if (shouldSeedModels && updatedProvider) {
-      await this.modelSync.seedModels(
-        updatedProvider.id,
-        {
-          name: updatedProvider.name,
-          baseUrl: updatedProvider.baseUrl,
-        },
-        updatedProvider.apiKey,
-      );
-    }
-
-    return updatedProvider;
+  updateProvider(data: ProviderUpdateData): Promise<ProviderEntity | null> {
+    return this.updateProviderUseCase.execute(data);
   }
 
-  async syncAllModels(): Promise<{
-    synced: number;
-    failed: Array<{ provider: string; error: string }>;
-  }> {
-    const providers = await this.queryProviders();
-    let synced = 0;
-    const failed: Array<{ provider: string; error: string }> = [];
-
-    for (const provider of providers) {
-      const isLocal = ProviderClassifierService.isLocalProvider(provider.name);
-      if (!provider.apiKey && !isLocal) continue;
-
-      try {
-        await this.modelSync.seedModels(
-          provider.id,
-          { name: provider.name, baseUrl: provider.baseUrl },
-          provider.apiKey,
-        );
-        synced++;
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        failed.push({ provider: provider.name, error });
-      }
-    }
-
-    return { synced, failed };
+  deleteProvider(id: string): Promise<void> {
+    return this.deleteProviderUseCase.execute(id);
   }
 
-  async deleteProvider(id: string): Promise<void> {
-    await this.providersRepository.delete(id);
+  syncAllModels(): Promise<SyncAllModelsResult> {
+    return this.syncAllModelsUseCase.execute();
   }
 }

@@ -4,6 +4,7 @@ import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { Button } from '@/client/lilka/components/ui/button';
+import { cn } from '@/client/lilka/lib/utils';
 import type { McpListItem } from './types';
 
 interface McpSettingsProps {
@@ -15,11 +16,18 @@ interface McpSettingsProps {
   onNew: () => void;
 }
 
+const PANE_CLASS =
+  'flex flex-col gap-[var(--spacing-4)] border-r border-[var(--outline-variant)] pr-[var(--spacing-6)]';
+const SKELETON_CARD_CLASS =
+  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CLASS =
+  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+
 const McpSkeleton: React.FC = () => (
-  <div className="mcps-list-pane">
-    <div className="settings-skeleton" style={{ width: '50%', height: '20px' }} />
+  <div className={PANE_CLASS}>
+    <div className={SKELETON_CLASS} style={{ width: '50%', height: '20px' }} />
     {[1, 2].map((i) => (
-      <div key={i} className="settings-skeleton settings-skeleton-card" />
+      <div key={i} className={SKELETON_CARD_CLASS} />
     ))}
   </div>
 );
@@ -33,11 +41,9 @@ export const McpSettings: React.FC<McpSettingsProps> = ({
   onNew,
 }) => {
   return (
-    <div className="mcps-list-pane">
-      <div className="mcps-list-header">
-        <Typography variant="title" className="section-title">
-          Servidores MCP
-        </Typography>
+    <div className={PANE_CLASS}>
+      <div className="mb-[var(--spacing-2)] flex items-center justify-between">
+        <Typography variant="title">Servidores MCP</Typography>
         <Button variant="secondary" size="sm" onClick={onNew}>
           + Novo
         </Button>
@@ -45,17 +51,23 @@ export const McpSettings: React.FC<McpSettingsProps> = ({
       {isLoading ? (
         <McpSkeleton />
       ) : mcps && mcps.length > 0 ? (
-        <div className="mcps-list">
+        <div className="flex flex-col gap-[var(--spacing-2)]">
           {mcps.map((mcp) => (
             <Card
               key={mcp.id}
               variant="outlined"
-              className={`mcp-list-item-card ${editingId === mcp.id ? 'active' : ''}`}
+              className={cn(
+                'group cursor-pointer px-[var(--spacing-4)] py-[var(--spacing-3)]',
+                editingId === mcp.id && 'border-accent bg-[var(--accent-container)]',
+              )}
               onClick={() => onEdit(mcp)}
             >
-              <div className="mcp-list-item-content">
-                <div className="mcp-list-item-info">
-                  <Typography variant="body" className="mcp-item-name">
+              <div className="flex w-full items-center justify-between">
+                <div className="flex flex-col gap-[2px] overflow-hidden">
+                  <Typography
+                    variant="body"
+                    className="overflow-hidden text-ellipsis whitespace-nowrap"
+                  >
                     {mcp.name}
                   </Typography>
                   <Typography variant="label" color="surface-variant">
@@ -64,7 +76,7 @@ export const McpSettings: React.FC<McpSettingsProps> = ({
                 </div>
                 <button
                   type="button"
-                  className="mcp-delete-btn"
+                  className="flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] opacity-40 transition-[opacity,color,background] duration-[var(--transition-fast)] hover:bg-[var(--error-container)] hover:text-[var(--error)] group-hover:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(mcp.id, mcp.name);

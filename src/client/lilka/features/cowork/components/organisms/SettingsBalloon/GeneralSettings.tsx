@@ -13,11 +13,18 @@ import {
   type UserSettingsFormState,
 } from '../UserSettings/user-settings-form';
 
+const SKELETON_CLASS =
+  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CARD_CLASS =
+  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const GROUP_TITLE_CLASS =
+  'block mb-[var(--spacing-3)] font-semibold tracking-[0.03em] uppercase text-[length:var(--text-xs)] text-[var(--on-surface-variant)]';
+
 const GeneralSkeleton: React.FC = () => (
-  <div className="general-settings">
-    <div className="settings-skeleton" style={{ width: '70%', height: '16px' }} />
-    <div className="settings-skeleton settings-skeleton-card" />
-    <div className="settings-skeleton settings-skeleton-card" />
+  <div className="flex flex-col gap-[var(--spacing-4)]">
+    <div className={SKELETON_CLASS} style={{ width: '70%', height: '16px' }} />
+    <div className={SKELETON_CARD_CLASS} />
+    <div className={SKELETON_CARD_CLASS} />
   </div>
 );
 
@@ -46,16 +53,20 @@ export const GeneralSettings: React.FC = () => {
   }
 
   return (
-    <div className="general-settings">
-      <Typography variant="body" color="surface-variant" className="general-settings-hint">
+    <div className="flex flex-col gap-[var(--spacing-4)]">
+      <Typography
+        variant="body"
+        color="surface-variant"
+        className="mb-[var(--spacing-1)]"
+      >
         Configuracoes padrao de geracao de texto e execucao de agentes.
       </Typography>
 
-      <Card variant="outlined" className="general-settings-card">
-        <Typography variant="label" className="general-settings-group-title">
+      <Card variant="outlined" className="p-[var(--spacing-5)]">
+        <Typography variant="label" className={GROUP_TITLE_CLASS}>
           Geracao de Texto
         </Typography>
-        <div className="general-settings-fields">
+        <div className="flex flex-col gap-[var(--spacing-3)]">
           <FormField
             label="Temperatura"
             type="number"
@@ -76,7 +87,7 @@ export const GeneralSettings: React.FC = () => {
             placeholder="Sem limite"
             helperText="Limite maximo de tokens na resposta"
           />
-          <div className="general-settings-row">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-[var(--spacing-3)]">
             <FormField
               label="Top P"
               type="number"
@@ -114,11 +125,11 @@ export const GeneralSettings: React.FC = () => {
         </div>
       </Card>
 
-      <Card variant="outlined" className="general-settings-card">
-        <Typography variant="label" className="general-settings-group-title">
+      <Card variant="outlined" className="p-[var(--spacing-5)]">
+        <Typography variant="label" className={GROUP_TITLE_CLASS}>
           Execucao
         </Typography>
-        <div className="general-settings-fields">
+        <div className="flex flex-col gap-[var(--spacing-3)]">
           <FormField
             label={`Timeout por Step (${Math.round(form.defaultTimeout / 1000)}s)`}
             type="number"
@@ -128,11 +139,9 @@ export const GeneralSettings: React.FC = () => {
             onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
             helperText="Tempo maximo por step em ms. Cada tool call reinicia o timer."
           />
-          <div className="general-settings-row">
-            <div className="general-settings-field">
-              <Typography variant="label" className="field-label">
-                Execucao de Tools
-              </Typography>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-[var(--spacing-3)]">
+            <div className="flex flex-col gap-[var(--spacing-2)]">
+              <Typography variant="label">Execucao de Tools</Typography>
               <Select
                 value={form.toolExecutionMode}
                 onValueChange={(val) =>
@@ -145,10 +154,8 @@ export const GeneralSettings: React.FC = () => {
                 ]}
               />
             </div>
-            <div className="general-settings-field">
-              <Typography variant="label" className="field-label">
-                Streaming
-              </Typography>
+            <div className="flex flex-col gap-[var(--spacing-2)]">
+              <Typography variant="label">Streaming</Typography>
               <div className="flex items-center gap-2">
                 <Switch
                   checked={form.enableStreaming}
@@ -163,7 +170,7 @@ export const GeneralSettings: React.FC = () => {
         </div>
       </Card>
 
-      <div className="general-settings-actions">
+      <div className="flex justify-end">
         <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
           {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar'}
         </Button>

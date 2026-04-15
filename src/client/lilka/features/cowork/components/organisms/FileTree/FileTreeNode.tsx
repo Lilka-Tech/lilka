@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
-import './FileTreeNode.css';
 
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git', '.next', 'dist', '.turbo']);
 
@@ -54,12 +54,20 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
   return (
     <div>
       <div
-        className={`file-tree-node${isSelected ? ' selected' : ''}`}
+        className={cn(
+          'flex cursor-pointer select-none items-center rounded-[var(--radius-sm)] py-[2px] transition-colors duration-100',
+          'hover:bg-surface-container-high',
+          isSelected && 'bg-surface-container-highest',
+        )}
         style={{ paddingLeft: `${depth * 16}px` }}
         onClick={handleClick}
       >
         <span
-          className={`file-tree-chevron${isExpanded ? ' expanded' : ''}${!isDirectory ? ' hidden' : ''}`}
+          className={cn(
+            'flex h-4 w-4 items-center justify-center text-[var(--on-surface-variant)] transition-transform duration-150',
+            isExpanded && 'rotate-90',
+            !isDirectory && 'invisible',
+          )}
         >
           <Icon name="chevron-right" size={12} />
         </span>
@@ -68,10 +76,12 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
           size={14}
           style={{ marginRight: 4, flexShrink: 0 }}
         />
-        <span className="file-tree-name">{name}</span>
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">
+          {name}
+        </span>
       </div>
       {isExpanded && sortedChildren && (
-        <div className="file-tree-children">
+        <div className="flex flex-col">
           {sortedChildren.map((entry) => (
             <FileTreeNode
               key={entry.name}

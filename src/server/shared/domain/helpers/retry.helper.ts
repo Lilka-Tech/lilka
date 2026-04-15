@@ -1,13 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { RetryOptions } from '../types/retry-options.type';
 
-export interface RetryOptions {
-  retries: number;
-  initialMs: number;
-}
-
-@Injectable()
 export class RetryHelper {
-  async withBackoff<T>(fn: () => Promise<T>, options: RetryOptions): Promise<T> {
+  static async withBackoff<T>(fn: () => Promise<T>, options: RetryOptions): Promise<T> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= options.retries; attempt++) {
       try {

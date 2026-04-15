@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useCommandExecution } from '../../../hooks/useExecution';
-import './CommandExecutionModal.css';
 
 interface CommandExecutionModalProps {
   commandId: string;
@@ -36,20 +35,26 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
   };
 
   return (
-    <div className="command-execution-overlay" onClick={onClose}>
-      <div className="command-execution-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="command-execution-header">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(0,0,0,0.6)]"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[80vh] w-[600px] max-w-[90vw] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-high))]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--outline-variant)] px-[var(--spacing-6)] py-[var(--spacing-4)]">
           <Typography variant="title">Executar: {commandName}</Typography>
           <Button variant="ghost" size="sm" onClick={onClose}>
             Fechar
           </Button>
         </div>
-        <div className="command-execution-body">
+        <div className="flex flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-6)]">
           <Typography variant="label" color="surface-variant">
             Input
           </Typography>
           <textarea
-            className="command-execution-input"
+            className="min-h-[80px] resize-y rounded-sm border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] p-[var(--spacing-3)] font-sans text-sm text-[var(--on-surface)] focus:border-accent focus:outline-none"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Digite o input para o comando..."
@@ -63,11 +68,13 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
             {execution.isExecuting ? 'Executando...' : 'Executar'}
           </Button>
           {output && (
-            <div className="command-execution-output">
+            <div className="flex flex-col gap-[var(--spacing-2)]">
               <Typography variant="label" color="surface-variant">
                 Saída:
               </Typography>
-              <pre>{output}</pre>
+              <pre className="m-0 max-h-[300px] overflow-y-auto whitespace-pre-wrap break-words rounded-sm bg-[hsl(var(--surface-container))] p-[var(--spacing-4)] text-sm text-[var(--on-surface)]">
+                {output}
+              </pre>
             </div>
           )}
         </div>

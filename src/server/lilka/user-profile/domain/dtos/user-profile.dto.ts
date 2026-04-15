@@ -36,5 +36,4 @@ export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileIn
   DomainLinkProfileInput;
 export type UserProfileDto = z.infer<typeof UserProfileDtoHelper.UserProfileOutputSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts

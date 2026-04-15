@@ -34,7 +34,6 @@ export type QueryToolsOutput = z.infer<typeof ToolDtoHelper.QueryToolsOutput>;
 export type QueryToolByIdInput = z.infer<typeof ToolDtoHelper.QueryToolByIdInput>;
 export type QueryToolByIdOutput = z.infer<typeof ToolDtoHelper.QueryToolByIdOutput>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const QueryToolByIdInput = ToolDtoHelper.QueryToolByIdInput;
 export const QueryToolByIdOutput = ToolDtoHelper.QueryToolByIdOutput;

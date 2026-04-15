@@ -41,7 +41,6 @@ export type CreateProviderInput = z.infer<typeof ProviderDtoHelper.CreateProvide
 export type UpdateProviderInput = z.infer<typeof ProviderDtoHelper.UpdateProviderSchema>;
 export type ProviderDto = z.infer<typeof ProviderDtoHelper.ProviderSchema>;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateProviderSchema = ProviderDtoHelper.CreateProviderSchema;
 export const MutationCreateProviderInput = ProviderDtoHelper.MutationCreateProviderInput;

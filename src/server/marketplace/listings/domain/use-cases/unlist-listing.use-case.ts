@@ -20,7 +20,9 @@ export class UnlistListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(`Seller ${sellerId} attempted to unlist listing ${listingId} owned by ${listing.sellerId}`);
+      this.logger.warn(
+        `Seller ${sellerId} attempted to unlist listing ${listingId} owned by ${listing.sellerId}`,
+      );
       throw new ForbiddenException('Forbidden');
     }
     listing.status = 'unlisted';

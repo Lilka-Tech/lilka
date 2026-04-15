@@ -26,7 +26,9 @@ export class PublishListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(`Seller ${sellerId} attempted to publish listing ${listingId} owned by ${listing.sellerId}`);
+      this.logger.warn(
+        `Seller ${sellerId} attempted to publish listing ${listingId} owned by ${listing.sellerId}`,
+      );
       throw new ForbiddenException('Forbidden');
     }
     const parseResult = LilkaPackageSchema.safeParse(listing.packageJson);

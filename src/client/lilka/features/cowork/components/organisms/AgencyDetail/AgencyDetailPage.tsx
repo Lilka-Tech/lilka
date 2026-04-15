@@ -16,7 +16,6 @@ import { AgencyChat } from './AgencyChat';
 import { AgencySettingsBar } from './AgencySettingsBar';
 import { KanbanBoard } from './KanbanBoard/KanbanBoard';
 import { WorkflowBuilder } from './WorkflowBuilder/WorkflowBuilder';
-import './AgencyDetail.css';
 
 export const AgencyDetailPage: React.FC = () => {
   const { setActivePanel, selectedAgencyId } = useWorkspace();
@@ -70,7 +69,7 @@ export const AgencyDetailPage: React.FC = () => {
         error={error || (!isLoading && !agency)}
         entityName="agência"
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-        wrapperClassName="lilka-agency-detail-page"
+        wrapperClassName="flex flex-1 flex-col h-full bg-transparent"
       >
         <div />
       </DetailPageShell>
@@ -78,18 +77,18 @@ export const AgencyDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="lilka-agency-detail-page">
+    <div className="flex flex-1 flex-col h-full bg-transparent">
       <PanelHeader
         title={agency.name}
         icon="network"
         onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
       />
 
-      <div className="agency-detail-body">
+      <div className="relative flex flex-1 min-h-0">
         {/* Main content */}
-        <div className="agency-detail-content">
+        <div className="flex flex-1 flex-col gap-[var(--spacing-6)] min-w-0 overflow-y-auto p-[var(--spacing-6)]">
           {/* Tab Bar */}
-          <div className="agency-tab-bar">
+          <div className="flex shrink-0 border-b border-[var(--outline-variant)] -mx-[var(--spacing-6)] mb-0 px-[var(--spacing-6)]">
             <TabItem
               label="Tasks"
               active={activeTab === 'tasks'}
@@ -104,14 +103,14 @@ export const AgencyDetailPage: React.FC = () => {
 
           {/* Tab Content */}
           {activeTab === 'tasks' ? (
-            <div className="agency-tab-content">
+            <div className="flex flex-1 flex-col min-h-0">
               <KanbanBoard agencyId={selectedAgencyId} />
             </div>
           ) : (
             <>
               <WorkflowBuilder agencyId={selectedAgencyId} agencyName={agency.name} />
 
-              <div className="agency-workflow-actions">
+              <div className="flex shrink-0 gap-[var(--spacing-3)]">
                 <Button variant="primary" onClick={() => setActiveTab('tasks')}>
                   Salvar
                 </Button>
@@ -135,28 +134,31 @@ export const AgencyDetailPage: React.FC = () => {
 
         {/* Settings lateral panel */}
         {isSettingsOpen && (
-          <aside className="agency-settings-panel">
-            <div className="agency-settings-panel__header">
+          <aside className="flex w-[360px] shrink-0 flex-col overflow-hidden border-l border-[var(--outline-variant)] bg-[hsl(var(--surface-basis))]">
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--outline-variant)] p-[var(--spacing-4)]">
               <Typography variant="title">Gerenciar Agência</Typography>
               <button
                 type="button"
-                className="agency-settings-panel__close"
+                className="flex cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-[var(--spacing-1)] text-[var(--on-surface-variant)] transition-colors hover:bg-[hsl(var(--surface-container-high))]"
                 onClick={() => setIsSettingsOpen(false)}
               >
                 <Icon name="x" size={16} />
               </button>
             </div>
 
-            <div className="agency-settings-panel__content">
+            <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
               <AgencySettingsBar agency={agency} agencyId={selectedAgencyId} />
 
               {/* Danger Zone */}
-              <div className="agency-danger-zone">
-                <Typography variant="label" className="agency-danger-zone__title">
+              <div className="overflow-hidden rounded-md border border-[color-mix(in_srgb,var(--error)_30%,transparent)]">
+                <Typography
+                  variant="label"
+                  className="block bg-[color-mix(in_srgb,var(--error)_10%,transparent)] px-[var(--spacing-3)] py-[var(--spacing-2)] text-xs font-semibold tracking-wide text-[var(--error)]"
+                >
                   Zona de Perigo
                 </Typography>
-                <div className="agency-danger-zone__content">
-                  <div className="agency-danger-zone__info">
+                <div className="flex items-center justify-between gap-[var(--spacing-3)] p-[var(--spacing-3)]">
+                  <div className="flex min-w-0 flex-col gap-0.5">
                     <Typography variant="body">Excluir esta agência</Typography>
                     <Typography variant="label" color="surface-variant">
                       Esta ação é permanente e não pode ser desfeita. Todos os steps e configurações

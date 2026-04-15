@@ -1,6 +1,6 @@
+import { Icon } from '@client/lilka/components/atoms/Icon/Icon';
 import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
 import { useCallback, useRef, useState } from 'react';
-import { Icon } from '@client/lilka/components/atoms/Icon/Icon';
 import './ModeSwitcher.css';
 
 export function ModeSwitcher() {

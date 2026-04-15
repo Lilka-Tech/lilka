@@ -45,7 +45,6 @@ export type MutationDeleteSkillGroupOutput = z.infer<
   typeof SkillGroupDtoHelper.MutationDeleteSkillGroupOutput
 >;
 
-
 // tRPC re-exports: expose Helper members as top-level consts
 export const CreateSkillGroupSchema = SkillGroupDtoHelper.CreateSkillGroupSchema;
 export const MutationDeleteSkillGroupInput = SkillGroupDtoHelper.MutationDeleteSkillGroupInput;

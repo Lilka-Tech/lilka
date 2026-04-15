@@ -5,6 +5,7 @@ import { CopyButton } from '@/client/lilka/components/molecules/ChatMessage/Copy
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { cn } from '@/client/lilka/lib/utils';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { trpc } from '@/client/lilka/service';
@@ -20,7 +21,6 @@ import {
   hasStepLiveTrace,
   type StepExecutionRecord,
 } from './task-detail.helpers';
-import './TaskDetailModal.css';
 
 interface TaskDetailModalProps {
   task: TaskWithPosition;
@@ -42,27 +42,55 @@ const STATUS_BADGE: Record<
   waiting: { variant: 'outline', label: 'Aguardando' },
 };
 
+const STEP_BORDER: Record<string, string> = {
+  completed: 'border-[color-mix(in_srgb,var(--success)_30%,transparent)]',
+  running:
+    'border-[color-mix(in_srgb,var(--warning)_40%,transparent)] shadow-[0_0_8px_color-mix(in_srgb,var(--warning)_15%,transparent)] animate-step-pulse',
+  failed: 'border-[color-mix(in_srgb,var(--error)_30%,transparent)]',
+  pending: 'border-[var(--outline-variant)] opacity-50',
+};
+
+const ioLabelCls = 'mb-0.5 text-[0.65rem] uppercase tracking-wide';
+const ioBlockBase =
+  'flex flex-col gap-[var(--spacing-1)] rounded-sm border px-[var(--spacing-3)] py-[var(--spacing-2)]';
+const ioBlockInput =
+  'border-[color-mix(in_srgb,hsl(var(--accent))_24%,transparent)] bg-[color-mix(in_srgb,hsl(var(--accent))_8%,hsl(var(--surface-container-low)))]';
+const ioBlockOutput =
+  'border-[color-mix(in_srgb,var(--success)_24%,transparent)] bg-[color-mix(in_srgb,var(--success)_8%,hsl(var(--surface-container-low)))]';
+const ioBlockError =
+  'border-[color-mix(in_srgb,var(--error)_24%,transparent)] bg-[color-mix(in_srgb,var(--error)_8%,hsl(var(--surface-container-low)))]';
+const ioTextCls =
+  'max-h-[120px] overflow-y-auto whitespace-pre-wrap text-sm leading-[1.45] text-[var(--on-surface)]';
+const runningIndicator =
+  'flex items-center gap-1.5 text-xs text-[var(--warning)]';
+
 const LiveToolCall: React.FC<{ tc: ToolCallProgress }> = ({ tc }) => {
   const [collapsed, setCollapsed] = useState(true);
   return (
-    <div className="step-live-tool">
+    <div className="overflow-hidden rounded-sm border border-[var(--outline-variant)] bg-[hsl(var(--surface-container))] text-xs">
       <div
-        className="step-live-tool__header"
+        className="flex cursor-pointer items-center gap-[var(--spacing-1)] bg-[hsl(var(--surface-container-low))] px-[var(--spacing-2)] py-[var(--spacing-1)] text-[var(--on-surface-variant)]"
         onClick={() => setCollapsed(!collapsed)}
-        style={{ cursor: 'pointer' }}
       >
         <span
-          className={`step-live-tool__status ${tc.status === 'done' ? 'step-live-tool__status--done' : ''}`}
+          className={cn(
+            'text-[0.65rem] text-[var(--warning)]',
+            tc.status === 'done' && 'text-[var(--success)]',
+          )}
         >
           {tc.status === 'done' ? 'OK' : '...'}
         </span>
-        <span className="step-live-tool__name">{tc.toolName}</span>
+        <span className="font-medium text-[var(--on-surface)]">{tc.toolName}</span>
       </div>
       {!collapsed && (
-        <div className="step-live-tool__body">
-          {tc.args != null && <pre>{JSON.stringify(tc.args, null, 2)}</pre>}
+        <div className="max-h-20 overflow-y-auto px-[var(--spacing-2)] py-[var(--spacing-1)]">
+          {tc.args != null && (
+            <pre className="m-0 whitespace-pre-wrap break-all text-[0.65rem] text-[var(--on-surface-variant)]">
+              {JSON.stringify(tc.args, null, 2)}
+            </pre>
+          )}
           {tc.result != null && (
-            <pre>
+            <pre className="m-0 whitespace-pre-wrap break-all text-[0.65rem] text-[var(--on-surface-variant)]">
               {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
             </pre>
           )}
@@ -77,9 +105,12 @@ const LiveStepProgress: React.FC<{ progress: StepProgress }> = ({ progress }) =>
   const { containerRef: reasoningRef } = useAutoScroll([progress.reasoning]);
 
   return (
-    <div className="step-live-progress">
+    <div className="flex flex-col gap-[var(--spacing-2)]">
       {progress.reasoning && (
-        <div ref={reasoningRef} className="step-live-reasoning">
+        <div
+          ref={reasoningRef}
+          className="max-h-[120px] overflow-y-auto whitespace-pre-wrap rounded-r-sm border-l-2 border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] px-[var(--spacing-3)] py-[var(--spacing-2)] text-xs text-[var(--on-surface-variant)]"
+        >
           {progress.reasoning}
         </div>
       )}
@@ -87,7 +118,10 @@ const LiveStepProgress: React.FC<{ progress: StepProgress }> = ({ progress }) =>
         <LiveToolCall key={`${tc.toolName}-${i}`} tc={tc} />
       ))}
       {progress.text && (
-        <div ref={textRef} className="step-live-text">
+        <div
+          ref={textRef}
+          className="max-h-[150px] overflow-y-auto whitespace-pre-wrap text-xs text-[var(--on-surface)]"
+        >
           {progress.text}
         </div>
       )}
@@ -110,40 +144,54 @@ const ParallelChildProgress: React.FC<{
   const resolvedInput = execution?.input ?? fallbackInput;
 
   const status = isCompleted ? 'completed' : isRunning ? 'running' : 'pending';
+  const parallelBorder =
+    status === 'running'
+      ? 'border-[color-mix(in_srgb,var(--warning)_40%,transparent)]'
+      : status === 'completed'
+        ? 'border-[color-mix(in_srgb,var(--success)_30%,transparent)]'
+        : 'border-[var(--outline-variant)]';
 
   return (
-    <div className={`parallel-child parallel-child--${status}`}>
-      <div className="parallel-child__header">
-        <span className="parallel-child__icon">
+    <div
+      className={cn(
+        'flex flex-col gap-[var(--spacing-2)] rounded-sm border bg-[hsl(var(--surface-container))] px-[var(--spacing-3)] py-[var(--spacing-2)]',
+        parallelBorder,
+      )}
+    >
+      <div className="flex items-center gap-[var(--spacing-2)]">
+        <span className="shrink-0 text-xs">
           {status === 'completed' && <span style={{ color: 'var(--success)' }}>&#10003;</span>}
           {status === 'running' && <span style={{ color: 'var(--warning)' }}>&#9203;</span>}
           {status === 'pending' && (
             <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>
           )}
         </span>
-        <span className="parallel-child__name">{child.name}</span>
+        <span className="flex-1 text-xs font-medium text-[var(--on-surface)]">{child.name}</span>
         {isRunning && (
-          <span className="step-running-indicator">
-            <span className="step-running-dot" />
+          <span className={runningIndicator}>
+            <span className="h-1.5 w-1.5 animate-dot-blink rounded-full bg-[var(--warning)]" />
             {liveProgress?.text ? 'gerando...' : 'executando...'}
           </span>
         )}
       </div>
       {hasLiveTrace && liveProgress && <LiveStepProgress progress={liveProgress} />}
       {resolvedInput && (
-        <div className="step-io-block step-io-block--input">
-          <div className="step-io-label step-io-label--input">Input</div>
-          <div className="step-io-text">{resolvedInput}</div>
+        <div className={cn(ioBlockBase, ioBlockInput)}>
+          <div className={cn(ioLabelCls, 'text-accent')}>Input</div>
+          <div className={ioTextCls}>{resolvedInput}</div>
         </div>
       )}
       {execution?.output && (
-        <div className="step-io-block step-io-block--output">
+        <div className={cn(ioBlockBase, status === 'completed' ? ioBlockOutput : ioBlockError)}>
           <div
-            className={`step-io-label ${status === 'completed' ? 'step-io-label--output' : 'step-io-label--error'}`}
+            className={cn(
+              ioLabelCls,
+              status === 'completed' ? 'text-[var(--success)]' : 'text-[var(--error)]',
+            )}
           >
             Output
           </div>
-          <div className="step-io-text">{execution.output}</div>
+          <div className={ioTextCls}>{execution.output}</div>
         </div>
       )}
     </div>
@@ -167,8 +215,6 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   const isActive = task.status === 'running' || task.status === 'pending';
 
-  // Execution records were removed in the unified task model refactor.
-  // Step-level execution data now comes from task progress events.
   const executions: unknown[] = [];
   const refetchExecutions = () => Promise.resolve();
 
@@ -216,7 +262,6 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   const getLiveProgress = (stepId: string, stepStatus: string): StepProgress | undefined => {
     if (liveSteps.has(stepId)) return liveSteps.get(stepId);
-    // If there's a fallback entry and this step is the running one, use it
     if (stepStatus === 'running' && liveSteps.has('__current__')) {
       return liveSteps.get('__current__');
     }
@@ -236,15 +281,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     }
   };
 
-  const getStepExecution = (stepId: string) => {
-    return findStepExecution(typedExecutions, stepId);
-  };
+  const getStepExecution = (stepId: string) => findStepExecution(typedExecutions, stepId);
 
-  const isExpandable = (stepId: string, status: string) => {
-    return status === 'completed' || status === 'failed' || status === 'running';
-  };
+  const isExpandable = (stepId: string, status: string) =>
+    status === 'completed' || status === 'failed' || status === 'running';
 
-  // Auto-expand each running step only once. After the user collapses it, keep it collapsed.
   useEffect(() => {
     const stepIdsToAutoExpand = new Set<string>();
 
@@ -282,40 +323,60 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   }, [liveSteps, rootSteps, allStepData, autoExpandedSteps]);
 
   return (
-    <div className="task-detail-overlay" onClick={onClose}>
-      <div className="task-detail-content" onClick={(e) => e.stopPropagation()}>
-        <div className="task-detail-header">
-          <div className="task-detail-header__info">
-            <span className="task-detail-header__title">Task #{task.id.slice(0, 8)}</span>
-            <span className="task-detail-header__subtitle">{task.agency?.name}</span>
+    <div
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(0,0,0,0.6)]"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[80vh] w-[90%] max-w-[600px] flex-col overflow-hidden rounded-lg border border-[var(--outline)] bg-[hsl(var(--surface-container))] shadow-[0_12px_32px_rgba(0,0,0,0.4)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--outline-variant)] p-[var(--spacing-4)]">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-semibold text-[var(--on-surface)]">
+              Task #{task.id.slice(0, 8)}
+            </span>
+            <span className="text-xs text-[var(--on-surface-variant)]">{task.agency?.name}</span>
           </div>
-          <div className="task-detail-header__actions">
+          <div className="flex items-center gap-[var(--spacing-2)]">
             <Badge label={badge.label} variant={badge.variant} size="md" />
-            <button type="button" className="task-detail-close" onClick={onClose}>
+            <button
+              type="button"
+              className="flex cursor-pointer items-center rounded-sm border-0 bg-transparent p-[var(--spacing-1)] text-[var(--on-surface-variant)] transition-colors hover:bg-[hsl(var(--surface-container-high))]"
+              onClick={onClose}
+            >
               <Icon name="x" size={16} />
             </button>
           </div>
         </div>
 
-        <div className="task-detail-body">
-          <div className="task-detail-input-section">
-            <span className="task-detail-label">Input</span>
-            <div className="task-detail-input-text">{task.input}</div>
+        <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
+          <div className="flex flex-col gap-[var(--spacing-1)]">
+            <span className={cn(ioLabelCls, 'text-[var(--on-surface-variant)]')}>Input</span>
+            <div className="whitespace-pre-wrap rounded-sm bg-[hsl(var(--surface-container-lowest))] px-[var(--spacing-3)] py-[var(--spacing-2)] text-sm text-[var(--on-surface)]">
+              {task.input}
+            </div>
           </div>
 
           {task.output && (
-            <div className="task-detail-input-section">
-              <div className="task-detail-output-header">
-                <span className="task-detail-label">Output Final</span>
+            <div className="flex flex-col gap-[var(--spacing-1)]">
+              <div className="flex items-center justify-between gap-[var(--spacing-2)]">
+                <span className={cn(ioLabelCls, 'text-[var(--on-surface-variant)]')}>
+                  Output Final
+                </span>
                 {task.status === 'completed' && <CopyButton text={task.output} />}
               </div>
-              <div className="task-detail-output-text">{task.output}</div>
+              <div className="whitespace-pre-wrap rounded-sm border border-[color-mix(in_srgb,var(--success)_24%,transparent)] bg-[color-mix(in_srgb,var(--success)_8%,hsl(var(--surface-container-lowest)))] px-[var(--spacing-3)] py-[var(--spacing-2)] text-sm text-[var(--on-surface)]">
+                {task.output}
+              </div>
             </div>
           )}
 
           <div>
-            <span className="task-detail-label">Progresso dos Steps</span>
-            <div className="step-accordion">
+            <span className={cn(ioLabelCls, 'text-[var(--on-surface-variant)]')}>
+              Progresso dos Steps
+            </span>
+            <div className="flex flex-col gap-[var(--spacing-2)]">
               {rootSteps.map((step) => {
                 const stepStatus = getStepStatus(step.id);
                 const execution = getStepExecution(step.id);
@@ -337,41 +398,48 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 return (
                   <div
                     key={step.id}
-                    className={`step-accordion-item step-accordion-item--${stepStatus}`}
+                    className={cn(
+                      'overflow-hidden rounded-md border',
+                      STEP_BORDER[stepStatus] ?? STEP_BORDER.pending,
+                    )}
                   >
                     <div
-                      className="step-accordion-header"
+                      className="flex select-none items-center gap-[var(--spacing-2)] bg-[hsl(var(--surface-container-low))] px-[var(--spacing-3)] py-[var(--spacing-2)] transition-colors hover:bg-[hsl(var(--surface-container-high))]"
                       onClick={() => canExpand && toggleStep(step.id)}
                       style={{ cursor: canExpand ? 'pointer' : 'default' }}
                     >
-                      <span className="step-accordion-header__icon">{getStepIcon(stepStatus)}</span>
-                      <span className="step-accordion-header__name">{step.name}</span>
+                      <span className="shrink-0 text-sm">{getStepIcon(stepStatus)}</span>
+                      <span className="flex-1 text-sm font-medium text-[var(--on-surface)]">
+                        {step.name}
+                      </span>
                       {hasParallelChildren && (
-                        <span className="step-accordion-header__parallel-badge">
+                        <span className="rounded-full bg-[color-mix(in_srgb,hsl(var(--accent))_12%,transparent)] px-1.5 py-px text-[0.6rem] uppercase tracking-wide text-accent">
                           {children.length}x paralelo
                         </span>
                       )}
                       {canExpand && (
                         <span
-                          className={`step-accordion-header__chevron ${isOpen ? 'step-accordion-header__chevron--open' : ''}`}
+                          className={cn(
+                            'text-xs text-[var(--on-surface-variant)] transition-transform',
+                            isOpen && 'rotate-180',
+                          )}
                         >
                           &#9660;
                         </span>
                       )}
                       {stepStatus === 'running' && !hasParallelChildren && (
-                        <span className="step-running-indicator">
-                          <span className="step-running-dot" />
+                        <span className={runningIndicator}>
+                          <span className="h-1.5 w-1.5 animate-dot-blink rounded-full bg-[var(--warning)]" />
                           {liveProgress?.text ? 'gerando...' : 'executando...'}
                         </span>
                       )}
                     </div>
 
                     {canExpand && isOpen && (
-                      <div className="step-accordion-body step-accordion-body--open">
-                        <div className="step-accordion-body__content">
-                          {/* Parallel children: show each child's progress separately */}
+                      <div className="max-h-[600px] overflow-y-auto transition-[max-height]">
+                        <div className="flex flex-col gap-[var(--spacing-3)] bg-[hsl(var(--surface-container-lowest))] p-[var(--spacing-3)]">
                           {hasParallelChildren && (
-                            <div className="parallel-children">
+                            <div className="flex flex-col gap-[var(--spacing-2)]">
                               {children.map((child) => (
                                 <ParallelChildProgress
                                   key={child.id}
@@ -385,32 +453,38 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                             </div>
                           )}
 
-                          {/* Live progress for running leaf step */}
                           {!hasParallelChildren && hasLiveTrace && liveProgress && (
                             <LiveStepProgress progress={liveProgress} />
                           )}
 
-                          {/* Completed execution data */}
                           {!hasParallelChildren && execution?.input && (
-                            <div className="step-io-block step-io-block--input">
-                              <div className="step-io-label step-io-label--input">Input</div>
-                              <div className="step-io-text">{execution.input}</div>
+                            <div className={cn(ioBlockBase, ioBlockInput)}>
+                              <div className={cn(ioLabelCls, 'text-accent')}>Input</div>
+                              <div className={ioTextCls}>{execution.input}</div>
                             </div>
                           )}
                           {!hasParallelChildren && execution?.output && (
                             <div
-                              className={`step-io-block ${stepStatus === 'failed' ? 'step-io-block--error' : 'step-io-block--output'}`}
+                              className={cn(
+                                ioBlockBase,
+                                stepStatus === 'failed' ? ioBlockError : ioBlockOutput,
+                              )}
                             >
                               <div
-                                className={`step-io-label ${stepStatus === 'failed' ? 'step-io-label--error' : 'step-io-label--output'}`}
+                                className={cn(
+                                  ioLabelCls,
+                                  stepStatus === 'failed'
+                                    ? 'text-[var(--error)]'
+                                    : 'text-[var(--success)]',
+                                )}
                               >
                                 {stepStatus === 'failed' ? 'Erro' : 'Output'}
                               </div>
-                              <div className="step-io-text">{execution.output}</div>
+                              <div className={ioTextCls}>{execution.output}</div>
                             </div>
                           )}
                           {!hasParallelChildren && !execution && !liveProgress && (
-                            <div className="step-io-text">Sem dados de execucao</div>
+                            <div className={ioTextCls}>Sem dados de execucao</div>
                           )}
                         </div>
                       </div>
@@ -421,10 +495,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
             </div>
           </div>
 
-          {dependencyInfo && <div className="task-detail-dependencies">{dependencyInfo}</div>}
+          {dependencyInfo && (
+            <div className="border-t border-[var(--outline-variant)] px-[var(--spacing-3)] py-[var(--spacing-2)] text-xs text-[var(--on-surface-variant)]">
+              {dependencyInfo}
+            </div>
+          )}
         </div>
 
-        <div className="task-detail-footer">
+        <div className="flex shrink-0 items-center justify-end gap-[var(--spacing-2)] border-t border-[var(--outline-variant)] px-[var(--spacing-4)] py-[var(--spacing-3)]">
           {displayStatus === 'failed' && (
             <Button variant="edit" size="sm" onClick={onRetry}>
               Retry

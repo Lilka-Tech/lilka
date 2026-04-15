@@ -10,9 +10,7 @@ export class ModelFormatter {
       supportsTools: entity.supportsTools,
       supportsStreaming: entity.supportsStreaming,
       contextWindow: entity.contextWindow ?? null,
-      provider: entity.provider
-        ? { id: entity.provider.id, name: entity.provider.name }
-        : null,
+      provider: entity.provider ? { id: entity.provider.id, name: entity.provider.name } : null,
       inputModalities: entity.inputModalities ?? null,
       outputModalities: entity.outputModalities ?? null,
     };

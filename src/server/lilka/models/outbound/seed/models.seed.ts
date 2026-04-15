@@ -132,7 +132,9 @@ export class ModelsSeed {
     );
 
     if (error || !response) {
-      this.logger.warn(`Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`);
+      this.logger.warn(
+        `Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`,
+      );
       return null;
     }
 

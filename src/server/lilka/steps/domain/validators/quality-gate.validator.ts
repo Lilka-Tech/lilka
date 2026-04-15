@@ -28,10 +28,7 @@ export class QualityGateValidator {
     }
   }
 
-  async validateReorderDoesNotBreakQualityGates(
-    stepId: string,
-    newOrder: number,
-  ): Promise<void> {
+  async validateReorderDoesNotBreakQualityGates(stepId: string, newOrder: number): Promise<void> {
     const step = await this.stepRepository.findById(stepId);
     if (!step) return;
 

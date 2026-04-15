@@ -1,2 +1,2 @@
-export { ManagementContent } from './ManagementContent';
 export type { ManagementContentProps } from './ManagementContent';
+export { ManagementContent } from './ManagementContent';
