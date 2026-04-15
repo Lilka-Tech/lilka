@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import type { CreateSkillForm } from '../types';

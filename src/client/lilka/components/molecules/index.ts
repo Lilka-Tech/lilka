@@ -8,6 +8,7 @@ export {
 } from './CollapsibleBlock';
 export { ConfirmDialog } from './ConfirmDialog';
 export { EmptyState } from './EmptyState';
+export { FileAttachmentChip } from './FileAttachmentChip';
 export { FormField } from './FormField';
 export {
   SearchableSelect,

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import './MarketplaceDashboard.css';
 
 /**

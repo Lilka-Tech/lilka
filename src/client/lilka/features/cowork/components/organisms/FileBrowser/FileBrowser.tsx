@@ -2,7 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './FileBrowser.css';
 

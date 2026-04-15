@@ -1,7 +1,7 @@
 import type React from 'react';
 import { type IconProps } from '@/client/lilka/components/atoms/Icon';
-import { LoginButton } from '@/client/lilka/components/atoms/LoginButton';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { LoginButton } from './LoginButton';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { FileItem } from '../../molecules/FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import './FileExplorerSidebar.css';

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';

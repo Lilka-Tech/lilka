@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Icon, type IconProps } from '../../atoms/Icon/Icon';
-import { Typography } from '../../atoms/Typography/Typography';
+import { Typography } from '../../atoms/typography';
 
 interface EmptyStateProps {
   icon: IconProps['name'];

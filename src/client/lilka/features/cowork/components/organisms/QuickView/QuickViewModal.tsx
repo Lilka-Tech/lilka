@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import './QuickViewModal.css';
 

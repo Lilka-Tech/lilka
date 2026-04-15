@@ -1,5 +1,5 @@
 import type React from 'react';
-import './FileAttachmentChip.css';
+import { cn } from '@/client/lilka/lib/utils';
 
 interface FileAttachmentChipProps {
   name: string;
@@ -63,19 +63,19 @@ export const FileAttachmentChip: React.FC<FileAttachmentChipProps> = ({
   const isTextIcon = icon === '</>';
 
   return (
-    <span className="file-attachment-chip">
+    <span className="inline-flex max-w-[250px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--outline)] bg-[var(--surface-container-high)] px-2 py-1 text-xs text-[var(--on-surface)]">
       <span
-        className={`file-attachment-chip__icon ${isTextIcon ? 'file-attachment-chip__icon--code' : ''}`}
+        className={cn('flex-shrink-0 text-sm', isTextIcon && 'font-mono text-xs font-semibold')}
       >
         {icon}
       </span>
-      <span className="file-attachment-chip__name" title={name}>
+      <span className="overflow-hidden text-ellipsis whitespace-nowrap" title={name}>
         {name}
       </span>
       {onRemove && (
         <button
           type="button"
-          className="file-attachment-chip__remove"
+          className="flex-shrink-0 border-none bg-transparent p-0 text-xs leading-none text-inherit opacity-60 hover:opacity-100 cursor-pointer"
           onClick={onRemove}
           aria-label={`Remover ${name}`}
         >

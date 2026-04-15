@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/Typography';
+import { Typography } from '@/client/lilka/components/atoms/typography';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
 import { useModelFilters } from '../../../hooks/useModelFilters';
