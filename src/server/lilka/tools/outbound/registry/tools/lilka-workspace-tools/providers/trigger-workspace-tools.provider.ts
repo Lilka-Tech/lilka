@@ -17,7 +17,6 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
     private readonly updateTriggerUseCase: UpdateTriggerUseCase,
     private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -54,7 +53,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
           watchForModifications: watchForModifications ?? false,
           filePattern,
         });
-        return this.resultHelper.build('trigger', 'created', {
+        return WorkspaceToolResultHelper.build('trigger', 'created', {
           id: trigger.id,
           navigateTo: { panel: 'TRIGGERS_DASHBOARD' },
         });
@@ -89,7 +88,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
           watchForModifications,
           filePattern,
         });
-        return this.resultHelper.build('trigger', 'updated', {
+        return WorkspaceToolResultHelper.build('trigger', 'updated', {
           id: trigger?.id,
           navigateTo: { panel: 'TRIGGERS_DASHBOARD' },
         });
@@ -98,7 +97,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
 
     this.register('delete_trigger', async ({ id }: { id: string }) => {
       await this.deleteTriggerUseCase.execute(id);
-      return this.resultHelper.build('trigger', 'deleted', { id });
+      return WorkspaceToolResultHelper.build('trigger', 'deleted', { id });
     });
   }
 }

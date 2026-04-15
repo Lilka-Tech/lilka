@@ -16,7 +16,6 @@ import { StepWorkspaceTools } from './outbound/registry/tools/lilka-workspace-to
 import { TaskWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/task-workspace-tools.provider';
 import { TriggerWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/trigger-workspace-tools.provider';
 import { WorkspaceSeedTools } from './outbound/registry/tools/lilka-workspace-tools/providers/workspace-seed-tools.provider';
-import { WorkspaceToolResultHelper } from './outbound/registry/tools/lilka-workspace-tools/providers/workspace-tool-result.helper';
 import { WorkspaceToolsMappers } from './outbound/registry/tools/lilka-workspace-tools/workspace-tools.mappers';
 import { WorkspaceToolsProvider } from './outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
 import { ToolsModule } from './tools.module';
@@ -73,7 +72,6 @@ import { ToolsModule } from './tools.module';
     TaskWorkspaceTools,
     WorkspaceSeedTools,
     WorkspaceToolsMappers,
-    WorkspaceToolResultHelper,
   ],
 })
 export class WorkspaceToolsModule {}

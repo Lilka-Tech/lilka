@@ -9,7 +9,6 @@ export class CommandWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
     private readonly createCommandUseCase: CreateCommandUseCase,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -34,7 +33,7 @@ export class CommandWorkspaceTools extends BaseWorkspaceTools {
           agentId,
           inputTemplate,
         });
-        return this.resultHelper.build('command', 'created', {
+        return WorkspaceToolResultHelper.build('command', 'created', {
           id: command.id,
           name: command.name,
           navigateTo: { panel: 'COMMANDS_DASHBOARD' },

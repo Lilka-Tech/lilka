@@ -12,7 +12,6 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     protected readonly toolRegistry: ToolRegistry,
     @Inject(AgentServiceContract) private readonly agentService: AgentServiceContract,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -41,7 +40,7 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
           systemPrompt: systemPrompt || '',
         });
         if (err || !agent) throw err ?? new Error('Failed to create agent');
-        return this.resultHelper.build('agent', 'created', {
+        return WorkspaceToolResultHelper.build('agent', 'created', {
           id: agent.id,
           name: agent.name,
           navigateTo: { panel: 'AGENT_DETAIL', agentId: agent.id },
@@ -68,7 +67,7 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
           systemPrompt,
         });
         if (err) throw err;
-        return this.resultHelper.build('agent', 'updated', {
+        return WorkspaceToolResultHelper.build('agent', 'updated', {
           id: agent?.id,
           name: agent?.name,
           navigateTo: { panel: 'AGENT_DETAIL', agentId: id },
@@ -80,7 +79,7 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
       const [agent] = await this.agentService.findById(id);
       const [, err] = await this.agentService.delete(id);
       if (err) throw err;
-      return this.resultHelper.build('agent', 'deleted', {
+      return WorkspaceToolResultHelper.build('agent', 'deleted', {
         id,
         name: agent?.name,
       });

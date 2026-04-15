@@ -19,7 +19,6 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -52,7 +51,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
           agentId,
           description,
         });
-        return this.resultHelper.build('step', 'created', {
+        return WorkspaceToolResultHelper.build('step', 'created', {
           id: step.id,
           name: step.name,
           navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
@@ -76,7 +75,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
           name,
           parentId: parentStepId,
         });
-        return this.resultHelper.build('step', 'created', {
+        return WorkspaceToolResultHelper.build('step', 'created', {
           id: step.id,
           name: step.name,
           navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
@@ -88,7 +87,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
       'set_step_sub_agency',
       async ({ stepId, subAgencyId }: { stepId: string; subAgencyId: string }) => {
         const step = await this.updateStepUseCase.execute({ id: stepId, subAgencyId });
-        return this.resultHelper.build('step', 'updated', {
+        return WorkspaceToolResultHelper.build('step', 'updated', {
           id: step?.id,
           name: step?.name,
         });
@@ -120,7 +119,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
           subAgencyId,
           numberOfReexecutions,
         });
-        return this.resultHelper.build('step', 'updated', {
+        return WorkspaceToolResultHelper.build('step', 'updated', {
           id: step?.id,
           name: step?.name,
         });
@@ -130,7 +129,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
     this.register('delete_step', async ({ id }: { id: string }) => {
       const step = await this.queryStepByIdUseCase.execute(id);
       await this.deleteStepUseCase.execute(id);
-      return this.resultHelper.build('step', 'deleted', {
+      return WorkspaceToolResultHelper.build('step', 'deleted', {
         id,
         name: step?.name,
       });

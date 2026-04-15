@@ -19,7 +19,6 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     private readonly updateAgencyUseCase: UpdateAgencyUseCase,
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
-    private readonly resultHelper: WorkspaceToolResultHelper,
   ) {
     super(toolRegistry);
   }
@@ -48,7 +47,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
           outputFormat: 'md',
           enableDirectChat: false,
         });
-        return this.resultHelper.build('agency', 'created', {
+        return WorkspaceToolResultHelper.build('agency', 'created', {
           id: agency.id,
           name: agency.name,
           navigateTo: { panel: 'AGENCY_DETAIL', agencyId: agency.id },
@@ -60,7 +59,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
       'update_agency',
       async ({ id, name, description }: { id: string; name?: string; description?: string }) => {
         const agency = await this.updateAgencyUseCase.execute({ id, name, description });
-        return this.resultHelper.build('agency', 'updated', {
+        return WorkspaceToolResultHelper.build('agency', 'updated', {
           id: agency?.id,
           name: agency?.name,
           navigateTo: { panel: 'AGENCY_DETAIL', agencyId: id },
@@ -71,7 +70,7 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     this.register('delete_agency', async ({ id }: { id: string }) => {
       const agency = await this.queryAgencyByIdUseCase.execute(id);
       await this.deleteAgencyUseCase.execute(id);
-      return this.resultHelper.build('agency', 'deleted', {
+      return WorkspaceToolResultHelper.build('agency', 'deleted', {
         id,
         name: agency?.name,
       });
