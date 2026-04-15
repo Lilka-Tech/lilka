@@ -1,6 +1,5 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
 import type { FileNode } from '../../hooks/useFileTree';
-import './FileTreeNode.css';
 
 interface FileTreeNodeProps {
   node: FileNode;
@@ -17,17 +16,17 @@ export function FileTreeNode({ node, depth, onFileClick, onDirectoryToggle }: Fi
     <>
       <button
         type="button"
-        className="file-tree-node"
+        className="flex w-full cursor-pointer items-center gap-1 border-none bg-transparent py-[3px] text-left font-[var(--font-family-base)] text-xs text-[color:var(--on-surface)] hover:bg-[color:var(--surface-container-high)]"
         style={{ paddingLeft }}
         onClick={() => (node.isDirectory ? onDirectoryToggle(node.path) : onFileClick(node.path))}
       >
-        <span className="file-tree-node__icon">
+        <span className="flex flex-shrink-0 items-center gap-[2px] text-[color:var(--on-surface-variant)]">
           {node.isDirectory && (
             <Icon name={node.isExpanded ? 'chevron-down' : 'chevron-right'} size={12} />
           )}
           <Icon name={iconName} size={14} />
         </span>
-        <span className="file-tree-node__name">{node.name}</span>
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap">{node.name}</span>
       </button>
       {node.isDirectory &&
         node.isExpanded &&

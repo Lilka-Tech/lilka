@@ -319,6 +319,13 @@ button {
   font-family: var(--font-family-base);
 }
 
+/* Monaco editor widgets z-index fix (third-party override) */
+.monaco-editor .suggest-widget,
+.monaco-editor .parameter-hints-widget,
+.monaco-editor .editor-widget {
+  z-index: var(--z-dropdown) !important;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *,

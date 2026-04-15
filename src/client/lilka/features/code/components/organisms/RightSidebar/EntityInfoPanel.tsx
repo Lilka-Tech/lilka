@@ -1,11 +1,11 @@
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
 import type { EntitySelection } from './EntityPicker';
 
-interface EntityInfoPanelProps {
-  selection: EntitySelection | null;
-}
+const WRAPPER_CLASS =
+  'border-b border-[color:var(--outline-variant)] px-2 py-1 text-[10px] leading-[1.4] text-[color:var(--on-surface-variant)]';
 
-export function EntityInfoPanel({ selection }: EntityInfoPanelProps) {
+export function EntityInfoPanel({ selection }: { selection: EntitySelection | null }) {
   const { data: agent } = trpc.agentRouter.queryAgentById.useQuery(selection?.id ?? '', {
     enabled: selection?.type === 'agent' && !!selection?.id,
   });
@@ -22,10 +22,12 @@ export function EntityInfoPanel({ selection }: EntityInfoPanelProps) {
     if (!model?.name) return null;
 
     return (
-      <div className="entity-info">
-        <div className="entity-info__model">
-          <span className="entity-info__label">Model:</span>
-          <span className="entity-info__value">
+      <div className={WRAPPER_CLASS}>
+        <div className="flex items-center gap-1">
+          <span className="font-medium text-[color:var(--on-surface-variant)] opacity-50">
+            Model:
+          </span>
+          <span className="font-[var(--font-family-mono)] text-[9px] text-[color:var(--on-surface)]">
             {model.name}
             {model.provider?.name ? ` (${model.provider.name})` : ''}
           </span>
@@ -43,26 +45,33 @@ export function EntityInfoPanel({ selection }: EntityInfoPanelProps) {
     if (steps.length === 0) return null;
 
     return (
-      <div className="entity-info">
-        <div className="entity-info__steps">
+      <div className={WRAPPER_CLASS}>
+        <div className="flex flex-col gap-[1px]">
           {steps.map((step: any, i: number) => {
             const model = step.agent?.model as {
               name?: string;
               provider?: { name?: string };
             } | null;
             return (
-              <div key={step.id || i} className="entity-info__step">
-                <span className="entity-info__step-order">{i + 1}.</span>
-                <span className="entity-info__step-name">
+              <div key={step.id || i} className="flex items-center gap-1 text-[9px]">
+                <span className="min-w-[12px] font-[var(--font-family-mono)] text-[color:var(--on-surface-variant)] opacity-40">
+                  {i + 1}.
+                </span>
+                <span className="text-[color:var(--on-surface)]">
                   {step.agent?.name || step.name}
                   {model?.name ? (
-                    <span className="entity-info__step-model">
+                    <span className="font-[var(--font-family-mono)] text-[9px] text-[color:var(--on-surface-variant)] opacity-50">
                       {' — '}
                       {model.name}
                       {model.provider?.name ? ` (${model.provider.name})` : ''}
                     </span>
                   ) : (
-                    <span className="entity-info__step-model entity-info__step-model--muted">
+                    <span
+                      className={cn(
+                        'font-[var(--font-family-mono)] text-[9px] text-[color:var(--on-surface-variant)] opacity-50',
+                        'italic opacity-40',
+                      )}
+                    >
                       {' — No model'}
                     </span>
                   )}

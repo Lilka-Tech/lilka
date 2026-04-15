@@ -1,4 +1,4 @@
-import './StatusBar.css';
+import { cn } from '@/client/lilka/lib/utils';
 
 interface StatusBarProps {
   projectName: string;
@@ -8,15 +8,18 @@ interface StatusBarProps {
 }
 
 export function StatusBar({ projectName, language, cursorPosition, agentStatus }: StatusBarProps) {
+  const agentColor =
+    agentStatus === 'idle' ? 'text-[color:var(--success)]' : 'text-[color:var(--warning)]';
+
   return (
-    <div className="status-bar">
-      <div className="status-bar__left">
-        <span className="status-bar__item">{projectName || 'No project'}</span>
-        {language && <span className="status-bar__item">{language}</span>}
-        <span className="status-bar__item">UTF-8</span>
+    <div className="flex h-6 items-center justify-between border-t border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-4 text-[11px] text-[color:var(--on-surface-variant)]">
+      <div className="flex gap-4">
+        <span className="whitespace-nowrap">{projectName || 'No project'}</span>
+        {language && <span className="whitespace-nowrap">{language}</span>}
+        <span className="whitespace-nowrap">UTF-8</span>
       </div>
-      <div className="status-bar__right">
-        <span className={`status-bar__item status-bar__agent--${agentStatus}`}>
+      <div className="flex gap-4">
+        <span className={cn('whitespace-nowrap', agentColor)}>
           {agentStatus === 'idle'
             ? '● Agent: idle'
             : agentStatus === 'thinking'
@@ -24,7 +27,7 @@ export function StatusBar({ projectName, language, cursorPosition, agentStatus }
               : '◉ Agent: executing...'}
         </span>
         {cursorPosition && (
-          <span className="status-bar__item">
+          <span className="whitespace-nowrap">
             Ln {cursorPosition.line}, Col {cursorPosition.col}
           </span>
         )}

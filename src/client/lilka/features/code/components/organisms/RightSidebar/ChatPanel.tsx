@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage/ChatMessage';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import { cn } from '@/client/lilka/lib/utils';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { useEditor } from '../../../contexts/EditorContext';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useAgencyChat } from '../../../hooks/useAgencyChat';
 import { EntityInfoPanel } from './EntityInfoPanel';
 import { EntityPicker } from './EntityPicker';
-import './ChatPanel.css';
 
 function AgentBadge({ name }: { name: string }) {
-  return <span className="chat-panel__agent-badge">{name}</span>;
+  return (
+    <span className="mb-[2px] block text-[9px] font-semibold uppercase tracking-[0.5px] text-[color:var(--on-surface-variant)] opacity-60">
+      {name}
+    </span>
+  );
 }
 
 interface MessageBubbleProps {
@@ -26,12 +30,21 @@ function MessageBubble({ msg, isLast, isStreaming }: MessageBubbleProps) {
 
   return (
     <div
-      className={`chat-panel__message ${isUser ? 'chat-panel__message--user' : 'chat-panel__message--assistant'} ${msg.isError ? 'chat-panel__message--error' : ''} ${msg.agentName ? 'chat-panel__message--attributed' : ''}`}
+      className={cn(
+        'break-words border-b border-[color:var(--outline-variant)] px-3 py-2 text-[12px] leading-[1.5]',
+        isUser
+          ? 'bg-[color:var(--surface-container-high)] text-[color:var(--on-surface)]'
+          : 'bg-transparent text-[color:var(--on-surface)]',
+        msg.isError && 'text-[color:var(--error)]',
+        msg.agentName && 'pt-1',
+      )}
     >
       {showBadge && <AgentBadge name={msg.agentName!} />}
-      <div className="chat-panel__message-content">
+      <div className="whitespace-pre-wrap">
         {msg.content}
-        {showStreamingCursor && <span className="chat-panel__streaming-cursor" />}
+        {showStreamingCursor && (
+          <span className="ml-[1px] inline-block h-[1em] w-1 flex-shrink-0 rounded-[1px] bg-[color:var(--on-surface-variant)] align-text-bottom leading-[0] animate-chat-panel-blink motion-reduce:animate-none motion-reduce:opacity-60" />
+        )}
       </div>
     </div>
   );
@@ -62,7 +75,7 @@ function AutoResizeTextarea({
   return (
     <textarea
       ref={ref}
-      className="chat-panel__input"
+      className="max-h-[120px] min-h-[20px] w-full resize-none overflow-y-auto rounded-none border-0 border-b border-[color:var(--outline)] bg-transparent px-2 py-1.5 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface)] outline-none focus:border-b-[color:var(--on-surface-variant)] disabled:opacity-40"
       placeholder={placeholder}
       value={value}
       onChange={onChange}
@@ -99,12 +112,12 @@ export function ChatPanel() {
   };
 
   return (
-    <div className="chat-panel">
+    <div className="flex h-full flex-col border-l border-[color:var(--outline-variant)] bg-[color:var(--surface-basis)]">
       <EntityPicker selection={selection} onSelect={setSelection} />
       <EntityInfoPanel selection={selection} />
-      <div className="chat-panel__messages" ref={messagesContainerRef}>
+      <div className="flex flex-1 flex-col overflow-y-auto" ref={messagesContainerRef}>
         {messages.length === 0 && !showTypingIndicator && (
-          <div className="chat-panel__empty">
+          <div className="flex h-full flex-1 items-center justify-center text-center text-[11px] text-[color:var(--on-surface-variant)] opacity-50">
             {hasSelection ? `Chat with ${selection!.name}` : 'Select an agent or agency to start'}
           </div>
         )}
@@ -119,7 +132,7 @@ export function ChatPanel() {
         {showTypingIndicator && <TypingIndicator />}
         <div ref={messagesEndRef} />
       </div>
-      <div className="chat-panel__input-area">
+      <div className="border-t border-[color:var(--outline-variant)] p-2">
         <AutoResizeTextarea
           placeholder={
             hasSelection ? `Message ${selection!.name}...` : 'Select an agent or agency first'
@@ -129,15 +142,15 @@ export function ChatPanel() {
           onKeyDown={handleKeyDown}
           disabled={!hasSelection || isStreaming}
         />
-        <div className="chat-panel__input-actions">
-          <span className="chat-panel__context-hint">
+        <div className="mt-1 flex items-center justify-between">
+          <span className="font-[var(--font-family-mono)] text-[10px] text-[color:var(--on-surface-variant)] opacity-50">
             {activeFilePath ? activeFilePath.split('/').pop() : 'No file context'}
           </span>
-          <div className="chat-panel__input-buttons">
+          <div className="flex items-center gap-1">
             {messages.length > 0 && (
               <button
                 type="button"
-                className="chat-panel__clear"
+                className="cursor-pointer border-none bg-transparent px-2 py-1 font-[var(--font-family-base)] text-[11px] text-[color:var(--on-surface-variant)] opacity-50 [transition:opacity_var(--transition-fast)] hover:opacity-100"
                 onClick={clearMessages}
                 title="Clear chat"
               >
@@ -146,7 +159,7 @@ export function ChatPanel() {
             )}
             <button
               type="button"
-              className="chat-panel__send"
+              className="cursor-pointer border-none bg-transparent px-2 py-1 font-[var(--font-family-base)] text-[11px] font-medium text-[color:var(--on-surface-variant)] [transition:color_var(--transition-fast)] hover:text-[color:var(--on-surface)] disabled:cursor-not-allowed disabled:opacity-30"
               onClick={handleSend}
               disabled={!input.trim() || !hasSelection || isStreaming}
             >

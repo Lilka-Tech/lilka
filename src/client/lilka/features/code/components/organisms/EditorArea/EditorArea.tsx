@@ -3,7 +3,6 @@ import { trpcClient } from '@/client/lilka/service';
 import { useEditorTabs } from '../../../hooks/useEditorTabs';
 import { useMonacoEditor } from '../../../hooks/useMonacoEditor';
 import { TabBar } from './TabBar';
-import './EditorArea.css';
 
 interface EditorAreaProps {
   onCursorChange?: (line: number, col: number) => void;
@@ -55,18 +54,20 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
   );
 
   return (
-    <div className="editor-area">
+    <div className="relative flex h-full flex-col bg-[color:var(--surface-container)]">
       <TabBar
         tabs={openFiles}
         activeFilePath={activeFilePath}
         onTabClick={setActiveFile}
         onTabClose={handleCloseTab}
       />
-      <div className="editor-area__monaco" ref={containerRef} />
+      <div className="min-h-0 flex-1" ref={containerRef} />
       {openFiles.length === 0 && (
-        <div className="editor-area__empty">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-[color:var(--on-surface-variant)]">
           <p>Open a file from the explorer to start editing</p>
-          <p className="editor-area__shortcut">Ctrl+P to quick open</p>
+          <p className="text-xs text-[color:var(--on-surface-variant)] opacity-60">
+            Ctrl+P to quick open
+          </p>
         </div>
       )}
     </div>

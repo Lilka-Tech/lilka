@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { cn } from '@/client/lilka/lib/utils';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useActivityBar } from '../../../hooks/useActivityBar';
 import { useKeybindings } from '../../../hooks/useKeybindings';
@@ -57,32 +58,36 @@ export function Workspace() {
         {showFolderBrowser && (
           <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />
         )}
-        <div className="workspace-welcome">
-          <div className="workspace-welcome__header">
-            <h2 className="workspace-welcome__title">Lilka Code</h2>
-            <p className="workspace-welcome__subtitle">Open a project folder to get started</p>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-[color:var(--surface-basis)] font-[var(--font-family-base)] text-[color:var(--on-surface)]">
+          <div className="text-center">
+            <h2 className="mb-2 mt-0 text-base font-medium text-[color:var(--on-surface)]">
+              Lilka Code
+            </h2>
+            <p className="m-0 text-sm text-[color:var(--on-surface-variant)]">
+              Open a project folder to get started
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleOpenFolderBrowser}
-            className="workspace-welcome__btn"
+            className="flex cursor-pointer items-center gap-2 rounded-lg border-none bg-primary px-6 py-3 font-[var(--font-family-base)] text-sm font-medium text-[color:var(--on-primary)] [transition:opacity_var(--transition-fast)] hover:opacity-90"
           >
             <Icon name="folder-open" size={16} />
             Open Folder
           </button>
 
-          <div className="workspace-welcome__divider">
-            <span className="workspace-welcome__divider-line" />
+          <div className="flex items-center gap-3 text-xs text-[color:var(--on-surface-variant)]">
+            <span className="inline-block h-px w-10 bg-[color:var(--outline-variant)]" />
             or enter path manually
-            <span className="workspace-welcome__divider-line" />
+            <span className="inline-block h-px w-10 bg-[color:var(--outline-variant)]" />
           </div>
 
           <input
             ref={textInputRef}
             type="text"
             placeholder="/path/to/project"
-            className="workspace-welcome__input"
+            className="w-[360px] rounded-md border border-[color:var(--outline)] bg-[color:var(--surface-container-high)] px-3 py-2 font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)] outline-none [transition:border-color_var(--transition-fast)] focus:border-[color:var(--on-surface-variant)]"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && e.currentTarget.value.trim()) {
                 setProjectRoot(e.currentTarget.value.trim());
@@ -103,12 +108,14 @@ export function Workspace() {
       <IDELayout
         visibility={visibility}
         titleBar={
-          <div className="ide-layout__title-bar">
-            <div className="ide-layout__title-bar__brand">
-              <span className="ide-layout__title-bar__brand-name">Lilka Code</span>
+          <div className="flex h-8 flex-shrink-0 items-center justify-between border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[12px] font-medium text-[color:var(--on-surface-variant)]">
+                Lilka Code
+              </span>
               <button
                 type="button"
-                className="ide-layout__title-bar__project-btn"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-transparent bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),border-color_var(--transition-fast),color_var(--transition-fast)] hover:border-[color:var(--outline)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
                 onClick={handleOpenFolderBrowser}
                 title="Switch project folder"
               >
@@ -117,7 +124,7 @@ export function Workspace() {
                 <Icon name="chevron-down" size={10} />
               </button>
             </div>
-            <div className="ide-layout__title-bar__actions">
+            <div className="flex items-center gap-1">
               <TitleBarButton
                 label={visibility.leftSidebar ? 'Hide sidebar' : 'Show sidebar'}
                 onClick={toggleLeftSidebar}
@@ -168,7 +175,10 @@ function TitleBarButton({
       type="button"
       title={label}
       onClick={onClick}
-      className={`ide-layout__title-bar__btn ${active ? 'ide-layout__title-bar__btn--active' : ''}`}
+      className={cn(
+        'flex h-6 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),color_var(--transition-fast)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]',
+        active && 'bg-[color:var(--surface-container-high)]',
+      )}
     >
       {children}
     </button>

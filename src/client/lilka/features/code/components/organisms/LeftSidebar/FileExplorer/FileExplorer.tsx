@@ -3,7 +3,6 @@ import { useEditor } from '../../../../contexts/EditorContext';
 import { useProject } from '../../../../contexts/ProjectContext';
 import { useFileTree } from '../../../../hooks/useFileTree';
 import { FileTreeNode } from '../../../FileTreeNode/FileTreeNode';
-import './FileExplorer.css';
 
 export function FileExplorer() {
   const { projectRoot } = useProject();
@@ -15,9 +14,11 @@ export function FileExplorer() {
   }, [loadRoot]);
 
   return (
-    <div className="file-explorer">
-      <div className="file-explorer__header">Explorer</div>
-      <div className="file-explorer__tree">
+    <div className="flex h-full flex-col">
+      <div className="border-b border-[color:var(--outline-variant)] px-4 py-3 text-[11px] uppercase tracking-[1px] text-[color:var(--on-surface-variant)]">
+        Explorer
+      </div>
+      <div className="flex-1 overflow-y-auto py-1.5">
         {tree.map((node) => (
           <FileTreeNode
             key={node.path}
@@ -27,7 +28,11 @@ export function FileExplorer() {
             onDirectoryToggle={toggleDirectory}
           />
         ))}
-        {tree.length === 0 && <div className="file-explorer__empty">No project open</div>}
+        {tree.length === 0 && (
+          <div className="p-4 text-center text-xs text-[color:var(--on-surface-variant)]">
+            No project open
+          </div>
+        )}
       </div>
     </div>
   );
