@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { McpServiceContract } from './domain/contracts/mcp-service.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
@@ -16,6 +15,7 @@ import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { WarmupMcpConnectionsUseCase } from './domain/use-cases/warmup-mcp-connections.use-case';
 import { McpFormatter } from './inbound/formatters/mcp.formatter';
 import { McpRouter } from './inbound/routers/mcp.router';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { McpAdapter } from './outbound/adapters/mcp.adapter';
 import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
 
@@ -44,14 +44,6 @@ import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
       useClass: EventPublisherAdapter,
     },
   ],
-  exports: [
-    McpServiceContract,
-    McpRegistry,
-    QueryMcpsUseCase,
-    QueryMcpByIdUseCase,
-    CreateMcpUseCase,
-    UpdateMcpUseCase,
-    DeleteMcpUseCase,
-  ],
+  exports: [McpServiceContract, McpRegistry, QueryMcpsUseCase, QueryMcpByIdUseCase, CreateMcpUseCase, UpdateMcpUseCase, DeleteMcpUseCase],
 })
 export class McpModule {}

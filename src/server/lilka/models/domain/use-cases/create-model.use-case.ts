@@ -12,15 +12,20 @@ export class CreateModelUseCase {
   ) {}
 
   async execute(data: ModelCreateData): Promise<ModelEntity> {
-    this.logger.info(`Creating model: ${data.name} for provider: ${data.providerId}`);
-    const model = await this.modelsRepository.create({
-      providerId: data.providerId,
-      name: data.name,
-      supportsTools: data.supportsTools,
-      supportsStreaming: data.supportsStreaming,
-      contextWindow: data.contextWindow,
-    });
-    this.logger.info(`Model created: ${model.id}`);
-    return model;
+    this.logger.info(`input=${JSON.stringify({ name: data.name, providerId: data.providerId })}`);
+    try {
+      const model = await this.modelsRepository.create({
+        providerId: data.providerId,
+        name: data.name,
+        supportsTools: data.supportsTools,
+        supportsStreaming: data.supportsStreaming,
+        contextWindow: data.contextWindow,
+      });
+      this.logger.info(`completed`);
+      return model;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

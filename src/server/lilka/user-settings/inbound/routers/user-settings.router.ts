@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type AddModelPreferenceInput,
@@ -21,6 +22,7 @@ import { UserSettingsResponseDto } from '../response-dtos/user-settings.response
 @Router({ alias: 'userSettingsRouter' })
 export class UserSettingsRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
     private readonly getUserSettingsByIdUseCase: GetUserSettingsByIdUseCase,
     private readonly updateUserSettingsUseCase: UpdateUserSettingsUseCase,
@@ -35,10 +37,16 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.QueryUserSettingsResponse,
   })
   async queryUserSettings(@Input() id?: string) {
-    const settings = id
-      ? await this.getUserSettingsByIdUseCase.execute(id)
-      : await this.getOrCreateDefaultUserSettingsUseCase.execute();
-    return this.userSettingsFormatter.toUserSettingsResponse(settings);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const settings = id ? await this.getUserSettingsByIdUseCase.execute(id) : await this.getOrCreateDefaultUserSettingsUseCase.execute();
+      const result = this.userSettingsFormatter.toUserSettingsResponse(settings);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -46,8 +54,16 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.MutationUpdateUserSettingsResponse,
   })
   async updateUserSettings(@Input() data: UpdateUserSettingsInput) {
-    const settings = await this.updateUserSettingsUseCase.execute(data);
-    return settings ? this.userSettingsFormatter.toUserSettingsResponse(settings) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const settings = await this.updateUserSettingsUseCase.execute(data);
+      const result = settings ? this.userSettingsFormatter.toUserSettingsResponse(settings) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -55,16 +71,32 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.MutationAddModelPreferenceResponse,
   })
   async addModelPreference(@Input() data: AddModelPreferenceInput) {
-    const preference = await this.addModelPreferenceUseCase.execute(data);
-    return this.userSettingsFormatter.toModelPreferenceResponse(preference, data.settingsId);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const preference = await this.addModelPreferenceUseCase.execute(data);
+      const result = this.userSettingsFormatter.toModelPreferenceResponse(preference, data.settingsId);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationRemoveModelPreferenceInput,
     output: UserSettingsResponseDto.MutationRemoveModelPreferenceResponse,
   })
-  removeModelPreference(@Input() data: RemoveModelPreferenceInput) {
-    return this.removeModelPreferenceUseCase.execute(data);
+  async removeModelPreference(@Input() data: RemoveModelPreferenceInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.removeModelPreferenceUseCase.execute(data);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -72,7 +104,15 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.QueryModelPreferencesResponse,
   })
   async queryModelPreferences(@Input() settingsId: string) {
-    const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
-    return this.userSettingsFormatter.toModelPreferenceListResponse(preferences, settingsId);
+    this.logger.info(`input=${JSON.stringify({ settingsId })}`);
+    try {
+      const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
+      const result = this.userSettingsFormatter.toModelPreferenceListResponse(preferences, settingsId);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

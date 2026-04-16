@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { StepResponseDto } from '../../inbound/response-dtos/step.response-dto';
 
 export namespace StepDto {
   export const CreateInput = z.object({
@@ -57,15 +56,12 @@ export const MutationExecuteStepSequenceInput = StepDto.MutationExecuteStepSeque
 export const QueryStepByIdInput = StepDto.QueryStepByIdInput;
 export const QueryStepsByAgencyInput = StepDto.QueryStepsByAgencyInput;
 
-// Backward-compat output re-exports for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+import { StepResponseDto } from '../../inbound/response-dtos/step.response-dto';
 export const MutationCreateStepOutput = StepResponseDto.MutationCreateStepOutput;
 export const MutationUpdateStepOutput = StepResponseDto.MutationUpdateStepOutput;
 export const MutationDeleteStepOutput = StepResponseDto.MutationDeleteStepOutput;
-export const MutationExecuteStepSequenceOutput = StepResponseDto.MutationExecuteStepSequenceOutput;
 export const QueryStepsOutput = StepResponseDto.QueryStepsOutput;
 export const QueryStepByIdOutput = StepResponseDto.QueryStepByIdOutput;
 export const QueryStepsByAgencyOutput = StepResponseDto.QueryStepsByAgencyOutput;
-export const StepOutputSchema = StepResponseDto.StepResponse;
 
-// Backward-compat type re-exports for client consumers.
-export type { StepResponse as StepDto } from '../../inbound/response-dtos/step.response-dto';

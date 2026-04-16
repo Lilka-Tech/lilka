@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { AgencyResponse } from '../../inbound/response-dtos/agency.response-dto';
 import type { AgencyEntity } from '../../domain/entities/agency.entity';
+import type { AgencyResponse } from '../../inbound/response-dtos/agency.response-dto';
 
 @Injectable()
 export class AgencyFormatter {
@@ -21,9 +21,7 @@ export class AgencyFormatter {
         order: step.order,
         agent: step.agent ? { id: step.agent.id, name: step.agent.name } : null,
       })),
-      parentAgency: entity.parentAgency
-        ? { id: entity.parentAgency.id, name: entity.parentAgency.name }
-        : null,
+      parentAgency: entity.parentAgency ? { id: entity.parentAgency.id, name: entity.parentAgency.name } : null,
       childAgencies: entity.childAgencies?.map((child) => ({ id: child.id, name: child.name })),
     };
   }

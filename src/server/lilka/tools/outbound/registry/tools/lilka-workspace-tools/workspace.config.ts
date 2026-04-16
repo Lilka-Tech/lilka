@@ -121,8 +121,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         order: {
           type: 'number',
           description:
-            'Posição do step na sequência de execução (começa em 0). ' +
-            'Order 0 = primeiro step, 1 = segundo, etc. Steps sem order são adicionados ao final.',
+            'Posição do step na sequência de execução (começa em 0). ' + 'Order 0 = primeiro step, 1 = segundo, etc. Steps sem order são adicionados ao final.',
         },
         agentId: {
           type: 'string',
@@ -197,8 +196,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         agentId: { type: 'string', description: 'string do agente que executará o comando' },
         inputTemplate: {
           type: 'string',
-          description:
-            'Template do input com {{input}} como placeholder. Ex: "Traduza para inglês: {{input}}"',
+          description: 'Template do input com {{input}} como placeholder. Ex: "Traduza para inglês: {{input}}"',
         },
       },
       required: ['name', 'description', 'agentId'],
@@ -208,9 +206,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   update_agency: {
     name: 'update_agency',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Atualizar uma agência existente. Permite alterar nome e descrição. ' +
-      'Use list_agencies para encontrar o ID da agência.',
+    description: 'Atualizar uma agência existente. Permite alterar nome e descrição. ' + 'Use list_agencies para encontrar o ID da agência.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -225,9 +221,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   update_agent: {
     name: 'update_agent',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Atualizar um agente existente. Permite alterar nome, descrição e system prompt. ' +
-      'Use list_agents para encontrar o ID do agente.',
+    description: 'Atualizar um agente existente. Permite alterar nome, descrição e system prompt. ' + 'Use list_agents para encontrar o ID do agente.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -279,8 +273,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   delete_agent: {
     name: 'delete_agent',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Deletar um agente. CUIDADO: se o agente estiver atribuído a steps, esses steps ficarão sem agente.',
+    description: 'Deletar um agente. CUIDADO: se o agente estiver atribuído a steps, esses steps ficarão sem agente.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -318,9 +311,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   list_skill_groups: {
     name: 'list_skill_groups',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Listar todos os grupos de skills. Retorna id, nome, descrição e ícone de cada grupo. ' +
-      'Use para organizar skills em categorias.',
+    description: 'Listar todos os grupos de skills. Retorna id, nome, descrição e ícone de cada grupo. ' + 'Use para organizar skills em categorias.',
     parametersSchema: {
       type: 'object',
       properties: {},
@@ -421,8 +412,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         args: {
           type: 'array',
           items: { type: 'string' },
-          description:
-            'Argumentos do comando (para stdio). Ex: ["@modelcontextprotocol/server-filesystem", "/tmp"]',
+          description: 'Argumentos do comando (para stdio). Ex: ["@modelcontextprotocol/server-filesystem", "/tmp"]',
         },
         url: {
           type: 'string',
@@ -431,8 +421,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         envData: {
           type: 'object',
           additionalProperties: { type: 'string' },
-          description:
-            'Variáveis de ambiente para o processo (para stdio). Ex: { "API_KEY": "..." }',
+          description: 'Variáveis de ambiente para o processo (para stdio). Ex: { "API_KEY": "..." }',
         },
       },
       required: ['name', 'transport'],
@@ -473,9 +462,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   delete_mcp: {
     name: 'delete_mcp',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Desconectar e deletar um servidor MCP. Remove todas as ferramentas registradas pelo MCP. ' +
-      'Esta ação é irreversível.',
+    description: 'Desconectar e deletar um servidor MCP. Remove todas as ferramentas registradas pelo MCP. ' + 'Esta ação é irreversível.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -567,9 +554,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   list_tasks: {
     name: 'list_tasks',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Listar todas as tasks do workspace. Retorna id, tipo, status, agência associada e timestamps. ' +
-      'Tasks representam execuções de agências.',
+    description: 'Listar todas as tasks do workspace. Retorna id, tipo, status, agência associada e timestamps. ' + 'Tasks representam execuções de agências.',
     parametersSchema: {
       type: 'object',
       properties: {},
@@ -604,8 +589,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         type: {
           type: 'string',
           enum: ['raw', 'agency', 'command'],
-          description:
-            'Tipo da task: "agency" para executar uma agência, "command" para executar um comando, "raw" para chat direto',
+          description: 'Tipo da task: "agency" para executar uma agência, "command" para executar um comando, "raw" para chat direto',
         },
         agencyId: {
           type: 'string',
@@ -639,8 +623,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   list_tasks_by_agency: {
     name: 'list_tasks_by_agency',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Listar todas as tasks de uma agência específica. Útil para ver o histórico de execuções de uma agência.',
+    description: 'Listar todas as tasks de uma agência específica. Útil para ver o histórico de execuções de uma agência.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -653,8 +636,7 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
   list_tasks_by_status: {
     name: 'list_tasks_by_status',
     group: WORKSPACE_TOOL_GROUP,
-    description:
-      'Listar tasks filtradas por status. Use para encontrar tasks pendentes, em execução, completadas ou com erro.',
+    description: 'Listar tasks filtradas por status. Use para encontrar tasks pendentes, em execução, completadas ou com erro.',
     parametersSchema: {
       type: 'object',
       properties: {

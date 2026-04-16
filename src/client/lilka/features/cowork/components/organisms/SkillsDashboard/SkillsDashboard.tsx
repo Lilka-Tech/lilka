@@ -30,21 +30,9 @@ export const SkillsDashboard: React.FC = () => {
   return (
     <div className={skillsRoot}>
       <PanelHeader title="Skills" icon="sparkles">
-        <TabItem
-          label="Instaladas"
-          active={activeTab === 'installed'}
-          onClick={() => setActiveTab('installed')}
-        />
-        <TabItem
-          label="Buscar Online"
-          active={activeTab === 'search'}
-          onClick={() => setActiveTab('search')}
-        />
-        <TabItem
-          label="Criar Nova"
-          active={activeTab === 'create'}
-          onClick={() => setActiveTab('create')}
-        />
+        <TabItem label="Instaladas" active={activeTab === 'installed'} onClick={() => setActiveTab('installed')} />
+        <TabItem label="Buscar Online" active={activeTab === 'search'} onClick={() => setActiveTab('search')} />
+        <TabItem label="Criar Nova" active={activeTab === 'create'} onClick={() => setActiveTab('create')} />
       </PanelHeader>
 
       <div className={skillsBody}>
@@ -72,12 +60,7 @@ export const SkillsDashboard: React.FC = () => {
         )}
 
         {activeTab === 'create' && (
-          <CreateSkill
-            isPending={skills.isCreatePending}
-            onCreate={skills.handleCreate}
-            onAssistCreate={handleAssistCreate}
-            skillGroups={skills.skillGroups as any}
-          />
+          <CreateSkill isPending={skills.isCreatePending} onCreate={skills.handleCreate} onAssistCreate={handleAssistCreate} skillGroups={skills.skillGroups} />
         )}
       </div>
       <ToastRenderer toast={skills.toast} hideToast={skills.hideToast} />

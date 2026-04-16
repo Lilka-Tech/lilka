@@ -1,19 +1,16 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Badge } from '@/client/lilka/components/ui/badge';
-import { trpc } from '@/client/lilka/service';
+import { useHistoryData } from '@/client/lilka/features/cowork/hooks/useHistoryData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 
 type FilterType = 'all' | 'agency' | 'step' | 'command';
 
-const TYPE_BADGE_MAP: Record<
-  string,
-  { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }
-> = {
+const TYPE_BADGE_MAP: Record<string, { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }> = {
   agency: { label: 'Agencia', variant: 'secondary' },
   step: { label: 'Step', variant: 'primary' },
   command: { label: 'Comando', variant: 'outline' },
@@ -31,45 +28,40 @@ const TEXT_TRUNCATE_CLASS = 'overflow-hidden text-ellipsis whitespace-nowrap max
 export const HistoryPanel: React.FC = () => {
   const [filter, setFilter] = useState<FilterType>('all');
 
-  const query = trpc.tasksRouter.queryTasks.useQuery(filter === 'all' ? {} : { type: filter });
+  const { tasks, isLoading, error } = useHistoryData(filter);
 
-  const tasks = query.data || [];
+  type TaskEntry = {
+    id: string;
+    type: string;
+    status: string;
+    createdAt: string | number | Date;
+    input?: string;
+    output?: string;
+  };
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-[var(--radius-md)] bg-surface-container">
       <PanelHeader title="Historico de Execucoes" icon="clock" />
       <div className="flex-1 overflow-y-auto p-[var(--spacing-6)]">
-        <Typography
-          variant="body"
-          color="surface-variant"
-          className="mb-[var(--spacing-6)]"
-        >
+        <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-6)]">
           Visualize os logs e status das automacoes passadas.
         </Typography>
 
         <div className="mb-[var(--spacing-4)] flex gap-[var(--spacing-2)]">
           <TabItem label="Todos" active={filter === 'all'} onClick={() => setFilter('all')} />
-          <TabItem
-            label="Agencia"
-            active={filter === 'agency'}
-            onClick={() => setFilter('agency')}
-          />
+          <TabItem label="Agencia" active={filter === 'agency'} onClick={() => setFilter('agency')} />
           <TabItem label="Step" active={filter === 'step'} onClick={() => setFilter('step')} />
-          <TabItem
-            label="Comando"
-            active={filter === 'command'}
-            onClick={() => setFilter('command')}
-          />
+          <TabItem label="Comando" active={filter === 'command'} onClick={() => setFilter('command')} />
         </div>
 
         <div className="flex flex-col gap-[var(--spacing-3)]">
-          {query.isLoading ? (
+          {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando historico...
             </Typography>
-          ) : query.error ? (
+          ) : error ? (
             <Typography variant="body" color="error">
-              Erro ao carregar: {query.error.message}
+              Erro ao carregar: {error.message}
             </Typography>
           ) : tasks.length === 0 ? (
             <EmptyState
@@ -78,7 +70,7 @@ export const HistoryPanel: React.FC = () => {
               subtitle="Quando voce executar agencias, comandos ou steps, o historico aparecera aqui."
             />
           ) : (
-            tasks.map((task: any) => {
+            (tasks as unknown as TaskEntry[]).map((task) => {
               const badgeInfo = TYPE_BADGE_MAP[task.type] || {
                 label: task.type,
                 variant: 'outline' as const,
@@ -91,17 +83,7 @@ export const HistoryPanel: React.FC = () => {
                 >
                   <div className="flex items-center justify-between">
                     <Badge label={badgeInfo.label} variant={badgeInfo.variant} size="sm" />
-                    <Badge
-                      label={task.status}
-                      variant={
-                        task.status === 'completed'
-                          ? 'primary'
-                          : task.status === 'failed'
-                            ? 'error'
-                            : 'outline'
-                      }
-                      size="sm"
-                    />
+                    <Badge label={task.status} variant={task.status === 'completed' ? 'primary' : task.status === 'failed' ? 'error' : 'outline'} size="sm" />
                     <Typography variant="label" color="surface-variant">
                       {new Date(task.createdAt).toLocaleString()}
                     </Typography>
@@ -121,11 +103,7 @@ export const HistoryPanel: React.FC = () => {
                       <Typography variant="label" color="surface-variant">
                         Output:
                       </Typography>
-                      <Typography
-                        variant="body"
-                        className={TEXT_TRUNCATE_CLASS}
-                        title={task.output}
-                      >
+                      <Typography variant="body" className={TEXT_TRUNCATE_CLASS} title={task.output}>
                         {truncate(task.output, 150)}
                       </Typography>
                     </div>

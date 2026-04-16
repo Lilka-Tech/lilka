@@ -1,96 +1,107 @@
+import { Injectable } from '@nestjs/common';
 import { GitValidationService } from '@server/lilka/tools/domain/services/git-validation.service';
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
 import { BashAdapter } from '@server/lilka/tools/outbound/adapters/bash.adapter';
 
-const gitValidator = new GitValidationService();
-const bashAdapter = new BashAdapter();
+@Injectable()
+export class GitCoreToolsProvider {
+  constructor(
+    private readonly bashAdapter: BashAdapter,
+    private readonly gitValidator: GitValidationService,
+  ) {}
 
-export const GitCoreTools: Record<string, ToolDefinition> = {
-  git_status: {
-    name: 'git_status',
-    description: 'Get current git repository status',
-    group: 'git',
-    parametersSchema: { type: 'object', properties: {} },
-    async execute() {
-      return bashAdapter.runBashWithArgs('git', ['status']);
-    },
-  },
-  git_add: {
-    name: 'git_add',
-    description: 'Stage files for commit',
-    group: 'git',
-    parametersSchema: {
-      type: 'object',
-      properties: { files: { type: 'array', items: { type: 'string' } } },
-      required: ['files'],
-    },
-    async execute({ files }: { files: string[] }) {
-      gitValidator.validateFilePaths(files);
-      return bashAdapter.runBashWithArgs('git', ['add', ...files]);
-    },
-  },
-  git_commit: {
-    name: 'git_commit',
-    description: 'Create a git commit with a message',
-    group: 'git',
-    parametersSchema: {
-      type: 'object',
-      properties: { message: { type: 'string' } },
-      required: ['message'],
-    },
-    async execute({ message }: { message: string }) {
-      const sanitized = gitValidator.sanitizeCommitMessage(message);
-      return bashAdapter.runBashWithArgs('git', ['commit', '-m', sanitized]);
-    },
-  },
-  git_log: {
-    name: 'git_log',
-    description: 'Show git commit history',
-    group: 'git',
-    parametersSchema: {
-      type: 'object',
-      properties: { limit: { type: 'number' } },
-    },
-    async execute({ limit = 10 }) {
-      return bashAdapter.runBashWithArgs('git', ['log', '-n', String(limit), '--oneline']);
-    },
-  },
-  git_diff: {
-    name: 'git_diff',
-    description: 'Show changes between commits or working tree',
-    group: 'git',
-    parametersSchema: {
-      type: 'object',
-      properties: { staged: { type: 'boolean' } },
-    },
-    async execute({ staged = false }) {
-      return bashAdapter.runBashWithArgs('git', staged ? ['diff', '--staged'] : ['diff']);
-    },
-  },
-  git_reset: {
-    name: 'git_reset',
-    description: 'Reset current HEAD to the specified state',
-    group: 'git',
-    parametersSchema: {
-      type: 'object',
-      properties: {
-        mode: { type: 'string', enum: ['soft', 'mixed', 'hard'] },
-        commit: { type: 'string' },
+  build(): Record<string, ToolDefinition> {
+    const bashAdapter = this.bashAdapter;
+    const gitValidator = this.gitValidator;
+
+    return {
+      git_status: {
+        name: 'git_status',
+        description: 'Get current git repository status',
+        group: 'git',
+        parametersSchema: { type: 'object', properties: {} },
+        async execute() {
+          return bashAdapter.runBashWithArgs('git', ['status']);
+        },
       },
-    },
-    async execute({ mode = 'mixed', commit = 'HEAD' }: { mode?: string; commit?: string }) {
-      if (!['soft', 'mixed', 'hard'].includes(mode)) throw new Error('Invalid reset mode');
-      if (!/^[a-zA-Z0-9._\-/]+$/.test(commit)) throw new Error('Invalid commit reference');
-      return bashAdapter.runBashWithArgs('git', ['reset', `--${mode}`, commit]);
-    },
-  },
-  git_reset_hard: {
-    name: 'git_reset_hard',
-    description: 'Reset repository to last commit (destructive)',
-    group: 'git',
-    parametersSchema: { type: 'object', properties: {} },
-    async execute() {
-      return bashAdapter.runBashWithArgs('git', ['reset', '--hard']);
-    },
-  },
-};
+      git_add: {
+        name: 'git_add',
+        description: 'Stage files for commit',
+        group: 'git',
+        parametersSchema: {
+          type: 'object',
+          properties: { files: { type: 'array', items: { type: 'string' } } },
+          required: ['files'],
+        },
+        async execute({ files }: { files: string[] }) {
+          gitValidator.validateFilePaths(files);
+          return bashAdapter.runBashWithArgs('git', ['add', ...files]);
+        },
+      },
+      git_commit: {
+        name: 'git_commit',
+        description: 'Create a git commit with a message',
+        group: 'git',
+        parametersSchema: {
+          type: 'object',
+          properties: { message: { type: 'string' } },
+          required: ['message'],
+        },
+        async execute({ message }: { message: string }) {
+          const sanitized = gitValidator.sanitizeCommitMessage(message);
+          return bashAdapter.runBashWithArgs('git', ['commit', '-m', sanitized]);
+        },
+      },
+      git_log: {
+        name: 'git_log',
+        description: 'Show git commit history',
+        group: 'git',
+        parametersSchema: {
+          type: 'object',
+          properties: { limit: { type: 'number' } },
+        },
+        async execute({ limit = 10 }) {
+          return bashAdapter.runBashWithArgs('git', ['log', '-n', String(limit), '--oneline']);
+        },
+      },
+      git_diff: {
+        name: 'git_diff',
+        description: 'Show changes between commits or working tree',
+        group: 'git',
+        parametersSchema: {
+          type: 'object',
+          properties: { staged: { type: 'boolean' } },
+        },
+        async execute({ staged = false }) {
+          return bashAdapter.runBashWithArgs('git', staged ? ['diff', '--staged'] : ['diff']);
+        },
+      },
+      git_reset: {
+        name: 'git_reset',
+        description: 'Reset current HEAD to the specified state',
+        group: 'git',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string', enum: ['soft', 'mixed', 'hard'] },
+            commit: { type: 'string' },
+          },
+        },
+        async execute({ mode = 'mixed', commit = 'HEAD' }: { mode?: string; commit?: string }) {
+          if (!['soft', 'mixed', 'hard'].includes(mode)) throw new Error('Invalid reset mode');
+          if (!/^[a-zA-Z0-9._\-/]+$/.test(commit)) throw new Error('Invalid commit reference');
+          return bashAdapter.runBashWithArgs('git', ['reset', `--${mode}`, commit]);
+        },
+      },
+      git_reset_hard: {
+        name: 'git_reset_hard',
+        description: 'Reset repository to last commit (destructive)',
+        group: 'git',
+        parametersSchema: { type: 'object', properties: {} },
+        async execute() {
+          return bashAdapter.runBashWithArgs('git', ['reset', '--hard']);
+        },
+      },
+    };
+  }
+}

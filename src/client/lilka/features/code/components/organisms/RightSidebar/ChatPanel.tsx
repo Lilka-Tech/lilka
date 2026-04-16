@@ -4,17 +4,12 @@ import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { cn } from '@/client/lilka/lib/utils';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { useEditor } from '../../../contexts/EditorContext';
-import { useProject } from '../../../contexts/ProjectContext';
 import { useAgencyChat } from '../../../hooks/useAgencyChat';
 import { EntityInfoPanel } from './EntityInfoPanel';
 import { EntityPicker } from './EntityPicker';
 
 function AgentBadge({ name }: { name: string }) {
-  return (
-    <span className="mb-[2px] block text-[9px] font-semibold uppercase tracking-[0.5px] text-[color:var(--on-surface-variant)] opacity-60">
-      {name}
-    </span>
-  );
+  return <span className="mb-[2px] block text-[9px] font-semibold uppercase tracking-[0.5px] text-[color:var(--on-surface-variant)] opacity-60">{name}</span>;
 }
 
 interface MessageBubbleProps {
@@ -32,14 +27,12 @@ function MessageBubble({ msg, isLast, isStreaming }: MessageBubbleProps) {
     <div
       className={cn(
         'break-words border-b border-[color:var(--outline-variant)] px-3 py-2 text-[12px] leading-[1.5]',
-        isUser
-          ? 'bg-[color:var(--surface-container-high)] text-[color:var(--on-surface)]'
-          : 'bg-transparent text-[color:var(--on-surface)]',
+        isUser ? 'bg-[color:var(--surface-container-high)] text-[color:var(--on-surface)]' : 'bg-transparent text-[color:var(--on-surface)]',
         msg.isError && 'text-[color:var(--error)]',
         msg.agentName && 'pt-1',
       )}
     >
-      {showBadge && <AgentBadge name={msg.agentName!} />}
+      {showBadge && msg.agentName && <AgentBadge name={msg.agentName} />}
       <div className="whitespace-pre-wrap">
         {msg.content}
         {showStreamingCursor && (
@@ -70,7 +63,7 @@ function AutoResizeTextarea({
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-  }, [value]);
+  }, []);
 
   return (
     <textarea
@@ -88,10 +81,8 @@ function AutoResizeTextarea({
 
 export function ChatPanel() {
   const [input, setInput] = useState('');
-  const { projectRoot } = useProject();
-  const { openFiles, activeFilePath } = useEditor();
-  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages } =
-    useAgencyChat();
+  const { activeFilePath } = useEditor();
+  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages } = useAgencyChat();
   const { containerRef: messagesContainerRef, endRef: messagesEndRef } = useAutoScroll([messages]);
 
   const hasSelection = !!selection;
@@ -118,12 +109,12 @@ export function ChatPanel() {
       <div className="flex flex-1 flex-col overflow-y-auto" ref={messagesContainerRef}>
         {messages.length === 0 && !showTypingIndicator && (
           <div className="flex h-full flex-1 items-center justify-center text-center text-[11px] text-[color:var(--on-surface-variant)] opacity-50">
-            {hasSelection ? `Chat with ${selection!.name}` : 'Select an agent or agency to start'}
+            {hasSelection ? `Chat with ${selection?.name}` : 'Select an agent or agency to start'}
           </div>
         )}
         {messages.map((msg, i) => (
           <MessageBubble
-            key={i}
+            key={`${msg.role}-${msg.timestamp?.getTime() ?? i}-${msg.content.slice(0, 16)}`}
             msg={msg}
             isLast={i === messages.length - 1}
             isStreaming={isStreaming}
@@ -134,9 +125,7 @@ export function ChatPanel() {
       </div>
       <div className="border-t border-[color:var(--outline-variant)] p-2">
         <AutoResizeTextarea
-          placeholder={
-            hasSelection ? `Message ${selection!.name}...` : 'Select an agent or agency first'
-          }
+          placeholder={hasSelection ? `Message ${selection?.name}...` : 'Select an agent or agency first'}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}

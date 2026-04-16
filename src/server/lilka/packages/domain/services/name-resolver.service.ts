@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import type { NameLookupRepository } from '../contracts/name-lookup-repository.contract';
+import { PinoLogger } from 'nestjs-pino';
+import { NameLookupRepositoryContract } from '../contracts/name-lookup-repository.contract';
 
 @Injectable()
 export class NameResolverService {
-  async resolveUniqueName(name: string, repo: NameLookupRepository): Promise<string> {
+  constructor(private readonly logger: PinoLogger) {}
+
+  async resolveUniqueName(name: string, repo: NameLookupRepositoryContract): Promise<string> {
+    this.logger.info(`input=name="${name}"`);
     const existing = await repo.findOne({ where: { name } });
-    if (!existing) return name;
+    if (!existing) {
+      this.logger.info(`completed name="${name}"`);
+      return name;
+    }
 
     let suffix = 1;
     let candidate = `${name} (imported)`;
@@ -13,6 +20,7 @@ export class NameResolverService {
       suffix++;
       candidate = `${name} (imported ${suffix})`;
     }
+    this.logger.info(`completed name="${candidate}" (renamed)`);
     return candidate;
   }
 }

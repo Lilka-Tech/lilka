@@ -1,4 +1,4 @@
-import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import type { FileNode } from '../../hooks/useFileTree';
 
 interface FileTreeNodeProps {
@@ -21,9 +21,7 @@ export function FileTreeNode({ node, depth, onFileClick, onDirectoryToggle }: Fi
         onClick={() => (node.isDirectory ? onDirectoryToggle(node.path) : onFileClick(node.path))}
       >
         <span className="flex flex-shrink-0 items-center gap-[2px] text-[color:var(--on-surface-variant)]">
-          {node.isDirectory && (
-            <Icon name={node.isExpanded ? 'chevron-down' : 'chevron-right'} size={12} />
-          )}
+          {node.isDirectory && <Icon name={node.isExpanded ? 'chevron-down' : 'chevron-right'} size={12} />}
           <Icon name={iconName} size={14} />
         </span>
         <span className="overflow-hidden text-ellipsis whitespace-nowrap">{node.name}</span>
@@ -31,13 +29,7 @@ export function FileTreeNode({ node, depth, onFileClick, onDirectoryToggle }: Fi
       {node.isDirectory &&
         node.isExpanded &&
         node.children?.map((child) => (
-          <FileTreeNode
-            key={child.path}
-            node={child}
-            depth={depth + 1}
-            onFileClick={onFileClick}
-            onDirectoryToggle={onDirectoryToggle}
-          />
+          <FileTreeNode key={child.path} node={child} depth={depth + 1} onFileClick={onFileClick} onDirectoryToggle={onDirectoryToggle} />
         ))}
     </>
   );

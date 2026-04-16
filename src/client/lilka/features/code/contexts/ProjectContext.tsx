@@ -11,11 +11,7 @@ const ProjectContext = createContext<ProjectContextValue | null>(null);
 export function ProjectProvider({ children }: { children: ReactNode }) {
   const [projectRoot, setProjectRoot] = useState('');
   const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
-  return (
-    <ProjectContext.Provider value={{ projectRoot, setProjectRoot, projectName }}>
-      {children}
-    </ProjectContext.Provider>
-  );
+  return <ProjectContext.Provider value={{ projectRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
 }
 
 export function useProject() {

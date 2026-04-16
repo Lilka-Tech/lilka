@@ -1,18 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type {
-  AppExecutionStreamChunk,
-  QualityGateResultEvent,
-  SubagentStreamEvent,
-} from '@/server/lilka/messages/domain/types/stream-events';
-import { TaskProgressChunkMapper } from '../../outbound/mappers/task-progress-chunk.mapper';
+import { PinoLogger } from 'nestjs-pino';
+import type { AppStreamToolApprovalRequest, QualityGateResultEvent, SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
+import { TaskProgressMapperContract } from '../contracts/task-progress-mapper.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { type TaskProgressChunk, TaskStreamService } from './task-stream.service';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class TaskExecutionService {
@@ -23,13 +19,16 @@ export class TaskExecutionService {
     @Inject(AgencyContract) private readonly agencyService: AgencyContract,
     @Inject(EventPublisherContract) private readonly eventPublisher: EventPublisherContract,
     private readonly stream: TaskStreamService,
-    private readonly taskProgressChunkMapper: TaskProgressChunkMapper,
-  ) {
-    this.logger.setContext(TaskExecutionService.name);}
+    @Inject(TaskProgressMapperContract) private readonly taskProgressChunkMapper: TaskProgressMapperContract,
+  ) {}
 
   async execute(taskId: string) {
+    this.logger.info(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
-    if (!task || task.status !== 'pending') return;
+    if (!task || task.status !== 'pending') {
+      this.logger.info(`completed`);
+      return;
+    }
 
     await this.updateStatus(task, 'running');
 
@@ -57,9 +56,11 @@ export class TaskExecutionService {
         error: String(err),
       });
     }
+    this.logger.info(`completed`);
   }
 
   async updateStatus(task: TaskEntity, status: TaskEntity['status'], output?: string | null) {
+    this.logger.info(`input=taskId="${task.id}", status="${status}"`);
     task.status = status;
     if (output !== undefined) {
       task.output = output;
@@ -71,35 +72,48 @@ export class TaskExecutionService {
       this.eventPublisher.publish('task.updated', refreshed);
       this.stream.publish(refreshed);
     }
+    this.logger.info(`completed`);
   }
 
   executeSafely(taskId: string) {
+    this.logger.info(`input=taskId="${taskId}"`);
     this.execute(taskId).catch((err) => {
       const stack = err instanceof Error ? err.stack || err.message : String(err);
       this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
     });
+    this.logger.info(`completed`);
   }
 
   runIndependent(tasks: TaskEntity[]) {
+    this.logger.info(`input=tasks.length=${tasks.length}`);
     tasks
       .filter((t) => !t.dependsOnTaskId)
       .forEach((t) => {
         this.executeSafely(t.id);
       });
+    this.logger.info(`completed`);
   }
 
   async retryTask(taskId: string) {
+    this.logger.info(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
-    if (!task || task.status !== 'failed') return null;
+    if (!task || task.status !== 'failed') {
+      this.logger.info(`completed`);
+      return null;
+    }
 
     await this.repo.resetForRetry(task.id);
     const saved = await this.repo.findById(task.id);
 
-    if (!saved) return null;
+    if (!saved) {
+      this.logger.info(`completed`);
+      return null;
+    }
 
     this.stream.publish(saved);
     this.executeSafely(saved.id);
 
+    this.logger.info(`completed`);
     return saved;
   }
 
@@ -148,18 +162,11 @@ export class TaskExecutionService {
 
   private forwardChunk(
     taskId: string,
-    chunk:
-      | TextStreamPart<ToolSet>
-      | SubagentStreamEvent
-      | QualityGateResultEvent
-      | { type: string; [key: string]: unknown },
+    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest | QualityGateResultEvent | { type: string; [key: string]: unknown },
   ) {
     if (!('type' in chunk)) return;
 
-    const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(
-      taskId,
-      chunk as AppExecutionStreamChunk,
-    );
+    const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(taskId, chunk as { type: string; [key: string]: unknown });
     if (progressChunk) {
       this.stream.publishChunk(progressChunk);
     }

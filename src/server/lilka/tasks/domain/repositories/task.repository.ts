@@ -1,12 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { TaskEntity, type TaskType } from '../entities/task.entity';
-import type {
-  TaskCreatePayload as TaskCreateData,
-  TaskUpdatePayload as TaskUpdateData,
-} from '../types/task-persistence.type';
-import { PinoLogger } from 'nestjs-pino';
+import type { TaskCreatePayload as TaskCreateData, TaskUpdatePayload as TaskUpdateData } from '../types/task-persistence.type';
 
 @Injectable()
 export class TaskRepository {
@@ -14,37 +11,46 @@ export class TaskRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(TaskEntity)
     private readonly repo: Repository<TaskEntity>,
-  ) {
-    this.logger.setContext(TaskRepository.name);
-  }
+  ) {}
 
   findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
-    this.logger.info('Fetching all tasks from DB');
+    this.logger.info(`input=${JSON.stringify(filter)}`);
     const where: FindOptionsWhere<TaskEntity> = {};
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
     if (filter?.agencyId) where.agencyId = filter.agencyId;
-    return this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
+    const result = this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
+    this.logger.info('completed');
+    return result;
   }
 
   findById(id: string) {
-    this.logger.info(`Fetching task ${id} from DB`);
-    return this.repo.findOne({ where: { id: id as string }, relations: ['agency', 'messages'] });
+    this.logger.info(`input=${id}`);
+    const result = this.repo.findOne({ where: { id: id as string }, relations: ['agency', 'messages'] });
+    this.logger.info('completed');
+    return result;
   }
 
   findByStatus(status: TaskEntity['status']) {
-    return this.repo.find({ where: { status }, relations: ['agency'] });
+    this.logger.info(`input=${status}`);
+    const result = this.repo.find({ where: { status }, relations: ['agency'] });
+    this.logger.info('completed');
+    return result;
   }
 
   findByAgencyId(agencyId: string) {
-    return this.repo.find({
+    this.logger.info(`input=${agencyId}`);
+    const result = this.repo.find({
       where: { agency: { id: agencyId as string } },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async create(data: TaskCreateData) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const task = this.repo.create({
       type: data.type,
       input: data.input ?? '',
@@ -56,10 +62,13 @@ export class TaskRepository {
       status: 'pending',
     });
     const saved = await this.repo.save(task);
-    return this.findById(saved.id);
+    const result = await this.findById(saved.id);
+    this.logger.info('completed');
+    return result;
   }
 
   async createMany(inputs: TaskCreateData[]) {
+    this.logger.info(`input=${JSON.stringify(inputs)}`);
     const tasks = inputs.map((input) =>
       this.repo.create({
         type: input.type,
@@ -73,13 +82,16 @@ export class TaskRepository {
       }),
     );
     const saved = await this.repo.save(tasks);
-    return this.repo.find({
+    const result = this.repo.find({
       where: saved.map((t) => ({ id: t.id as string })),
       relations: ['agency'],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async update(input: TaskUpdateData) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
     const { id, ...fields } = input;
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(fields)) {
@@ -88,36 +100,49 @@ export class TaskRepository {
     if (Object.keys(clean).length > 0) {
       await this.repo.update(id as string, clean);
     }
-    return this.findById(id);
+    const result = await this.findById(id);
+    this.logger.info('completed');
+    return result;
   }
 
   async delete(id: string) {
+    this.logger.info(`input=${id}`);
     const task = await this.findById(id);
     if (task) await this.repo.delete(id as string);
+    this.logger.info('completed');
     return task;
   }
 
   async save(task: TaskEntity) {
+    this.logger.info(`input=${task.id}`);
     await this.repo.save(task);
-    return this.findById(task.id) as Promise<TaskEntity>;
+    const result = this.findById(task.id) as Promise<TaskEntity>;
+    this.logger.info('completed');
+    return result;
   }
 
   async updateStatus(id: string, status: TaskEntity['status']) {
+    this.logger.info(`input=${JSON.stringify({ id, status })}`);
     await this.repo.update(id as string, { status });
+    this.logger.info('completed');
   }
 
   async updateExecutionState(id: string, status: TaskEntity['status'], output?: string | null) {
+    this.logger.info(`input=${JSON.stringify({ id, status, output })}`);
     await this.repo.update(id as string, {
       status,
       ...(output !== undefined ? { output } : {}),
     });
+    this.logger.info('completed');
   }
 
   async resetForRetry(id: string) {
+    this.logger.info(`input=${id}`);
     await this.repo.update(id as string, {
       status: 'pending',
       completedStepIds: [],
       output: null,
     });
+    this.logger.info('completed');
   }
 }

@@ -19,9 +19,7 @@ export class UpdateMcpUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(
-    data: McpUpdateData,
-  ): Promise<{ mcp: McpEntity | null; connect: McpConnectResult }> {
+  async execute(data: McpUpdateData): Promise<{ mcp: McpEntity | null; connect: McpConnectResult }> {
     const { id, ...payload } = data;
     this.logger.info(`Updating MCP ${id}`);
     await this.mcpRepository.update(id, payload);
@@ -32,6 +30,7 @@ export class UpdateMcpUseCase {
     this.mcpRegistry.disconnectMcp(updated.id);
     const connect = await this.tryConnectMcpUseCase.execute(updated);
     this.eventPublisher.publish('mcp.updated', updated);
+    this.logger.info(`Completed updating MCP ${id}`);
     return { mcp: updated, connect };
   }
 }

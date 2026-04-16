@@ -21,6 +21,8 @@ export class LinkUserProfileUseCase {
     profile.name = data.name;
     profile.avatarUrl = data.avatarUrl;
     profile.isLinked = true;
-    return this.userProfileRepository.save(profile);
+    const saved = await this.userProfileRepository.save(profile);
+    this.logger.info(`Completed linking profile: ${data.email}`);
+    return saved;
   }
 }

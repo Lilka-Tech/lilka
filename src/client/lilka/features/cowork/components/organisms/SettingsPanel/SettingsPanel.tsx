@@ -1,28 +1,21 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
-import { trpc } from '@/client/lilka/service';
+import { useSettingsData } from '@/client/lilka/features/cowork/hooks/useSettingsData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
-import {
-  buildUserSettingsUpdateInput,
-  createUserSettingsFormState,
-  type UserSettingsFormState,
-} from '../UserSettings/user-settings-form';
+import { buildUserSettingsUpdateInput, createUserSettingsFormState, type UserSettingsFormState } from '../UserSettings/user-settings-form';
 
-const PANEL_CLASS =
-  'flex h-full flex-col overflow-hidden rounded-[var(--radius-md)] bg-surface-container';
-const CONTENT_CLASS =
-  'flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-6)]';
+const PANEL_CLASS = 'flex h-full flex-col overflow-hidden rounded-[var(--radius-md)] bg-surface-container';
+const CONTENT_CLASS = 'flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-6)]';
 const SECTION_CLASS =
   'rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high p-[var(--spacing-5)] [&_.typography-title]:mb-[var(--spacing-4)]';
 const FORM_CLASS = 'flex flex-col gap-[var(--spacing-4)]';
 const INLINE_FIELD_CLASS = 'flex flex-col gap-[var(--spacing-2)]';
-const SKELETON_CLASS =
-  'h-[200px] rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high animate-settings-skeleton-pulse';
+const SKELETON_CLASS = 'h-[200px] rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high animate-settings-skeleton-pulse';
 
 const SettingsSkeleton: React.FC = () => (
   <div className={PANEL_CLASS}>
@@ -35,9 +28,7 @@ const SettingsSkeleton: React.FC = () => (
 );
 
 export const SettingsPanel: React.FC = () => {
-  const { data: settings, isLoading } = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const updateSettings = trpc.userSettingsRouter.updateUserSettings.useMutation();
-  const utils = trpc.useUtils();
+  const { settings, isLoading, updateSettings, utils } = useSettingsData();
 
   const [form, setForm] = useState<UserSettingsFormState>(createUserSettingsFormState());
   const [saved, setSaved] = useState(false);
@@ -139,19 +130,13 @@ export const SettingsPanel: React.FC = () => {
               </Typography>
               <Select
                 value={form.toolExecutionMode}
-                onValueChange={(val) =>
-                  setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })
-                }
+                onValueChange={(val) => setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })}
                 options={[
                   { value: 'auto', label: 'Automatico' },
                   { value: 'manual', label: 'Manual' },
                 ]}
               />
-              <Typography
-                variant="body"
-                color="surface-variant"
-                className="text-[length:var(--text-xs)]"
-              >
+              <Typography variant="body" color="surface-variant" className="text-[length:var(--text-xs)]">
                 Auto: executa tools automaticamente. Manual: pede confirmacao.
               </Typography>
             </div>
@@ -160,19 +145,12 @@ export const SettingsPanel: React.FC = () => {
                 Streaming
               </Typography>
               <div className="flex items-center gap-2">
-                <Switch
-                  checked={form.enableStreaming}
-                  onCheckedChange={(checked) => setForm({ ...form, enableStreaming: checked })}
-                />
+                <Switch checked={form.enableStreaming} onCheckedChange={(checked) => setForm({ ...form, enableStreaming: checked })} />
                 <Typography variant="body" color="surface-variant">
                   {form.enableStreaming ? 'Ativado' : 'Desativado'}
                 </Typography>
               </div>
-              <Typography
-                variant="body"
-                color="surface-variant"
-                className="text-[length:var(--text-xs)]"
-              >
+              <Typography variant="body" color="surface-variant" className="text-[length:var(--text-xs)]">
                 Exibe a resposta em tempo real conforme e gerada
               </Typography>
             </div>

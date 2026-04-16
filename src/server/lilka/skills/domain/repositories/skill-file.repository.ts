@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { SkillFileEntity } from '../entities/skill-file.entity';
 
 @Injectable()
-export class SkillFileRepositoryService {
+export class SkillFileRepository {
   constructor(
     @InjectRepository(SkillFileEntity)
     private readonly repo: Repository<SkillFileEntity>,

@@ -103,9 +103,7 @@ export const useSkillIDE = (skillId: string) => {
           { id: fileId, content },
           {
             onSuccess: () => {
-              setOpenTabs((prev) =>
-                prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)),
-              );
+              setOpenTabs((prev) => prev.map((t) => (t.fileId === fileId ? { ...t, isDirty: false } : t)));
             },
           },
         );
@@ -131,9 +129,7 @@ export const useSkillIDE = (skillId: string) => {
 
   const deleteFolder = useCallback(
     (folderPath: string) => {
-      const folderFiles = files.filter(
-        (f) => f.path.startsWith(folderPath + '/') || f.path === folderPath,
-      );
+      const folderFiles = files.filter((f) => f.path.startsWith(`${folderPath}/`) || f.path === folderPath);
       for (const file of folderFiles) {
         closeTab(file.id);
         deleteFileMutation.mutate(file.id);

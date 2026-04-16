@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Button } from '@/client/lilka/components/ui/button';
 
 interface DirectoryPickerProps {
@@ -10,13 +10,7 @@ interface DirectoryPickerProps {
   onNavigateUp: () => void;
 }
 
-export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
-  browsePath,
-  directories,
-  onSelect,
-  onNavigate,
-  onNavigateUp,
-}) => {
+export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({ browsePath, directories, onSelect, onNavigate, onNavigateUp }) => {
   return (
     <div
       style={{
@@ -53,21 +47,27 @@ export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
           Selecionar
         </Button>
       </div>
-      <div
+      <button
+        type="button"
         style={{
           cursor: 'pointer',
           padding: '2px 4px',
           borderRadius: 3,
           color: 'var(--on-surface-variant)',
+          background: 'transparent',
+          border: 0,
+          textAlign: 'left',
+          width: '100%',
         }}
         onClick={onNavigateUp}
         onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-container-low)')}
         onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
       >
         ..
-      </div>
+      </button>
       {directories.map((directory) => (
-        <div
+        <button
+          type="button"
           key={directory.path}
           style={{
             cursor: 'pointer',
@@ -76,6 +76,10 @@ export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 4,
+            background: 'transparent',
+            border: 0,
+            textAlign: 'left',
+            width: '100%',
           }}
           onClick={() => onNavigate(directory.path)}
           onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-container-low)')}
@@ -83,7 +87,7 @@ export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({
         >
           <Icon name="folder" size={12} />
           {directory.name}
-        </div>
+        </button>
       ))}
     </div>
   );

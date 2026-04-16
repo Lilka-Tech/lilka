@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
+import { ModelSyncContract } from '../contracts/model-sync.contract';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
-import { ProviderClassifierService } from '../services/provider-classifier.service';
+import { ProviderClassifier } from '../services/provider-classifier.service';
 import type { ProviderUpdateData } from '../types/provider-update-data.type';
 import { QueryProviderByIdUseCase } from './query-provider-by-id.use-case';
 
@@ -12,13 +12,12 @@ export class UpdateProviderUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
-    private readonly modelSync: ModelsSeed,
+    @Inject(ModelSyncContract) private readonly modelSync: ModelSyncContract,
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
-  ) {
-    this.logger.setContext(UpdateProviderUseCase.name);
-  }
+  ) {}
 
   async execute(data: ProviderUpdateData): Promise<ProviderEntity | null> {
+    this.logger.info(`Updating provider: ${data.id}`);
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
 
@@ -27,7 +26,7 @@ export class UpdateProviderUseCase {
     // reconfigured), since either can shift the remote model catalogue.
     const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
     const baseUrlChanged = data.baseUrl && data.baseUrl !== existingProvider.baseUrl;
-    const isLocal = ProviderClassifierService.isLocalProvider(existingProvider.name);
+    const isLocal = ProviderClassifier.isLocal(existingProvider.name);
     const shouldSeedModels = apiKeyChanged || (isLocal && baseUrlChanged);
 
     const { id, ...payload } = data;
@@ -45,6 +44,7 @@ export class UpdateProviderUseCase {
       );
     }
 
+    this.logger.info(`Completed updating provider: ${data.id}`);
     return updatedProvider;
   }
 }

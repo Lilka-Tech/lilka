@@ -2,9 +2,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
-import { SkillRepositoryService } from '../repositories/skill.repository';
-import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
+import { SkillRepository } from '../repositories/skill.repository';
+import { SkillFileRepository } from '../repositories/skill-file.repository';
 import type { ManifestScript } from '../types/skill.type';
 import { SkillFileSyncService } from './skill-file-sync.service';
 
@@ -15,26 +16,28 @@ export class SkillScriptService {
   private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
 
   constructor(
-    private readonly repo: SkillRepositoryService,
-    private readonly fileRepo: SkillFileRepositoryService,
+    private readonly logger: PinoLogger,
+    private readonly repo: SkillRepository,
+    private readonly fileRepo: SkillFileRepository,
     private readonly fileSyncService: SkillFileSyncService,
     @Inject(SkillExecutionContract) private readonly executor: SkillExecutionContract,
   ) {}
 
   async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
+    this.logger.info(`input=skillId="${skillId}"`);
     const files = await this.fileRepo.findBySkillId(skillId);
-    const manifest = files.find(
-      (file: { path: string; content: string }) => file.path === 'manifest.json',
-    );
-    if (!manifest) return [];
-    return SkillScriptService.parseManifestScripts(manifest.content);
+    const manifest = files.find((file: { path: string; content: string }) => file.path === 'manifest.json');
+    if (!manifest) {
+      this.logger.info(`completed`);
+      return [];
+    }
+    const result = SkillScriptService.parseManifestScripts(manifest.content);
+    this.logger.info(`completed`);
+    return result;
   }
 
-  async executeScript(
-    skillId: string,
-    scriptName: string,
-    args: Record<string, string>,
-  ): Promise<{ stdout: string; stderr: string }> {
+  async executeScript(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
+    this.logger.info(`input=skillId="${skillId}", scriptName="${scriptName}"`);
     const skill = await this.repo.findById(skillId);
     if (!skill) throw new Error('Skill not found');
 
@@ -49,15 +52,14 @@ export class SkillScriptService {
 
     await fs.promises.chmod(scriptPath, 0o755);
 
-    const argValues = script.arguments
-      .filter((arg) => args[arg.name] !== undefined)
-      .map((arg) => args[arg.name]);
+    const argValues = script.arguments.filter((arg) => args[arg.name] !== undefined).map((arg) => args[arg.name]);
 
     const { stdout, stderr } = await this.executor.execAsync(scriptPath, argValues, {
       timeout: 30000,
       cwd: process.cwd(),
     });
 
+    this.logger.info(`completed`);
     return { stdout, stderr };
   }
 

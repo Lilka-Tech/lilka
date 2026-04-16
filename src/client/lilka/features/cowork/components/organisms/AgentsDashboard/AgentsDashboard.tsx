@@ -1,11 +1,11 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { trpc } from '@/client/lilka/service';
+import { useAgentsData } from '@/client/lilka/features/cowork/hooks/useAgentsData';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
@@ -17,7 +17,7 @@ type AgentWithModel = {
 };
 
 export const AgentsDashboard: React.FC = () => {
-  const { data: agents, isLoading, error } = trpc.agentRouter.queryAgents.useQuery();
+  const { agents, isLoading, error } = useAgentsData();
   const { setActivePanel, setSelectedAgentId } = useWorkspace();
   const { filtered, search, setSearch } = useFilteredList({
     items: agents,
@@ -26,12 +26,7 @@ export const AgentsDashboard: React.FC = () => {
 
   return (
     <div className="flex flex-1 flex-col h-full">
-      <PanelHeader
-        title="Agentes"
-        icon="bot"
-        onActionClick={() => setActivePanel('CREATE_AGENT')}
-        actionLabel="Novo Agente"
-      />
+      <PanelHeader title="Agentes" icon="bot" onActionClick={() => setActivePanel('CREATE_AGENT')} actionLabel="Novo Agente" />
       <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
         <div className="flex items-center justify-between">
           <Typography variant="body" color="surface-variant">
@@ -39,11 +34,7 @@ export const AgentsDashboard: React.FC = () => {
           </Typography>
         </div>
 
-        <FormField
-          placeholder="Buscar agente por nome..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <FormField placeholder="Buscar agente por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="flex flex-col gap-[var(--spacing-2)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
@@ -69,11 +60,7 @@ export const AgentsDashboard: React.FC = () => {
                 </Typography>
                 {(agent as AgentWithModel).model?.name && (
                   <div className="flex flex-wrap gap-[var(--spacing-2)]">
-                    <Badge
-                      label={(agent as AgentWithModel).model!.name}
-                      variant="outline"
-                      size="sm"
-                    />
+                    <Badge label={(agent as AgentWithModel).model?.name} variant="outline" size="sm" />
                   </div>
                 )}
                 <ModalityBadges
@@ -84,11 +71,7 @@ export const AgentsDashboard: React.FC = () => {
               </Card>
             ))
           ) : (
-            <EmptyState
-              icon="bot"
-              title="Nenhum agente encontrado."
-              subtitle='Clique em "Novo Agente" para criar um.'
-            />
+            <EmptyState icon="bot" title="Nenhum agente encontrado." subtitle='Clique em "Novo Agente" para criar um.' />
           )}
         </div>
       </div>

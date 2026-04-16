@@ -1,14 +1,4 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  type Relation,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';

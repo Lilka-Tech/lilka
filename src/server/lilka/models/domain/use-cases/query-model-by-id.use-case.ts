@@ -11,9 +11,14 @@ export class QueryModelByIdUseCase {
   ) {}
 
   async execute(id: string): Promise<ModelEntity | null> {
-    this.logger.info(`Querying model by id: ${id}`);
-    const model = await this.modelsRepository.findById(id);
-    this.logger.info(model ? `Found model: ${model.name}` : `Model not found: ${id}`);
-    return model;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const model = await this.modelsRepository.findById(id);
+      this.logger.info(`completed`);
+      return model;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

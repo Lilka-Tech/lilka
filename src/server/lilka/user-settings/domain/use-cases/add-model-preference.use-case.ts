@@ -9,14 +9,12 @@ export class AddModelPreferenceUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly userSettingsRepository: UserSettingsRepository,
-  ) {
-    this.logger.setContext(AddModelPreferenceUseCase.name);
-  }
+  ) {}
 
   async execute(data: AddModelPreferenceData): Promise<ModelPreferenceEntity> {
-    this.logger.info(
-      `Adding model preference for settings ${data.settingsId}, purpose ${data.purpose}`,
-    );
-    return this.userSettingsRepository.createPreference(data);
+    this.logger.info(`Adding model preference for settings ${data.settingsId}, purpose ${data.purpose}`);
+    const preference = await this.userSettingsRepository.createPreference(data);
+    this.logger.info(`Completed adding model preference for settings ${data.settingsId}`);
+    return preference;
   }
 }

@@ -1,7 +1,7 @@
 import type { PendingApproval } from '@client/lilka/hooks/useStreamEventHandler';
 import type { MessagePart, SubagentState, ToolCallState } from '@client/lilka/types';
 import type React from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/client/lilka/lib/utils';
 import { FileAttachmentChip } from '../../molecules/FileAttachmentChip';
@@ -29,10 +29,8 @@ export interface ChatMessageProps {
 }
 
 // === Shared class constants ===
-const MSG_ASSISTANT_BASE =
-  'group relative w-full border-b border-[var(--outline-variant)] py-[var(--spacing-3)] leading-[1.6]';
-const MSG_USER_BASE =
-  'flex w-full justify-end border-b border-[var(--outline-variant)] py-[var(--spacing-3)] leading-[1.6]';
+const MSG_ASSISTANT_BASE = 'group relative w-full border-b border-[var(--outline-variant)] py-[var(--spacing-3)] leading-[1.6]';
+const MSG_USER_BASE = 'flex w-full justify-end border-b border-[var(--outline-variant)] py-[var(--spacing-3)] leading-[1.6]';
 
 // msg-markdown typography: scoped prose styling via descendant selectors.
 // Uses arbitrary-value selectors because markdown output tags are anonymous.
@@ -185,9 +183,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             case 'reasoning':
               return <ThinkingBlock key={partKey} text={part.text} isActive={part.isActive} />;
             case 'tool-call': {
-              const matchingApproval = pendingApprovals?.find(
-                (a) => a.toolName === part.toolCall.toolName && part.toolCall.status === 'calling',
-              );
+              const matchingApproval = pendingApprovals?.find((a) => a.toolName === part.toolCall.toolName && part.toolCall.status === 'calling');
               return (
                 <ToolCallBlock
                   key={partKey}
@@ -201,20 +197,14 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             case 'text':
               return part.text ? (
                 <div key={partKey} className={MSG_MARKDOWN}>
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{ code: CodeBlock as any }}
-                  >
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: CodeBlock as Components['code'] }}>
                     {part.text}
                   </ReactMarkdown>
                 </div>
               ) : null;
             case 'subagents':
               return (
-                <div
-                  key={partKey}
-                  className="mt-[var(--spacing-3)] flex flex-col gap-[var(--spacing-2)]"
-                >
+                <div key={partKey} className="mt-[var(--spacing-3)] flex flex-col gap-[var(--spacing-2)]">
                   {Array.from(part.subagents.values()).map((subagent) => (
                     <SubagentBlock key={subagent.id} subagent={subagent} />
                   ))}
@@ -246,23 +236,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       {reasoning && <ThinkingBlock text={reasoning} isActive={!!isReasoning} />}
       {hasToolCalls &&
         toolCalls.map((tc, i) => {
-          const matchingApproval = pendingApprovals?.find(
-            (a) => a.toolName === tc.toolName && tc.status === 'calling',
-          );
+          const matchingApproval = pendingApprovals?.find((a) => a.toolName === tc.toolName && tc.status === 'calling');
           const tcKey = `${tc.toolName}:${JSON.stringify(tc.args ?? '')}:${i}`;
-          return (
-            <ToolCallBlock
-              key={tcKey}
-              tc={tc}
-              onNavigate={onNavigate}
-              pendingApproval={matchingApproval}
-              onRespondApproval={onRespondApproval}
-            />
-          );
+          return <ToolCallBlock key={tcKey} tc={tc} onNavigate={onNavigate} pendingApproval={matchingApproval} onRespondApproval={onRespondApproval} />;
         })}
       {content ? (
         <div className={MSG_MARKDOWN}>
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: CodeBlock as any }}>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: CodeBlock as Components['code'] }}>
             {content}
           </ReactMarkdown>
         </div>

@@ -12,11 +12,17 @@ export class UpdateTaskUseCase {
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
-    this.logger.info(`Updating task ${data.id}`);
-    const task = await this.taskRepository.update(data);
-    if (!task) {
-      this.logger.warn(`Task ${data.id} not found for update`);
+    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    try {
+      const task = await this.taskRepository.update(data);
+      if (!task) {
+        this.logger.warn(`error=Task ${data.id} not found for update`);
+      }
+      this.logger.info(`completed`);
+      return task;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-    return task;
   }
 }

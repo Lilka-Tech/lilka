@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { cn } from '@/client/lilka/lib/utils';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
@@ -23,39 +23,22 @@ interface ModelPickerProps {
   disabled?: boolean;
 }
 
-const FILTER_LABEL_CLASS =
-  'min-w-[48px] text-[10px] font-bold uppercase tracking-[0.04em] text-[var(--on-surface-variant)]';
+const FILTER_LABEL_CLASS = 'min-w-[48px] text-[10px] font-bold uppercase tracking-[0.04em] text-[var(--on-surface-variant)]';
 
-export const ModelPicker: React.FC<ModelPickerProps> = ({
-  models,
-  value,
-  onChange,
-  placeholder = 'Selecione um modelo...',
-  disabled,
-}) => {
+export const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onChange, placeholder = 'Selecione um modelo...', disabled }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const {
-    filtered: modalityFiltered,
-    availableInputs,
-    availableOutputs,
-    selectedInputs,
-    selectedOutputs,
-    toggleInput,
-    toggleOutput,
-  } = useModelFilters(models);
+  const { filtered: modalityFiltered, availableInputs, availableOutputs, selectedInputs, selectedOutputs, toggleInput, toggleOutput } = useModelFilters(models);
 
   const selectedModel = models.find((m) => m.id === value);
 
   const filtered = useMemo(() => {
     if (!search) return modalityFiltered;
     const q = search.toLowerCase();
-    return modalityFiltered.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.providerName.toLowerCase().includes(q),
-    );
+    return modalityFiltered.filter((m) => m.name.toLowerCase().includes(q) || m.providerName.toLowerCase().includes(q));
   }, [modalityFiltered, search]);
 
   const grouped = useMemo(() => groupModelsByProvider(filtered), [filtered]);
@@ -82,23 +65,20 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: onBlur tracks focus leaving the picker; wrapper stays as div
     <div className="relative" ref={containerRef} onBlur={handleBlur}>
       <button
         type="button"
         className={cn(
           'flex w-full items-center justify-between gap-[var(--spacing-2)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-surface-container-low px-[var(--spacing-3)] py-[var(--spacing-2)] text-left font-[var(--font-family-base)] text-[length:var(--text-sm)] text-[var(--on-surface)]',
-          disabled
-            ? 'cursor-not-allowed opacity-50'
-            : 'cursor-pointer hover:border-[var(--outline)]',
+          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-[var(--outline)]',
           isOpen && 'border-[var(--on-surface-variant)]',
         )}
         onClick={handleOpen}
       >
         {selectedModel ? (
           <div className="flex min-w-0 flex-1 items-center gap-[var(--spacing-2)]">
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap">
-              {selectedModel.name}
-            </span>
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap">{selectedModel.name}</span>
             <span
               className="shrink-0 whitespace-nowrap rounded-full border px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.03em]"
               style={{
@@ -115,10 +95,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
         <Icon
           name="chevron-right"
           size={14}
-          className={cn(
-            'shrink-0 text-[var(--on-surface-variant)] transition-transform duration-150',
-            isOpen && 'rotate-90',
-          )}
+          className={cn('shrink-0 text-[var(--on-surface-variant)] transition-transform duration-150', isOpen && 'rotate-90')}
         />
       </button>
 
@@ -137,8 +114,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                         'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-[120ms]',
                         'hover:border-[var(--outline)] hover:text-[var(--on-surface)]',
                         'disabled:cursor-not-allowed disabled:opacity-30',
-                        selectedInputs.has(mod) &&
-                          'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',
+                        selectedInputs.has(mod) && 'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',
                       )}
                       onClick={() => toggleInput(mod)}
                     >
@@ -158,8 +134,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                         'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-[120ms]',
                         'hover:border-[var(--outline)] hover:text-[var(--on-surface)]',
                         'disabled:cursor-not-allowed disabled:opacity-30',
-                        selectedOutputs.has(mod) &&
-                          'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',
+                        selectedOutputs.has(mod) && 'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',
                       )}
                       onClick={() => toggleOutput(mod)}
                     >
@@ -209,9 +184,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                       )}
                       onClick={() => handleSelect(m.id)}
                     >
-                      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-                        {m.name}
-                      </span>
+                      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{m.name}</span>
                       <span className="flex shrink-0 items-center gap-[var(--spacing-1)]">
                         {m.inputModalities.length > 0 && (
                           <span className="flex gap-[2px]">

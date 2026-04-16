@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { trpc } from '@/client/lilka/service';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
+import { useTriggersData } from '../../../hooks/useTriggersData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';
@@ -34,16 +34,7 @@ export const TriggersDashboard: React.FC = () => {
   const [form, setForm] = useState<TriggerForm>(emptyForm);
   const formRef = useRef<HTMLDivElement>(null);
 
-  const { data: triggers, isLoading, error } = trpc.triggerRouter.queryTriggers.useQuery();
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
-  const utils = trpc.useUtils();
-
-  const createTrigger = trpc.triggerRouter.createTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-      resetForm();
-    },
-  });
+  const { triggers: triggerData, agencies, isLoading, error, createTrigger } = useTriggersData();
 
   const resetForm = () => {
     setShowForm(false);
@@ -52,31 +43,37 @@ export const TriggersDashboard: React.FC = () => {
 
   const handleSubmit = () => {
     if (!form.agencyId) return;
+    const onSuccess = () => resetForm();
     if (form.type === 'file-watch') {
       if (!form.folderPath) return;
-      createTrigger.mutate({
-        type: 'file-watch',
-        folderPath: form.folderPath,
-        agencyId: form.agencyId,
-        isActive: form.isActive,
-        watchForAdditions: form.watchForAdditions,
-        watchForModifications: form.watchForModifications,
-        filePattern: form.filePattern || undefined,
-      });
+      createTrigger.mutate(
+        {
+          type: 'file-watch',
+          folderPath: form.folderPath,
+          agencyId: form.agencyId,
+          isActive: form.isActive,
+          watchForAdditions: form.watchForAdditions,
+          watchForModifications: form.watchForModifications,
+          filePattern: form.filePattern || undefined,
+        },
+        { onSuccess },
+      );
     } else {
       if (!form.cronExpression) return;
-      createTrigger.mutate({
-        type: 'cron',
-        cronExpression: form.cronExpression,
-        agencyId: form.agencyId,
-        isActive: form.isActive,
-        timezone: form.timezone || undefined,
-      });
+      createTrigger.mutate(
+        {
+          type: 'cron',
+          cronExpression: form.cronExpression,
+          agencyId: form.agencyId,
+          isActive: form.isActive,
+          timezone: form.timezone || undefined,
+        },
+        { onSuccess },
+      );
     }
   };
 
-  const getAgencyName = (agencyId: string) =>
-    agencies?.find((a) => a.id === agencyId)?.name || agencyId;
+  const getAgencyName = (agencyId: string) => agencies?.find((a) => a.id === agencyId)?.name || agencyId;
 
   const isSubmitDisabled = () => {
     if (!form.agencyId || createTrigger.isPending) return true;
@@ -84,7 +81,7 @@ export const TriggersDashboard: React.FC = () => {
     return !form.cronExpression;
   };
 
-  const triggerList: TriggerDto[] = triggers ?? [];
+  const triggerList: TriggerDto[] = triggerData;
   const { filtered, search, setSearch } = useFilteredList({
     items: triggerList.length > 0 ? triggerList : undefined,
     searchFields: ['folderPath', 'cronExpression'],
@@ -117,18 +114,9 @@ export const TriggersDashboard: React.FC = () => {
         {showForm && (
           <div ref={formRef} className={triggerForm}>
             <Typography variant="label">Novo Trigger</Typography>
-            <TriggerFormFields
-              form={form}
-              onChange={(newForm) => setForm(newForm)}
-              agencies={agencies}
-            />
+            <TriggerFormFields form={form} onChange={(newForm) => setForm(newForm)} agencies={agencies} />
             <div className={triggerFormActions}>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSubmit}
-                disabled={isSubmitDisabled()}
-              >
+              <Button variant="primary" size="sm" onClick={handleSubmit} disabled={isSubmitDisabled()}>
                 Criar
               </Button>
               <Button variant="cancel" size="sm" onClick={resetForm}>
@@ -138,11 +126,7 @@ export const TriggersDashboard: React.FC = () => {
           </div>
         )}
 
-        <FormField
-          placeholder="Buscar trigger..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <FormField placeholder="Buscar trigger..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className={triggersList}>
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
@@ -153,11 +137,7 @@ export const TriggersDashboard: React.FC = () => {
               Erro: {error.message}
             </Typography>
           ) : filtered.length === 0 ? (
-            <EmptyState
-              icon="zap"
-              title="Nenhum trigger configurado."
-              subtitle="Clique em 'Novo Trigger' para criar um."
-            />
+            <EmptyState icon="zap" title="Nenhum trigger configurado." subtitle="Clique em 'Novo Trigger' para criar um." />
           ) : (
             filtered.map((trigger) => (
               <Card
@@ -172,44 +152,20 @@ export const TriggersDashboard: React.FC = () => {
                 <div className={triggerCardHeader}>
                   <Typography variant="body">{getTriggerTitle(trigger)}</Typography>
                   <div className={triggerCardHeaderBadges}>
-                    <Badge
-                      label={trigger.type === 'cron' ? 'Cron' : 'File Watch'}
-                      variant="primary"
-                      size="sm"
-                    />
-                    <Badge
-                      label={trigger.isActive ? 'Ativo' : 'Inativo'}
-                      variant={trigger.isActive ? 'secondary' : 'outline'}
-                      size="sm"
-                    />
+                    <Badge label={trigger.type === 'cron' ? 'Cron' : 'File Watch'} variant="primary" size="sm" />
+                    <Badge label={trigger.isActive ? 'Ativo' : 'Inativo'} variant={trigger.isActive ? 'secondary' : 'outline'} size="sm" />
                   </div>
                 </div>
                 <div className={triggerCardBadges}>
-                  <Badge
-                    label={`Agência: ${getAgencyName(trigger.agencyId)}`}
-                    variant="primary"
-                    size="sm"
-                  />
+                  <Badge label={`Agência: ${getAgencyName(trigger.agencyId)}`} variant="primary" size="sm" />
                   {trigger.type === 'file-watch' && (
                     <>
-                      {trigger.watchForAdditions && (
-                        <Badge label="Adições" variant="outline" size="sm" />
-                      )}
-                      {trigger.watchForModifications && (
-                        <Badge label="Modificações" variant="outline" size="sm" />
-                      )}
-                      {trigger.filePattern && (
-                        <Badge
-                          label={`Padrão: ${trigger.filePattern}`}
-                          variant="outline"
-                          size="sm"
-                        />
-                      )}
+                      {trigger.watchForAdditions && <Badge label="Adições" variant="outline" size="sm" />}
+                      {trigger.watchForModifications && <Badge label="Modificações" variant="outline" size="sm" />}
+                      {trigger.filePattern && <Badge label={`Padrão: ${trigger.filePattern}`} variant="outline" size="sm" />}
                     </>
                   )}
-                  {trigger.type === 'cron' && trigger.timezone && (
-                    <Badge label={`TZ: ${trigger.timezone}`} variant="outline" size="sm" />
-                  )}
+                  {trigger.type === 'cron' && trigger.timezone && <Badge label={`TZ: ${trigger.timezone}`} variant="outline" size="sm" />}
                 </div>
               </Card>
             ))

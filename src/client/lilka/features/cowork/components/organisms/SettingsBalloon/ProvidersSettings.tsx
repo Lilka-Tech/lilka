@@ -1,13 +1,13 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useProvidersSettings } from '../../../hooks/useProvidersSettings';
 
 interface ProviderState {
   id: string;
@@ -36,10 +36,8 @@ const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = 
   lmstudio: { label: 'LM Studio (Local)', placeholder: 'http://localhost:1234/v1' },
 };
 
-const SKELETON_CLASS =
-  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
-const SKELETON_CARD_CLASS =
-  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CARD_CLASS = 'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
 const KEY_INPUT_CLASS = 'font-mono text-[length:var(--text-sm)]';
 
 const ProviderSkeleton: React.FC = () => (
@@ -52,11 +50,7 @@ const ProviderSkeleton: React.FC = () => (
 );
 
 export const ProvidersSettings: React.FC = () => {
-  const { data: providers, isLoading } = trpc.providerRouter.queryProviders.useQuery();
-  const utils = trpc.useUtils();
-  const updateProvider = trpc.providerRouter.updateProvider.useMutation({
-    onSuccess: () => utils.providerRouter.queryProviders.invalidate(),
-  });
+  const { providers, isLoading, updateProvider } = useProvidersSettings();
 
   const [providerStates, setProviderStates] = useState<ProviderState[]>([]);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
@@ -85,28 +79,20 @@ export const ProvidersSettings: React.FC = () => {
   };
 
   const handleKeyChange = (id: string, apiKey: string) => {
-    setProviderStates((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, apiKey, enabled: !!apiKey, dirty: true } : p)),
-    );
+    setProviderStates((prev) => prev.map((p) => (p.id === id ? { ...p, apiKey, enabled: !!apiKey, dirty: true } : p)));
   };
 
   const handleBaseUrlChange = (id: string, baseUrl: string) => {
-    setProviderStates((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, baseUrl, enabled: !!baseUrl, dirty: true } : p)),
-    );
+    setProviderStates((prev) => prev.map((p) => (p.id === id ? { ...p, baseUrl, enabled: !!baseUrl, dirty: true } : p)));
   };
 
   const handleSave = async (provider: ProviderState) => {
     const isLocal = LOCAL_PROVIDERS.has(provider.name);
     await updateProvider.mutateAsync({
       id: provider.id,
-      ...(isLocal
-        ? { baseUrl: provider.baseUrl || undefined }
-        : { apiKey: provider.apiKey || undefined }),
+      ...(isLocal ? { baseUrl: provider.baseUrl || undefined } : { apiKey: provider.apiKey || undefined }),
     });
-    setProviderStates((prev) =>
-      prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)),
-    );
+    setProviderStates((prev) => prev.map((p) => (p.id === provider.id ? { ...p, dirty: false } : p)));
   };
 
   const handleSaveAll = async () => {
@@ -124,13 +110,8 @@ export const ProvidersSettings: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-[var(--spacing-4)]">
-      <Typography
-        variant="body"
-        color="surface-variant"
-        className="mb-[var(--spacing-2)]"
-      >
-        Ative os provedores adicionando suas chaves de API. Os modelos serao carregados
-        automaticamente.
+      <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-2)]">
+        Ative os provedores adicionando suas chaves de API. Os modelos serao carregados automaticamente.
       </Typography>
 
       <div className="flex flex-col gap-[var(--spacing-3)]">
@@ -156,19 +137,10 @@ export const ProvidersSettings: React.FC = () => {
                   <Typography variant="body" className="font-medium">
                     {info.label}
                   </Typography>
-                  <Badge
-                    label={provider.enabled ? 'Ativo' : 'Inativo'}
-                    variant={provider.enabled ? 'primary' : 'outline'}
-                    size="sm"
-                  />
+                  <Badge label={provider.enabled ? 'Ativo' : 'Inativo'} variant={provider.enabled ? 'primary' : 'outline'} size="sm" />
                 </div>
                 {provider.dirty && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleSave(provider)}
-                    disabled={updateProvider.isPending}
-                  >
+                  <Button variant="primary" size="sm" onClick={() => handleSave(provider)} disabled={updateProvider.isPending}>
                     Salvar
                   </Button>
                 )}
@@ -211,15 +183,8 @@ export const ProvidersSettings: React.FC = () => {
 
       {dirtyCount > 0 && (
         <div className="sticky bottom-0 pt-[var(--spacing-3)]">
-          <Button
-            variant="primary"
-            onClick={handleSaveAll}
-            disabled={updateProvider.isPending}
-            fullWidth
-          >
-            {updateProvider.isPending
-              ? 'Salvando...'
-              : `Salvar ${dirtyCount} provedor${dirtyCount > 1 ? 'es' : ''}`}
+          <Button variant="primary" onClick={handleSaveAll} disabled={updateProvider.isPending} fullWidth>
+            {updateProvider.isPending ? 'Salvando...' : `Salvar ${dirtyCount} provedor${dirtyCount > 1 ? 'es' : ''}`}
           </Button>
         </div>
       )}

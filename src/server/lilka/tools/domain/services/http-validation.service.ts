@@ -1,19 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
-const BLOCKED_IP_RANGES = [
-  /^127\./,
-  /^10\./,
-  /^172\.(1[6-9]|2[0-9]|3[0-1])\./,
-  /^192\.168\./,
-  /^::1$/,
-  /^localhost$/i,
-  /^0\.0\.0\.0$/,
-];
+const BLOCKED_IP_RANGES = [/^127\./, /^10\./, /^172\.(1[6-9]|2[0-9]|3[0-1])\./, /^192\.168\./, /^::1$/, /^localhost$/i, /^0\.0\.0\.0$/];
 
 const ALLOWED_PROTOCOLS = ['http:', 'https:'];
 
 @Injectable()
 export class HttpValidationService {
+  constructor(private readonly logger: PinoLogger) {}
+
   validateUrl(urlString: string): URL {
     if (!urlString) {
       throw new Error('URL is required');
@@ -22,14 +17,13 @@ export class HttpValidationService {
     let url: URL;
     try {
       url = new URL(urlString);
-    } catch (error: any) {
-      throw new Error(`Invalid URL: ${error.message}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Invalid URL: ${message}`);
     }
 
     if (!ALLOWED_PROTOCOLS.includes(url.protocol)) {
-      throw new Error(
-        `Protocol ${url.protocol} is not allowed. Only http: and https: are supported.`,
-      );
+      throw new Error(`Protocol ${url.protocol} is not allowed. Only http: and https: are supported.`);
     }
 
     if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1') {
@@ -73,9 +67,6 @@ export class HttpValidationService {
   }
 
   truncateResponse(text: string, maxLength: number = 100000): string {
-    if (text.length > maxLength) {
-      return `${text.substring(0, maxLength)}\n... [TRUNCATED - response exceeded ${maxLength} characters]`;
-    }
-    return text;
+    return text.length > maxLength ? `${text.substring(0, maxLength)}\n... [TRUNCATED - response exceeded ${maxLength} characters]` : text;
   }
 }

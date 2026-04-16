@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AgentResponseDto } from '../../inbound/response-dtos/agent.response-dto';
 
 export namespace AgentDto {
   export const CreateInput = z.object({
@@ -78,16 +77,11 @@ export const MutationExecuteAgentInput = AgentDto.MutationExecuteAgentInput;
 export const QueryAgentByIdInput = AgentDto.QueryAgentByIdInput;
 export const SubscriptionOnAgentExecuteInput = AgentDto.SubscriptionOnAgentExecuteInput;
 
-// Backward-compat output re-exports (response schemas) for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+import { AgentResponseDto } from '../../inbound/response-dtos/agent.response-dto';
 export const MutationCreateAgentOutput = AgentResponseDto.MutationCreateAgentOutput;
 export const MutationUpdateAgentOutput = AgentResponseDto.MutationUpdateAgentOutput;
 export const MutationDeleteAgentOutput = AgentResponseDto.MutationDeleteAgentOutput;
-export const MutationExecuteAgentOutput = AgentResponseDto.MutationExecuteAgentOutput;
 export const QueryAgentsOutput = AgentResponseDto.QueryAgentsOutput;
 export const QueryAgentByIdOutput = AgentResponseDto.QueryAgentByIdOutput;
-export const AgentOutputSchema = AgentResponseDto.AgentResponse;
-export const SkillRefSchema = AgentResponseDto.SkillRef;
-export const ToolPermissionOutputSchema = AgentResponseDto.ToolPermissionResponse;
 
-// Backward-compat type re-exports for client consumers.
-export type { AgentResponse as AgentDto } from '../../inbound/response-dtos/agent.response-dto';

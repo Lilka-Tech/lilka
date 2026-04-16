@@ -20,6 +20,8 @@ export class UnlinkUserProfileUseCase {
     profile.name = null;
     profile.avatarUrl = null;
     profile.isLinked = false;
-    return this.userProfileRepository.save(profile);
+    const saved = await this.userProfileRepository.save(profile);
+    this.logger.info('Completed unlinking profile');
+    return saved;
   }
 }

@@ -1,18 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { AgencyRepository } from '../repositories/agency.repository';
 import { PinoLogger } from 'nestjs-pino';
+import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
 export class DeleteAgencyUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
-  ) {
-    this.logger.setContext(DeleteAgencyUseCase.name);}
+  ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info(`Deleting agency: ${id}`);
-    await this.agencyRepository.delete(id);
-    this.logger.info(`Agency ${id} deleted successfully`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.agencyRepository.delete(id);
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

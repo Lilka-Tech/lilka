@@ -14,10 +14,15 @@ export class CreateTasksUseCase {
   ) {}
 
   async execute(data: CreateTaskInput[]): Promise<TaskEntity[]> {
-    this.logger.info(`Creating ${data.length} tasks`);
-    const tasks = await this.taskRepository.createMany(data);
-    this.taskExecutionService.runIndependent(tasks);
-    this.logger.info(`Created ${tasks.length} tasks and dispatched independent ones`);
-    return tasks;
+    this.logger.info(`input=${JSON.stringify({ count: data.length })}`);
+    try {
+      const tasks = await this.taskRepository.createMany(data);
+      this.taskExecutionService.runIndependent(tasks);
+      this.logger.info(`completed`);
+      return tasks;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

@@ -1,20 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { StepEntity } from '../entities/step.entity';
-import {
-  type StepCreateData,
-  StepRepository,
-  type StepUpdateData,
-} from '../repositories/step.repository';
+import { type StepCreateData, StepRepository, type StepUpdateData } from '../repositories/step.repository';
 
 @Injectable()
 export class QualityGateValidator {
   constructor(
-    private readonly logger: PinoLogger,
+    readonly _logger: PinoLogger,
     private readonly stepRepository: StepRepository,
-  ) {
-    this.logger.setContext(QualityGateValidator.name);
-  }
+  ) {}
 
   async validateQualityGate(data: StepCreateData | StepUpdateData): Promise<void> {
     const isQualityGate = 'isQualityGate' in data ? data.isQualityGate : false;
@@ -34,9 +28,7 @@ export class QualityGateValidator {
 
     const agencySteps = await this.stepRepository.findByAgency(step.agencyId);
 
-    const dependentGates = agencySteps.filter(
-      (s) => s.isQualityGate && s.returnToStepId === stepId,
-    );
+    const dependentGates = agencySteps.filter((s) => s.isQualityGate && s.returnToStepId === stepId);
     for (const gate of dependentGates) {
       if (newOrder >= gate.order) {
         throw new Error(
@@ -48,9 +40,7 @@ export class QualityGateValidator {
     if (step.isQualityGate && step.returnToStepId) {
       const target = agencySteps.find((s) => s.id === step.returnToStepId);
       if (target && target.order >= newOrder) {
-        throw new Error(
-          `Cannot reorder quality gate "${step.name}" to position ${newOrder}: return target "${target.name}" must have a lower order`,
-        );
+        throw new Error(`Cannot reorder quality gate "${step.name}" to position ${newOrder}: return target "${target.name}" must have a lower order`);
       }
     }
   }
@@ -77,9 +67,7 @@ export class QualityGateValidator {
     return targetStep;
   }
 
-  private async resolveCurrentOrder(
-    data: StepCreateData | StepUpdateData,
-  ): Promise<number | undefined> {
+  private async resolveCurrentOrder(data: StepCreateData | StepUpdateData): Promise<number | undefined> {
     const explicitOrder = 'order' in data ? data.order : undefined;
     if (explicitOrder !== undefined) return explicitOrder;
 

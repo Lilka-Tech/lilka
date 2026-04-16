@@ -56,38 +56,42 @@ export class SearchFilesUseCase {
   ) {}
 
   async execute(dirPath: string, query: string): Promise<SearchResult[]> {
-    this.logger.info({ dirPath, query }, 'Searching files');
-    const validatedPath = this.validateSearchPath(dirPath);
-
+    this.logger.info(`input=${JSON.stringify({ dirPath, query })}`);
     try {
-      const args = this.buildGrepArgs(query, validatedPath);
-      const { stdout } = await execFileAsync('grep', args, {
-        maxBuffer: 10 * 1024 * 1024,
-        timeout: 15000,
-      });
-      return this.parseGrepOutput(stdout);
-    } catch (error: unknown) {
-      const err = toNodeErrno(error);
-      if (err?.code === 1 || err?.code === '1') return [];
-      if (err?.killed) return [];
-      return [];
+      const validatedPath = this.validateSearchPath(dirPath);
+
+      try {
+        const args = this.buildGrepArgs(query, validatedPath);
+        const { stdout } = await execFileAsync('grep', args, {
+          maxBuffer: 10 * 1024 * 1024,
+          timeout: 15000,
+        });
+        const results = this.parseGrepOutput(stdout);
+        this.logger.info(`completed`);
+        return results;
+      } catch (error: unknown) {
+        const err = toNodeErrno(error);
+        if (err?.code === 1 || err?.code === '1') {
+          this.logger.info(`completed`);
+          return [];
+        }
+        if (err?.killed) {
+          this.logger.info(`completed`);
+          return [];
+        }
+        this.logger.info(`completed`);
+        return [];
+      }
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
   }
 
   private buildGrepArgs(query: string, searchPath: string): string[] {
     const includeFlags = SEARCH_INCLUDE_EXTENSIONS.map((pattern) => `--include=${pattern}`);
     const excludeFlags = SEARCH_EXCLUDE_DIRS.map((dir) => `--exclude-dir=${dir}`);
-    return [
-      '-rn',
-      '-I',
-      ...includeFlags,
-      ...excludeFlags,
-      '-m',
-      String(SEARCH_MAX_RESULTS),
-      '--',
-      query,
-      searchPath,
-    ];
+    return ['-rn', '-I', ...includeFlags, ...excludeFlags, '-m', String(SEARCH_MAX_RESULTS), '--', query, searchPath];
   }
 
   private parseGrepOutput(stdout: string): SearchResult[] {

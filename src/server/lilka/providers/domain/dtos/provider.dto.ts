@@ -32,12 +32,11 @@ export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProvi
 export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
 export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { ProviderResponseDto } from '../../inbound/response-dtos/provider.response-dto';
-export const ProviderSchema = ProviderResponseDto.ProviderResponse;
-export const QueryProvidersOutput = ProviderResponseDto.QueryProvidersResponse;
-export const QueryProviderByIdOutput = ProviderResponseDto.QueryProviderByIdResponse;
 export const MutationCreateProviderOutput = ProviderResponseDto.MutationCreateProviderResponse;
 export const MutationUpdateProviderOutput = ProviderResponseDto.MutationUpdateProviderResponse;
 export const MutationDeleteProviderOutput = ProviderResponseDto.MutationDeleteProviderResponse;
-export type ProviderDto = z.infer<typeof ProviderResponseDto.ProviderResponse>;
+export const QueryProvidersOutput = ProviderResponseDto.QueryProvidersResponse;
+export const QueryProviderByIdOutput = ProviderResponseDto.QueryProviderByIdResponse;
+

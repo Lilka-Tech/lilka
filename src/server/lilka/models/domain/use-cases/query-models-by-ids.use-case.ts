@@ -11,7 +11,14 @@ export class QueryModelsByIdsUseCase {
   ) {}
 
   async execute(ids: string[]): Promise<ModelEntity[]> {
-    this.logger.info(`Querying models by ids: ${ids.length}`);
-    return this.modelsRepository.findByIds(ids);
+    this.logger.info(`input=${JSON.stringify({ count: ids.length })}`);
+    try {
+      const models = await this.modelsRepository.findByIds(ids);
+      this.logger.info(`completed`);
+      return models;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

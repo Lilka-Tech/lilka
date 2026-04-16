@@ -12,15 +12,19 @@ export class CreateStepUseCase {
     private readonly stepRepository: StepRepository,
     private readonly eventPublisher: EventPublisherContract,
     private readonly qualityGateValidator: QualityGateValidator,
-  ) {
-    this.logger.setContext(CreateStepUseCase.name);
-  }
+  ) {}
 
   async execute(data: StepCreateData): Promise<StepEntity> {
-    this.logger.info(`Creating step: ${data.name}`);
-    await this.qualityGateValidator.validateQualityGate(data);
-    const result = await this.stepRepository.create(data);
-    this.eventPublisher.publish('step.created', result);
-    return result;
+    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    try {
+      await this.qualityGateValidator.validateQualityGate(data);
+      const result = await this.stepRepository.create(data);
+      this.eventPublisher.publish('step.created', result);
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

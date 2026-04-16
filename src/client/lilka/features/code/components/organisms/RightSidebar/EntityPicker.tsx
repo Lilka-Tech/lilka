@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useEntityPickerData } from '../../../hooks/useEntityPickerData';
 
 export type EntityType = 'agent' | 'agency';
 
@@ -18,8 +18,7 @@ interface EntityPickerProps {
 
 export function EntityPicker({ selection, onSelect }: EntityPickerProps) {
   const [activeTab, setActiveTab] = useState<EntityType>(selection?.type ?? 'agent');
-  const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
+  const { agents, agencies } = useEntityPickerData();
 
   const handleTabChange = (tab: EntityType) => {
     setActiveTab(tab);
@@ -60,18 +59,10 @@ export function EntityPicker({ selection, onSelect }: EntityPickerProps) {
   return (
     <div className="flex items-center gap-2 border-b border-[color:var(--outline-variant)] px-2 py-1.5">
       <div className="flex flex-shrink-0 gap-0 overflow-hidden rounded-[var(--radius-sm)] border border-[color:var(--outline-variant)]">
-        <button
-          type="button"
-          className={tabClass(activeTab === 'agent')}
-          onClick={() => handleTabChange('agent')}
-        >
+        <button type="button" className={tabClass(activeTab === 'agent')} onClick={() => handleTabChange('agent')}>
           Agents
         </button>
-        <button
-          type="button"
-          className={tabClass(activeTab === 'agency')}
-          onClick={() => handleTabChange('agency')}
-        >
+        <button type="button" className={tabClass(activeTab === 'agency')} onClick={() => handleTabChange('agency')}>
           Agencies
         </button>
       </div>

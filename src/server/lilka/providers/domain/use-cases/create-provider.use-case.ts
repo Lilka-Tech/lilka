@@ -9,12 +9,12 @@ export class CreateProviderUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
-  ) {
-    this.logger.setContext(CreateProviderUseCase.name);
-  }
+  ) {}
 
   async execute(data: ProviderCreateData): Promise<ProviderEntity> {
     this.logger.info(`Creating provider: ${data.name}`);
-    return this.providersRepository.create(data);
+    const provider = await this.providersRepository.create(data);
+    this.logger.info(`Completed creating provider: ${data.name}`);
+    return provider;
   }
 }

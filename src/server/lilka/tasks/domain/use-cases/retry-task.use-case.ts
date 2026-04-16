@@ -11,11 +11,17 @@ export class RetryTaskUseCase {
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
-    this.logger.info(`Retrying task ${id}`);
-    const task = await this.taskExecutionService.retryTask(id);
-    if (!task) {
-      this.logger.warn(`Task ${id} cannot be retried (not found or not failed)`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const task = await this.taskExecutionService.retryTask(id);
+      if (!task) {
+        this.logger.warn(`error=Task ${id} cannot be retried (not found or not failed)`);
+      }
+      this.logger.info(`completed`);
+      return task;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-    return task;
   }
 }

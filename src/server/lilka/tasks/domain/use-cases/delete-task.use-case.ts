@@ -11,11 +11,17 @@ export class DeleteTaskUseCase {
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
-    this.logger.info(`Deleting task ${id}`);
-    const task = await this.taskRepository.delete(id);
-    if (!task) {
-      this.logger.warn(`Task ${id} not found for deletion`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const task = await this.taskRepository.delete(id);
+      if (!task) {
+        this.logger.warn(`error=Task ${id} not found for deletion`);
+      }
+      this.logger.info(`completed`);
+      return task;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-    return task;
   }
 }

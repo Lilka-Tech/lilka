@@ -14,8 +14,15 @@ export class UpdateMessageUseCase {
   ) {}
 
   async execute(input: UpdateMessageInput): Promise<MessageEntity | null> {
-    this.logger.info(`Updating message ${input.messageId}`);
-    await this.messagesRepository.updateMessageContent(input.messageId, input.content);
-    return this.messagesRepository.findById(input.messageId);
+    this.logger.info(`input=${JSON.stringify({ messageId: input.messageId })}`);
+    try {
+      await this.messagesRepository.updateMessageContent(input.messageId, input.content);
+      const result = await this.messagesRepository.findById(input.messageId);
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

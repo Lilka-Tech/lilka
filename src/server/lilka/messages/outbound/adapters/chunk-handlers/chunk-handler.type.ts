@@ -1,5 +1,5 @@
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '../../types/subagent.type';
+import type { SubagentStreamEvent } from '../../../domain/types/stream-events';
 
 export type StreamYield = TextStreamPart<ToolSet> | SubagentStreamEvent;
 
@@ -15,8 +15,5 @@ export interface StreamState {
 export type StreamChunkInput = { type: string } & Record<string, unknown>;
 
 export interface ChunkHandler {
-  handle(
-    chunk: StreamChunkInput,
-    state: StreamState,
-  ): AsyncGenerator<StreamYield, void, unknown> | Generator<StreamYield, void, unknown>;
+  handle(chunk: StreamChunkInput, state: StreamState): AsyncGenerator<StreamYield, void, unknown> | Generator<StreamYield, void, unknown>;
 }

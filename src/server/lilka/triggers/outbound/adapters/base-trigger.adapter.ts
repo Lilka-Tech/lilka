@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-} from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
@@ -27,15 +22,14 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
     protected readonly taskService: TaskServiceContract,
     @Inject(TaskExecutionContract)
     protected readonly taskExecution: TaskExecutionContract,
-  ) {
-    this.logger.setContext(this.constructor.name);
-  }
+  ) {}
 
   protected abstract supports(trigger: TriggerEntity): boolean;
   protected abstract startWatching(trigger: TriggerEntity): void;
   protected abstract stopWatching(triggerId: string): void;
 
   async onApplicationBootstrap(): Promise<void> {
+    this.logger.info('Starting trigger watchers');
     const triggers = await this.queryTriggersUseCase.execute();
     for (const trigger of triggers) {
       if (trigger.isActive && this.supports(trigger)) {
@@ -43,30 +37,35 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
         this.active.add(trigger.id);
       }
     }
+    this.logger.info({ activeCount: this.active.size }, 'Trigger watchers started');
   }
 
   async onApplicationShutdown(): Promise<void> {
+    this.logger.info({ activeCount: this.active.size }, 'Stopping trigger watchers');
     for (const id of Array.from(this.active)) {
       this.stopWatching(id);
       this.active.delete(id);
     }
+    this.logger.info('Trigger watchers stopped');
   }
 
   @OnEvent('trigger.created')
   onTriggerCreated(trigger: TriggerEntity): void {
     if (!this.supports(trigger) || !trigger.isActive) return;
+    this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Trigger created, starting watcher');
     this.startWatching(trigger);
     this.active.add(trigger.id);
   }
 
   @OnEvent('trigger.updated')
   onTriggerUpdated(trigger: TriggerEntity): void {
-    // Always stop first — the trigger may have switched type or been deactivated.
     if (this.active.has(trigger.id)) {
+      this.logger.info({ triggerId: trigger.id }, 'Trigger updated, stopping watcher');
       this.stopWatching(trigger.id);
       this.active.delete(trigger.id);
     }
     if (this.supports(trigger) && trigger.isActive) {
+      this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Trigger updated, starting watcher');
       this.startWatching(trigger);
       this.active.add(trigger.id);
     }
@@ -75,13 +74,14 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   @OnEvent('trigger.deleted')
   onTriggerDeleted(trigger: TriggerEntity): void {
     if (this.active.has(trigger.id)) {
+      this.logger.info({ triggerId: trigger.id }, 'Trigger deleted, stopping watcher');
       this.stopWatching(trigger.id);
       this.active.delete(trigger.id);
     }
   }
 
   protected triggerAgency(agencyId: string, input: string): void {
-    this.logger.info(`Triggering agency ${agencyId} — ${input}`);
+    this.logger.info({ agencyId, input }, 'Triggering agency');
 
     void (async () => {
       try {
@@ -91,14 +91,15 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
           input,
         });
         if (taskErr) {
-          this.logger.error(`Failed to create task for agency ${agencyId}: ${taskErr.message}`);
+          this.logger.error({ agencyId, input, error: taskErr.message }, 'Failed to create task for agency');
           return;
         }
         if (task) {
+          this.logger.debug({ taskId: task.id }, 'Executing task');
           this.taskExecution.executeSafely(task.id);
         }
       } catch (error) {
-        this.logger.error(`Agency ${agencyId} execution failed: ${input}`, error);
+        this.logger.error({ agencyId, input, error: error instanceof Error ? error.message : String(error) }, 'Agency execution failed');
       }
     })();
   }

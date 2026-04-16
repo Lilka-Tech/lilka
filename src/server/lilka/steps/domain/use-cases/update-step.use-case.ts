@@ -12,18 +12,22 @@ export class UpdateStepUseCase {
     private readonly stepRepository: StepRepository,
     private readonly eventPublisher: EventPublisherContract,
     private readonly qualityGateValidator: QualityGateValidator,
-  ) {
-    this.logger.setContext(UpdateStepUseCase.name);
-  }
+  ) {}
 
   async execute(data: StepUpdateData): Promise<StepEntity | null> {
-    this.logger.info(`Updating step: ${data.id}`);
-    await this.qualityGateValidator.validateQualityGate(data);
-    if (data.order !== undefined) {
-      await this.qualityGateValidator.validateReorderDoesNotBreakQualityGates(data.id, data.order);
+    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    try {
+      await this.qualityGateValidator.validateQualityGate(data);
+      if (data.order !== undefined) {
+        await this.qualityGateValidator.validateReorderDoesNotBreakQualityGates(data.id, data.order);
+      }
+      const result = await this.stepRepository.update(data);
+      if (result) this.eventPublisher.publish('step.updated', result);
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-    const result = await this.stepRepository.update(data);
-    if (result) this.eventPublisher.publish('step.updated', result);
-    return result;
   }
 }

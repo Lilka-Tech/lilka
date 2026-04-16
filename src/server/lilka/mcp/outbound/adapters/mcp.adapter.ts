@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Result, ResultHelper } from '@/server/shared/helpers/result.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import type { Result } from '@/server/shared/types/result-helper.type';
 import { McpServiceContract } from '../../domain/contracts/mcp-service.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
 import type { McpConnectResult, McpCreateData, McpUpdateData } from '../../domain/types/mcp.types';
@@ -9,7 +11,6 @@ import { QueryMcpByIdUseCase } from '../../domain/use-cases/query-mcp-by-id.use-
 import { QueryMcpsUseCase } from '../../domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from '../../domain/use-cases/update-mcp.use-case';
 import { WarmupMcpConnectionsUseCase } from '../../domain/use-cases/warmup-mcp-connections.use-case';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class McpAdapter extends McpServiceContract {
@@ -23,44 +24,87 @@ export class McpAdapter extends McpServiceContract {
     private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
   ) {
     super();
-    this.logger.setContext(McpAdapter.name);
   }
 
   async warmupConnections(): Promise<Result<void>> {
-    this.logger.info('Warming up MCP connections via adapter');
-    return ResultHelper.wrap(this.warmupMcpConnectionsUseCase.execute());
+    this.logger.info(`input=`);
+    try {
+      const result = await this.warmupMcpConnectionsUseCase.execute();
+      this.logger.info(`completed`);
+      return ResultHelper.ok(result);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
   }
 
-  async createMcp(
-    data: McpCreateData,
-  ): Promise<Result<{ mcp: McpEntity; connect: McpConnectResult }>> {
-    this.logger.info(`Creating MCP ${data.name} via adapter`);
-    return ResultHelper.wrap(this.createMcpUseCase.execute(data));
+  async createMcp(data: McpCreateData): Promise<Result<{ mcp: McpEntity; connect: McpConnectResult }>> {
+    this.logger.info(`name=${data.name}`);
+    try {
+      const result = await this.createMcpUseCase.execute(data);
+      this.logger.info(`completed`);
+      return ResultHelper.ok(result);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
   }
 
-  async updateMcp(
-    data: McpUpdateData,
-  ): Promise<Result<{ mcp: McpEntity | null; connect: McpConnectResult }>> {
-    this.logger.info(`Updating MCP ${data.id} via adapter`);
-    return ResultHelper.wrap(this.updateMcpUseCase.execute(data));
+  async updateMcp(data: McpUpdateData): Promise<Result<{ mcp: McpEntity | null; connect: McpConnectResult }>> {
+    this.logger.info(`id=${data.id}`);
+    try {
+      const result = await this.updateMcpUseCase.execute(data);
+      this.logger.info(`completed`);
+      return ResultHelper.ok(result);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
   }
 
   async deleteMcp(id: string): Promise<Result<void>> {
-    this.logger.info(`Deleting MCP ${id} via adapter`);
-    return ResultHelper.wrap(this.deleteMcpUseCase.execute(id));
+    this.logger.info(`id=${id}`);
+    try {
+      await this.deleteMcpUseCase.execute(id);
+      this.logger.info(`completed`);
+      return ResultHelper.ok(undefined);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
   }
 
   async queryMcps(): Promise<Result<McpEntity[]>> {
-    this.logger.info('Querying all MCPs via adapter');
-    return ResultHelper.wrap(this.queryMcpsUseCase.execute());
+    this.logger.info(`input=`);
+    try {
+      const result = await this.queryMcpsUseCase.execute();
+      this.logger.info(`completed`);
+      return ResultHelper.ok(result);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
   }
 
   async queryMcpById(id: string): Promise<Result<McpEntity>> {
-    this.logger.info(`Querying MCP ${id} via adapter`);
-    const mcp = await this.queryMcpByIdUseCase.execute(id);
-    if (!mcp) {
-      return ResultHelper.fail(new Error(`MCP ${id} not found`));
+    this.logger.info(`id=${id}`);
+    try {
+      const mcp = await this.queryMcpByIdUseCase.execute(id);
+      if (!mcp) {
+        this.logger.info(`completed (not found)`);
+        return ResultHelper.fail(new Error(`MCP ${id} not found`));
+      }
+      this.logger.info(`completed`);
+      return ResultHelper.ok(mcp);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
     }
-    return ResultHelper.ok(mcp);
   }
 }

@@ -24,7 +24,7 @@ import { TriggersDashboard } from '../../organisms/TriggersDashboard/TriggersDas
 import { UserProfilePage } from '../../organisms/UserProfilePage/UserProfilePage';
 import { MainLayout } from '../../templates/MainLayout/MainLayout';
 import { resolveWorkspacePanel } from './panel-registry';
-import { usePanel, WorkspaceProvider } from './WorkspaceContext';
+import { usePanel } from './WorkspaceContext';
 
 export const WorkspaceContent: React.FC = () => {
   useEntityChangePolling();
@@ -76,11 +76,7 @@ export const WorkspaceContent: React.FC = () => {
       overlays={
         <>
           <CommandPaletteOverlay isOpen={isCmdOpen} onClose={() => setIsCmdOpen(false)} />
-          <QuickViewModal
-            isOpen={isQuickViewOpen}
-            fileName="System Architecture.pdf"
-            onClose={() => setIsQuickViewOpen(false)}
-          />
+          <QuickViewModal isOpen={isQuickViewOpen} fileName="System Architecture.pdf" onClose={() => setIsQuickViewOpen(false)} />
           <SettingsBalloon isOpen={isSettingsOpen} onClose={toggleSettings} />
         </>
       }
@@ -89,4 +85,4 @@ export const WorkspaceContent: React.FC = () => {
 };
 
 // WorkspaceProvider is now elevated to App.tsx for state persistence across mode switches.
-// Use WorkspaceContent directly via CoworkView.tsx.
+// Use WorkspaceContent directly via CoworkPage.tsx.

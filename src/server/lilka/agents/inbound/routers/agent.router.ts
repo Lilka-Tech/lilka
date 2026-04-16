@@ -1,3 +1,5 @@
+import { Inject } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgentInput,
@@ -19,21 +21,30 @@ import { AgentFormatter } from '../formatters/agent.formatter';
 @Router({ alias: 'agentRouter' })
 export class AgentRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly agentFormatter: AgentFormatter,
-    private readonly domainErrorMapper: DomainErrorMapper,
+    @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
 
   @Query({
     output: AgentResponseDto.QueryAgentsOutput,
   })
   async queryAgents() {
-    const agents = await this.queryAgentsUseCase.execute();
-    return this.agentFormatter.toAgentListResponse(agents);
+    this.logger.info(`input={}`);
+    try {
+      const agents = await this.queryAgentsUseCase.execute();
+      const result = this.agentFormatter.toAgentListResponse(agents);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -41,8 +52,16 @@ export class AgentRouter {
     output: AgentResponseDto.QueryAgentByIdOutput,
   })
   async queryAgentById(@Input() id: string) {
-    const agent = await this.queryAgentByIdUseCase.execute(id);
-    return agent ? this.agentFormatter.toAgentResponse(agent) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const agent = await this.queryAgentByIdUseCase.execute(id);
+      const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -50,10 +69,16 @@ export class AgentRouter {
     output: AgentResponseDto.MutationCreateAgentOutput,
   })
   async createAgent(@Input() data: CreateAgentInput) {
-    const agent = await this.domainErrorMapper.runMapped(() =>
-      this.createAgentUseCase.execute(data),
-    );
-    return this.agentFormatter.toAgentResponse(agent);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const agent = await this.domainErrorMapper.runMapped(() => this.createAgentUseCase.execute(data));
+      const result = this.agentFormatter.toAgentResponse(agent);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -61,10 +86,16 @@ export class AgentRouter {
     output: AgentResponseDto.MutationUpdateAgentOutput,
   })
   async updateAgent(@Input() data: UpdateAgentInput) {
-    const agent = await this.domainErrorMapper.runMapped(() =>
-      this.updateAgentUseCase.execute(data),
-    );
-    return agent ? this.agentFormatter.toAgentResponse(agent) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const agent = await this.domainErrorMapper.runMapped(() => this.updateAgentUseCase.execute(data));
+      const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -72,6 +103,13 @@ export class AgentRouter {
     output: AgentResponseDto.MutationDeleteAgentOutput,
   })
   async deleteAgent(@Input() id: string) {
-    await this.deleteAgentUseCase.execute(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.deleteAgentUseCase.execute(id);
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

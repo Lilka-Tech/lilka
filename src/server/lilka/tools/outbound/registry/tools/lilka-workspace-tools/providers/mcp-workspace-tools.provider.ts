@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/delete-mcp.use-case';
 import { QueryMcpByIdUseCase } from '@/server/lilka/mcp/domain/use-cases/query-mcp-by-id.use-case';

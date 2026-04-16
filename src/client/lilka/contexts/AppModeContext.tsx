@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import type { IconName } from '../components/atoms/Icon/Icon';
+import type { IconName } from '../components/ui/icon';
 
 export type AppMode = 'code' | 'chat' | 'cowork' | 'management';
 
@@ -39,10 +39,7 @@ export function AppModeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('lilka:activeMode', mode);
   }, []);
 
-  const value = useMemo(
-    () => ({ activeMode, setActiveMode, availableModes: APP_MODES }),
-    [activeMode, setActiveMode],
-  );
+  const value = useMemo(() => ({ activeMode, setActiveMode, availableModes: APP_MODES }), [activeMode, setActiveMode]);
 
   return <AppModeContext.Provider value={value}>{children}</AppModeContext.Provider>;
 }

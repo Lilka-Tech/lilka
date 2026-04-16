@@ -9,12 +9,15 @@ export class ExecuteSkillScriptUseCase {
     private readonly skillScriptService: SkillScriptService,
   ) {}
 
-  async execute(
-    skillId: string,
-    scriptName: string,
-    args: Record<string, string>,
-  ): Promise<{ stdout: string; stderr: string }> {
-    this.logger.info({ skillId, scriptName }, 'Executing skill script');
-    return this.skillScriptService.executeScript(skillId, scriptName, args);
+  async execute(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
+    this.logger.info(`input=${JSON.stringify({ skillId, scriptName })}`);
+    try {
+      const result = await this.skillScriptService.executeScript(skillId, scriptName, args);
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

@@ -1,12 +1,7 @@
 import { Inject } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
-import {
-  CreateTerminalInput,
-  TerminalDestroyInput,
-  TerminalResizeInput,
-  TerminalSubscribeInput,
-  TerminalWriteInput,
-} from '../../domain/dtos/terminal.dto';
+import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSubscribeInput, TerminalWriteInput } from '../../domain/dtos/terminal.dto';
 import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
 import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
@@ -18,6 +13,7 @@ import { TerminalResponseDto } from '../response-dtos/terminal.response-dto';
 @Router({ alias: 'terminalRouter' })
 export class TerminalRouter {
   constructor(
+    private readonly logger: PinoLogger,
     @Inject(CreateTerminalSessionUseCase)
     private readonly createTerminalSessionUseCase: CreateTerminalSessionUseCase,
     @Inject(WriteTerminalInputUseCase)
@@ -33,32 +29,76 @@ export class TerminalRouter {
   ) {}
 
   @Query({ output: TerminalResponseDto.TerminalSessionListResponse })
-  listSessions() {
-    return this.listTerminalSessionsUseCase.execute();
+  async listSessions() {
+    this.logger.info(`input={}`);
+    try {
+      const result = await this.listTerminalSessionsUseCase.execute();
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalResponseDto.TerminalSessionResponse })
-  createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
-    return this.createTerminalSessionUseCase.execute(data);
+  async createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.createTerminalSessionUseCase.execute(data);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({ input: TerminalWriteInput })
-  write(@Input() data: { sessionId: string; data: string }) {
-    this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
+  async write(@Input() data: { sessionId: string; data: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      await this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({ input: TerminalResizeInput })
-  resize(@Input() data: { sessionId: string; cols: number; rows: number }) {
-    this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
+  async resize(@Input() data: { sessionId: string; cols: number; rows: number }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      await this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({ input: TerminalDestroyInput })
-  destroySession(@Input() sessionId: string) {
-    this.destroyTerminalSessionUseCase.execute(sessionId);
+  async destroySession(@Input() sessionId: string) {
+    this.logger.info(`input=${JSON.stringify({ sessionId })}`);
+    try {
+      await this.destroyTerminalSessionUseCase.execute(sessionId);
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Subscription({ input: TerminalSubscribeInput, output: TerminalResponseDto.TerminalDataResponse })
   async *subscribe(@Input() sessionId: string) {
-    yield* this.subscribeTerminalOutputUseCase.execute(sessionId);
+    this.logger.info(`input=${JSON.stringify({ sessionId })}`);
+    try {
+      yield* this.subscribeTerminalOutputUseCase.execute(sessionId);
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

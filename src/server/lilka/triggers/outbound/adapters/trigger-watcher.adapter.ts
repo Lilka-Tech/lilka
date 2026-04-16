@@ -25,11 +25,12 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
       try {
         pattern = new RegExp(trigger.filePattern);
       } catch {
-        this.logger.warn(`Invalid file pattern for trigger ${trigger.id}: ${trigger.filePattern}`);
+        this.logger.warn({ triggerId: trigger.id, pattern: trigger.filePattern }, 'Invalid file pattern');
         return;
       }
     }
 
+    this.logger.info({ triggerId: trigger.id, folderPath: trigger.folderPath, filePattern: trigger.filePattern }, 'Starting file watcher');
     const watcher = chokidar.watch(trigger.folderPath, {
       ignored: /(^|[/\\])\../,
       persistent: true,
@@ -44,7 +45,7 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
     }
 
     this.watchers.set(trigger.id, { watcher, pattern });
-    this.logger.info(`Started watching ${trigger.folderPath} for trigger ${trigger.id}`);
+    this.logger.debug({ triggerId: trigger.id }, 'File watcher started');
   }
 
   protected stopWatching(triggerId: string): void {
@@ -52,7 +53,7 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
     if (entry) {
       void entry.watcher.close();
       this.watchers.delete(triggerId);
-      this.logger.info(`Stopped watching for trigger ${triggerId}`);
+      this.logger.info({ triggerId }, 'File watcher stopped');
     }
   }
 
@@ -61,6 +62,7 @@ export class TriggerWatcherAdapter extends BaseTriggerAdapter {
     if (entry?.pattern && !entry.pattern.test(filePath)) return;
 
     const input = `File ${event === 'add' ? 'added' : 'modified'}: ${filePath}`;
+    this.logger.debug({ triggerId: trigger.id, filePath, event }, 'File event detected');
     this.triggerAgency(trigger.agencyId, input);
   }
 }

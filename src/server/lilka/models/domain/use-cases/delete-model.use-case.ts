@@ -10,8 +10,13 @@ export class DeleteModelUseCase {
   ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info(`Deleting model: ${id}`);
-    await this.modelsRepository.delete(id);
-    this.logger.info(`Model ${id} deleted`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.modelsRepository.delete(id);
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

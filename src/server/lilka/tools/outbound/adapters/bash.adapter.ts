@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 interface CommandParseResult {
   executable: string;
@@ -19,82 +20,56 @@ interface TokenizeState {
 export class BashAdapter {
   static readonly execAsync = promisify(execFile);
 
-  static readonly ALLOWED_COMMANDS = new Set([
-    'git',
-    'ls',
-    'cat',
-    'find',
-    'grep',
-    'mkdir',
-    'rm',
-    'cp',
-    'mv',
-    'touch',
-    'chmod',
-    'node',
-    'bun',
-    'bunx',
-  ]);
+  static readonly ALLOWED_COMMANDS = new Set(['git', 'ls', 'cat', 'find', 'grep', 'mkdir', 'rm', 'cp', 'mv', 'touch', 'chmod', 'node', 'bun', 'bunx']);
 
-  static readonly DANGEROUS_PATTERNS = [
-    /[;&|`$]/,
-    /\brm\s+-rf\b/i,
-    />\s*\/dev\//i,
-    /\|\s*sh\b/i,
-    /\$\(/,
-    /`/,
-  ];
+  static readonly DANGEROUS_PATTERNS = [/[;&|`$]/, /\brm\s+-rf\b/i, />\s*\/dev\//i, /\|\s*sh\b/i, /\$\(/, /`/];
 
   static readonly MAX_COMMAND_LENGTH = 2000;
   static readonly DEFAULT_TIMEOUT = 30000;
 
-  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
-    this.validateCommand(command);
+  constructor(private readonly logger: PinoLogger) {}
 
+  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
+    this.logger.info(`command=${command.slice(0, 50)} timeout=${timeout}`);
     try {
+      this.validateCommand(command);
+
       const { executable, args } = this.parseCommand(command);
       const { stdout } = await BashAdapter.execAsync(executable, args, { timeout, shell: false });
+      this.logger.info(`completed`);
       return stdout;
     } catch (error) {
-      if (error instanceof Error) {
-        throw new Error(`Command failed: ${error.message}`);
-      }
-      throw error;
+      const err = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`error=${err.message}`);
+      throw new Error(`Command failed: ${err.message}`);
     }
   }
 
-  async runBashWithArgs(
-    command: string,
-    args: string[],
-    timeout = BashAdapter.DEFAULT_TIMEOUT,
-  ): Promise<string> {
-    this.validateCommand(command);
-
+  async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
+    this.logger.info(`command=${command} args=${args.length} timeout=${timeout}`);
     try {
+      this.validateCommand(command);
+
       const { stdout } = await BashAdapter.execAsync(command, args, { timeout, shell: false });
+      this.logger.info(`completed`);
       return stdout;
     } catch (error) {
-      if (error instanceof Error) {
-        throw new Error(`Command failed: ${error.message}`);
-      }
-      throw error;
+      const err = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`error=${err.message}`);
+      throw new Error(`Command failed: ${err.message}`);
     }
   }
 
   validateCommand(command: string): void {
     if (command.length > BashAdapter.MAX_COMMAND_LENGTH) {
-      throw new Error(
-        `Command exceeds maximum length of ${BashAdapter.MAX_COMMAND_LENGTH} characters`,
-      );
+      throw new Error(`Command exceeds maximum length of ${BashAdapter.MAX_COMMAND_LENGTH} characters`);
     }
 
     const firstWord = command.trim().split(/\s+/)[0];
     const baseCmd = firstWord.replace(/^-*/, '').replace(/^x/, '');
 
     if (!BashAdapter.ALLOWED_COMMANDS.has(baseCmd)) {
-      throw new Error(
-        `Command '${baseCmd}' is not allowed. Allowed: ${[...BashAdapter.ALLOWED_COMMANDS].join(', ')}`,
-      );
+      throw new Error(`Command '${baseCmd}' is not allowed. Allowed: ${[...BashAdapter.ALLOWED_COMMANDS].join(', ')}`);
     }
 
     for (const pattern of BashAdapter.DANGEROUS_PATTERNS) {

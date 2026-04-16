@@ -14,9 +14,15 @@ export class UpdateModelUseCase {
   ) {}
 
   async execute(id: string, data: ModelUpdateData): Promise<ModelEntity | null> {
-    this.logger.info(`Updating model: ${id}`);
-    await this.modelsRepository.update(id, data);
-    this.logger.info(`Model ${id} updated`);
-    return this.queryModelByIdUseCase.execute(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.modelsRepository.update(id, data);
+      const result = await this.queryModelByIdUseCase.execute(id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

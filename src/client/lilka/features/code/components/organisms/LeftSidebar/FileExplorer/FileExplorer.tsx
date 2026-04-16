@@ -20,19 +20,9 @@ export function FileExplorer() {
       </div>
       <div className="flex-1 overflow-y-auto py-1.5">
         {tree.map((node) => (
-          <FileTreeNode
-            key={node.path}
-            node={node}
-            depth={0}
-            onFileClick={openFile}
-            onDirectoryToggle={toggleDirectory}
-          />
+          <FileTreeNode key={node.path} node={node} depth={0} onFileClick={openFile} onDirectoryToggle={toggleDirectory} />
         ))}
-        {tree.length === 0 && (
-          <div className="p-4 text-center text-xs text-[color:var(--on-surface-variant)]">
-            No project open
-          </div>
-        )}
+        {tree.length === 0 && <div className="p-4 text-center text-xs text-[color:var(--on-surface-variant)]">No project open</div>}
       </div>
     </div>
   );

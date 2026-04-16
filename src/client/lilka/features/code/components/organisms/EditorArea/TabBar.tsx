@@ -15,15 +15,18 @@ export function TabBar({ tabs, activeFilePath, onTabClick, onTabClose }: TabBarP
         <div
           key={tab.path}
           role="tab"
+          tabIndex={0}
           className={cn(
-            'flex cursor-pointer items-center gap-2 whitespace-nowrap border-none border-r border-r-[color:var(--outline-variant)] bg-transparent px-4 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast)]',
+            'flex cursor-pointer items-center gap-2 whitespace-nowrap border-none border-r border-r-[color:var(--outline-variant)] bg-transparent px-4 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast)] outline-none',
             'hover:bg-[color:var(--surface-container-low)]',
-            tab.path === activeFilePath &&
-              'border-t border-t-[color:var(--on-surface)] bg-[color:var(--surface-container)] text-[color:var(--on-surface)]',
+            tab.path === activeFilePath && 'border-t border-t-[color:var(--on-surface)] bg-[color:var(--surface-container)] text-[color:var(--on-surface)]',
           )}
           onClick={() => onTabClick(tab.path)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') onTabClick(tab.path);
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onTabClick(tab.path);
+            }
           }}
         >
           <span className="flex items-center">

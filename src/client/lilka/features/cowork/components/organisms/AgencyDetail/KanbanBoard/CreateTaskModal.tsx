@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 
 interface StepData {
@@ -21,21 +21,11 @@ interface CreateTaskModalProps {
   steps: StepData[];
   tasks: TaskData[];
   isCreating: boolean;
-  onCreate: (input: {
-    input: string;
-    targetStepId?: string;
-    dependsOnTaskId?: string;
-  }) => Promise<void>;
+  onCreate: (input: { input: string; targetStepId?: string; dependsOnTaskId?: string }) => Promise<void>;
   onClose: () => void;
 }
 
-export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
-  steps,
-  tasks,
-  isCreating,
-  onCreate,
-  onClose,
-}) => {
+export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ steps, tasks, isCreating, onCreate, onClose }) => {
   const [input, setInput] = useState('');
   const [targetStepId, setTargetStepId] = useState('');
   const [dependsOnTaskId, setDependsOnTaskId] = useState('');
@@ -50,14 +40,9 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(0,0,0,0.6)]"
-      onClick={onClose}
-    >
-      <div
-        className="flex w-[90%] max-w-[480px] flex-col overflow-hidden rounded-lg border border-[var(--outline)] bg-[hsl(var(--surface-container))] shadow-[0_12px_32px_rgba(0,0,0,0.4)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(0,0,0,0.6)]">
+      <button type="button" aria-label="Fechar modal" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onClose} />
+      <section className="relative flex w-[90%] max-w-[480px] flex-col overflow-hidden rounded-lg border border-[var(--outline)] bg-[hsl(var(--surface-container))] shadow-[0_12px_32px_rgba(0,0,0,0.4)]">
         <div className="flex items-center justify-between border-b border-[var(--outline-variant)] p-[var(--spacing-4)]">
           <span className="text-base font-semibold text-[var(--on-surface)]">Nova Task</span>
           <button
@@ -79,7 +64,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Descreva o input da task..."
-              autoFocus
             />
           </div>
 
@@ -87,11 +71,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             <Typography variant="label" color="surface-variant">
               Depende de (opcional)
             </Typography>
-            <select
-              className="lilka-select"
-              value={dependsOnTaskId}
-              onChange={(e) => setDependsOnTaskId(e.target.value)}
-            >
+            <select className="lilka-select" value={dependsOnTaskId} onChange={(e) => setDependsOnTaskId(e.target.value)}>
               <option value="">Nenhuma dependência</option>
               {tasks.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -106,11 +86,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               <Typography variant="label" color="surface-variant">
                 Esperar até step (opcional)
               </Typography>
-              <select
-                className="lilka-select"
-                value={targetStepId}
-                onChange={(e) => setTargetStepId(e.target.value)}
-              >
+              <select className="lilka-select" value={targetStepId} onChange={(e) => setTargetStepId(e.target.value)}>
                 <option value="">Task completa</option>
                 {steps.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -126,16 +102,11 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleSubmit}
-            disabled={!input.trim() || isCreating}
-          >
+          <Button variant="primary" size="sm" onClick={handleSubmit} disabled={!input.trim() || isCreating}>
             {isCreating ? 'Criando...' : 'Criar Task'}
           </Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

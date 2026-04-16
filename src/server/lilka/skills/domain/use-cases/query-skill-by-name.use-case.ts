@@ -1,17 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { SkillEntity } from '../entities/skill.entity';
-import { SkillRepositoryService } from '../repositories/skill.repository';
+import { SkillRepository } from '../repositories/skill.repository';
 
 @Injectable()
 export class QuerySkillByNameUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly skillRepository: SkillRepositoryService,
+    private readonly skillRepository: SkillRepository,
   ) {}
 
   async execute(name: string): Promise<SkillEntity | null> {
-    this.logger.info({ name }, 'Fetching skill by name');
-    return this.skillRepository.findByName(name);
+    this.logger.info(`input=${JSON.stringify({ name })}`);
+    try {
+      const skill = await this.skillRepository.findByName(name);
+      this.logger.info(`completed`);
+      return skill;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

@@ -1,17 +1,8 @@
 import { useCallback } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type {
-  CreateStepInput,
-  StepDto,
-  UpdateStepInput,
-} from '@/server/lilka/steps/domain/dtos/step.dto';
-import {
-  buildReorderUpdates,
-  buildWorkflowColumns,
-  type StepData,
-  toStepData,
-  type WorkflowColumn,
-} from './workflow-step-data';
+import type { CreateStepInput, UpdateStepInput } from '@/server/lilka/steps/domain/dtos/step.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import { buildReorderUpdates, buildWorkflowColumns, toStepData, type WorkflowColumn } from './workflow-step-data';
 
 export type { StepData, WorkflowColumn } from './workflow-step-data';
 
@@ -33,7 +24,7 @@ export function useWorkflowSteps(agencyId: string) {
   const deleteStepMutation = trpc.stepRouter.deleteStep.useMutation({ onSuccess: invalidate });
 
   // Parse and group steps into columns
-  const steps = ((rawSteps ?? []) as StepDto[]).map(toStepData);
+  const steps = ((rawSteps ?? []) as StepResponse[]).map(toStepData);
   const topLevel = steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order);
   const columns: WorkflowColumn[] = buildWorkflowColumns(steps);
 
@@ -42,9 +33,7 @@ export function useWorkflowSteps(agencyId: string) {
     async (afterOrder: number) => {
       const newOrder = afterOrder + 1;
       const toShift = topLevel.filter((s) => s.order >= newOrder);
-      await Promise.all(
-        toShift.map((s) => updateStepMutation.mutateAsync({ id: s.id, order: s.order + 1 })),
-      );
+      await Promise.all(toShift.map((s) => updateStepMutation.mutateAsync({ id: s.id, order: s.order + 1 })));
       const input: CreateStepInput = {
         agencyId,
         name: 'Novo Step',
@@ -59,8 +48,7 @@ export function useWorkflowSteps(agencyId: string) {
   const addParallelStep = useCallback(
     async (parentId: string) => {
       const parent = topLevel.find((s) => s.id === parentId);
-      const existing =
-        columns.find((column) => column.parentStep.id === parentId)?.parallelSteps ?? [];
+      const existing = columns.find((column) => column.parentStep.id === parentId)?.parallelSteps ?? [];
       const baseName = 'Paralelo';
       const order = parent?.order ?? 0;
 
@@ -148,7 +136,6 @@ export function useWorkflowSteps(agencyId: string) {
     setSubAgency,
     clearSubAgency,
     reorderStep,
-    isPending:
-      createStepMutation.isPending || updateStepMutation.isPending || deleteStepMutation.isPending,
+    isPending: createStepMutation.isPending || updateStepMutation.isPending || deleteStepMutation.isPending,
   };
 }

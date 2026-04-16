@@ -1,17 +1,24 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class QueryAgenciesUseCase {
-  constructor(private readonly logger: PinoLogger, private readonly agencyRepository: AgencyRepository) {
-    this.logger.setContext(QueryAgenciesUseCase.name);}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly agencyRepository: AgencyRepository,
+  ) {}
 
   async execute(): Promise<AgencyEntity[]> {
-    this.logger.info('Fetching all agencies');
-    const agencies = await this.agencyRepository.findAll();
-    this.logger.info(`Fetched ${agencies.length} agencies`);
-    return agencies;
+    this.logger.info(`input=${JSON.stringify({})}`);
+    try {
+      const agencies = await this.agencyRepository.findAll();
+      this.logger.info(`completed`);
+      return agencies;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

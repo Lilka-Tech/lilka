@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { SkillResponseDto } from '../../inbound/response-dtos/skill.response-dto';
 
 export namespace SkillDto {
   export const CreateInput = z.object({
@@ -72,7 +71,8 @@ export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
-// Backward-compat output re-exports for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+import { SkillResponseDto } from '../../inbound/response-dtos/skill.response-dto';
 export const MutationCreateSkillOutput = SkillResponseDto.MutationCreateSkillOutput;
 export const MutationUpdateSkillOutput = SkillResponseDto.MutationUpdateSkillOutput;
 export const MutationDeleteSkillOutput = SkillResponseDto.MutationDeleteSkillOutput;
@@ -82,10 +82,5 @@ export const QuerySkillFilesOutput = SkillResponseDto.QuerySkillFilesOutput;
 export const FindOnlineSkillsQueryOutput = SkillResponseDto.FindOnlineSkillsQueryOutput;
 export const InstallSkillMutationOutput = SkillResponseDto.InstallSkillMutationOutput;
 export const DeleteSkillFileMutationOutput = SkillResponseDto.DeleteSkillFileMutationOutput;
-export const SkillSchema = SkillResponseDto.SkillResponse;
 export const SkillFileSchema = SkillResponseDto.SkillFileResponse;
-export const OnlineSkillSchema = SkillResponseDto.OnlineSkillResponse;
 
-// Backward-compat type re-exports for client consumers.
-export type { SkillResponse as SkillDto } from '../../inbound/response-dtos/skill.response-dto';
-export type { SkillFileResponse as SkillFileDto } from '../../inbound/response-dtos/skill.response-dto';

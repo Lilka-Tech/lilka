@@ -17,10 +17,8 @@ const buttonVariants = cva(
         link: 'text-primary underline-offset-4 hover:underline',
         // Legacy variants preserved from the removed atoms/Button
         primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        danger:
-          'border border-destructive/30 bg-background text-destructive hover:bg-destructive/10 hover:border-destructive/50',
-        cancel:
-          'border border-input bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
+        danger: 'border border-destructive/30 bg-background text-destructive hover:bg-destructive/10 hover:border-destructive/50',
+        cancel: 'border border-input bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
         edit: 'border border-amber-500/30 bg-background text-amber-500 hover:bg-amber-500/10 hover:border-amber-500/50',
       },
       size: {
@@ -39,25 +37,15 @@ const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   fullWidth?: boolean;
 }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, fullWidth, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button';
-    return (
-      <Comp
-        className={cn(buttonVariants({ variant, size }), fullWidth && 'w-full', className)}
-        ref={ref}
-        {...props}
-      />
-    );
-  },
-);
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, asChild = false, fullWidth, ...props }, ref) => {
+  const Comp = asChild ? Slot : 'button';
+  return <Comp className={cn(buttonVariants({ variant, size }), fullWidth && 'w-full', className)} ref={ref} {...props} />;
+});
 Button.displayName = 'Button';
 
 export { Button, buttonVariants };

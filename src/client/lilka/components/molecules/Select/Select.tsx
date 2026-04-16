@@ -1,11 +1,5 @@
 import type React from 'react';
-import {
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Select as UISelect,
-} from '@/client/lilka/components/ui/select';
+import { SelectContent, SelectItem, SelectTrigger, SelectValue, Select as UiSelect } from '@/client/lilka/components/ui/select';
 import { cn } from '@/client/lilka/lib/utils';
 
 export interface SelectOption {
@@ -55,7 +49,7 @@ export const Select: React.FC<SelectProps> = ({
   const safeValue = value === '' ? undefined : value;
 
   return (
-    <UISelect value={safeValue} onValueChange={onValueChange} disabled={disabled} name={name}>
+    <UiSelect value={safeValue} onValueChange={onValueChange} disabled={disabled} name={name}>
       <SelectTrigger id={id} className={cn(fullWidth && 'w-full', className, triggerClassName)}>
         <SelectValue placeholder={placeholderText} />
       </SelectTrigger>
@@ -66,6 +60,6 @@ export const Select: React.FC<SelectProps> = ({
           </SelectItem>
         ))}
       </SelectContent>
-    </UISelect>
+    </UiSelect>
   );
 };

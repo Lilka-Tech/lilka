@@ -14,10 +14,16 @@ export class UpdateTriggerUseCase {
   ) {}
 
   async execute(data: TriggerUpdateData): Promise<TriggerEntity | null> {
-    this.logger.info({ id: data.id }, 'Updating trigger');
-    const updated = await this.triggerRepository.update(data);
-    if (!updated) return null;
-    this.eventPublisher.publish('trigger.updated', updated);
-    return updated;
+    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
+    try {
+      const updated = await this.triggerRepository.update(data);
+      if (!updated) return null;
+      this.eventPublisher.publish('trigger.updated', updated);
+      this.logger.info(`completed`);
+      return updated;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

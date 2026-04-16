@@ -1,18 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
 import { SkillFileEntity } from './domain/entities/skill-file.entity';
 import { SkillGroupEntity } from './domain/entities/skill-group.entity';
-import { SkillRepositoryService } from './domain/repositories/skill.repository';
-import { SkillFileRepositoryService } from './domain/repositories/skill-file.repository';
+import { SkillRepository } from './domain/repositories/skill.repository';
+import { SkillFileRepository } from './domain/repositories/skill-file.repository';
 import { SkillGroupRepository } from './domain/repositories/skill-group.repository';
 import { SkillCliService } from './domain/services/skill-cli.service';
 import { SkillFileSyncService } from './domain/services/skill-file-sync.service';
-import { SkillFilesystemService } from './domain/services/skill-filesystem.service';
+import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
+import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
 import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';
@@ -34,6 +34,7 @@ import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use
 import { SkillFormatter } from './inbound/formatters/skill.formatter';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
@@ -47,11 +48,11 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillRouter,
     SkillGroupRouter,
     SkillFormatter,
-    SkillRepositoryService,
-    SkillFileRepositoryService,
+    SkillRepository,
+    SkillFileRepository,
     SkillGroupRepository,
     SkillCliService,
-    SkillFilesystemService,
+    SkillFilesystemAdapter,
     SkillFileSyncService,
     SkillScriptService,
     SkillFrontmatterParser,
@@ -82,6 +83,10 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     {
       provide: SkillExecutionContract,
       useClass: SkillBashAdapter,
+    },
+    {
+      provide: SkillFilesystemContract,
+      useClass: SkillFilesystemAdapter,
     },
     {
       provide: EventPublisherContract,

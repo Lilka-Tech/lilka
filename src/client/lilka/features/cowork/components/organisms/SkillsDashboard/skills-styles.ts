@@ -1,15 +1,9 @@
 import { cn } from '@/client/lilka/lib/utils';
 
 export const skillsRoot = 'flex-1 flex flex-col h-full';
-export const skillsBody = cn(
-  'flex-1 overflow-y-auto p-[var(--spacing-6)]',
-  'flex flex-col gap-[var(--spacing-6)]',
-);
+export const skillsBody = cn('flex-1 overflow-y-auto p-[var(--spacing-6)]', 'flex flex-col gap-[var(--spacing-6)]');
 
-export const skillsChipsGrid = cn(
-  'grid gap-[var(--spacing-2)]',
-  '[grid-template-columns:repeat(auto-fill,minmax(140px,1fr))]',
-);
+export const skillsChipsGrid = cn('grid gap-[var(--spacing-2)]', '[grid-template-columns:repeat(auto-fill,minmax(140px,1fr))]');
 
 export const skillCardChip = cn(
   'px-[var(--spacing-3)] py-[var(--spacing-2)] text-sm font-medium font-sans',
@@ -22,10 +16,7 @@ export const skillCardChip = cn(
 export const skillCardHeader = 'flex justify-between items-center';
 
 export const skillsSearch = 'flex flex-col gap-[var(--spacing-4)]';
-export const skillsSearchBar = cn(
-  'flex items-end gap-[var(--spacing-4)]',
-  '[&>.lilka-form-field]:flex-1',
-);
+export const skillsSearchBar = cn('flex items-end gap-[var(--spacing-4)]', '[&>.lilka-form-field]:flex-1');
 
 export const skillsCreateHint = 'mb-[var(--spacing-2)]';
 export const skillsCreateHintCode = cn(
@@ -59,25 +50,16 @@ export const skillTemplateEditor = cn(
   'placeholder:text-[var(--on-surface-variant)] placeholder:opacity-60',
 );
 
-export const skillDangerZone = cn(
-  'border rounded-[var(--radius-md)] overflow-hidden shrink-0',
-  'border-[color-mix(in_srgb,var(--error)_30%,transparent)]',
-);
+export const skillDangerZone = cn('border rounded-[var(--radius-md)] overflow-hidden shrink-0', 'border-[color-mix(in_srgb,var(--error)_30%,transparent)]');
 export const skillDangerZoneTitle = cn(
   'block px-[var(--spacing-3)] py-[var(--spacing-2)]',
   'bg-[color-mix(in_srgb,var(--error)_10%,transparent)]',
   'text-[var(--error)] font-semibold text-xs tracking-[0.02em]',
 );
-export const skillDangerZoneContent = cn(
-  'p-[var(--spacing-3)] flex items-center justify-between',
-  'gap-[var(--spacing-3)]',
-);
+export const skillDangerZoneContent = cn('p-[var(--spacing-3)] flex items-center justify-between', 'gap-[var(--spacing-3)]');
 export const skillDangerZoneInfo = 'flex flex-col gap-0.5 min-w-0';
 
-export const skillGroupCreateRow = cn(
-  'flex gap-[var(--space-sm)] items-end mb-[var(--space-md)]',
-  '[&_.form-field]:flex-1',
-);
+export const skillGroupCreateRow = cn('flex gap-[var(--space-sm)] items-end mb-[var(--space-md)]', '[&_.form-field]:flex-1');
 
 export const skillsCreateCta = cn(
   'flex items-center gap-[var(--spacing-3)] p-[var(--spacing-4)]',

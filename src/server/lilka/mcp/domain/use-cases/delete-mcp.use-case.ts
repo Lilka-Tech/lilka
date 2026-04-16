@@ -18,5 +18,6 @@ export class DeleteMcpUseCase {
     this.mcpRegistry.disconnectMcp(id);
     await this.mcpRepository.delete(id);
     this.eventPublisher.publish('mcp.deleted', id);
+    this.logger.info(`Completed deleting MCP ${id}`);
   }
 }

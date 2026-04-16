@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { useKanbanTasks } from '../../../../hooks/useKanbanTasks';
@@ -33,16 +33,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
   const liveTaskId = useMemo(() => {
     if (!selectedTask) return '';
 
-    return selectedTask.task.status === 'running' || selectedTask.task.status === 'pending'
-      ? selectedTask.task.id
-      : '';
+    return selectedTask.task.status === 'running' || selectedTask.task.status === 'pending' ? selectedTask.task.id : '';
   }, [selectedTask]);
 
   const { steps: liveSteps } = useTaskProgress(liveTaskId, !!liveTaskId);
-  const selectedTaskLiveSteps = useMemo(
-    () => (liveTaskId ? liveSteps : new Map()),
-    [liveSteps, liveTaskId],
-  );
+  const selectedTaskLiveSteps = useMemo(() => (liveTaskId ? liveSteps : new Map()), [liveSteps, liveTaskId]);
 
   useEffect(() => {
     if (selectedTaskId && !selectedTask) {
@@ -63,11 +58,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ agencyId }) => {
   return (
     <div className="flex flex-1 flex-col min-h-0">
       <div className="mb-[var(--spacing-4)] flex shrink-0 items-center justify-between gap-[var(--spacing-3)] [&_.lilka-input]:max-w-[280px]">
-        <Input
-          placeholder="Buscar tasks..."
-          value={kanban.searchText}
-          onChange={(e) => kanban.setSearchText(e.target.value)}
-        />
+        <Input placeholder="Buscar tasks..." value={kanban.searchText} onChange={(e) => kanban.setSearchText(e.target.value)} />
       </div>
 
       <div className="flex flex-1 min-h-0 gap-[var(--spacing-3)] overflow-x-auto overflow-y-hidden pb-[var(--spacing-2)] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[hsl(var(--surface-container-highest))]">

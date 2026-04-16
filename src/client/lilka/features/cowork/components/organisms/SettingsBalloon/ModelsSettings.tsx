@@ -1,18 +1,17 @@
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
 import { useModels } from '../../../hooks/useModels';
+import { useModelsSettings } from '../../../hooks/useModelsSettings';
 
-const SKELETON_CLASS =
-  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
 
 const ModelsSkeleton: React.FC = () => (
   <div className="flex flex-col gap-[var(--spacing-3)]">
@@ -29,29 +28,25 @@ export const ModelsSettings: React.FC = () => {
   const [search, setSearch] = useState('');
   const [expandedProviders, setExpandedProviders] = useState<Set<string>>(new Set());
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'done'>('idle');
-  const utils = trpc.useUtils();
-  const syncAllModels = trpc.providerRouter.syncAllModels.useMutation({
-    onSuccess: () => {
-      utils.modelRouter.queryModels.invalidate();
-      setSyncStatus('done');
-      setTimeout(() => setSyncStatus('idle'), 2000);
-    },
-    onError: () => {
-      setSyncStatus('idle');
-    },
-  });
+  const { syncAllModels } = useModelsSettings();
 
   const handleSync = () => {
     setSyncStatus('syncing');
-    syncAllModels.mutate();
+    syncAllModels.mutate(undefined, {
+      onSuccess: () => {
+        setSyncStatus('done');
+        setTimeout(() => setSyncStatus('idle'), 2000);
+      },
+      onError: () => {
+        setSyncStatus('idle');
+      },
+    });
   };
 
   const filtered = useMemo(() => {
     if (!search) return models;
     const q = search.toLowerCase();
-    return models.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.providerName.toLowerCase().includes(q),
-    );
+    return models.filter((m) => m.name.toLowerCase().includes(q) || m.providerName.toLowerCase().includes(q));
   }, [models, search]);
 
   const grouped = useMemo(() => groupModelsByProvider(filtered), [filtered]);
@@ -82,29 +77,12 @@ export const ModelsSettings: React.FC = () => {
   return (
     <div className="flex flex-col gap-[var(--spacing-3)]">
       <div className="flex items-center justify-between gap-[var(--spacing-3)]">
-        <Typography
-          variant="body"
-          color="surface-variant"
-          className="mb-0 flex-1"
-        >
+        <Typography variant="body" color="surface-variant" className="mb-0 flex-1">
           {models.length} modelos disponiveis de {grouped.length} provedores.
         </Typography>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={handleSync}
-          disabled={syncStatus === 'syncing'}
-        >
-          <Icon
-            name="refresh-cw"
-            size={12}
-            className={syncStatus === 'syncing' ? 'animate-spin' : ''}
-          />
-          {syncStatus === 'syncing'
-            ? ' Sincronizando...'
-            : syncStatus === 'done'
-              ? ' Atualizado!'
-              : ' Atualizar Modelos'}
+        <Button variant="primary" size="sm" onClick={handleSync} disabled={syncStatus === 'syncing'}>
+          <Icon name="refresh-cw" size={12} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
+          {syncStatus === 'syncing' ? ' Sincronizando...' : syncStatus === 'done' ? ' Atualizado!' : ' Atualizar Modelos'}
         </Button>
       </div>
 
@@ -140,20 +118,14 @@ export const ModelsSettings: React.FC = () => {
                 onClick={() => toggleProvider(providerName)}
                 style={{ borderLeftColor: color }}
               >
-                <Typography
-                  variant="label"
-                  className="flex-1 font-bold tracking-[0.06em]"
-                >
+                <Typography variant="label" className="flex-1 font-bold tracking-[0.06em]">
                   {providerName.toUpperCase()}
                 </Typography>
                 <Badge label={String(provModels.length)} variant="outline" size="sm" />
                 <Icon
                   name="chevron-right"
                   size={12}
-                  className={cn(
-                    'text-[var(--on-surface-variant)] transition-transform duration-[var(--transition-fast)]',
-                    isExpanded && 'rotate-90',
-                  )}
+                  className={cn('text-[var(--on-surface-variant)] transition-transform duration-[var(--transition-fast)]', isExpanded && 'rotate-90')}
                 />
               </button>
               {isExpanded && (
@@ -163,10 +135,7 @@ export const ModelsSettings: React.FC = () => {
                       key={m.id}
                       className="flex items-center justify-between py-[var(--spacing-2)] pl-[var(--spacing-8)] pr-[var(--spacing-4)] text-[length:var(--text-sm)] text-[var(--on-surface)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high"
                     >
-                      <Typography
-                        variant="body"
-                        className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]"
-                      >
+                      <Typography variant="body" className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">
                         {m.name}
                       </Typography>
                     </div>

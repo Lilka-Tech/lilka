@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 
 /**
  * Placeholder view shown while the marketplace integration layer is offline.
@@ -16,8 +16,7 @@ export const MarketplaceDashboard: React.FC = () => {
         <Icon name="package" size={40} className="text-[var(--on-surface-variant)] opacity-40" />
         <Typography variant="title">Marketplace integration temporarily disabled</Typography>
         <Typography variant="body" color="surface-variant">
-          The marketplace client is being rebuilt. Browsing and publishing will return once the new
-          integration ships.
+          The marketplace client is being rebuilt. Browsing and publishing will return once the new integration ships.
         </Typography>
       </div>
     </div>

@@ -1,18 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { PackagesRepository } from '../repositories/packages.repository';
-import type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageStep,
-  PackageValidationResult,
-} from '../types/package.types';
+import { PinoLogger } from 'nestjs-pino';
+import { PackageRepository } from '../repositories/package.repository';
+import type { LilkaPackage, PackageAgency, PackageAgent, PackageStep, PackageValidationResult } from '../types/package.types';
 
 @Injectable()
 export class PackageValidatorService {
-  constructor(private readonly packagesRepository: PackagesRepository) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly packagesRepository: PackageRepository,
+  ) {}
 
   async validate(pkg: LilkaPackage): Promise<PackageValidationResult> {
+    this.logger.info(`input=pkg.type="${pkg.type}", agents=${pkg.agents.length}, skills=${pkg.skills.length}`);
     const errors: string[] = [];
     const warnings: string[] = [];
 
@@ -30,56 +29,43 @@ export class PackageValidatorService {
       this.validateAgencyRefs(pkg.agency, agentNames, errors);
     }
 
+    let result: PackageValidationResult;
     if (errors.length > 0) {
-      return { valid: false, compatible: false, errors, warnings };
+      result = { valid: false, compatible: false, errors, warnings };
+    } else {
+      await this.resolveExternalRefs(allAgents, warnings);
+      result = {
+        valid: true,
+        compatible: warnings.length === 0,
+        errors,
+        warnings,
+      };
     }
-
-    await this.resolveExternalRefs(allAgents, warnings);
-
-    return {
-      valid: true,
-      compatible: warnings.length === 0,
-      errors,
-      warnings,
-    };
+    this.logger.info(`completed`);
+    return result;
   }
 
   private validateAgentRefs(agent: PackageAgent, skillNames: Set<string>, errors: string[]): void {
     for (const skillRef of agent.skillRefs) {
       if (!skillNames.has(skillRef)) {
-        errors.push(
-          `Agent '${agent.name}' references skill '${skillRef}' which is not included in the package`,
-        );
+        errors.push(`Agent '${agent.name}' references skill '${skillRef}' which is not included in the package`);
       }
     }
   }
 
-  private validateAgencyRefs(
-    agency: PackageAgency,
-    agentNames: Set<string>,
-    errors: string[],
-  ): void {
+  private validateAgencyRefs(agency: PackageAgency, agentNames: Set<string>, errors: string[]): void {
     const stepNames = this.collectStepNames(agency.steps);
     for (const step of agency.steps) {
       this.validateStepRefs(step, agentNames, stepNames, errors);
     }
   }
 
-  private validateStepRefs(
-    step: PackageStep,
-    agentNames: Set<string>,
-    stepNames: Set<string>,
-    errors: string[],
-  ): void {
+  private validateStepRefs(step: PackageStep, agentNames: Set<string>, stepNames: Set<string>, errors: string[]): void {
     if (step.agentRef && !agentNames.has(step.agentRef)) {
-      errors.push(
-        `Step '${step.name}' references agent '${step.agentRef}' which is not included in the package`,
-      );
+      errors.push(`Step '${step.name}' references agent '${step.agentRef}' which is not included in the package`);
     }
     if (step.returnToStepRef && !stepNames.has(step.returnToStepRef)) {
-      errors.push(
-        `Step '${step.name}' references returnToStep '${step.returnToStepRef}' which does not exist`,
-      );
+      errors.push(`Step '${step.name}' references returnToStep '${step.returnToStepRef}' which does not exist`);
     }
     if (step.subAgency) {
       this.validateAgencyRefs(step.subAgency, agentNames, errors);
@@ -103,21 +89,15 @@ export class PackageValidatorService {
   private async resolveExternalRefs(agents: PackageAgent[], warnings: string[]): Promise<void> {
     for (const agent of agents) {
       if (agent.modelRef) {
-        const model = await this.packagesRepository.findModelByNameWithProvider(
-          agent.modelRef.modelName,
-        );
+        const model = await this.packagesRepository.findModelByNameWithProvider(agent.modelRef.modelName);
         if (!model || model.provider.name !== agent.modelRef.providerName) {
-          warnings.push(
-            `Agent '${agent.name}' uses model '${agent.modelRef.modelName}' (${agent.modelRef.providerName}) which is not configured locally`,
-          );
+          warnings.push(`Agent '${agent.name}' uses model '${agent.modelRef.modelName}' (${agent.modelRef.providerName}) which is not configured locally`);
         }
       }
       for (const toolRef of agent.toolRefs) {
         const tool = await this.packagesRepository.findToolByName(toolRef.toolName);
         if (!tool) {
-          warnings.push(
-            `Agent '${agent.name}' references tool '${toolRef.toolName}' which does not exist locally`,
-          );
+          warnings.push(`Agent '${agent.name}' references tool '${toolRef.toolName}' which does not exist locally`);
         }
       }
     }

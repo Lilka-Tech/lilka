@@ -13,14 +13,21 @@ export class DeleteFileUseCase {
   ) {}
 
   async execute(filePath: string): Promise<{ success: boolean }> {
-    this.logger.info({ filePath }, 'Deleting file');
-    const validatedPath = this.fileValidator.validatePath(filePath);
-    const stats = await stat(validatedPath);
-    if (stats.isDirectory()) {
-      throw new Error('Cannot delete directories with deleteFile. Use a dedicated endpoint.');
+    this.logger.info(`input=${JSON.stringify({ filePath })}`);
+    try {
+      const validatedPath = this.fileValidator.validatePath(filePath);
+      const stats = await stat(validatedPath);
+      if (stats.isDirectory()) {
+        this.logger.error(`error=Cannot delete directories with deleteFile. Use a dedicated endpoint.`);
+        throw new Error('Cannot delete directories with deleteFile. Use a dedicated endpoint.');
+      }
+      await rm(validatedPath);
+      this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
+      this.logger.info(`completed`);
+      return { success: true };
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-    await rm(validatedPath);
-    this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
-    return { success: true };
   }
 }

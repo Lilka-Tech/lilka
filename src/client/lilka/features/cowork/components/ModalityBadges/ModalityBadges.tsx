@@ -10,14 +10,9 @@ interface ModalityBadgesProps {
 const BADGE_CLASS =
   'whitespace-nowrap rounded-full border border-[var(--outline-variant)] bg-transparent px-1.5 py-px text-[10px] font-medium capitalize text-[var(--on-surface-variant)]';
 
-const LABEL_CLASS =
-  'min-w-[44px] text-[10px] font-bold uppercase tracking-[0.04em] text-[var(--on-surface-variant)]';
+const LABEL_CLASS = 'min-w-[44px] text-[10px] font-bold uppercase tracking-[0.04em] text-[var(--on-surface-variant)]';
 
-export const ModalityBadges: React.FC<ModalityBadgesProps> = ({
-  inputModalities,
-  outputModalities,
-  compact = false,
-}) => {
+export const ModalityBadges: React.FC<ModalityBadgesProps> = ({ inputModalities, outputModalities, compact = false }) => {
   const hasInput = inputModalities && inputModalities.length > 0;
   const hasOutput = outputModalities && outputModalities.length > 0;
 

@@ -17,5 +17,6 @@ export class WarmupMcpConnectionsUseCase {
     for (const mcp of mcps) {
       await this.tryConnectMcpUseCase.execute(mcp);
     }
+    this.logger.info(`Completed warming up ${mcps.length} MCP connections`);
   }
 }

@@ -33,10 +33,7 @@ export function useFileTree(rootPath: string) {
     async (nodePath: string) => {
       const updateNode = (nodes: FileNode[]): FileNode[] =>
         nodes.map((node) => {
-          if (node.path === nodePath)
-            return node.isExpanded
-              ? { ...node, isExpanded: false }
-              : { ...node, isExpanded: true, isLoading: true };
+          if (node.path === nodePath) return node.isExpanded ? { ...node, isExpanded: false } : { ...node, isExpanded: true, isLoading: true };
           if (node.children) return { ...node, children: updateNode(node.children) };
           return node;
         });

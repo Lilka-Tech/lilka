@@ -33,8 +33,7 @@ export class AgentSeed implements OnApplicationBootstrap {
 
     await this.createAgentUseCase.execute({
       name: DEFAULT_AGENT_NAME,
-      description:
-        'Agente assistente de propósito geral. Responde perguntas, ajuda com tarefas e executa comandos.',
+      description: 'Agente assistente de propósito geral. Responde perguntas, ajuda com tarefas e executa comandos.',
       systemPrompt: DEFAULT_SYSTEM_PROMPT,
       temperature: 0.7,
     });
@@ -53,8 +52,7 @@ export class AgentSeed implements OnApplicationBootstrap {
 
     await this.createAgentUseCase.execute({
       name: TURBO_AGENT_NAME,
-      description:
-        'Agente middleware que interage com o assistente principal como um humano expert faria, iterando até obter o melhor resultado.',
+      description: 'Agente middleware que interage com o assistente principal como um humano expert faria, iterando até obter o melhor resultado.',
       systemPrompt: TURBO_SYSTEM_PROMPT,
       temperature: 0.4,
     });

@@ -1,10 +1,5 @@
 import { ReasoningTagsHelper } from '@server/lilka/messages/domain/helpers/reasoning-tags.helper';
-import type {
-  ChunkHandler,
-  StreamChunkInput,
-  StreamState,
-  StreamYield,
-} from './chunk-handler.type';
+import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 
 interface StepChunk extends StreamChunkInput {
   type: 'start-step' | 'finish-step';
@@ -17,7 +12,7 @@ export class StepHandler implements ChunkHandler {
     if (c.type === 'finish-step') {
       const stepText = c.text ?? '';
       if (stepText && !state.accumulatedText) {
-        const cleaned = ReasoningTagsHelper.stripReasoningTags(stepText).trim();
+        const cleaned = ReasoningTagsHelper.strip(stepText).trim();
         if (cleaned) {
           state.accumulatedText += cleaned;
           yield { type: 'text-delta', textDelta: cleaned } as unknown as StreamYield;

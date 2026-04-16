@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import type { SkillFile } from './types';
@@ -77,11 +77,7 @@ interface TreeNodeItemProps {
   onFileSelect: (file: SkillFile) => void;
   onDeleteFile: (fileId: string) => void;
   onDeleteFolder: (folderPath: string) => void;
-  onConfirmDelete: (options: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-  }) => Promise<boolean>;
+  onConfirmDelete: (options: { title: string; message: string; confirmLabel: string }) => Promise<boolean>;
 }
 
 const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
@@ -109,11 +105,7 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
     paddingBottom: 'var(--spacing-1)',
     cursor: 'pointer',
     borderRadius: 4,
-    backgroundColor: isActive
-      ? 'var(--accent-container)'
-      : hovered
-        ? 'var(--surface-container-low)'
-        : 'transparent',
+    backgroundColor: isActive ? 'var(--accent-container)' : hovered ? 'var(--surface-container-low)' : 'transparent',
     color: isActive ? 'var(--accent)' : 'var(--on-surface)',
     userSelect: 'none',
   };
@@ -169,9 +161,18 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
 
   return (
     <>
+      {/* biome-ignore lint/a11y/useSemanticElements: nested <button> for delete prevents using <button> here; role="button" keeps semantics */}
       <div
         style={rowStyle}
+        role="button"
+        tabIndex={0}
         onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleClick();
+          }
+        }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -187,11 +188,7 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
                 color: 'var(--on-surface-variant)',
               }}
             />
-            <Icon
-              name="folder"
-              size={14}
-              style={{ flexShrink: 0, color: 'var(--on-surface-variant)' }}
-            />
+            <Icon name="folder" size={14} style={{ flexShrink: 0, color: 'var(--on-surface-variant)' }} />
           </>
         ) : (
           <>
@@ -207,45 +204,31 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
           </>
         )}
         <span style={labelStyle}>{node.name}</span>
-        <button
-          style={deleteButtonStyle}
-          onClick={handleDelete}
-          title={node.type === 'folder' ? 'Deletar pasta' : 'Deletar arquivo'}
-          type="button"
-        >
+        <button style={deleteButtonStyle} onClick={handleDelete} title={node.type === 'folder' ? 'Deletar pasta' : 'Deletar arquivo'} type="button">
           <Icon name="trash" size={12} />
         </button>
       </div>
-      {node.type === 'folder' && isExpanded && (
-        <>
-          {node.children.map((child) => (
-            <TreeNodeItem
-              key={child.fullPath}
-              node={child}
-              depth={depth + 1}
-              activeFileId={activeFileId}
-              expandedFolders={expandedFolders}
-              onToggleFolder={onToggleFolder}
-              onFileSelect={onFileSelect}
-              onDeleteFile={onDeleteFile}
-              onDeleteFolder={onDeleteFolder}
-              onConfirmDelete={onConfirmDelete}
-            />
-          ))}
-        </>
-      )}
+      {node.type === 'folder' &&
+        isExpanded &&
+        node.children.map((child) => (
+          <TreeNodeItem
+            key={child.fullPath}
+            node={child}
+            depth={depth + 1}
+            activeFileId={activeFileId}
+            expandedFolders={expandedFolders}
+            onToggleFolder={onToggleFolder}
+            onFileSelect={onFileSelect}
+            onDeleteFile={onDeleteFile}
+            onDeleteFolder={onDeleteFolder}
+            onConfirmDelete={onConfirmDelete}
+          />
+        ))}
     </>
   );
 };
 
-export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
-  files,
-  activeFileId,
-  onFileSelect,
-  onCreateFile,
-  onDeleteFile,
-  onDeleteFolder,
-}) => {
+export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeFileId, onFileSelect, onCreateFile, onDeleteFile, onDeleteFolder }) => {
   const { confirm, dialogProps } = useConfirm();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [isCreating, setIsCreating] = useState(false);

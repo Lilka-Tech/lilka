@@ -30,16 +30,12 @@ export const ADD_STEP_BTN_BASE = cn(
   'group-hover/step-column:opacity-100 group-hover/parallel-group:opacity-100 group-hover/workflow-end-add:opacity-100',
 );
 
-export const ADD_STEP_BTN_TEXT = cn(
-  'w-auto h-auto rounded-sm border border-dashed px-[var(--spacing-2)] py-[var(--spacing-1)]',
-  'text-xs font-normal',
-);
+export const ADD_STEP_BTN_TEXT = cn('w-auto h-auto rounded-sm border border-dashed px-[var(--spacing-2)] py-[var(--spacing-1)]', 'text-xs font-normal');
 
 const btnBase = ADD_STEP_BTN_BASE;
 const btnText = ADD_STEP_BTN_TEXT;
 
-const btnDisabled =
-  'opacity-30 cursor-not-allowed hover:opacity-30 hover:border-[var(--outline-variant)] hover:text-[var(--on-surface-variant)]';
+const btnDisabled = 'opacity-30 cursor-not-allowed hover:opacity-30 hover:border-[var(--outline-variant)] hover:text-[var(--on-surface-variant)]';
 
 const dropdown = cn(
   'absolute top-full left-1/2 -translate-x-1/2 mt-[var(--spacing-1)]',
@@ -83,12 +79,7 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({
   if (direction === 'right') {
     return (
       <div className={cn(wrapperBase, wrapperRight)}>
-        <button
-          type="button"
-          className={btnBase}
-          onClick={() => onAdd()}
-          aria-label="Adicionar step"
-        >
+        <button type="button" className={btnBase} onClick={() => onAdd()} aria-label="Adicionar step">
           +
         </button>
       </div>
@@ -118,12 +109,7 @@ export const AddStepButton: React.FC<AddStepButtonProps> = ({
 
   return (
     <div ref={ref} className={cn(wrapperBase, wrapperBelow)}>
-      <button
-        type="button"
-        className={cn(btnBase, btnText)}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label={label || 'Adicionar'}
-      >
+      <button type="button" className={cn(btnBase, btnText)} onClick={() => setIsOpen(!isOpen)} aria-label={label || 'Adicionar'}>
         {label || '+ Opções'}
       </button>
       {isOpen && (

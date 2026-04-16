@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
@@ -31,19 +31,7 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
 
     this.register(
       'create_step',
-      async ({
-        agencyId,
-        name,
-        order,
-        agentId,
-        description,
-      }: {
-        agencyId: string;
-        name: string;
-        order?: number;
-        agentId?: string;
-        description?: string;
-      }) => {
+      async ({ agencyId, name, order, agentId, description }: { agencyId: string; name: string; order?: number; agentId?: string; description?: string }) => {
         const step = await this.createStepUseCase.execute({
           agencyId,
           name,
@@ -59,40 +47,26 @@ export class StepWorkspaceTools extends BaseWorkspaceTools {
       },
     );
 
-    this.register(
-      'add_parallel_step',
-      async ({
+    this.register('add_parallel_step', async ({ agencyId, parentStepId, name }: { agencyId: string; parentStepId: string; name: string }) => {
+      const step = await this.createStepUseCase.execute({
         agencyId,
-        parentStepId,
         name,
-      }: {
-        agencyId: string;
-        parentStepId: string;
-        name: string;
-      }) => {
-        const step = await this.createStepUseCase.execute({
-          agencyId,
-          name,
-          parentId: parentStepId,
-        });
-        return WorkspaceToolResultHelper.build('step', 'created', {
-          id: step.id,
-          name: step.name,
-          navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
-        });
-      },
-    );
+        parentId: parentStepId,
+      });
+      return WorkspaceToolResultHelper.build('step', 'created', {
+        id: step.id,
+        name: step.name,
+        navigateTo: { panel: 'AGENCY_DETAIL', agencyId },
+      });
+    });
 
-    this.register(
-      'set_step_sub_agency',
-      async ({ stepId, subAgencyId }: { stepId: string; subAgencyId: string }) => {
-        const step = await this.updateStepUseCase.execute({ id: stepId, subAgencyId });
-        return WorkspaceToolResultHelper.build('step', 'updated', {
-          id: step?.id,
-          name: step?.name,
-        });
-      },
-    );
+    this.register('set_step_sub_agency', async ({ stepId, subAgencyId }: { stepId: string; subAgencyId: string }) => {
+      const step = await this.updateStepUseCase.execute({ id: stepId, subAgencyId });
+      return WorkspaceToolResultHelper.build('step', 'updated', {
+        id: step?.id,
+        name: step?.name,
+      });
+    });
 
     this.register(
       'update_step',

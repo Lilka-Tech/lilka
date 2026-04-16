@@ -1,25 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  type PendingApproval,
-  type StreamTrackingState,
-  useStreamEventHandler,
-} from '@/client/lilka/hooks/useStreamEventHandler';
+import { type PendingApproval, type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
+import { logger } from '@/client/lilka/lib/logger';
 import { trpc } from '@/client/lilka/service';
-import type {
-  ChatMessageWithChunks,
-  MessagePart,
-  SubagentState,
-  ToolCallState,
-} from '@/client/lilka/types';
+import type { ChatMessageWithChunks, MessagePart, SubagentState, ToolCallState } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
-import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 
 export type { ChatMessageWithChunks, MessagePart, PendingApproval, SubagentState, ToolCallState };
 
 export interface UseAgentChatOptions {
   agentId: string;
   currentPath?: string;
-  onToolAction?: (result: AppStreamToolResult['result']) => void;
+  onToolAction?: (result: unknown) => void;
   onToolComplete?: (toolName: string) => void;
 }
 
@@ -49,10 +40,7 @@ function formatErrorMessage(err: unknown): string {
   return msg;
 }
 
-function buildMessageFromState(
-  s: StreamTrackingState,
-  prevTimestamp: Date | undefined,
-): ChatMessageWithChunks {
+function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | undefined): ChatMessageWithChunks {
   return {
     role: 'assistant',
     content: s.fullResponse,
@@ -66,7 +54,7 @@ function buildMessageFromState(
 }
 
 export function useAgentChat(options: UseAgentChatOptions) {
-  const { agentId, currentPath, onToolAction, onToolComplete } = options;
+  const { agentId, currentPath, onToolAction } = options;
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
@@ -79,8 +67,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
       const lastMsg = prev[prev.length - 1];
-      const prevTimestamp =
-        lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
+      const prevTimestamp = lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
       const msgData = buildMessageFromState(s, prevTimestamp);
       if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
         return [...prev.slice(0, -1), msgData];
@@ -121,10 +108,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
           },
         ];
       }
-      return [
-        ...prev,
-        { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true },
-      ];
+      return [...prev, { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true }];
     });
   }, []);
 
@@ -140,12 +124,12 @@ export function useAgentChat(options: UseAgentChatOptions) {
       try {
         if (!taskIdRef.current) {
           const task = await createTask.mutateAsync({ type: 'raw' });
-          taskIdRef.current = task!.id;
+          taskIdRef.current = task?.id ?? null;
         }
 
         await executeStream({
           input: {
-            taskId: taskIdRef.current,
+            taskId: taskIdRef.current!,
             userPrompt: content,
             agentId,
             ...(currentPath ? { context: { currentPath } } : {}),
@@ -168,7 +152,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
   const respondToApproval = useCallback(
     async (requestId: string, approved: boolean) => {
       if (!taskIdRef.current) {
-        console.error('Failed to respond to tool approval: no active taskId');
+        logger.error('Failed to respond to tool approval: no active taskId');
         return;
       }
       try {
@@ -179,7 +163,7 @@ export function useAgentChat(options: UseAgentChatOptions) {
         });
         streamHandler.resolveApproval(requestId);
       } catch (err) {
-        console.error('Failed to respond to tool approval:', err);
+        logger.error('Failed to respond to tool approval:', err);
       }
     },
     [respondToApprovalMutation, streamHandler],

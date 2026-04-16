@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateSkillFileInput,
@@ -34,6 +35,7 @@ import { SkillFormatter } from '../formatters/skill.formatter';
 @Router({ alias: 'skillRouter' })
 export class SkillRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly querySkillByIdUseCase: QuerySkillByIdUseCase,
     private readonly createSkillUseCase: CreateSkillUseCase,
@@ -53,8 +55,16 @@ export class SkillRouter {
     output: SkillResponseDto.QuerySkillsOutput,
   })
   async querySkills() {
-    const skills = await this.querySkillsUseCase.execute();
-    return this.skillFormatter.toSkillListResponse(skills);
+    this.logger.info(`input={}`);
+    try {
+      const skills = await this.querySkillsUseCase.execute();
+      const result = this.skillFormatter.toSkillListResponse(skills);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -62,16 +72,32 @@ export class SkillRouter {
     output: SkillResponseDto.QuerySkillByIdOutput,
   })
   async querySkillById(@Input() id: string) {
-    const skill = await this.querySkillByIdUseCase.execute(id);
-    return skill ? this.skillFormatter.toSkillResponse(skill) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const skill = await this.querySkillByIdUseCase.execute(id);
+      const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: FindOnlineSkillsQueryInput,
     output: SkillResponseDto.FindOnlineSkillsQueryOutput,
   })
-  findOnlineSkills(@Input() input: { query: string }) {
-    return this.findOnlineSkillsUseCase.execute(input.query);
+  async findOnlineSkills(@Input() input: { query: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.findOnlineSkillsUseCase.execute(input.query);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -79,8 +105,16 @@ export class SkillRouter {
     output: SkillResponseDto.MutationCreateSkillOutput,
   })
   async createSkill(@Input() data: CreateSkillInput) {
-    const skill = await this.createSkillUseCase.execute(data);
-    return skill ? this.skillFormatter.toSkillResponse(skill) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const skill = await this.createSkillUseCase.execute(data);
+      const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -88,8 +122,16 @@ export class SkillRouter {
     output: SkillResponseDto.MutationUpdateSkillOutput,
   })
   async updateSkill(@Input() data: UpdateSkillInput) {
-    const skill = await this.updateSkillUseCase.execute(data);
-    return skill ? this.skillFormatter.toSkillResponse(skill) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const skill = await this.updateSkillUseCase.execute(data);
+      const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -97,7 +139,15 @@ export class SkillRouter {
     output: SkillResponseDto.MutationDeleteSkillOutput,
   })
   async deleteSkill(@Input() id: string) {
-    return this.deleteSkillUseCase.execute(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.deleteSkillUseCase.execute(id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -105,8 +155,16 @@ export class SkillRouter {
     output: SkillResponseDto.InstallSkillMutationOutput,
   })
   async installSkill(@Input() input: { repo: string; skillName?: string }) {
-    await this.installSkillUseCase.execute(input.repo, input.skillName);
-    return { success: true };
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      await this.installSkillUseCase.execute(input.repo, input.skillName);
+      const result = { success: true };
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -114,8 +172,16 @@ export class SkillRouter {
     output: SkillResponseDto.DeleteSkillFileMutationOutput,
   })
   async deleteSkillFile(@Input() input: { id: string }) {
-    await this.deleteSkillWithFileUseCase.execute(input.id);
-    return { success: true };
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      await this.deleteSkillWithFileUseCase.execute(input.id);
+      const result = { success: true };
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -123,8 +189,16 @@ export class SkillRouter {
     output: SkillResponseDto.QuerySkillFilesOutput,
   })
   async querySkillFiles(@Input() skillId: string) {
-    const files = await this.querySkillFilesUseCase.execute(skillId);
-    return this.skillFormatter.toSkillFileListResponse(files);
+    this.logger.info(`input=${JSON.stringify({ skillId })}`);
+    try {
+      const files = await this.querySkillFilesUseCase.execute(skillId);
+      const result = this.skillFormatter.toSkillFileListResponse(files);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -132,8 +206,16 @@ export class SkillRouter {
     output: SkillResponseDto.SkillFileResponse,
   })
   async createSkillFile(@Input() data: CreateSkillFileInput) {
-    const file = await this.createSkillFileUseCase.execute(data);
-    return this.skillFormatter.toSkillFileResponse(file);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const file = await this.createSkillFileUseCase.execute(data);
+      const result = this.skillFormatter.toSkillFileResponse(file);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -141,15 +223,31 @@ export class SkillRouter {
     output: SkillResponseDto.SkillFileResponse,
   })
   async updateSkillFile(@Input() data: UpdateSkillFileInput) {
-    const file = await this.updateSkillFileUseCase.execute(data);
-    if (!file) throw new Error('File not found after update');
-    return this.skillFormatter.toSkillFileResponse(file);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const file = await this.updateSkillFileUseCase.execute(data);
+      if (!file) throw new Error('File not found after update');
+      const result = this.skillFormatter.toSkillFileResponse(file);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: DeleteSkillFileByIdInput,
   })
-  deleteSkillFileById(@Input() fileId: string) {
-    return this.deleteSkillFileUseCase.execute(fileId);
+  async deleteSkillFileById(@Input() fileId: string) {
+    this.logger.info(`input=${JSON.stringify({ fileId })}`);
+    try {
+      const result = await this.deleteSkillFileUseCase.execute(fileId);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

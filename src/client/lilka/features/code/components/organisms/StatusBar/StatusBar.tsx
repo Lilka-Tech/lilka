@@ -8,8 +8,7 @@ interface StatusBarProps {
 }
 
 export function StatusBar({ projectName, language, cursorPosition, agentStatus }: StatusBarProps) {
-  const agentColor =
-    agentStatus === 'idle' ? 'text-[color:var(--success)]' : 'text-[color:var(--warning)]';
+  const agentColor = agentStatus === 'idle' ? 'text-[color:var(--success)]' : 'text-[color:var(--warning)]';
 
   return (
     <div className="flex h-6 items-center justify-between border-t border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-4 text-[11px] text-[color:var(--on-surface-variant)]">
@@ -20,11 +19,7 @@ export function StatusBar({ projectName, language, cursorPosition, agentStatus }
       </div>
       <div className="flex gap-4">
         <span className={cn('whitespace-nowrap', agentColor)}>
-          {agentStatus === 'idle'
-            ? '● Agent: idle'
-            : agentStatus === 'thinking'
-              ? '◉ Agent: thinking...'
-              : '◉ Agent: executing...'}
+          {agentStatus === 'idle' ? '● Agent: idle' : agentStatus === 'thinking' ? '◉ Agent: thinking...' : '◉ Agent: executing...'}
         </span>
         {cursorPosition && (
           <span className="whitespace-nowrap">

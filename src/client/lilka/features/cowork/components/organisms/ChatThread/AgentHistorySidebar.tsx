@@ -1,39 +1,21 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import { trpc } from '@/client/lilka/service';
+import { cn } from '@/client/lilka/lib/utils';
 import { useAgentChat } from '../../../hooks/useAgentChat';
+import { useAgentHistoryData } from '../../../hooks/useAgentHistoryData';
 import { useModels } from '../../../hooks/useModels';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
-import { cn } from '@/client/lilka/lib/utils';
-
-interface Agent {
-  id: string;
-  name: string;
-  description: string;
-}
 
 const DEFAULT_AGENT_NAME = 'Assistente Geral';
 const TURBO_AGENT_NAME = 'Turbo';
-
-const FILESYSTEM_MUTATING_TOOLS = new Set([
-  'file_delete',
-  'file_move',
-  'file_copy',
-  'file_rename',
-  'file_write',
-  'file_create',
-  'file_append',
-  'file_replace_text',
-  'dir_create',
-]);
 
 type ChatMode = 'assistant' | 'turbo';
 
@@ -41,13 +23,7 @@ export const AgentHistorySidebar: React.FC = () => {
   const [mode, setMode] = useState<ChatMode>('assistant');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const {
-    setActivePanel,
-    setSelectedAgencyId,
-    setSelectedAgentId: setWorkspaceAgentId,
-    selectedFilePath,
-    sidebarInputRef,
-  } = useWorkspace();
+  const { setActivePanel, setSelectedAgencyId, setSelectedAgentId: setWorkspaceAgentId, selectedFilePath, sidebarInputRef } = useWorkspace();
 
   const handleNavigate = useCallback(
     (target: { panel: string; agencyId?: string; agentId?: string }) => {
@@ -58,31 +34,8 @@ export const AgentHistorySidebar: React.FC = () => {
     [setActivePanel, setSelectedAgencyId, setWorkspaceAgentId],
   );
 
-  const utils = trpc.useUtils();
-  const handleToolAction = useCallback(
-    (result: any) => {
-      if (result.entity === 'agency') utils.agencyRouter.queryAgencies.invalidate();
-      if (result.entity === 'agent') utils.agentRouter.queryAgents.invalidate();
-      if (result.entity === 'step') utils.stepRouter.queryStepsByAgency.invalidate();
-      if (result.entity === 'command') utils.commandRouter.queryCommands.invalidate();
-    },
-    [utils],
-  );
-
-  const handleToolComplete = useCallback(
-    (toolName: string) => {
-      if (FILESYSTEM_MUTATING_TOOLS.has(toolName)) {
-        utils.filesystemRouter.listDirectory.invalidate();
-      }
-    },
-    [utils],
-  );
-
-  const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
+  const { agents, updateAgent, handleToolAction, handleToolComplete } = useAgentHistoryData();
   const { models } = useModels();
-  const updateAgent = trpc.agentRouter.updateAgent.useMutation({
-    onSuccess: () => utils.agentRouter.queryAgents.invalidate(),
-  });
 
   const modelOptions = useMemo(
     () =>
@@ -96,8 +49,8 @@ export const AgentHistorySidebar: React.FC = () => {
 
   const { assistantId, turboId } = useMemo(() => {
     if (!agents?.length) return { assistantId: '', turboId: '' };
-    const assistant = agents.find((a: Agent) => a.name === DEFAULT_AGENT_NAME);
-    const turbo = agents.find((a: Agent) => a.name === TURBO_AGENT_NAME);
+    const assistant = agents.find((a) => a.name === DEFAULT_AGENT_NAME);
+    const turbo = agents.find((a) => a.name === TURBO_AGENT_NAME);
     return {
       assistantId: assistant?.id || '',
       turboId: turbo?.id || '',
@@ -105,11 +58,11 @@ export const AgentHistorySidebar: React.FC = () => {
   }, [agents]);
 
   const activeAgentId = mode === 'turbo' && turboId ? turboId : assistantId;
-  const activeAgent = agents?.find((a: any) => a.id === activeAgentId);
-  const activeModelId = (activeAgent as any)?.model?.id;
-  const activeModelName = (activeAgent as any)?.model?.name;
-  const activeInputModalities = (activeAgent as any)?.inputModalities ?? null;
-  const activeOutputModalities = (activeAgent as any)?.outputModalities ?? null;
+  const activeAgent = agents?.find((a) => a.id === activeAgentId);
+  const activeModelId = activeAgent?.model?.id;
+  const _activeModelName = activeAgent?.model?.name;
+  const activeInputModalities = activeAgent?.inputModalities ?? null;
+  const activeOutputModalities = activeAgent?.outputModalities ?? null;
 
   const handleModelChange = useCallback(
     (modelId: string) => {
@@ -136,8 +89,7 @@ export const AgentHistorySidebar: React.FC = () => {
     };
   }, [chat.setInput, sidebarInputRef]);
 
-  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } =
-    useAttachments();
+  const { attachments, addAttachment, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
 
   const toggleTurbo = useCallback(() => {
     setMode((prev) => (prev === 'turbo' ? 'assistant' : 'turbo'));
@@ -194,8 +146,7 @@ export const AgentHistorySidebar: React.FC = () => {
     (e: React.DragEvent) => {
       e.preventDefault();
       setIsDragOver(false);
-      const filePath =
-        e.dataTransfer.getData('application/x-lilka-file') || e.dataTransfer.getData('text/plain');
+      const filePath = e.dataTransfer.getData('application/x-lilka-file') || e.dataTransfer.getData('text/plain');
       if (filePath) {
         const fileName = filePath.split('/').pop() || filePath;
         addAttachment(fileName, filePath);
@@ -208,6 +159,7 @@ export const AgentHistorySidebar: React.FC = () => {
   const displayName = isTurbo ? 'Turbo' : 'Assistente';
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: drop zone uses drag events; no click/key action on wrapper
     <div
       className={cn(
         'relative flex h-full w-full flex-col border-2 border-transparent bg-[hsl(var(--surface-container-high))] transition-colors',
@@ -254,18 +206,11 @@ export const AgentHistorySidebar: React.FC = () => {
       </div>
       {activeInputModalities && (
         <div className="px-[var(--spacing-3)] pb-[var(--spacing-1)]">
-          <ModalityBadges
-            inputModalities={activeInputModalities}
-            outputModalities={activeOutputModalities}
-            compact
-          />
+          <ModalityBadges inputModalities={activeInputModalities} outputModalities={activeOutputModalities} compact />
         </div>
       )}
 
-      <div
-        className="relative flex flex-1 min-h-0 flex-col overflow-y-auto p-[var(--spacing-4)]"
-        ref={chatContainerRef}
-      >
+      <div className="relative flex flex-1 min-h-0 flex-col overflow-y-auto p-[var(--spacing-4)]" ref={chatContainerRef}>
         {chat.messages.length === 0 && !isDragOver && (
           <div className="flex flex-1 flex-col items-center justify-center gap-[var(--spacing-3)] text-center">
             <div className="text-[var(--on-surface-variant)] opacity-30">
@@ -314,21 +259,14 @@ export const AgentHistorySidebar: React.FC = () => {
             />
           );
         })}
-        {chat.isExecuting &&
-          (chat.messages.length === 0 ||
-            chat.messages[chat.messages.length - 1]?.role !== 'assistant') && <TypingIndicator />}
+        {chat.isExecuting && (chat.messages.length === 0 || chat.messages[chat.messages.length - 1]?.role !== 'assistant') && <TypingIndicator />}
         <div ref={chatEndRef} />
       </div>
 
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-[var(--spacing-1)] border-t border-[var(--outline-variant)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
           {attachments.map((a) => (
-            <FileAttachmentChip
-              key={a.id}
-              name={a.name}
-              extension={a.extension}
-              onRemove={() => removeAttachment(a.id)}
-            />
+            <FileAttachmentChip key={a.id} name={a.name} extension={a.extension} onRemove={() => removeAttachment(a.id)} />
           ))}
         </div>
       )}

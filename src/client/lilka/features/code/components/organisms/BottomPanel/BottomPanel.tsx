@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { trpc } from '@/client/lilka/service';
 import { cn } from '@/client/lilka/lib/utils';
+import { useBottomPanelTerminal } from '../../../hooks/useBottomPanelTerminal';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useTerminalContext } from '../../../contexts/TerminalContext';
 import { TerminalPanel } from './TerminalPanel';
@@ -10,11 +10,9 @@ interface BottomPanelProps {
 }
 
 export function BottomPanel({ onAllClosed }: BottomPanelProps) {
-  const { sessions, activeSessionId, addSession, removeSession, setActiveSession } =
-    useTerminalContext();
+  const { sessions, activeSessionId, addSession, removeSession, setActiveSession } = useTerminalContext();
   const { projectRoot } = useProject();
-  const createSessionMutation = trpc.terminalRouter.createSession.useMutation();
-  const destroySessionMutation = trpc.terminalRouter.destroySession.useMutation();
+  const { createSessionMutation, destroySessionMutation } = useBottomPanelTerminal();
   const creatingRef = useRef(false);
 
   const createTerminal = useCallback(async () => {
@@ -53,27 +51,36 @@ export function BottomPanel({ onAllClosed }: BottomPanelProps) {
     <div className="flex h-full flex-col bg-[color:var(--surface-container-lowest)]">
       <div className="flex border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)]">
         {sessions.map((session) => (
-          <button
+          <div
             key={session.id}
-            type="button"
+            role="tab"
+            aria-selected={session.id === activeSessionId}
+            tabIndex={0}
             className={cn(
-              'flex cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-1.5 font-[var(--font-family-base)] text-[11px] text-[color:var(--on-surface-variant)]',
-              session.id === activeSessionId &&
-                'border-b border-[color:var(--on-surface)] text-[color:var(--on-surface)]',
+              'flex cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-1.5 font-[var(--font-family-base)] text-[11px] text-[color:var(--on-surface-variant)] outline-none',
+              session.id === activeSessionId && 'border-b border-[color:var(--on-surface)] text-[color:var(--on-surface)]',
             )}
             onClick={() => setActiveSession(session.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveSession(session.id);
+              }
+            }}
           >
             {session.label}
-            <span
-              className="cursor-pointer opacity-50 hover:opacity-100"
+            <button
+              type="button"
+              aria-label="Close terminal"
+              className="ml-1 cursor-pointer border-0 bg-transparent p-0 opacity-50 hover:opacity-100"
               onClick={(e) => {
                 e.stopPropagation();
                 closeTerminal(session.id);
               }}
             >
               ×
-            </span>
-          </button>
+            </button>
+          </div>
         ))}
         <button
           type="button"

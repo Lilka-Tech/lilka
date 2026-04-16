@@ -11,7 +11,14 @@ export class QueryTriggersUseCase {
   ) {}
 
   async execute(): Promise<TriggerEntity[]> {
-    this.logger.info('Fetching all triggers');
-    return this.triggerRepository.findAll();
+    this.logger.info(`input=${JSON.stringify({})}`);
+    try {
+      const triggers = await this.triggerRepository.findAll();
+      this.logger.info(`completed`);
+      return triggers;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

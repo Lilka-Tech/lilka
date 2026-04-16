@@ -27,6 +27,7 @@ export class GetOrCreateUserProfileUseCase {
       });
       profile = await this.userProfileRepository.save(profile);
     }
+    this.logger.info('Completed fetching or creating user profile');
     return profile;
   }
 }

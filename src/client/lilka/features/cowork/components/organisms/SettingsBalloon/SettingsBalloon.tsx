@@ -1,7 +1,7 @@
 import type React from 'react';
-import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { useEffect, useState } from 'react';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
@@ -25,17 +25,21 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
   const { toast, hideToast } = useToast();
   const mcpForm = useMcpForm();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(12,14,16,0.7)] p-[var(--spacing-4)] backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[80vh] w-full max-w-[720px] animate-scale-in flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container shadow-[var(--shadow-xl)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(12,14,16,0.7)] p-[var(--spacing-4)] backdrop-blur-sm">
+      <button type="button" aria-label="Fechar configurações" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onClose} />
+      <section className="relative flex max-h-[80vh] w-full max-w-[720px] animate-scale-in flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container shadow-[var(--shadow-xl)]">
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--outline-variant)] p-[var(--spacing-6)]">
           <Typography variant="title">Configurações</Typography>
           <button
@@ -48,31 +52,11 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
         </div>
 
         <div className="flex shrink-0 gap-[var(--spacing-2)] border-b border-[var(--outline-variant)] px-[var(--spacing-6)]">
-          <TabItem
-            label="Geral"
-            active={activeTab === 'general'}
-            onClick={() => setActiveTab('general')}
-          />
-          <TabItem
-            label="Provedores"
-            active={activeTab === 'providers'}
-            onClick={() => setActiveTab('providers')}
-          />
-          <TabItem
-            label="Modelos"
-            active={activeTab === 'models'}
-            onClick={() => setActiveTab('models')}
-          />
-          <TabItem
-            label="MCPs"
-            active={activeTab === 'mcps'}
-            onClick={() => setActiveTab('mcps')}
-          />
-          <TabItem
-            label="Histórico"
-            active={activeTab === 'history'}
-            onClick={() => setActiveTab('history')}
-          />
+          <TabItem label="Geral" active={activeTab === 'general'} onClick={() => setActiveTab('general')} />
+          <TabItem label="Provedores" active={activeTab === 'providers'} onClick={() => setActiveTab('providers')} />
+          <TabItem label="Modelos" active={activeTab === 'models'} onClick={() => setActiveTab('models')} />
+          <TabItem label="MCPs" active={activeTab === 'mcps'} onClick={() => setActiveTab('mcps')} />
+          <TabItem label="Histórico" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
         </div>
 
         <div className="flex-1 overflow-y-auto p-[var(--spacing-5)]">
@@ -108,7 +92,7 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
 
           {activeTab === 'history' && <HistoryPanel />}
         </div>
-      </div>
+      </section>
       <ToastRenderer toast={toast} hideToast={hideToast} />
       <ConfirmDialog {...mcpForm.confirmDialogProps} />
     </div>

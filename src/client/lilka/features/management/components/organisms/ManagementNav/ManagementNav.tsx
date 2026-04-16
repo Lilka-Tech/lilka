@@ -1,17 +1,9 @@
 import type React from 'react';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon/Icon';
+import { Icon, type IconName } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import type { PanelType } from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
+import type { PanelType } from '@/client/lilka/types/panel';
 
-export type ManagementSection =
-  | 'agents'
-  | 'agencies'
-  | 'skills'
-  | 'commands'
-  | 'triggers'
-  | 'tasks'
-  | 'marketplace'
-  | 'settings';
+export type ManagementSection = 'agents' | 'agencies' | 'skills' | 'commands' | 'triggers' | 'tasks' | 'marketplace' | 'settings';
 
 export type LocalPanel = 'MARKETPLACE' | 'SETTINGS';
 
@@ -76,8 +68,7 @@ export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onS
             type="button"
             className={cn(
               'flex w-full cursor-pointer items-center gap-[var(--spacing-2)] rounded-none border-0 border-l-2 border-transparent bg-transparent py-[5px] pl-[14px] pr-[var(--spacing-3)] text-left font-sans text-xs text-[var(--on-surface-variant)] transition-[background-color,color,border-color] duration-[var(--transition-fast)] hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
-              isActive &&
-                'border-l-[var(--on-surface)] bg-[var(--surface-container)] text-[var(--on-surface)]',
+              isActive && 'border-l-[var(--on-surface)] bg-[var(--surface-container)] text-[var(--on-surface)]',
             )}
             onClick={() => onSelect(item)}
           >

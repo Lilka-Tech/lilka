@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateCommandInput,
@@ -20,6 +21,7 @@ import { CommandFormatter } from '../formatters/command.formatter';
 @Router({ alias: 'commandRouter' })
 export class CommandRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryCommandsUseCase: QueryCommandsUseCase,
     private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
     private readonly queryCommandsByAgentUseCase: QueryCommandsByAgentUseCase,
@@ -33,8 +35,16 @@ export class CommandRouter {
     output: CommandResponseDto.QueryCommandsOutput,
   })
   async queryCommands() {
-    const commands = await this.queryCommandsUseCase.execute();
-    return this.commandFormatter.toCommandListResponse(commands);
+    this.logger.info(`input={}`);
+    try {
+      const commands = await this.queryCommandsUseCase.execute();
+      const result = this.commandFormatter.toCommandListResponse(commands);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -42,8 +52,16 @@ export class CommandRouter {
     output: CommandResponseDto.QueryCommandByIdOutput,
   })
   async queryCommandById(@Input() id: string) {
-    const command = await this.queryCommandByIdUseCase.execute(id);
-    return command ? this.commandFormatter.toCommandResponse(command) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const command = await this.queryCommandByIdUseCase.execute(id);
+      const result = command ? this.commandFormatter.toCommandResponse(command) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -51,8 +69,16 @@ export class CommandRouter {
     output: CommandResponseDto.QueryCommandsByAgentOutput,
   })
   async queryCommandsByAgent(@Input() agentId: string) {
-    const commands = await this.queryCommandsByAgentUseCase.execute(agentId);
-    return this.commandFormatter.toCommandListResponse(commands);
+    this.logger.info(`input=${JSON.stringify({ agentId })}`);
+    try {
+      const commands = await this.queryCommandsByAgentUseCase.execute(agentId);
+      const result = this.commandFormatter.toCommandListResponse(commands);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -60,8 +86,16 @@ export class CommandRouter {
     output: CommandResponseDto.MutationCreateCommandOutput,
   })
   async createCommand(@Input() data: CreateCommandInput) {
-    const command = await this.createCommandUseCase.execute(data);
-    return this.commandFormatter.toCommandResponse(command);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const command = await this.createCommandUseCase.execute(data);
+      const result = this.commandFormatter.toCommandResponse(command);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -69,8 +103,16 @@ export class CommandRouter {
     output: CommandResponseDto.MutationUpdateCommandOutput,
   })
   async updateCommand(@Input() data: UpdateCommandInput) {
-    const command = await this.updateCommandUseCase.execute(data);
-    return command ? this.commandFormatter.toCommandResponse(command) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const command = await this.updateCommandUseCase.execute(data);
+      const result = command ? this.commandFormatter.toCommandResponse(command) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -78,6 +120,13 @@ export class CommandRouter {
     output: CommandResponseDto.MutationDeleteCommandOutput,
   })
   async deleteCommand(@Input() id: string) {
-    await this.deleteCommandUseCase.execute(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.deleteCommandUseCase.execute(id);
+      this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

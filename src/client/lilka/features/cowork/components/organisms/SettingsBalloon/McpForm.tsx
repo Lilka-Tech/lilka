@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
@@ -21,8 +21,7 @@ interface McpFormProps {
 
 const TRANSPORT_BTN_BASE =
   'flex-1 cursor-pointer rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-2)] text-[length:var(--text-xs)] font-medium text-[var(--on-surface-variant)] transition-[border-color,background,color] duration-[var(--transition-fast)]';
-const TRANSPORT_BTN_ACTIVE =
-  'border-accent bg-[var(--accent-container)] text-[var(--on-primary-container)]';
+const TRANSPORT_BTN_ACTIVE = 'border-accent bg-[var(--accent-container)] text-[var(--on-primary-container)]';
 
 export const McpForm: React.FC<McpFormProps> = ({
   editingId,
@@ -87,20 +86,14 @@ export const McpForm: React.FC<McpFormProps> = ({
               <Typography variant="label">Transporte</Typography>
               <div className="flex gap-[var(--spacing-2)]">
                 <button
-                  className={cn(
-                    TRANSPORT_BTN_BASE,
-                    formState.transport === 'stdio' && TRANSPORT_BTN_ACTIVE,
-                  )}
+                  className={cn(TRANSPORT_BTN_BASE, formState.transport === 'stdio' && TRANSPORT_BTN_ACTIVE)}
                   onClick={() => onFormChange({ transport: 'stdio' })}
                   type="button"
                 >
                   STDIO
                 </button>
                 <button
-                  className={cn(
-                    TRANSPORT_BTN_BASE,
-                    formState.transport === 'sse' && TRANSPORT_BTN_ACTIVE,
-                  )}
+                  className={cn(TRANSPORT_BTN_BASE, formState.transport === 'sse' && TRANSPORT_BTN_ACTIVE)}
                   onClick={() => onFormChange({ transport: 'sse' })}
                   type="button"
                 >

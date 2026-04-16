@@ -1,35 +1,38 @@
 import { Injectable } from '@nestjs/common';
-import { StreamTextHelper } from '@/server/lilka/messages/domain/helpers/stream-text.helper';
-import type { AppExecutionStreamChunk } from '@/server/lilka/messages/domain/types/stream-events';
-import type { TaskProgressChunk } from '../../domain/services/task-stream.service';
+import type { TextStreamPart, ToolSet } from 'ai';
+import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
+import { TaskProgressMapperContract } from '../../domain/contracts/task-progress-mapper.contract';
+import type { TaskProgressChunk } from '../../domain/types/task-progress-chunk.type';
+
+export type TaskStreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest;
 
 @Injectable()
-export class TaskProgressChunkMapper {
-  mapChunk(taskId: string, chunk: AppExecutionStreamChunk): TaskProgressChunk | null {
+export class TaskProgressChunkMapper extends TaskProgressMapperContract {
+  mapChunk(taskId: string, chunk: TaskStreamChunk): TaskProgressChunk | null {
     switch (chunk.type) {
       case 'text-delta':
-        return { taskId, type: 'text-delta', text: StreamTextHelper.getStreamText(chunk) };
+        return { taskId, type: 'text-delta', text: chunk.text };
       case 'reasoning-delta':
-        return { taskId, type: 'reasoning', text: StreamTextHelper.getStreamText(chunk) };
+        return { taskId, type: 'reasoning', text: chunk.text };
       case 'tool-call':
         return {
           taskId,
           type: 'tool-call',
           toolName: chunk.toolName,
-          args: chunk.args ?? chunk.input,
+          args: chunk.input,
         };
       case 'tool-result':
         return {
           taskId,
           type: 'tool-result',
           toolName: chunk.toolName,
-          result: chunk.result,
+          result: chunk.output,
         };
       case 'error':
         return {
           taskId,
           type: 'error',
-          text: String(chunk.errorText ?? chunk.error ?? ''),
+          text: String(chunk.error ?? ''),
         };
       default:
         return null;

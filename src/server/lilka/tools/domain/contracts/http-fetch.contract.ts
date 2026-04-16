@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/helpers/result.helper';
+import type { Result } from '@/server/shared/types/result-helper.type';
 
 export type HttpFetchMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 

@@ -4,14 +4,16 @@ import { HttpPort } from '@/server/shared/ports/http.port';
 import type { ModelCapabilityUpdate } from '../../domain/types/model.type';
 import { BulkUpdateCapabilitiesUseCase } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
-import { OpenRouterProviderMapHelper } from './openrouter-provider-map.config';
+import { OpenRouterProviderMap } from './openrouter-provider-map.config';
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 
 interface OpenRouterModel {
   id: string;
   architecture?: {
+    // biome-ignore lint/style/useNamingConvention: OpenRouter API response field
     input_modalities?: string[];
+    // biome-ignore lint/style/useNamingConvention: OpenRouter API response field
     output_modalities?: string[];
   };
 }
@@ -93,18 +95,14 @@ export class ModelCapabilitySeed {
     return lookup;
   }
 
-  private findMatch(
-    providerName: string,
-    modelName: string,
-    lookup: Map<string, OpenRouterModel>,
-  ): OpenRouterModel | null {
+  private findMatch(providerName: string, modelName: string, lookup: Map<string, OpenRouterModel>): OpenRouterModel | null {
     // 1. Direct lookup: model name is already a full OpenRouter ID (e.g. openrouter provider stores "xiaomi/mimo-v2-omni")
     const direct = lookup.get(modelName);
     if (direct) {
       return direct;
     }
 
-    const exactId = OpenRouterProviderMapHelper.toOpenRouterId(providerName, modelName);
+    const exactId = OpenRouterProviderMap.toId(providerName, modelName);
     if (exactId) {
       const exact = lookup.get(exactId);
       if (exact) return exact;

@@ -15,16 +15,14 @@ export const useSkillsDashboard = () => {
   const utils = trpc.useUtils();
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { data: skills, isLoading } = trpc.skillRouter.querySkills.useQuery();
-  const { data: skillGroups, isLoading: isGroupsLoading } =
-    trpc.skillGroupRouter.querySkillGroups.useQuery();
+  const { data: skillGroups, isLoading: isGroupsLoading } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
-  // TODO: Remove cast after regenerating tRPC types (findOnlineSkills changed from @Query to @Mutation)
-  const findOnline = (trpc.skillRouter.findOnlineSkills as any).useMutation({
-    onSuccess: (data: OnlineSkill[]) => {
-      setSearchResults(data);
+  const findOnline = trpc.skillRouter.findOnlineSkills.useMutation({
+    onSuccess: (data) => {
+      setSearchResults(data as OnlineSkill[]);
       setSearching(false);
     },
-    onError: (err: Error) => {
+    onError: (err) => {
       setSearchError(err.message || 'Erro ao buscar skills online. Verifique sua conexão.');
       setSearching(false);
     },

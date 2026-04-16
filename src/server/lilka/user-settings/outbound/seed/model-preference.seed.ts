@@ -1,19 +1,14 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import { UserSettingsEntity } from '../../domain/entities/user-settings.entity';
+import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 import { ModelPurpose } from '../../domain/types/model-purpose.enum';
 
 @Injectable()
 export class ModelPreferenceSeed implements OnApplicationBootstrap {
   constructor(
     private readonly logger: PinoLogger,
-    @InjectRepository(UserSettingsEntity)
-    private readonly settingsRepository: Repository<UserSettingsEntity>,
-    @InjectRepository(ModelPreferenceEntity)
-    private readonly preferenceRepository: Repository<ModelPreferenceEntity>,
+    private readonly userSettingsRepository: UserSettingsRepository,
   ) {}
 
   async onApplicationBootstrap() {
@@ -33,19 +28,16 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
     const missingPurposes = defaultPurposes.filter((p) => !existingPurposes.includes(p));
 
     if (missingPurposes.length > 0) {
-      this.logger.info(
-        `Adding ${missingPurposes.length} missing model preferences to UserSettings ID: ${settings.id}`,
+      this.logger.info(`Adding ${missingPurposes.length} missing model preferences to UserSettings ID: ${settings.id}`);
+
+      const preferencesToCreate = missingPurposes.map((purpose) =>
+        this.userSettingsRepository.createPreferenceDraft({
+          purpose,
+          settingsId: settings.id,
+        }),
       );
 
-      const preferencesToCreate = missingPurposes.map((purpose) => {
-        return this.preferenceRepository.create({
-          purpose,
-          userSettings: { id: settings.id },
-          model: null,
-        });
-      });
-
-      await this.preferenceRepository.save(preferencesToCreate);
+      await this.userSettingsRepository.savePreferences(preferencesToCreate);
     } else {
       this.logger.info(`UserSettings ID: ${settings.id} already has all model preferences.`);
     }
@@ -54,19 +46,17 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
   }
 
   private async ensureSetting(): Promise<UserSettingsEntity> {
-    let settingsList = await this.settingsRepository.find({ relations: ['modelPreferences'] });
+    let settingsList = await this.userSettingsRepository.findAllWithPreferences();
 
     if (settingsList.length === 0) {
-      this.logger.info(
-        'No UserSettings found. Creating a default one for seeding model preferences.',
-      );
+      this.logger.info('No UserSettings found. Creating a default one for seeding model preferences.');
 
-      const newSettings = this.settingsRepository.create({
+      const newSettings = this.userSettingsRepository.createSettingsDraft({
         toolExecutionMode: 'auto',
         enableStreaming: true,
       });
 
-      const savedSettings = await this.settingsRepository.save(newSettings);
+      const savedSettings = await this.userSettingsRepository.saveSettings(newSettings);
       settingsList = [savedSettings];
     }
 

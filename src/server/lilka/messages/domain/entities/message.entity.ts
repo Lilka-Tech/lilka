@@ -1,15 +1,7 @@
 import type { SharedV3ProviderOptions } from '@ai-sdk/provider';
 import type { ContentPart } from 'ai';
 import { ToolSet } from 'ai';
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  type Relation,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 
 @Entity()

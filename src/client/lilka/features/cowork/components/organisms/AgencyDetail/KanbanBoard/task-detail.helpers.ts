@@ -12,11 +12,7 @@ export interface StepExecutionRecord {
   step?: { id: string } | null;
 }
 
-export function hasStepLiveTrace(progress?: {
-  text?: string;
-  reasoning?: string;
-  toolCalls?: unknown[];
-}): boolean {
+export function hasStepLiveTrace(progress?: { text?: string; reasoning?: string; toolCalls?: unknown[] }): boolean {
   if (!progress) return false;
   return Boolean(progress.text || progress.reasoning || progress.toolCalls?.length);
 }
@@ -37,10 +33,7 @@ export function isStepExecutable(step: StepData, allSteps: StepData[]): boolean 
 }
 
 export function getExecutableSteps(steps: StepData[]): StepData[] {
-  return getRootSteps(steps).filter(
-    (s) =>
-      s.name !== ENTRYPOINT_STEP_NAME && s.name !== OUTPUT_STEP_NAME && isStepExecutable(s, steps),
-  );
+  return getRootSteps(steps).filter((s) => s.name !== ENTRYPOINT_STEP_NAME && s.name !== OUTPUT_STEP_NAME && isStepExecutable(s, steps));
 }
 
 export function getTaskStepStatus(
@@ -59,10 +52,7 @@ export function getTaskStepStatus(
   const childSteps = getChildSteps(allSteps, stepId);
   const hasRunningChild = childSteps.some((step) => liveSteps.has(step.id));
   const hasCompletedChild = childSteps.some(
-    (step) =>
-      completedIds.includes(step.id) ||
-      (taskStatus === 'completed' &&
-        executions.some((execution) => execution.step?.id === step.id)),
+    (step) => completedIds.includes(step.id) || (taskStatus === 'completed' && executions.some((execution) => execution.step?.id === step.id)),
   );
   if (liveSteps.has(stepId) || hasRunningChild) {
     return taskStatus === 'failed' ? 'failed' : 'running';
@@ -76,9 +66,6 @@ export function getTaskStepStatus(
   return 'pending';
 }
 
-export function findStepExecution(
-  executions: StepExecutionRecord[],
-  stepId: string,
-): StepExecutionRecord | undefined {
+export function findStepExecution(executions: StepExecutionRecord[], stepId: string): StepExecutionRecord | undefined {
   return executions.find((execution) => execution.step?.id === stepId);
 }

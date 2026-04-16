@@ -188,16 +188,8 @@ import {
   TerminalSubscribeInput,
   TerminalWriteInput,
 } from '@/server/lilka/terminal/domain/dtos/terminal.dto';
-import {
-  QueryToolByIdInput,
-  QueryToolByIdOutput,
-  QueryToolsOutput,
-} from '@/server/lilka/tools/domain/dtos/tool.dto';
-import {
-  QueryToolGroupBySlugInput,
-  QueryToolGroupBySlugOutput,
-  QueryToolGroupsOutput,
-} from '@/server/lilka/tools/domain/dtos/tool-group.dto';
+import { QueryToolByIdInput, QueryToolByIdOutput, QueryToolsOutput } from '@/server/lilka/tools/domain/dtos/tool.dto';
+import { QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput, QueryToolGroupsOutput } from '@/server/lilka/tools/domain/dtos/tool-group.dto';
 import {
   MutationCreateTriggerInput,
   MutationCreateTriggerOutput,
@@ -232,9 +224,7 @@ import {
 
 const appRouter = t.router({
   agencyRouter: t.router({
-    queryAgencies: publicProcedure
-      .output(QueryAgenciesOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryAgencies: publicProcedure.output(QueryAgenciesOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryAgencyById: publicProcedure
       .input(QueryAgencyByIdInput)
       .output(QueryAgencyByIdOutput)
@@ -251,14 +241,10 @@ const appRouter = t.router({
       .input(MutationDeleteAgencyInput)
       .output(MutationDeleteAgencyOutput)
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    writeOutput: publicProcedure
-      .input(MutationWriteAgencyOutputInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    writeOutput: publicProcedure.input(MutationWriteAgencyOutputInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   agentRouter: t.router({
-    queryAgents: publicProcedure
-      .output(QueryAgentsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryAgents: publicProcedure.output(QueryAgentsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryAgentById: publicProcedure
       .input(QueryAgentByIdInput)
       .output(QueryAgentByIdOutput)
@@ -277,9 +263,7 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   commandRouter: t.router({
-    queryCommands: publicProcedure
-      .output(QueryCommandsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryCommands: publicProcedure.output(QueryCommandsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryCommandById: publicProcedure
       .input(QueryCommandByIdInput)
       .output(QueryCommandByIdOutput)
@@ -336,9 +320,7 @@ const appRouter = t.router({
       .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   mcpRouter: t.router({
-    queryMcps: publicProcedure
-      .output(QueryMcpsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryMcps: publicProcedure.output(QueryMcpsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryMcpById: publicProcedure
       .input(QueryMcpByIdInput)
       .output(QueryMcpByIdOutput)
@@ -357,17 +339,11 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   messageRouter: t.router({
-    stream: publicProcedure
-      .input(SubscriptionStreamInput)
-      .subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    respondToToolApproval: publicProcedure
-      .input(MutationRespondToToolApprovalInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    stream: publicProcedure.input(SubscriptionStreamInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    respondToToolApproval: publicProcedure.input(MutationRespondToToolApprovalInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   modelRouter: t.router({
-    queryModels: publicProcedure
-      .output(QueryModelsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryModels: publicProcedure.output(QueryModelsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryModelById: publicProcedure
       .input(QueryModelByIdInput)
       .output(QueryModelByIdOutput)
@@ -412,9 +388,7 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   providerRouter: t.router({
-    queryProviders: publicProcedure
-      .output(QueryProvidersOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryProviders: publicProcedure.output(QueryProvidersOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryProviderById: publicProcedure
       .input(QueryProviderByIdInput)
       .output(QueryProviderByIdOutput)
@@ -441,9 +415,7 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   skillGroupRouter: t.router({
-    querySkillGroups: publicProcedure
-      .output(QuerySkillGroupsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySkillGroups: publicProcedure.output(QuerySkillGroupsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     createSkillGroup: publicProcedure
       .input(CreateSkillGroupSchema)
       .output(SkillGroupSchema)
@@ -458,9 +430,7 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   skillRouter: t.router({
-    querySkills: publicProcedure
-      .output(QuerySkillsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySkills: publicProcedure.output(QuerySkillsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     querySkillById: publicProcedure
       .input(QuerySkillByIdInput)
       .output(QuerySkillByIdOutput)
@@ -501,14 +471,10 @@ const appRouter = t.router({
       .input(UpdateSkillFileSchema)
       .output(SkillFileSchema)
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    deleteSkillFileById: publicProcedure
-      .input(DeleteSkillFileByIdInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    deleteSkillFileById: publicProcedure.input(DeleteSkillFileByIdInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   stepRouter: t.router({
-    querySteps: publicProcedure
-      .output(QueryStepsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySteps: publicProcedure.output(QueryStepsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryStepById: publicProcedure
       .input(QueryStepByIdInput)
       .output(QueryStepByIdOutput)
@@ -567,57 +533,39 @@ const appRouter = t.router({
       .input(MutationRetryTaskInput)
       .output(MutationRetryTaskOutput)
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    subscribeToTasks: publicProcedure
-      .input(SubscriptionTasksUpdatedInput)
-      .subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    subscribeToTaskProgress: publicProcedure
-      .input(SubscriptionTaskProgressInput)
-      .subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    subscribeToTasks: publicProcedure.input(SubscriptionTasksUpdatedInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    subscribeToTaskProgress: publicProcedure.input(SubscriptionTaskProgressInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   terminalRouter: t.router({
-    listSessions: publicProcedure
-      .output(z.array(TerminalSessionOutput))
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    listSessions: publicProcedure.output(z.array(TerminalSessionOutput)).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     createSession: publicProcedure
       .input(CreateTerminalInput)
       .output(TerminalSessionOutput)
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    write: publicProcedure
-      .input(TerminalWriteInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    resize: publicProcedure
-      .input(TerminalResizeInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    destroySession: publicProcedure
-      .input(TerminalDestroyInput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    write: publicProcedure.input(TerminalWriteInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    resize: publicProcedure.input(TerminalResizeInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    destroySession: publicProcedure.input(TerminalDestroyInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     subscribe: publicProcedure
       .input(TerminalSubscribeInput)
       .output(TerminalDataOutput)
       .subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   toolGroupRouter: t.router({
-    queryToolGroups: publicProcedure
-      .output(QueryToolGroupsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryToolGroups: publicProcedure.output(QueryToolGroupsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryToolGroupBySlug: publicProcedure
       .input(QueryToolGroupBySlugInput)
       .output(QueryToolGroupBySlugOutput)
       .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   toolRouter: t.router({
-    queryTools: publicProcedure
-      .output(QueryToolsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryTools: publicProcedure.output(QueryToolsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryToolById: publicProcedure
       .input(QueryToolByIdInput)
       .output(QueryToolByIdOutput)
       .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   triggerRouter: t.router({
-    queryTriggers: publicProcedure
-      .output(QueryTriggersOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryTriggers: publicProcedure.output(QueryTriggersOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     queryTriggerById: publicProcedure
       .input(QueryTriggerByIdInput)
       .output(QueryTriggerByIdOutput)
@@ -640,16 +588,12 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   userProfileRouter: t.router({
-    queryProfile: publicProcedure
-      .output(QueryProfileOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryProfile: publicProcedure.output(QueryProfileOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     linkProfile: publicProcedure
       .input(MutationLinkProfileInput)
       .output(MutationLinkProfileOutput)
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    unlinkProfile: publicProcedure
-      .output(MutationUnlinkProfileOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    unlinkProfile: publicProcedure.output(MutationUnlinkProfileOutput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   userSettingsRouter: t.router({
     queryUserSettings: publicProcedure

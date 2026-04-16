@@ -14,9 +14,15 @@ export class ActivateTriggerUseCase {
   ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info({ id }, 'Activating trigger');
-    await this.triggerRepository.update({ id, isActive: true });
-    const trigger = await this.queryTriggerByIdUseCase.execute(id);
-    if (trigger) this.eventPublisher.publish('trigger.updated', trigger);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.triggerRepository.update({ id, isActive: true });
+      const trigger = await this.queryTriggerByIdUseCase.execute(id);
+      if (trigger) this.eventPublisher.publish('trigger.updated', trigger);
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

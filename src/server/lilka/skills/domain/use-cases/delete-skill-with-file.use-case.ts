@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { SkillRepositoryService } from '../repositories/skill.repository';
+import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
 import { DeleteSkillUseCase } from './delete-skill.use-case';
 
@@ -8,17 +8,25 @@ import { DeleteSkillUseCase } from './delete-skill.use-case';
 export class DeleteSkillWithFileUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly skillRepository: SkillRepositoryService,
+    private readonly skillRepository: SkillRepository,
     private readonly fileSyncService: SkillFileSyncService,
     private readonly deleteSkillUseCase: DeleteSkillUseCase,
   ) {}
 
   async execute(id: string): Promise<void> {
-    this.logger.info({ id }, 'Deleting skill with filesystem cleanup');
-    const skill = await this.skillRepository.findById(id);
-    if (!skill) return;
-    await this.fileSyncService.removeSkillDirectory(skill.name);
-    // delete() already emits 'skill.deleted' — avoid duplicate emission.
-    await this.deleteSkillUseCase.execute(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const skill = await this.skillRepository.findById(id);
+      if (!skill) {
+        this.logger.warn(`error=Skill ${id} not found`);
+        return;
+      }
+      await this.fileSyncService.removeSkillDirectory(skill.name);
+      await this.deleteSkillUseCase.execute(id);
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

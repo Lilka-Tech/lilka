@@ -10,18 +10,18 @@ import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { MessageMapperContract } from './domain/contracts/message-mapper.contract';
-import { MessageServiceContract } from './domain/contracts/message-service.contract';
-import { ModelProviderContract } from './domain/contracts/model-provider.contract';
+import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
+import { TaskContract } from './domain/contracts/task.contract';
 import { ToolDiscoveryContract } from './domain/contracts/tool-discovery.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { MessageService } from './domain/services/message.service';
 import { MessageHistoryService } from './domain/services/message-history.service';
-import { SubagentExecutorService } from './domain/services/subagent-executor.service';
+import { MessageValidationService } from './domain/services/message.validation';
 import { ToolApprovalService } from './domain/services/tool-approval.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
+import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateStreamUseCase } from './domain/use-cases/generate-stream.use-case';
 import { GetMessagesByTaskUseCase } from './domain/use-cases/get-messages-by-task.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
@@ -31,23 +31,16 @@ import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { ChunkHandlerMapFactory } from './outbound/adapters/chunk-handlers/chunk-handler-map';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
-import { MessageAdapter } from './outbound/adapters/message.adapter';
-import { ModelProviderAdapter } from './outbound/adapters/model-provider.adapter';
+import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
+import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { ToolDiscoveryAdapter } from './outbound/adapters/tool-discovery.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { MessageSentListener } from './outbound/listeners/message-sent.listener';
-import { MessageMapper } from './outbound/mappers/message.mapper';
+import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
 
 @Global()
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([MessageEntity]),
-    UserSettingsModule,
-    ToolsModule,
-    AgentsModule,
-    CommandsModule,
-    TasksModule,
-  ],
+  imports: [TypeOrmModule.forFeature([MessageEntity]), UserSettingsModule, ToolsModule, AgentsModule, CommandsModule, TasksModule],
   providers: [
     AiPort,
     MessagesRepository,
@@ -56,18 +49,19 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
     UpdateMessageUseCase,
     GetMessagesByTaskUseCase,
     MessageHistoryService,
-    MessageMapper,
+    MessageValidationService,
+    AiSdkMapper,
+    UserPromptParserService,
     ToolSetBuilderService,
     ToolApprovalService,
-    ModelProviderAdapter,
-    SubagentExecutorService,
+    SubagentExecutorAdapter,
     MessageRouter,
     AgentAdapter,
     AiAdapter,
     CommandAdapter,
+    TaskAdapter,
     ToolDiscoveryAdapter,
     UserSettingsAdapter,
-    MessageAdapter,
     ChunkHandlerMapFactory,
     EventPublisherAdapter,
     MessageSentListener,
@@ -76,16 +70,8 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
       useClass: EventPublisherAdapter,
     },
     {
-      provide: MessageServiceContract,
-      useClass: MessageAdapter,
-    },
-    {
       provide: AiContract,
       useClass: AiAdapter,
-    },
-    {
-      provide: ModelProviderContract,
-      useClass: ModelProviderAdapter,
     },
     {
       provide: AgentContract,
@@ -96,6 +82,10 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
       useClass: CommandAdapter,
     },
     {
+      provide: TaskContract,
+      useClass: TaskAdapter,
+    },
+    {
       provide: UserSettingsContract,
       useClass: UserSettingsAdapter,
     },
@@ -104,10 +94,10 @@ import { MessageMapper } from './outbound/mappers/message.mapper';
       useClass: ToolDiscoveryAdapter,
     },
     {
-      provide: MessageMapperContract,
-      useClass: MessageMapper,
+      provide: SubagentExecutorContract,
+      useClass: SubagentExecutorAdapter,
     },
   ],
-  exports: [MessageService, MessageServiceContract, SubagentExecutorService, ToolApprovalService],
+  exports: [MessageService, SubagentExecutorContract, ToolApprovalService],
 })
 export class MessagesModule {}

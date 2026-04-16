@@ -1,34 +1,42 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
-import { PackagesRepository } from '../repositories/packages.repository';
+import { PackageRepository } from '../repositories/package.repository';
 import type { LilkaPackage } from '../types/package.types';
 
 @Injectable()
 export class ExportSkillUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly packagesRepository: PackagesRepository,
+    private readonly packagesRepository: PackageRepository,
     @Inject(SkillPackageMapperContract)
     private readonly skillPackageMapper: SkillPackageMapperContract,
-  ) {
-    this.logger.setContext(ExportSkillUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<LilkaPackage> {
-    this.logger.info(`Exporting skill ${id}`);
-    const skill = await this.packagesRepository.findSkillForExport(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const skill = await this.packagesRepository.findSkillForExport(id);
 
-    if (!skill) throw new Error(`Skill '${id}' not found`);
+      if (!skill) {
+        this.logger.error(`error=Skill '${id}' not found`);
+        throw new Error(`Skill '${id}' not found`);
+      }
 
-    return {
-      version: '1.0',
-      type: 'skill',
-      exportedAt: new Date(),
-      skill: this.skillPackageMapper.toPackageSkill(skill),
-      agents: [],
-      skills: [],
-      commands: [],
-    };
+      const result = {
+        version: '1.0' as const,
+        type: 'skill' as const,
+        exportedAt: new Date(),
+        skill: this.skillPackageMapper.toPackageSkill(skill),
+        agents: [] as never[],
+        skills: [] as never[],
+        commands: [] as never[],
+      };
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

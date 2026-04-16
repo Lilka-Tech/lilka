@@ -27,6 +27,10 @@ export class SkillEntity {
   @JoinColumn({ name: 'groupId' })
   group!: SkillGroupEntity | null;
 
+  /** @deprecated Legacy column. Will be removed once all skills are migrated to SkillFileEntity. */
+  @Column({ type: 'text', nullable: true })
+  promptTemplate?: string | null;
+
   @OneToMany(
     () => SkillFileEntity,
     (file) => file.skill,

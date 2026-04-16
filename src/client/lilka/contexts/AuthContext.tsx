@@ -1,13 +1,6 @@
 import { type Auth0Client, createAuth0Client, type User } from '@auth0/auth0-spa-js';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { env } from '../lib/env';
 import { trpc } from '../service';
 
 interface AuthContextValue {
@@ -21,10 +14,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-// @ts-expect-error import.meta.env is provided by Vite at runtime
-const AUTH0_DOMAIN = import.meta.env.VITE_AUTH0_DOMAIN as string | undefined;
-// @ts-expect-error import.meta.env is provided by Vite at runtime
-const AUTH0_CLIENT_ID = import.meta.env.VITE_AUTH0_CLIENT_ID as string | undefined;
+const AUTH0_DOMAIN = env.VITE_AUTH0_DOMAIN;
+const AUTH0_CLIENT_ID = env.VITE_AUTH0_CLIENT_ID;
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [client, setClient] = useState<Auth0Client | null>(null);

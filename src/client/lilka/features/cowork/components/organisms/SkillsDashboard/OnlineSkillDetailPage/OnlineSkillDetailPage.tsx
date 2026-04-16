@@ -2,23 +2,14 @@ import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeade
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
-import { trpc } from '@/client/lilka/service';
+import { useSkillsData } from '../../../../hooks/useSkillsData';
 
 export const OnlineSkillDetailPage: React.FC = () => {
   const { selectedOnlineSkill, setActivePanel } = useWorkspace();
   const [installing, setInstalling] = useState(false);
-  const utils = trpc.useUtils();
-
-  const installSkill = trpc.skillRouter.installSkill.useMutation({
-    onSuccess: () => {
-      utils.skillRouter.querySkills.invalidate();
-      setInstalling(false);
-      setActivePanel('SKILLS');
-    },
-    onError: () => setInstalling(false),
-  });
+  const { installSkill } = useSkillsData();
 
   if (!selectedOnlineSkill) {
     return (
@@ -35,16 +26,21 @@ export const OnlineSkillDetailPage: React.FC = () => {
 
   const handleInstall = () => {
     setInstalling(true);
-    installSkill.mutate({ repo: selectedOnlineSkill.repo });
+    installSkill.mutate(
+      { repo: selectedOnlineSkill.repo },
+      {
+        onSuccess: () => {
+          setInstalling(false);
+          setActivePanel('SKILLS');
+        },
+        onError: () => setInstalling(false),
+      },
+    );
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <PanelHeader
-        title={selectedOnlineSkill.name}
-        icon="sparkles"
-        onBack={() => setActivePanel('SKILLS')}
-      />
+      <PanelHeader title={selectedOnlineSkill.name} icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
       <div
         style={{
           flex: 1,
@@ -58,10 +54,7 @@ export const OnlineSkillDetailPage: React.FC = () => {
           <Typography variant="label" color="surface-variant">
             Repositorio
           </Typography>
-          <Typography
-            variant="body"
-            style={{ fontFamily: 'monospace', marginTop: 'var(--spacing-1)' }}
-          >
+          <Typography variant="body" style={{ fontFamily: 'monospace', marginTop: 'var(--spacing-1)' }}>
             {selectedOnlineSkill.repo}
           </Typography>
         </div>

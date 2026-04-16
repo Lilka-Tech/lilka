@@ -34,9 +34,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
 
       try {
         const task = await createTask.mutateAsync({ type: 'agency', agencyId });
-        const steps = [...(agencyQuery.data.steps ?? [])]
-          .filter((s) => s.agent)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        const steps = [...(agencyQuery.data.steps ?? [])].filter((s) => s.agent).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
         let currentInput = content;
 
@@ -46,9 +44,9 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
 
           await executeStream({
             input: {
-              taskId: task!.id,
+              taskId: task?.id ?? '',
               userPrompt: currentInput,
-              agentId: step.agent!.id,
+              agentId: step.agent?.id ?? '',
             },
             onChunk: (chunk) => {
               parser.addChunk(chunk);
@@ -56,10 +54,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
               setMessages((prev) => {
                 const lastMsg = prev[prev.length - 1];
                 if (lastMsg?.role === 'agency') {
-                  return [
-                    ...prev.slice(0, -1),
-                    { ...lastMsg, content: fullResponse, chunks: parser.chunks },
-                  ];
+                  return [...prev.slice(0, -1), { ...lastMsg, content: fullResponse, chunks: parser.chunks }];
                 }
                 return [
                   ...prev,
@@ -89,10 +84,7 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        setMessages((prev) => [
-          ...prev,
-          { role: 'agency', content: `Erro: ${msg}`, timestamp: new Date(), isError: true },
-        ]);
+        setMessages((prev) => [...prev, { role: 'agency', content: `Erro: ${msg}`, timestamp: new Date(), isError: true }]);
       } finally {
         setIsExecuting(false);
       }

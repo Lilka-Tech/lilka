@@ -43,7 +43,7 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
     trpcClient.filesystemRouter.readFile.query(activeFilePath).then((content) => {
       monacoOpen(activeFilePath, content ?? '', file.language);
     });
-  }, [activeFilePath]);
+  }, [activeFilePath, getContent, monacoOpen, openFiles.find]);
 
   const handleCloseTab = useCallback(
     (path: string) => {
@@ -55,19 +55,12 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
 
   return (
     <div className="relative flex h-full flex-col bg-[color:var(--surface-container)]">
-      <TabBar
-        tabs={openFiles}
-        activeFilePath={activeFilePath}
-        onTabClick={setActiveFile}
-        onTabClose={handleCloseTab}
-      />
+      <TabBar tabs={openFiles} activeFilePath={activeFilePath} onTabClick={setActiveFile} onTabClose={handleCloseTab} />
       <div className="min-h-0 flex-1" ref={containerRef} />
       {openFiles.length === 0 && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-[color:var(--on-surface-variant)]">
           <p>Open a file from the explorer to start editing</p>
-          <p className="text-xs text-[color:var(--on-surface-variant)] opacity-60">
-            Ctrl+P to quick open
-          </p>
+          <p className="text-xs text-[color:var(--on-surface-variant)] opacity-60">Ctrl+P to quick open</p>
         </div>
       )}
     </div>

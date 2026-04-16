@@ -11,8 +11,15 @@ export class ReadFileUseCase {
   ) {}
 
   async execute(filePath: string): Promise<string> {
-    this.logger.info({ filePath }, 'Reading file');
-    const validatedPath = this.fileValidator.validatePath(filePath);
-    return readFile(validatedPath, 'utf-8');
+    this.logger.info(`input=${JSON.stringify({ filePath })}`);
+    try {
+      const validatedPath = this.fileValidator.validatePath(filePath);
+      const content = await readFile(validatedPath, 'utf-8');
+      this.logger.info(`completed`);
+      return content;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

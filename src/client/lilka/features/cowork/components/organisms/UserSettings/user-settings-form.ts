@@ -1,7 +1,4 @@
-import type {
-  UpdateUserSettingsInput,
-  UserSettingsDto,
-} from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
+import type { UpdateUserSettingsInput, UserSettingsDto } from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
 
 export interface UserSettingsFormState {
   toolExecutionMode: 'auto' | 'manual';
@@ -29,9 +26,7 @@ function stringifyOptionalNumber(value: number | null): string {
   return value != null ? String(value) : '';
 }
 
-export function createUserSettingsFormState(
-  settings?: UserSettingsDto | null,
-): UserSettingsFormState {
+export function createUserSettingsFormState(settings?: UserSettingsDto | null): UserSettingsFormState {
   if (!settings) {
     return { ...DEFAULT_USER_SETTINGS_FORM };
   }
@@ -39,8 +34,7 @@ export function createUserSettingsFormState(
   return {
     toolExecutionMode: settings.toolExecutionMode,
     enableStreaming: settings.enableStreaming,
-    defaultTemperature:
-      settings.defaultTemperature ?? DEFAULT_USER_SETTINGS_FORM.defaultTemperature,
+    defaultTemperature: settings.defaultTemperature ?? DEFAULT_USER_SETTINGS_FORM.defaultTemperature,
     defaultMaxTokens: stringifyOptionalNumber(settings.defaultMaxTokens),
     defaultTopP: stringifyOptionalNumber(settings.defaultTopP),
     defaultPresencePenalty: stringifyOptionalNumber(settings.defaultPresencePenalty),
@@ -49,10 +43,7 @@ export function createUserSettingsFormState(
   };
 }
 
-export function buildUserSettingsUpdateInput(
-  id: string,
-  form: UserSettingsFormState,
-): UpdateUserSettingsInput {
+export function buildUserSettingsUpdateInput(id: string, form: UserSettingsFormState): UpdateUserSettingsInput {
   return {
     id,
     toolExecutionMode: form.toolExecutionMode,
@@ -60,12 +51,8 @@ export function buildUserSettingsUpdateInput(
     defaultTemperature: form.defaultTemperature,
     defaultMaxTokens: form.defaultMaxTokens ? Number(form.defaultMaxTokens) : undefined,
     defaultTopP: form.defaultTopP ? Number(form.defaultTopP) : undefined,
-    defaultPresencePenalty: form.defaultPresencePenalty
-      ? Number(form.defaultPresencePenalty)
-      : undefined,
-    defaultFrequencyPenalty: form.defaultFrequencyPenalty
-      ? Number(form.defaultFrequencyPenalty)
-      : undefined,
+    defaultPresencePenalty: form.defaultPresencePenalty ? Number(form.defaultPresencePenalty) : undefined,
+    defaultFrequencyPenalty: form.defaultFrequencyPenalty ? Number(form.defaultFrequencyPenalty) : undefined,
     defaultTimeout: form.defaultTimeout,
   };
 }

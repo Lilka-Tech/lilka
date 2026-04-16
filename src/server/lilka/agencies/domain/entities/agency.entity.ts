@@ -1,12 +1,5 @@
 import { StepEntity } from '@server/lilka/steps/domain/entities/step.entity';
-import {
-  Column,
-  Entity,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  type Relation,
-} from 'typeorm';
+import { Column, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 
 @Entity()
 export class AgencyEntity {

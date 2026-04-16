@@ -1,1 +1,1 @@
-export { ManagementPage } from './ManagementPage';
+export { ManagementPageContent } from './ManagementPage';

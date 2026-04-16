@@ -16,32 +16,19 @@ export class ModelsSeed {
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
   ) {}
 
-  async seedModels(
-    providerId: string,
-    providerConfig: ProviderConfig,
-    apiKey?: string,
-  ): Promise<void> {
+  async seedModels(providerId: string, providerConfig: ProviderConfig, apiKey?: string): Promise<void> {
     try {
       this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
       const headers = this.buildProviderHeaders(providerConfig.name, apiKey);
-      const discoveredModelNames = await this.fetchProviderModelNames(
-        providerConfig,
-        headers,
-        apiKey,
-      );
+      const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, headers, apiKey);
       if (discoveredModelNames === null) {
         return;
       }
 
-      this.logger.info(
-        `Found ${discoveredModelNames.length} models for ${providerConfig.name}, syncing...`,
-      );
+      this.logger.info(`Found ${discoveredModelNames.length} models for ${providerConfig.name}, syncing...`);
 
-      const syncResult = await this.syncProviderModelsUseCase.execute(
-        providerId,
-        discoveredModelNames,
-      );
+      const syncResult = await this.syncProviderModelsUseCase.execute(providerId, discoveredModelNames);
 
       this.logger.info(
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
@@ -51,10 +38,7 @@ export class ModelsSeed {
     }
   }
 
-  private buildProviderHeaders(
-    providerName: ProviderName,
-    apiKey?: string,
-  ): Record<string, string> {
+  private buildProviderHeaders(providerName: ProviderName, apiKey?: string): Record<string, string> {
     if (!apiKey) return {};
 
     if (providerName === ProviderName.ANTHROPIC) {
@@ -64,20 +48,16 @@ export class ModelsSeed {
       };
     }
 
+    // biome-ignore lint/style/useNamingConvention: HTTP header name contract
     return { Authorization: `Bearer ${apiKey}` };
   }
 
-  private async fetchProviderModelNames(
-    providerConfig: ProviderConfig,
-    headers: Record<string, string>,
-    apiKey?: string,
-  ): Promise<string[] | null> {
+  private async fetchProviderModelNames(providerConfig: ProviderConfig, headers: Record<string, string>, apiKey?: string): Promise<string[] | null> {
     if (providerConfig.name === ProviderName.REPLICATE) {
       return this.fetchReplicateModelNames(providerConfig, headers);
     }
 
-    const query =
-      providerConfig.name === ProviderName.GOOGLE && apiKey ? { key: apiKey } : undefined;
+    const query = providerConfig.name === ProviderName.GOOGLE && apiKey ? { key: apiKey } : undefined;
     const url = `${providerConfig.baseUrl}/models`;
     const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, query);
     if (!response) return null;
@@ -85,19 +65,12 @@ export class ModelsSeed {
     return this.extractProviderModelNames(providerConfig.name, response);
   }
 
-  private async fetchReplicateModelNames(
-    providerConfig: ProviderConfig,
-    headers: Record<string, string>,
-  ): Promise<string[] | null> {
+  private async fetchReplicateModelNames(providerConfig: ProviderConfig, headers: Record<string, string>): Promise<string[] | null> {
     const discoveredNames = new Set<string>();
     let nextPageUrl: string | null = `${providerConfig.baseUrl}/models`;
 
     while (nextPageUrl) {
-      const pageBody = await this.requestProviderEndpoint<ReplicateModelsResponse>(
-        providerConfig.name,
-        nextPageUrl,
-        headers,
-      );
+      const pageBody = await this.requestProviderEndpoint<ReplicateModelsResponse>(providerConfig.name, nextPageUrl, headers);
       if (!pageBody) return null;
 
       const results = Array.isArray(pageBody.results) ? pageBody.results : [];
@@ -130,9 +103,7 @@ export class ModelsSeed {
     );
 
     if (error || !response) {
-      this.logger.warn(
-        `Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`,
-      );
+      this.logger.warn(`Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`);
       return null;
     }
 
@@ -166,12 +137,10 @@ export class ModelsSeed {
     return extractor(payload);
   }
 
-  private readonly defaultExtractor: ModelExtractor = (payload) =>
-    this.extractModelNamesFromList(payload.data ?? payload.models);
+  private readonly defaultExtractor: ModelExtractor = (payload) => this.extractModelNamesFromList(payload.data ?? payload.models);
 
   private readonly modelExtractors: Partial<Record<ProviderName, ModelExtractor>> = {
-    [ProviderName.ANTHROPIC]: (payload) =>
-      this.extractModelNamesFromList(payload.data ?? payload.models),
+    [ProviderName.ANTHROPIC]: (payload) => this.extractModelNamesFromList(payload.data ?? payload.models),
     [ProviderName.GOOGLE]: (payload) => this.extractGoogleModelNames(payload.models),
     [ProviderName.COHERE]: (payload) => this.extractCohereModelNames(payload.models),
   };
@@ -179,9 +148,7 @@ export class ModelsSeed {
   private extractGoogleModelNames(modelsField: unknown): string[] {
     if (!Array.isArray(modelsField)) return [];
 
-    const names = modelsField
-      .map((entry) => this.asRecord(entry))
-      .map((entry) => (typeof entry?.name === 'string' ? entry.name.replace('models/', '') : ''));
+    const names = modelsField.map((entry) => this.asRecord(entry)).map((entry) => (typeof entry?.name === 'string' ? entry.name.replace('models/', '') : ''));
 
     return StringHelper.uniqueNonEmpty(names);
   }
@@ -189,9 +156,7 @@ export class ModelsSeed {
   private extractCohereModelNames(modelsField: unknown): string[] {
     if (!Array.isArray(modelsField)) return [];
 
-    const names = modelsField
-      .map((entry) => this.asRecord(entry))
-      .map((entry) => (typeof entry?.name === 'string' ? entry.name : ''));
+    const names = modelsField.map((entry) => this.asRecord(entry)).map((entry) => (typeof entry?.name === 'string' ? entry.name : ''));
 
     return StringHelper.uniqueNonEmpty(names);
   }
@@ -199,9 +164,7 @@ export class ModelsSeed {
   private extractModelNamesFromList(modelsField: unknown): string[] {
     if (!Array.isArray(modelsField)) return [];
 
-    const names = modelsField
-      .map((entry) => this.asRecord(entry))
-      .map((entry) => (typeof entry?.id === 'string' ? entry.id : ''));
+    const names = modelsField.map((entry) => this.asRecord(entry)).map((entry) => (typeof entry?.id === 'string' ? entry.id : ''));
 
     return StringHelper.uniqueNonEmpty(names);
   }

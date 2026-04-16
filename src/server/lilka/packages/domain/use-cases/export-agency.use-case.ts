@@ -5,13 +5,8 @@ import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entit
 import { AgencyPackageMapperContract } from '../contracts/agency-package-mapper.contract';
 import { AgentPackageMapperContract } from '../contracts/agent-package-mapper.contract';
 import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
-import { PackagesRepository } from '../repositories/packages.repository';
-import type {
-  LilkaPackage,
-  PackageAgent,
-  PackageCommand,
-  PackageSkill,
-} from '../types/package.types';
+import { PackageRepository } from '../repositories/package.repository';
+import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '../types/package.types';
 
 const MAX_SUBAGENCY_DEPTH = 5;
 
@@ -19,41 +14,49 @@ const MAX_SUBAGENCY_DEPTH = 5;
 export class ExportAgencyUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly packagesRepository: PackagesRepository,
+    private readonly packagesRepository: PackageRepository,
     @Inject(AgencyPackageMapperContract)
     private readonly agencyPackageMapper: AgencyPackageMapperContract,
     @Inject(AgentPackageMapperContract)
     private readonly agentPackageMapper: AgentPackageMapperContract,
     @Inject(SkillPackageMapperContract)
     private readonly skillPackageMapper: SkillPackageMapperContract,
-  ) {
-    this.logger.setContext(ExportAgencyUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<LilkaPackage> {
-    this.logger.info(`Exporting agency ${id}`);
-    const agency = await this.packagesRepository.findAgencyForExport(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const agency = await this.packagesRepository.findAgencyForExport(id);
 
-    if (!agency) throw new Error(`Agency '${id}' not found`);
+      if (!agency) {
+        this.logger.error(`error=Agency '${id}' not found`);
+        throw new Error(`Agency '${id}' not found`);
+      }
 
-    const agents = new Map<string, PackageAgent>();
-    const skills = new Map<string, PackageSkill>();
-    const visitedAgencies = new Set<string>();
+      const agents = new Map<string, PackageAgent>();
+      const skills = new Map<string, PackageSkill>();
+      const visitedAgencies = new Set<string>();
 
-    this.collectDependencies(agency, agents, skills, visitedAgencies, 0);
+      this.collectDependencies(agency, agents, skills, visitedAgencies, 0);
 
-    const agentNames = [...agents.keys()];
-    const commands = await this.collectCommands(agentNames);
+      const agentNames = [...agents.keys()];
+      const commands = await this.collectCommands(agentNames);
 
-    return {
-      version: '1.0',
-      type: 'agency',
-      exportedAt: new Date(),
-      agency: this.agencyPackageMapper.toPackageAgency(agency),
-      agents: [...agents.values()],
-      skills: [...skills.values()],
-      commands,
-    };
+      const result = {
+        version: '1.0' as const,
+        type: 'agency' as const,
+        exportedAt: new Date(),
+        agency: this.agencyPackageMapper.toPackageAgency(agency),
+        agents: [...agents.values()],
+        skills: [...skills.values()],
+        commands,
+      };
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 
   private collectDependencies(

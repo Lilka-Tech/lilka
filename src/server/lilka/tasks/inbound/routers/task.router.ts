@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
@@ -16,6 +17,7 @@ import {
 } from '@/server/lilka/tasks/domain/dtos/task.dto';
 import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
+import type { QueryTasksFilter } from '../../domain/types/query-tasks-filter.type';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
@@ -28,8 +30,9 @@ import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 import { TaskFormatter } from '../formatters/task.formatter';
 
 @Router({ alias: 'tasksRouter' })
-export class TasksRouter {
+export class TaskRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryTasksUseCase: QueryTasksUseCase,
     private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
     private readonly queryTasksByAgencyUseCase: QueryTasksByAgencyUseCase,
@@ -48,8 +51,16 @@ export class TasksRouter {
     output: TaskResponseDto.QueryTasksOutput,
   })
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
-    const tasks = await this.queryTasksUseCase.execute(filter as any);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    this.logger.info(`input=${JSON.stringify({ filter })}`);
+    try {
+      const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
+      const result = this.taskFormatter.toTaskListResponse(tasks);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -57,8 +68,16 @@ export class TasksRouter {
     output: TaskResponseDto.QueryTaskByIdOutput,
   })
   async queryTaskById(@Input() id: string) {
-    const task = await this.queryTaskByIdUseCase.execute(id);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const task = await this.queryTaskByIdUseCase.execute(id);
+      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -66,8 +85,16 @@ export class TasksRouter {
     output: TaskResponseDto.QueryTasksByAgencyOutput,
   })
   async queryTasksByAgency(@Input() agencyId: string) {
-    const tasks = await this.queryTasksByAgencyUseCase.execute(agencyId);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    try {
+      const tasks = await this.queryTasksByAgencyUseCase.execute(agencyId);
+      const result = this.taskFormatter.toTaskListResponse(tasks);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -78,8 +105,16 @@ export class TasksRouter {
     @Input()
     status: 'pending' | 'running' | 'completed' | 'failed',
   ) {
-    const tasks = await this.queryTasksByStatusUseCase.execute(status);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    this.logger.info(`input=${JSON.stringify({ status })}`);
+    try {
+      const tasks = await this.queryTasksByStatusUseCase.execute(status);
+      const result = this.taskFormatter.toTaskListResponse(tasks);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -87,8 +122,16 @@ export class TasksRouter {
     output: TaskResponseDto.MutationCreateTaskOutput,
   })
   async createTask(@Input() data: CreateTaskInput) {
-    const task = await this.createTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const task = await this.createTaskUseCase.execute(data);
+      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -96,8 +139,16 @@ export class TasksRouter {
     output: TaskResponseDto.MutationCreateTasksOutput,
   })
   async createTasks(@Input() data: CreateTaskInput[]) {
-    const tasks = await this.createTasksUseCase.execute(data);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const tasks = await this.createTasksUseCase.execute(data);
+      const result = this.taskFormatter.toTaskListResponse(tasks);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -105,16 +156,32 @@ export class TasksRouter {
     output: TaskResponseDto.MutationUpdateTaskOutput,
   })
   async updateTask(@Input() data: UpdateTaskInput) {
-    const task = await this.updateTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const task = await this.updateTaskUseCase.execute(data);
+      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationDeleteTaskInput,
     output: TaskResponseDto.MutationDeleteTaskOutput,
   })
-  deleteTask(@Input() id: string) {
-    return this.deleteTaskUseCase.execute(id);
+  async deleteTask(@Input() id: string) {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.deleteTaskUseCase.execute(id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -122,14 +189,23 @@ export class TasksRouter {
     output: TaskResponseDto.MutationRetryTaskOutput,
   })
   async retryTask(@Input() id: string) {
-    const task = await this.retryTaskUseCase.execute(id);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const task = await this.retryTaskUseCase.execute(id);
+      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Subscription({
     input: SubscriptionTasksUpdatedInput,
   })
-  subscribeToTasks() {
+  subscribeToTasks(@Input() input: { agencyId?: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
     return this.stream.subscribe();
   }
 
@@ -140,6 +216,7 @@ export class TasksRouter {
     @Input()
     taskId: string,
   ) {
+    this.logger.info(`input=${JSON.stringify({ taskId })}`);
     return this.stream.subscribeToProgress(taskId);
   }
 }

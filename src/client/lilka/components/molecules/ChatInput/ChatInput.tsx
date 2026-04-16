@@ -35,9 +35,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const hasAttachments = attachments.length > 0;
   const canSend = (value.trim() || hasAttachments) && !disabled;
-  const supportsNonTextInput =
-    !inputModalities ||
-    inputModalities.some((m) => m === 'image' || m === 'audio' || m === 'video');
+  const supportsNonTextInput = !inputModalities || inputModalities.some((m) => m === 'image' || m === 'audio' || m === 'video');
 
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -76,9 +74,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       <div
         className={cn(
           'flex items-end gap-[var(--spacing-2)] border border-[var(--outline-variant)] bg-[var(--surface-container)] p-[var(--spacing-3)] transition-[border-color,box-shadow] duration-[80ms] ease-out focus-within:border-[var(--outline)] focus-within:shadow-[0_0_0_1px_var(--tint-white-soft)]',
-          hasAttachments
-            ? 'rounded-b-[var(--radius-lg)] rounded-t-none'
-            : 'rounded-[var(--radius-lg)]',
+          hasAttachments ? 'rounded-b-[var(--radius-lg)] rounded-t-none' : 'rounded-[var(--radius-lg)]',
         )}
       >
         <textarea

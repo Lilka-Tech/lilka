@@ -10,7 +10,14 @@ export class GetSkillScriptsUseCase {
   ) {}
 
   async execute(skillId: string): Promise<ManifestScript[]> {
-    this.logger.info({ skillId }, 'Fetching skill scripts');
-    return this.skillScriptService.getSkillScripts(skillId);
+    this.logger.info(`input=${JSON.stringify({ skillId })}`);
+    try {
+      const scripts = await this.skillScriptService.getSkillScripts(skillId);
+      this.logger.info(`completed`);
+      return scripts;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

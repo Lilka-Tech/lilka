@@ -1,8 +1,8 @@
-import { NestAppFactory } from '@/server/shared/helpers/create-nest-app.helper';
+import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestAppFactory.create(AppModule);
+  const app = await CreateNestAppHelper.create(AppModule);
 
   // Terminal PTY streaming is handled via the tRPC Subscription in
   // TerminalRouter.subscribe (SSE transport). The legacy raw Fastify

@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { WarmupMcpConnectionsUseCase } from '../../domain/use-cases/warmup-mcp-connections.use-case';
 
 /**
@@ -9,9 +10,19 @@ import { WarmupMcpConnectionsUseCase } from '../../domain/use-cases/warmup-mcp-c
  */
 @Injectable()
 export class McpLifecycleAdapter implements OnModuleInit {
-  constructor(private readonly warmupMcpConnectionsUseCase: WarmupMcpConnectionsUseCase) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly warmupMcpConnectionsUseCase: WarmupMcpConnectionsUseCase,
+  ) {}
 
   async onModuleInit(): Promise<void> {
-    await this.warmupMcpConnectionsUseCase.execute();
+    this.logger.info(`input=`);
+    try {
+      await this.warmupMcpConnectionsUseCase.execute();
+      this.logger.info(`completed`);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+    }
   }
 }

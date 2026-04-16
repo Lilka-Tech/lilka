@@ -66,7 +66,7 @@ export const SubscriptionTasksUpdatedInput = TaskDto.SubscriptionTasksUpdatedInp
 export const SubscriptionTaskProgressInput = TaskDto.SubscriptionTaskProgressInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 
-// Backward-compat output re-exports (response schemas) for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
 import { TaskResponseDto } from '../../inbound/response-dtos/task.response-dto';
 export const MutationCreateTaskOutput = TaskResponseDto.MutationCreateTaskOutput;
 export const MutationCreateTasksOutput = TaskResponseDto.MutationCreateTasksOutput;
@@ -77,11 +77,4 @@ export const QueryTasksOutput = TaskResponseDto.QueryTasksOutput;
 export const QueryTaskByIdOutput = TaskResponseDto.QueryTaskByIdOutput;
 export const QueryTasksByAgencyOutput = TaskResponseDto.QueryTasksByAgencyOutput;
 export const QueryTasksByStatusOutput = TaskResponseDto.QueryTasksByStatusOutput;
-export const SubscriptionTasksUpdatedOutput = TaskResponseDto.SubscriptionTasksUpdatedOutput;
-export const SubscriptionTaskProgressOutput = TaskResponseDto.SubscriptionTaskProgressOutput;
-export const TaskSchema = TaskResponseDto.TaskResponse;
-export const TaskProgressChunkSchema = TaskResponseDto.TaskProgressResponse;
 
-// Backward-compat type re-exports for client consumers.
-export type { TaskResponse as TaskDto } from '../../inbound/response-dtos/task.response-dto';
-export type { TaskProgressResponse as TaskProgressChunk } from '../../inbound/response-dtos/task.response-dto';

@@ -30,6 +30,8 @@ export interface AgentDetailData {
   toolPermissions?: AgentToolPermissionRecord[];
   temperature?: number | null;
   maxTokens?: number | null;
+  inputModalities?: string[] | null;
+  outputModalities?: string[] | null;
 }
 
 export function useAgentDetailController() {

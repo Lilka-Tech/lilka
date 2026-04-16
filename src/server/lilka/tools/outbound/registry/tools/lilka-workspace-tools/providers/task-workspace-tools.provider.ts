@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import type { TaskEntity, TaskType } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
@@ -38,38 +39,24 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
       };
     });
 
-    this.register(
-      'create_task',
-      async ({
-        type,
+    this.register('create_task', async ({ type, agencyId, commandId, input }: { type: string; agencyId?: string; commandId?: string; input?: string }) => {
+      const task = await this.taskRepository.create({
+        type: type as TaskType,
         agencyId,
         commandId,
         input,
-      }: {
-        type: string;
-        agencyId?: string;
-        commandId?: string;
-        input?: string;
-      }) => {
-        const task = await this.taskRepository.create({
-          type: type as any,
-          agencyId,
-          commandId,
-          input,
-        });
-        return WorkspaceToolResultHelper.build('task', 'created', {
-          id: task?.id,
-          navigateTo: { panel: 'TASKS_DASHBOARD' },
-          extra: { status: task?.status },
-        });
-      },
-    );
+      });
+      return WorkspaceToolResultHelper.build('task', 'created', {
+        id: task?.id,
+        navigateTo: { panel: 'TASKS_DASHBOARD' },
+        extra: { status: task?.status },
+      });
+    });
 
     this.register('execute_task', async ({ taskId }: { taskId: string }) => {
       const task = await this.taskRepository.findById(taskId);
       if (!task) return { error: `Task ${taskId} não encontrada` };
-      if (task.status !== 'pending')
-        return { error: `Task ${taskId} não está pendente (status: ${task.status})` };
+      if (task.status !== 'pending') return { error: `Task ${taskId} não está pendente (status: ${task.status})` };
       this.taskExecutionService.executeSafely(taskId);
       return WorkspaceToolResultHelper.build('task', 'executing', {
         id: taskId,
@@ -83,7 +70,7 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
     });
 
     this.register('list_tasks_by_status', async ({ status }: { status: string }) => {
-      const tasks = await this.taskRepository.findByStatus(status as any);
+      const tasks = await this.taskRepository.findByStatus(status as TaskEntity['status']);
       return tasks.map((task) => this.workspaceMappers.mapTaskSummary(task));
     });
   }

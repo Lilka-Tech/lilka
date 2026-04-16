@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-capability.seed';
 import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { ProviderService } from '../../domain/services/provider.service';
-import { ProviderClassifierService } from '../../domain/services/provider-classifier.service';
+import { ProviderClassifier } from '../../domain/services/provider-classifier.service';
 import { ALL_PROVIDER_CONFIGS } from './providers.config';
 
 @Injectable()
@@ -39,7 +39,7 @@ export class ProvidersSeed implements OnApplicationBootstrap {
         providerId = provider.id;
       }
 
-      if (ProviderClassifierService.isUnauthenticatedProvider(config.name)) {
+      if (ProviderClassifier.isUnauthenticated(config.name)) {
         await this.modelsSeed.seedModels(providerId, config);
       }
     }

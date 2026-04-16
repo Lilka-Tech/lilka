@@ -43,27 +43,15 @@ export const ReadFileInput = FilesystemDtoHelper.ReadFileInput;
 export const SearchFilesInput = FilesystemDtoHelper.SearchFilesInput;
 export const WriteFileInput = FilesystemDtoHelper.WriteFileInput;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { FilesystemResponseDto } from '../../inbound/response-dtos/filesystem.response-dto';
-export const DirectoryEntrySchema = FilesystemResponseDto.DirectoryEntryResponse;
 export const ListDirectoryOutput = FilesystemResponseDto.ListDirectoryResponse;
 export const ReadFileOutput = FilesystemResponseDto.ReadFileResponse;
-export const FileStatSchema = FilesystemResponseDto.FileStatResponse;
-export const FileStatOutput = FilesystemResponseDto.FileStatResponse;
 export const ReadFileBinaryOutput = FilesystemResponseDto.ReadFileBinaryResponse;
+export const FileStatOutput = FilesystemResponseDto.FileStatResponse;
 export const WriteFileOutput = FilesystemResponseDto.WriteFileResponse;
 export const DeleteFileOutput = FilesystemResponseDto.DeleteFileResponse;
 export const MoveFileOutput = FilesystemResponseDto.MoveFileResponse;
-export const SearchResultSchema = FilesystemResponseDto.SearchResultResponse;
 export const SearchFilesOutput = FilesystemResponseDto.SearchFilesResponse;
 export type DirectoryEntry = z.infer<typeof FilesystemResponseDto.DirectoryEntryResponse>;
-export type ListDirectoryOutput = z.infer<typeof FilesystemResponseDto.ListDirectoryResponse>;
-export type ReadFileOutput = z.infer<typeof FilesystemResponseDto.ReadFileResponse>;
-export type FileStat = z.infer<typeof FilesystemResponseDto.FileStatResponse>;
-export type FileStatOutput = z.infer<typeof FilesystemResponseDto.FileStatResponse>;
-export type ReadFileBinaryOutput = z.infer<typeof FilesystemResponseDto.ReadFileBinaryResponse>;
-export type WriteFileOutput = z.infer<typeof FilesystemResponseDto.WriteFileResponse>;
-export type DeleteFileOutput = z.infer<typeof FilesystemResponseDto.DeleteFileResponse>;
-export type MoveFileOutput = z.infer<typeof FilesystemResponseDto.MoveFileResponse>;
-export type SearchResult = z.infer<typeof FilesystemResponseDto.SearchResultResponse>;
-export type SearchFilesOutput = z.infer<typeof FilesystemResponseDto.SearchFilesResponse>;
+

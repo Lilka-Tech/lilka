@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
-import { trpc } from '@/client/lilka/service';
+import { useEntityPickerData } from '../../../../hooks/useEntityPickerData';
 
 export type EntityType = 'agent' | 'agency';
 
@@ -17,8 +17,7 @@ interface EntityPickerProps {
 
 export function EntityPicker({ selection, onSelect }: EntityPickerProps) {
   const [activeTab, setActiveTab] = useState<EntityType>(selection?.type ?? 'agent');
-  const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
+  const { agents, agencies } = useEntityPickerData();
 
   const handleTabChange = (tab: EntityType) => {
     setActiveTab(tab);

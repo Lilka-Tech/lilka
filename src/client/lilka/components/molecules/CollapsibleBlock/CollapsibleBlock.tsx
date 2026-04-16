@@ -1,9 +1,5 @@
 import type React from 'react';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/client/lilka/components/ui/collapsible';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/client/lilka/components/ui/collapsible';
 import { cn } from '@/client/lilka/lib/utils';
 
 export type CollapsibleVariant = 'thinking' | 'tool' | 'subagent';
@@ -27,15 +23,7 @@ const VARIANT_TOKENS: Record<CollapsibleVariant, { rgb: string; text: string }> 
   subagent: { rgb: '6, 182, 212', text: '#4ec8db' },
 };
 
-export const CollapsibleBlock: React.FC<CollapsibleBlockProps> = ({
-  variant,
-  icon,
-  label,
-  isActive,
-  defaultCollapsed = false,
-  className,
-  children,
-}) => {
+export const CollapsibleBlock: React.FC<CollapsibleBlockProps> = ({ variant, icon, label, isActive, defaultCollapsed = false, className, children }) => {
   const tokens = VARIANT_TOKENS[variant];
   const style = {
     '--cb-rgb': tokens.rgb,

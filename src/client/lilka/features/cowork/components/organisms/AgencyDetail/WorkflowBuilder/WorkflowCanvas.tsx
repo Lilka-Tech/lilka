@@ -20,8 +20,7 @@ const parallelGroup = cn(
   "before:content-[''] before:absolute before:bottom-full before:left-1/2 before:-translate-x-1/2",
   'before:w-0.5 before:h-[10px] before:bg-[rgba(96,165,250,0.5)]',
 );
-const parallelGroupSteps =
-  'flex flex-col gap-[var(--spacing-2)] items-stretch [&>*]:min-w-0 [&>*]:max-w-none [&>*]:w-auto';
+const parallelGroupSteps = 'flex flex-col gap-[var(--spacing-2)] items-stretch [&>*]:min-w-0 [&>*]:max-w-none [&>*]:w-auto';
 const workflowEndAdd = 'group/workflow-end-add flex items-start pt-3';
 
 interface WorkflowCanvasProps {
@@ -119,9 +118,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       agentOutputModalities={getAgentModalities(step.agentId).output}
       reexecutions={step.numberOfReexecutions}
       isQualityGate={step.isQualityGate}
-      returnToStepName={
-        step.returnToStepId ? allSteps.find((s) => s.id === step.returnToStepId)?.name : undefined
-      }
+      returnToStepName={step.returnToStepId ? allSteps.find((s) => s.id === step.returnToStepId)?.name : undefined}
       maxRetries={step.maxRetries}
       agents={agents}
       agencies={filteredAgencies}
@@ -153,12 +150,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         return (
           <React.Fragment key={col.parentStep.id}>
             {i > 0 && <StepConnector />}
-            <div
-              className={cn(
-                stepColumn,
-                hasParallels && !isFirst && !isLast && stepColumnWithParallels,
-              )}
-            >
+            <div className={cn(stepColumn, hasParallels && !isFirst && !isLast && stepColumnWithParallels)}>
               {hasParallels ? (
                 <>
                   {renderStepNode(col.parentStep, {
@@ -168,9 +160,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
                     hasParallels: true,
                   })}
                   <div className={parallelGroup}>
-                    <div className={parallelGroupSteps}>
-                      {col.parallelSteps.map((ps) => renderStepNode(ps, { isParallel: true }))}
-                    </div>
+                    <div className={parallelGroupSteps}>{col.parallelSteps.map((ps) => renderStepNode(ps, { isParallel: true }))}</div>
                     <ColumnBelowContent
                       column={col}
                       isFirst={isFirst}
@@ -210,10 +200,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       })}
       <StepConnector />
       <div className={workflowEndAdd}>
-        <AddStepButton
-          direction="right"
-          onAdd={() => onAddSequential(columns[columns.length - 1].parentStep.order)}
-        />
+        <AddStepButton direction="right" onAdd={() => onAddSequential(columns[columns.length - 1].parentStep.order)} />
       </div>
     </div>
   );

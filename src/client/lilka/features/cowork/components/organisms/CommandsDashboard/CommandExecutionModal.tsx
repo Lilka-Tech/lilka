@@ -1,6 +1,6 @@
 import type React from 'react';
-import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { useEffect, useState } from 'react';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useCommandExecution } from '../../../hooks/useExecution';
 
@@ -12,13 +12,7 @@ interface CommandExecutionModalProps {
   onClose: () => void;
 }
 
-export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
-  commandId,
-  commandName,
-  agentId,
-  inputTemplate,
-  onClose,
-}) => {
+export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({ commandId, commandName, agentId, inputTemplate, onClose }) => {
   const [input, setInput] = useState(inputTemplate || '');
   const [output, setOutput] = useState('');
 
@@ -34,15 +28,18 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
     execution.execute(input);
   };
 
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(0,0,0,0.6)]"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[80vh] w-[600px] max-w-[90vw] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-high))]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(0,0,0,0.6)]">
+      <button type="button" aria-label="Fechar modal" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onClose} />
+      <section className="relative flex max-h-[80vh] w-[600px] max-w-[90vw] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-high))]">
         <div className="flex items-center justify-between border-b border-[var(--outline-variant)] px-[var(--spacing-6)] py-[var(--spacing-4)]">
           <Typography variant="title">Executar: {commandName}</Typography>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -60,11 +57,7 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
             placeholder="Digite o input para o comando..."
             disabled={execution.isExecuting}
           />
-          <Button
-            variant="primary"
-            onClick={handleExecute}
-            disabled={execution.isExecuting || !input.trim()}
-          >
+          <Button variant="primary" onClick={handleExecute} disabled={execution.isExecuting || !input.trim()}>
             {execution.isExecuting ? 'Executando...' : 'Executar'}
           </Button>
           {output && (
@@ -78,7 +71,7 @@ export const CommandExecutionModal: React.FC<CommandExecutionModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

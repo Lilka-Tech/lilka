@@ -1,4 +1,4 @@
-import type { Result } from '@/server/shared/helpers/result.helper';
+import type { Result } from '@/server/shared/types/result-helper.type';
 import type { DirectoryEntry, FileStat, SearchResult } from '../types/filesystem.types';
 
 export abstract class FilesystemServiceContract {
@@ -8,9 +8,6 @@ export abstract class FilesystemServiceContract {
   abstract getFileStat(filePath: string): Promise<Result<FileStat>>;
   abstract writeFile(filePath: string, content: string): Promise<Result<{ success: boolean }>>;
   abstract deleteFile(filePath: string): Promise<Result<{ success: boolean }>>;
-  abstract moveFile(
-    sourcePath: string,
-    destinationPath: string,
-  ): Promise<Result<{ success: boolean }>>;
+  abstract moveFile(sourcePath: string, destinationPath: string): Promise<Result<{ success: boolean }>>;
   abstract searchFiles(dirPath: string, query: string): Promise<Result<SearchResult[]>>;
 }

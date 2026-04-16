@@ -7,8 +7,7 @@ export function SearchPanel() {
   const { openFile } = useEditor();
   const { query, setQuery, results, isSearching } = useProjectSearch(projectRoot);
 
-  const headerClass =
-    'border-b border-[color:var(--outline-variant)] px-4 py-3 text-[11px] uppercase tracking-[1px] text-[color:var(--on-surface-variant)]';
+  const headerClass = 'border-b border-[color:var(--outline-variant)] px-4 py-3 text-[11px] uppercase tracking-[1px] text-[color:var(--on-surface-variant)]';
   const emptyClass = 'p-4 text-center text-xs text-[color:var(--on-surface-variant)]';
 
   if (!projectRoot) {
@@ -33,25 +32,19 @@ export function SearchPanel() {
       </div>
       <div className="flex-1 overflow-y-auto">
         {isSearching && <div className={emptyClass}>Searching...</div>}
-        {results.map((result, i) => (
+        {results.map((result, _i) => (
           <button
-            key={`${result.filePath}:${result.line}:${i}`}
+            key={`${result.filePath}:${result.line}:${result.content}`}
             type="button"
             className="flex w-full cursor-pointer gap-1 border-none bg-transparent px-4 py-1 text-left font-[var(--font-family-base)] text-xs text-[color:var(--on-surface)] hover:bg-[color:var(--surface-container-high)]"
             onClick={() => openFile(result.filePath)}
           >
-            <span className="text-[color:var(--on-surface)]">
-              {result.filePath.split('/').pop()}
-            </span>
+            <span className="text-[color:var(--on-surface)]">{result.filePath.split('/').pop()}</span>
             <span className="text-[color:var(--on-surface-variant)]">:{result.line}</span>
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[color:var(--on-surface-variant)]">
-              {result.content.trim()}
-            </span>
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[color:var(--on-surface-variant)]">{result.content.trim()}</span>
           </button>
         ))}
-        {!isSearching && query && results.length === 0 && (
-          <div className={emptyClass}>No results found</div>
-        )}
+        {!isSearching && query && results.length === 0 && <div className={emptyClass}>No results found</div>}
       </div>
     </div>
   );
