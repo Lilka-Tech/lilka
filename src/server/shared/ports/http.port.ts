@@ -2,8 +2,8 @@ import { Injectable, RequestMethod } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type Dispatcher, request } from 'undici';
 import { ResultHelper } from '../helpers/result.helper';
-import { Result } from '../types/result-helper.type';
 import { HttpRequestOptions, HttpResponse } from '../types/http-port.type';
+import { Result } from '../types/result-helper.type';
 
 @Injectable()
 export class HttpPort {
@@ -29,10 +29,7 @@ export class HttpPort {
     return this.makeRequest<T>(RequestMethod.DELETE, options);
   }
 
-  private async makeRequest<T>(
-    method: RequestMethod,
-    options: HttpRequestOptions,
-  ): Promise<Result<HttpResponse<T>>> {
+  private async makeRequest<T>(method: RequestMethod, options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
     const { url, body, headers, query, timeout } = options;
 
     const urlWithQuery = this.buildUrlWithQuery(url, query);
@@ -71,10 +68,7 @@ export class HttpPort {
     ];
   }
 
-  private buildUrlWithQuery(
-    baseUrl: string,
-    query?: Record<string, string | number | boolean>,
-  ): string {
+  private buildUrlWithQuery(baseUrl: string, query?: Record<string, string | number | boolean>): string {
     if (!query || Object.keys(query).length === 0) {
       return baseUrl;
     }

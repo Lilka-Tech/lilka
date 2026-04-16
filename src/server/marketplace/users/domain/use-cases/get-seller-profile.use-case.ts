@@ -18,9 +18,7 @@ export class GetSellerProfileUseCase {
       user = await this.marketplaceUserRepository.findByAuth0Id(sellerId);
     }
     if (!user) throw new NotFoundException('Seller not found');
-    const listingsCount = await this.marketplaceUserRepository.countPublishedListingsBySeller(
-      user.id,
-    );
+    const listingsCount = await this.marketplaceUserRepository.countPublishedListingsBySeller(user.id);
     return { ...user, listingsCount };
   }
 }

@@ -17,12 +17,7 @@ export class MarketplaceUserService {
     private readonly getSellerProfileUseCase: GetSellerProfileUseCase,
   ) {}
 
-  async getOrCreateUser(
-    auth0Id: string,
-    displayName: string,
-    email: string,
-    avatarUrl: string | null,
-  ): Promise<MarketplaceUserEntity> {
+  async getOrCreateUser(auth0Id: string, displayName: string, email: string, avatarUrl: string | null): Promise<MarketplaceUserEntity> {
     return this.getOrCreateMarketplaceUserUseCase.execute(auth0Id, displayName, email, avatarUrl);
   }
 
@@ -30,9 +25,7 @@ export class MarketplaceUserService {
     return this.updateMarketplaceUserProfileUseCase.execute(auth0Id, data);
   }
 
-  async getSellerProfile(
-    sellerId: string,
-  ): Promise<MarketplaceUserEntity & { listingsCount: number }> {
+  async getSellerProfile(sellerId: string): Promise<MarketplaceUserEntity & { listingsCount: number }> {
     return this.getSellerProfileUseCase.execute(sellerId);
   }
 }

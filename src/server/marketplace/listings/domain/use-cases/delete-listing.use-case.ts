@@ -1,16 +1,11 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ListingsRepository } from '../repositories/listings.repository';
+import { ListingRepository } from '../repositories/listing.repository';
 
 @Injectable()
 export class DeleteListingUseCase {
   constructor(
-    private readonly listingsRepository: ListingsRepository,
+    private readonly listingsRepository: ListingRepository,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -22,9 +17,7 @@ export class DeleteListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(
-        `Seller ${sellerId} attempted to delete listing ${listingId} owned by ${listing.sellerId}`,
-      );
+      this.logger.warn(`Seller ${sellerId} attempted to delete listing ${listingId} owned by ${listing.sellerId}`);
       throw new ForbiddenException('Forbidden');
     }
     if (listing.status === 'published') {

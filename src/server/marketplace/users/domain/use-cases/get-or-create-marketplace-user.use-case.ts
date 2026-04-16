@@ -11,12 +11,7 @@ export class GetOrCreateMarketplaceUserUseCase {
     private readonly marketplaceUserRepository: MarketplaceUserRepository,
   ) {}
 
-  async execute(
-    auth0Id: string,
-    displayName: string,
-    email: string,
-    avatarUrl: string | null,
-  ): Promise<MarketplaceUserEntity> {
+  async execute(auth0Id: string, displayName: string, email: string, avatarUrl: string | null): Promise<MarketplaceUserEntity> {
     this.logger.debug({ auth0Id }, 'Fetching or creating marketplace user');
     const existing = await this.marketplaceUserRepository.findByAuth0Id(auth0Id);
     if (existing) return existing;

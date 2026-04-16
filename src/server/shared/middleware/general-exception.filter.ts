@@ -1,14 +1,12 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ZodError } from 'zod';
 import { PinoLogger } from 'nestjs-pino';
+import { ZodError } from 'zod';
 import { ErrorResponseBody } from '../types/error-response.type';
 
 @Catch()
 export class GeneralExceptionFilter implements ExceptionFilter {
-  constructor(private readonly logger: PinoLogger) {
-    this.logger.setContext(GeneralExceptionFilter.name);
-  }
+  constructor(private readonly logger: PinoLogger) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -17,10 +15,7 @@ export class GeneralExceptionFilter implements ExceptionFilter {
     const { status, message, errorCode, issues } = this.resolveError(exception);
 
     const includeStack = process.env.NODE_ENV !== 'production';
-    this.logger.error(
-      `[${status}] ${errorCode}: ${message}`,
-      includeStack && exception instanceof Error ? exception.stack : undefined,
-    );
+    this.logger.error(`[${status}] ${errorCode}: ${message}`, includeStack && exception instanceof Error ? exception.stack : undefined);
 
     if (!reply.sent) {
       const body: ErrorResponseBody = { statusCode: status, message, errorCode };

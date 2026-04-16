@@ -1,10 +1,7 @@
 import { ForbiddenException, Inject } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import {
-  type UpdateProfileInput,
-  UpdateProfileInputSchema,
-} from '../../domain/dtos/marketplace-user.dto';
+import { type UpdateProfileInput, UpdateProfileInputSchema } from '../../domain/dtos/marketplace-user.dto';
 import { MarketplaceUserService } from '../../domain/services/marketplace-user.service';
 import { MarketplaceUserFormatter } from '../formatters/marketplace-user.formatter';
 import type { MarketplaceContextData } from '../middlewares/marketplace-trpc.context';
@@ -20,12 +17,7 @@ export class MarketplaceUserRouter {
   @Query({ output: MarketplaceUserResponseDto.MarketplaceUserResponse })
   async getMyProfile(@Ctx() ctx: MarketplaceContextData) {
     if (!ctx.auth0Id) throw new ForbiddenException('Authentication required');
-    const user = await this.userService.getOrCreateUser(
-      ctx.auth0Id,
-      ctx.displayName,
-      ctx.email,
-      ctx.avatarUrl,
-    );
+    const user = await this.userService.getOrCreateUser(ctx.auth0Id, ctx.displayName, ctx.email, ctx.avatarUrl);
     return this.marketplaceUserFormatter.toMarketplaceUserResponse(user);
   }
 
