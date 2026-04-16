@@ -12,19 +12,26 @@
     "rules": {
       "recommended": true,
       "a11y": {
-        "useKeyWithClickEvents": "off",
-        "noStaticElementInteractions": "off",
-        "noSvgWithoutTitle": "off",
-        "noAutofocus": "off",
-        "useValidAriaRole": "off"
+        "useKeyWithClickEvents": "warn",
+        "noStaticElementInteractions": "warn",
+        "noSvgWithoutTitle": "warn",
+        "noAutofocus": "warn",
+        "useValidAriaRole": "error",
+        "useSemanticElements": "warn"
       },
       "suspicious": {
-        "noExplicitAny": "off"
+        "noExplicitAny": "warn",
+        "noArrayIndexKey": "warn"
       },
       "style": {
         "useImportType": "off",
-        "noParameterAssign": "off",
-        "useNamingConvention": "off"
+        "noParameterAssign": "error",
+        "useNamingConvention": {
+          "level": "warn",
+          "options": {
+            "strictCase": false
+          }
+        }
       }
     }
   },
@@ -34,7 +41,7 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineEnding": "lf",
-    "lineWidth": 100
+    "lineWidth": 160
   },
   "javascript": {
     "parser": {
@@ -42,11 +49,88 @@
     },
     "formatter": {
       "quoteStyle": "single",
-      "trailingCommas": "all"
+      "trailingCommas": "all",
+      "semicolons": "always"
     }
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!dist", "!node_modules"]
-  }
+    "includes": ["**", "!dist", "!node_modules", "!.claude", "!src/client/lilka/globals.css", "!src/client/lilka/service", "!src/middleware/trpc"]
+  },
+  "overrides": [
+    {
+      "includes": ["test/**", "src/server/shared/helpers/create-nest-app.helper.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          },
+          "style": {
+            "noNonNullAssertion": "off",
+            "useNamingConvention": "off"
+          },
+          "correctness": {
+            "useHookAtTopLevel": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tailwind.config.ts", "next.config.js", "src/client/lilka/config.ts", "**/*.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/**/*.dto.ts", "src/server/**/*.response-dto.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          },
+          "complexity": {
+            "noStaticOnlyClass": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.enum.ts", "**/enums/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/shared/helpers/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noStaticOnlyClass": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/client/lilka/features/cowork/components/pages/Workspace/panel-registry.ts",
+        "src/client/lilka/features/cowork/components/pages/Workspace/Workspace.tsx",
+        "src/client/lilka/features/management/components/organisms/ManagementNav/ManagementNav.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    }
+  ]
 }
