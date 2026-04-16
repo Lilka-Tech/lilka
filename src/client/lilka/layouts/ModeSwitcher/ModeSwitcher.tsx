@@ -1,6 +1,7 @@
-import { Icon } from '@client/lilka/components/atoms/Icon/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/client/lilka/lib/utils';
 
 const ITEM_BASE =
@@ -19,6 +20,15 @@ export function ModeSwitcher() {
   const [expanded, setExpanded] = useState(false);
   const collapseTimerRef = useRef<number | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const currentPath = location.pathname.split('/')[1];
+    if (currentPath && availableModes.find((m) => m.id === currentPath)) {
+      setActiveMode(currentPath as AppMode);
+    }
+  }, [location.pathname, setActiveMode, availableModes]);
 
   const handleMouseEnterDots = useCallback(() => {
     clearTimeout(collapseTimerRef.current);
@@ -38,9 +48,10 @@ export function ModeSwitcher() {
   const handleSelectMode = useCallback(
     (mode: AppMode) => {
       setActiveMode(mode);
+      navigate(`/${mode}`);
       setExpanded(false);
     },
-    [setActiveMode],
+    [setActiveMode, navigate],
   );
 
   const handleKeyDown = useCallback(
@@ -52,13 +63,15 @@ export function ModeSwitcher() {
         e.preventDefault();
         const next = modes[(currentIndex + 1) % modes.length];
         setActiveMode(next);
+        navigate(`/${next}`);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         const prev = modes[(currentIndex - 1 + modes.length) % modes.length];
         setActiveMode(prev);
+        navigate(`/${prev}`);
       }
     },
-    [activeMode, availableModes, setActiveMode],
+    [activeMode, availableModes, setActiveMode, navigate],
   );
 
   const activeConfig = availableModes.find((m) => m.id === activeMode);
@@ -79,27 +92,14 @@ export function ModeSwitcher() {
       aria-label="Application mode"
       onKeyDown={handleKeyDown}
     >
-      <button
-        type="button"
-        className={cn(ITEM_BASE, ITEM_ACTIVE)}
-        role="tab"
-        aria-selected={true}
-        tabIndex={0}
-      >
+      <button type="button" className={cn(ITEM_BASE, ITEM_ACTIVE)} role="tab" aria-selected={true} tabIndex={0}>
         <span className="flex items-center leading-none opacity-80">
           <Icon name={activeConfig.icon} size={14} />
         </span>
         {activeConfig.label}
       </button>
 
-      <button
-        type="button"
-        className={DOTS_BASE}
-        onMouseEnter={handleMouseEnterDots}
-        aria-expanded={expanded}
-        aria-label="Show all modes"
-        tabIndex={-1}
-      >
+      <button type="button" className={DOTS_BASE} onMouseEnter={handleMouseEnterDots} aria-expanded={expanded} aria-label="Show all modes" tabIndex={-1}>
         ···
       </button>
 

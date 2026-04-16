@@ -1,28 +1,22 @@
+import { BrowserRouter } from 'react-router-dom';
 import { AppModeProvider } from './contexts/AppModeContext';
 import { AuthProvider } from './contexts/AuthContext';
-import { EditorProvider } from './features/code/contexts/EditorContext';
-import { ProjectProvider } from './features/code/contexts/ProjectContext';
-import { TerminalProvider } from './features/code/contexts/TerminalContext';
-import { WorkspaceProvider } from './features/cowork/components/pages/Workspace/WorkspaceContext';
 import { AppShell } from './layouts/AppShell';
 import { TRPCProvider } from './service';
+import { GlobalErrorBoundary } from './components/molecules/GlobalErrorBoundary/GlobalErrorBoundary';
 
 export function App() {
   return (
-    <TRPCProvider>
-      <AuthProvider>
-        <AppModeProvider>
-          <ProjectProvider>
-            <EditorProvider>
-              <TerminalProvider>
-                <WorkspaceProvider>
-                  <AppShell />
-                </WorkspaceProvider>
-              </TerminalProvider>
-            </EditorProvider>
-          </ProjectProvider>
-        </AppModeProvider>
-      </AuthProvider>
-    </TRPCProvider>
+    <GlobalErrorBoundary>
+      <TRPCProvider>
+        <AuthProvider>
+          <AppModeProvider>
+            <BrowserRouter>
+              <AppShell />
+            </BrowserRouter>
+          </AppModeProvider>
+        </AuthProvider>
+      </TRPCProvider>
+    </GlobalErrorBoundary>
   );
 }
