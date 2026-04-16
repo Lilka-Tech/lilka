@@ -1,7 +1,7 @@
 # cowork
 
 ## Components
-- `CoworkView.tsx`
+- `CoworkPage.tsx`
 - `components/` (organisms)
 - `hooks/`
 
@@ -23,8 +23,8 @@ TBD
 
 ```mermaid
 graph TD
-  CoworkView --> TaskTimeline
-  CoworkView --> AgencyPanel
+  CoworkPage --> TaskTimeline
+  CoworkPage --> AgencyPanel
   TaskTimeline --> trpc.tasks.stream
   AgencyPanel --> trpc.agencies.list
 ```

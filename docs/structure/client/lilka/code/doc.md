@@ -1,7 +1,7 @@
 # code
 
 ## Components
-- `CodeView.tsx`
+- `CodePage.tsx`
 - `components/` (atoms/molecules/organisms/templates/pages)
 - `contexts/` (workspace state)
 - `hooks/`
@@ -25,9 +25,9 @@
 
 ```mermaid
 graph TD
-  CodeView --> FileTree
-  CodeView --> Editor
-  CodeView --> Terminal
+  CodePage --> FileTree
+  CodePage --> Editor
+  CodePage --> Terminal
   FileTree --> trpc.filesystem.list
   Editor --> trpc.filesystem.read
   Terminal --> ws.terminal

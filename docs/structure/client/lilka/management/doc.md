@@ -1,7 +1,7 @@
 # management
 
 ## Components
-- `ManagementView.tsx` (entry)
+- `ManagementPage.tsx` (entry)
 - `MarketplaceDashboard.tsx`
 - `SettingsPage.tsx`
 - TBD: componentes por entidade ainda não extraídos em barrels
@@ -25,8 +25,8 @@ TBD
 
 ```mermaid
 graph TD
-  ManagementView --> SettingsPage
-  ManagementView --> MarketplaceDashboard
+  ManagementPage --> SettingsPage
+  ManagementPage --> MarketplaceDashboard
   SettingsPage --> trpc.user-settings.get
   MarketplaceDashboard --> trpc.listings.list
 ```
