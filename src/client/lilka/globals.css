@@ -205,7 +205,7 @@
 
 @layer base {
   * {
-    @apply border-border;
+    border-color: hsl(var(--border));
   }
 
   html,
@@ -217,7 +217,8 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     font-family: var(--font-family-base);
     background-color: var(--surface-basis);
     color: var(--on-surface);
@@ -323,7 +324,7 @@ button {
 .monaco-editor .suggest-widget,
 .monaco-editor .parameter-hints-widget,
 .monaco-editor .editor-widget {
-  z-index: var(--z-dropdown) !important;
+  z-index: var(--z-dropdown);
 }
 
 /* Reduced motion support */
@@ -331,8 +332,8 @@ button {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
 }
