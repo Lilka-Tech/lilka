@@ -11,7 +11,13 @@ export class UpdateCapabilitiesUseCase {
   ) {}
 
   async execute(id: string, data: ModelCapabilityData): Promise<void> {
-    this.logger.info(`Updating capabilities for model: ${id}`);
-    await this.modelsRepository.updateCapabilities(id, data);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.modelsRepository.updateCapabilities(id, data);
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

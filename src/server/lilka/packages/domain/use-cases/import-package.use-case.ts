@@ -9,19 +9,11 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { PackageImportMapper } from '../../outbound/mappers/package-import.mapper';
-import { PackagesRepository } from '../repositories/packages.repository';
+import { PackageImportMapperContract } from '../contracts/package-import-mapper.contract';
+import { PackageRepository } from '../repositories/package.repository';
 import { NameResolverService } from '../services/name-resolver.service';
 import { PackageValidatorService } from '../services/package-validator.service';
-import type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageCommand,
-  PackageImportResult,
-  PackageSkill,
-  PackageStep,
-} from '../types/package.types';
+import type { LilkaPackage, PackageAgency, PackageAgent, PackageCommand, PackageImportResult, PackageSkill, PackageStep } from '../types/package.types';
 
 @Injectable()
 export class ImportPackageUseCase {
@@ -29,62 +21,68 @@ export class ImportPackageUseCase {
     private readonly logger: PinoLogger,
     private readonly dataSource: DataSource,
     private readonly validator: PackageValidatorService,
-    private readonly packagesRepository: PackagesRepository,
-    private readonly packageImportMapper: PackageImportMapper,
+    private readonly packagesRepository: PackageRepository,
+    private readonly packageImportMapper: PackageImportMapperContract,
     private readonly nameResolver: NameResolverService,
-  ) {
-    this.logger.setContext(ImportPackageUseCase.name);
-  }
+  ) {}
 
   async execute(pkg: LilkaPackage): Promise<PackageImportResult> {
-    this.logger.info(`Importing package type: ${pkg.type}`);
-    const validation = await this.validator.validate(pkg);
-    if (!validation.valid) {
-      throw new Error(`Package validation failed: ${validation.errors.join('; ')}`);
+    this.logger.info(`input=${JSON.stringify({ type: pkg.type })}`);
+    try {
+      const validation = await this.validator.validate(pkg);
+      if (!validation.valid) {
+        this.logger.error(`error=Package validation failed: ${validation.errors.join('; ')}`);
+        throw new Error(`Package validation failed: ${validation.errors.join('; ')}`);
+      }
+
+      const warnings = [...validation.warnings];
+      const createdIds: Record<string, string[]> = {
+        skills: [],
+        agents: [],
+        agencies: [],
+        commands: [],
+      };
+
+      await this.dataSource.transaction(async (manager) => {
+        const skillIdMap = new Map<string, string>();
+        const agentIdMap = new Map<string, string>();
+
+        const allSkills = [...pkg.skills];
+        if (pkg.type === 'skill' && pkg.skill) allSkills.push(pkg.skill);
+
+        for (const skill of allSkills) {
+          const id = await this.importSkill(skill, manager);
+          skillIdMap.set(skill.name, id);
+          createdIds.skills.push(id);
+        }
+
+        const allAgents = [...pkg.agents];
+        if (pkg.type === 'agent' && pkg.agent) allAgents.push(pkg.agent);
+
+        for (const agent of allAgents) {
+          const id = await this.importAgent(agent, skillIdMap, manager);
+          agentIdMap.set(agent.name, id);
+          createdIds.agents.push(id);
+        }
+
+        for (const command of pkg.commands) {
+          const id = await this.importCommand(command, agentIdMap, manager);
+          createdIds.commands.push(id);
+        }
+
+        if (pkg.type === 'agency' && pkg.agency) {
+          const id = await this.importAgency(pkg.agency, agentIdMap, manager);
+          createdIds.agencies.push(id);
+        }
+      });
+
+      const result = { createdIds, warnings };
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
-
-    const warnings = [...validation.warnings];
-    const createdIds: Record<string, string[]> = {
-      skills: [],
-      agents: [],
-      agencies: [],
-      commands: [],
-    };
-
-    await this.dataSource.transaction(async (manager) => {
-      const skillIdMap = new Map<string, string>();
-      const agentIdMap = new Map<string, string>();
-
-      const allSkills = [...pkg.skills];
-      if (pkg.type === 'skill' && pkg.skill) allSkills.push(pkg.skill);
-
-      for (const skill of allSkills) {
-        const id = await this.importSkill(skill, manager);
-        skillIdMap.set(skill.name, id);
-        createdIds.skills.push(id);
-      }
-
-      const allAgents = [...pkg.agents];
-      if (pkg.type === 'agent' && pkg.agent) allAgents.push(pkg.agent);
-
-      for (const agent of allAgents) {
-        const id = await this.importAgent(agent, skillIdMap, manager);
-        agentIdMap.set(agent.name, id);
-        createdIds.agents.push(id);
-      }
-
-      for (const command of pkg.commands) {
-        const id = await this.importCommand(command, agentIdMap, manager);
-        createdIds.commands.push(id);
-      }
-
-      if (pkg.type === 'agency' && pkg.agency) {
-        const id = await this.importAgency(pkg.agency, agentIdMap, manager);
-        createdIds.agencies.push(id);
-      }
-    });
-
-    return { createdIds, warnings };
   }
 
   private async importSkill(skill: PackageSkill, manager: EntityManager): Promise<string> {
@@ -104,26 +102,18 @@ export class ImportPackageUseCase {
       groupId = group.id;
     }
 
-    const entity = skillRepo.create(
-      this.packageImportMapper.toSkillCreatePayload(skill, { name, groupId }),
-    );
+    const entity = skillRepo.create(this.packageImportMapper.toSkillCreatePayload(skill, { name, groupId }));
     const saved = await skillRepo.save(entity);
 
     for (const file of skill.files) {
-      const fileEntity = skillFileRepo.create(
-        this.packageImportMapper.toSkillFileCreatePayload(file, saved.id),
-      );
+      const fileEntity = skillFileRepo.create(this.packageImportMapper.toSkillFileCreatePayload(file, saved.id));
       await skillFileRepo.save(fileEntity);
     }
 
     return saved.id;
   }
 
-  private async importAgent(
-    agent: PackageAgent,
-    skillIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importAgent(agent: PackageAgent, skillIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const agentRepo = manager.getRepository(AgentEntity);
     const permissionRepo = manager.getRepository(AgentToolPermissionEntity);
 
@@ -131,21 +121,15 @@ export class ImportPackageUseCase {
 
     let modelId: string | null = null;
     if (agent.modelRef) {
-      const model = await this.packagesRepository.findModelByNameWithProvider(
-        agent.modelRef.modelName,
-      );
+      const model = await this.packagesRepository.findModelByNameWithProvider(agent.modelRef.modelName);
       if (model && model.provider.name === agent.modelRef.providerName) {
         modelId = model.id;
       }
     }
 
-    const skillIds = agent.skillRefs
-      .map((ref) => skillIdMap.get(ref))
-      .filter((id): id is string => id !== undefined);
+    const skillIds = agent.skillRefs.map((ref) => skillIdMap.get(ref)).filter((id): id is string => id !== undefined);
 
-    const entity = agentRepo.create(
-      this.packageImportMapper.toAgentCreatePayload(agent, { name, modelId, skillIds }),
-    );
+    const entity = agentRepo.create(this.packageImportMapper.toAgentCreatePayload(agent, { name, modelId, skillIds }));
     const saved = await agentRepo.save(entity);
 
     for (const toolRef of agent.toolRefs) {
@@ -163,28 +147,18 @@ export class ImportPackageUseCase {
     return saved.id;
   }
 
-  private async importCommand(
-    command: PackageCommand,
-    agentIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importCommand(command: PackageCommand, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const commandRepo = manager.getRepository(CommandEntity);
 
     const agentId = agentIdMap.get(command.agentRef);
     if (!agentId) throw new Error(`Agent '${command.agentRef}' not found in import map`);
 
-    const entity = commandRepo.create(
-      this.packageImportMapper.toCommandCreatePayload(command, agentId),
-    );
+    const entity = commandRepo.create(this.packageImportMapper.toCommandCreatePayload(command, agentId));
     const saved = await commandRepo.save(entity);
     return saved.id;
   }
 
-  private async importAgency(
-    agency: PackageAgency,
-    agentIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importAgency(agency: PackageAgency, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const agencyRepo = manager.getRepository(AgencyEntity);
     const stepRepo = manager.getRepository(StepEntity);
 

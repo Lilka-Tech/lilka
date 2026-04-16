@@ -1,7 +1,7 @@
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
 
 // Neither entry below provides an `execute` handler: both subagent-spawning
-// tools are routed through SubagentExecutorService in the messages module,
+// tools are routed through SubagentExecutorContract in the messages module,
 // which intercepts them before the generic tool-discovery execute path runs.
 export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent: {
@@ -18,8 +18,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         },
         systemPrompt: {
           type: 'string',
-          description:
-            'Optional role/personality for the subagent. Defaults to a general helpful assistant.',
+          description: 'Optional role/personality for the subagent. Defaults to a general helpful assistant.',
         },
       },
       required: ['prompt'],
@@ -40,8 +39,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         suggestedTasks: {
           type: 'array',
           items: { type: 'string' },
-          description:
-            'Suggested subtasks for the team. The leader may adjust, split, or reorganize these.',
+          description: 'Suggested subtasks for the team. The leader may adjust, split, or reorganize these.',
         },
         leaderSystemPrompt: {
           type: 'string',

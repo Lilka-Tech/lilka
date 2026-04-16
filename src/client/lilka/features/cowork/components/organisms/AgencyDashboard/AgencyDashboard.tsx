@@ -1,24 +1,19 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
-import { trpc } from '@/client/lilka/service';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
+import { useAgenciesData } from '../../../hooks/useAgenciesData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 
 export const AgencyDashboard: React.FC = () => {
-  const { data: agencies, isLoading, error } = trpc.agencyRouter.queryAgencies.useQuery();
+  const { agencies, isLoading, error } = useAgenciesData();
   const { setActivePanel } = usePanel();
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-md bg-[hsl(var(--surface-container))]">
-      <PanelHeader
-        title="Agências (Aplicativos)"
-        icon="network"
-        onActionClick={() => setActivePanel('CREATE_AGENCY')}
-        actionLabel="Nova Agência"
-      />
+      <PanelHeader title="Agências (Aplicativos)" icon="network" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
 
       <div className="flex-1 overflow-y-auto p-[var(--spacing-6)]">
         <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-6)]">

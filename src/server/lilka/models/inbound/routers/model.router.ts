@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateModelInput,
@@ -20,6 +21,7 @@ import { ModelResponseDto } from '../response-dtos/model.response-dto';
 @Router({ alias: 'modelRouter' })
 export class ModelRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryModelsUseCase: QueryModelsUseCase,
     private readonly queryModelByIdUseCase: QueryModelByIdUseCase,
     private readonly queryModelsByProviderUseCase: QueryModelsByProviderUseCase,
@@ -33,8 +35,16 @@ export class ModelRouter {
     output: ModelResponseDto.QueryModelsResponse,
   })
   async queryModels() {
-    const models = await this.queryModelsUseCase.execute();
-    return this.modelFormatter.toModelListResponse(models);
+    this.logger.info(`input={}`);
+    try {
+      const models = await this.queryModelsUseCase.execute();
+      const result = this.modelFormatter.toModelListResponse(models);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -42,8 +52,16 @@ export class ModelRouter {
     output: ModelResponseDto.QueryModelByIdResponse,
   })
   async queryModelById(@Input() id: string) {
-    const model = await this.queryModelByIdUseCase.execute(id);
-    return model ? this.modelFormatter.toModelResponse(model) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const model = await this.queryModelByIdUseCase.execute(id);
+      const result = model ? this.modelFormatter.toModelResponse(model) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -51,8 +69,16 @@ export class ModelRouter {
     output: ModelResponseDto.QueryModelsByProviderResponse,
   })
   async queryModelsByProvider(@Input() providerId: string) {
-    const models = await this.queryModelsByProviderUseCase.execute(providerId);
-    return this.modelFormatter.toModelListResponse(models);
+    this.logger.info(`input=${JSON.stringify({ providerId })}`);
+    try {
+      const models = await this.queryModelsByProviderUseCase.execute(providerId);
+      const result = this.modelFormatter.toModelListResponse(models);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -60,8 +86,16 @@ export class ModelRouter {
     output: ModelResponseDto.MutationCreateModelResponse,
   })
   async createModel(@Input() data: CreateModelInput) {
-    const model = await this.createModelUseCase.execute(data);
-    return this.modelFormatter.toModelResponse(model);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const model = await this.createModelUseCase.execute(data);
+      const result = this.modelFormatter.toModelResponse(model);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -69,15 +103,31 @@ export class ModelRouter {
     output: ModelResponseDto.MutationUpdateModelResponse,
   })
   async updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
-    const model = await this.updateModelUseCase.execute(data.id, data);
-    return model ? this.modelFormatter.toModelResponse(model) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const model = await this.updateModelUseCase.execute(data.id, data);
+      const result = model ? this.modelFormatter.toModelResponse(model) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationDeleteModelInput,
     output: ModelResponseDto.MutationDeleteModelResponse,
   })
-  deleteModel(@Input() id: string) {
-    return this.deleteModelUseCase.execute(id);
+  async deleteModel(@Input() id: string) {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.deleteModelUseCase.execute(id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

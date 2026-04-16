@@ -69,11 +69,7 @@ export interface AgentConfigState {
   handleDeactivateGroupSkills: (groupId: string | null) => void;
 }
 
-export function useAgentConfig({
-  agentId,
-  agent,
-  updateAgent,
-}: UseAgentConfigOptions): AgentConfigState {
+export function useAgentConfig({ agentId, agent, updateAgent }: UseAgentConfigOptions): AgentConfigState {
   const { models } = useModels();
   const [toolsFilter, setToolsFilter] = useState('');
   const [skillsFilter, setSkillsFilter] = useState('');
@@ -85,32 +81,17 @@ export function useAgentConfig({
   const agentToolPermissions = (agent?.toolPermissions || []) as AgentToolPermissionRecord[];
   const agentSkills = (agent?.skills || []) as AgentSkillRecord[];
 
-  const toolGroups = useMemo(
-    () => buildToolGroupsWithPermissions((rawToolGroups ?? []) as any[], agentToolPermissions),
-    [rawToolGroups, agentToolPermissions],
-  );
+  const toolGroups = useMemo(() => buildToolGroupsWithPermissions(rawToolGroups ?? [], agentToolPermissions), [rawToolGroups, agentToolPermissions]);
 
-  const filteredToolGroups = useMemo(
-    () => filterToolGroups(toolGroups, toolsFilter),
-    [toolGroups, toolsFilter],
-  );
+  const filteredToolGroups = useMemo(() => filterToolGroups(toolGroups, toolsFilter), [toolGroups, toolsFilter]);
 
   const agentSkillIdSet = useMemo(() => new Set(agentSkills.map((s) => s.id)), [agentSkills]);
 
-  const allSkills = useMemo(
-    () => (rawSkills ?? []) as { id: string; name: string; groupId?: string | null }[],
-    [rawSkills],
-  );
+  const allSkills = useMemo(() => (rawSkills ?? []) as { id: string; name: string; groupId?: string | null }[], [rawSkills]);
 
-  const skillGroups = useMemo(
-    () => buildSkillGroupsWithState((rawSkillGroups ?? []) as any[], allSkills, agentSkillIdSet),
-    [rawSkillGroups, allSkills, agentSkillIdSet],
-  );
+  const skillGroups = useMemo(() => buildSkillGroupsWithState(rawSkillGroups ?? [], allSkills, agentSkillIdSet), [rawSkillGroups, allSkills, agentSkillIdSet]);
 
-  const filteredSkillGroups = useMemo(
-    () => filterSkillGroups(skillGroups, skillsFilter),
-    [skillGroups, skillsFilter],
-  );
+  const filteredSkillGroups = useMemo(() => filterSkillGroups(skillGroups, skillsFilter), [skillGroups, skillsFilter]);
 
   const handleToolPermissionChange = useCallback(
     (toolId: string, state: ToolPermissionState) => {
@@ -136,9 +117,7 @@ export function useAgentConfig({
 
   const handleAllowAllTools = useCallback(() => {
     if (!agentId || !agent || !toolGroups.length) return;
-    const allPermissions = toolGroups.flatMap((g) =>
-      g.tools.map((t) => ({ toolId: t.id, needsApproval: false })),
-    );
+    const allPermissions = toolGroups.flatMap((g) => g.tools.map((t) => ({ toolId: t.id, needsApproval: false })));
     updateAgent.mutate({ id: agentId, toolPermissions: allPermissions });
   }, [agent, toolGroups, agentId, updateAgent]);
 

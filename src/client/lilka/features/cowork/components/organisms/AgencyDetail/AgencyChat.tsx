@@ -1,10 +1,7 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ChatInput } from '@/client/lilka/components/molecules/ChatInput';
-import {
-  ChatMessage as ChatMessageMolecule,
-  TypingIndicator,
-} from '@/client/lilka/components/molecules/ChatMessage';
+import { ChatMessage as ChatMessageMolecule, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { AgencyChatMessage } from '../../../hooks/useAgencyChat';
 
@@ -16,17 +13,8 @@ interface AgencyChatProps {
   onSend: () => void;
 }
 
-export const AgencyChat: React.FC<AgencyChatProps> = ({
-  messages,
-  input,
-  isExecuting,
-  onInputChange,
-  onSend,
-}) => {
-  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([
-    messages.length,
-    isExecuting,
-  ]);
+export const AgencyChat: React.FC<AgencyChatProps> = ({ messages, input, isExecuting, onInputChange, onSend }) => {
+  const { containerRef: chatContainerRef, endRef: chatEndRef } = useAutoScroll([messages.length, isExecuting]);
 
   return (
     <div className="flex flex-col gap-[var(--spacing-3)] rounded-md border border-[var(--outline-variant)] p-[var(--spacing-4)]">
@@ -38,8 +26,7 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
         ref={chatContainerRef}
       >
         {messages.map((msg, index) => {
-          const isLastAssistant =
-            (msg.role === 'agency' || msg.role === 'assistant') && index === messages.length - 1;
+          const isLastAssistant = (msg.role === 'agency' || msg.role === 'assistant') && index === messages.length - 1;
           return (
             <ChatMessageMolecule
               // biome-ignore lint/suspicious/noArrayIndexKey: Order is append-only
@@ -52,21 +39,10 @@ export const AgencyChat: React.FC<AgencyChatProps> = ({
             />
           );
         })}
-        {isExecuting &&
-          (messages.length === 0 ||
-            !['agency', 'assistant'].includes(messages[messages.length - 1]?.role)) && (
-            <TypingIndicator />
-          )}
+        {isExecuting && (messages.length === 0 || !['agency', 'assistant'].includes(messages[messages.length - 1]?.role)) && <TypingIndicator />}
         <div ref={chatEndRef} />
       </div>
-      <ChatInput
-        value={input}
-        onChange={onInputChange}
-        onSend={onSend}
-        attachments={[]}
-        onRemoveAttachment={() => {}}
-        disabled={isExecuting}
-      />
+      <ChatInput value={input} onChange={onInputChange} onSend={onSend} attachments={[]} onRemoveAttachment={() => {}} disabled={isExecuting} />
     </div>
   );
 };

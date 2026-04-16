@@ -25,16 +25,12 @@ export class MessageSentListener {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repository: MessagesRepository,
-  ) {
-    this.logger.setContext(MessageSentListener.name);
-  }
+  ) {}
 
   @OnEvent('message.user-sent')
   async handleUserSent(payload: MessageUserSentPayload): Promise<void> {
     this.logger.info(`Persisting user message for task ${payload.taskId}`);
-    const content = payload.prompt
-      .map((part) => (part.type === 'text' ? part.text : part.url))
-      .join(' ');
+    const content = payload.prompt.map((part) => (part.type === 'text' ? part.text : part.url)).join(' ');
     const draft = this.repository.createMessageDraft({
       role: 'user',
       content,

@@ -1,8 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  type StreamTrackingState,
-  useStreamEventHandler,
-} from '@/client/lilka/hooks/useStreamEventHandler';
+import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream } from '@/client/lilka/utils/stream';
@@ -22,10 +19,7 @@ function formatErrorMessage(err: unknown): string {
   return msg;
 }
 
-function buildMessageFromState(
-  s: StreamTrackingState,
-  prevTimestamp: Date | undefined,
-): ChatMessageWithChunks {
+function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | undefined): ChatMessageWithChunks {
   return {
     role: 'assistant',
     content: s.fullResponse,
@@ -54,8 +48,7 @@ export function useAgencyChat() {
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
       const lastMsg = prev[prev.length - 1];
-      const prevTimestamp =
-        lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
+      const prevTimestamp = lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
       const msgData = buildMessageFromState(s, prevTimestamp);
       if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
         return [...prev.slice(0, -1), msgData];
@@ -70,10 +63,7 @@ export function useAgencyChat() {
 
   const addErrorMessage = useCallback((err: unknown) => {
     const errorText = formatErrorMessage(err);
-    setMessages((prev) => [
-      ...prev,
-      { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true },
-    ]);
+    setMessages((prev) => [...prev, { role: 'assistant' as const, content: errorText, timestamp: new Date(), isError: true }]);
   }, []);
 
   const sendMessage = useCallback(
@@ -88,7 +78,8 @@ export function useAgencyChat() {
           // Single agent streaming with full event handling
           if (!taskIdRef.current) {
             const task = await createTask.mutateAsync({ type: 'raw' });
-            taskIdRef.current = task!.id;
+            if (!task) throw new Error('Task creation failed');
+            taskIdRef.current = task.id;
           }
 
           streamHandler.reset();
@@ -113,9 +104,12 @@ export function useAgencyChat() {
           }
 
           const task = await createTask.mutateAsync({ type: 'agency', agencyId: selection.id });
-          const steps = [...(agency.steps ?? [])]
-            .filter((s: any) => s.agent)
-            .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
+          if (!task) {
+            addErrorMessage(new Error('Task creation failed.'));
+            return;
+          }
+          type AgencyStep = NonNullable<NonNullable<typeof agency>['steps']>[number];
+          const steps = [...(agency.steps ?? [])].filter((s: AgencyStep) => s.agent).sort((a: AgencyStep, b: AgencyStep) => (a.order ?? 0) - (b.order ?? 0));
 
           if (steps.length === 0) {
             addErrorMessage(new Error('This agency has no steps with agents configured.'));
@@ -124,13 +118,14 @@ export function useAgencyChat() {
 
           let currentInput = prompt;
           for (const step of steps) {
-            const agent = (step as any).agent;
-            const agentName = agent?.name || step.name || 'Agent';
+            const agent = step.agent;
+            if (!agent) continue;
+            const agentName = agent.name || step.name || 'Agent';
 
             let fullResponse = '';
             await executeStream({
               input: {
-                taskId: task!.id,
+                taskId: task.id,
                 userPrompt: currentInput,
                 agentId: agent.id,
                 ...(activeFilePath ? { context: { currentPath: activeFilePath } } : {}),
@@ -139,11 +134,7 @@ export function useAgencyChat() {
                 fullResponse += chunk;
                 setMessages((prev) => {
                   const lastMsg = prev[prev.length - 1];
-                  if (
-                    lastMsg?.role === 'assistant' &&
-                    !lastMsg.isError &&
-                    lastMsg.agentName === agentName
-                  ) {
+                  if (lastMsg?.role === 'assistant' && !lastMsg.isError && lastMsg.agentName === agentName) {
                     return [...prev.slice(0, -1), { ...lastMsg, content: fullResponse }];
                   }
                   return [

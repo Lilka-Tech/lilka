@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react';
-import type { AppStreamToolResult } from '@/server/lilka/messages/domain/types/stream-events';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
 import type { StreamEvent, SubagentStreamEvent, ToolApprovalRequestEvent } from '../utils/stream';
 
@@ -24,7 +23,7 @@ export interface StreamTrackingState {
 }
 
 interface UseStreamEventHandlerOptions {
-  onToolAction?: (result: AppStreamToolResult['result']) => void;
+  onToolAction?: (result: unknown) => void;
   onUpdate: (state: StreamTrackingState) => void;
 }
 
@@ -99,7 +98,7 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
         case 'tool-call': {
           const tc: ToolCallState = {
             toolName: event.toolName,
-            args: event.args,
+            args: event.input,
             status: 'calling',
           };
           s.toolCallsList.push(tc);
@@ -111,19 +110,13 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           break;
         }
         case 'tool-result': {
-          const tc = s.toolCallsList.find(
-            (t) => t.toolName === event.toolName && t.status === 'calling',
-          );
+          const tc = s.toolCallsList.find((t) => t.toolName === event.toolName && t.status === 'calling');
           if (tc) {
-            tc.result = event.result;
+            tc.result = event.output;
             tc.status = 'done';
           }
-          if (
-            event.result &&
-            typeof event.result === 'object' &&
-            'entity' in (event.result as Record<string, unknown>)
-          ) {
-            onToolAction?.(event.result);
+          if (event.output && typeof event.output === 'object' && 'entity' in (event.output as Record<string, unknown>)) {
+            onToolAction?.(event.output);
           }
           onUpdate({ ...s });
           break;

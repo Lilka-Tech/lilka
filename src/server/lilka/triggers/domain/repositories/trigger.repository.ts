@@ -24,26 +24,32 @@ export class TriggerRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(TriggerEntity)
     private readonly repo: Repository<TriggerEntity>,
-  ) {
-    this.logger.setContext(TriggerRepository.name);
-  }
+  ) {}
 
   findAll(): Promise<TriggerEntity[]> {
-    this.logger.info('Fetching all triggers from DB');
-    return this.repo.find();
+    this.logger.info('input={}');
+    const result = this.repo.find();
+    this.logger.info('completed');
+    return result;
   }
 
   findById(id: string): Promise<TriggerEntity | null> {
-    this.logger.info(`Fetching trigger ${id} from DB`);
-    return this.repo.findOne({ where: { id: id as string } });
+    this.logger.info(`input=${id}`);
+    const result = this.repo.findOne({ where: { id: id as string } });
+    this.logger.info('completed');
+    return result;
   }
 
   async create(data: TriggerCreateData): Promise<TriggerEntity> {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const trigger = this.repo.create(data);
-    return this.repo.save(trigger);
+    const result = this.repo.save(trigger);
+    this.logger.info('completed');
+    return result;
   }
 
   async update(data: TriggerUpdateData): Promise<TriggerEntity | null> {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const trigger = await this.repo.findOne({ where: { id: data.id as string } });
     if (!trigger) return null;
 
@@ -55,13 +61,17 @@ export class TriggerRepository {
       }
     }
 
-    return this.repo.save(trigger);
+    const result = this.repo.save(trigger);
+    this.logger.info('completed');
+    return result;
   }
 
   async remove(id: string): Promise<TriggerEntity | null> {
+    this.logger.info(`input=${id}`);
     const trigger = await this.repo.findOne({ where: { id: id as string } });
     if (!trigger) return null;
     await this.repo.remove(trigger);
+    this.logger.info('completed');
     return trigger;
   }
 }

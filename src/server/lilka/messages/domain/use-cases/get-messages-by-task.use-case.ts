@@ -11,7 +11,14 @@ export class GetMessagesByTaskUseCase {
   ) {}
 
   async execute(taskId: string): Promise<MessageEntity[]> {
-    this.logger.info(`Getting messages for task ${taskId}`);
-    return this.historyService.getMessageHistory(taskId);
+    this.logger.info(`input=${JSON.stringify({ taskId })}`);
+    try {
+      const messages = await this.historyService.getMessageHistory(taskId);
+      this.logger.info(`completed`);
+      return messages;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

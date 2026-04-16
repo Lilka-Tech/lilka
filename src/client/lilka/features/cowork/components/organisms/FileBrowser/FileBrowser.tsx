@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useFileBrowserData } from '../../../hooks/useFileBrowserData';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 const root = 'h-full flex flex-col';
@@ -35,13 +35,9 @@ const toggleBtn = cn(
   'transition-[background,color,border-color] duration-150',
   'hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
 );
-const toggleBtnActive =
-  'bg-[var(--surface-container-high)] text-[var(--on-surface)] border-[var(--outline)]';
+const toggleBtnActive = 'bg-[var(--surface-container-high)] text-[var(--on-surface)] border-[var(--outline)]';
 const body = 'flex-1 flex min-h-0';
-const grid = cn(
-  'flex-1 overflow-y-auto p-[var(--spacing-4)]',
-  'flex flex-col gap-[var(--spacing-1)]',
-);
+const grid = cn('flex-1 overflow-y-auto p-[var(--spacing-4)]', 'flex flex-col gap-[var(--spacing-1)]');
 const gridWithPreview = 'border-r border-[var(--outline-variant)]';
 const entry = cn(
   'flex items-center gap-[var(--spacing-3)]',
@@ -75,21 +71,12 @@ const previewClose = cn(
   'hover:text-[var(--on-surface)]',
 );
 const previewContent = 'flex-1 min-h-0 overflow-auto';
-const previewCode = cn(
-  'm-0 p-[var(--spacing-3)] font-mono text-[11px] leading-[1.5]',
-  'text-[var(--on-surface)] whitespace-pre-wrap break-all',
-);
-const previewVisual = cn(
-  'flex-1 min-h-0 flex items-center justify-center',
-  'p-[var(--spacing-3)] overflow-auto',
-);
+const previewCode = cn('m-0 p-[var(--spacing-3)] font-mono text-[11px] leading-[1.5]', 'text-[var(--on-surface)] whitespace-pre-wrap break-all');
+const previewVisual = cn('flex-1 min-h-0 flex items-center justify-center', 'p-[var(--spacing-3)] overflow-auto');
 const previewVisualFull = '!p-0';
 const previewImage = 'max-w-full max-h-full object-contain';
 const previewPdf = 'w-full h-full border-0';
-const previewHint = cn(
-  'flex-1 flex flex-col items-center justify-center',
-  'gap-[var(--spacing-2)] text-center p-[var(--spacing-4)]',
-);
+const previewHint = cn('flex-1 flex flex-col items-center justify-center', 'gap-[var(--spacing-2)] text-center p-[var(--spacing-4)]');
 const searchBar = cn(
   'flex items-center gap-[var(--spacing-2)]',
   'px-[var(--spacing-4)] py-[var(--spacing-2)]',
@@ -112,10 +99,7 @@ const searchResult = cn(
   'transition-colors duration-150 hover:bg-[var(--surface-container-high)]',
 );
 const searchResultHeader = 'flex items-center gap-[var(--spacing-2)] mb-[var(--spacing-1)]';
-const searchResultFile = cn(
-  'text-sm text-[var(--on-surface)] font-medium',
-  'overflow-hidden text-ellipsis whitespace-nowrap min-w-0',
-);
+const searchResultFile = cn('text-sm text-[var(--on-surface)] font-medium', 'overflow-hidden text-ellipsis whitespace-nowrap min-w-0');
 const searchResultLine = 'text-xs text-[var(--on-surface-variant)] shrink-0';
 const searchResultContent = cn(
   'm-0 px-[var(--spacing-2)] py-[var(--spacing-1)] font-mono text-[11px] leading-[1.4]',
@@ -241,13 +225,7 @@ interface SelectedFile {
 }
 
 export const FileBrowser: React.FC = () => {
-  const {
-    selectedFilePath,
-    setSelectedFilePath,
-    setActivePanel,
-    isRightSidebarOpen,
-    toggleRightSidebar,
-  } = useWorkspace();
+  const { selectedFilePath, setSelectedFilePath, setActivePanel, isRightSidebarOpen, toggleRightSidebar } = useWorkspace();
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(320);
@@ -294,33 +272,15 @@ export const FileBrowser: React.FC = () => {
   }, []);
   const currentPath = selectedFilePath || '~';
 
-  const {
-    data: entries,
-    isLoading,
-    error,
-  } = trpc.filesystemRouter.listDirectory.useQuery(currentPath);
-
-  const { data: fileStat } = trpc.filesystemRouter.getFileStat.useQuery(selectedFile?.path || '', {
-    enabled: !!selectedFile,
+  const { entries, isLoading, error, fileStat, fileContent, binaryData, searchResults, isSearching } = useFileBrowserData({
+    currentPath,
+    selectedFile,
+    isTextFile,
+    isImageFile,
+    isPdfFile,
+    isSearchOpen,
+    debouncedQuery,
   });
-
-  const { data: fileContent } = trpc.filesystemRouter.readFile.useQuery(selectedFile?.path || '', {
-    enabled: !!selectedFile && isTextFile(selectedFile.name),
-  });
-
-  const canPreviewBinary =
-    selectedFile && (isImageFile(selectedFile.name) || isPdfFile(selectedFile.name));
-
-  const { data: binaryData } = trpc.filesystemRouter.readFileBinary.useQuery(
-    selectedFile?.path || '',
-    { enabled: !!canPreviewBinary },
-  );
-
-  const { data: searchResults, isLoading: isSearching } =
-    trpc.filesystemRouter.searchFiles.useQuery(
-      { path: currentPath, query: debouncedQuery },
-      { enabled: isSearchOpen && debouncedQuery.length >= 1 },
-    );
 
   const navigateTo = (path: string) => {
     setSelectedFilePath(path);
@@ -384,24 +344,14 @@ export const FileBrowser: React.FC = () => {
   return (
     <div className={root}>
       <div className={toolbar}>
-        <button
-          className={iconBtn}
-          onClick={goUp}
-          disabled={isHome}
-          type="button"
-          aria-label="Voltar"
-        >
+        <button className={iconBtn} onClick={goUp} disabled={isHome} type="button" aria-label="Voltar">
           <Icon name="arrow-left" size={18} />
         </button>
         <div className={breadcrumb}>
           {breadcrumbSegments.map((seg, i) => (
             <span key={seg.path} style={{ display: 'contents' }}>
               {i > 0 && <span className={breadcrumbSeparator}>/</span>}
-              <button
-                className={breadcrumbSegment}
-                onClick={() => navigateTo(seg.path)}
-                type="button"
-              >
+              <button className={breadcrumbSegment} onClick={() => navigateTo(seg.path)} type="button">
                 {seg.label}
               </button>
             </span>
@@ -431,12 +381,7 @@ export const FileBrowser: React.FC = () => {
         >
           <Icon name="search" size={14} />
         </button>
-        <button
-          className="panel-sidebar-toggle"
-          onClick={toggleRightSidebar}
-          type="button"
-          aria-label={isRightSidebarOpen ? 'Recolher chat' : 'Expandir chat'}
-        >
+        <button className="panel-sidebar-toggle" onClick={toggleRightSidebar} type="button" aria-label={isRightSidebarOpen ? 'Recolher chat' : 'Expandir chat'}>
           <Icon name={isRightSidebarOpen ? 'panel-right' : 'menu'} size={18} />
         </button>
       </div>
@@ -484,24 +429,21 @@ export const FileBrowser: React.FC = () => {
                     {searchResults.length >= 100 ? '+' : ''} resultado(s)
                   </Typography>
                 </div>
-                {searchResults.map((result, idx) => {
+                {searchResults.map((result, _idx) => {
                   const fileName = result.filePath.split('/').pop() || result.filePath;
                   const relativePath = result.filePath.startsWith(currentPath.replace('~', ''))
                     ? result.filePath.slice(currentPath.replace('~', '').length + 1)
                     : result.filePath;
                   return (
-                    <div
-                      key={`${result.filePath}:${result.line}:${idx}`}
-                      className={searchResult}
+                    <button
+                      type="button"
+                      key={result.filePath + result.line + result.content}
+                      className={cn(searchResult, 'w-full border-0 bg-transparent text-left')}
                       onClick={() => {
                         const dirPath = result.filePath.replace(/\/[^/]+$/, '');
-                        const tildeDir = dirPath.startsWith('/Users/')
-                          ? dirPath.replace(/^\/Users\/[^/]+/, '~')
-                          : dirPath;
+                        const tildeDir = dirPath.startsWith('/Users/') ? dirPath.replace(/^\/Users\/[^/]+/, '~') : dirPath;
                         setSelectedFilePath(tildeDir);
-                        const tildePath = result.filePath.startsWith('/Users/')
-                          ? result.filePath.replace(/^\/Users\/[^/]+/, '~')
-                          : result.filePath;
+                        const tildePath = result.filePath.startsWith('/Users/') ? result.filePath.replace(/^\/Users\/[^/]+/, '~') : result.filePath;
                         setSelectedFile({ name: fileName, path: tildePath });
                       }}
                     >
@@ -511,7 +453,7 @@ export const FileBrowser: React.FC = () => {
                         <span className={searchResultLine}>:{result.line}</span>
                       </div>
                       <pre className={searchResultContent}>{result.content}</pre>
-                    </div>
+                    </button>
                   );
                 })}
               </>
@@ -547,12 +489,10 @@ export const FileBrowser: React.FC = () => {
                   </div>
                 )}
                 {filteredEntries.map((fsEntry) => (
-                  <div
+                  <button
+                    type="button"
                     key={fsEntry.name}
-                    className={cn(
-                      entry,
-                      selectedFile?.name === fsEntry.name && !fsEntry.isDirectory && entrySelected,
-                    )}
+                    className={cn(entry, 'border-0 bg-transparent text-left', selectedFile?.name === fsEntry.name && !fsEntry.isDirectory && entrySelected)}
                     onClick={() => handleEntryClick(fsEntry)}
                     draggable={!fsEntry.isDirectory}
                     onDragStart={(e) => handleDragStart(e, fsEntry)}
@@ -561,18 +501,14 @@ export const FileBrowser: React.FC = () => {
                     <span className={entryName}>
                       <Typography variant="body">{fsEntry.name}</Typography>
                     </span>
-                    <span className={entryMeta}>
-                      {fsEntry.isDirectory ? '' : formatSize(fsEntry.size)}
-                    </span>
-                  </div>
+                    <span className={entryMeta}>{fsEntry.isDirectory ? '' : formatSize(fsEntry.size)}</span>
+                  </button>
                 ))}
               </>
             ) : (
               <div className={empty}>
                 <Typography variant="body" color="surface-variant">
-                  {totalCount > 0 && hiddenCount > 0
-                    ? `${hiddenCount} arquivo(s) oculto(s). Clique no ícone de olho para exibir.`
-                    : 'Pasta vazia'}
+                  {totalCount > 0 && hiddenCount > 0 ? `${hiddenCount} arquivo(s) oculto(s). Clique no ícone de olho para exibir.` : 'Pasta vazia'}
                 </Typography>
               </div>
             )}
@@ -581,38 +517,37 @@ export const FileBrowser: React.FC = () => {
 
         {selectedFile && (
           <>
-            <div className={previewResize} onMouseDown={handlePreviewResize} />
+            {/* biome-ignore lint/a11y/useSemanticElements: resize handle uses role="separator" per ARIA spec; needs div for drag logic */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionar pré-visualização"
+              aria-valuenow={previewWidth}
+              aria-valuemin={200}
+              aria-valuemax={600}
+              tabIndex={0}
+              className={previewResize}
+              onMouseDown={handlePreviewResize}
+            />
             <div className={previewPane} style={{ width: previewWidth }}>
               <div className={previewHeader}>
                 <Typography variant="body" className={previewName}>
                   {selectedFile.name}
                 </Typography>
-                <button
-                  className={previewClose}
-                  onClick={() => setSelectedFile(null)}
-                  type="button"
-                >
+                <button className={previewClose} onClick={() => setSelectedFile(null)} type="button">
                   <Icon name="x" size={14} />
                 </button>
               </div>
 
               {isImageFile(selectedFile.name) && binaryData && (
                 <div className={previewVisual}>
-                  <img
-                    src={`data:${binaryData.mimeType};base64,${binaryData.base64}`}
-                    alt={selectedFile.name}
-                    className={previewImage}
-                  />
+                  <img src={`data:${binaryData.mimeType};base64,${binaryData.base64}`} alt={selectedFile.name} className={previewImage} />
                 </div>
               )}
 
               {isPdfFile(selectedFile.name) && binaryData && (
                 <div className={cn(previewVisual, previewVisualFull)}>
-                  <iframe
-                    src={`data:application/pdf;base64,${binaryData.base64}`}
-                    title={selectedFile.name}
-                    className={previewPdf}
-                  />
+                  <iframe src={`data:application/pdf;base64,${binaryData.base64}`} title={selectedFile.name} className={previewPdf} />
                 </div>
               )}
 
@@ -622,19 +557,17 @@ export const FileBrowser: React.FC = () => {
                 </div>
               )}
 
-              {!isTextFile(selectedFile.name) &&
-                !isImageFile(selectedFile.name) &&
-                !isPdfFile(selectedFile.name) && (
-                  <div className={previewHint}>
-                    <Typography variant="body" color="surface-variant">
-                      Pré-visualização não disponível.
-                    </Typography>
-                    <Typography variant="label" color="surface-variant">
-                      {getFileTypeLabel(selectedFile.name)}
-                      {fileStat ? ` • ${formatSize(fileStat.size)}` : ''}
-                    </Typography>
-                  </div>
-                )}
+              {!isTextFile(selectedFile.name) && !isImageFile(selectedFile.name) && !isPdfFile(selectedFile.name) && (
+                <div className={previewHint}>
+                  <Typography variant="body" color="surface-variant">
+                    Pré-visualização não disponível.
+                  </Typography>
+                  <Typography variant="label" color="surface-variant">
+                    {getFileTypeLabel(selectedFile.name)}
+                    {fileStat ? ` • ${formatSize(fileStat.size)}` : ''}
+                  </Typography>
+                </div>
+              )}
             </div>
           </>
         )}

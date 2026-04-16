@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
-import { ToolsRepository } from '../repositories/tools.repository';
+import { ToolRepository } from '../repositories/tool.repository';
 
 @Injectable()
 export class FindToolGroupBySlugUseCase {
   constructor(
-    private readonly toolsRepository: ToolsRepository,
+    private readonly toolsRepository: ToolRepository,
     private readonly logger: PinoLogger,
   ) {}
 

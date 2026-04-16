@@ -1,7 +1,7 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useDirectoryListingData } from '../../../hooks/useDirectoryListingData';
 
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git', '.next', 'dist', '.turbo']);
 
@@ -16,21 +16,10 @@ interface FileTreeNodeProps {
   onSelectFile: (path: string) => void;
 }
 
-export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
-  name,
-  path,
-  isDirectory,
-  depth,
-  expandedFolders,
-  selectedFile,
-  onToggleFolder,
-  onSelectFile,
-}) => {
+export const FileTreeNode: React.FC<FileTreeNodeProps> = ({ name, path, isDirectory, depth, expandedFolders, selectedFile, onToggleFolder, onSelectFile }) => {
   const isExpanded = isDirectory && expandedFolders.has(path);
 
-  const { data: children } = trpc.filesystemRouter.listDirectory.useQuery(path, {
-    enabled: isDirectory && isExpanded,
-  });
+  const { entries: children } = useDirectoryListingData(path, isDirectory && isExpanded);
 
   const handleClick = () => {
     if (isDirectory) {
@@ -54,13 +43,23 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
   return (
     <div>
       <div
+        role="treeitem"
+        aria-expanded={isDirectory ? isExpanded : undefined}
+        aria-selected={isSelected}
+        tabIndex={0}
         className={cn(
-          'flex cursor-pointer select-none items-center rounded-[var(--radius-sm)] py-[2px] transition-colors duration-100',
+          'flex cursor-pointer select-none items-center rounded-[var(--radius-sm)] py-[2px] transition-colors duration-100 outline-none',
           'hover:bg-surface-container-high',
           isSelected && 'bg-surface-container-highest',
         )}
         style={{ paddingLeft: `${depth * 16}px` }}
         onClick={handleClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleClick();
+          }
+        }}
       >
         <span
           className={cn(
@@ -71,14 +70,8 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
         >
           <Icon name="chevron-right" size={12} />
         </span>
-        <Icon
-          name={isDirectory ? 'folder' : 'file'}
-          size={14}
-          style={{ marginRight: 4, flexShrink: 0 }}
-        />
-        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">
-          {name}
-        </span>
+        <Icon name={isDirectory ? 'folder' : 'file'} size={14} style={{ marginRight: 4, flexShrink: 0 }} />
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">{name}</span>
       </div>
       {isExpanded && sortedChildren && (
         <div className="flex flex-col">

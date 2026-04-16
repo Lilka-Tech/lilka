@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ToolsRepository } from '../repositories/tools.repository';
+import { ToolRepository } from '../repositories/tool.repository';
 
 @Injectable()
 export class DeleteToolUseCase {
   constructor(
-    private readonly toolsRepository: ToolsRepository,
+    private readonly toolsRepository: ToolRepository,
     private readonly logger: PinoLogger,
   ) {}
 

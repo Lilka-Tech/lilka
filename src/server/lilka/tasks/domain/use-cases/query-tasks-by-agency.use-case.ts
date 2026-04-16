@@ -11,9 +11,14 @@ export class QueryTasksByAgencyUseCase {
   ) {}
 
   async execute(agencyId: string): Promise<TaskEntity[]> {
-    this.logger.info(`Querying tasks for agency ${agencyId}`);
-    const tasks = await this.taskRepository.findByAgencyId(agencyId);
-    this.logger.info(`Found ${tasks.length} tasks for agency ${agencyId}`);
-    return tasks;
+    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    try {
+      const tasks = await this.taskRepository.findByAgencyId(agencyId);
+      this.logger.info(`completed`);
+      return tasks;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

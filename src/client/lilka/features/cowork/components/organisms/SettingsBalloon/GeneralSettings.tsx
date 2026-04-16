@@ -1,24 +1,17 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
-import { trpc } from '@/client/lilka/service';
-import {
-  buildUserSettingsUpdateInput,
-  createUserSettingsFormState,
-  type UserSettingsFormState,
-} from '../UserSettings/user-settings-form';
+import { useGeneralSettings } from '../../../hooks/useGeneralSettings';
+import { buildUserSettingsUpdateInput, createUserSettingsFormState, type UserSettingsFormState } from '../UserSettings/user-settings-form';
 
-const SKELETON_CLASS =
-  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
-const SKELETON_CARD_CLASS =
-  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
-const GROUP_TITLE_CLASS =
-  'block mb-[var(--spacing-3)] font-semibold tracking-[0.03em] uppercase text-[length:var(--text-xs)] text-[var(--on-surface-variant)]';
+const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CARD_CLASS = 'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const GROUP_TITLE_CLASS = 'block mb-[var(--spacing-3)] font-semibold tracking-[0.03em] uppercase text-[length:var(--text-xs)] text-[var(--on-surface-variant)]';
 
 const GeneralSkeleton: React.FC = () => (
   <div className="flex flex-col gap-[var(--spacing-4)]">
@@ -29,9 +22,7 @@ const GeneralSkeleton: React.FC = () => (
 );
 
 export const GeneralSettings: React.FC = () => {
-  const { data: settings, isLoading } = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const updateSettings = trpc.userSettingsRouter.updateUserSettings.useMutation();
-  const utils = trpc.useUtils();
+  const { settings, isLoading, updateSettings, invalidateSettings } = useGeneralSettings();
   const [saved, setSaved] = useState(false);
 
   const [form, setForm] = useState<UserSettingsFormState>(createUserSettingsFormState());
@@ -43,7 +34,7 @@ export const GeneralSettings: React.FC = () => {
   const handleSave = async () => {
     if (!settings) return;
     await updateSettings.mutateAsync(buildUserSettingsUpdateInput(settings.id, form));
-    utils.userSettingsRouter.queryUserSettings.invalidate();
+    invalidateSettings();
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -54,11 +45,7 @@ export const GeneralSettings: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-[var(--spacing-4)]">
-      <Typography
-        variant="body"
-        color="surface-variant"
-        className="mb-[var(--spacing-1)]"
-      >
+      <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-1)]">
         Configuracoes padrao de geracao de texto e execucao de agentes.
       </Typography>
 
@@ -144,9 +131,7 @@ export const GeneralSettings: React.FC = () => {
               <Typography variant="label">Execucao de Tools</Typography>
               <Select
                 value={form.toolExecutionMode}
-                onValueChange={(val) =>
-                  setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })
-                }
+                onValueChange={(val) => setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })}
                 fullWidth
                 options={[
                   { value: 'auto', label: 'Automatico' },
@@ -157,10 +142,7 @@ export const GeneralSettings: React.FC = () => {
             <div className="flex flex-col gap-[var(--spacing-2)]">
               <Typography variant="label">Streaming</Typography>
               <div className="flex items-center gap-2">
-                <Switch
-                  checked={form.enableStreaming}
-                  onCheckedChange={(checked) => setForm({ ...form, enableStreaming: checked })}
-                />
+                <Switch checked={form.enableStreaming} onCheckedChange={(checked) => setForm({ ...form, enableStreaming: checked })} />
                 <Typography variant="body" color="surface-variant">
                   {form.enableStreaming ? 'Ativado' : 'Desativado'}
                 </Typography>

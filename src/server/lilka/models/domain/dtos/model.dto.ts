@@ -41,27 +41,16 @@ export const MutationDeleteModelInput = ModelDtoHelper.MutationDeleteModelInput;
 export const QueryModelByIdInput = ModelDtoHelper.QueryModelByIdInput;
 export const QueryModelsByProviderInput = ModelDtoHelper.QueryModelsByProviderInput;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
-import { ModelResponseDto } from '../../inbound/response-dtos/model.response-dto';
+// Backward-compat re-export: ModelSchema used by agent response DTOs
 export const ModelSchema = ModelResponseDto.ModelResponse;
-export const QueryModelsOutput = ModelResponseDto.QueryModelsResponse;
-export const QueryModelByIdOutput = ModelResponseDto.QueryModelByIdResponse;
-export const QueryModelsByProviderOutput = ModelResponseDto.QueryModelsByProviderResponse;
+
+// Backward-compat re-exports from response DTOs
+import { ModelResponseDto } from '../../inbound/response-dtos/model.response-dto';
 export const MutationCreateModelOutput = ModelResponseDto.MutationCreateModelResponse;
 export const MutationUpdateModelOutput = ModelResponseDto.MutationUpdateModelResponse;
 export const MutationDeleteModelOutput = ModelResponseDto.MutationDeleteModelResponse;
+export const QueryModelsOutput = ModelResponseDto.QueryModelsResponse;
+export const QueryModelByIdOutput = ModelResponseDto.QueryModelByIdResponse;
+export const QueryModelsByProviderOutput = ModelResponseDto.QueryModelsByProviderResponse;
 export type ModelDto = z.infer<typeof ModelResponseDto.ModelResponse>;
-export type MutationCreateModelOutput = z.infer<
-  typeof ModelResponseDto.MutationCreateModelResponse
->;
-export type MutationUpdateModelOutput = z.infer<
-  typeof ModelResponseDto.MutationUpdateModelResponse
->;
-export type MutationDeleteModelOutput = z.infer<
-  typeof ModelResponseDto.MutationDeleteModelResponse
->;
-export type QueryModelsOutput = z.infer<typeof ModelResponseDto.QueryModelsResponse>;
-export type QueryModelByIdOutput = z.infer<typeof ModelResponseDto.QueryModelByIdResponse>;
-export type QueryModelsByProviderOutput = z.infer<
-  typeof ModelResponseDto.QueryModelsByProviderResponse
->;
+

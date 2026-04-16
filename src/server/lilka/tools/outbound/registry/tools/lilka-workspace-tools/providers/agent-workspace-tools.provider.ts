@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
@@ -23,44 +23,23 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
       return agents.map((agent: AgentEntity) => this.workspaceMappers.mapAgentSummary(agent));
     });
 
-    this.register(
-      'create_agent',
-      async ({
+    this.register('create_agent', async ({ name, description, systemPrompt }: { name: string; description: string; systemPrompt?: string }) => {
+      const [agent, err] = await this.agentService.create({
         name,
         description,
-        systemPrompt,
-      }: {
-        name: string;
-        description: string;
-        systemPrompt?: string;
-      }) => {
-        const [agent, err] = await this.agentService.create({
-          name,
-          description,
-          systemPrompt: systemPrompt || '',
-        });
-        if (err || !agent) throw err ?? new Error('Failed to create agent');
-        return WorkspaceToolResultHelper.build('agent', 'created', {
-          id: agent.id,
-          name: agent.name,
-          navigateTo: { panel: 'AGENT_DETAIL', agentId: agent.id },
-        });
-      },
-    );
+        systemPrompt: systemPrompt || '',
+      });
+      if (err || !agent) throw err ?? new Error('Failed to create agent');
+      return WorkspaceToolResultHelper.build('agent', 'created', {
+        id: agent.id,
+        name: agent.name,
+        navigateTo: { panel: 'AGENT_DETAIL', agentId: agent.id },
+      });
+    });
 
     this.register(
       'update_agent',
-      async ({
-        id,
-        name,
-        description,
-        systemPrompt,
-      }: {
-        id: string;
-        name?: string;
-        description?: string;
-        systemPrompt?: string;
-      }) => {
+      async ({ id, name, description, systemPrompt }: { id: string; name?: string; description?: string; systemPrompt?: string }) => {
         const [agent, err] = await this.agentService.update(id, {
           name,
           description,

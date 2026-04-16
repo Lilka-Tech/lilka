@@ -2,7 +2,7 @@ import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeade
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
@@ -10,7 +10,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useSkillsData } from '../../../../hooks/useSkillsData';
 import { SkillIDE } from '../SkillIDE';
 import {
   skillDangerZone,
@@ -25,15 +25,9 @@ import {
 
 export const SkillDetailPage: React.FC = () => {
   const { selectedSkillId, setActivePanel } = useWorkspace();
-  const utils = trpc.useUtils();
+  const { skill, skillGroups, isLoading, updateSkill, deleteSkillFile, utils } = useSkillsData(selectedSkillId ?? undefined);
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { confirm, dialogProps } = useConfirm();
-
-  const { data: skill, isLoading } = trpc.skillRouter.querySkillById.useQuery(
-    selectedSkillId || '',
-    { enabled: !!selectedSkillId },
-  );
-  const { data: skillGroups } = trpc.skillGroupRouter.querySkillGroups.useQuery();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -43,31 +37,19 @@ export const SkillDetailPage: React.FC = () => {
     if (skill) {
       setName(skill.name || '');
       setDescription(skill.description || '');
-      setGroupId((skill as any).groupId ?? null);
+      setGroupId((skill as { groupId?: string | null }).groupId ?? null);
     }
   }, [skill]);
 
-  const updateSkill = trpc.skillRouter.updateSkill.useMutation({
-    onSuccess: () => {
-      utils.skillRouter.querySkills.invalidate();
-      utils.skillRouter.querySkillById.invalidate(selectedSkillId || '');
-      utils.skillGroupRouter.querySkillGroups.invalidate();
-    },
-    onError: (err) => showError(`Erro ao salvar: ${err.message}`),
-  });
-
-  const deleteSkill = trpc.skillRouter.deleteSkillFile.useMutation({
-    onSuccess: () => {
-      utils.skillRouter.querySkills.invalidate();
-      showSuccess('Skill excluída.');
-      setActivePanel('SKILLS');
-    },
-    onError: (err) => showError(`Erro ao excluir: ${err.message}`),
-  });
-
   const debouncedSave = useDebouncedCallback((field: string, value: string) => {
     if (selectedSkillId) {
-      updateSkill.mutate({ id: selectedSkillId, [field]: value });
+      updateSkill.mutate(
+        { id: selectedSkillId, [field]: value },
+        {
+          onSuccess: () => utils.skillGroupRouter.querySkillGroups.invalidate(),
+          onError: (err) => showError(`Erro ao salvar: ${err.message}`),
+        },
+      );
     }
   });
 
@@ -92,10 +74,16 @@ export const SkillDetailPage: React.FC = () => {
       const newGroupId = value === '' ? null : value;
       setGroupId(newGroupId);
       if (selectedSkillId) {
-        updateSkill.mutate({ id: selectedSkillId, groupId: newGroupId });
+        updateSkill.mutate(
+          { id: selectedSkillId, groupId: newGroupId },
+          {
+            onSuccess: () => utils.skillGroupRouter.querySkillGroups.invalidate(),
+            onError: (err) => showError(`Erro ao salvar: ${err.message}`),
+          },
+        );
       }
     },
-    [selectedSkillId, updateSkill],
+    [selectedSkillId, updateSkill, utils, showError],
   );
 
   const handleDelete = async () => {
@@ -105,7 +93,16 @@ export const SkillDetailPage: React.FC = () => {
       message: 'Tem certeza que deseja excluir esta skill? Essa ação não pode ser desfeita.',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteSkill.mutate({ id: selectedSkillId });
+    if (confirmed) deleteSkillFile.mutate(
+      { id: selectedSkillId },
+      {
+        onSuccess: () => {
+          showSuccess('Skill excluída.');
+          setActivePanel('SKILLS');
+        },
+        onError: (err) => showError(`Erro ao excluir: ${err.message}`),
+      },
+    );
   };
 
   if (isLoading) {
@@ -139,28 +136,13 @@ export const SkillDetailPage: React.FC = () => {
       <PanelHeader title={skill.name} icon="sparkles" onBack={() => setActivePanel('SKILLS')} />
       <div className={cn(skillsBody, skillEditBody)}>
         <div className={skillEditFields}>
-          <FormField
-            label="Nome"
-            id="skill-name"
-            value={name}
-            onChange={(e) => handleNameChange(e.target.value)}
-          />
-          <FormField
-            label="Descrição"
-            id="skill-description"
-            value={description}
-            onChange={(e) => handleDescriptionChange(e.target.value)}
-          />
+          <FormField label="Nome" id="skill-name" value={name} onChange={(e) => handleNameChange(e.target.value)} />
+          <FormField label="Descrição" id="skill-description" value={description} onChange={(e) => handleDescriptionChange(e.target.value)} />
           <div className="form-field">
             <label className="form-field__label" htmlFor="skill-group">
               Grupo
             </label>
-            <select
-              id="skill-group"
-              className="form-field__input"
-              value={groupId ?? ''}
-              onChange={(e) => handleGroupChange(e.target.value)}
-            >
+            <select id="skill-group" className="form-field__input" value={groupId ?? ''} onChange={(e) => handleGroupChange(e.target.value)}>
               <option value="">Sem grupo</option>
               {(skillGroups ?? []).map((g) => (
                 <option key={g.id} value={g.id}>

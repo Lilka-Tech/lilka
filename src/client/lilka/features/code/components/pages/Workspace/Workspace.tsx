@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
 import { useProject } from '../../../contexts/ProjectContext';
 import { useActivityBar } from '../../../hooks/useActivityBar';
@@ -55,17 +55,11 @@ export function Workspace() {
   if (showFolderInput) {
     return (
       <>
-        {showFolderBrowser && (
-          <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />
-        )}
+        {showFolderBrowser && <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />}
         <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-[color:var(--surface-basis)] font-[var(--font-family-base)] text-[color:var(--on-surface)]">
           <div className="text-center">
-            <h2 className="mb-2 mt-0 text-base font-medium text-[color:var(--on-surface)]">
-              Lilka Code
-            </h2>
-            <p className="m-0 text-sm text-[color:var(--on-surface-variant)]">
-              Open a project folder to get started
-            </p>
+            <h2 className="mb-2 mt-0 text-base font-medium text-[color:var(--on-surface)]">Lilka Code</h2>
+            <p className="m-0 text-sm text-[color:var(--on-surface-variant)]">Open a project folder to get started</p>
           </div>
 
           <button
@@ -102,17 +96,13 @@ export function Workspace() {
 
   return (
     <>
-      {showFolderBrowser && (
-        <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />
-      )}
+      {showFolderBrowser && <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />}
       <IDELayout
         visibility={visibility}
         titleBar={
           <div className="flex h-8 flex-shrink-0 items-center justify-between border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-3">
             <div className="flex items-center gap-3">
-              <span className="text-[12px] font-medium text-[color:var(--on-surface-variant)]">
-                Lilka Code
-              </span>
+              <span className="text-[12px] font-medium text-[color:var(--on-surface-variant)]">Lilka Code</span>
               <button
                 type="button"
                 className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-transparent bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),border-color_var(--transition-fast),color_var(--transition-fast)] hover:border-[color:var(--outline)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
@@ -125,25 +115,13 @@ export function Workspace() {
               </button>
             </div>
             <div className="flex items-center gap-1">
-              <TitleBarButton
-                label={visibility.leftSidebar ? 'Hide sidebar' : 'Show sidebar'}
-                onClick={toggleLeftSidebar}
-                active={visibility.leftSidebar}
-              >
+              <TitleBarButton label={visibility.leftSidebar ? 'Hide sidebar' : 'Show sidebar'} onClick={toggleLeftSidebar} active={visibility.leftSidebar}>
                 <Icon name="panel-left" size={14} />
               </TitleBarButton>
-              <TitleBarButton
-                label={visibility.bottomPanel ? 'Hide terminal' : 'Show terminal'}
-                onClick={toggleBottomPanel}
-                active={visibility.bottomPanel}
-              >
+              <TitleBarButton label={visibility.bottomPanel ? 'Hide terminal' : 'Show terminal'} onClick={toggleBottomPanel} active={visibility.bottomPanel}>
                 <Icon name="terminal" size={14} />
               </TitleBarButton>
-              <TitleBarButton
-                label={visibility.rightSidebar ? 'Hide chat' : 'Show chat'}
-                onClick={toggleRightSidebar}
-                active={visibility.rightSidebar}
-              >
+              <TitleBarButton label={visibility.rightSidebar ? 'Hide chat' : 'Show chat'} onClick={toggleRightSidebar} active={visibility.rightSidebar}>
                 <Icon name="panel-right" size={14} />
               </TitleBarButton>
             </div>
@@ -159,17 +137,7 @@ export function Workspace() {
   );
 }
 
-function TitleBarButton({
-  children,
-  label,
-  onClick,
-  active,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  active: boolean;
-}) {
+function TitleBarButton({ children, label, onClick, active }: { children: React.ReactNode; label: string; onClick: () => void; active: boolean }) {
   return (
     <button
       type="button"

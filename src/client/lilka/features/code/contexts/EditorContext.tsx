@@ -63,13 +63,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     setOpenFiles((prev) => prev.map((f) => (f.path === path ? { ...f, isDirty: dirty } : f)));
   }, []);
 
-  return (
-    <EditorContext.Provider
-      value={{ openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty }}
-    >
-      {children}
-    </EditorContext.Provider>
-  );
+  return <EditorContext.Provider value={{ openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty }}>{children}</EditorContext.Provider>;
 }
 
 export function useEditor() {

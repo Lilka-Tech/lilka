@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import { skillCardChip, skillsChipsGrid, skillsSearch, skillsSearchBar } from '../skills-styles';
@@ -15,15 +15,7 @@ interface SearchSkillsProps {
   onView: (skill: OnlineSkill) => void;
 }
 
-export const SearchSkills: React.FC<SearchSkillsProps> = ({
-  searchQuery,
-  searchResults,
-  searching,
-  searchError,
-  onQueryChange,
-  onSearch,
-  onView,
-}) => {
+export const SearchSkills: React.FC<SearchSkillsProps> = ({ searchQuery, searchResults, searching, searchError, onQueryChange, onSearch, onView }) => {
   return (
     <div className={skillsSearch}>
       <div className={skillsSearchBar}>
@@ -48,13 +40,7 @@ export const SearchSkills: React.FC<SearchSkillsProps> = ({
       {searchResults.length > 0 ? (
         <div className={skillsChipsGrid}>
           {searchResults.map((skill) => (
-            <button
-              key={skill.repo}
-              type="button"
-              className={skillCardChip}
-              onClick={() => onView(skill)}
-              title={skill.description || skill.repo}
-            >
+            <button key={skill.repo} type="button" className={skillCardChip} onClick={() => onView(skill)} title={skill.description || skill.repo}>
               {skill.name}
             </button>
           ))}

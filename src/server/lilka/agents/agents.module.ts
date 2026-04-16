@@ -7,7 +7,7 @@ import { ToolsModule } from '../tools/tools.module';
 import { AgentServiceContract } from './domain/contracts/agent-service.contract';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentToolPermissionEntity } from './domain/entities/agent-tool-permission.entity';
-import { AgentsRepository } from './domain/repositories/agents.repository';
+import { AgentRepository } from './domain/repositories/agent.repository';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { GetAgentWithToolsUseCase } from './domain/use-cases/get-agent-with-tools.use-case';
@@ -21,16 +21,11 @@ import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([AgentEntity, AgentToolPermissionEntity]),
-    ModelsModule,
-    SkillsModule,
-    ToolsModule,
-  ],
+  imports: [TypeOrmModule.forFeature([AgentEntity, AgentToolPermissionEntity]), ModelsModule, SkillsModule, ToolsModule],
 
   providers: [
     AgentRouter,
-    AgentsRepository,
+    AgentRepository,
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
     CreateAgentUseCase,

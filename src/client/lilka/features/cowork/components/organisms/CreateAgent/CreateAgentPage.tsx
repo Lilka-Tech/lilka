@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
-import { trpc } from '@/client/lilka/service';
+import { useCreateAgent } from '../../../hooks/useCreateAgent';
 import { useModels } from '../../../hooks/useModels';
 import { ModelPicker } from '../../ModelPicker/ModelPicker';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
@@ -12,19 +12,12 @@ import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 
 export const CreateAgentPage: React.FC = () => {
   const { setActivePanel } = usePanel();
-  const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
   const { models } = useModels();
 
-  const createAgent = trpc.agentRouter.createAgent.useMutation({
-    onSuccess: () => {
-      utils.agentRouter.queryAgents.invalidate();
-      setActivePanel('AGENTS_DASHBOARD');
-    },
-    onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Erro desconhecido';
-      showError(`Erro ao criar agente: ${message}`);
-    },
+  const { createAgent } = useCreateAgent({
+    onSuccess: () => setActivePanel('AGENTS_DASHBOARD'),
+    onError: (message) => showError(message),
   });
 
   const [formData, setFormData] = useState({
@@ -74,14 +67,7 @@ export const CreateAgentPage: React.FC = () => {
         <div className="flex flex-col gap-[var(--spacing-4)] max-w-[640px]">
           <Typography variant="title">Informações Básicas</Typography>
 
-          <FormField
-            id="name"
-            label="Nome do Agente"
-            placeholder="Ex: Assistente de Código"
-            value={formData.name}
-            onChange={handleChange}
-            fullWidth
-          />
+          <FormField id="name" label="Nome do Agente" placeholder="Ex: Assistente de Código" value={formData.name} onChange={handleChange} fullWidth />
 
           <FormField
             id="description"
@@ -122,8 +108,7 @@ export const CreateAgentPage: React.FC = () => {
             />
             {!formData.modelId && (
               <Typography variant="label" color="surface-variant" className="field-helper">
-                Obrigatório. Se não há modelos, configure um provedor com chave de API em
-                Configurações.
+                Obrigatório. Se não há modelos, configure um provedor com chave de API em Configurações.
               </Typography>
             )}
           </div>
@@ -142,14 +127,7 @@ export const CreateAgentPage: React.FC = () => {
               value={formData.temperature}
               onChange={handleChange}
             />
-            <FormField
-              id="maxTokens"
-              label="Max Tokens (Opcional)"
-              type="number"
-              placeholder="Ex: 4096"
-              value={formData.maxTokens}
-              onChange={handleChange}
-            />
+            <FormField id="maxTokens" label="Max Tokens (Opcional)" type="number" placeholder="Ex: 4096" value={formData.maxTokens} onChange={handleChange} />
           </div>
         </div>
 

@@ -1,19 +1,21 @@
 import type React from 'react';
-import { AgenciesDashboard } from '../../../../cowork/components/organisms/AgenciesDashboard/AgenciesDashboard';
-import { AgencyDetailPage } from '../../../../cowork/components/organisms/AgencyDetail/AgencyDetailPage';
-import { AgentDetailPage } from '../../../../cowork/components/organisms/AgentDetail/AgentDetailPage';
-import { AgentsDashboard } from '../../../../cowork/components/organisms/AgentsDashboard/AgentsDashboard';
-import { CommandsDashboard } from '../../../../cowork/components/organisms/CommandsDashboard/CommandsDashboard';
-import { CreateAgencyPage } from '../../../../cowork/components/organisms/CreateAgency/CreateAgencyPage';
-import { CreateAgentPage } from '../../../../cowork/components/organisms/CreateAgent/CreateAgentPage';
-import { CreateCommandPage } from '../../../../cowork/components/organisms/CreateCommand/CreateCommandPage';
-import { OnlineSkillDetailPage } from '../../../../cowork/components/organisms/SkillsDashboard/OnlineSkillDetailPage';
-import { SkillDetailPage } from '../../../../cowork/components/organisms/SkillsDashboard/SkillDetailPage';
-import { SkillsDashboard } from '../../../../cowork/components/organisms/SkillsDashboard/SkillsDashboard';
-import { TasksDashboard } from '../../../../cowork/components/organisms/TasksDashboard/TasksDashboard';
-import { TriggerDetailPage } from '../../../../cowork/components/organisms/TriggersDashboard/TriggerDetailPage';
-import { TriggersDashboard } from '../../../../cowork/components/organisms/TriggersDashboard/TriggersDashboard';
-import type { PanelType } from '../../../../cowork/components/pages/Workspace/WorkspaceContext';
+import type { PanelType } from '@/client/lilka/types/panel';
+import {
+  AgenciesDashboard,
+  AgencyDetailPage,
+  AgentDetailPage,
+  AgentsDashboard,
+  CommandsDashboard,
+  CreateAgencyPage,
+  CreateAgentPage,
+  CreateCommandPage,
+  OnlineSkillDetailPage,
+  SkillDetailPage,
+  SkillsDashboard,
+  TasksDashboard,
+  TriggerDetailPage,
+  TriggersDashboard,
+} from '@/client/lilka/features/cowork/components/organisms';
 import type { LocalPanel } from '../ManagementNav/ManagementNav';
 import { MarketplaceDashboard } from '../MarketplaceDashboard/MarketplaceDashboard';
 import { SettingsPage } from '../SettingsPage/SettingsPage';
@@ -23,10 +25,7 @@ export interface ManagementContentProps {
   workspacePanel: PanelType;
 }
 
-export const ManagementContent: React.FC<ManagementContentProps> = ({
-  localPanel,
-  workspacePanel,
-}) => {
+export const ManagementContent: React.FC<ManagementContentProps> = ({ localPanel, workspacePanel }) => {
   // Local-only panels
   if (localPanel === 'MARKETPLACE') return <MarketplaceDashboard />;
   if (localPanel === 'SETTINGS') return <SettingsPage />;

@@ -6,7 +6,8 @@ import { AgencyServiceContract } from './domain/contracts/agency-service.contrac
 import { StepContract } from './domain/contracts/step.contract';
 import { AgencyEntity } from './domain/entities/agency.entity';
 import { AgencyRepository } from './domain/repositories/agency.repository';
-import { AgencyOutputWriterService } from './domain/services/agency-output-writer.service';
+import { AgencyOutputWriterContract } from './domain/contracts/agency-output-writer.contract';
+import { AgencyOutputWriterAdapter } from './outbound/adapters/agency-output-writer.adapter';
 import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from './domain/use-cases/delete-agency.use-case';
 import { QueryAgenciesUseCase } from './domain/use-cases/query-agencies.use-case';
@@ -23,7 +24,7 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
   providers: [
     AgencyRouter,
     AgencyRepository,
-    AgencyOutputWriterService,
+    AgencyOutputWriterAdapter,
     QueryAgenciesUseCase,
     QueryAgencyByIdUseCase,
     CreateAgencyUseCase,
@@ -33,6 +34,10 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
     AgencyFormatter,
     DomainErrorMapper,
     AgencyAdapter,
+    {
+      provide: AgencyOutputWriterContract,
+      useClass: AgencyOutputWriterAdapter,
+    },
     {
       provide: AgencyServiceContract,
       useClass: AgencyAdapter,

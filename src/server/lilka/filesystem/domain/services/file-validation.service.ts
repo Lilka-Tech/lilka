@@ -1,12 +1,15 @@
 import { homedir } from 'node:os';
 import { relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 const ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
 const MAX_PATH_LENGTH = 4096;
 
 @Injectable()
 export class FileValidationService {
+  constructor(private readonly logger: PinoLogger) {}
+
   validatePath(userPath: string): string {
     if (!userPath || userPath.length > MAX_PATH_LENGTH) {
       throw new Error('Invalid path');
@@ -29,12 +32,7 @@ export class FileValidationService {
     return resolved;
   }
 
-  formatDirEntry(entry: {
-    name: string;
-    isDirectory: boolean;
-    size?: number;
-    mtime?: Date;
-  }): string {
+  formatDirEntry(entry: { name: string; isDirectory: boolean; size?: number; mtime?: Date }): string {
     const type = entry.isDirectory ? 'd' : '-';
     const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
     const size = entry.size?.toString().padStart(10) || '0'.repeat(10);

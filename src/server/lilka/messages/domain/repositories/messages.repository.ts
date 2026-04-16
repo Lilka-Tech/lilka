@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { MessageEntity } from '../entities/message.entity';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class MessagesRepository {
@@ -10,36 +10,44 @@ export class MessagesRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
-  ) {
-    this.logger.setContext(MessagesRepository.name);
-  }
+  ) {}
 
   // ----- Messages -----
 
   async findById(id: string): Promise<MessageEntity | null> {
-    this.logger.info(`Fetching message by id: ${id}`);
-    return this.messageRepo.findOne({ where: { id: id as string } });
+    this.logger.info(`input=${id}`);
+    const result = this.messageRepo.findOne({ where: { id: id as string } });
+    this.logger.info('completed');
+    return result;
   }
 
   async findHistoryByTaskId(taskId: string): Promise<MessageEntity[]> {
-    this.logger.info(`Fetching history for task: ${taskId}`);
-    return this.messageRepo.find({
+    this.logger.info(`input=${taskId}`);
+    const result = this.messageRepo.find({
       where: { task: { id: taskId as string } },
       order: { createdAt: 'ASC' },
     });
+    this.logger.info('completed');
+    return result;
   }
 
   createMessageDraft(data: Partial<MessageEntity>): MessageEntity {
-    return this.messageRepo.create(data);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const result = this.messageRepo.create(data);
+    this.logger.info('completed');
+    return result;
   }
 
   async saveMessage(message: MessageEntity): Promise<MessageEntity> {
-    this.logger.info(`Saving message: ${message.id || 'new'}`);
-    return this.messageRepo.save(message);
+    this.logger.info(`input=${message.id || 'new'}`);
+    const result = this.messageRepo.save(message);
+    this.logger.info('completed');
+    return result;
   }
 
   async updateMessageContent(id: string, content: string): Promise<void> {
-    this.logger.info(`Updating content for message: ${id}`);
+    this.logger.info(`input=${JSON.stringify({ id, content })}`);
     await this.messageRepo.update(id as string, { content });
+    this.logger.info('completed');
   }
 }

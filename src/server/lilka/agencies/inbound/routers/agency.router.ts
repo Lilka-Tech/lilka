@@ -1,3 +1,5 @@
+import { Inject } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateAgencyInput,
@@ -22,6 +24,7 @@ import { AgencyFormatter } from '../formatters/agency.formatter';
 @Router({ alias: 'agencyRouter' })
 export class AgencyRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryAgenciesUseCase: QueryAgenciesUseCase,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
     private readonly createAgencyUseCase: CreateAgencyUseCase,
@@ -29,15 +32,23 @@ export class AgencyRouter {
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly writeAgencyOutputUseCase: WriteAgencyOutputUseCase,
     private readonly agencyFormatter: AgencyFormatter,
-    private readonly domainErrorMapper: DomainErrorMapper,
+    @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
 
   @Query({
     output: AgencyResponseDto.QueryAgenciesOutput,
   })
   async queryAgencies() {
-    const agencies = await this.queryAgenciesUseCase.execute();
-    return this.agencyFormatter.toAgencyListResponse(agencies);
+    this.logger.info(`input={}`);
+    try {
+      const agencies = await this.queryAgenciesUseCase.execute();
+      const result = this.agencyFormatter.toAgencyListResponse(agencies);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -45,8 +56,16 @@ export class AgencyRouter {
     output: AgencyResponseDto.QueryAgencyByIdOutput,
   })
   async queryAgencyById(@Input() id: string) {
-    const agency = await this.queryAgencyByIdUseCase.execute(id);
-    return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const agency = await this.queryAgencyByIdUseCase.execute(id);
+      const result = agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -54,10 +73,16 @@ export class AgencyRouter {
     output: AgencyResponseDto.MutationCreateAgencyOutput,
   })
   async createAgency(@Input() data: CreateAgencyInput) {
-    const agency = await this.domainErrorMapper.runMapped(() =>
-      this.createAgencyUseCase.execute(data),
-    );
-    return this.agencyFormatter.toAgencyResponse(agency);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const agency = await this.domainErrorMapper.runMapped(() => this.createAgencyUseCase.execute(data));
+      const result = this.agencyFormatter.toAgencyResponse(agency);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -65,26 +90,46 @@ export class AgencyRouter {
     output: AgencyResponseDto.MutationUpdateAgencyOutput,
   })
   async updateAgency(@Input() data: UpdateAgencyInput) {
-    const agency = await this.domainErrorMapper.runMapped(() =>
-      this.updateAgencyUseCase.execute(data),
-    );
-    return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const agency = await this.domainErrorMapper.runMapped(() => this.updateAgencyUseCase.execute(data));
+      const result = agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationDeleteAgencyInput,
     output: AgencyResponseDto.MutationDeleteAgencyOutput,
   })
-  deleteAgency(@Input() id: string) {
-    return this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(id));
+  async deleteAgency(@Input() id: string) {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(id));
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationWriteAgencyOutputInput,
   })
-  writeOutput(@Input() data: WriteAgencyOutputInput) {
-    return this.domainErrorMapper.runMapped(() =>
-      this.writeAgencyOutputUseCase.execute(data.agencyId, data.output),
-    );
+  async writeOutput(@Input() data: WriteAgencyOutputInput) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.domainErrorMapper.runMapped(() => this.writeAgencyOutputUseCase.execute(data.agencyId, data.output));
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

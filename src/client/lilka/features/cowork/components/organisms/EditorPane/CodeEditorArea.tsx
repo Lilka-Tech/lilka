@@ -1,22 +1,17 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
-import { trpc } from '@/client/lilka/service';
+import { Typography } from '@/client/lilka/components/ui/typography';
+import { useFileContentData } from '../../../hooks/useFileContentData';
 import { useSelection } from '../../pages/Workspace/WorkspaceContext';
 
 export interface CodeEditorAreaProps {
   codeString?: string;
 }
 
-export const CodeEditorArea: React.FC<CodeEditorAreaProps> = ({
-  codeString = '// code goes here...',
-}) => {
+export const CodeEditorArea: React.FC<CodeEditorAreaProps> = ({ codeString = '// code goes here...' }) => {
   const { selectedFilePath } = useSelection();
 
-  const { data: fileContent, isLoading } = trpc.filesystemRouter.readFile.useQuery(
-    selectedFilePath || '',
-    { enabled: !!selectedFilePath },
-  );
+  const { content: fileContent, isLoading } = useFileContentData(selectedFilePath ?? undefined);
 
   const fileName = selectedFilePath?.split('/').pop() || 'main.ts';
   const displayContent = fileContent ?? codeString;

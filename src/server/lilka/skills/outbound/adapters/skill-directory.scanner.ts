@@ -2,9 +2,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class SkillDirectoryScanner {
+  constructor(private readonly logger: PinoLogger) {}
+
   getSkillDirectories(): string[] {
     const homeDir = os.homedir();
 
@@ -18,14 +21,14 @@ export class SkillDirectoryScanner {
       path.join(homeDir, '.cline', 'skills'),
     ];
 
-    // Discover plugin cache skill directories (e.g. ~/.claude/plugins/cache/*/skills/)
+    this.logger.debug({ dirs }, 'Base skill directories');
+
     const pluginCacheDir = path.join(homeDir, '.claude', 'plugins', 'cache');
     try {
       const pluginDirs = fs.readdirSync(pluginCacheDir, { withFileTypes: true });
       for (const pluginDir of pluginDirs) {
         if (!pluginDir.isDirectory()) continue;
         const pluginPath = path.join(pluginCacheDir, pluginDir.name);
-        // Handle versioned plugins (e.g. superpowers/5.0.6/skills/)
         try {
           const versions = fs.readdirSync(pluginPath, { withFileTypes: true });
           for (const version of versions) {
@@ -36,7 +39,6 @@ export class SkillDirectoryScanner {
             }
           }
         } catch {
-          // Not a versioned plugin, check direct skills/ folder
           const skillsPath = path.join(pluginPath, 'skills');
           if (fs.existsSync(skillsPath)) {
             dirs.push(skillsPath);
@@ -44,9 +46,10 @@ export class SkillDirectoryScanner {
         }
       }
     } catch {
-      // Plugin cache dir doesn't exist, skip
+      this.logger.debug('Plugin cache dir does not exist');
     }
 
+    this.logger.debug({ totalDirs: dirs.length }, 'Total skill directories discovered');
     return dirs;
   }
 
@@ -55,8 +58,10 @@ export class SkillDirectoryScanner {
 
     try {
       fs.mkdirSync(dir, { recursive: true });
+      this.logger.info({ dir }, 'Created skill directory');
       return true;
-    } catch {
+    } catch (error) {
+      this.logger.error({ dir, error: error instanceof Error ? error.message : String(error) }, 'Failed to create skill directory');
       return false;
     }
   }
@@ -67,7 +72,9 @@ export class SkillDirectoryScanner {
       if (!stat.isFile()) return false;
 
       const ext = path.extname(filePath);
-      return ['.md', '.txt', '.json'].includes(ext);
+      const valid = ['.md', '.txt', '.json'].includes(ext);
+      this.logger.trace({ filePath, valid }, 'Validated skill file');
+      return valid;
     } catch {
       return false;
     }

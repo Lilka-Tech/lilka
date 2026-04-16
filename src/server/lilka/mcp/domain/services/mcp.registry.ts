@@ -45,9 +45,7 @@ export class McpRegistry {
     try {
       await Promise.race([
         client.connect(transport),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('MCP connection timeout')), MCP_CONNECTION_TIMEOUT_MS),
-        ),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('MCP connection timeout')), MCP_CONNECTION_TIMEOUT_MS)),
       ]);
       this.clients.set(mcp.id, client);
       await this.registerMcpTools(mcp, client);
@@ -71,9 +69,7 @@ export class McpRegistry {
     }
   }
 
-  private createTransport(
-    mcp: McpEntity,
-  ): StdioClientTransport | StreamableHTTPClientTransport | null {
+  private createTransport(mcp: McpEntity): StdioClientTransport | StreamableHTTPClientTransport | null {
     if (mcp.transport === 'stdio' && mcp.command) {
       const args = mcp.args || [];
       const env = { ...process.env, ...(mcp.envData || {}) } as Record<string, string>;
@@ -114,8 +110,6 @@ export class McpRegistry {
     }
 
     this.registeredTools.set(mcp.id, addedToolNames);
-    this.logger.info(
-      `Connected ${mcp.name} offering ${tools.length} tools: ${addedToolNames.join(', ')}`,
-    );
+    this.logger.info(`Connected ${mcp.name} offering ${tools.length} tools: ${addedToolNames.join(', ')}`);
   }
 }

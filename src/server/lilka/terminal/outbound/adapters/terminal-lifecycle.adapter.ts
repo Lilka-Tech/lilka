@@ -1,17 +1,22 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { TerminalService } from '../../domain/services/terminal.service';
 
-/**
- * Framework adapter that bridges NestJS shutdown events to the
- * framework-agnostic {@link TerminalService}. Keeping `OnModuleDestroy` out
- * of the domain layer is required by the hexagonal architecture spec — the
- * domain service already exposes `destroyAll()` as a plain method.
- */
 @Injectable()
 export class TerminalLifecycleAdapter implements OnModuleDestroy {
-  constructor(private readonly terminalService: TerminalService) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly terminalService: TerminalService,
+  ) {}
 
   onModuleDestroy(): void {
-    this.terminalService.destroyAll();
+    this.logger.info(`input=`);
+    try {
+      this.terminalService.destroyAll();
+      this.logger.info(`completed`);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+    }
   }
 }

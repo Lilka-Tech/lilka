@@ -35,9 +35,8 @@ export const TerminalResizeInput = TerminalDtoHelper.TerminalResizeInput;
 export const TerminalSubscribeInput = TerminalDtoHelper.TerminalSubscribeInput;
 export const TerminalWriteInput = TerminalDtoHelper.TerminalWriteInput;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { TerminalResponseDto } from '../../inbound/response-dtos/terminal.response-dto';
 export const TerminalSessionOutput = TerminalResponseDto.TerminalSessionResponse;
 export const TerminalDataOutput = TerminalResponseDto.TerminalDataResponse;
-export type TerminalSessionOutput = z.infer<typeof TerminalResponseDto.TerminalSessionResponse>;
-export type TerminalDataOutput = z.infer<typeof TerminalResponseDto.TerminalDataResponse>;
+

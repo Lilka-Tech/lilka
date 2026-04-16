@@ -13,43 +13,26 @@ export interface NamedRecord {
   name: string;
 }
 
-export function getToolPermissionState(
-  permissions: AgentToolPermissionRecord[],
-  toolId: string,
-): ToolPermissionState {
+export function getToolPermissionState(permissions: AgentToolPermissionRecord[], toolId: string): ToolPermissionState {
   const permission = permissions.find((item) => item.toolId === toolId);
   if (!permission) return 'denied';
   return permission.needsApproval ? 'ask' : 'allowed';
 }
 
-export function buildUpdatedToolPermissions(
-  permissions: AgentToolPermissionRecord[],
-  toolId: string,
-  state: ToolPermissionState,
-): AgentToolPermissionRecord[] {
+export function buildUpdatedToolPermissions(permissions: AgentToolPermissionRecord[], toolId: string, state: ToolPermissionState): AgentToolPermissionRecord[] {
   if (state === 'denied') {
     return permissions.filter((item) => item.toolId !== toolId);
   }
 
-  return [
-    ...permissions.filter((item) => item.toolId !== toolId),
-    { toolId, needsApproval: state === 'ask' },
-  ];
+  return [...permissions.filter((item) => item.toolId !== toolId), { toolId, needsApproval: state === 'ask' }];
 }
 
-export function buildUpdatedSkillIds(
-  skills: AgentSkillRecord[],
-  skillId: string,
-  enabled: boolean,
-): string[] {
+export function buildUpdatedSkillIds(skills: AgentSkillRecord[], skillId: string, enabled: boolean): string[] {
   const currentIds = skills.map((item) => item.id);
   return enabled ? [...currentIds, skillId] : currentIds.filter((id) => id !== skillId);
 }
 
-export function sortAndFilterByName<T extends NamedRecord>(
-  items: T[] | undefined,
-  query: string,
-): T[] {
+export function sortAndFilterByName<T extends NamedRecord>(items: T[] | undefined, query: string): T[] {
   if (!items?.length) return [];
 
   const sortedItems = [...items].sort((a, b) => a.name.localeCompare(b.name));
@@ -83,10 +66,7 @@ export interface ToolGroupWithPermissions {
   tools: ToolWithPermission[];
 }
 
-export function buildToolGroupsWithPermissions(
-  groups: ToolGroupDto[],
-  permissions: AgentToolPermissionRecord[],
-): ToolGroupWithPermissions[] {
+export function buildToolGroupsWithPermissions(groups: ToolGroupDto[], permissions: AgentToolPermissionRecord[]): ToolGroupWithPermissions[] {
   return groups.map((group) => ({
     ...group,
     tools: group.tools
@@ -98,10 +78,7 @@ export function buildToolGroupsWithPermissions(
   }));
 }
 
-export function filterToolGroups(
-  groups: ToolGroupWithPermissions[],
-  query: string,
-): ToolGroupWithPermissions[] {
+export function filterToolGroups(groups: ToolGroupWithPermissions[], query: string): ToolGroupWithPermissions[] {
   if (!query.trim()) return groups;
   const normalized = query.toLowerCase();
   return groups
@@ -120,10 +97,7 @@ export function buildGroupToolPermissions(
   const groupToolIds = new Set(groupTools.map((t) => t.id));
   const otherPermissions = currentPermissions.filter((p) => !groupToolIds.has(p.toolId));
   if (state === 'denied') return otherPermissions;
-  return [
-    ...otherPermissions,
-    ...groupTools.map((tool) => ({ toolId: tool.id, needsApproval: false })),
-  ];
+  return [...otherPermissions, ...groupTools.map((tool) => ({ toolId: tool.id, needsApproval: false }))];
 }
 
 // ── Skill Groups ──────────────────────────────────────────────
@@ -177,10 +151,7 @@ export function buildSkillGroupsWithState(
   return result;
 }
 
-export function filterSkillGroups(
-  groups: SkillGroupWithState[],
-  query: string,
-): SkillGroupWithState[] {
+export function filterSkillGroups(groups: SkillGroupWithState[], query: string): SkillGroupWithState[] {
   if (!query.trim()) return groups;
   const normalized = query.toLowerCase();
   return groups
@@ -191,11 +162,7 @@ export function filterSkillGroups(
     .filter((group) => group.skills.length > 0);
 }
 
-export function buildGroupSkillIds(
-  currentSkillIds: string[],
-  groupSkills: { id: string }[],
-  action: 'activate' | 'deactivate',
-): string[] {
+export function buildGroupSkillIds(currentSkillIds: string[], groupSkills: { id: string }[], action: 'activate' | 'deactivate'): string[] {
   const groupIds = new Set(groupSkills.map((s) => s.id));
   if (action === 'deactivate') {
     return currentSkillIds.filter((id) => !groupIds.has(id));

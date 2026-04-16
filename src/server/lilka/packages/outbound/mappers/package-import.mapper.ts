@@ -5,34 +5,13 @@ import type { CommandEntity } from '@/server/lilka/commands/domain/entities/comm
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import type {
-  PackageAgency,
-  PackageAgent,
-  PackageCommand,
-  PackageSkill,
-  PackageStep,
-} from '../../domain/types/package.types';
+import type { PackageAgency, PackageAgent, PackageCommand, PackageSkill, PackageStep } from '../../domain/types/package.types';
+import { type AgentCreateContext, PackageImportMapperContract, type SkillCreateContext, type StepCreateContext } from '../../domain/contracts/package-import-mapper.contract';
 
-export interface SkillCreateContext {
-  name: string;
-  groupId: string | null;
-}
-
-export interface AgentCreateContext {
-  name: string;
-  modelId: string | null;
-  skillIds: string[];
-}
-
-export interface StepCreateContext {
-  agencyId: string;
-  agentId: string | null;
-  subAgencyId: string | null;
-  parentId: string | null;
-}
+export { type SkillCreateContext, type AgentCreateContext, type StepCreateContext };
 
 @Injectable()
-export class PackageImportMapper {
+export class PackageImportMapper extends PackageImportMapperContract {
   toSkillCreatePayload(skill: PackageSkill, ctx: SkillCreateContext): Partial<SkillEntity> {
     return {
       name: ctx.name,
@@ -41,10 +20,7 @@ export class PackageImportMapper {
     };
   }
 
-  toSkillFileCreatePayload(
-    file: PackageSkill['files'][number],
-    skillId: string,
-  ): Partial<SkillFileEntity> {
+  toSkillFileCreatePayload(file: PackageSkill['files'][number], skillId: string): Partial<SkillFileEntity> {
     return {
       path: file.path,
       content: file.content,

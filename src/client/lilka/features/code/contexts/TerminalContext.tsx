@@ -31,13 +31,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
 
   const setActiveSession = useCallback((id: string) => setActiveSessionId(id), []);
 
-  return (
-    <TerminalContext.Provider
-      value={{ sessions, activeSessionId, addSession, removeSession, setActiveSession }}
-    >
-      {children}
-    </TerminalContext.Provider>
-  );
+  return <TerminalContext.Provider value={{ sessions, activeSessionId, addSession, removeSession, setActiveSession }}>{children}</TerminalContext.Provider>;
 }
 
 export function useTerminalContext() {

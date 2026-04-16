@@ -3,7 +3,7 @@ import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
-import { ToolRegistry } from '../../outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '../../outbound/adapters/tool-registry.adapter';
 import { ToolGroupsSeed } from './tool-groups.seed';
 
 @Injectable()

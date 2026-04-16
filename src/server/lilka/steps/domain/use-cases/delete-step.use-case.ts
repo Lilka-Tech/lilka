@@ -10,23 +10,24 @@ export class DeleteStepUseCase {
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
     private readonly eventPublisher: EventPublisherContract,
-  ) {
-    this.logger.setContext(DeleteStepUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<DeleteResult> {
-    this.logger.info(`Deleting step: ${id}`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
       const result = await this.stepRepository.delete(id);
       this.eventPublisher.publish('step.deleted', id);
+      this.logger.info(`completed`);
       return result;
     } catch (error) {
       if (this.isRestrictForeignKeyError(error)) {
         const step = await this.stepRepository.findById(id);
-        throw new Error(
-          `Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
+        this.logger.error(
+          `error=Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`,
         );
+        throw new Error(`Cannot delete step "${step?.name ?? id}": it is the return target of a quality gate. Remove the quality gate configuration first.`);
       }
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
     }
   }

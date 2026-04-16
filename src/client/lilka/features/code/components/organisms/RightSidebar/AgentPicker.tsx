@@ -1,4 +1,4 @@
-import { trpc } from '@/client/lilka/service';
+import { useAgentPickerData } from '../../../hooks/useAgentPickerData';
 
 interface AgentPickerProps {
   selectedAgentId: string | null;
@@ -6,7 +6,7 @@ interface AgentPickerProps {
 }
 
 export function AgentPicker({ selectedAgentId, onSelect }: AgentPickerProps) {
-  const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
+  const { agents } = useAgentPickerData();
   return (
     <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--outline-variant)' }}>
       <select

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@server/lilka/agents/domain/entities/agent.entity';
-import type { SubagentExecutorService } from '@server/lilka/messages/domain/services/subagent-executor.service';
+import type { SubagentExecutorContract } from '@server/lilka/messages/domain/contracts/subagent-executor.contract';
 import type { ModelEntity } from '@server/lilka/models/domain/entities/model.entity';
 import type { ChunkHandler } from './chunk-handler.type';
 import { PassthroughHandler } from './passthrough.handler';
@@ -12,12 +12,7 @@ import { ToolHandler } from './tool.handler';
 
 @Injectable()
 export class ChunkHandlerMapFactory {
-  createMap(
-    subagentExecutor: SubagentExecutorService,
-    agent: AgentEntity,
-    model: ModelEntity,
-    subagentToolNames: string[],
-  ): Map<string, ChunkHandler> {
+  createMap(subagentExecutor: SubagentExecutorContract, agent: AgentEntity, model: ModelEntity, subagentToolNames: string[]): Map<string, ChunkHandler> {
     const reasoning = new ReasoningHandler();
     const step = new StepHandler();
     const subagentTool = new SubagentToolHandler(subagentExecutor, agent, model);

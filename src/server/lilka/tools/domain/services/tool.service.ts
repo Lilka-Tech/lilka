@@ -2,17 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
-import { ToolsRepository } from '../repositories/tools.repository';
+import { ToolRepository } from '../repositories/tool.repository';
 import type { ToolQueryFilter } from '../types/tool-query-filter.type';
 
 @Injectable()
 export class ToolService {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly toolsRepository: ToolsRepository,
-  ) {
-    this.logger.setContext(ToolService.name);
-  }
+    private readonly toolsRepository: ToolRepository,
+  ) {}
 
   async queryTools(filter?: ToolQueryFilter): Promise<ToolEntity[]> {
     this.logger.info(`Querying tools with filter: ${JSON.stringify(filter)}`);

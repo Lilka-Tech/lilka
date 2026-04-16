@@ -38,19 +38,13 @@ export const ToolApproval: React.FC<ToolApprovalProps> = ({ approval, onRespond 
       <div className="flex items-center gap-[var(--spacing-2)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
         <span className="flex-shrink-0 text-sm text-[var(--warning-soft-fg)]">&#9888;</span>
         <span className="flex-1 text-xs font-semibold text-[var(--warning-soft-fg)]">
-          Aprovar execucao de{' '}
-          <span className="font-mono font-medium text-[var(--on-surface)]">
-            {approval.toolName}
-          </span>
-          ?
+          Aprovar execucao de <span className="font-mono font-medium text-[var(--on-surface)]">{approval.toolName}</span>?
         </span>
       </div>
 
       {hasArgs && (
         <div className="px-[var(--spacing-3)] pb-[var(--spacing-2)]">
-          <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--warning-soft-fg-muted)]">
-            args
-          </span>
+          <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--warning-soft-fg-muted)]">args</span>
           <pre className="m-0 max-h-[120px] overflow-y-auto rounded-[4px] bg-[var(--overlay-subtle)] p-[var(--spacing-2)] text-xs text-[var(--on-surface)] [white-space:pre-wrap] [word-break:break-all]">
             {JSON.stringify(approval.args, null, 2)}
           </pre>
@@ -58,20 +52,10 @@ export const ToolApproval: React.FC<ToolApprovalProps> = ({ approval, onRespond 
       )}
 
       <div className="flex gap-[var(--spacing-2)] border-t border-[var(--warning-soft-border-subtle)] bg-[rgba(250,204,21,0.02)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
-        <button
-          type="button"
-          className={cn(BTN_BASE, BTN_APPROVE)}
-          onClick={() => handleRespond(true)}
-          disabled={responding}
-        >
+        <button type="button" className={cn(BTN_BASE, BTN_APPROVE)} onClick={() => handleRespond(true)} disabled={responding}>
           Aprovar
         </button>
-        <button
-          type="button"
-          className={cn(BTN_BASE, BTN_DENY)}
-          onClick={() => handleRespond(false)}
-          disabled={responding}
-        >
+        <button type="button" className={cn(BTN_BASE, BTN_DENY)} onClick={() => handleRespond(false)} disabled={responding}>
           Negar
         </button>
       </div>

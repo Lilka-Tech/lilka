@@ -6,9 +6,7 @@ const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
 @Injectable()
 export class ToolApprovalService {
-  constructor(private readonly logger: PinoLogger) {
-    this.logger.setContext(ToolApprovalService.name);
-  }
+  constructor(private readonly logger: PinoLogger) {}
 
   private readonly pending = new Map<string, PendingApproval>();
 
@@ -33,9 +31,7 @@ export class ToolApprovalService {
     }
 
     if (entry.taskId !== taskId) {
-      this.logger.warn(
-        `[approval:forbidden] requestId="${requestId}" taskId mismatch (expected="${entry.taskId}", got="${taskId}")`,
-      );
+      this.logger.warn(`[approval:forbidden] requestId="${requestId}" taskId mismatch (expected="${entry.taskId}", got="${taskId}")`);
       return;
     }
 

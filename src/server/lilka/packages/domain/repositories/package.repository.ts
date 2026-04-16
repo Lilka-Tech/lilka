@@ -35,20 +35,12 @@ const AGENCY_EXPORT_RELATIONS = [
   'steps.parallelChildren.parent',
 ] as const;
 
-const AGENT_EXPORT_RELATIONS = [
-  'model',
-  'model.provider',
-  'toolPermissions',
-  'toolPermissions.tool',
-  'skills',
-  'skills.group',
-  'skills.files',
-] as const;
+const AGENT_EXPORT_RELATIONS = ['model', 'model.provider', 'toolPermissions', 'toolPermissions.tool', 'skills', 'skills.group', 'skills.files'] as const;
 
 const SKILL_EXPORT_RELATIONS = ['group', 'files'] as const;
 
 @Injectable()
-export class PackagesRepository {
+export class PackageRepository {
   constructor(
     private readonly logger: PinoLogger,
     @InjectRepository(AgencyEntity)
@@ -63,52 +55,67 @@ export class PackagesRepository {
     private readonly modelRepo: Repository<ModelEntity>,
     @InjectRepository(ToolEntity)
     private readonly toolRepo: Repository<ToolEntity>,
-  ) {
-    this.logger.setContext(PackagesRepository.name);
-  }
+  ) {}
 
   // ----- Export lookups -----
 
   async findAgencyForExport(id: string): Promise<AgencyEntity | null> {
-    this.logger.info(`Fetching agency ${id} for export`);
-    return this.agencyRepo.findOne({
+    this.logger.info(`input=${id}`);
+    const result = this.agencyRepo.findOne({
       where: { id },
       relations: [...AGENCY_EXPORT_RELATIONS],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findAgentForExport(id: string): Promise<AgentEntity | null> {
-    return this.agentRepo.findOne({
+    this.logger.info(`input=${id}`);
+    const result = this.agentRepo.findOne({
       where: { id },
       relations: [...AGENT_EXPORT_RELATIONS],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findSkillForExport(id: string): Promise<SkillEntity | null> {
-    return this.skillRepo.findOne({
+    this.logger.info(`input=${id}`);
+    const result = this.skillRepo.findOne({
       where: { id },
       relations: [...SKILL_EXPORT_RELATIONS],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findCommandsByAgentNames(agentNames: string[]): Promise<CommandEntity[]> {
+    this.logger.info(`input=${JSON.stringify(agentNames)}`);
     if (agentNames.length === 0) return [];
-    return this.commandRepo.find({
+    const result = this.commandRepo.find({
       where: { agent: { name: In(agentNames) } },
       relations: ['agent'],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   // ----- External ref lookups (used by validator + import) -----
 
   async findModelByNameWithProvider(name: string): Promise<ModelEntity | null> {
-    return this.modelRepo.findOne({
+    this.logger.info(`input=${name}`);
+    const result = this.modelRepo.findOne({
       where: { name },
       relations: ['provider'],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findToolByName(name: string): Promise<ToolEntity | null> {
-    return this.toolRepo.findOne({ where: { name } });
+    this.logger.info(`input=${name}`);
+    const result = this.toolRepo.findOne({ where: { name } });
+    this.logger.info('completed');
+    return result;
   }
 }

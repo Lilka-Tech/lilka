@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import type { ProviderEntity } from '../entities/provider.entity';
 import type { ProviderCreateData } from '../types/provider-create-data.type';
 import type { ProviderUpdateData } from '../types/provider-update-data.type';
@@ -18,6 +19,7 @@ export type { SyncAllModelsResult } from '../types/sync-all-models-result.type';
 @Injectable()
 export class ProviderService {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
     private readonly createProviderUseCase: CreateProviderUseCase,
@@ -27,26 +29,32 @@ export class ProviderService {
   ) {}
 
   queryProviders(): Promise<ProviderEntity[]> {
+    this.logger.info(`input=`);
     return this.queryProvidersUseCase.execute();
   }
 
   queryProviderById(id: string): Promise<ProviderEntity | null> {
+    this.logger.info(`input=id="${id}"`);
     return this.queryProviderByIdUseCase.execute(id);
   }
 
   createProvider(data: ProviderCreateData): Promise<ProviderEntity> {
+    this.logger.info(`input=name="${data.name}"`);
     return this.createProviderUseCase.execute(data);
   }
 
   updateProvider(data: ProviderUpdateData): Promise<ProviderEntity | null> {
+    this.logger.info(`input=id="${data.id}"`);
     return this.updateProviderUseCase.execute(data);
   }
 
   deleteProvider(id: string): Promise<void> {
+    this.logger.info(`input=id="${id}"`);
     return this.deleteProviderUseCase.execute(id);
   }
 
   syncAllModels(): Promise<SyncAllModelsResult> {
+    this.logger.info(`input=`);
     return this.syncAllModelsUseCase.execute();
   }
 }

@@ -11,7 +11,14 @@ export class QueryTriggerByIdUseCase {
   ) {}
 
   async execute(id: string): Promise<TriggerEntity | null> {
-    this.logger.info({ id }, 'Fetching trigger by id');
-    return this.triggerRepository.findById(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const trigger = await this.triggerRepository.findById(id);
+      this.logger.info(`completed`);
+      return trigger;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

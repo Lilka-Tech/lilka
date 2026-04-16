@@ -13,10 +13,16 @@ export class DeleteTriggerUseCase {
   ) {}
 
   async execute(id: string): Promise<TriggerEntity | null> {
-    this.logger.info({ id }, 'Deleting trigger');
-    const trigger = await this.triggerRepository.remove(id);
-    if (!trigger) return null;
-    this.eventPublisher.publish('trigger.deleted', trigger);
-    return trigger;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const trigger = await this.triggerRepository.remove(id);
+      if (!trigger) return null;
+      this.eventPublisher.publish('trigger.deleted', trigger);
+      this.logger.info(`completed`);
+      return trigger;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

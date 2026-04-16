@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
 import {
@@ -20,6 +21,7 @@ import { TriggerResponseDto } from '../response-dtos/trigger.response-dto';
 @Router({ alias: 'triggerRouter' })
 export class TriggerRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
@@ -32,8 +34,16 @@ export class TriggerRouter {
     output: TriggerResponseDto.QueryTriggersResponse,
   })
   async queryTriggers() {
-    const triggers = await this.queryTriggersUseCase.execute();
-    return this.triggerFormatter.toTriggerListResponse(triggers);
+    this.logger.info(`input={}`);
+    try {
+      const triggers = await this.queryTriggersUseCase.execute();
+      const result = this.triggerFormatter.toTriggerListResponse(triggers);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -41,8 +51,16 @@ export class TriggerRouter {
     output: TriggerResponseDto.QueryTriggerByIdResponse,
   })
   async queryTriggerById(@Input() id: string) {
-    const trigger = await this.queryTriggerByIdUseCase.execute(id);
-    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const trigger = await this.queryTriggerByIdUseCase.execute(id);
+      const result = trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -50,7 +68,10 @@ export class TriggerRouter {
     output: TriggerResponseDto.QueryValidateCronResponse,
   })
   validateCronExpression(@Input() expression: string) {
-    return { valid: cron.validate(expression) };
+    this.logger.info(`input=${JSON.stringify({ expression })}`);
+    const result = { valid: cron.validate(expression) };
+    this.logger.info(`completed`);
+    return result;
   }
 
   @Mutation({
@@ -58,8 +79,16 @@ export class TriggerRouter {
     output: TriggerResponseDto.MutationCreateTriggerResponse,
   })
   async createTrigger(@Input() data: CreateTriggerInput) {
-    const trigger = await this.createTriggerUseCase.execute(data);
-    return this.triggerFormatter.toTriggerResponse(trigger);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const trigger = await this.createTriggerUseCase.execute(data);
+      const result = this.triggerFormatter.toTriggerResponse(trigger);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -67,8 +96,16 @@ export class TriggerRouter {
     output: TriggerResponseDto.MutationUpdateTriggerResponse,
   })
   async updateTrigger(@Input() data: UpdateTriggerInput) {
-    const trigger = await this.updateTriggerUseCase.execute(data);
-    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const trigger = await this.updateTriggerUseCase.execute(data);
+      const result = trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -76,7 +113,15 @@ export class TriggerRouter {
     output: TriggerResponseDto.MutationDeleteTriggerResponse,
   })
   async deleteTrigger(@Input() id: string) {
-    await this.deleteTriggerUseCase.execute(id);
-    return { success: true };
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      await this.deleteTriggerUseCase.execute(id);
+      const result = { success: true };
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

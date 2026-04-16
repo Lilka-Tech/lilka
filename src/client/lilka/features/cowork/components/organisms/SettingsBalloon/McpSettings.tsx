@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { Button } from '@/client/lilka/components/ui/button';
@@ -16,12 +16,9 @@ interface McpSettingsProps {
   onNew: () => void;
 }
 
-const PANE_CLASS =
-  'flex flex-col gap-[var(--spacing-4)] border-r border-[var(--outline-variant)] pr-[var(--spacing-6)]';
-const SKELETON_CARD_CLASS =
-  'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
-const SKELETON_CLASS =
-  'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const PANE_CLASS = 'flex flex-col gap-[var(--spacing-4)] border-r border-[var(--outline-variant)] pr-[var(--spacing-6)]';
+const SKELETON_CARD_CLASS = 'h-[72px] border border-[var(--outline-variant)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
+const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
 
 const McpSkeleton: React.FC = () => (
   <div className={PANE_CLASS}>
@@ -32,14 +29,7 @@ const McpSkeleton: React.FC = () => (
   </div>
 );
 
-export const McpSettings: React.FC<McpSettingsProps> = ({
-  mcps,
-  isLoading,
-  editingId,
-  onEdit,
-  onDelete,
-  onNew,
-}) => {
+export const McpSettings: React.FC<McpSettingsProps> = ({ mcps, isLoading, editingId, onEdit, onDelete, onNew }) => {
   return (
     <div className={PANE_CLASS}>
       <div className="mb-[var(--spacing-2)] flex items-center justify-between">
@@ -64,10 +54,7 @@ export const McpSettings: React.FC<McpSettingsProps> = ({
             >
               <div className="flex w-full items-center justify-between">
                 <div className="flex flex-col gap-[2px] overflow-hidden">
-                  <Typography
-                    variant="body"
-                    className="overflow-hidden text-ellipsis whitespace-nowrap"
-                  >
+                  <Typography variant="body" className="overflow-hidden text-ellipsis whitespace-nowrap">
                     {mcp.name}
                   </Typography>
                   <Typography variant="label" color="surface-variant">
@@ -89,11 +76,7 @@ export const McpSettings: React.FC<McpSettingsProps> = ({
           ))}
         </div>
       ) : (
-        <EmptyState
-          icon="network"
-          title="Nenhum MCP configurado"
-          subtitle="Adicione um servidor MCP para conectar ferramentas externas."
-        />
+        <EmptyState icon="network" title="Nenhum MCP configurado" subtitle="Adicione um servidor MCP para conectar ferramentas externas." />
       )}
     </div>
   );

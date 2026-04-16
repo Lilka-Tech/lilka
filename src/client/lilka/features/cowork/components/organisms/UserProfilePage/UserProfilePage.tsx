@@ -1,17 +1,16 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { trpc } from '@/client/lilka/service';
+import { useUserProfileData } from '../../../hooks/useUserProfileData';
 
-const FIELD_CLASS =
-  'flex justify-between border-b border-[var(--outline-variant)] py-[var(--spacing-2)]';
+const FIELD_CLASS = 'flex justify-between border-b border-[var(--outline-variant)] py-[var(--spacing-2)]';
 const FIELD_LABEL_CLASS = 'text-[length:var(--text-sm)] text-[var(--on-surface-variant)]';
 const FIELD_VALUE_CLASS = 'text-[length:var(--text-sm)]';
 
 export const UserProfilePage: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
-  const { data: profile } = trpc.userProfileRouter.queryProfile.useQuery();
+  const { profile } = useUserProfileData();
 
   if (!isAuthenticated || !user) {
     return (
@@ -48,15 +47,11 @@ export const UserProfilePage: React.FC = () => {
         </Typography>
         <div className={FIELD_CLASS}>
           <span className={FIELD_LABEL_CLASS}>Provider</span>
-          <span className={FIELD_VALUE_CLASS}>
-            {profile?.auth0Id?.split('|')[0] ?? 'Unknown'}
-          </span>
+          <span className={FIELD_VALUE_CLASS}>{profile?.auth0Id?.split('|')[0] ?? 'Unknown'}</span>
         </div>
         <div className={FIELD_CLASS}>
           <span className={FIELD_LABEL_CLASS}>Status</span>
-          <span className={FIELD_VALUE_CLASS}>
-            {profile?.isLinked ? 'Linked' : 'Not linked'}
-          </span>
+          <span className={FIELD_VALUE_CLASS}>{profile?.isLinked ? 'Linked' : 'Not linked'}</span>
         </div>
       </div>
 

@@ -11,9 +11,14 @@ export class QueryModelsUseCase {
   ) {}
 
   async execute(): Promise<ModelEntity[]> {
-    this.logger.info('Querying all models');
-    const models = await this.modelsRepository.findAll();
-    this.logger.info(`Found ${models.length} models`);
-    return models;
+    this.logger.info(`input=${JSON.stringify({})}`);
+    try {
+      const models = await this.modelsRepository.findAll();
+      this.logger.info(`completed`);
+      return models;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

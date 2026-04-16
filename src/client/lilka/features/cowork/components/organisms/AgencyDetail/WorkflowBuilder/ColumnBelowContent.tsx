@@ -1,13 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { cn } from '@/client/lilka/lib/utils';
-import {
-  ADD_STEP_BTN_BASE,
-  ADD_STEP_BTN_TEXT,
-  ADD_STEP_WRAPPER_BASE,
-  ADD_STEP_WRAPPER_BELOW,
-  AddStepButton,
-} from './AddStepButton';
+import { ADD_STEP_BTN_BASE, ADD_STEP_BTN_TEXT, ADD_STEP_WRAPPER_BASE, ADD_STEP_WRAPPER_BELOW, AddStepButton } from './AddStepButton';
 import type { WorkflowColumn } from './useWorkflowSteps';
 
 interface ColumnBelowContentProps {
@@ -22,8 +16,7 @@ interface ColumnBelowContentProps {
   getAgencyName: (id?: string) => string | undefined;
 }
 
-const DISABLED_MSG =
-  'Para criar step paralelo ou sub-agência, crie steps que não sejam entry ou output';
+const DISABLED_MSG = 'Para criar step paralelo ou sub-agência, crie steps que não sejam entry ou output';
 
 const subAgencySelect = cn(
   'w-full min-w-[160px] bg-[var(--surface-container-high)]',
@@ -50,7 +43,6 @@ const SubAgencySelect: React.FC<{
         // Delay closing so onChange can fire first when user picks an option
         setTimeout(() => onClose(), 150);
       }}
-      autoFocus
     >
       <option value="" disabled>
         Selecione agência...
@@ -70,17 +62,15 @@ export const ColumnBelowContent: React.FC<ColumnBelowContentProps> = ({
   isLast,
   agencies,
   onAddParallel,
-  onSelectStep,
+  onSelectStep: _onSelectStep,
   onSetSubAgency,
-  onClearSubAgency,
-  getAgencyName,
+  onClearSubAgency: _onClearSubAgency,
+  getAgencyName: _getAgencyName,
 }) => {
   const [subAgencySelectStepId, setSubAgencySelectStepId] = useState<string | null>(null);
 
   if (isFirst || isLast) {
-    return (
-      <AddStepButton direction="below" onAdd={() => {}} disabled disabledMessage={DISABLED_MSG} />
-    );
+    return <AddStepButton direction="below" onAdd={() => {}} disabled disabledMessage={DISABLED_MSG} />;
   }
 
   const step = column.parentStep;
@@ -92,36 +82,18 @@ export const ColumnBelowContent: React.FC<ColumnBelowContentProps> = ({
   };
 
   if (subAgencySelectStepId === step.id) {
-    return (
-      <SubAgencySelect
-        stepId={step.id}
-        agencies={agencies}
-        onSelect={handleSubAgencySelect}
-        onClose={() => setSubAgencySelectStepId(null)}
-      />
-    );
+    return <SubAgencySelect stepId={step.id} agencies={agencies} onSelect={handleSubAgencySelect} onClose={() => setSubAgencySelectStepId(null)} />;
   }
 
   if (hasParallels) {
     return (
       <div className={cn(ADD_STEP_WRAPPER_BASE, ADD_STEP_WRAPPER_BELOW)}>
-        <button
-          type="button"
-          className={cn(ADD_STEP_BTN_BASE, ADD_STEP_BTN_TEXT)}
-          onClick={() => onAddParallel(step.id)}
-          aria-label="Adicionar step paralelo"
-        >
+        <button type="button" className={cn(ADD_STEP_BTN_BASE, ADD_STEP_BTN_TEXT)} onClick={() => onAddParallel(step.id)} aria-label="Adicionar step paralelo">
           +
         </button>
       </div>
     );
   }
 
-  return (
-    <AddStepButton
-      direction="below"
-      onAdd={() => onAddParallel(step.id)}
-      onSelectSubAgency={() => setSubAgencySelectStepId(step.id)}
-    />
-  );
+  return <AddStepButton direction="below" onAdd={() => onAddParallel(step.id)} onSelectSubAgency={() => setSubAgencySelectStepId(step.id)} />;
 };

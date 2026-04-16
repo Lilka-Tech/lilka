@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import type { PanelVisibility } from '../../../hooks/usePanelLayout';
 
-interface IDELayoutProps {
+interface IdeLayoutProps {
   titleBar: ReactNode;
   activityBar: ReactNode;
   leftSidebar: ReactNode;
@@ -14,15 +14,7 @@ interface IDELayoutProps {
   visibility: PanelVisibility;
 }
 
-export function IDELayout({
-  titleBar,
-  activityBar,
-  leftSidebar,
-  editor,
-  bottomPanel,
-  rightSidebar,
-  visibility,
-}: IDELayoutProps) {
+export function IDELayout({ titleBar, activityBar, leftSidebar, editor, bottomPanel, rightSidebar, visibility }: IdeLayoutProps) {
   const [bottomHeight, setBottomHeight] = useState(180);
   const isDragging = useRef(false);
 
@@ -69,11 +61,16 @@ export function IDELayout({
         </Allotment>
       </div>
       {visibility.bottomPanel && (
-        <div
-          className="flex w-full flex-shrink-0 flex-col border-t border-[color:var(--outline-variant)]"
-          style={{ height: bottomHeight }}
-        >
+        <div className="flex w-full flex-shrink-0 flex-col border-t border-[color:var(--outline-variant)]" style={{ height: bottomHeight }}>
+          {/* biome-ignore lint/a11y/useSemanticElements: resize handle needs div for drag logic; role="separator" is ARIA-correct */}
           <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-valuenow={bottomHeight}
+            aria-valuemin={100}
+            aria-valuemax={500}
+            aria-label="Bottom panel resizer"
+            tabIndex={0}
             className="h-1 flex-shrink-0 cursor-row-resize bg-transparent [transition:background_var(--transition-fast)] hover:bg-[color:var(--outline-variant)]"
             onMouseDown={handleBottomResizeMouseDown}
           />

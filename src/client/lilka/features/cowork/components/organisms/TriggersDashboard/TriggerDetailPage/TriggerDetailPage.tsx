@@ -3,33 +3,24 @@ import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeade
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { trpc } from '@/client/lilka/service';
-import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 import { cn } from '@/client/lilka/lib/utils';
+import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
+import { useTriggersData } from '../../../../hooks/useTriggersData';
 import { TriggerFormFields } from '../TriggerFormFields';
 import type { TriggerForm } from '../trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';
-import {
-  triggerForm,
-  triggerFormActions,
-  triggerFormEditing,
-  triggersContent,
-  triggersRoot,
-} from '../triggers-styles';
+import { triggerForm, triggerFormActions, triggerFormEditing, triggersContent, triggersRoot } from '../triggers-styles';
 
 export const TriggerDetailPage: React.FC = () => {
   const { setActivePanel, selectedTriggerId } = useWorkspace();
-  const utils = trpc.useUtils();
+  const { triggers: triggerData, agencies, isLoading, error, updateTrigger, deleteTrigger } = useTriggersData();
   const { confirm, dialogProps } = useConfirm();
 
-  const { data: triggers, isLoading, error } = trpc.triggerRouter.queryTriggers.useQuery();
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
-
-  const triggerList: TriggerDto[] = triggers ?? [];
+  const triggerList: TriggerDto[] = triggerData;
   const trigger = triggerList.find((t) => t.id === selectedTriggerId);
 
   const [form, setForm] = useState<TriggerForm>(DEFAULT_FILE_WATCH_FORM);
@@ -69,44 +60,37 @@ export const TriggerDetailPage: React.FC = () => {
     trigger?.filePattern,
   ]);
 
-  const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-      setActivePanel('TRIGGERS_DASHBOARD');
-    },
-  });
-
-  const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
-    onSuccess: () => {
-      utils.triggerRouter.queryTriggers.invalidate();
-      setActivePanel('TRIGGERS_DASHBOARD');
-    },
-  });
-
   const handleSubmit = () => {
     if (!selectedTriggerId || !form.agencyId) return;
+    const onSuccess = () => setActivePanel('TRIGGERS_DASHBOARD');
     if (form.type === 'file-watch') {
       if (!form.folderPath) return;
-      updateTrigger.mutate({
-        id: selectedTriggerId,
-        type: 'file-watch',
-        folderPath: form.folderPath,
-        agencyId: form.agencyId,
-        isActive: form.isActive,
-        watchForAdditions: form.watchForAdditions,
-        watchForModifications: form.watchForModifications,
-        filePattern: form.filePattern || undefined,
-      });
+      updateTrigger.mutate(
+        {
+          id: selectedTriggerId,
+          type: 'file-watch',
+          folderPath: form.folderPath,
+          agencyId: form.agencyId,
+          isActive: form.isActive,
+          watchForAdditions: form.watchForAdditions,
+          watchForModifications: form.watchForModifications,
+          filePattern: form.filePattern || undefined,
+        },
+        { onSuccess },
+      );
     } else {
       if (!form.cronExpression) return;
-      updateTrigger.mutate({
-        id: selectedTriggerId,
-        type: 'cron',
-        cronExpression: form.cronExpression,
-        agencyId: form.agencyId,
-        isActive: form.isActive,
-        timezone: form.timezone || undefined,
-      });
+      updateTrigger.mutate(
+        {
+          id: selectedTriggerId,
+          type: 'cron',
+          cronExpression: form.cronExpression,
+          agencyId: form.agencyId,
+          isActive: form.isActive,
+          timezone: form.timezone || undefined,
+        },
+        { onSuccess },
+      );
     }
   };
 
@@ -117,7 +101,7 @@ export const TriggerDetailPage: React.FC = () => {
       message: 'Excluir este trigger?',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteTrigger.mutate(selectedTriggerId);
+    if (confirmed) deleteTrigger.mutate(selectedTriggerId, { onSuccess: () => setActivePanel('TRIGGERS_DASHBOARD') });
   };
 
   const isSubmitDisabled = () => {
@@ -151,35 +135,16 @@ export const TriggerDetailPage: React.FC = () => {
 
   return (
     <div className={triggersRoot}>
-      <PanelHeader
-        title={getHeaderTitle()}
-        icon="zap"
-        onBack={() => setActivePanel('TRIGGERS_DASHBOARD')}
-      />
+      <PanelHeader title={getHeaderTitle()} icon="zap" onBack={() => setActivePanel('TRIGGERS_DASHBOARD')} />
       <div className={triggersContent}>
         <div className={cn(triggerForm, triggerFormEditing)}>
           <Typography variant="label">Editar Trigger</Typography>
-          <TriggerFormFields
-            form={form}
-            onChange={(newForm) => setForm(newForm)}
-            agencies={agencies}
-          />
+          <TriggerFormFields form={form} onChange={(newForm) => setForm(newForm)} agencies={agencies} />
           <div className={triggerFormActions}>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleSubmit}
-              disabled={isSubmitDisabled()}
-            >
+            <Button variant="primary" size="sm" onClick={handleSubmit} disabled={isSubmitDisabled()}>
               Salvar
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleteTrigger.isPending}
-              style={{ color: 'var(--error)' }}
-            >
+            <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteTrigger.isPending} style={{ color: 'var(--error)' }}>
               Excluir Trigger
             </Button>
           </div>

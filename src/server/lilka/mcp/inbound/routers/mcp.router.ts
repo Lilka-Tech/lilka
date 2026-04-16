@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateMcpInput,
@@ -18,6 +19,7 @@ import { McpFormatter } from '../formatters/mcp.formatter';
 @Router({ alias: 'mcpRouter' })
 export class McpRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryMcpsUseCase: QueryMcpsUseCase,
     private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
     private readonly createMcpUseCase: CreateMcpUseCase,
@@ -30,8 +32,16 @@ export class McpRouter {
     output: McpResponseDto.QueryMcpsOutput,
   })
   async queryMcps() {
-    const mcps = await this.queryMcpsUseCase.execute();
-    return this.mcpFormatter.toMcpListResponse(mcps);
+    this.logger.info(`input={}`);
+    try {
+      const mcps = await this.queryMcpsUseCase.execute();
+      const result = this.mcpFormatter.toMcpListResponse(mcps);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -39,8 +49,16 @@ export class McpRouter {
     output: McpResponseDto.QueryMcpByIdOutput,
   })
   async queryMcpById(@Input() id: string) {
-    const mcp = await this.queryMcpByIdUseCase.execute(id);
-    return mcp ? this.mcpFormatter.toMcpResponse(mcp) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const mcp = await this.queryMcpByIdUseCase.execute(id);
+      const result = mcp ? this.mcpFormatter.toMcpResponse(mcp) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -48,8 +66,16 @@ export class McpRouter {
     output: McpResponseDto.MutationCreateMcpOutput,
   })
   async createMcp(@Input() input: CreateMcpInput) {
-    const result = await this.createMcpUseCase.execute(input);
-    return this.mcpFormatter.toMcpCreateConnectResponse(result);
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.createMcpUseCase.execute(input);
+      const response = this.mcpFormatter.toMcpCreateConnectResponse(result);
+      this.logger.info(`completed`);
+      return response;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -57,15 +83,31 @@ export class McpRouter {
     output: McpResponseDto.MutationUpdateMcpOutput,
   })
   async updateMcp(@Input() input: UpdateMcpInput) {
-    const result = await this.updateMcpUseCase.execute(input);
-    return this.mcpFormatter.toMcpUpdateConnectResponse(result);
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.updateMcpUseCase.execute(input);
+      const response = this.mcpFormatter.toMcpUpdateConnectResponse(result);
+      this.logger.info(`completed`);
+      return response;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationDeleteMcpInput,
     output: McpResponseDto.MutationDeleteMcpOutput,
   })
-  deleteMcp(@Input() input: { id: string }) {
-    return this.deleteMcpUseCase.execute(input.id);
+  async deleteMcp(@Input() input: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.deleteMcpUseCase.execute(input.id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

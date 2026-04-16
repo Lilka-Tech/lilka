@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolDefinition } from '../types/tool.type';
 import { WORKSPACE_TOOL_GROUP } from '../types/tool-groups.const';
 
 @Injectable()
 export class WorkspaceToolDispatcher {
-  // Lazy init to avoid circular DI at bootstrap: workspace tools are
-  // registered into ToolRegistry during onApplicationBootstrap by
-  // WorkspaceToolsProvider, which happens after this service is constructed.
   private workspaceTools: Map<string, ToolDefinition> | null = null;
 
-  constructor(private readonly toolRegistry: ToolRegistryContract) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly toolRegistry: ToolRegistryContract,
+  ) {}
 
   private getMap(): Map<string, ToolDefinition> {
     if (!this.workspaceTools) {
@@ -25,14 +26,19 @@ export class WorkspaceToolDispatcher {
   }
 
   has(name: string): boolean {
-    return this.getMap().has(name);
+    const result = this.getMap().has(name);
+    this.logger.info(`WorkspaceToolDispatcher.has name="${name}" result=${result}`);
+    return result;
   }
 
   getSchema(name: string): ToolDefinition | null {
-    return this.getMap().get(name) ?? null;
+    const result = this.getMap().get(name);
+    this.logger.info(`WorkspaceToolDispatcher.getSchema name="${name}" found=${!!result}`);
+    return result ?? null;
   }
 
   async execute(name: string, args: Record<string, unknown>): Promise<unknown> {
+    this.logger.info(`WorkspaceToolDispatcher.execute name="${name}"`);
     const tool = this.getMap().get(name);
     if (!tool || !tool.execute) {
       throw new Error(`Workspace tool "${name}" not found or has no execute handler`);
@@ -41,6 +47,8 @@ export class WorkspaceToolDispatcher {
   }
 
   listAll(): ToolDefinition[] {
-    return Array.from(this.getMap().values());
+    const result = Array.from(this.getMap().values());
+    this.logger.info(`WorkspaceToolDispatcher.listAll count=${result.length}`);
+    return result;
   }
 }

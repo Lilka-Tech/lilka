@@ -3,8 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { MessageContract } from './domain/contracts/message.contract';
+import { TaskProgressMapperContract } from './domain/contracts/task-progress-mapper.contract';
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
@@ -21,8 +21,9 @@ import { QueryTasksByStatusUseCase } from './domain/use-cases/query-tasks-by-sta
 import { RetryTaskUseCase } from './domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
 import { TaskFormatter } from './inbound/formatters/task.formatter';
-import { TasksRouter } from './inbound/routers/tasks.router';
+import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { TaskCompletedListener } from './outbound/listeners/task-completed.listener';
@@ -32,7 +33,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
   imports: [TypeOrmModule.forFeature([TaskEntity]), AgencyModule],
 
   providers: [
-    TasksRouter,
+    TaskRouter,
     TaskFormatter,
     TaskDependencyService,
     TaskExecutionService,
@@ -50,6 +51,10 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskAdapter,
     TaskCompletedListener,
     TaskProgressChunkMapper,
+    {
+      provide: TaskProgressMapperContract,
+      useClass: TaskProgressChunkMapper,
+    },
     {
       provide: TaskServiceContract,
       useClass: TaskAdapter,

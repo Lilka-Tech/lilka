@@ -1,10 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import {
-  type ErrorCallback,
-  executeStream,
-  type StreamCallback,
-} from '@/client/lilka/utils/stream';
+import { type ErrorCallback, executeStream, type StreamCallback } from '@/client/lilka/utils/stream';
 
 export interface UseCommandExecutionOptions {
   commandId: string;
@@ -25,11 +21,11 @@ export function useCommandExecution(options: UseCommandExecutionOptions) {
       setIsExecuting(true);
       try {
         const task = await createTask.mutateAsync({ type: 'command', commandId });
-        taskIdRef.current = task!.id;
+        taskIdRef.current = task?.id ?? null;
 
         await executeStream({
           input: {
-            taskId: taskIdRef.current,
+            taskId: taskIdRef.current!,
             userPrompt: input,
             agentId,
           },

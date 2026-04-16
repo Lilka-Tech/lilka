@@ -14,10 +14,15 @@ export class CreateTriggerUseCase {
   ) {}
 
   async execute(data: TriggerCreateData): Promise<TriggerEntity> {
-    this.logger.info({ type: data.type, agencyId: data.agencyId }, 'Creating trigger');
-    const saved = await this.triggerRepository.create(data);
-    this.eventPublisher.publish('trigger.created', saved);
-    this.logger.info({ id: saved.id }, 'Trigger created');
-    return saved;
+    this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
+    try {
+      const saved = await this.triggerRepository.create(data);
+      this.eventPublisher.publish('trigger.created', saved);
+      this.logger.info(`completed`);
+      return saved;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

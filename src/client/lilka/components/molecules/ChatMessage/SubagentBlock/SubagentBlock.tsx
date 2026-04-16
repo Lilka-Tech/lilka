@@ -11,25 +11,10 @@ function depthClass(depth: number | undefined): string {
 }
 
 export const SubagentBlock: React.FC<{ subagent: SubagentState }> = ({ subagent }) => {
-  const statusIcon =
-    subagent.status === 'running'
-      ? '\u00B7\u00B7\u00B7'
-      : subagent.status === 'done'
-        ? '\u2713'
-        : '\u2715';
+  const statusIcon = subagent.status === 'running' ? '\u00B7\u00B7\u00B7' : subagent.status === 'done' ? '\u2713' : '\u2715';
   return (
-    <CollapsibleBlock
-      variant="subagent"
-      icon={statusIcon}
-      label={subagent.role}
-      className={depthClass(subagent.depth)}
-    >
-      <div
-        className={
-          'text-sm leading-[1.6] text-[var(--on-surface)] opacity-85 ' +
-          '[&_p]:my-0 [&_p]:mb-[var(--spacing-1)] [&_p:last-child]:mb-0'
-        }
-      >
+    <CollapsibleBlock variant="subagent" icon={statusIcon} label={subagent.role} className={depthClass(subagent.depth)}>
+      <div className={'text-sm leading-[1.6] text-[var(--on-surface)] opacity-85 ' + '[&_p]:my-0 [&_p]:mb-[var(--spacing-1)] [&_p:last-child]:mb-0'}>
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{subagent.text || '...'}</ReactMarkdown>
       </div>
     </CollapsibleBlock>

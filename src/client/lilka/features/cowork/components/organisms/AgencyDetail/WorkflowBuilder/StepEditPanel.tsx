@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
@@ -44,14 +44,7 @@ interface StepEditPanelProps {
   isPending: boolean;
 }
 
-export const StepEditPanel: React.FC<StepEditPanelProps> = ({
-  step,
-  agents,
-  allSteps,
-  onUpdate,
-  onClose,
-  isPending,
-}) => {
+export const StepEditPanel: React.FC<StepEditPanelProps> = ({ step, agents, allSteps, onUpdate, onClose, isPending }) => {
   const [form, setForm] = useState({
     name: step.name,
     description: step.description || '',
@@ -99,20 +92,11 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
       <div className={fieldsGrid}>
         <div className={field}>
           <span className={label}>Nome</span>
-          <Input
-            fullWidth
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          />
+          <Input fullWidth value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         </div>
         <div className={cn(field, fieldFull)}>
           <span className={label}>Descrição</span>
-          <textarea
-            className={textarea}
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            rows={5}
-          />
+          <textarea className={textarea} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={5} />
         </div>
         <div className={field}>
           <span className={label}>Agente</span>
@@ -129,9 +113,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
           <Input
             type="number"
             value={String(form.numberOfReexecutions)}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))
-            }
+            onChange={(e) => setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))}
           />
         </div>
         {!isFirstOrLast && (
@@ -159,9 +141,7 @@ export const StepEditPanel: React.FC<StepEditPanelProps> = ({
                     value={form.returnToStepId}
                     onValueChange={(val) => setForm((f) => ({ ...f, returnToStepId: val }))}
                     placeholder="Selecione..."
-                    options={(allSteps || [])
-                      .filter((s) => s.order < step.order && s.id !== step.id)
-                      .map((s) => ({ value: s.id, label: s.name }))}
+                    options={(allSteps || []).filter((s) => s.order < step.order && s.id !== step.id).map((s) => ({ value: s.id, label: s.name }))}
                   />
                 </div>
                 <div className={field}>

@@ -1,28 +1,20 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
-import { trpc } from '@/client/lilka/service';
+import { useCreateAgency } from '../../../hooks/useCreateAgency';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 
 export const CreateAgencyPage: React.FC = () => {
   const { setActivePanel } = usePanel();
-  const utils = trpc.useUtils();
   const { toast, showError, hideToast } = useToast();
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
-  const createAgency = trpc.agencyRouter.createAgency.useMutation({
-    onSuccess: () => {
-      utils.agencyRouter.queryAgencies.invalidate();
-      setActivePanel('AGENCIES_DASHBOARD');
-    },
-    onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Erro desconhecido';
-      showError(`Failed to create agency: ${message}`);
-    },
+  const { agencies, createAgency } = useCreateAgency({
+    onSuccess: () => setActivePanel('AGENCIES_DASHBOARD'),
+    onError: (message) => showError(message),
   });
 
   const [formData, setFormData] = useState({
@@ -35,9 +27,7 @@ export const CreateAgencyPage: React.FC = () => {
     enableDirectChat: false,
   });
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { id, value, type } = e.target;
     if (type === 'checkbox') {
       setFormData((prev) => ({ ...prev, [id]: (e.target as HTMLInputElement).checked }));
@@ -83,24 +73,10 @@ export const CreateAgencyPage: React.FC = () => {
             fullWidth
           />
 
-          <FormField
-            id="description"
-            label="Descrição"
-            placeholder="O que esta agência faz?"
-            value={formData.description}
-            onChange={handleChange}
-            fullWidth
-          />
+          <FormField id="description" label="Descrição" placeholder="O que esta agência faz?" value={formData.description} onChange={handleChange} fullWidth />
 
           <div className="flex items-end gap-[var(--spacing-3)]">
-            <FormField
-              id="outputPath"
-              label="Pasta de Saída"
-              placeholder="Ex: ~/Downloads"
-              value={formData.outputPath}
-              onChange={handleChange}
-              fullWidth
-            />
+            <FormField id="outputPath" label="Pasta de Saída" placeholder="Ex: ~/Downloads" value={formData.outputPath} onChange={handleChange} fullWidth />
             <div className="lilka-form-field min-w-[140px]">
               <label htmlFor="outputFormat">
                 <Typography variant="label" className="field-label">

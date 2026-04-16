@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerServiceContract } from './domain/contracts/trigger-service.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
@@ -16,10 +15,11 @@ import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
 import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
 import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
 import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapter';
-import { TriggersAdapter } from './outbound/adapters/triggers.adapter';
+import { TriggerAdapter } from './outbound/adapters/trigger.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],
@@ -36,11 +36,11 @@ import { TriggersAdapter } from './outbound/adapters/triggers.adapter';
     DeactivateTriggerUseCase,
     TriggerWatcherAdapter,
     TriggerCronAdapter,
-    TriggersAdapter,
+    TriggerAdapter,
     TaskExecutionAdapter,
     {
       provide: TriggerServiceContract,
-      useClass: TriggersAdapter,
+      useClass: TriggerAdapter,
     },
     {
       provide: EventPublisherContract,

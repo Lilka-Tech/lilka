@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { SkillGroupService } from '@/server/lilka/skills/domain/services/skill-group.service';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { DeleteSkillWithFileUseCase } from '@/server/lilka/skills/domain/use-cases/delete-skill-with-file.use-case';
@@ -41,45 +41,21 @@ export class SkillWorkspaceTools extends BaseWorkspaceTools {
       }));
     });
 
-    this.register(
-      'create_skill',
-      async ({
-        name,
-        description,
-        groupId,
-      }: {
-        name: string;
-        description: string;
-        groupId?: string;
-      }) => {
-        const skill = await this.createSkillUseCase.execute({ name, description, groupId });
-        return WorkspaceToolResultHelper.build('skill', 'created', {
-          id: skill?.id,
-          name: skill?.name,
-        });
-      },
-    );
+    this.register('create_skill', async ({ name, description, groupId }: { name: string; description: string; groupId?: string }) => {
+      const skill = await this.createSkillUseCase.execute({ name, description, groupId });
+      return WorkspaceToolResultHelper.build('skill', 'created', {
+        id: skill?.id,
+        name: skill?.name,
+      });
+    });
 
-    this.register(
-      'update_skill',
-      async ({
-        id,
-        name,
-        description,
-        groupId,
-      }: {
-        id: string;
-        name?: string;
-        description?: string;
-        groupId?: string;
-      }) => {
-        const skill = await this.updateSkillUseCase.execute({ id, name, description, groupId });
-        return WorkspaceToolResultHelper.build('skill', 'updated', {
-          id: skill?.id,
-          name: skill?.name,
-        });
-      },
-    );
+    this.register('update_skill', async ({ id, name, description, groupId }: { id: string; name?: string; description?: string; groupId?: string }) => {
+      const skill = await this.updateSkillUseCase.execute({ id, name, description, groupId });
+      return WorkspaceToolResultHelper.build('skill', 'updated', {
+        id: skill?.id,
+        name: skill?.name,
+      });
+    });
 
     this.register('delete_skill', async ({ id }: { id: string }) => {
       const skill = await this.querySkillByIdUseCase.execute(id);

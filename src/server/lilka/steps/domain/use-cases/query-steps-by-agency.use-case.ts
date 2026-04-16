@@ -8,12 +8,17 @@ export class QueryStepsByAgencyUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
-  ) {
-    this.logger.setContext(QueryStepsByAgencyUseCase.name);
-  }
+  ) {}
 
   async execute(agencyId: string): Promise<StepEntity[]> {
-    this.logger.info(`Querying steps for agency: ${agencyId}`);
-    return this.stepRepository.findByAgency(agencyId);
+    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    try {
+      const steps = await this.stepRepository.findByAgency(agencyId);
+      this.logger.info(`completed`);
+      return steps;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

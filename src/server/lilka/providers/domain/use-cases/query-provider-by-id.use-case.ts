@@ -8,9 +8,7 @@ export class QueryProviderByIdUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
-  ) {
-    this.logger.setContext(QueryProviderByIdUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<ProviderEntity | null> {
     this.logger.info(`Fetching provider: ${id}`);

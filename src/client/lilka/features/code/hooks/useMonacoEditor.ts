@@ -58,7 +58,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       for (const model of modelsRef.current.values()) model.dispose();
       modelsRef.current.clear();
     };
-  }, []);
+  }, [options.onCursorChange]);
 
   const openFile = useCallback(
     (path: string, content: string, language: string) => {
@@ -69,7 +69,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
         const uri = monaco.Uri.file(path);
         model = monaco.editor.createModel(content, language, uri);
         model.onDidChangeContent(() => {
-          options.onContentChange?.(path, model!.getValue());
+          options.onContentChange?.(path, model?.getValue() ?? '');
         });
         modelsRef.current.set(path, model);
       }

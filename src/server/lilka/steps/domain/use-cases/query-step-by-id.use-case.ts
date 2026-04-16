@@ -8,12 +8,17 @@ export class QueryStepByIdUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
-  ) {
-    this.logger.setContext(QueryStepByIdUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<StepEntity | null> {
-    this.logger.info(`Querying step by id: ${id}`);
-    return this.stepRepository.findById(id);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const step = await this.stepRepository.findById(id);
+      this.logger.info(`completed`);
+      return step;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

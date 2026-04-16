@@ -17,8 +17,7 @@ export type StreamInput = z.infer<typeof SubscriptionStreamInput> & DomainStream
 
 // Structural conformance check: the inferred schema type must satisfy the
 // domain WorkspaceContext shape (DIP: inbound conforms to domain contract).
-type _AssertWorkspaceContextCompat =
-  z.infer<typeof WorkspaceContextSchema> extends DomainWorkspaceContext ? true : never;
+type _AssertWorkspaceContextCompat = z.infer<typeof WorkspaceContextSchema> extends DomainWorkspaceContext ? true : never;
 const _workspaceContextCompat: _AssertWorkspaceContextCompat = true;
 void _workspaceContextCompat;
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type { AgencyDto } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import type { DirectoryEntry } from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 import {
@@ -15,17 +15,14 @@ import {
   type TriggerFormState,
 } from './agency-settings-form';
 
-export function useAgencySettings(agencyId: string, agency: AgencyDto) {
+export function useAgencySettings(agencyId: string, agency: AgencyResponse) {
   const [showTrigger, setShowTrigger] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   const utils = trpc.useUtils();
   const { data: allAgencies } = trpc.agencyRouter.queryAgencies.useQuery();
   const { data: triggers = [] } = trpc.triggerRouter.queryTriggers.useQuery();
-  const existingTrigger = useMemo(
-    () => findAgencyTrigger(triggers as TriggerDto[], agencyId),
-    [triggers, agencyId],
-  );
+  const existingTrigger = useMemo(() => findAgencyTrigger(triggers as TriggerDto[], agencyId), [triggers, agencyId]);
 
   const [agencyForm, setAgencyForm] = useState<AgencyFormState>(createAgencyFormState(agency));
 
@@ -36,10 +33,7 @@ export function useAgencySettings(agencyId: string, agency: AgencyDto) {
   });
 
   const [triggerForm, setTriggerForm] = useState<TriggerFormState>(createTriggerFormState());
-  const directories = useMemo(
-    () => listDirectoryFolders(dirEntries as DirectoryEntry[], browsePath),
-    [dirEntries, browsePath],
-  );
+  const directories = useMemo(() => listDirectoryFolders(dirEntries as DirectoryEntry[], browsePath), [dirEntries, browsePath]);
 
   useEffect(() => {
     setAgencyForm(createAgencyFormState(agency));
@@ -129,8 +123,7 @@ export function useAgencySettings(agencyId: string, agency: AgencyDto) {
 
   const parentOptions = allAgencies?.filter((a) => a.id !== agencyId) || [];
 
-  const isSaving =
-    updateAgency.isPending || createTrigger.isPending || updateTriggerMutation.isPending;
+  const isSaving = updateAgency.isPending || createTrigger.isPending || updateTriggerMutation.isPending;
 
   return {
     agencyForm,

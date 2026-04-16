@@ -16,9 +16,7 @@ export class TriggerCronAdapter extends BaseTriggerAdapter {
     if (!trigger.cronExpression) return;
 
     if (!cron.validate(trigger.cronExpression)) {
-      this.logger.error(
-        `Invalid cron expression for trigger ${trigger.id}: ${trigger.cronExpression}`,
-      );
+      this.logger.error({ triggerId: trigger.id, expression: trigger.cronExpression }, 'Invalid cron expression');
       return;
     }
 
@@ -28,15 +26,12 @@ export class TriggerCronAdapter extends BaseTriggerAdapter {
     }
 
     const expression = trigger.cronExpression;
-    const job = cron.schedule(
-      expression,
-      () => this.triggerAgency(trigger.agencyId, `Cron trigger fired: ${expression}`),
-      options,
-    );
+    this.logger.info({ triggerId: trigger.id, expression, timezone: trigger.timezone }, 'Starting cron job');
+    const job = cron.schedule(expression, () => this.triggerAgency(trigger.agencyId, `Cron trigger fired: ${expression}`), options);
 
     job.start();
     this.jobs.set(trigger.id, job);
-    this.logger.info(`Started cron job "${expression}" for trigger ${trigger.id}`);
+    this.logger.debug({ triggerId: trigger.id }, 'Cron job started');
   }
 
   protected stopWatching(triggerId: string): void {
@@ -44,7 +39,7 @@ export class TriggerCronAdapter extends BaseTriggerAdapter {
     if (job) {
       job.stop();
       this.jobs.delete(triggerId);
-      this.logger.info(`Stopped cron job for trigger ${triggerId}`);
+      this.logger.info({ triggerId }, 'Cron job stopped');
     }
   }
 }

@@ -1,3 +1,3 @@
-export interface NameLookupRepository {
-  findOne(opts: { where: { name: string } }): Promise<unknown>;
+export abstract class NameLookupRepositoryContract {
+  abstract findOne(opts: { where: { name: string } }): Promise<unknown>;
 }

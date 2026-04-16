@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 export interface FrontmatterResult {
   body: string;
@@ -9,10 +10,8 @@ export interface FrontmatterResult {
 
 @Injectable()
 export class SkillFrontmatterParser {
-  /**
-   * Parses YAML frontmatter and returns the body without it.
-   * Also extracts name/description from frontmatter metadata.
-   */
+  constructor(private readonly logger: PinoLogger) {}
+
   parse(raw: string): FrontmatterResult {
     const match = raw.match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);
     if (!match) return { body: raw };
@@ -37,6 +36,9 @@ export class SkillFrontmatterParser {
   extractDescription(content: string, filePath: string): string {
     const defaultDescription = `Auto-imported skill from ${path.basename(path.dirname(filePath))}`;
     const { description } = this.parse(content);
+    if (!description) {
+      this.logger.debug({ filePath }, 'Using default description');
+    }
     return description || defaultDescription;
   }
 }

@@ -3,19 +3,25 @@ import { useEffect, useState } from 'react';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
-import { trpc } from '@/client/lilka/service';
+import { useCreateCommand } from '../../../hooks/useCreateCommand';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 export const CreateCommandPage: React.FC = () => {
   const { setActivePanel, selectedCommandId, setSelectedCommandId } = useWorkspace();
   const { toast, showError, hideToast } = useToast();
-  const utils = trpc.useUtils();
-  const { data: agents } = trpc.agentRouter.queryAgents.useQuery();
 
   const editingId = selectedCommandId;
-  const { data: existingCommand } = trpc.commandRouter.queryCommandById.useQuery(editingId || '', {
-    enabled: !!editingId,
+
+  const handleCommandSuccess = () => {
+    setSelectedCommandId(null);
+    setActivePanel('COMMANDS_DASHBOARD');
+  };
+
+  const { agents, existingCommand, createCommand, updateCommand } = useCreateCommand({
+    editingId,
+    onSuccess: handleCommandSuccess,
+    onError: (message) => showError(message),
   });
 
   const [form, setForm] = useState({
@@ -36,24 +42,6 @@ export const CreateCommandPage: React.FC = () => {
       });
     }
   }, [existingCommand]);
-
-  const createCommand = trpc.commandRouter.createCommand.useMutation({
-    onSuccess: () => {
-      utils.commandRouter.queryCommands.invalidate();
-      setSelectedCommandId(null);
-      setActivePanel('COMMANDS_DASHBOARD');
-    },
-    onError: (err) => showError(err.message),
-  });
-
-  const updateCommand = trpc.commandRouter.updateCommand.useMutation({
-    onSuccess: () => {
-      utils.commandRouter.queryCommands.invalidate();
-      setSelectedCommandId(null);
-      setActivePanel('COMMANDS_DASHBOARD');
-    },
-    onError: (err) => showError(err.message),
-  });
 
   const handleBack = () => {
     setSelectedCommandId(null);
@@ -88,11 +76,7 @@ export const CreateCommandPage: React.FC = () => {
 
   return (
     <div className="flex flex-1 flex-col h-full">
-      <PanelHeader
-        title={editingId ? 'Editar Comando' : 'Novo Comando'}
-        icon="terminal"
-        onBack={handleBack}
-      />
+      <PanelHeader title={editingId ? 'Editar Comando' : 'Novo Comando'} icon="terminal" onBack={handleBack} />
       <div className="flex flex-1 flex-col gap-[var(--spacing-6)] overflow-y-auto p-[var(--spacing-6)]">
         <div className="flex flex-col gap-[var(--spacing-4)] max-w-[600px]">
           <FormField

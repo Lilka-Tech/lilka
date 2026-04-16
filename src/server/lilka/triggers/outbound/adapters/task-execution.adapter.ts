@@ -10,11 +10,10 @@ export class TaskExecutionAdapter extends TaskExecutionContract {
     private readonly taskExecution: TaskExecutionService,
   ) {
     super();
-    this.logger.setContext(TaskExecutionAdapter.name);
   }
 
   executeSafely(taskId: string): void {
-    this.logger.info(`Executing task ${taskId} safely via triggers adapter`);
+    this.logger.info({ taskId }, 'Executing task safely');
     this.taskExecution.executeSafely(taskId);
   }
 }

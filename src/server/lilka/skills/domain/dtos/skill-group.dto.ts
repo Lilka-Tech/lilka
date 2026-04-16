@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { SkillGroupResponseDto } from '../../inbound/response-dtos/skill-group.response-dto';
 
 export namespace SkillGroupDto {
   export const CreateInput = z.object({
@@ -27,16 +26,9 @@ export const CreateSkillGroupSchema = SkillGroupDto.CreateInput;
 export const UpdateSkillGroupSchema = SkillGroupDto.UpdateInput;
 export const MutationDeleteSkillGroupInput = SkillGroupDto.MutationDeleteSkillGroupInput;
 
-// Backward-compat output re-exports for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+import { SkillGroupResponseDto } from '../../inbound/response-dtos/skill-group.response-dto';
 export const QuerySkillGroupsOutput = SkillGroupResponseDto.QuerySkillGroupsOutput;
 export const MutationDeleteSkillGroupOutput = SkillGroupResponseDto.MutationDeleteSkillGroupOutput;
 export const SkillGroupSchema = SkillGroupResponseDto.SkillGroupResponse;
-export const SkillRefSchema = SkillGroupResponseDto.SkillRef;
 
-export type MutationDeleteSkillGroupOutput = z.infer<
-  typeof SkillGroupResponseDto.MutationDeleteSkillGroupOutput
->;
-export type QuerySkillGroupsOutput = z.infer<typeof SkillGroupResponseDto.QuerySkillGroupsOutput>;
-
-// Backward-compat type re-exports for client consumers.
-export type { SkillGroupResponse as SkillGroupDto } from '../../inbound/response-dtos/skill-group.response-dto';

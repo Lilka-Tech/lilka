@@ -1,33 +1,8 @@
 import type React from 'react';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import type { PanelType } from '@/client/lilka/types/panel';
 
-export type PanelType =
-  | 'AGENCY_DASHBOARD'
-  | 'SKILLS'
-  | 'AGENTS_DASHBOARD'
-  | 'CREATE_AGENT'
-  | 'AGENCIES_DASHBOARD'
-  | 'CREATE_AGENCY'
-  | 'AGENCY_DETAIL'
-  | 'COMMANDS_DASHBOARD'
-  | 'CREATE_COMMAND'
-  | 'EDIT_COMMAND'
-  | 'AGENT_DETAIL'
-  | 'TASKS_DASHBOARD'
-  | 'TRIGGERS_DASHBOARD'
-  | 'TRIGGER_DETAIL'
-  | 'FILE_BROWSER'
-  | 'SKILL_DETAIL'
-  | 'ONLINE_SKILL_DETAIL'
-  | 'USER_PROFILE';
+export type { PanelType } from '@/client/lilka/types/panel';
 
 // --- Panel Context (navigation + UI chrome) ---
 
@@ -60,9 +35,7 @@ interface SelectionContextProps {
   selectedCommandId: string | null;
   setSelectedCommandId: (id: string | null) => void;
   selectedOnlineSkill: { name: string; description?: string; repo: string } | null;
-  setSelectedOnlineSkill: (
-    skill: { name: string; description?: string; repo: string } | null,
-  ) => void;
+  setSelectedOnlineSkill: (skill: { name: string; description?: string; repo: string } | null) => void;
   selectedFilePath: string | null;
   setSelectedFilePath: (path: string | null) => void;
 }
@@ -121,16 +94,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       sidebarInputRef,
       openSidebarWithPrompt,
     }),
-    [
-      activePanel,
-      isLeftSidebarOpen,
-      isRightSidebarOpen,
-      isSettingsOpen,
-      toggleLeftSidebar,
-      toggleRightSidebar,
-      toggleSettings,
-      openSidebarWithPrompt,
-    ],
+    [activePanel, isLeftSidebarOpen, isRightSidebarOpen, isSettingsOpen, toggleLeftSidebar, toggleRightSidebar, toggleSettings, openSidebarWithPrompt],
   );
 
   const selectionValue = useMemo(
@@ -150,15 +114,7 @@ export const WorkspaceProvider: React.FC<{ children: ReactNode }> = ({ children 
       selectedFilePath,
       setSelectedFilePath,
     }),
-    [
-      selectedAgencyId,
-      selectedAgentId,
-      selectedSkillId,
-      selectedTriggerId,
-      selectedCommandId,
-      selectedOnlineSkill,
-      selectedFilePath,
-    ],
+    [selectedAgencyId, selectedAgentId, selectedSkillId, selectedTriggerId, selectedCommandId, selectedOnlineSkill, selectedFilePath],
   );
 
   return (

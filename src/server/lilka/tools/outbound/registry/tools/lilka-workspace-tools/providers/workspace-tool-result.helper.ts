@@ -16,11 +16,7 @@ export interface WorkspaceToolResultOptions {
 }
 
 export class WorkspaceToolResultHelper {
-  static build(
-    entity: string,
-    action: string,
-    options: WorkspaceToolResultOptions = {},
-  ): WorkspaceToolResult {
+  static build(entity: string, action: string, options: WorkspaceToolResultOptions = {}): WorkspaceToolResult {
     const { id, name, navigateTo, extra } = options;
     return {
       success: true,

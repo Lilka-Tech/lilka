@@ -36,35 +36,21 @@ export const AddModelPreferenceSchema = UserSettingsDtoHelper.AddModelPreference
 export const RemoveModelPreferenceSchema = UserSettingsDtoHelper.RemoveModelPreferenceSchema;
 
 export const QueryUserSettingsInput = UserSettingsDtoHelper.QueryUserSettingsInput;
-export const MutationUpdateUserSettingsInput =
-  UserSettingsDtoHelper.MutationUpdateUserSettingsInput;
-export const MutationAddModelPreferenceInput =
-  UserSettingsDtoHelper.MutationAddModelPreferenceInput;
-export const MutationRemoveModelPreferenceInput =
-  UserSettingsDtoHelper.MutationRemoveModelPreferenceInput;
+export const MutationUpdateUserSettingsInput = UserSettingsDtoHelper.MutationUpdateUserSettingsInput;
+export const MutationAddModelPreferenceInput = UserSettingsDtoHelper.MutationAddModelPreferenceInput;
+export const MutationRemoveModelPreferenceInput = UserSettingsDtoHelper.MutationRemoveModelPreferenceInput;
 export const QueryModelPreferencesInput = UserSettingsDtoHelper.QueryModelPreferencesInput;
 
-export type UpdateUserSettingsInput = z.infer<
-  typeof UserSettingsDtoHelper.UpdateUserSettingsSchema
->;
-export type AddModelPreferenceInput = z.infer<
-  typeof UserSettingsDtoHelper.AddModelPreferenceSchema
->;
-export type RemoveModelPreferenceInput = z.infer<
-  typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema
->;
+export type UpdateUserSettingsInput = z.infer<typeof UserSettingsDtoHelper.UpdateUserSettingsSchema>;
+export type AddModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.AddModelPreferenceSchema>;
+export type RemoveModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema>;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { UserSettingsResponseDto } from '../../inbound/response-dtos/user-settings.response-dto';
-export const UserSettingsSchema = UserSettingsResponseDto.UserSettingsResponse;
-export const ModelPreferenceSchema = UserSettingsResponseDto.ModelPreferenceResponse;
 export const QueryUserSettingsOutput = UserSettingsResponseDto.QueryUserSettingsResponse;
-export const MutationUpdateUserSettingsOutput =
-  UserSettingsResponseDto.MutationUpdateUserSettingsResponse;
-export const MutationAddModelPreferenceOutput =
-  UserSettingsResponseDto.MutationAddModelPreferenceResponse;
-export const MutationRemoveModelPreferenceOutput =
-  UserSettingsResponseDto.MutationRemoveModelPreferenceResponse;
+export const MutationUpdateUserSettingsOutput = UserSettingsResponseDto.MutationUpdateUserSettingsResponse;
+export const MutationAddModelPreferenceOutput = UserSettingsResponseDto.MutationAddModelPreferenceResponse;
+export const MutationRemoveModelPreferenceOutput = UserSettingsResponseDto.MutationRemoveModelPreferenceResponse;
 export const QueryModelPreferencesOutput = UserSettingsResponseDto.QueryModelPreferencesResponse;
 export type UserSettingsDto = z.infer<typeof UserSettingsResponseDto.UserSettingsResponse>;
-export type ModelPreferenceDto = z.infer<typeof UserSettingsResponseDto.ModelPreferenceResponse>;
+

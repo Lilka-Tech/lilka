@@ -33,10 +33,7 @@ export class TriggerDtoHelper {
     isActive: z.boolean().default(true),
   });
 
-  static CreateTriggerSchema = z.discriminatedUnion('type', [
-    TriggerDtoHelper.FileWatchCreateSchema,
-    TriggerDtoHelper.CronCreateSchema,
-  ]);
+  static CreateTriggerSchema = z.discriminatedUnion('type', [TriggerDtoHelper.FileWatchCreateSchema, TriggerDtoHelper.CronCreateSchema]);
 
   static UpdateTriggerSchema = z
     .object({
@@ -105,13 +102,13 @@ export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { TriggerResponseDto } from '../../inbound/response-dtos/trigger.response-dto';
-export const TriggerSchema = TriggerResponseDto.TriggerResponse;
-export const QueryTriggersOutput = TriggerResponseDto.QueryTriggersResponse;
-export const QueryTriggerByIdOutput = TriggerResponseDto.QueryTriggerByIdResponse;
-export const QueryValidateCronOutput = TriggerResponseDto.QueryValidateCronResponse;
 export const MutationCreateTriggerOutput = TriggerResponseDto.MutationCreateTriggerResponse;
 export const MutationUpdateTriggerOutput = TriggerResponseDto.MutationUpdateTriggerResponse;
 export const MutationDeleteTriggerOutput = TriggerResponseDto.MutationDeleteTriggerResponse;
+export const QueryTriggersOutput = TriggerResponseDto.QueryTriggersResponse;
+export const QueryTriggerByIdOutput = TriggerResponseDto.QueryTriggerByIdResponse;
+export const QueryValidateCronOutput = TriggerResponseDto.QueryValidateCronResponse;
 export type TriggerDto = z.infer<typeof TriggerResponseDto.TriggerResponse>;
+

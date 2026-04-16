@@ -1,6 +1,7 @@
 import type React from 'react';
+import { useEffect } from 'react';
 import { Button } from '@/client/lilka/components/ui/button';
-import { Typography } from '../../atoms/typography';
+import { Typography } from '../../ui/typography';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -23,17 +24,21 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isOpen, onCancel]);
+
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9500] flex items-center justify-center bg-[var(--panel-translucent-high)] backdrop-blur-[12px]"
-      onClick={onCancel}
-    >
-      <div
-        className="floating-layer flex w-[90vw] max-w-[400px] flex-col gap-[var(--spacing-4)] rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] p-[var(--spacing-6)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[9500] flex items-center justify-center bg-[var(--panel-translucent-high)] backdrop-blur-[12px]">
+      <button type="button" aria-label="Fechar diálogo" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onCancel} />
+      <section className="floating-layer relative flex w-[90vw] max-w-[400px] flex-col gap-[var(--spacing-4)] rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] p-[var(--spacing-6)]">
         <Typography variant="title">{title}</Typography>
         <Typography variant="body" color="surface-variant">
           {message}
@@ -46,7 +51,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {confirmLabel}
           </Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

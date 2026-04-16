@@ -29,46 +29,20 @@ const ICON_MAP: Record<string, string> = {
   md: '\u{1F4DD}',
 };
 
-const CODE_EXTENSIONS = new Set([
-  'js',
-  'ts',
-  'jsx',
-  'tsx',
-  'py',
-  'java',
-  'c',
-  'cpp',
-  'h',
-  'html',
-  'css',
-  'scss',
-  'json',
-  'go',
-  'rs',
-  'rb',
-  'sh',
-]);
+const CODE_EXTENSIONS = new Set(['js', 'ts', 'jsx', 'tsx', 'py', 'java', 'c', 'cpp', 'h', 'html', 'css', 'scss', 'json', 'go', 'rs', 'rb', 'sh']);
 
 function getIcon(extension: string): string {
   if (CODE_EXTENSIONS.has(extension)) return '</>';
   return ICON_MAP[extension] ?? '\u{1F4CE}';
 }
 
-export const FileAttachmentChip: React.FC<FileAttachmentChipProps> = ({
-  name,
-  extension,
-  onRemove,
-}) => {
+export const FileAttachmentChip: React.FC<FileAttachmentChipProps> = ({ name, extension, onRemove }) => {
   const icon = getIcon(extension);
   const isTextIcon = icon === '</>';
 
   return (
     <span className="inline-flex max-w-[250px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--outline)] bg-[var(--surface-container-high)] px-2 py-1 text-xs text-[var(--on-surface)]">
-      <span
-        className={cn('flex-shrink-0 text-sm', isTextIcon && 'font-mono text-xs font-semibold')}
-      >
-        {icon}
-      </span>
+      <span className={cn('flex-shrink-0 text-sm', isTextIcon && 'font-mono text-xs font-semibold')}>{icon}</span>
       <span className="overflow-hidden text-ellipsis whitespace-nowrap" title={name}>
         {name}
       </span>

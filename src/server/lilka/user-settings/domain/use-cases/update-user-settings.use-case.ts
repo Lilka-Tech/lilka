@@ -11,14 +11,14 @@ export class UpdateUserSettingsUseCase {
     private readonly logger: PinoLogger,
     private readonly userSettingsRepository: UserSettingsRepository,
     private readonly getUserSettingsByIdUseCase: GetUserSettingsByIdUseCase,
-  ) {
-    this.logger.setContext(UpdateUserSettingsUseCase.name);
-  }
+  ) {}
 
   async execute(data: UserSettingsUpdateData): Promise<UserSettingsEntity | null> {
     const { id, ...payload } = data;
     this.logger.info(`Updating user settings: ${id}`);
     await this.userSettingsRepository.updateSettings(id, payload);
-    return this.getUserSettingsByIdUseCase.execute(id);
+    const updated = await this.getUserSettingsByIdUseCase.execute(id);
+    this.logger.info(`Completed updating user settings: ${id}`);
+    return updated;
   }
 }

@@ -1,14 +1,14 @@
 import type React from 'react';
-import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { trpc } from '@/client/lilka/service';
 import { useAgencyChat } from '../../../hooks/useAgencyChat';
+import { useAgencyDetailData } from '../../../hooks/useAgencyDetailData';
 import { DetailPageShell } from '../../DetailPageShell/DetailPageShell';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
@@ -24,26 +24,14 @@ export const AgencyDetailPage: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'tasks' | 'workflow'>('tasks');
 
-  const utils = trpc.useUtils();
+  const { agency, isLoading, error, deleteAgency, deleteError } = useAgencyDetailData(selectedAgencyId ?? undefined);
 
-  const {
-    data: agency,
-    isLoading,
-    error,
-  } = trpc.agencyRouter.queryAgencyById.useQuery(selectedAgencyId || '', {
-    enabled: !!selectedAgencyId,
-  });
-
-  const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
-    onSuccess: () => {
-      utils.agencyRouter.queryAgencies.invalidate();
-      setActivePanel('AGENCIES_DASHBOARD');
-    },
-    onError: (err: unknown) => {
-      const message = err instanceof Error ? err.message : 'Erro ao excluir agência';
+  useEffect(() => {
+    if (deleteError) {
+      const message = deleteError instanceof Error ? deleteError.message : 'Erro ao excluir agência';
       showError(message);
-    },
-  });
+    }
+  }, [deleteError, showError]);
 
   const { confirm, dialogProps } = useConfirm();
 
@@ -56,7 +44,10 @@ export const AgencyDetailPage: React.FC = () => {
       message: 'Tem certeza que deseja excluir esta agência? Essa ação não pode ser desfeita.',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteAgency.mutate(selectedAgencyId);
+    if (confirmed) {
+      deleteAgency(selectedAgencyId);
+      setActivePanel('AGENCIES_DASHBOARD');
+    }
   };
 
   if (!selectedAgencyId || isLoading || error || !agency) {
@@ -78,27 +69,15 @@ export const AgencyDetailPage: React.FC = () => {
 
   return (
     <div className="flex flex-1 flex-col h-full bg-transparent">
-      <PanelHeader
-        title={agency.name}
-        icon="network"
-        onBack={() => setActivePanel('AGENCIES_DASHBOARD')}
-      />
+      <PanelHeader title={agency.name} icon="network" onBack={() => setActivePanel('AGENCIES_DASHBOARD')} />
 
       <div className="relative flex flex-1 min-h-0">
         {/* Main content */}
         <div className="flex flex-1 flex-col gap-[var(--spacing-6)] min-w-0 overflow-y-auto p-[var(--spacing-6)]">
           {/* Tab Bar */}
           <div className="flex shrink-0 border-b border-[var(--outline-variant)] -mx-[var(--spacing-6)] mb-0 px-[var(--spacing-6)]">
-            <TabItem
-              label="Tasks"
-              active={activeTab === 'tasks'}
-              onClick={() => setActiveTab('tasks')}
-            />
-            <TabItem
-              label="Workflow"
-              active={activeTab === 'workflow'}
-              onClick={() => setActiveTab('workflow')}
-            />
+            <TabItem label="Tasks" active={activeTab === 'tasks'} onClick={() => setActiveTab('tasks')} />
+            <TabItem label="Workflow" active={activeTab === 'workflow'} onClick={() => setActiveTab('workflow')} />
           </div>
 
           {/* Tab Content */}
@@ -161,8 +140,7 @@ export const AgencyDetailPage: React.FC = () => {
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <Typography variant="body">Excluir esta agência</Typography>
                     <Typography variant="label" color="surface-variant">
-                      Esta ação é permanente e não pode ser desfeita. Todos os steps e configurações
-                      serão removidos.
+                      Esta ação é permanente e não pode ser desfeita. Todos os steps e configurações serão removidos.
                     </Typography>
                   </div>
                   <Button variant="danger" size="sm" onClick={handleDelete}>

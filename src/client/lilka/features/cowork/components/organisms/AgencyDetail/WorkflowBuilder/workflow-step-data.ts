@@ -69,11 +69,7 @@ export function buildWorkflowColumns(steps: StepData[]): WorkflowColumn[] {
   }));
 }
 
-export function buildReorderUpdates(
-  topLevelSteps: StepData[],
-  stepId: string,
-  newIndex: number,
-): Array<Pick<UpdateStepInput, 'id' | 'order'>> {
+export function buildReorderUpdates(topLevelSteps: StepData[], stepId: string, newIndex: number): Array<Pick<UpdateStepInput, 'id' | 'order'>> {
   const oldIndex = topLevelSteps.findIndex((step) => step.id === stepId);
   if (oldIndex === -1 || oldIndex === newIndex) {
     return [];

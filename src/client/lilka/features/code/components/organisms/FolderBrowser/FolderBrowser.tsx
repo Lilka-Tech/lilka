@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { useEffect, useState } from 'react';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { trpc } from '@/client/lilka/service';
+import { useFolderBrowserData } from '../../../hooks/useFolderBrowserData';
 
 interface FolderBrowserProps {
   onSelect: (absolutePath: string) => void;
@@ -11,15 +11,17 @@ interface FolderBrowserProps {
 export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
   const [currentPath, setCurrentPath] = useState('~');
 
-  const {
-    data: entries,
-    isLoading,
-    error,
-  } = trpc.filesystemRouter.listDirectory.useQuery(currentPath);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onCancel]);
 
-  const directories = (entries ?? [])
-    .filter((e) => e.isDirectory && !e.name.startsWith('.'))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const { entries, isLoading, error } = useFolderBrowserData(currentPath);
+
+  const directories = (entries ?? []).filter((e) => e.isDirectory && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
 
   const breadcrumbSegments: { label: string; path: string }[] = [{ label: '~', path: '~' }];
   if (currentPath !== '~' && currentPath.startsWith('~/')) {
@@ -46,18 +48,11 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50"
-      onClick={onCancel}
-    >
-      <div
-        className="flex max-h-[520px] w-[480px] flex-col overflow-hidden rounded-lg border border-[color:var(--outline-variant)] bg-[color:var(--surface-container)] shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50">
+      <button type="button" aria-label="Fechar seletor de pasta" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onCancel} />
+      <section className="relative flex max-h-[520px] w-[480px] flex-col overflow-hidden rounded-lg border border-[color:var(--outline-variant)] bg-[color:var(--surface-container)] shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
         <div className="flex items-center justify-between border-b border-[color:var(--outline-variant)] px-4 py-3">
-          <span className="text-sm font-medium text-[color:var(--on-surface)]">
-            Select Project Folder
-          </span>
+          <span className="text-sm font-medium text-[color:var(--on-surface)]">Select Project Folder</span>
           <button
             type="button"
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
@@ -79,11 +74,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
           </button>
           {breadcrumbSegments.map((seg, i) => (
             <span key={seg.path} style={{ display: 'contents' }}>
-              {i > 0 && (
-                <span className="mx-[1px] text-[color:var(--on-surface-variant)] opacity-50">
-                  /
-                </span>
-              )}
+              {i > 0 && <span className="mx-[1px] text-[color:var(--on-surface-variant)] opacity-50">/</span>}
               <button
                 type="button"
                 className="cursor-pointer rounded-[var(--radius-sm)] border-none bg-transparent px-1 py-[2px] font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
@@ -96,20 +87,14 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
         </div>
 
         <div className="max-h-[320px] min-h-[200px] flex-1 overflow-y-auto py-1">
-          {isLoading && (
-            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">
-              Loading...
-            </div>
-          )}
+          {isLoading && <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">Loading...</div>}
           {error && (
             <div className="flex h-20 items-center justify-center text-sm text-[color:var(--error)]">
               {error.message.includes('EACCES') ? 'Permission denied' : `Error: ${error.message}`}
             </div>
           )}
           {!isLoading && !error && directories.length === 0 && (
-            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">
-              No subdirectories
-            </div>
+            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">No subdirectories</div>
           )}
           {directories.map((dir) => (
             <button
@@ -122,9 +107,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
               onClick={() => navigateInto(dir.name)}
             >
               <Icon name="folder" size={14} />
-              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-                {dir.name}
-              </span>
+              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{dir.name}</span>
               <Icon
                 name="chevron-right"
                 size={12}
@@ -155,7 +138,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

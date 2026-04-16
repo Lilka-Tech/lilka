@@ -1,10 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import {
-  type ErrorCallback,
-  executeStream,
-  type StreamCallback,
-} from '@/client/lilka/utils/stream';
+import { type ErrorCallback, executeStream, type StreamCallback } from '@/client/lilka/utils/stream';
 
 interface UseExecutionOptions {
   agentId: string;
@@ -31,11 +27,11 @@ export function useExecution(options: UseExecutionOptions) {
           ...(agencyId && { agencyId }),
           ...(commandId && { commandId }),
         });
-        taskIdRef.current = task!.id;
+        taskIdRef.current = task?.id ?? null;
 
         await executeStream({
           input: {
-            taskId: taskIdRef.current,
+            taskId: taskIdRef.current!,
             userPrompt: input,
             agentId,
           },
@@ -52,12 +48,7 @@ export function useExecution(options: UseExecutionOptions) {
   return { execute, isExecuting };
 }
 
-export function useAgencyExecution(opts: {
-  agencyId: string;
-  agentId: string;
-  onChunk?: StreamCallback;
-  onError?: ErrorCallback;
-}) {
+export function useAgencyExecution(opts: { agencyId: string; agentId: string; onChunk?: StreamCallback; onError?: ErrorCallback }) {
   return useExecution({
     agentId: opts.agentId,
     agencyId: opts.agencyId,
@@ -66,12 +57,7 @@ export function useAgencyExecution(opts: {
   });
 }
 
-export function useCommandExecution(opts: {
-  commandId: string;
-  agentId: string;
-  onChunk?: StreamCallback;
-  onError?: ErrorCallback;
-}) {
+export function useCommandExecution(opts: { commandId: string; agentId: string; onChunk?: StreamCallback; onError?: ErrorCallback }) {
   return useExecution({
     agentId: opts.agentId,
     commandId: opts.commandId,

@@ -17,7 +17,9 @@ const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [hovered, setHovered] = useState(false);
 
   return (
-    <span
+    <button
+      type="button"
+      aria-label="Fechar aba"
       onClick={(e) => {
         e.stopPropagation();
         onClose();
@@ -31,23 +33,23 @@ const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         lineHeight: 1,
         fontSize: '14px',
         userSelect: 'none',
+        background: 'transparent',
+        border: 0,
+        padding: 0,
+        color: 'inherit',
       }}
     >
       ×
-    </span>
+    </button>
   );
 };
 
-export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
-  tabs,
-  activeTabId,
-  onTabSelect,
-  onTabClose,
-}) => {
+export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({ tabs, activeTabId, onTabSelect, onTabClose }) => {
   if (tabs.length === 0) return null;
 
   return (
     <div
+      role="tablist"
       style={{
         display: 'flex',
         gap: 0,
@@ -62,7 +64,16 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
         return (
           <div
             key={tab.fileId}
+            role="tab"
+            tabIndex={0}
+            aria-selected={isActive}
             onClick={() => onTabSelect(tab.fileId)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onTabSelect(tab.fileId);
+              }
+            }}
             onMouseDown={(e) => {
               if (e.button === 1) {
                 e.preventDefault();

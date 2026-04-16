@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-interface UseLSPOptions {
+interface UseLspOptions {
   language: string;
   rootPath: string;
 }
@@ -10,7 +10,7 @@ interface UseLSPOptions {
  * so this hook returns a disconnected state. When the router lands, re-introduce
  * the tRPC wiring (startSession / destroySession / subscribe) here.
  */
-export function useLSP(_options: UseLSPOptions) {
+export function useLSP(_options: UseLspOptions) {
   const [sessionId] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
 

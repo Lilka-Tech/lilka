@@ -2,8 +2,8 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';
@@ -21,8 +21,7 @@ const stepNodeBase = cn(
   'hover:border-[var(--outline)]',
 );
 
-const stepNodeSelected =
-  'border-[var(--secondary-container)] shadow-[0_0_0_1px_var(--secondary-container)] max-w-[400px] min-w-[320px] cursor-default';
+const stepNodeSelected = 'border-[var(--secondary-container)] shadow-[0_0_0_1px_var(--secondary-container)] max-w-[400px] min-w-[320px] cursor-default';
 const stepNodeOverlay = 'shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-grabbing';
 const stepNodeSubagency = 'border-l-[3px] border-l-[#10b981]';
 const stepNodeEntrypoint = 'border-[hsl(var(--accent))]';
@@ -33,8 +32,7 @@ const stepNodeExecuting = cn(
 );
 const stepNodeParallel = 'border-l-[3px] border-l-[#3b82f6] min-w-[220px] max-w-[280px]';
 const stepNodeOutput = 'border-[var(--outline)]';
-const stepNodeQualityGate =
-  'border-[hsl(var(--color-warning))] bg-[color-mix(in_srgb,hsl(var(--color-warning))_6%,var(--surface-container))]';
+const stepNodeQualityGate = 'border-[hsl(var(--color-warning))] bg-[color-mix(in_srgb,hsl(var(--color-warning))_6%,var(--surface-container))]';
 
 const stepNodeHeader = 'flex justify-between items-center gap-[var(--spacing-2)]';
 const dragHandle = cn(
@@ -50,11 +48,7 @@ const deleteBtn = cn(
 );
 const badges = 'flex gap-[var(--spacing-1)] flex-wrap mt-[var(--spacing-2)]';
 
-const editContainer = cn(
-  'flex flex-col gap-[var(--spacing-2)]',
-  'mt-[var(--spacing-3)] pt-[var(--spacing-3)]',
-  'border-t border-[var(--outline-variant)]',
-);
+const editContainer = cn('flex flex-col gap-[var(--spacing-2)]', 'mt-[var(--spacing-3)] pt-[var(--spacing-3)]', 'border-t border-[var(--outline-variant)]');
 const inlineField = 'flex flex-col gap-0.5';
 const inlineLabel = 'text-[11px] text-[var(--on-surface-variant)]';
 const inlineTextarea = cn(
@@ -97,13 +91,7 @@ export interface StepNodeProps {
   agentOutputModalities?: string[] | null;
   onClick?: () => void;
   onDelete?: () => void;
-  onUpdate?: (data: {
-    name?: string;
-    description?: string;
-    agentId?: string;
-    subAgencyId?: string | null;
-    numberOfReexecutions?: number;
-  }) => void;
+  onUpdate?: (data: { name?: string; description?: string; agentId?: string; subAgencyId?: string | null; numberOfReexecutions?: number }) => void;
 }
 
 export const StepNode: React.FC<StepNodeProps> = ({
@@ -128,7 +116,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
   maxRetries,
   agents = [],
   agencies = [],
-  isPending = false,
+  isPending: _isPending = false,
   agentInputModalities,
   agentOutputModalities,
   onClick,
@@ -183,7 +171,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
     });
   }, [onUpdate, form, formIsSubAgency]);
 
-  const handleSave = () => {
+  const _handleSave = () => {
     handleSaveOnly();
     onClick?.();
   };
@@ -207,13 +195,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
     return () => document.removeEventListener('mousedown', handler);
   }, [isSelected, handleSaveOnly, onClick]);
 
-  const displayName = isEntrypoint
-    ? 'Input'
-    : isOutput
-      ? 'Output'
-      : isSubAgency && agencyName
-        ? agencyName
-        : name;
+  const displayName = isEntrypoint ? 'Input' : isOutput ? 'Output' : isSubAgency && agencyName ? agencyName : name;
 
   const classNames = cn(
     stepNodeBase,
@@ -232,8 +214,17 @@ export const StepNode: React.FC<StepNodeProps> = ({
     onClick?.();
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick?.();
+    }
+  };
+
   return (
-    <div ref={setRefs} style={style} className={classNames} onClick={handleClick}>
+    // biome-ignore lint/a11y/useSemanticElements: dnd-kit setRefs requires a div; role="button" preserves semantics
+    <div ref={setRefs} role="button" tabIndex={0} style={style} className={classNames} onClick={handleClick} onKeyDown={handleKeyDown}>
       <div className={stepNodeHeader}>
         {isDraggable && !isSelected && (
           <span className={dragHandle} {...sortable.listeners} {...sortable.attributes}>
@@ -269,41 +260,29 @@ export const StepNode: React.FC<StepNodeProps> = ({
               {agentName}
             </Typography>
           ) : !isEntrypoint && !isOutput && !hasParallels ? (
-            <Typography
-              variant="label"
-              color="surface-variant"
-              className={cn(agentNameClass, agentNameEmpty)}
-            >
+            <Typography variant="label" color="surface-variant" className={cn(agentNameClass, agentNameEmpty)}>
               Sem agente
             </Typography>
           ) : null}
           <div className={badges}>
             {isEntrypoint && <Badge label="Entrypoint" variant="outline" size="sm" />}
             {isOutput && <Badge label="Output" variant="outline" size="sm" />}
-            {(reexecutions ?? 0) > 0 && (
-              <Badge label={`×${reexecutions}`} variant="outline" size="sm" />
-            )}
+            {(reexecutions ?? 0) > 0 && <Badge label={`×${reexecutions}`} variant="outline" size="sm" />}
             {isQualityGate && <Badge label="QA" variant="outline" size="sm" />}
             {isQualityGate && returnToStepName && (
               <Typography variant="label" color="surface-variant" className={returnTarget}>
                 ↩ {returnToStepName}
               </Typography>
             )}
-            {isQualityGate && maxRetries && (
-              <Badge label={`Max ${maxRetries}`} variant="outline" size="sm" />
-            )}
+            {isQualityGate && maxRetries && <Badge label={`Max ${maxRetries}`} variant="outline" size="sm" />}
           </div>
-          {agentInputModalities && (
-            <ModalityBadges
-              inputModalities={agentInputModalities}
-              outputModalities={agentOutputModalities ?? null}
-              compact
-            />
-          )}
+          {agentInputModalities && <ModalityBadges inputModalities={agentInputModalities} outputModalities={agentOutputModalities ?? null} compact />}
         </>
       )}
 
       {isSelected && !isOverlay && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation prevents parent click; inner inputs handle their own interactions
+        // biome-ignore lint/a11y/useKeyWithClickEvents: no keyboard-only action here; child controls receive keyboard events
         <div className={editContainer} onClick={(e) => e.stopPropagation()}>
           {isSubAgency && !isParallel ? (
             <div className={inlineField}>
@@ -355,9 +334,7 @@ export const StepNode: React.FC<StepNodeProps> = ({
                     <Input
                       type="number"
                       value={String(form.numberOfReexecutions)}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))
-                      }
+                      onChange={(e) => setForm((f) => ({ ...f, numberOfReexecutions: Number(e.target.value) }))}
                       onKeyDown={handleEditKeyDown}
                     />
                   </div>

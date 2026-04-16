@@ -2,12 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
-import { ToolsRepository } from '../repositories/tools.repository';
+import { ToolRepository } from '../repositories/tool.repository';
 
 @Injectable()
 export class UpdateToolUseCase {
   constructor(
-    private readonly toolsRepository: ToolsRepository,
+    private readonly toolsRepository: ToolRepository,
     private readonly logger: PinoLogger,
   ) {}
 

@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   DeleteFileInput,
@@ -22,6 +23,7 @@ import { FilesystemResponseDto } from '../response-dtos/filesystem.response-dto'
 @Router({ alias: 'filesystemRouter' })
 export class FilesystemRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly listDirectoryUseCase: ListDirectoryUseCase,
     private readonly readFileUseCase: ReadFileUseCase,
     private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
@@ -36,63 +38,127 @@ export class FilesystemRouter {
     input: ListDirectoryInput,
     output: FilesystemResponseDto.ListDirectoryResponse,
   })
-  listDirectory(@Input() path: string) {
-    return this.listDirectoryUseCase.execute(path);
+  async listDirectory(@Input() path: string) {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    try {
+      const result = await this.listDirectoryUseCase.execute(path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
     input: ReadFileInput,
     output: FilesystemResponseDto.ReadFileResponse,
   })
-  readFile(@Input() path: string) {
-    return this.readFileUseCase.execute(path);
+  async readFile(@Input() path: string) {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    try {
+      const result = await this.readFileUseCase.execute(path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
     input: ReadFileBinaryInput,
     output: FilesystemResponseDto.ReadFileBinaryResponse,
   })
-  readFileBinary(@Input() path: string) {
-    return this.readFileBinaryUseCase.execute(path);
+  async readFileBinary(@Input() path: string) {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    try {
+      const result = await this.readFileBinaryUseCase.execute(path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
     input: FileStatInput,
     output: FilesystemResponseDto.FileStatResponse,
   })
-  getFileStat(@Input() path: string) {
-    return this.getFileStatUseCase.execute(path);
+  async getFileStat(@Input() path: string) {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    try {
+      const result = await this.getFileStatUseCase.execute(path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: WriteFileInput,
     output: FilesystemResponseDto.WriteFileResponse,
   })
-  writeFile(@Input() data: { path: string; content: string }) {
-    return this.writeFileUseCase.execute(data.path, data.content);
+  async writeFile(@Input() data: { path: string; content: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.writeFileUseCase.execute(data.path, data.content);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: DeleteFileInput,
     output: FilesystemResponseDto.DeleteFileResponse,
   })
-  deleteFile(@Input() path: string) {
-    return this.deleteFileUseCase.execute(path);
+  async deleteFile(@Input() path: string) {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    try {
+      const result = await this.deleteFileUseCase.execute(path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MoveFileInput,
     output: FilesystemResponseDto.MoveFileResponse,
   })
-  moveFile(@Input() data: { source: string; destination: string }) {
-    return this.moveFileUseCase.execute(data.source, data.destination);
+  async moveFile(@Input() data: { source: string; destination: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.moveFileUseCase.execute(data.source, data.destination);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
     input: SearchFilesInput,
     output: FilesystemResponseDto.SearchFilesResponse,
   })
-  searchFiles(@Input() input: { path: string; query: string }) {
-    return this.searchFilesUseCase.execute(input.path, input.query);
+  async searchFiles(@Input() input: { path: string; query: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.searchFilesUseCase.execute(input.path, input.query);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

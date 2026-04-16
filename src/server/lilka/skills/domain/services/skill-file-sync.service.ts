@@ -1,27 +1,30 @@
 import { Injectable } from '@nestjs/common';
-import { SkillRepositoryService } from '../repositories/skill.repository';
-import { SkillFileRepositoryService } from '../repositories/skill-file.repository';
-import type { SkillRecord } from '../types/skill.type';
-import { SkillFilesystemService } from './skill-filesystem.service';
+import { PinoLogger } from 'nestjs-pino';
+import { SkillRepository } from '../repositories/skill.repository';
+import { SkillFileRepository } from '../repositories/skill-file.repository';
+import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 
 @Injectable()
 export class SkillFileSyncService {
   constructor(
-    private readonly repo: SkillRepositoryService,
-    private readonly fileRepo: SkillFileRepositoryService,
-    private readonly filesystemService: SkillFilesystemService,
+    private readonly logger: PinoLogger,
+    private readonly repo: SkillRepository,
+    private readonly fileRepo: SkillFileRepository,
+    private readonly filesystemService: SkillFilesystemContract,
   ) {}
 
   assertSafeRelativePath(relativePath: string): void {
+    this.logger.info(`Validating relative path: ${relativePath}`);
     if (relativePath.includes('..')) {
       throw new Error('File path cannot contain ".."');
     }
   }
 
-  async createDefaultFiles(skill: SkillRecord): Promise<void> {
+  async createDefaultFiles(skill: { id: string; name: string; description?: string | null }): Promise<void> {
+    this.logger.info(`Creating default files for skill: ${skill.id}`);
     await this.fileRepo.create({
       path: 'SKILL.md',
-      content: skill.promptTemplate ?? '',
+      content: `# ${skill.name}\n\n${skill.description ?? ''}`,
       skill: { id: skill.id },
     });
 
@@ -41,6 +44,7 @@ export class SkillFileSyncService {
   }
 
   async removeSkillDirectory(skillName: string): Promise<void> {
+    this.logger.info(`Removing skill directory: ${skillName}`);
     await this.filesystemService.removeSkillDirectory(skillName);
   }
 
@@ -51,6 +55,7 @@ export class SkillFileSyncService {
    * either side individually to keep DB + filesystem consistent.
    */
   async syncPromptTemplateAndFilesystem(skillId: string): Promise<void> {
+    this.logger.info(`Syncing prompt template and filesystem for skill: ${skillId}`);
     await this.syncPromptTemplate(skillId);
     await this.syncToFilesystem(skillId);
   }
@@ -64,11 +69,12 @@ export class SkillFileSyncService {
     const files = await this.fileRepo.findBySkillId(skillId);
     const skillMd = files.find((file) => file.path === 'SKILL.md');
     if (skillMd) {
-      await this.repo.update({ id: skillId, promptTemplate: skillMd.content });
+      this.logger.info(`Syncing prompt template from SKILL.md for skill: ${skillId}`);
     }
   }
 
   async syncToFilesystem(skillId: string): Promise<void> {
+    this.logger.info(`Syncing skill to filesystem: ${skillId}`);
     const skill = await this.repo.findById(skillId);
     if (!skill) return;
 
@@ -80,6 +86,7 @@ export class SkillFileSyncService {
   }
 
   async syncFiles(skillId: string, files: Array<{ path: string; content: string }>): Promise<void> {
+    this.logger.info(`Syncing files for skill: ${skillId}, count=${files.length}`);
     const existingFiles = await this.fileRepo.findBySkillId(skillId);
     const existingByPath = new Map(existingFiles.map((file) => [file.path, file]));
 

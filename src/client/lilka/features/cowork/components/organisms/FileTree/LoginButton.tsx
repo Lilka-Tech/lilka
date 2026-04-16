@@ -1,6 +1,6 @@
 import { useAuth } from '@client/lilka/contexts/AuthContext';
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 
 export interface LoginButtonProps {
   onProfileClick?: () => void;
@@ -24,20 +24,9 @@ export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
 
   if (isAuthenticated && user) {
     return (
-      <button
-        type="button"
-        className={`${BASE_CLASSES} cursor-pointer`}
-        onClick={onProfileClick}
-        title={user.name ?? user.email ?? 'Profile'}
-      >
-        {user.picture ? (
-          <img src={user.picture} alt="" className="h-6 w-6 rounded-full object-cover" />
-        ) : (
-          <Icon name="user" size={16} />
-        )}
-        <span className="overflow-hidden text-ellipsis whitespace-nowrap">
-          {user.name ?? user.email ?? 'Profile'}
-        </span>
+      <button type="button" className={`${BASE_CLASSES} cursor-pointer`} onClick={onProfileClick} title={user.name ?? user.email ?? 'Profile'}>
+        {user.picture ? <img src={user.picture} alt="" className="h-6 w-6 rounded-full object-cover" /> : <Icon name="user" size={16} />}
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap">{user.name ?? user.email ?? 'Profile'}</span>
       </button>
     );
   }

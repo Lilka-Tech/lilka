@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ToolRegistry } from '@server/lilka/tools/outbound/ports/tool.registry';
+import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -16,17 +16,7 @@ export class CommandWorkspaceTools extends BaseWorkspaceTools {
   registerAll(): void {
     this.register(
       'create_command',
-      async ({
-        name,
-        description,
-        agentId,
-        inputTemplate,
-      }: {
-        name: string;
-        description: string;
-        agentId: string;
-        inputTemplate?: string;
-      }) => {
+      async ({ name, description, agentId, inputTemplate }: { name: string; description: string; agentId: string; inputTemplate?: string }) => {
         const command = await this.createCommandUseCase.execute({
           name,
           description,

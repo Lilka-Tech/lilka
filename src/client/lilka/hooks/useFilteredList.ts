@@ -16,9 +16,7 @@ export function useFilteredList<T>(options: UseFilteredListOptions<T>) {
     const sorted = [...items].sort((a, b) => String(a[field]).localeCompare(String(b[field])));
     if (!search.trim()) return sorted;
     const q = search.toLowerCase();
-    return sorted.filter((item) =>
-      searchFields.some((f) => String(item[f]).toLowerCase().includes(q)),
-    );
+    return sorted.filter((item) => searchFields.some((f) => String(item[f]).toLowerCase().includes(q)));
   }, [items, search, searchFields, sortField]);
 
   return { filtered, search, setSearch };

@@ -9,13 +9,8 @@ export interface MainLayoutProps {
   overlays?: React.ReactNode;
 }
 
-export const MainLayout: React.FC<MainLayoutProps> = ({
-  leftSidebar,
-  centerWorkspace,
-  rightSidebar,
-  overlays,
-}) => {
-  const { isRightSidebarOpen, toggleRightSidebar } = usePanel();
+export const MainLayout: React.FC<MainLayoutProps> = ({ leftSidebar, centerWorkspace, rightSidebar, overlays }) => {
+  const { isRightSidebarOpen } = usePanel();
   const [rightWidth, setRightWidth] = useState(320);
   const isDragging = useRef(false);
 
@@ -53,7 +48,15 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{centerWorkspace}</div>
         </main>
 
+        {/* biome-ignore lint/a11y/useSemanticElements: resize handle needs div for drag; role="separator" is ARIA-correct */}
         <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionar barra lateral direita"
+          aria-valuenow={rightWidth}
+          aria-valuemin={200}
+          aria-valuemax={800}
+          tabIndex={0}
           className="relative z-[2] w-1 shrink-0 cursor-col-resize bg-transparent transition-colors duration-[var(--transition-fast)] hover:bg-[var(--on-surface-variant)] active:bg-[var(--on-surface-variant)]"
           onMouseDown={handleMouseDown}
           style={{ display: isRightSidebarOpen ? undefined : 'none' }}
@@ -69,11 +72,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         </aside>
       </div>
 
-      {overlays && (
-        <div className="pointer-events-none absolute inset-0 z-[9000] [&>*]:pointer-events-auto">
-          {overlays}
-        </div>
-      )}
+      {overlays && <div className="pointer-events-none absolute inset-0 z-[9000] [&>*]:pointer-events-auto">{overlays}</div>}
     </div>
   );
 };

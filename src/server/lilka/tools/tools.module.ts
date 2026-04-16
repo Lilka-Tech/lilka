@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FilesystemModule } from '../filesystem/filesystem.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
 import { ToolServiceContract } from './domain/contracts/tool-service.contract';
 import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
-import { ToolsRepository } from './domain/repositories/tools.repository';
+import { ToolRepository } from './domain/repositories/tool.repository';
 import { GitValidationService } from './domain/services/git-validation.service';
 import { HttpValidationService } from './domain/services/http-validation.service';
 import { ToolDiscoveryService } from './domain/services/tool-discovery.service';
@@ -24,15 +25,26 @@ import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { ToolAdapter } from './outbound/adapters/tool.adapter';
-import { ToolRegistryAdapter } from './outbound/adapters/tool.registry.adapter';
+import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
+import { DirToolsProvider } from './outbound/registry/tools/file-system-tools/dir.config';
+import { FileOpsToolsProvider } from './outbound/registry/tools/file-system-tools/file-ops.config';
+import { FileReadToolsProvider } from './outbound/registry/tools/file-system-tools/file-read.config';
+import { FileWriteToolsProvider } from './outbound/registry/tools/file-system-tools/file-write.config';
+import { HttpToolsProvider } from './outbound/registry/tools/general-tools/http.tool';
+import { GitBranchToolsProvider } from './outbound/registry/tools/git-tools/git-branch.config';
+import { GitCoreToolsProvider } from './outbound/registry/tools/git-tools/git-core.config';
+import { GitRemoteToolsProvider } from './outbound/registry/tools/git-tools/git-remote.config';
+import { GitStashToolsProvider } from './outbound/registry/tools/git-tools/git-stash.config';
+import { GitTagToolsProvider } from './outbound/registry/tools/git-tools/git-tag.config';
+import { GitToolsProvider } from './outbound/registry/tools/git-tools/git.tool';
 import { ToolsSeed } from './outbound/seed/tool.seed';
 import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity])],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule],
   providers: [
-    ToolsRepository,
+    ToolRepository,
     ToolRouter,
     ToolGroupRouter,
     ToolFormatter,
@@ -58,6 +70,17 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
       provide: ToolRegistryContract,
       useExisting: ToolRegistryAdapter,
     },
+    HttpToolsProvider,
+    DirToolsProvider,
+    FileOpsToolsProvider,
+    FileReadToolsProvider,
+    FileWriteToolsProvider,
+    GitCoreToolsProvider,
+    GitBranchToolsProvider,
+    GitRemoteToolsProvider,
+    GitStashToolsProvider,
+    GitTagToolsProvider,
+    GitToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
     ToolsSeed,

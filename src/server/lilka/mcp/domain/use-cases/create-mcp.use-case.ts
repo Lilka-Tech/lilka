@@ -21,6 +21,7 @@ export class CreateMcpUseCase {
     const saved = await this.mcpRepository.save(draft);
     const connect = await this.tryConnectMcpUseCase.execute(saved);
     this.eventPublisher.publish('mcp.created', saved);
+    this.logger.info(`Completed creating MCP: ${data.name}`);
     return { mcp: saved, connect };
   }
 }

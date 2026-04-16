@@ -17,7 +17,7 @@ export class ToolEntity {
   source!: string;
 
   @Column({ type: 'simple-json' })
-  parametersSchema!: Record<string, any>;
+  parametersSchema!: Record<string, unknown>;
 
   @Column({ nullable: true })
   groupId!: string | null;

@@ -32,18 +32,10 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
             flexShrink: 0,
           }}
         >
-          <button
-            className={`lilka-btn btn-var-${!isPreview ? 'primary' : 'ghost'} btn-size-sm`}
-            onClick={() => setIsPreview(false)}
-            type="button"
-          >
+          <button className={`lilka-btn btn-var-${!isPreview ? 'primary' : 'ghost'} btn-size-sm`} onClick={() => setIsPreview(false)} type="button">
             Editar
           </button>
-          <button
-            className={`lilka-btn btn-var-${isPreview ? 'primary' : 'ghost'} btn-size-sm`}
-            onClick={() => setIsPreview(true)}
-            type="button"
-          >
+          <button className={`lilka-btn btn-var-${isPreview ? 'primary' : 'ghost'} btn-size-sm`} onClick={() => setIsPreview(true)} type="button">
             Visualizar
           </button>
         </div>
@@ -59,9 +51,7 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
             overflow: 'auto',
           }}
         >
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {content || '*Nenhum conteúdo*'}
-          </ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content || '*Nenhum conteúdo*'}</ReactMarkdown>
         </div>
       ) : (
         <textarea

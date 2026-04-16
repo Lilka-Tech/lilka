@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ModelsModule } from '../models/models.module';
+import { ModelSyncContract } from './domain/contracts/model-sync.contract';
 import { ProviderServiceContract } from './domain/contracts/provider-service.contract';
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
@@ -13,6 +14,7 @@ import { SyncAllModelsUseCase } from './domain/use-cases/sync-all-models.use-cas
 import { UpdateProviderUseCase } from './domain/use-cases/update-provider.use-case';
 import { ProviderFormatter } from './inbound/formatters/provider.formatter';
 import { ProviderRouter } from './inbound/routers/provider.router';
+import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
 import { ProviderAdapter } from './outbound/adapters/provider.adapter';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
 
@@ -25,12 +27,17 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     ProviderFormatter,
     ProvidersSeed,
     ProviderAdapter,
+    ModelSyncAdapter,
     QueryProvidersUseCase,
     QueryProviderByIdUseCase,
     CreateProviderUseCase,
     UpdateProviderUseCase,
     DeleteProviderUseCase,
     SyncAllModelsUseCase,
+    {
+      provide: ModelSyncContract,
+      useClass: ModelSyncAdapter,
+    },
     {
       provide: ProviderServiceContract,
       useClass: ProviderAdapter,

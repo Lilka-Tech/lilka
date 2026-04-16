@@ -17,10 +17,19 @@ const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [hovered, setHovered] = useState(false);
 
   return (
-    <span
+    <button
+      type="button"
+      tabIndex={0}
       onClick={(e) => {
         e.stopPropagation();
         onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.stopPropagation();
+          e.preventDefault();
+          onClose();
+        }
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -31,23 +40,24 @@ const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         lineHeight: 1,
         fontSize: '14px',
         userSelect: 'none',
+        background: 'transparent',
+        border: 'none',
+        padding: 0,
+        color: 'inherit',
       }}
+      aria-label="Close tab"
     >
       ×
-    </span>
+    </button>
   );
 };
 
-export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
-  tabs,
-  activeTabId,
-  onTabSelect,
-  onTabClose,
-}) => {
+export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({ tabs, activeTabId, onTabSelect, onTabClose }) => {
   if (tabs.length === 0) return null;
 
   return (
     <div
+      role="tablist"
       style={{
         display: 'flex',
         gap: 0,
@@ -62,7 +72,16 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
         return (
           <div
             key={tab.fileId}
+            role="tab"
+            aria-selected={isActive}
+            tabIndex={0}
             onClick={() => onTabSelect(tab.fileId)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onTabSelect(tab.fileId);
+              }
+            }}
             onMouseDown={(e) => {
               if (e.button === 1) {
                 e.preventDefault();
@@ -80,6 +99,7 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({
               borderBottom: isActive ? '2px solid var(--accent)' : '2px solid transparent',
               whiteSpace: 'nowrap',
               userSelect: 'none',
+              outline: 'none',
             }}
           >
             {tab.isDirty && (

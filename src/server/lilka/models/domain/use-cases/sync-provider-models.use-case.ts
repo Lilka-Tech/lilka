@@ -11,40 +11,36 @@ import type { ProviderModelIndex } from '../types/provider-model-index.type';
 export class SyncProviderModelsUseCase {
   constructor(
     private readonly modelsRepository: ModelsRepository,
-    private readonly stringHelper: StringHelper,
     private readonly logger: PinoLogger,
   ) {}
 
   async execute(providerId: string, remoteModelNames: string[]): Promise<ModelSyncSummary> {
-    this.logger.info(
-      `Syncing provider ${providerId} models. Remote count=${remoteModelNames.length}`,
-    );
-    const desiredModelNames = this.stringHelper.uniqueNonEmpty(remoteModelNames);
-    const desiredModelNameSet = new Set(desiredModelNames);
+    this.logger.info(`input=${JSON.stringify({ providerId, remoteModelCount: remoteModelNames.length })}`);
+    try {
+      const desiredModelNames = StringHelper.uniqueNonEmpty(remoteModelNames);
+      const desiredModelNameSet = new Set(desiredModelNames);
 
-    return this.modelsRepository.runInTransaction(async (txRepo) => {
-      const modelIndex = await this.loadProviderModelIndex(txRepo, providerId);
+      const result = await this.modelsRepository.runInTransaction(async (txRepo) => {
+        const modelIndex = await this.loadProviderModelIndex(txRepo, providerId);
 
-      const createUpdateResult = await this.createOrUpdateDesiredModels(
-        txRepo,
-        providerId,
-        desiredModelNames,
-        modelIndex.byName,
-      );
-      const removed = await this.removeStaleModels(txRepo, modelIndex.all, desiredModelNameSet);
+        const createUpdateResult = await this.createOrUpdateDesiredModels(txRepo, providerId, desiredModelNames, modelIndex.byName);
+        const removed = await this.removeStaleModels(txRepo, modelIndex.all, desiredModelNameSet);
 
-      return {
-        created: createUpdateResult.created,
-        removed,
-        deduplicated: createUpdateResult.deduplicated,
-      };
-    });
+        return {
+          created: createUpdateResult.created,
+          removed,
+          deduplicated: createUpdateResult.deduplicated,
+        };
+      });
+      this.logger.info(`completed`);
+      return result;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 
-  private async loadProviderModelIndex(
-    txRepo: ModelTransactionalRepository,
-    providerId: string,
-  ): Promise<ProviderModelIndex> {
+  private async loadProviderModelIndex(txRepo: ModelTransactionalRepository, providerId: string): Promise<ProviderModelIndex> {
     const all = await txRepo.findByProvider(providerId);
     const byName = new Map<string, ModelEntity[]>();
 
@@ -90,14 +86,8 @@ export class SyncProviderModelsUseCase {
     return { created, deduplicated };
   }
 
-  private async removeStaleModels(
-    txRepo: ModelTransactionalRepository,
-    existingModels: ModelEntity[],
-    desiredModelNameSet: Set<string>,
-  ): Promise<number> {
-    const staleModelIds = existingModels
-      .filter((model) => !desiredModelNameSet.has(model.name))
-      .map((model) => model.id);
+  private async removeStaleModels(txRepo: ModelTransactionalRepository, existingModels: ModelEntity[], desiredModelNameSet: Set<string>): Promise<number> {
+    const staleModelIds = existingModels.filter((model) => !desiredModelNameSet.has(model.name)).map((model) => model.id);
     if (staleModelIds.length === 0) return 0;
 
     await txRepo.deleteByIds(staleModelIds);

@@ -20,7 +20,7 @@ const MIME_MAP: Record<string, string> = {
 };
 
 export class MimeHelper {
-  static resolveMimeType(extension: string): string {
+  static resolve(extension: string): string {
     return MIME_MAP[extension] ?? 'application/octet-stream';
   }
 }

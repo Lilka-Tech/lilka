@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 
 interface ExecutionPanelProps {
@@ -10,13 +10,7 @@ interface ExecutionPanelProps {
   onExecute: () => void;
 }
 
-export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
-  input,
-  output,
-  isExecuting,
-  onInputChange,
-  onExecute,
-}) => {
+export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({ input, output, isExecuting, onInputChange, onExecute }) => {
   return (
     <div className="flex flex-col gap-[var(--spacing-3)]">
       <Typography variant="label" color="surface-variant">
@@ -37,9 +31,7 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
           <Typography variant="label" color="surface-variant">
             Saída:
           </Typography>
-          <pre className="m-0 whitespace-pre-wrap break-words font-mono text-sm text-[var(--on-surface)]">
-            {output}
-          </pre>
+          <pre className="m-0 whitespace-pre-wrap break-words font-mono text-sm text-[var(--on-surface)]">{output}</pre>
         </div>
       )}
     </div>

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { StepServiceContract } from './domain/contracts/step-service.contract';
 import { StepEntity } from './domain/entities/step.entity';
 import { StepRepository } from './domain/repositories/step.repository';
@@ -14,6 +13,7 @@ import { UpdateStepUseCase } from './domain/use-cases/update-step.use-case';
 import { QualityGateValidator } from './domain/validators/quality-gate.validator';
 import { StepFormatter } from './inbound/formatters/step.formatter';
 import { StepRouter } from './inbound/routers/step.router';
+import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { StepAdapter } from './outbound/adapters/step.adapter';
 
 @Module({
@@ -39,14 +39,6 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
       useClass: EventPublisherAdapter,
     },
   ],
-  exports: [
-    StepServiceContract,
-    QueryStepsUseCase,
-    QueryStepByIdUseCase,
-    QueryStepsByAgencyUseCase,
-    CreateStepUseCase,
-    UpdateStepUseCase,
-    DeleteStepUseCase,
-  ],
+  exports: [StepServiceContract, QueryStepsUseCase, QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase],
 })
 export class StepsModule {}

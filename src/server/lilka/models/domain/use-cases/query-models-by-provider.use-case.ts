@@ -11,7 +11,14 @@ export class QueryModelsByProviderUseCase {
   ) {}
 
   async execute(providerId: string): Promise<ModelEntity[]> {
-    this.logger.info(`Querying models for provider: ${providerId}`);
-    return this.modelsRepository.findByProvider(providerId);
+    this.logger.info(`input=${JSON.stringify({ providerId })}`);
+    try {
+      const models = await this.modelsRepository.findByProvider(providerId);
+      this.logger.info(`completed`);
+      return models;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

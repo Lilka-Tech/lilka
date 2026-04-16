@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { McpResponseDto } from '../../inbound/response-dtos/mcp.response-dto';
 
 export namespace McpDto {
   export const CreateInput = z.object({
@@ -38,11 +37,11 @@ export const MutationUpdateMcpInput = McpDto.MutationUpdateMcpInput;
 export const MutationDeleteMcpInput = McpDto.MutationDeleteMcpInput;
 export const QueryMcpByIdInput = McpDto.QueryMcpByIdInput;
 
-// Backward-compat output re-exports for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+import { McpResponseDto } from '../../inbound/response-dtos/mcp.response-dto';
 export const MutationCreateMcpOutput = McpResponseDto.MutationCreateMcpOutput;
 export const MutationUpdateMcpOutput = McpResponseDto.MutationUpdateMcpOutput;
 export const MutationDeleteMcpOutput = McpResponseDto.MutationDeleteMcpOutput;
 export const QueryMcpsOutput = McpResponseDto.QueryMcpsOutput;
 export const QueryMcpByIdOutput = McpResponseDto.QueryMcpByIdOutput;
-export const McpSchema = McpResponseDto.McpResponse;
-export const McpConnectResultSchema = McpResponseDto.McpConnectResultResponse;
+

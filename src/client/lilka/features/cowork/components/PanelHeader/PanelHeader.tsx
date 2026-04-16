@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Icon, type IconProps } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon, type IconProps } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { usePanel } from '../pages/Workspace/WorkspaceContext';
 
@@ -13,14 +13,7 @@ export interface PanelHeaderProps {
   children?: React.ReactNode;
 }
 
-export const PanelHeader: React.FC<PanelHeaderProps> = ({
-  title,
-  icon,
-  onActionClick,
-  actionLabel,
-  onBack,
-  children,
-}) => {
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, icon, onActionClick, actionLabel, onBack, children }) => {
   const { isRightSidebarOpen, toggleRightSidebar } = usePanel();
 
   return (
@@ -34,9 +27,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
         {icon && <Icon name={icon} size={20} className="text-[var(--on-surface-variant)]" />}
         <Typography variant="title">{title}</Typography>
       </div>
-      {children && (
-        <div className="flex items-center gap-[var(--spacing-1)]">{children}</div>
-      )}
+      {children && <div className="flex items-center gap-[var(--spacing-1)]">{children}</div>}
       <div className="flex items-center gap-[var(--spacing-2)]">
         {onActionClick && actionLabel && (
           <Button variant="primary" size="sm" onClick={onActionClick}>

@@ -1,13 +1,8 @@
 import type { AgentEntity } from '@server/lilka/agents/domain/entities/agent.entity';
-import type { SubagentExecutorService } from '@server/lilka/messages/domain/services/subagent-executor.service';
+import type { SubagentExecutorContract } from '@server/lilka/messages/domain/contracts/subagent-executor.contract';
 import { SUBAGENT_TOOL_NAMES } from '@server/lilka/messages/domain/types/subagent-tools.const';
 import type { ModelEntity } from '@server/lilka/models/domain/entities/model.entity';
-import type {
-  ChunkHandler,
-  StreamChunkInput,
-  StreamState,
-  StreamYield,
-} from './chunk-handler.type';
+import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 
 interface SubagentToolCallChunk extends StreamChunkInput {
   type: 'tool-call';
@@ -26,7 +21,7 @@ const [SPAWN_SUBAGENT, SPAWN_SUBAGENT_TEAM] = SUBAGENT_TOOL_NAMES;
 
 export class SubagentToolHandler implements ChunkHandler {
   constructor(
-    private readonly subagentExecutor: SubagentExecutorService,
+    private readonly subagentExecutor: SubagentExecutorContract,
     private readonly agent: AgentEntity,
     private readonly model: ModelEntity,
   ) {}

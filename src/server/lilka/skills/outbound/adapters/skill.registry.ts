@@ -2,8 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import * as chokidar from 'chokidar';
+import { PinoLogger } from 'nestjs-pino';
+import { SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
-import { SkillFilesystemService } from '../../domain/services/skill-filesystem.service';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-name.use-case';
@@ -11,7 +12,6 @@ import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { SkillDirectoryScanner } from './skill-directory.scanner';
 import { SkillFrontmatterParser } from './skill-frontmatter.parser';
-import { PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -24,33 +24,40 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
     private readonly createSkillUseCase: CreateSkillUseCase,
     private readonly updateSkillUseCase: UpdateSkillUseCase,
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
-    private readonly skillFilesystemService: SkillFilesystemService,
+    private readonly skillFilesystemService: SkillFilesystemContract,
     private readonly skillFileSyncService: SkillFileSyncService,
     private readonly frontmatterParser: SkillFrontmatterParser,
     private readonly directoryScanner: SkillDirectoryScanner,
-  ) {
-    this.logger.setContext(SkillsRegistry.name);}
+  ) {}
 
   async onApplicationBootstrap() {
+    this.logger.info('Initializing skills registry');
     await this.syncAllSkillDirectories();
     await this.migrateExistingSkills();
     this.startWatchingSkillDirectories();
   }
 
   async onApplicationShutdown() {
+    this.logger.info('Shutting down skills registry');
     await this.watcher?.close();
     this.watcher = undefined;
   }
 
   private async syncAllSkillDirectories() {
+    this.logger.info('Syncing skill directories');
     const directories = this.directoryScanner.getSkillDirectories();
+    this.logger.debug({ directories }, 'Found skill directories');
 
     for (const dir of directories) {
       const isReady = this.directoryScanner.ensureDirectoryExists(dir);
-      if (!isReady) continue;
+      if (!isReady) {
+        this.logger.warn({ dir }, 'Could not ensure directory exists');
+        continue;
+      }
 
       await this.syncSkillsFromDirectory(dir);
     }
+    this.logger.info('Skill directories synced');
   }
 
   /**
@@ -85,9 +92,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
       }
     }
     if (migrated > 0) {
-      this.logger.warn(
-        `Migrated ${migrated} skill(s) from deprecated promptTemplate column to SkillFileEntity`,
-      );
+      this.logger.warn(`Migrated ${migrated} skill(s) from deprecated promptTemplate column to SkillFileEntity`);
     }
   }
 
@@ -176,17 +181,11 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
     }
   }
 
-  private async syncSkillFiles(
-    skillId: string,
-    files: Array<{ path: string; content: string }>,
-  ): Promise<void> {
+  private async syncSkillFiles(skillId: string, files: Array<{ path: string; content: string }>): Promise<void> {
     await this.skillFileSyncService.syncFiles(skillId, files);
   }
 
-  private async readSkillFile(
-    filePath: string,
-    nameOverride?: string,
-  ): Promise<{ name: string; content: string }> {
+  private async readSkillFile(filePath: string, nameOverride?: string): Promise<{ name: string; content: string }> {
     const raw = await fs.promises.readFile(filePath, 'utf-8');
     const ext = path.extname(filePath);
     const name = nameOverride || path.basename(filePath, ext);

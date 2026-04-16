@@ -15,13 +15,11 @@ export class UserProfileDtoHelper {
 export const LinkProfileInputSchema = UserProfileDtoHelper.LinkProfileInputSchema;
 export const MutationLinkProfileInput = UserProfileDtoHelper.MutationLinkProfileInput;
 
-export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> &
-  DomainLinkProfileInput;
+export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> & DomainLinkProfileInput;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
+// Backward-compat re-exports from response DTOs
 import { UserProfileResponseDto } from '../../inbound/response-dtos/user-profile.response-dto';
-export const UserProfileOutputSchema = UserProfileResponseDto.UserProfileResponse;
 export const QueryProfileOutput = UserProfileResponseDto.QueryProfileResponse;
 export const MutationLinkProfileOutput = UserProfileResponseDto.MutationLinkProfileResponse;
 export const MutationUnlinkProfileOutput = UserProfileResponseDto.MutationUnlinkProfileResponse;
-export type UserProfileDto = z.infer<typeof UserProfileResponseDto.UserProfileResponse>;
+

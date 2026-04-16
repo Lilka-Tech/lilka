@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateStepInput,
@@ -20,6 +21,7 @@ import { StepFormatter } from '../formatters/step.formatter';
 @Router({ alias: 'stepRouter' })
 export class StepRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly queryStepsUseCase: QueryStepsUseCase,
     private readonly queryStepByIdUseCase: QueryStepByIdUseCase,
     private readonly queryStepsByAgencyUseCase: QueryStepsByAgencyUseCase,
@@ -33,8 +35,16 @@ export class StepRouter {
     output: StepResponseDto.QueryStepsOutput,
   })
   async querySteps() {
-    const result = await this.queryStepsUseCase.execute();
-    return this.stepFormatter.toStepPagedListResponse(result);
+    this.logger.info(`input={}`);
+    try {
+      const result = await this.queryStepsUseCase.execute();
+      const response = this.stepFormatter.toStepPagedListResponse(result);
+      this.logger.info(`completed`);
+      return response;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -42,8 +52,16 @@ export class StepRouter {
     output: StepResponseDto.QueryStepByIdOutput,
   })
   async queryStepById(@Input() id: string) {
-    const step = await this.queryStepByIdUseCase.execute(id);
-    return step ? this.stepFormatter.toStepResponse(step) : null;
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const step = await this.queryStepByIdUseCase.execute(id);
+      const result = step ? this.stepFormatter.toStepResponse(step) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Query({
@@ -51,8 +69,16 @@ export class StepRouter {
     output: StepResponseDto.QueryStepsByAgencyOutput,
   })
   async queryStepsByAgency(@Input() agencyId: string) {
-    const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
-    return this.stepFormatter.toStepListResponse(steps);
+    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    try {
+      const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
+      const result = this.stepFormatter.toStepListResponse(steps);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -60,8 +86,16 @@ export class StepRouter {
     output: StepResponseDto.MutationCreateStepOutput,
   })
   async createStep(@Input() data: CreateStepInput) {
-    const step = await this.createStepUseCase.execute(data);
-    return this.stepFormatter.toStepResponse(step);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const step = await this.createStepUseCase.execute(data);
+      const result = this.stepFormatter.toStepResponse(step);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
@@ -69,15 +103,31 @@ export class StepRouter {
     output: StepResponseDto.MutationUpdateStepOutput,
   })
   async updateStep(@Input() data: UpdateStepInput) {
-    const step = await this.updateStepUseCase.execute(data);
-    return step ? this.stepFormatter.toStepResponse(step) : null;
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const step = await this.updateStepUseCase.execute(data);
+      const result = step ? this.stepFormatter.toStepResponse(step) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   @Mutation({
     input: MutationDeleteStepInput,
     output: StepResponseDto.MutationDeleteStepOutput,
   })
-  deleteStep(@Input() id: string) {
-    return this.deleteStepUseCase.execute(id);
+  async deleteStep(@Input() id: string) {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    try {
+      const result = await this.deleteStepUseCase.execute(id);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 }

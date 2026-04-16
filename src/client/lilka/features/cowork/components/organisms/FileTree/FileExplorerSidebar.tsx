@@ -1,6 +1,6 @@
 import type React from 'react';
-import { type IconProps } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { type IconProps } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FileItem } from '../../FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { LoginButton } from './LoginButton';
@@ -33,14 +33,15 @@ export const FileExplorerSidebar: React.FC = () => {
             Favoritos
           </Typography>
           {FAVORITES.map((fav) => (
-            <div
+            <button
+              type="button"
               key={fav.path}
-              role="button"
               aria-label={`Abrir ${fav.name}`}
+              className="block w-full border-0 bg-transparent p-0 text-left"
               onClick={() => handleFavoriteClick(fav.path)}
             >
               <FileItem name={fav.name} type="folder" icon={fav.icon} />
-            </div>
+            </button>
           ))}
         </div>
       </div>

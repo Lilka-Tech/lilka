@@ -1,15 +1,9 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  type DragStartEvent,
-} from '@dnd-kit/core';
+import { closestCenter, DndContext, type DragEndEvent, DragOverlay, type DragStartEvent } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 import { cn } from '@/client/lilka/lib/utils';
 import { StepEditPanel } from './StepEditPanel';
@@ -18,8 +12,7 @@ import { type StepData, useWorkflowSteps } from './useWorkflowSteps';
 import { WorkflowCanvas } from './WorkflowCanvas';
 
 const builder = 'flex flex-col gap-[var(--spacing-4)]';
-const builderExpanded =
-  'fixed inset-0 z-[100] bg-[var(--surface-basis)] p-[var(--spacing-4)] overflow-hidden';
+const builderExpanded = 'fixed inset-0 z-[100] bg-[var(--surface-basis)] p-[var(--spacing-4)] overflow-hidden';
 const builderHeader = 'flex justify-between items-center';
 const zoomControls = 'flex items-center gap-[var(--spacing-1)]';
 const zoomLabel = cn(
@@ -53,11 +46,7 @@ const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
 const ZOOM_STEP = 0.1;
 
-export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
-  agencyId,
-  agencyName,
-  executingStepId,
-}) => {
+export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ agencyId, agencyName, executingStepId }) => {
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepData | null>(null);
   const [zoom, setZoom] = useState(0.85);
@@ -71,10 +60,10 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
   const getAgentModalities = useCallback(
     (agentId?: string) => {
       if (!agentId || !workflow.agents) return { input: null, output: null };
-      const agent = workflow.agents.find((a: any) => a.id === agentId);
+      const agent = workflow.agents.find((a) => a.id === agentId);
       return {
-        input: (agent as any)?.inputModalities ?? null,
-        output: (agent as any)?.outputModalities ?? null,
+        input: agent?.inputModalities ?? null,
+        output: agent?.outputModalities ?? null,
       };
     },
     [workflow.agents],
@@ -84,16 +73,10 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
 
   const topLevelSteps = workflow.columns.map((c) => c.parentStep);
   const selectedStep = selectedStepId
-    ? (topLevelSteps.find((s) => s.id === selectedStepId) ??
-      workflow.columns.flatMap((c) => c.parallelSteps).find((s) => s.id === selectedStepId))
+    ? (topLevelSteps.find((s) => s.id === selectedStepId) ?? workflow.columns.flatMap((c) => c.parallelSteps).find((s) => s.id === selectedStepId))
     : null;
-  const isEntrypointSelected =
-    selectedStep?.order === 0 && topLevelSteps.length > 0 && topLevelSteps[0].id === selectedStepId;
-  const isOutputSelected =
-    selectedStep &&
-    !selectedStep.parentId &&
-    topLevelSteps.length > 1 &&
-    topLevelSteps[topLevelSteps.length - 1].id === selectedStepId;
+  const isEntrypointSelected = selectedStep?.order === 0 && topLevelSteps.length > 0 && topLevelSteps[0].id === selectedStepId;
+  const isOutputSelected = selectedStep && !selectedStep.parentId && topLevelSteps.length > 1 && topLevelSteps[topLevelSteps.length - 1].id === selectedStepId;
 
   const handleDragStart = (event: DragStartEvent) => {
     const step = workflow.columns.find((c) => c.parentStep.id === event.active.id)?.parentStep;
@@ -205,6 +188,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
           </button>
         </div>
       </div>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: pan/zoom viewport requires raw mouse+wheel handlers */}
       <div
         ref={viewportRef}
         className={cn(viewport, isPanning && viewportPanning, isExpanded && viewportExpanded)}
@@ -215,11 +199,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         onWheel={handleWheel}
       >
         <div className={scaler} style={{ transform: `scale(${zoom})` }}>
-          <DndContext
-            collisionDetection={closestCenter}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-          >
+          <DndContext collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
             <SortableContext items={topLevelIds} strategy={horizontalListSortingStrategy}>
               <WorkflowCanvas
                 columns={workflow.columns}
@@ -256,9 +236,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         <StepEditPanel
           step={selectedStep}
           agents={workflow.agents}
-          allSteps={topLevelSteps
-            .filter((s) => !s.parentId)
-            .map((s) => ({ id: s.id, name: s.name, order: s.order }))}
+          allSteps={topLevelSteps.filter((s) => !s.parentId).map((s) => ({ id: s.id, name: s.name, order: s.order }))}
           onUpdate={(data) => handleUpdateStep(selectedStep.id, data)}
           onClose={() => setSelectedStepId(null)}
           isPending={workflow.isPending}

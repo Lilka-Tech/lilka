@@ -11,15 +11,21 @@ export class BulkUpdateCapabilitiesUseCase {
   ) {}
 
   async execute(updates: ModelCapabilityUpdate[]): Promise<void> {
-    this.logger.info(`Bulk updating capabilities for ${updates.length} models`);
-    await Promise.all(
-      updates.map((update) =>
-        this.modelsRepository.updateCapabilities(update.id, {
-          openRouterId: update.openRouterId,
-          inputModalities: update.inputModalities,
-          outputModalities: update.outputModalities,
-        }),
-      ),
-    );
+    this.logger.info(`input=${JSON.stringify({ count: updates.length })}`);
+    try {
+      await Promise.all(
+        updates.map((update) =>
+          this.modelsRepository.updateCapabilities(update.id, {
+            openRouterId: update.openRouterId,
+            inputModalities: update.inputModalities,
+            outputModalities: update.outputModalities,
+          }),
+        ),
+      );
+      this.logger.info(`completed`);
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

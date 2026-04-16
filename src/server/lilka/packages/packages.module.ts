@@ -12,9 +12,10 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { AgencyPackageMapperContract } from './domain/contracts/agency-package-mapper.contract';
 import { AgentPackageMapperContract } from './domain/contracts/agent-package-mapper.contract';
+import { PackageImportMapperContract } from './domain/contracts/package-import-mapper.contract';
 import { PackageServiceContract } from './domain/contracts/package-service.contract';
 import { SkillPackageMapperContract } from './domain/contracts/skill-package-mapper.contract';
-import { PackagesRepository } from './domain/repositories/packages.repository';
+import { PackageRepository } from './domain/repositories/package.repository';
 import { NameResolverService } from './domain/services/name-resolver.service';
 import { PackageValidatorService } from './domain/services/package-validator.service';
 import { ExportAgencyUseCase } from './domain/use-cases/export-agency.use-case';
@@ -47,7 +48,7 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
   providers: [
     PackageRouter,
     PackageFormatter,
-    PackagesRepository,
+    PackageRepository,
     ExportAgencyUseCase,
     ExportAgentUseCase,
     ExportSkillUseCase,
@@ -59,6 +60,10 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     SkillPackageMapper,
     PackageImportMapper,
     PackageAdapter,
+    {
+      provide: PackageImportMapperContract,
+      useClass: PackageImportMapper,
+    },
     {
       provide: PackageServiceContract,
       useClass: PackageAdapter,
@@ -76,13 +81,6 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
       useClass: SkillPackageMapper,
     },
   ],
-  exports: [
-    ExportAgencyUseCase,
-    ExportAgentUseCase,
-    ExportSkillUseCase,
-    ImportPackageUseCase,
-    PackageValidatorService,
-    PackageServiceContract,
-  ],
+  exports: [ExportAgencyUseCase, ExportAgentUseCase, ExportSkillUseCase, ImportPackageUseCase, PackageValidatorService, PackageServiceContract],
 })
 export class PackagesModule {}

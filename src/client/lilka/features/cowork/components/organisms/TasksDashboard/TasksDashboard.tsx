@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
@@ -11,17 +11,14 @@ import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { trpc } from '@/client/lilka/service';
 import type { TaskData } from '../../../hooks/useKanbanTasks';
+import { useTasksData } from '../../../hooks/useTasksData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 type StatusFilter = 'all' | 'pending' | 'running' | 'completed' | 'failed';
 
-const STATUS_BADGE: Record<
-  string,
-  { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }
-> = {
+const STATUS_BADGE: Record<string, { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }> = {
   pending: { label: 'Pendente', variant: 'outline' },
   running: { label: 'Executando', variant: 'primary' },
   completed: { label: 'Concluído', variant: 'secondary' },
@@ -41,45 +38,29 @@ export const TasksDashboard: React.FC = () => {
     dependsOnTaskId: '',
   });
 
-  const allQuery = trpc.tasksRouter.queryTasks.useQuery(undefined, { enabled: filter === 'all' });
-  const statusQuery = trpc.tasksRouter.queryTasksByStatus.useQuery(
-    filter as 'pending' | 'running' | 'completed' | 'failed',
-    { enabled: filter !== 'all' },
-  );
+  const { tasks: taskData, agencies, isLoading, error, createTasks, deleteTask } = useTasksData(filter);
 
-  const query = filter === 'all' ? allQuery : statusQuery;
-  const tasks = (query.data || []) as unknown as TaskData[];
-
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
-  const utils = trpc.useUtils();
-
-  const createTasks = trpc.tasksRouter.createTasks.useMutation({
-    onSuccess: () => {
-      utils.tasksRouter.queryTasks.invalidate();
-      utils.tasksRouter.queryTasksByStatus.invalidate();
-      setShowCreateForm(false);
-      setNewTask({ agencyId: '', input: '', targetStepId: '', dependsOnTaskId: '' });
-    },
-  });
-
-  const deleteTask = trpc.tasksRouter.deleteTask.useMutation({
-    onSuccess: () => {
-      utils.tasksRouter.queryTasks.invalidate();
-      utils.tasksRouter.queryTasksByStatus.invalidate();
-    },
-  });
+  const tasks = taskData as unknown as TaskData[];
 
   const handleCreate = () => {
     if (!newTask.agencyId || !newTask.input) return;
-    createTasks.mutate([
+    createTasks.mutate(
+      [
+        {
+          type: 'agency' as const,
+          agencyId: newTask.agencyId,
+          input: newTask.input,
+          targetStepId: newTask.targetStepId || undefined,
+          dependsOnTaskId: newTask.dependsOnTaskId || undefined,
+        },
+      ],
       {
-        type: 'agency' as const,
-        agencyId: newTask.agencyId,
-        input: newTask.input,
-        targetStepId: newTask.targetStepId || undefined,
-        dependsOnTaskId: newTask.dependsOnTaskId || undefined,
+        onSuccess: () => {
+          setShowCreateForm(false);
+          setNewTask({ agencyId: '', input: '', targetStepId: '', dependsOnTaskId: '' });
+        },
       },
-    ]);
+    );
   };
 
   const handleDelete = async (taskId: string) => {
@@ -100,36 +81,18 @@ export const TasksDashboard: React.FC = () => {
         actionLabel={showCreateForm ? 'Cancelar' : 'Nova Task'}
       >
         <TabItem label="Todas" active={filter === 'all'} onClick={() => setFilter('all')} />
-        <TabItem
-          label="Pendentes"
-          active={filter === 'pending'}
-          onClick={() => setFilter('pending')}
-        />
-        <TabItem
-          label="Executando"
-          active={filter === 'running'}
-          onClick={() => setFilter('running')}
-        />
-        <TabItem
-          label="Concluídas"
-          active={filter === 'completed'}
-          onClick={() => setFilter('completed')}
-        />
+        <TabItem label="Pendentes" active={filter === 'pending'} onClick={() => setFilter('pending')} />
+        <TabItem label="Executando" active={filter === 'running'} onClick={() => setFilter('running')} />
+        <TabItem label="Concluídas" active={filter === 'completed'} onClick={() => setFilter('completed')} />
         <TabItem label="Falhas" active={filter === 'failed'} onClick={() => setFilter('failed')} />
       </PanelHeader>
 
       <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
-        <FormField
-          placeholder="Buscar task..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <FormField placeholder="Buscar task..." value={search} onChange={(e) => setSearch(e.target.value)} />
         {showCreateForm && (
           <div className="flex flex-col gap-[var(--spacing-3)] rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-4)]">
             <div className="flex flex-col gap-[var(--spacing-1)]">
-              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">
-                Agência
-              </span>
+              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">Agência</span>
               <Select
                 fullWidth
                 value={newTask.agencyId}
@@ -139,49 +102,32 @@ export const TasksDashboard: React.FC = () => {
               />
             </div>
             <div className="flex flex-col gap-[var(--spacing-1)]">
-              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">
-                Input
-              </span>
-              <Input
-                fullWidth
-                value={newTask.input}
-                onChange={(e) => setNewTask((p) => ({ ...p, input: e.target.value }))}
-              />
+              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">Input</span>
+              <Input fullWidth value={newTask.input} onChange={(e) => setNewTask((p) => ({ ...p, input: e.target.value }))} />
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleCreate}
-              disabled={!newTask.agencyId || !newTask.input || createTasks.isPending}
-            >
+            <Button variant="primary" size="sm" onClick={handleCreate} disabled={!newTask.agencyId || !newTask.input || createTasks.isPending}>
               Criar Task
             </Button>
           </div>
         )}
 
         <div className="flex flex-col gap-[var(--spacing-2)]">
-          {query.isLoading ? (
+          {isLoading ? (
             <Typography variant="body" color="surface-variant">
               Carregando tasks...
             </Typography>
-          ) : query.error ? (
+          ) : error ? (
             <Typography variant="body" color="error">
-              Erro: {query.error.message}
+              Erro: {error.message}
             </Typography>
           ) : tasks.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-[var(--spacing-2)] py-[var(--spacing-6)] text-center">
-              <Icon
-                name="list-checks"
-                size={48}
-                className="mb-[var(--spacing-2)] text-[var(--on-surface-variant)] opacity-40"
-              />
+              <Icon name="list-checks" size={48} className="mb-[var(--spacing-2)] text-[var(--on-surface-variant)] opacity-40" />
               <Typography variant="body" color="surface-variant">
                 Nenhuma task encontrada.
               </Typography>
               <Typography variant="label" color="surface-variant">
-                {filter !== 'all'
-                  ? `Nenhuma task com status '${STATUS_BADGE[filter]?.label || filter}'.`
-                  : 'Crie uma nova task para começar.'}
+                {filter !== 'all' ? `Nenhuma task com status '${STATUS_BADGE[filter]?.label || filter}'.` : 'Crie uma nova task para começar.'}
               </Typography>
             </div>
           ) : (
@@ -190,9 +136,7 @@ export const TasksDashboard: React.FC = () => {
                 if (!search.trim()) return true;
                 const q = search.toLowerCase();
                 const agencyName = task.agency?.name || '';
-                return (
-                  task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q)
-                );
+                return task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q);
               })
               .map((task) => {
                 const badge = STATUS_BADGE[task.status] || {
@@ -257,9 +201,7 @@ export const TasksDashboard: React.FC = () => {
                       )}
                     </div>
                     <div className="mt-[var(--spacing-2)] flex items-center justify-between border-t border-[var(--outline-variant)] pt-[var(--spacing-2)]">
-                      <span className="font-mono text-[length:var(--text-xs)] opacity-0 transition-opacity duration-150 group-hover:opacity-50">
-                        {task.id}
-                      </span>
+                      <span className="font-mono text-[length:var(--text-xs)] opacity-0 transition-opacity duration-150 group-hover:opacity-50">{task.id}</span>
                       <Button
                         variant="danger"
                         size="sm"

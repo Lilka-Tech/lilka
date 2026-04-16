@@ -1,14 +1,7 @@
 import { Check, ChevronsUpDown } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/client/lilka/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/client/lilka/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/client/lilka/components/ui/popover';
 import { cn } from '@/client/lilka/lib/utils';
 
@@ -88,9 +81,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           <Check className={cn('h-4 w-4 shrink-0', isSelected ? 'opacity-100' : 'opacity-0')} />
           <span className="truncate">{opt.label}</span>
         </div>
-        {opt.meta && (
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{opt.meta}</span>
-        )}
+        {opt.meta && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{opt.meta}</span>}
       </CommandItem>
     );
   };
@@ -109,16 +100,11 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             className,
           )}
         >
-          <span className={cn('truncate', !selectedOption && 'text-muted-foreground')}>
-            {selectedOption ? selectedOption.label : placeholder}
-          </span>
+          <span className={cn('truncate', !selectedOption && 'text-muted-foreground')}>{selectedOption ? selectedOption.label : placeholder}</span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent
-        className={cn('w-[--radix-popover-trigger-width] p-0', contentClassName)}
-        align="start"
-      >
+      <PopoverContent className={cn('w-[--radix-popover-trigger-width] p-0', contentClassName)} align="start">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>

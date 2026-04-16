@@ -5,14 +5,7 @@ interface TaskProgressChunk {
   taskId: string;
   stepId?: string;
   stepName?: string;
-  type:
-    | 'text-delta'
-    | 'reasoning'
-    | 'tool-call'
-    | 'tool-result'
-    | 'step-start'
-    | 'step-done'
-    | 'error';
+  type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'error';
   text?: string;
   toolName?: string;
   args?: unknown;
@@ -37,10 +30,7 @@ export interface StepProgress {
 
 const FALLBACK_STEP_ID = '__current__';
 
-export function getOrCreateTargetStep(
-  steps: Map<string, StepProgress>,
-  chunk: TaskProgressChunk,
-): StepProgress {
+export function getOrCreateTargetStep(steps: Map<string, StepProgress>, chunk: TaskProgressChunk): StepProgress {
   // If chunk has a concrete stepId, always materialize that step.
   if (chunk.stepId) {
     const existing = steps.get(chunk.stepId);
@@ -156,10 +146,7 @@ export function useTaskProgress(taskId: string, enabled: boolean) {
               const current = getOrCreateTargetStep(next, chunk);
               next.set(current.stepId, {
                 ...current,
-                toolCalls: [
-                  ...current.toolCalls,
-                  { toolName: chunk.toolName, args: chunk.args, status: 'running' },
-                ],
+                toolCalls: [...current.toolCalls, { toolName: chunk.toolName, args: chunk.args, status: 'running' }],
               });
             }
             break;
@@ -168,9 +155,7 @@ export function useTaskProgress(taskId: string, enabled: boolean) {
             if (chunk.toolName) {
               const current = getOrCreateTargetStep(next, chunk);
               const toolCalls = current.toolCalls.map((tc) =>
-                tc.toolName === chunk.toolName && tc.status === 'running'
-                  ? { ...tc, result: chunk.result, status: 'done' as const }
-                  : tc,
+                tc.toolName === chunk.toolName && tc.status === 'running' ? { ...tc, result: chunk.result, status: 'done' as const } : tc,
               );
               next.set(current.stepId, { ...current, toolCalls });
             }
@@ -180,7 +165,7 @@ export function useTaskProgress(taskId: string, enabled: boolean) {
             const current = getOrCreateTargetStep(next, chunk);
             next.set(current.stepId, {
               ...current,
-              text: current.text + `\nErro: ${chunk.text || 'unknown'}`,
+              text: `${current.text}\nErro: ${chunk.text || 'unknown'}`,
             });
             break;
           }

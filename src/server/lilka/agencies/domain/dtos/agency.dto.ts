@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
 
 export namespace AgencyDto {
   export const OutputFormatEnum = z.enum(['md', 'txt', 'json']);
@@ -41,9 +40,6 @@ export type CreateAgencyInput = z.infer<typeof AgencyDto.CreateInput>;
 export type UpdateAgencyInput = z.infer<typeof AgencyDto.UpdateInput>;
 export type WriteAgencyOutputInput = z.infer<typeof AgencyDto.WriteOutputInput>;
 
-// Backward-compat type re-exports for client consumers.
-export type { AgencyResponse as AgencyDto } from '../../inbound/response-dtos/agency.response-dto';
-
 // tRPC re-exports: expose namespace members as top-level consts
 export const OutputFormatEnum = AgencyDto.OutputFormatEnum;
 export const CreateAgencySchema = AgencyDto.CreateInput;
@@ -55,12 +51,12 @@ export const MutationDeleteAgencyInput = AgencyDto.MutationDeleteAgencyInput;
 export const MutationWriteAgencyOutputInput = AgencyDto.MutationWriteAgencyOutputInput;
 export const QueryAgencyByIdInput = AgencyDto.QueryAgencyByIdInput;
 
-// Backward-compat output re-exports (response schemas) for generated tRPC clients.
+// Backward-compat re-exports from response DTOs
+export { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
+import { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
 export const MutationCreateAgencyOutput = AgencyResponseDto.MutationCreateAgencyOutput;
 export const MutationUpdateAgencyOutput = AgencyResponseDto.MutationUpdateAgencyOutput;
 export const MutationDeleteAgencyOutput = AgencyResponseDto.MutationDeleteAgencyOutput;
 export const QueryAgenciesOutput = AgencyResponseDto.QueryAgenciesOutput;
 export const QueryAgencyByIdOutput = AgencyResponseDto.QueryAgencyByIdOutput;
-export const AgencyOutputSchema = AgencyResponseDto.AgencyResponse;
-export const AgencyRefSchema = AgencyResponseDto.AgencyRef;
-export const StepOutputSchema = AgencyResponseDto.StepRef;
+export type AgencyDtoType = z.infer<typeof AgencyResponseDto.AgencyResponse>;

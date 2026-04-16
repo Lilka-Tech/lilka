@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
 
 export interface CommandInputMoleculeProps {
@@ -39,8 +39,9 @@ export const CommandInputMolecule: React.FC<CommandInputMoleculeProps> = ({
         onChange={onChange}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        autoFocus={autoFocus}
         disabled={disabled}
+        // biome-ignore lint/a11y/noAutofocus: command input requires immediate focus for palette UX
+        autoFocus={autoFocus}
       />
       {value && (
         <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-surface-container-high text-[length:var(--text-lg)] font-bold text-[var(--on-surface-variant)]">

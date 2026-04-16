@@ -32,12 +32,7 @@ function getNavigateButtonLabel(entity: string): string {
   }
 }
 
-export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({
-  tc,
-  onNavigate,
-  pendingApproval,
-  onRespondApproval,
-}) => {
+export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pendingApproval, onRespondApproval }) => {
   const isDone = tc.status === 'done';
 
   // If this tool call has a pending approval, show the approval UI
@@ -46,9 +41,7 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({
   }
 
   const result = tc.result as Record<string, unknown> | undefined;
-  const navigateTo = result?.navigateTo as
-    | { panel: string; agencyId?: string; agentId?: string }
-    | undefined;
+  const navigateTo = result?.navigateTo as { panel: string; agencyId?: string; agentId?: string } | undefined;
   const entity = result?.entity as string | undefined;
 
   const handleNavigate = () => {
@@ -57,13 +50,7 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({
   };
 
   return (
-    <CollapsibleBlock
-      variant="tool"
-      icon={isDone ? '\u2713' : '\u00B7\u00B7\u00B7'}
-      label={tc.toolName}
-      isActive={!isDone}
-      defaultCollapsed={true}
-    >
+    <CollapsibleBlock variant="tool" icon={isDone ? '\u2713' : '\u00B7\u00B7\u00B7'} label={tc.toolName} isActive={!isDone} defaultCollapsed={true}>
       {tc.args != null && (
         <div className="mb-[var(--spacing-2)] last:mb-0">
           <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--on-surface-variant)] opacity-70">

@@ -8,9 +8,7 @@ export class MessageHistoryService {
   constructor(
     private readonly logger: PinoLogger,
     private readonly messagesRepository: MessagesRepository,
-  ) {
-    this.logger.setContext(MessageHistoryService.name);
-  }
+  ) {}
 
   async getMessageHistory(taskId: string): Promise<MessageEntity[]> {
     this.logger.info(`Fetching history for task: ${taskId}`);

@@ -1,13 +1,5 @@
-import {
-  REASONING_CLOSE_TAG,
-  REASONING_OPEN_TAG,
-} from '@server/lilka/messages/domain/types/reasoning-tags.const';
-import type {
-  ChunkHandler,
-  StreamChunkInput,
-  StreamState,
-  StreamYield,
-} from './chunk-handler.type';
+import { REASONING_CLOSE_TAG, REASONING_OPEN_TAG } from '@server/lilka/messages/domain/types/reasoning-tags.const';
+import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 
 interface TextDeltaChunk extends StreamChunkInput {
   delta?: string;

@@ -1,5 +1,6 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { useEffect } from 'react';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
 
 export interface QuickViewModalProps {
@@ -9,17 +10,21 @@ export interface QuickViewModalProps {
 }
 
 export const QuickViewModal: React.FC<QuickViewModalProps> = ({ isOpen, fileName, onClose }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[rgba(12,14,16,0.85)] backdrop-blur-xl"
-      onClick={onClose}
-    >
-      <div
-        className="floating-layer flex h-[80vh] w-[80vw] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[rgba(12,14,16,0.85)] backdrop-blur-xl">
+      <button type="button" aria-label="Fechar pré-visualização" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onClose} />
+      <section className="floating-layer relative flex h-[80vh] w-[80vw] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-surface-container-high">
         <div className="flex items-center justify-between border-b border-[var(--outline-variant)] bg-surface-container px-[var(--spacing-6)] py-[var(--spacing-4)]">
           <Typography variant="title">{fileName}</Typography>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -37,7 +42,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({ isOpen, fileName
           <Button variant="primary">Summarize</Button>
           <Button variant="secondary">Extract Data</Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

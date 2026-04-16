@@ -1,9 +1,7 @@
-import type { AgencyDto, UpdateAgencyInput } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { UpdateAgencyInput } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import type { DirectoryEntry } from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
-import type {
-  CreateTriggerInput,
-  TriggerDto,
-} from '@/server/lilka/triggers/domain/dtos/trigger.dto';
+import type { CreateTriggerInput, TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
 
 export type AgencyOutputFormat = NonNullable<UpdateAgencyInput['outputFormat']>;
 
@@ -33,7 +31,7 @@ export const EMPTY_TRIGGER_FORM: TriggerFormState = {
   filePattern: '',
 };
 
-export function createAgencyFormState(agency: AgencyDto): AgencyFormState {
+export function createAgencyFormState(agency: AgencyResponse): AgencyFormState {
   return {
     name: agency.name,
     description: agency.description,
@@ -72,10 +70,7 @@ export function buildAgencyUpdateInput(id: string, form: AgencyFormState): Updat
   };
 }
 
-export function buildTriggerMutationInput(
-  agencyId: string,
-  form: TriggerFormState,
-): CreateTriggerInput {
+export function buildTriggerMutationInput(agencyId: string, form: TriggerFormState): CreateTriggerInput {
   return {
     type: 'file-watch' as const,
     folderPath: form.folderPath,
@@ -87,10 +82,7 @@ export function buildTriggerMutationInput(
   };
 }
 
-export function findAgencyTrigger(
-  triggers: TriggerDto[] | undefined,
-  agencyId: string,
-): TriggerDto | undefined {
+export function findAgencyTrigger(triggers: TriggerDto[] | undefined, agencyId: string): TriggerDto | undefined {
   return triggers?.find((trigger) => trigger.agencyId === agencyId);
 }
 
@@ -105,10 +97,7 @@ export function buildParentBrowsePath(currentPath: string): string {
   return currentPath.split('/').slice(0, -1).join('/') || '/';
 }
 
-export function listDirectoryFolders(
-  entries: DirectoryEntry[] | undefined,
-  currentPath: string,
-): Array<{ name: string; path: string }> {
+export function listDirectoryFolders(entries: DirectoryEntry[] | undefined, currentPath: string): Array<{ name: string; path: string }> {
   return (entries ?? [])
     .filter((entry) => entry.isDirectory)
     .map((entry) => ({

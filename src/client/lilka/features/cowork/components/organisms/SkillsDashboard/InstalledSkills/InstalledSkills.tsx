@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
@@ -23,14 +23,7 @@ interface InstalledSkillsProps {
   onDeleteGroup: (id: string) => void;
 }
 
-export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
-  skills,
-  skillGroups,
-  isLoading,
-  onView,
-  onCreateGroup,
-  onDeleteGroup,
-}) => {
+export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillGroups, isLoading, onView, onCreateGroup, onDeleteGroup }) => {
   const [newGroupName, setNewGroupName] = useState('');
   const { filtered, search, setSearch } = useFilteredList({
     items: skills,
@@ -55,17 +48,8 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
     return (
       <>
         <div className={skillGroupCreateRow}>
-          <FormField
-            placeholder="Nome do novo grupo..."
-            value={newGroupName}
-            onChange={(e) => setNewGroupName(e.target.value)}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCreateGroup}
-            disabled={!newGroupName.trim()}
-          >
+          <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+          <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>
             Criar Grupo
           </Button>
         </div>
@@ -89,51 +73,27 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
   return (
     <>
       <div className={skillGroupCreateRow}>
-        <FormField
-          placeholder="Nome do novo grupo..."
-          value={newGroupName}
-          onChange={(e) => setNewGroupName(e.target.value)}
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleCreateGroup}
-          disabled={!newGroupName.trim()}
-        >
+        <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+        <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>
           Criar Grupo
         </Button>
       </div>
 
-      <FormField
-        placeholder="Buscar skill por nome..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <FormField placeholder="Buscar skill por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
 
       {filteredGroups.map((group) => (
         <div key={group.id} className="tool-group-section">
           <div className="tool-group-header">
             <Typography variant="subtitle">{group.name}</Typography>
             <div className="tool-group-actions">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onDeleteGroup(group.id)}
-                style={{ color: 'var(--error)' }}
-              >
+              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} style={{ color: 'var(--error)' }}>
                 Excluir Grupo
               </Button>
             </div>
           </div>
           <div className={skillsChipsGrid}>
             {group.skills.map((skill) => (
-              <button
-                key={skill.id}
-                type="button"
-                className={skillCardChip}
-                onClick={() => onView(skill.id)}
-                title={skill.description || 'Sem descricao'}
-              >
+              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
                 {skill.name}
               </button>
             ))}
@@ -153,13 +113,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({
           </div>
           <div className={skillsChipsGrid}>
             {ungroupedSkills.map((skill) => (
-              <button
-                key={skill.id}
-                type="button"
-                className={skillCardChip}
-                onClick={() => onView(skill.id)}
-                title={skill.description || 'Sem descricao'}
-              >
+              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
                 {skill.name}
               </button>
             ))}

@@ -49,17 +49,7 @@ import { ToolsModule } from './tools.module';
  * entry tracking this exception.
  */
 @Module({
-  imports: [
-    ToolsModule,
-    AgencyModule,
-    AgentsModule,
-    StepsModule,
-    CommandsModule,
-    SkillsModule,
-    McpModule,
-    TriggersModule,
-    TasksModule,
-  ],
+  imports: [ToolsModule, AgencyModule, AgentsModule, StepsModule, CommandsModule, SkillsModule, McpModule, TriggersModule, TasksModule],
   providers: [
     WorkspaceToolsProvider,
     AgencyWorkspaceTools,

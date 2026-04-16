@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
 import type { StepCreateData, StepUpdateData } from '../types/step-persistence.type';
-import { PinoLogger } from 'nestjs-pino';
 
 export type { StepCreateData, StepUpdateData };
 
@@ -13,40 +13,44 @@ export class StepRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(StepEntity)
     private readonly repository: Repository<StepEntity>,
-  ) {
-    this.logger.setContext(StepRepository.name);
-  }
+  ) {}
 
-  async findAll(
-    options: { limit?: number; offset?: number } = {},
-  ): Promise<{ data: StepEntity[]; total: number }> {
-    this.logger.info('Fetching all steps from DB');
+  async findAll(options: { limit?: number; offset?: number } = {}): Promise<{ data: StepEntity[]; total: number }> {
+    this.logger.info(`input=${JSON.stringify(options)}`);
     const { limit = 50, offset = 0 } = options;
     const [data, total] = await this.repository.findAndCount({
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
       take: limit,
       skip: offset,
     });
-    return { data, total };
+    const result = { data, total };
+    this.logger.info('completed');
+    return result;
   }
 
   async findById(id: string): Promise<StepEntity | null> {
-    this.logger.info(`Fetching step ${id} from DB`);
-    return this.repository.findOne({
+    this.logger.info(`input=${id}`);
+    const result = this.repository.findOne({
       where: { id: id as string },
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
-    return this.repository.find({
+    this.logger.info(`input=${agencyId}`);
+    const result = this.repository.find({
       where: { agency: { id: agencyId as string } },
       relations: ['agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
-    return this.repository.find({
+    this.logger.info(`input=${agencyId}`);
+    const result = this.repository.find({
       where: { agency: { id: agencyId as string }, parent: IsNull() },
       relations: [
         'agent',
@@ -62,9 +66,12 @@ export class StepRepository {
       ],
       order: { order: 'ASC' },
     });
+    this.logger.info('completed');
+    return result;
   }
 
   async create(data: StepCreateData): Promise<StepEntity> {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const step = this.repository.create({
       agencyId: data.agencyId as string,
       agentId: data.agentId as string,
@@ -78,10 +85,13 @@ export class StepRepository {
       returnToStepId: data.returnToStepId as string,
       maxRetries: data.maxRetries,
     });
-    return this.repository.save(step);
+    const result = this.repository.save(step);
+    this.logger.info('completed');
+    return result;
   }
 
   async update(data: StepUpdateData): Promise<StepEntity | null> {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const { id, ...rest } = data;
     const updatePayload: Record<string, unknown> = {};
 
@@ -90,10 +100,15 @@ export class StepRepository {
     }
 
     await this.repository.update(id as string, updatePayload);
-    return this.findById(id);
+    const result = await this.findById(id);
+    this.logger.info('completed');
+    return result;
   }
 
   async delete(id: string) {
-    return this.repository.delete(id as string);
+    this.logger.info(`input=${id}`);
+    const result = this.repository.delete(id as string);
+    this.logger.info('completed');
+    return result;
   }
 }
