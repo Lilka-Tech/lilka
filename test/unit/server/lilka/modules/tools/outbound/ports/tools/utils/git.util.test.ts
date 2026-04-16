@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
+import { createPinoLoggerMock } from '../../../../../../../../../utils/logger.mock';
 
 describe('git.util', () => {
-  const service = new GitValidationService();
+  const service = new GitValidationService(createPinoLoggerMock() as any);
 
   it('validates safe file paths', () => {
     expect(() => service.validateFilePaths(['src/file.ts', 'docs/readme.md'])).not.toThrow();

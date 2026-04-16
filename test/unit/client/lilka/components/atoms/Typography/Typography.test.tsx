@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { Typography } from '@/client/lilka/components/atoms/typography';
+import { Typography } from '@/client/lilka/components/ui/typography';
 
 describe('Typography', () => {
   it('exports Typography component', () => {

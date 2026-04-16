@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import { createPinoLoggerMock } from '../../../../../../../../../utils/logger.mock';
 
 describe('http.util', () => {
-  const service = new HttpValidationService();
+  const service = new HttpValidationService(createPinoLoggerMock() as any);
 
   it('validates public URLs', () => {
     const url = service.validateUrl('https://api.example.com/data');

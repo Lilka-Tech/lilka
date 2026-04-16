@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { QueryFailedError } from 'typeorm';
 import { GetOrCreateMarketplaceUserUseCase } from '@server/marketplace/users/domain/use-cases/get-or-create-marketplace-user.use-case';
+import { QueryFailedError } from 'typeorm';
 
 const noopLogger = {
   debug: () => {},

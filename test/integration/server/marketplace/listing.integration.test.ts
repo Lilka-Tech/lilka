@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import { ListingService } from '@server/marketplace/listings/domain/services/listing.service';
+import { BrowseListingsUseCase } from '@server/marketplace/listings/domain/use-cases/browse-listings.use-case';
+import { CreateListingUseCase } from '@server/marketplace/listings/domain/use-cases/create-listing.use-case';
+import { DeleteListingUseCase } from '@server/marketplace/listings/domain/use-cases/delete-listing.use-case';
+import { DownloadPackageUseCase } from '@server/marketplace/listings/domain/use-cases/download-package.use-case';
+import { GetListingByIdUseCase } from '@server/marketplace/listings/domain/use-cases/get-listing-by-id.use-case';
+import { PublishListingUseCase } from '@server/marketplace/listings/domain/use-cases/publish-listing.use-case';
+import { UnlistListingUseCase } from '@server/marketplace/listings/domain/use-cases/unlist-listing.use-case';
+import { UpdateListingUseCase } from '@server/marketplace/listings/domain/use-cases/update-listing.use-case';
 import { ListingsModule } from '@server/marketplace/listings/listings.module';
 import { MarketplaceUserService } from '@server/marketplace/users/domain/services/marketplace-user.service';
 import { UsersModule } from '@server/marketplace/users/users.module';
@@ -30,20 +37,29 @@ const validAgentPackage = {
 
 let app: INestApplication;
 let userService: MarketplaceUserService;
-let listingService: ListingService;
+let browseListings: BrowseListingsUseCase;
+let getListingById: GetListingByIdUseCase;
+let createListing: CreateListingUseCase;
+let updateListing: UpdateListingUseCase;
+let publishListing: PublishListingUseCase;
+let unlistListing: UnlistListingUseCase;
+let deleteListing: DeleteListingUseCase;
+let downloadPackage: DownloadPackageUseCase;
 let sellerId: string;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([ListingsModule, UsersModule]));
   userService = app.get(MarketplaceUserService);
-  listingService = app.get(ListingService);
+  browseListings = app.get(BrowseListingsUseCase);
+  getListingById = app.get(GetListingByIdUseCase);
+  createListing = app.get(CreateListingUseCase);
+  updateListing = app.get(UpdateListingUseCase);
+  publishListing = app.get(PublishListingUseCase);
+  unlistListing = app.get(UnlistListingUseCase);
+  deleteListing = app.get(DeleteListingUseCase);
+  downloadPackage = app.get(DownloadPackageUseCase);
 
-  const seller = await userService.getOrCreateUser(
-    'auth0|seller',
-    'Test Seller',
-    'seller@test.com',
-    null,
-  );
+  const seller = await userService.getOrCreateUser('auth0|seller', 'Test Seller', 'seller@test.com', null);
   sellerId = seller.id;
 });
 
@@ -55,7 +71,7 @@ describe('Listing lifecycle integration', () => {
   let listingId: string;
 
   it('creates a draft listing', async () => {
-    const listing = await listingService.createListing(sellerId, {
+    const listing = await createListing.execute(sellerId, {
       type: 'agent',
       title: 'Integration Test Agent',
       description: 'An agent created during integration testing',
@@ -72,7 +88,7 @@ describe('Listing lifecycle integration', () => {
   });
 
   it('updates the listing', async () => {
-    const updated = await listingService.updateListing(sellerId, {
+    const updated = await updateListing.execute(sellerId, {
       id: listingId,
       title: 'Updated Agent Title',
       tags: ['test', 'updated'],
@@ -83,66 +99,64 @@ describe('Listing lifecycle integration', () => {
   });
 
   it('publishes the listing', async () => {
-    const published = await listingService.publishListing(sellerId, listingId);
+    const published = await publishListing.execute(sellerId, listingId);
 
     expect(published.status).toBe('published');
     expect(published.publishedAt).toBeDefined();
   });
 
   it('appears in browse results', async () => {
-    const result = await listingService.browseListings({ page: 1, limit: 20 });
+    const result = await browseListings.execute({ page: 1, limit: 20 });
 
     expect(result.total).toBe(1);
     expect(result.listings[0].id).toBe(listingId);
   });
 
   it('filters browse by type', async () => {
-    const agentResults = await listingService.browseListings({ page: 1, limit: 20, type: 'agent' });
-    const skillResults = await listingService.browseListings({ page: 1, limit: 20, type: 'skill' });
+    const agentResults = await browseListings.execute({ page: 1, limit: 20, type: 'agent' });
+    const skillResults = await browseListings.execute({ page: 1, limit: 20, type: 'skill' });
 
     expect(agentResults.total).toBe(1);
     expect(skillResults.total).toBe(0);
   });
 
   it('downloads package and increments counter', async () => {
-    const pkg = await listingService.downloadPackage(listingId);
+    const pkg = await downloadPackage.execute(listingId);
 
     expect(pkg.type).toBe('agent');
-    expect(pkg.agent.name).toBe('Integration Agent');
+    expect((pkg.agent as { name: string }).name).toBe('Integration Agent');
 
-    const listing = await listingService.getListingById(listingId);
+    const listing = await getListingById.execute(listingId);
     expect(listing.downloadCount).toBe(1);
   });
 
   it('downloads again — counter increments to 2', async () => {
-    await listingService.downloadPackage(listingId);
+    await downloadPackage.execute(listingId);
 
-    const listing = await listingService.getListingById(listingId);
+    const listing = await getListingById.execute(listingId);
     expect(listing.downloadCount).toBe(2);
   });
 
   it('rejects delete of published listing', async () => {
-    await expect(listingService.deleteListing(sellerId, listingId)).rejects.toThrow(
-      'Cannot delete',
-    );
+    await expect(deleteListing.execute(sellerId, listingId)).rejects.toThrow('Cannot delete');
   });
 
   it('unlists the listing — hidden from browse', async () => {
-    const unlisted = await listingService.unlistListing(sellerId, listingId);
+    const unlisted = await unlistListing.execute(sellerId, listingId);
     expect(unlisted.status).toBe('unlisted');
 
-    const browseResult = await listingService.browseListings({ page: 1, limit: 20 });
+    const browseResult = await browseListings.execute({ page: 1, limit: 20 });
     expect(browseResult.total).toBe(0);
   });
 
   it('deletes the unlisted listing', async () => {
-    await listingService.deleteListing(sellerId, listingId);
+    await deleteListing.execute(sellerId, listingId);
 
-    await expect(listingService.getListingById(listingId)).rejects.toThrow('not found');
+    await expect(getListingById.execute(listingId)).rejects.toThrow('not found');
   });
 
   it('seller profile shows correct listing count', async () => {
-    const newListing = await listingService.createListing(sellerId, {
+    const newListing = await createListing.execute(sellerId, {
       type: 'agent',
       title: 'Published Agent',
       description: 'For count test',
@@ -151,7 +165,7 @@ describe('Listing lifecycle integration', () => {
       currency: 'usd',
       packageJson: validAgentPackage,
     });
-    await listingService.publishListing(sellerId, newListing.id);
+    await publishListing.execute(sellerId, newListing.id);
 
     const profile = await userService.getSellerProfile(sellerId);
     expect(profile.listingsCount).toBe(1);

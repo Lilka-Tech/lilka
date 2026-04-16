@@ -1,54 +1,48 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderClassifierService } from '@/server/lilka/providers/domain/services/provider-classifier.service';
-
-const { isLocalProvider, isUnauthenticatedProvider, needsApiKey } = ProviderClassifierService;
+import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 
 describe('ProviderClassifier', () => {
-  describe('isLocalProvider', () => {
-    it('returns true for ollama', () => expect(isLocalProvider('ollama')).toBe(true));
-    it('returns true for lmstudio', () => expect(isLocalProvider('lmstudio')).toBe(true));
-    it('returns true for llamacpp', () => expect(isLocalProvider('llamacpp')).toBe(true));
-    it('returns true for vllm', () => expect(isLocalProvider('vllm')).toBe(true));
-    it('returns false for openai', () => expect(isLocalProvider('openai')).toBe(false));
-    it('returns false for anthropic', () => expect(isLocalProvider('anthropic')).toBe(false));
-    it('returns false for unknown string', () => expect(isLocalProvider('unknown')).toBe(false));
-    it('returns false for empty string', () => expect(isLocalProvider('')).toBe(false));
+  describe('isLocal', () => {
+    it('returns true for ollama', () => expect(ProviderClassifier.isLocal('ollama')).toBe(true));
+    it('returns true for lmstudio', () => expect(ProviderClassifier.isLocal('lmstudio')).toBe(true));
+    it('returns true for llamacpp', () => expect(ProviderClassifier.isLocal('llamacpp')).toBe(true));
+    it('returns true for vllm', () => expect(ProviderClassifier.isLocal('vllm')).toBe(true));
+    it('returns false for openai', () => expect(ProviderClassifier.isLocal('openai')).toBe(false));
+    it('returns false for anthropic', () => expect(ProviderClassifier.isLocal('anthropic')).toBe(false));
+    it('returns false for unknown string', () => expect(ProviderClassifier.isLocal('unknown')).toBe(false));
+    it('returns false for empty string', () => expect(ProviderClassifier.isLocal('')).toBe(false));
   });
 
-  describe('isUnauthenticatedProvider', () => {
-    it('returns true for opencode', () => expect(isUnauthenticatedProvider('opencode')).toBe(true));
-    it('returns true for openrouter', () =>
-      expect(isUnauthenticatedProvider('openrouter')).toBe(true));
-    it('returns true for lmstudio', () => expect(isUnauthenticatedProvider('lmstudio')).toBe(true));
-    it('returns true for ollama', () => expect(isUnauthenticatedProvider('ollama')).toBe(true));
-    it('returns true for llamacpp', () => expect(isUnauthenticatedProvider('llamacpp')).toBe(true));
-    it('returns true for vllm', () => expect(isUnauthenticatedProvider('vllm')).toBe(true));
-    it('returns false for anthropic', () =>
-      expect(isUnauthenticatedProvider('anthropic')).toBe(false));
-    it('returns false for openai', () => expect(isUnauthenticatedProvider('openai')).toBe(false));
+  describe('isUnauthenticated', () => {
+    it('returns true for opencode', () => expect(ProviderClassifier.isUnauthenticated('opencode')).toBe(true));
+    it('returns true for openrouter', () => expect(ProviderClassifier.isUnauthenticated('openrouter')).toBe(true));
+    it('returns true for lmstudio', () => expect(ProviderClassifier.isUnauthenticated('lmstudio')).toBe(true));
+    it('returns true for ollama', () => expect(ProviderClassifier.isUnauthenticated('ollama')).toBe(true));
+    it('returns true for llamacpp', () => expect(ProviderClassifier.isUnauthenticated('llamacpp')).toBe(true));
+    it('returns true for vllm', () => expect(ProviderClassifier.isUnauthenticated('vllm')).toBe(true));
+    it('returns false for anthropic', () => expect(ProviderClassifier.isUnauthenticated('anthropic')).toBe(false));
+    it('returns false for openai', () => expect(ProviderClassifier.isUnauthenticated('openai')).toBe(false));
   });
 
   describe('needsApiKey', () => {
-    it('returns true for openai', () => expect(needsApiKey('openai')).toBe(true));
-    it('returns true for anthropic', () => expect(needsApiKey('anthropic')).toBe(true));
-    it('returns true for google', () => expect(needsApiKey('google')).toBe(true));
-    it('returns true for groq', () => expect(needsApiKey('groq')).toBe(true));
-    it('returns true for mistral', () => expect(needsApiKey('mistral')).toBe(true));
-    it('returns true for grok', () => expect(needsApiKey('grok')).toBe(true));
-    it('returns true for deepseek', () => expect(needsApiKey('deepseek')).toBe(true));
-    it('returns true for perplexity', () => expect(needsApiKey('perplexity')).toBe(true));
-    it('returns true for fireworks', () => expect(needsApiKey('fireworks')).toBe(true));
-    it('returns true for cerebras', () => expect(needsApiKey('cerebras')).toBe(true));
-    it('returns true for sambanova', () => expect(needsApiKey('sambanova')).toBe(true));
-    it('returns false for ollama (local)', () => expect(needsApiKey('ollama')).toBe(false));
-    it('returns false for llamacpp (local)', () => expect(needsApiKey('llamacpp')).toBe(false));
-    it('returns false for vllm (local)', () => expect(needsApiKey('vllm')).toBe(false));
-    it('returns false for lmstudio (local + unauth)', () =>
-      expect(needsApiKey('lmstudio')).toBe(false));
-    it('returns false for opencode (unauth)', () => expect(needsApiKey('opencode')).toBe(false));
-    it('returns false for openrouter (unauth)', () =>
-      expect(needsApiKey('openrouter')).toBe(false));
+    it('returns true for openai', () => expect(ProviderClassifier.needsApiKey('openai')).toBe(true));
+    it('returns true for anthropic', () => expect(ProviderClassifier.needsApiKey('anthropic')).toBe(true));
+    it('returns true for google', () => expect(ProviderClassifier.needsApiKey('google')).toBe(true));
+    it('returns true for groq', () => expect(ProviderClassifier.needsApiKey('groq')).toBe(true));
+    it('returns true for mistral', () => expect(ProviderClassifier.needsApiKey('mistral')).toBe(true));
+    it('returns true for grok', () => expect(ProviderClassifier.needsApiKey('grok')).toBe(true));
+    it('returns true for deepseek', () => expect(ProviderClassifier.needsApiKey('deepseek')).toBe(true));
+    it('returns true for perplexity', () => expect(ProviderClassifier.needsApiKey('perplexity')).toBe(true));
+    it('returns true for fireworks', () => expect(ProviderClassifier.needsApiKey('fireworks')).toBe(true));
+    it('returns true for cerebras', () => expect(ProviderClassifier.needsApiKey('cerebras')).toBe(true));
+    it('returns true for sambanova', () => expect(ProviderClassifier.needsApiKey('sambanova')).toBe(true));
+    it('returns false for ollama (local)', () => expect(ProviderClassifier.needsApiKey('ollama')).toBe(false));
+    it('returns false for llamacpp (local)', () => expect(ProviderClassifier.needsApiKey('llamacpp')).toBe(false));
+    it('returns false for vllm (local)', () => expect(ProviderClassifier.needsApiKey('vllm')).toBe(false));
+    it('returns false for lmstudio (local + unauth)', () => expect(ProviderClassifier.needsApiKey('lmstudio')).toBe(false));
+    it('returns false for opencode (unauth)', () => expect(ProviderClassifier.needsApiKey('opencode')).toBe(false));
+    it('returns false for openrouter (unauth)', () => expect(ProviderClassifier.needsApiKey('openrouter')).toBe(false));
     // unknown providers are neither local nor unauthenticated, so they need API keys
-    it('returns true for unknown provider', () => expect(needsApiKey('unknown')).toBe(true));
+    it('returns true for unknown provider', () => expect(ProviderClassifier.needsApiKey('unknown')).toBe(true));
   });
 });

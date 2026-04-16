@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('MessageService (facade)', () => {
   it('delegates generateStream to GenerateStreamUseCase', async () => {
@@ -14,11 +15,7 @@ describe('MessageService (facade)', () => {
     const updateMessageUseCase: any = { execute: async () => null };
     const getMessagesByTaskUseCase: any = { execute: async () => [] };
 
-    const service = new MessageService(
-      generateStreamUseCase,
-      updateMessageUseCase,
-      getMessagesByTaskUseCase,
-    );
+    const service = new MessageService(createPinoLoggerMock() as any, generateStreamUseCase, updateMessageUseCase, getMessagesByTaskUseCase);
 
     const generator = service.generateStream({
       taskId: 'task-1',
@@ -47,11 +44,7 @@ describe('MessageService (facade)', () => {
       },
     };
 
-    const service = new MessageService(
-      { execute: async function* () {} } as any,
-      updateMessageUseCase,
-      { execute: async () => [] } as any,
-    );
+    const service = new MessageService(createPinoLoggerMock() as any, { execute: async function* () {} } as any, updateMessageUseCase, { execute: async () => [] } as any);
 
     const result = await service.updateMessage({ messageId: 'm-1', content: 'new' });
     expect(capturedInput).toEqual({ messageId: 'm-1', content: 'new' });
@@ -67,11 +60,7 @@ describe('MessageService (facade)', () => {
       },
     };
 
-    const service = new MessageService(
-      { execute: async function* () {} } as any,
-      { execute: async () => null } as any,
-      getMessagesByTaskUseCase,
-    );
+    const service = new MessageService(createPinoLoggerMock() as any, { execute: async function* () {} } as any, { execute: async () => null } as any, getMessagesByTaskUseCase);
 
     const messages = await service.getMessagesByTask('task-1');
     expect(capturedTaskId).toBe('task-1');

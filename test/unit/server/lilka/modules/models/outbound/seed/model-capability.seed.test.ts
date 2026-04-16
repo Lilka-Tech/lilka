@@ -125,9 +125,7 @@ describe('ModelCapabilitySeed', () => {
       ],
     };
 
-    const localModels = [
-      { id: 'uuid-1', name: 'mistral-large-latest', provider: { name: 'mistral' } },
-    ];
+    const localModels = [{ id: 'uuid-1', name: 'mistral-large-latest', provider: { name: 'mistral' } }];
 
     const mocks = createMockUseCases(localModels);
     const seed = new ModelCapabilitySeed(

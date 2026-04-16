@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskStreamService', () => {
   it('publishes and subscribes to task updates', async () => {
-    const service = new TaskStreamService();
+    const service = new TaskStreamService(createPinoLoggerMock() as any);
     const task = { id: 't-1', status: 'running' } as any;
 
     const iterator = service.subscribe();

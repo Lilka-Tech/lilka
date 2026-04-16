@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  OPENROUTER_PROVIDER_MAP,
-  OpenRouterProviderMapHelper,
-} from '@/server/lilka/models/outbound/seed/openrouter-provider-map.config';
+import { OPENROUTER_PROVIDER_MAP, OpenRouterProviderMap } from '@/server/lilka/models/outbound/seed/openrouter-provider-map.config';
 import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
 
 describe('OpenRouter Provider Map', () => {
@@ -34,20 +31,16 @@ describe('OpenRouter Provider Map', () => {
   });
 });
 
-describe('toOpenRouterId', () => {
+describe('OpenRouterProviderMap.toId', () => {
   it('builds openrouter id from provider and model name', () => {
-    expect(OpenRouterProviderMapHelper.toOpenRouterId(ProviderName.OPENAI, 'gpt-4o')).toBe(
-      'openai/gpt-4o',
-    );
+    expect(OpenRouterProviderMap.toId(ProviderName.OPENAI, 'gpt-4o')).toBe('openai/gpt-4o');
   });
 
   it('returns null for unmapped providers', () => {
-    expect(OpenRouterProviderMapHelper.toOpenRouterId(ProviderName.OLLAMA, 'llama3')).toBeNull();
+    expect(OpenRouterProviderMap.toId(ProviderName.OLLAMA, 'llama3')).toBeNull();
   });
 
   it('uses mapped prefix for mistral', () => {
-    expect(
-      OpenRouterProviderMapHelper.toOpenRouterId(ProviderName.MISTRAL, 'mistral-large-latest'),
-    ).toBe('mistralai/mistral-large-latest');
+    expect(OpenRouterProviderMap.toId(ProviderName.MISTRAL, 'mistral-large-latest')).toBe('mistralai/mistral-large-latest');
   });
 });

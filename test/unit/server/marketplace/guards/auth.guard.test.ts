@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'bun:test';
+import { AuthGuard } from '@/server/shared/middleware/auth.guard';
+
+function mockContext(authHeader?: string) {
+  return {
+    switchToHttp: () => ({
+      getRequest: () => ({
+        headers: authHeader ? { authorization: authHeader } : {},
+      }),
+    }),
+  } as any;
+}
+
+describe('AuthGuard', () => {
+  const guard = new AuthGuard('https://test.auth0.com/');
+
+  it('rejects request with no Authorization header', async () => {
+    const ctx = mockContext();
+    await expect(guard.canActivate(ctx)).rejects.toThrow('No authorization token');
+  });
+
+  it('rejects request with malformed Authorization header', async () => {
+    const ctx = mockContext('NotBearer token');
+    await expect(guard.canActivate(ctx)).rejects.toThrow('No authorization token');
+  });
+
+  it('rejects request with invalid JWT', async () => {
+    const ctx = mockContext('Bearer invalid.jwt.token');
+    await expect(guard.canActivate(ctx)).rejects.toThrow();
+  });
+
+  it('has canActivate method', () => {
+    expect(typeof guard.canActivate).toBe('function');
+  });
+});

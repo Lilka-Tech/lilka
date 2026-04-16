@@ -1,17 +1,32 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
+import { QueryModelByIdUseCase } from '@/server/lilka/models/domain/use-cases/query-model-by-id.use-case';
+import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
+import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
+import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
-let modelService: ModelService;
+let createModelUc: CreateModelUseCase;
+let deleteModelUc: DeleteModelUseCase;
+let queryModelByIdUc: QueryModelByIdUseCase;
+let queryModelsUc: QueryModelsUseCase;
+let queryModelsByProviderUc: QueryModelsByProviderUseCase;
+let syncProviderModelsUc: SyncProviderModelsUseCase;
 let providerService: ProviderService;
 let providerId: string;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.providers, modules.models]));
-  modelService = app.get(ModelService);
+  createModelUc = app.get(CreateModelUseCase);
+  deleteModelUc = app.get(DeleteModelUseCase);
+  queryModelByIdUc = app.get(QueryModelByIdUseCase);
+  queryModelsUc = app.get(QueryModelsUseCase);
+  queryModelsByProviderUc = app.get(QueryModelsByProviderUseCase);
+  syncProviderModelsUc = app.get(SyncProviderModelsUseCase);
   providerService = app.get(ProviderService);
 
   const provider = await providerService.createProvider({
@@ -25,11 +40,11 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('ModelService integration', () => {
+describe('Models module integration', () => {
   let modelId: string;
 
   it('creates a model', async () => {
-    const model = await modelService.createModel({
+    const model = await createModelUc.execute({
       providerId,
       name: 'gpt-4',
       supportsTools: true,
@@ -41,30 +56,30 @@ describe('ModelService integration', () => {
   });
 
   it('queries all models with provider relation', async () => {
-    const all = await modelService.queryModels();
+    const all = await queryModelsUc.execute();
     expect(all.length).toBeGreaterThanOrEqual(1);
     expect(all[0].provider).toBeDefined();
   });
 
   it('queries models by provider', async () => {
-    const models = await modelService.queryModelsByProvider(providerId);
+    const models = await queryModelsByProviderUc.execute(providerId);
     expect(models.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries model by id', async () => {
-    const found = await modelService.queryModelById(modelId);
+    const found = await queryModelByIdUc.execute(modelId);
     expect(found).not.toBeNull();
     expect(found!.name).toBe('gpt-4');
   });
 
   it('syncs provider models', async () => {
-    const result = await modelService.syncProviderModels(providerId, ['gpt-4', 'gpt-3.5-turbo']);
+    const result = await syncProviderModelsUc.execute(providerId, ['gpt-4', 'gpt-3.5-turbo']);
     expect(result.created).toBeGreaterThanOrEqual(0);
   });
 
   it('deletes a model', async () => {
-    await modelService.deleteModel(modelId);
-    const found = await modelService.queryModelById(modelId);
+    await deleteModelUc.execute(modelId);
+    const found = await queryModelByIdUc.execute(modelId);
     expect(found).toBeNull();
   });
 });

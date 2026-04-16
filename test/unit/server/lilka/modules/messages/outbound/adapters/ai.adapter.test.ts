@@ -15,6 +15,7 @@ describe('AiAdapter', () => {
         cancelAll: () => {},
       } as any,
       {} as any,
+      { toCallSettings: () => ({}), toModelMessages: () => [] } as any,
     );
 
     expect(typeof adapter.generateStream).toBe('function');

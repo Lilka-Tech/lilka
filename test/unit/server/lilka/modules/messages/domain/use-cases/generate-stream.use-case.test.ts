@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { MessageValidationService } from '@/server/lilka/messages/domain/services/message.validation';
 import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
 import { collectGeneratorResult } from '../../../../../../../utils/collect-generator-result';
 
@@ -8,24 +9,19 @@ describe('GenerateStreamUseCase', () => {
 
     const history = [{ role: 'assistant', content: 'previous answer' }];
 
+    let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
 
     const logger = { info: () => {}, warn: () => {}, error: () => {} } as any;
 
     const useCase = new GenerateStreamUseCase(
       {
-        parseUserPromptFilesParts: () => [{ type: 'text', text: 'new prompt' }],
-        toModelMessages: (_currentPrompt: any, inputHistory: any[]) => {
-          capturedHistory = inputHistory;
-          return [
-            { role: 'assistant', content: 'previous answer' },
-            { role: 'user', content: 'new prompt' },
-          ] as any;
-        },
-        mapGenerationSettings: () => ({ temperature: 0 }),
+        parse: () => [{ type: 'text', text: 'new prompt' }],
       } as any,
       {
-        generateStream: async function* () {
+        generateStream: async function* (data: any) {
+          capturedParsedPrompt = data.parsedPrompt;
+          capturedHistory = data.history;
           yield { type: 'text-delta', textDelta: '' } as any;
           return 'assistant output';
         },
@@ -49,6 +45,7 @@ describe('GenerateStreamUseCase', () => {
         findById: async () => [{ id: 'task-1', commandId: null }, null],
       } as any,
       { publish: () => {} } as any,
+      new MessageValidationService(),
       logger,
     );
 
@@ -61,6 +58,7 @@ describe('GenerateStreamUseCase', () => {
     );
 
     expect(result).toBe('assistant output');
+    expect(capturedParsedPrompt).toEqual([{ type: 'text', text: 'new prompt' }]);
     expect(capturedHistory).toEqual(history);
     expect(callOrder[0]).toBe('getMessageHistory');
   });
@@ -76,6 +74,7 @@ describe('GenerateStreamUseCase', () => {
       {} as any,
       { findById: async () => [null, new Error('not found')] } as any,
       { publish: () => {} } as any,
+      new MessageValidationService(),
       logger,
     );
 

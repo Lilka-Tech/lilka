@@ -14,11 +14,7 @@ describe('UpdateUserSettingsUseCase', () => {
     };
     const loggerMock = { setContext: () => {}, info: () => {} };
 
-    const useCase = new UpdateUserSettingsUseCase(
-      loggerMock as any,
-      repoMock as any,
-      getByIdMock as any,
-    );
+    const useCase = new UpdateUserSettingsUseCase(loggerMock as any, repoMock as any, getByIdMock as any);
 
     const result = await useCase.execute({
       id: 's-1',

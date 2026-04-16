@@ -12,10 +12,7 @@ describe('CreateTerminalSessionUseCase', () => {
       createdAt: new Date(),
     };
     const service = { create: (_: unknown) => session };
-    const useCase = new CreateTerminalSessionUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new CreateTerminalSessionUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     const result = useCase.execute({ cols: 80, rows: 24, cwd: '/tmp' });
     expect(result).toBe(session);

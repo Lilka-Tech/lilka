@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskDependencyService } from '@/server/lilka/tasks/domain/services/task-dependency.service';
 import { TaskCompletedListener } from '@/server/lilka/tasks/outbound/listeners/task-completed.listener';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskDependencyService', () => {
   it('runs pending tasks when triggered', async () => {
     let tryRunCalled = false;
 
     const service = new TaskDependencyService(
+      createPinoLoggerMock() as any,
       {
         findByStatus: async () => {
           tryRunCalled = true;
@@ -24,6 +26,7 @@ describe('TaskDependencyService', () => {
     let tryRunCalled = false;
 
     const service = new TaskDependencyService(
+      createPinoLoggerMock() as any,
       {
         findByStatus: async () => {
           tryRunCalled = true;

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  LinkProfileInputSchema,
-  UserProfileOutputSchema,
-} from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
+import { LinkProfileInputSchema, QueryProfileOutput as UserProfileOutputSchema } from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
 
 describe('UserProfile DTOs', () => {
   it('validates LinkProfileInput with valid data', () => {

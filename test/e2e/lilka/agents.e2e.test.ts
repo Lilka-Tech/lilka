@@ -14,12 +14,7 @@ let updateAgent: UpdateAgentUseCase;
 let deleteAgent: DeleteAgentUseCase;
 
 beforeAll(async () => {
-  ({ app } = await createE2EApp([
-    e2eModules.agents,
-    e2eModules.providers,
-    e2eModules.models,
-    e2eModules.tools,
-  ]));
+  ({ app } = await createE2EApp([e2eModules.agents, e2eModules.providers, e2eModules.models, e2eModules.tools]));
   createAgent = app.get(CreateAgentUseCase);
   queryAgents = app.get(QueryAgentsUseCase);
   queryAgentById = app.get(QueryAgentByIdUseCase);

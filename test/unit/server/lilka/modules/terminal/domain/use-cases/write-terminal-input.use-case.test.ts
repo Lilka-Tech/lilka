@@ -9,10 +9,7 @@ describe('WriteTerminalInputUseCase', () => {
         calls.push({ id, data });
       },
     };
-    const useCase = new WriteTerminalInputUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new WriteTerminalInputUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     useCase.execute('s-1', 'hello');
     expect(calls).toEqual([{ id: 's-1', data: 'hello' }]);

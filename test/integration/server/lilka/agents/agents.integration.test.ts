@@ -4,7 +4,7 @@ import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delet
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
-import { ModelService } from '@/server/lilka/models/domain/services/model.service';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
 
@@ -18,12 +18,7 @@ let providerId: string;
 let _modelId: string;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([
-    modules.agents,
-    modules.providers,
-    modules.models,
-    modules.tools,
-  ]));
+  ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
   createAgent = app.get(CreateAgentUseCase);
   queryAgents = app.get(QueryAgentsUseCase);
   queryAgentById = app.get(QueryAgentByIdUseCase);
@@ -31,14 +26,14 @@ beforeAll(async () => {
   deleteAgent = app.get(DeleteAgentUseCase);
 
   const providerService = app.get(ProviderService);
-  const modelService = app.get(ModelService);
+  const createModelUc = app.get(CreateModelUseCase);
 
   const provider = await providerService.createProvider({
     name: 'TestProvider',
     baseUrl: 'https://api.test.com',
   });
   providerId = provider.id;
-  const model = await modelService.createModel({ providerId, name: 'test-model' });
+  const model = await createModelUc.execute({ providerId, name: 'test-model' });
   _modelId = model.id;
 });
 

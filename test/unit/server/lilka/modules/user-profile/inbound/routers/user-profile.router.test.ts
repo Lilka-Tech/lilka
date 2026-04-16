@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { UserProfileFormatter } from '@/server/lilka/user-profile/inbound/formatters/user-profile.formatter';
 import { UserProfileRouter } from '@/server/lilka/user-profile/inbound/routers/user-profile.router';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const formatter = new UserProfileFormatter();
 
@@ -15,6 +16,7 @@ describe('UserProfileRouter', () => {
       isLinked: false,
     };
     const router = new UserProfileRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
@@ -34,6 +36,7 @@ describe('UserProfileRouter', () => {
       isLinked: true,
     };
     const router = new UserProfileRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
@@ -58,6 +61,7 @@ describe('UserProfileRouter', () => {
       isLinked: false,
     };
     const router = new UserProfileRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,

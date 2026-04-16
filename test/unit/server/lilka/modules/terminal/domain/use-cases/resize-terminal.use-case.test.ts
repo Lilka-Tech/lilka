@@ -9,10 +9,7 @@ describe('ResizeTerminalUseCase', () => {
         calls.push({ id, ...size });
       },
     };
-    const useCase = new ResizeTerminalUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new ResizeTerminalUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     useCase.execute('s-1', { cols: 120, rows: 40 });
     expect(calls).toEqual([{ id: 's-1', cols: 120, rows: 40 }]);

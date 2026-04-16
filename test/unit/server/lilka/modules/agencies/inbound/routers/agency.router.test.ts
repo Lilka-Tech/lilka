@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { AgencyFormatter } from '@/server/lilka/agencies/inbound/formatters/agency.formatter';
 import { AgencyRouter } from '@/server/lilka/agencies/inbound/routers/agency.router';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const agencyFormatter = new AgencyFormatter();
 const domainErrorMapper = new DomainErrorMapper();
@@ -17,6 +18,7 @@ type UseCaseOverrides = {
 
 const buildRouter = (overrides: UseCaseOverrides = {}) =>
   new AgencyRouter(
+    createPinoLoggerMock() as any,
     overrides.queryAgencies ?? ({ execute: async () => [] } as any),
     overrides.queryAgencyById ?? ({ execute: async () => null } as any),
     overrides.createAgency ?? ({ execute: async () => ({}) } as any),

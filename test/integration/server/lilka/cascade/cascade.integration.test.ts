@@ -10,7 +10,7 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { StepService } from '@/server/lilka/steps/domain/services/step.service';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { createTestApp, modules } from '../setup';
@@ -36,14 +36,14 @@ describe('Cascade integration — Agency cascade delete', () => {
   let createAgency: CreateAgencyUseCase;
   let queryAgencyById: QueryAgencyByIdUseCase;
   let deleteAgency: DeleteAgencyUseCase;
-  let stepService: StepService;
+  let createStepUseCase: CreateStepUseCase;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
     createAgency = app.get(CreateAgencyUseCase);
     queryAgencyById = app.get(QueryAgencyByIdUseCase);
     deleteAgency = app.get(DeleteAgencyUseCase);
-    stepService = app.get(StepService);
+    createStepUseCase = app.get(CreateStepUseCase);
   });
 
   afterAll(async () => {
@@ -64,7 +64,7 @@ describe('Cascade integration — Agency cascade delete', () => {
     expect(detail!.steps.length).toBeGreaterThanOrEqual(1);
 
     // Create an additional step
-    await stepService.createStep({
+    await createStepUseCase.execute({
       agencyId: agency.id,
       name: 'Extra Step',
       order: 1,
@@ -201,9 +201,7 @@ describe('Cascade integration — Agent with relations', () => {
 
   it('deletes agent and cascades tool permissions', async () => {
     const toolRepo = app.get<Repository<ToolEntity>>(getRepositoryToken(ToolEntity));
-    const permRepo = app.get<Repository<AgentToolPermissionEntity>>(
-      getRepositoryToken(AgentToolPermissionEntity),
-    );
+    const permRepo = app.get<Repository<AgentToolPermissionEntity>>(getRepositoryToken(AgentToolPermissionEntity));
 
     const tool = await toolRepo.save(
       toolRepo.create({
@@ -261,9 +259,7 @@ describe('Cascade integration — Task dependency chain', () => {
       enableDirectChat: false,
     });
 
-    const [task1] = await taskRepo.createMany([
-      { type: 'agency' as const, agencyId: agency.id, input: 'task-1-input' },
-    ]);
+    const [task1] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency.id, input: 'task-1-input' }]);
 
     const [task2] = await taskRepo.createMany([
       {
@@ -295,9 +291,7 @@ describe('Cascade integration — Task dependency chain', () => {
       enableDirectChat: false,
     });
 
-    const [independentTask] = await taskRepo.createMany([
-      { type: 'agency' as const, agencyId: agency.id, input: 'independent' },
-    ]);
+    const [independentTask] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency.id, input: 'independent' }]);
 
     const [dependentTask] = await taskRepo.createMany([
       {

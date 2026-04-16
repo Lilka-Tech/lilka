@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const makeLogger = () =>
-  ({
-    info: () => {},
-    error: () => {},
-    warn: () => {},
-    debug: () => {},
-  }) as any;
+const makeLogger = () => createPinoLoggerMock() as any;
 
 describe('QuerySkillsUseCase', () => {
   it('delegates execute to repository', async () => {
