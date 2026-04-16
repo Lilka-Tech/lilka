@@ -1,58 +1,28 @@
-import { useAppMode } from '@client/lilka/contexts/AppModeContext';
-import { type ComponentType, lazy, Suspense } from 'react';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { ModeSwitcher } from '../ModeSwitcher';
+import { CodeSkeleton } from '@/client/lilka/components/ui/code-skeleton';
+import { GenericFeatureSkeleton } from '@/client/lilka/components/ui/generic-feature-skeleton';
 
-const CodeView = lazy(
-  () =>
-    import('@client/lilka/features/code/CodeView.js') as unknown as Promise<{
-      default: ComponentType;
-    }>,
+const CodePage = lazy(() =>
+  import('@client/lilka/features/code/CodePage.js').then((m) => ({ default: m.CodePage })),
 );
-const ChatView = lazy(
-  () =>
-    import('@client/lilka/features/chat/ChatView.js') as unknown as Promise<{
-      default: ComponentType;
-    }>,
+const ChatPage = lazy(() =>
+  import('@client/lilka/features/chat/ChatPage.js').then((m) => ({ default: m.ChatPage })),
 );
-const CoworkView = lazy(
-  () =>
-    import('@client/lilka/features/cowork/CoworkView.js') as unknown as Promise<{
-      default: ComponentType;
-    }>,
+const CoworkPage = lazy(() =>
+  import('@client/lilka/features/cowork/CoworkPage.js').then((m) => ({ default: m.CoworkPage })),
 );
-const ManagementView = lazy(
-  () =>
-    import('@client/lilka/features/management/ManagementView.js') as unknown as Promise<{
-      default: ComponentType;
-    }>,
+const ManagementPage = lazy(() =>
+  import('@client/lilka/features/management/ManagementPage.js').then((m) => ({ default: m.ManagementPage })),
 );
-
-const MODE_VIEWS = {
-  code: CodeView,
-  chat: ChatView,
-  cowork: CoworkView,
-  management: ManagementView,
-} as const;
-
-function LoadingFallback() {
-  return (
-    <div className="flex h-full items-center justify-center text-[var(--on-surface-variant)]">
-      Loading...
-    </div>
-  );
-}
 
 export function AppShell() {
-  const { activeMode } = useAppMode();
-  const ActiveView = MODE_VIEWS[activeMode];
-
   return (
     <div className="flex h-full w-full flex-col bg-[var(--surface-basis)]">
       <header className="z-[var(--z-sticky)] flex h-[38px] flex-shrink-0 items-center justify-between border-b border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-[var(--spacing-4)] shadow-[var(--shadow-sm)]">
         <div className="flex min-w-[120px] items-center gap-[var(--spacing-2)]">
-          <span className="font-mono text-[12px] font-medium lowercase tracking-[0.06em] text-[var(--on-surface-variant)]">
-            Lilka
-          </span>
+          <span className="font-mono text-[12px] font-medium lowercase tracking-[0.06em] text-[var(--on-surface-variant)]">Lilka</span>
         </div>
         <div className="flex flex-1 items-center justify-center">
           <ModeSwitcher />
@@ -60,9 +30,29 @@ export function AppShell() {
         <div className="flex min-w-[120px] items-center justify-end gap-[var(--spacing-2)]" />
       </header>
       <main className="flex-1 overflow-hidden">
-        <Suspense fallback={<LoadingFallback />}>
-          <ActiveView />
-        </Suspense>
+        <Routes>
+          <Route path="/" element={<Navigate to="/code" replace />} />
+          <Route path="/code" element={
+            <Suspense fallback={<CodeSkeleton />}>
+              <CodePage />
+            </Suspense>
+          } />
+          <Route path="/chat" element={
+            <Suspense fallback={<GenericFeatureSkeleton />}>
+              <ChatPage />
+            </Suspense>
+          } />
+          <Route path="/cowork" element={
+            <Suspense fallback={<GenericFeatureSkeleton />}>
+              <CoworkPage />
+            </Suspense>
+          } />
+          <Route path="/management" element={
+            <Suspense fallback={<GenericFeatureSkeleton />}>
+              <ManagementPage />
+            </Suspense>
+          } />
+        </Routes>
       </main>
     </div>
   );
