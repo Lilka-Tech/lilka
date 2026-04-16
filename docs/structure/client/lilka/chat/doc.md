@@ -1,7 +1,7 @@
 # chat
 
 ## Components
-- `ChatView.tsx` (entry)
+- `ChatPage.tsx` (entry)
 - TBD: organisms/molecules internos ainda não extraídos
 
 ## Shared Components Used
@@ -22,8 +22,8 @@ TBD
 
 ```mermaid
 graph TD
-  ChatView --> MessageList
-  ChatView --> Composer
+  ChatPage --> MessageList
+  ChatPage --> Composer
   MessageList --> trpc.messages.list
   Composer --> trpc.messages.send
 ```
