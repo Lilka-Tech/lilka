@@ -17,12 +17,7 @@ import { modules } from '../setup';
 // Mock AI adapter that yields predetermined stream chunks
 // ---------------------------------------------------------------------------
 class MockAiAdapter extends AiContract {
-  async *generateStream(_data: {
-    agent: AgentEntity;
-    settings: any;
-    message: any[];
-    model: ModelEntity;
-  }) {
+  async *generateStream(_data: any): AsyncGenerator<any, string, unknown> {
     yield { type: 'text-delta', textDelta: 'Hello' } as any;
     yield { type: 'text-delta', textDelta: ' World' } as any;
     yield { type: 'text-delta', textDelta: '!' } as any;
@@ -32,12 +27,7 @@ class MockAiAdapter extends AiContract {
 
 // A variant that errors mid-stream
 class ErrorMidStreamAiAdapter extends AiContract {
-  async *generateStream(_data: {
-    agent: AgentEntity;
-    settings: any;
-    message: any[];
-    model: ModelEntity;
-  }): AsyncGenerator<any, string, unknown> {
+  async *generateStream(_data: any): AsyncGenerator<any, string, unknown> {
     yield { type: 'text-delta', textDelta: 'partial' } as any;
     throw new Error('LLM connection lost');
   }
@@ -68,11 +58,7 @@ async function seedProviderAndModel(app: INestApplication): Promise<ModelEntity>
   );
 }
 
-async function seedAgent(
-  app: INestApplication,
-  model: ModelEntity,
-  name = 'TestAgent',
-): Promise<AgentEntity> {
+async function seedAgent(app: INestApplication, model: ModelEntity, name = 'TestAgent'): Promise<AgentEntity> {
   const agentRepo = app.get<Repository<AgentEntity>>(getRepositoryToken(AgentEntity));
 
   return agentRepo.save(
@@ -106,16 +92,10 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
   const { HttpModule } = require('@/server/shared/common/http.module');
-  const {
-    WorkspaceToolsProvider,
-  } = require('@/server/lilka/tools/outbound/ports/tools/workspace-tools.provider');
-  const {
-    WorkspaceToolsPermissionsSeed,
-  } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
+  const { WorkspaceToolsProvider } = require('@/server/lilka/tools/outbound/ports/tools/workspace-tools.provider');
+  const { WorkspaceToolsPermissionsSeed } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
   const { ProvidersSeed } = require('@/server/lilka/providers/outbound/seed/provider.seed');
-  const {
-    ModelPreferenceSeed,
-  } = require('@/server/lilka/user-settings/outbound/seed/model-preference.seed');
+  const { ModelPreferenceSeed } = require('@/server/lilka/user-settings/outbound/seed/model-preference.seed');
   const { ToolsSeed } = require('@/server/lilka/tools/outbound/seed/tool.seed');
   const { Injectable } = require('@nestjs/common');
   const { Test } = require('@nestjs/testing');

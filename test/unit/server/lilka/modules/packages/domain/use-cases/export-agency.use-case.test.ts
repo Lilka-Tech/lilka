@@ -39,9 +39,7 @@ function makeAgency() {
             name: 'gpt-4o',
             provider: { id: 'p1', name: 'openai' },
           },
-          toolPermissions: [
-            { toolId: 't1', needsApproval: false, tool: { id: 't1', name: 'read_file' } },
-          ],
+          toolPermissions: [{ toolId: 't1', needsApproval: false, tool: { id: 't1', name: 'read_file' } }],
           skills: [
             {
               id: 'skill-1',
@@ -61,7 +59,7 @@ function makeAgency() {
   };
 }
 
-function makeMockPackagesRepository(overrides?: { agency?: any }) {
+function makeMockPackageRepository(overrides?: { agency?: any }) {
   const agency = overrides?.agency ?? makeAgency();
   return {
     findAgencyForExport: async (id: string) => (id === 'agency-1' ? agency : null),
@@ -69,18 +67,11 @@ function makeMockPackagesRepository(overrides?: { agency?: any }) {
   } as any;
 }
 
-const buildUseCase = (repo: any) =>
-  new ExportAgencyUseCase(
-    loggerMock,
-    repo,
-    new AgencyPackageMapper(),
-    new AgentPackageMapper(),
-    new SkillPackageMapper(),
-  );
+const buildUseCase = (repo: any) => new ExportAgencyUseCase(loggerMock, repo, new AgencyPackageMapper(), new AgentPackageMapper(), new SkillPackageMapper());
 
 describe('ExportAgencyUseCase', () => {
   it('exports an agency with all dependencies', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     const result = await useCase.execute('agency-1');
 
@@ -108,14 +99,14 @@ describe('ExportAgencyUseCase', () => {
       order: 1,
     });
 
-    const useCase = buildUseCase(makeMockPackagesRepository({ agency }));
+    const useCase = buildUseCase(makeMockPackageRepository({ agency }));
 
     const result = await useCase.execute('agency-1');
     expect(result.agents).toHaveLength(1);
   });
 
   it('throws on non-existent agency', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     expect(useCase.execute('nonexistent')).rejects.toThrow();
   });

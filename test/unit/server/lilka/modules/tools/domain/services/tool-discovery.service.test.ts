@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolDiscoveryService', () => {
   const registryTools = {
@@ -60,7 +61,7 @@ describe('ToolDiscoveryService', () => {
     listAll: () => [registryTools.list_agencies],
   } as any;
 
-  const createService = () => new ToolDiscoveryService(mockRegistry, mockDispatcher);
+  const createService = () => new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher);
   const allPermissions = ['file_read', 'file_write', 'git_status', 'list_agencies'];
 
   describe('search', () => {
@@ -172,32 +173,28 @@ describe('ToolDiscoveryService', () => {
 
     it('returns error for unknown tool', async () => {
       const service = createService();
-      const result = await service.execute('nonexistent', {}, allPermissions);
+      const result = (await service.execute('nonexistent', {}, allPermissions)) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('not found');
     });
 
     it('returns error for tool without permission', async () => {
       const service = createService();
-      const result = await service.execute('file_read', { path: '/test.txt' }, ['git_status']);
+      const result = (await service.execute('file_read', { path: '/test.txt' }, ['git_status'])) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Permission denied');
     });
 
     it('returns validation error for invalid args', async () => {
       const service = createService();
-      const result = await service.execute('file_read', {}, allPermissions);
+      const result = (await service.execute('file_read', {}, allPermissions)) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Validation error');
     });
 
     it('returns validation error for wrong arg type', async () => {
       const service = createService();
-      const result = await service.execute(
-        'file_write',
-        { path: 123, content: 'hello' },
-        allPermissions,
-      );
+      const result = (await service.execute('file_write', { path: 123, content: 'hello' }, allPermissions)) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Validation error');
     });
@@ -244,8 +241,8 @@ describe('ToolDiscoveryService', () => {
           },
         ],
       } as any;
-      const service = new ToolDiscoveryService(failRegistry, mockDispatcher);
-      const result = await service.execute('fail_tool', {}, [...allPermissions, 'fail_tool']);
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, failRegistry, mockDispatcher);
+      const result = (await service.execute('fail_tool', {}, [...allPermissions, 'fail_tool'])) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Execution error');
     });

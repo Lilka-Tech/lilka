@@ -22,19 +22,18 @@ function makeStandaloneAgent() {
   };
 }
 
-function makeMockPackagesRepository() {
+function makeMockPackageRepository() {
   return {
     findAgentForExport: async (id: string) => (id === 'agent-1' ? makeStandaloneAgent() : null),
     findCommandsByAgentNames: async (_names: string[]) => [],
   } as any;
 }
 
-const buildUseCase = (repo: any) =>
-  new ExportAgentUseCase(loggerMock, repo, new AgentPackageMapper(), new SkillPackageMapper());
+const buildUseCase = (repo: any) => new ExportAgentUseCase(loggerMock, repo, new AgentPackageMapper(), new SkillPackageMapper());
 
 describe('ExportAgentUseCase', () => {
   it('exports a standalone agent', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     const result = await useCase.execute('agent-1');
 
@@ -45,7 +44,7 @@ describe('ExportAgentUseCase', () => {
   });
 
   it('throws on non-existent agent', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     expect(useCase.execute('nonexistent')).rejects.toThrow();
   });

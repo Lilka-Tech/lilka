@@ -17,10 +17,7 @@ describe('SubscribeTerminalOutputUseCase', () => {
       get: (_: string) => (sessionAlive ? { id: 's-1' } : undefined),
     };
 
-    const useCase = new SubscribeTerminalOutputUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new SubscribeTerminalOutputUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     const iter = useCase.execute('s-1');
 

@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import { FileReadTools } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-read.config';
+import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
+import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-read.config';
+import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
 
-describe('FileReadTools', () => {
+describe('FileReadToolsProvider', () => {
+  const validator = new FileValidationService(createPinoLoggerMock() as any);
+  const tools = new FileReadToolsProvider(validator).build();
+
   it('has file_read, file_line_count, file_stat, file_read_range, file_diff, file_list, dir_list tools', () => {
-    expect(FileReadTools.file_read).toBeDefined();
-    expect(FileReadTools.file_line_count).toBeDefined();
-    expect(FileReadTools.file_stat).toBeDefined();
-    expect(FileReadTools.file_read_range).toBeDefined();
-    expect(FileReadTools.file_diff).toBeDefined();
-    expect(FileReadTools.file_list).toBeDefined();
-    expect(FileReadTools.dir_list).toBeDefined();
+    expect(tools.file_read).toBeDefined();
+    expect(tools.file_line_count).toBeDefined();
+    expect(tools.file_stat).toBeDefined();
+    expect(tools.file_read_range).toBeDefined();
+    expect(tools.file_diff).toBeDefined();
+    expect(tools.file_list).toBeDefined();
+    expect(tools.dir_list).toBeDefined();
   });
 });

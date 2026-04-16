@@ -53,8 +53,6 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
       save: async (e: any) => e,
     } as any;
     const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
-    await expect(useCase.execute('auth0|x', { displayName: 'X' })).rejects.toThrow(
-      'User not found',
-    );
+    await expect(useCase.execute('auth0|x', { displayName: 'X' })).rejects.toThrow('User not found');
   });
 });

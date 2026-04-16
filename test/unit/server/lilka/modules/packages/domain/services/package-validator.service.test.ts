@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { PackageValidatorService } from '@/server/lilka/packages/domain/services/package-validator.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeValidAgencyPackage() {
   return {
@@ -47,7 +48,7 @@ function makeValidAgencyPackage() {
   };
 }
 
-const mockPackagesRepository = {
+const mockPackageRepository = {
   findModelByNameWithProvider: async (name: string) => {
     if (name === 'gpt-4o') return { id: 'model-1', provider: { name: 'openai' } };
     return null;
@@ -60,7 +61,7 @@ const mockPackagesRepository = {
 
 describe('PackageValidatorService', () => {
   it('validates a correct package with no issues', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const result = await service.validate(makeValidAgencyPackage());
     expect(result.valid).toBe(true);
     expect(result.compatible).toBe(true);
@@ -69,7 +70,7 @@ describe('PackageValidatorService', () => {
   });
 
   it('reports error for broken agentRef', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
     pkg.agency!.steps[0].agentRef = 'NonExistent';
     const result = await service.validate(pkg);
@@ -79,7 +80,7 @@ describe('PackageValidatorService', () => {
   });
 
   it('reports error for broken skillRef', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
     pkg.agents[0].skillRefs = ['NonExistent'];
     const result = await service.validate(pkg);
@@ -89,7 +90,7 @@ describe('PackageValidatorService', () => {
   });
 
   it('reports warning for missing model', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
     pkg.agents[0].modelRef = { providerName: 'anthropic', modelName: 'claude-unknown' };
     const result = await service.validate(pkg);
@@ -100,7 +101,7 @@ describe('PackageValidatorService', () => {
   });
 
   it('reports warning for missing tool', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
     pkg.agents[0].toolRefs = [{ toolName: 'unknown_tool', needsApproval: false }];
     const result = await service.validate(pkg);
@@ -111,7 +112,7 @@ describe('PackageValidatorService', () => {
   });
 
   it('reports error for broken returnToStepRef', async () => {
-    const service = new PackageValidatorService(mockPackagesRepository);
+    const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
     pkg.agency!.steps[0].returnToStepRef = 'NonExistent Step';
     const result = await service.validate(pkg);

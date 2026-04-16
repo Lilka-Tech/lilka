@@ -8,14 +8,7 @@ let repo: TaskRepository;
 let agencyId: string;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([
-    modules.tasks,
-    modules.agencies,
-    modules.providers,
-    modules.models,
-    modules.steps,
-    modules.tools,
-  ]));
+  ({ app } = await createTestApp([modules.tasks, modules.agencies, modules.providers, modules.models, modules.steps, modules.tools]));
   repo = app.get(TaskRepository);
 
   const createAgencyUseCase = app.get(CreateAgencyUseCase);
@@ -33,9 +26,7 @@ afterAll(async () => {
 
 describe('TaskRepository integration', () => {
   it('creates and queries tasks', async () => {
-    const [task] = await repo.createMany([
-      { type: 'agency' as const, agencyId, input: 'test task input' },
-    ]);
+    const [task] = await repo.createMany([{ type: 'agency' as const, agencyId, input: 'test task input' }]);
     expect(task.id).toBeDefined();
     expect(task.status).toBe('pending');
 
@@ -44,9 +35,7 @@ describe('TaskRepository integration', () => {
   });
 
   it('finds task by id', async () => {
-    const [task] = await repo.createMany([
-      { type: 'agency' as const, agencyId, input: 'find-by-id test' },
-    ]);
+    const [task] = await repo.createMany([{ type: 'agency' as const, agencyId, input: 'find-by-id test' }]);
     const found = await repo.findById(task.id);
     expect(found).not.toBeNull();
     expect(found!.input).toBe('find-by-id test');
@@ -63,9 +52,7 @@ describe('TaskRepository integration', () => {
   });
 
   it('updates a task', async () => {
-    const [task] = await repo.createMany([
-      { type: 'agency' as const, agencyId, input: 'update test' },
-    ]);
+    const [task] = await repo.createMany([{ type: 'agency' as const, agencyId, input: 'update test' }]);
     task.status = 'running';
     await repo.save(task);
 
@@ -74,9 +61,7 @@ describe('TaskRepository integration', () => {
   });
 
   it('deletes a task', async () => {
-    const [task] = await repo.createMany([
-      { type: 'agency' as const, agencyId, input: 'delete test' },
-    ]);
+    const [task] = await repo.createMany([{ type: 'agency' as const, agencyId, input: 'delete test' }]);
     await repo.delete(task.id);
     const found = await repo.findById(task.id);
     expect(found).toBeNull();

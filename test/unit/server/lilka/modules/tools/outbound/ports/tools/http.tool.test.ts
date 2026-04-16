@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  HttpFetchContract,
-  HttpFetchOptions,
-  HttpFetchResponse,
-} from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
-import { createHttpTools } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
-import { type Result, ResultHelper } from '@/server/shared/helpers/result.helper';
+import type { HttpFetchContract, HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
+import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import { HttpToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import type { Result } from '@/server/shared/types/result-helper.type';
+import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
 
 class StubHttpFetch implements HttpFetchContract {
   public lastOptions: HttpFetchOptions | null = null;
@@ -20,16 +19,18 @@ class StubHttpFetch implements HttpFetchContract {
   }
 }
 
-describe('HttpTools (factory)', () => {
+const buildProvider = (httpFetch: HttpFetchContract) => new HttpToolsProvider(httpFetch, new HttpValidationService(createPinoLoggerMock() as any));
+
+describe('HttpToolsProvider', () => {
   it('produces http_request tool bound to the contract', () => {
-    const tools = createHttpTools(new StubHttpFetch());
+    const tools = buildProvider(new StubHttpFetch()).build();
     expect(tools.http_request).toBeDefined();
     expect(tools.http_request.name).toBe('http_request');
   });
 
   it('has correct parameter schema', () => {
-    const tools = createHttpTools(new StubHttpFetch());
-    const schema = tools.http_request.parametersSchema;
+    const tools = buildProvider(new StubHttpFetch()).build();
+    const schema = tools.http_request.parametersSchema as { required: string[]; properties: Record<string, { enum?: string[] }> };
     expect(schema.required).toContain('url');
     expect(schema.properties.method.enum).toContain('GET');
     expect(schema.properties.method.enum).toContain('POST');
@@ -39,7 +40,7 @@ describe('HttpTools (factory)', () => {
     const stub = new StubHttpFetch();
     stub.response = ResultHelper.ok({ status: 201, body: 'hello' });
 
-    const tools = createHttpTools(stub);
+    const tools = buildProvider(stub).build();
     const result = await tools.http_request.execute?.({
       url: 'https://example.com/api',
       method: 'POST',
@@ -58,9 +59,7 @@ describe('HttpTools (factory)', () => {
     const stub = new StubHttpFetch();
     stub.response = ResultHelper.fail(new Error('boom'));
 
-    const tools = createHttpTools(stub);
-    await expect(tools.http_request.execute?.({ url: 'https://example.com' })).rejects.toThrow(
-      'HTTP request failed: boom',
-    );
+    const tools = buildProvider(stub).build();
+    await expect(tools.http_request.execute?.({ url: 'https://example.com' })).rejects.toThrow('HTTP request failed: boom');
   });
 });

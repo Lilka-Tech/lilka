@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { SkillFormatter } from '@/server/lilka/skills/inbound/formatters/skill.formatter';
 import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SkillRouter', () => {
   it('delegates querySkills to use-case', async () => {
@@ -14,6 +15,7 @@ describe('SkillRouter', () => {
 
     const formatter = new SkillFormatter();
     const router = new SkillRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => skills } as any, // querySkillsUseCase
       { execute: async () => null } as any, // querySkillByIdUseCase
       { execute: async () => null } as any, // createSkillUseCase

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { UserProfileService } from '@/server/lilka/user-profile/domain/services/user-profile.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('UserProfileService (facade)', () => {
   it('delegates getOrCreateProfile to GetOrCreateUserProfileUseCase', async () => {
@@ -8,7 +9,7 @@ describe('UserProfileService (facade)', () => {
     const link: any = { execute: async () => entity };
     const unlink: any = { execute: async () => entity };
 
-    const service = new UserProfileService(getOrCreate, link, unlink);
+    const service = new UserProfileService(createPinoLoggerMock() as any, getOrCreate, link, unlink);
     const result = await service.getOrCreateProfile();
     expect(result).toBe(entity);
   });
@@ -25,7 +26,7 @@ describe('UserProfileService (facade)', () => {
     };
     const unlink: any = { execute: async () => entity };
 
-    const service = new UserProfileService(getOrCreate, link, unlink);
+    const service = new UserProfileService(createPinoLoggerMock() as any, getOrCreate, link, unlink);
     const payload = {
       auth0Id: 'x',
       email: 'a@b.com',
@@ -43,7 +44,7 @@ describe('UserProfileService (facade)', () => {
     const link: any = { execute: async () => entity };
     const unlink: any = { execute: async () => entity };
 
-    const service = new UserProfileService(getOrCreate, link, unlink);
+    const service = new UserProfileService(createPinoLoggerMock() as any, getOrCreate, link, unlink);
     const result = await service.unlinkProfile();
     expect(result).toBe(entity);
   });

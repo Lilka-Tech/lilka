@@ -20,11 +20,7 @@ describe('SyncAllModelsUseCase', () => {
     };
     const queryAllMock = { execute: async () => providers };
 
-    const useCase = new SyncAllModelsUseCase(
-      loggerMock as any,
-      modelSyncMock as any,
-      queryAllMock as any,
-    );
+    const useCase = new SyncAllModelsUseCase(loggerMock as any, modelSyncMock as any, queryAllMock as any);
 
     const result = await useCase.execute();
 
@@ -45,11 +41,7 @@ describe('SyncAllModelsUseCase', () => {
     };
     const queryAllMock = { execute: async () => providers };
 
-    const useCase = new SyncAllModelsUseCase(
-      loggerMock as any,
-      modelSyncMock as any,
-      queryAllMock as any,
-    );
+    const useCase = new SyncAllModelsUseCase(loggerMock as any, modelSyncMock as any, queryAllMock as any);
 
     const result = await useCase.execute();
     expect(result.synced).toBe(1);

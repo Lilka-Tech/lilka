@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SkillFileSyncService', () => {
   it('rejects parent directory traversal in relative paths', async () => {
-    const service = new SkillFileSyncService({} as any, {} as any, {} as any);
+    const service = new SkillFileSyncService(createPinoLoggerMock() as any, {} as any, {} as any, {} as any);
 
-    expect(() => service.assertSafeRelativePath('../SKILL.md')).toThrow(
-      'File path cannot contain ".."',
-    );
+    expect(() => service.assertSafeRelativePath('../SKILL.md')).toThrow('File path cannot contain ".."');
   });
 
   it('syncs prompt template and filesystem for a skill', async () => {
@@ -15,6 +14,7 @@ describe('SkillFileSyncService', () => {
     const fsCalls: any[] = [];
 
     const service = new SkillFileSyncService(
+      createPinoLoggerMock() as any,
       {
         findById: async () => ({ id: 'skill-1', name: 'my-skill' }),
         update: async (input: any) => {
@@ -52,6 +52,7 @@ describe('SkillFileSyncService', () => {
     const created: any[] = [];
 
     const service = new SkillFileSyncService(
+      createPinoLoggerMock() as any,
       {} as any,
       {
         create: async (input: any) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('WorkspaceToolDispatcher', () => {
   const mockRegistry = {
@@ -62,7 +63,7 @@ describe('WorkspaceToolDispatcher', () => {
     values: () => Object.values((mockRegistry as any).getAll()),
   } as any;
 
-  const createDispatcher = () => new WorkspaceToolDispatcher(mockRegistry);
+  const createDispatcher = () => new WorkspaceToolDispatcher(createPinoLoggerMock() as any, mockRegistry);
 
   it('has() returns true for workspace tools', () => {
     const dispatcher = createDispatcher();

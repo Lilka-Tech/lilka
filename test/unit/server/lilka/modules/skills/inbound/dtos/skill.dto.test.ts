@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  CreateSkillSchema,
-  InstallSkillMutationInput,
-} from '@/server/lilka/skills/domain/dtos/skill.dto';
+import { CreateSkillSchema, InstallSkillMutationInput } from '@/server/lilka/skills/domain/dtos/skill.dto';
 
 describe('Skill DTOs', () => {
   it('validates CreateSkillSchema', () => {

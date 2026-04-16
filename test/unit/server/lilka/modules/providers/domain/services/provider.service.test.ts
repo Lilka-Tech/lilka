@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ProviderService (facade)', () => {
   const buildFacade = (overrides: Partial<Record<string, any>> = {}) => {
@@ -13,6 +14,7 @@ describe('ProviderService (facade)', () => {
     });
 
     const service = new ProviderService(
+      createPinoLoggerMock() as any,
       overrides.queryProviders ?? (track('queryProviders', []) as any),
       overrides.queryProviderById ?? (track('queryProviderById', null) as any),
       overrides.createProvider ?? (track('createProvider', { id: 'p-1' }) as any),

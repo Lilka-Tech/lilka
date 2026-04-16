@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { StepFormatter } from '@/server/lilka/steps/inbound/formatters/step.formatter';
 import { StepRouter } from '@/server/lilka/steps/inbound/routers/step.router';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('StepRouter', () => {
   it('delegates querySteps to use-case', async () => {
@@ -20,6 +21,7 @@ describe('StepRouter', () => {
 
     const formatter = new StepFormatter();
     const router = new StepRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => result } as any, // queryStepsUseCase
       { execute: async () => null } as any, // queryStepByIdUseCase
       { execute: async () => [] } as any, // queryStepsByAgencyUseCase

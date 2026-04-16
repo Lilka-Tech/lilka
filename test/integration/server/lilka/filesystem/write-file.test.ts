@@ -19,7 +19,7 @@ describe('WriteFileUseCase', () => {
       trace: () => {},
       fatal: () => {},
     } as any;
-    const fileValidator = new FileValidationService();
+    const fileValidator = new FileValidationService(noopLogger);
     useCase = new WriteFileUseCase(noopLogger, fileValidator, noopPublisher);
     testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
   });

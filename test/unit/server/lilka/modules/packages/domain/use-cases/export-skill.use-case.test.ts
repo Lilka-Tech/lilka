@@ -14,18 +14,17 @@ function makeStandaloneSkill() {
   };
 }
 
-function makeMockPackagesRepository() {
+function makeMockPackageRepository() {
   return {
     findSkillForExport: async (id: string) => (id === 'skill-1' ? makeStandaloneSkill() : null),
   } as any;
 }
 
-const buildUseCase = (repo: any) =>
-  new ExportSkillUseCase(loggerMock, repo, new SkillPackageMapper());
+const buildUseCase = (repo: any) => new ExportSkillUseCase(loggerMock, repo, new SkillPackageMapper());
 
 describe('ExportSkillUseCase', () => {
   it('exports a standalone skill', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     const result = await useCase.execute('skill-1');
 
@@ -36,7 +35,7 @@ describe('ExportSkillUseCase', () => {
   });
 
   it('throws on non-existent skill', async () => {
-    const useCase = buildUseCase(makeMockPackagesRepository());
+    const useCase = buildUseCase(makeMockPackageRepository());
 
     expect(useCase.execute('nonexistent')).rejects.toThrow();
   });

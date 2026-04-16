@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
+import { createPinoLoggerMock } from '../../../../../../../../../utils/logger.mock';
 
 describe('file.util', () => {
-  const service = new FileValidationService();
+  const service = new FileValidationService(createPinoLoggerMock() as any);
 
   it('validates and resolves allowed paths', () => {
     const result = service.validatePath('./package.json');

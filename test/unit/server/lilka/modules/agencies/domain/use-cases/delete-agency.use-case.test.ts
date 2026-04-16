@@ -3,9 +3,8 @@ import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/de
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('DeleteAgencyUseCase', () => {
-  it('deletes the agency and publishes event', async () => {
+  it('deletes the agency', async () => {
     let deletedId: string | undefined;
-    const events: any[] = [];
 
     const repo = {
       delete: async (id: string) => {
@@ -13,14 +12,9 @@ describe('DeleteAgencyUseCase', () => {
       },
     } as any;
 
-    const eventPublisher = {
-      publish: (topic: string, payload: any) => events.push({ topic, payload }),
-    } as any;
-
-    const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo, eventPublisher);
+    const useCase = new DeleteAgencyUseCase(createPinoLoggerMock() as any, repo);
     await useCase.execute('a1');
 
     expect(deletedId).toBe('a1');
-    expect(events).toEqual([{ topic: 'agency.deleted', payload: 'a1' }] as any);
   });
 });

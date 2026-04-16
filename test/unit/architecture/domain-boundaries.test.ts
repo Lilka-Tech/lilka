@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { existsSync, readdirSync, statSync } from 'fs';
-import { join } from 'path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 describe('Architecture: domain boundaries (server)', () => {
   const serverApps = getDirectories('src/server').filter((d) => d !== 'shared');
 
   serverApps.forEach((app) => {
     const modules = getDirectories(`src/server/${app}`).filter(
-      (d) =>
-        !['node_modules', 'dist'].includes(d) &&
-        existsSync(`src/server/${app}/${d}/${d}.module.ts`),
+      (d) => !['node_modules', 'dist'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
     );
 
     modules.forEach((mod) => {
@@ -49,9 +47,7 @@ describe('Architecture: no loose functions (server)', () => {
 
   serverApps.forEach((app) => {
     const modules = getDirectories(`src/server/${app}`).filter(
-      (d) =>
-        !['node_modules', 'dist'].includes(d) &&
-        existsSync(`src/server/${app}/${d}/${d}.module.ts`),
+      (d) => !['node_modules', 'dist'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
     );
 
     modules.forEach((mod) => {

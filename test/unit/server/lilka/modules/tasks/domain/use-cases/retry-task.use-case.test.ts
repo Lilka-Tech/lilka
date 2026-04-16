@@ -21,10 +21,7 @@ describe('RetryTaskUseCase', () => {
   });
 
   it('returns null when retry fails', async () => {
-    const useCase = new RetryTaskUseCase(
-      { retryTask: async () => null } as any,
-      { info: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new RetryTaskUseCase({ retryTask: async () => null } as any, { info: () => {}, warn: () => {}, error: () => {} } as any);
 
     const result = await useCase.execute('missing');
     expect(result).toBeNull();

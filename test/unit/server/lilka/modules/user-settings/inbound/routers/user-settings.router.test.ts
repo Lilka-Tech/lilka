@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { UserSettingsFormatter } from '@/server/lilka/user-settings/inbound/formatters/user-settings.formatter';
 import { UserSettingsRouter } from '@/server/lilka/user-settings/inbound/routers/user-settings.router';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('UserSettingsRouter', () => {
   it('delegates queryUserSettings to the proper use-case', async () => {
@@ -18,6 +19,7 @@ describe('UserSettingsRouter', () => {
 
     const formatter = new UserSettingsFormatter();
     const router = new UserSettingsRouter(
+      createPinoLoggerMock() as any,
       { execute: async () => settings } as any,
       { execute: async () => settings } as any,
       { execute: async () => settings } as any,

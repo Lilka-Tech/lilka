@@ -14,10 +14,7 @@ describe('GetUserSettingsByIdUseCase', () => {
 
     const loggerMock = { setContext: () => {}, info: () => {} };
 
-    const useCase = new GetUserSettingsByIdUseCase(
-      loggerMock as any,
-      userSettingsRepositoryMock as any,
-    );
+    const useCase = new GetUserSettingsByIdUseCase(loggerMock as any, userSettingsRepositoryMock as any);
 
     const result = await useCase.execute('s-1');
     expect(result.id).toBe('s-1');

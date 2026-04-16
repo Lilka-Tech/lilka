@@ -10,12 +10,7 @@ describe('UpdateProviderUseCase', () => {
     const repoMock = { update: async () => {} };
     const modelSyncMock = { seedModels: async () => {} };
 
-    const useCase = new UpdateProviderUseCase(
-      loggerMock as any,
-      repoMock as any,
-      modelSyncMock as any,
-      queryByIdMock as any,
-    );
+    const useCase = new UpdateProviderUseCase(loggerMock as any, repoMock as any, modelSyncMock as any, queryByIdMock as any);
 
     const result = await useCase.execute({ id: 'missing', name: ProviderName.OPENAI });
     expect(result).toBeNull();
@@ -50,12 +45,7 @@ describe('UpdateProviderUseCase', () => {
       },
     };
 
-    const useCase = new UpdateProviderUseCase(
-      loggerMock as any,
-      repoMock as any,
-      modelSyncMock as any,
-      queryByIdMock as any,
-    );
+    const useCase = new UpdateProviderUseCase(loggerMock as any, repoMock as any, modelSyncMock as any, queryByIdMock as any);
 
     const result = await useCase.execute({ id: 'p-1', apiKey: 'new' });
 
@@ -84,12 +74,7 @@ describe('UpdateProviderUseCase', () => {
       },
     };
 
-    const useCase = new UpdateProviderUseCase(
-      loggerMock as any,
-      repoMock as any,
-      modelSyncMock as any,
-      queryByIdMock as any,
-    );
+    const useCase = new UpdateProviderUseCase(loggerMock as any, repoMock as any, modelSyncMock as any, queryByIdMock as any);
 
     await useCase.execute({ id: 'p-1', baseUrl: 'https://a' });
     expect(seedCalled).toBe(false);

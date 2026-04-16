@@ -2,8 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import { NameResolverService } from '@/server/lilka/packages/domain/services/name-resolver.service';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
 import { PackageImportMapper } from '@/server/lilka/packages/outbound/mappers/package-import.mapper';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const loggerMock = { setContext: () => {}, info: () => {} } as any;
+const loggerMock = createPinoLoggerMock() as any;
 
 function makeValidSkillPackage() {
   return {
@@ -42,9 +43,7 @@ function makeValidAgentPackage() {
     },
     agents: [],
     skills: [{ name: 'Dep Skill', description: 'Dep', groupName: null, files: [] }],
-    commands: [
-      { name: 'Run', description: 'Run it', inputTemplate: null, agentRef: 'Imported Agent' },
-    ],
+    commands: [{ name: 'Run', description: 'Run it', inputTemplate: null, agentRef: 'Imported Agent' }],
   };
 }
 
@@ -137,7 +136,7 @@ function makeMockRepos() {
     },
   } as any;
 
-  const mockPackagesRepository = {
+  const mockPackageRepository = {
     findModelByNameWithProvider: async (name: string) => {
       if (name === 'gpt-4o') return { id: 'model-1', provider: { name: 'openai' } };
       return null;
@@ -173,19 +172,19 @@ function makeMockRepos() {
       }),
   } as any;
 
-  return { created, mockValidator, mockDataSource, mockPackagesRepository };
+  return { created, mockValidator, mockDataSource, mockPackageRepository };
 }
 
 describe('ImportPackageUseCase', () => {
   it('imports a skill package', async () => {
-    const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     const useCase = new ImportPackageUseCase(
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
 
     const result = await useCase.execute(makeValidSkillPackage());
@@ -197,14 +196,14 @@ describe('ImportPackageUseCase', () => {
   });
 
   it('creates skill group if it does not exist', async () => {
-    const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     const useCase = new ImportPackageUseCase(
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
 
     await useCase.execute(makeValidSkillPackage());
@@ -214,14 +213,14 @@ describe('ImportPackageUseCase', () => {
   });
 
   it('imports an agent package with dependencies', async () => {
-    const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     const useCase = new ImportPackageUseCase(
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
 
     const result = await useCase.execute(makeValidAgentPackage());
@@ -234,7 +233,7 @@ describe('ImportPackageUseCase', () => {
   });
 
   it('adds warning for unresolved model', async () => {
-    const { mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     mockValidator.validate = async () => ({
       valid: true,
       compatible: false,
@@ -245,9 +244,9 @@ describe('ImportPackageUseCase', () => {
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
 
     const result = await useCase.execute(makeValidAgentPackage());
@@ -255,7 +254,7 @@ describe('ImportPackageUseCase', () => {
   });
 
   it('rejects invalid package', async () => {
-    const { mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     mockValidator.validate = async () => ({
       valid: false,
       compatible: false,
@@ -266,25 +265,25 @@ describe('ImportPackageUseCase', () => {
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
 
     expect(useCase.execute(makeValidSkillPackage())).rejects.toThrow('Broken ref');
   });
 
   it('renames on name conflict', async () => {
-    const { created, mockValidator, mockDataSource, mockPackagesRepository } = makeMockRepos();
+    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
     created.skills.push({ id: 'existing', name: 'Imported Skill' });
 
     const useCase = new ImportPackageUseCase(
       loggerMock,
       mockDataSource,
       mockValidator,
-      mockPackagesRepository,
+      mockPackageRepository,
       new PackageImportMapper(),
-      new NameResolverService(),
+      new NameResolverService(loggerMock),
     );
     await useCase.execute(makeValidSkillPackage());
 

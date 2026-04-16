@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeLogger() {
-  return { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any;
+  return createPinoLoggerMock() as any;
 }
 
 function makeMockRepo() {

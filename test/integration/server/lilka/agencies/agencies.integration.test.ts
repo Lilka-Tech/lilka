@@ -14,14 +14,7 @@ let updateAgency: UpdateAgencyUseCase;
 let deleteAgency: DeleteAgencyUseCase;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([
-    modules.agencies,
-    modules.steps,
-    modules.providers,
-    modules.models,
-    modules.agents,
-    modules.tools,
-  ]));
+  ({ app } = await createTestApp([modules.agencies, modules.steps, modules.providers, modules.models, modules.agents, modules.tools]));
   createAgency = app.get(CreateAgencyUseCase);
   queryAgencies = app.get(QueryAgenciesUseCase);
   queryAgencyById = app.get(QueryAgencyByIdUseCase);

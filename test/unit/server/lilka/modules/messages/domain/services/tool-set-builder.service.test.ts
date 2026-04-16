@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderService', () => {
   const mockDiscovery = {
@@ -7,7 +8,7 @@ describe('ToolSetBuilderService', () => {
     execute: async (_name: string, _args: any, _permissions: string[]) => ({}),
   } as any;
 
-  const createService = () => new ToolSetBuilderService(mockDiscovery);
+  const createService = () => new ToolSetBuilderService(createPinoLoggerMock() as any, mockDiscovery);
 
   describe('buildToolSet', () => {
     it('returns exactly two tools: search_tools and execute_tool', () => {
