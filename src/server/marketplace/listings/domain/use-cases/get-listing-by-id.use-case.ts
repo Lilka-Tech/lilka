@@ -1,12 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ListingEntity } from '../entities/listing.entity';
-import { ListingsRepository } from '../repositories/listings.repository';
+import { ListingRepository } from '../repositories/listing.repository';
 
 @Injectable()
 export class GetListingByIdUseCase {
   constructor(
-    private readonly listingsRepository: ListingsRepository,
+    private readonly listingsRepository: ListingRepository,
     private readonly logger: PinoLogger,
   ) {}
 

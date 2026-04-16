@@ -32,18 +32,26 @@ export const UpdateProfileInputSchema = z.object({
   avatarUrl: z.string().url().nullable().optional(),
 });
 
+export const ListingOutputSchema = z.object({
+  id: z.string(),
+  sellerId: z.string().nullable(),
+  sellerName: z.string(),
+  sellerAvatarUrl: z.string().nullable(),
+  type: z.enum(['agency', 'agent', 'skill']),
+  title: z.string(),
+  description: z.string(),
+  tags: z.array(z.string()),
+  price: z.number(),
+  currency: z.string(),
+  status: z.enum(['draft', 'published', 'unlisted']),
+  downloadCount: z.number(),
+  createdAt: z.string(),
+  publishedAt: z.string().nullable(),
+});
+
 export type CreateListingInput = z.infer<typeof CreateListingInputSchema>;
 export type UpdateListingInput = z.infer<typeof UpdateListingInputSchema>;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
+export type ListingOutput = z.infer<typeof ListingOutputSchema>;
 
-// Backward-compat re-exports — canonical definitions now in inbound/response-dtos/
-import { ListingResponseDto } from '../../inbound/response-dtos/listing.response-dto';
-export const ListingOutputSchema = ListingResponseDto.ListingResponse;
-export const BrowseListingsOutputSchema = ListingResponseDto.BrowseListingsResponse;
-export const MarketplaceUserOutputSchema = ListingResponseDto.MarketplaceUserResponse;
-export const SellerProfileOutputSchema = ListingResponseDto.SellerProfileResponse;
-export type ListingOutput = z.infer<typeof ListingResponseDto.ListingResponse>;
-export type BrowseListingsOutput = z.infer<typeof ListingResponseDto.BrowseListingsResponse>;
-export type MarketplaceUserOutput = z.infer<typeof ListingResponseDto.MarketplaceUserResponse>;
-export type SellerProfileOutput = z.infer<typeof ListingResponseDto.SellerProfileResponse>;

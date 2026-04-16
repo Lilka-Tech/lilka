@@ -1,19 +1,14 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ListingEntity } from '../entities/listing.entity';
-import { ListingsRepository } from '../repositories/listings.repository';
-import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
 import { LilkaPackageSchema } from '@/server/lilka/packages/domain/dtos/package.dto';
+import { ListingEntity } from '../entities/listing.entity';
+import { ListingRepository } from '../repositories/listing.repository';
+import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
 
 @Injectable()
 export class PublishListingUseCase {
   constructor(
-    private readonly listingsRepository: ListingsRepository,
+    private readonly listingsRepository: ListingRepository,
     private readonly getListingByIdUseCase: GetListingByIdUseCase,
     private readonly logger: PinoLogger,
   ) {}
@@ -26,9 +21,7 @@ export class PublishListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(
-        `Seller ${sellerId} attempted to publish listing ${listingId} owned by ${listing.sellerId}`,
-      );
+      this.logger.warn(`Seller ${sellerId} attempted to publish listing ${listingId} owned by ${listing.sellerId}`);
       throw new ForbiddenException('Forbidden');
     }
     const parseResult = LilkaPackageSchema.safeParse(listing.packageJson);
@@ -37,12 +30,8 @@ export class PublishListingUseCase {
       throw new BadRequestException(`Invalid package: ${parseResult.error.message}`);
     }
     if (parseResult.data.type !== listing.type) {
-      this.logger.warn(
-        `Type mismatch on listing ${listingId}: package=${parseResult.data.type} listing=${listing.type}`,
-      );
-      throw new BadRequestException(
-        `Package type "${parseResult.data.type}" does not match listing type "${listing.type}"`,
-      );
+      this.logger.warn(`Type mismatch on listing ${listingId}: package=${parseResult.data.type} listing=${listing.type}`);
+      throw new BadRequestException(`Package type "${parseResult.data.type}" does not match listing type "${listing.type}"`);
     }
     listing.status = 'published';
     listing.publishedAt = new Date();

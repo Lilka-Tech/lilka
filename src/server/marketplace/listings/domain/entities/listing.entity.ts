@@ -1,12 +1,5 @@
 import { MarketplaceUserEntity } from '@server/marketplace/users/domain/entities/marketplace-user.entity';
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity()
 export class ListingEntity {
@@ -41,7 +34,7 @@ export class ListingEntity {
   status!: 'draft' | 'published' | 'unlisted';
 
   @Column({ type: 'simple-json' })
-  packageJson!: Record<string, any>;
+  packageJson!: Record<string, unknown>;
 
   @Column({ default: 0 })
   downloadCount!: number;

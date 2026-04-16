@@ -4,19 +4,12 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Logger } from 'nestjs-pino';
 import { CreateNestAppOptions } from '../types/nest-options.type';
 
-export class NestAppFactory {
-  static async create<TModule>(
-    module: TModule,
-    options: CreateNestAppOptions = {},
-  ): Promise<NestFastifyApplication> {
-    const app = await NestFactory.create<NestFastifyApplication>(
-      module as Parameters<typeof NestFactory.create>[0],
-      new FastifyAdapter(),
-      {
-        bufferLogs: options.bufferLogs ?? true,
-        logger: options.logLevels ?? ['log', 'error', 'warn', 'debug', 'verbose'],
-      },
-    );
+export class CreateNestAppHelper {
+  static async create<TModule>(module: TModule, options: CreateNestAppOptions = {}): Promise<NestFastifyApplication> {
+    const app = await NestFactory.create<NestFastifyApplication>(module as Parameters<typeof NestFactory.create>[0], new FastifyAdapter(), {
+      bufferLogs: options.bufferLogs ?? true,
+      logger: options.logLevels ?? ['log', 'error', 'warn', 'debug', 'verbose'],
+    });
 
     app.useLogger(app.get(Logger));
 

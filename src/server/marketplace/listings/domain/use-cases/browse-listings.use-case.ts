@@ -1,19 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ListingEntity } from '../entities/listing.entity';
-import { ListingsRepository } from '../repositories/listings.repository';
 import { BrowseListingsInput } from '../dtos/listing.dto';
+import { ListingEntity } from '../entities/listing.entity';
+import { ListingRepository } from '../repositories/listing.repository';
 
 @Injectable()
 export class BrowseListingsUseCase {
   constructor(
-    private readonly listingsRepository: ListingsRepository,
+    private readonly listingsRepository: ListingRepository,
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(
-    input: BrowseListingsInput,
-  ): Promise<{ listings: ListingEntity[]; total: number; page: number }> {
+  async execute(input: BrowseListingsInput): Promise<{ listings: ListingEntity[]; total: number; page: number }> {
     const page = input.page ?? 1;
     const limit = input.limit ?? 20;
     this.logger.debug(`Browsing listings page=${page} limit=${limit} type=${input.type ?? 'any'}`);

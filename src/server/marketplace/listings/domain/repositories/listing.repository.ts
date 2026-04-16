@@ -5,7 +5,7 @@ import { ListingEntity } from '../entities/listing.entity';
 import type { BrowseListingsFilter } from '../types/browse-listings-filter.type';
 
 @Injectable()
-export class ListingsRepository {
+export class ListingRepository {
   constructor(
     @InjectRepository(ListingEntity)
     private readonly repo: Repository<ListingEntity>,
@@ -39,9 +39,7 @@ export class ListingsRepository {
     await this.repo.increment({ id }, 'downloadCount', 1);
   }
 
-  async browsePublished(
-    filter: BrowseListingsFilter,
-  ): Promise<{ listings: ListingEntity[]; total: number }> {
+  async browsePublished(filter: BrowseListingsFilter): Promise<{ listings: ListingEntity[]; total: number }> {
     const where: FindOptionsWhere<ListingEntity> = { status: 'published' };
     if (filter.type) where.type = filter.type;
     const [listings, total] = await Promise.all([

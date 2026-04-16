@@ -1,13 +1,13 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ListingEntity } from '../entities/listing.entity';
-import { ListingsRepository } from '../repositories/listings.repository';
+import { ListingRepository } from '../repositories/listing.repository';
 import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
 
 @Injectable()
 export class UnlistListingUseCase {
   constructor(
-    private readonly listingsRepository: ListingsRepository,
+    private readonly listingsRepository: ListingRepository,
     private readonly getListingByIdUseCase: GetListingByIdUseCase,
     private readonly logger: PinoLogger,
   ) {}
@@ -20,9 +20,7 @@ export class UnlistListingUseCase {
       throw new NotFoundException('Listing not found');
     }
     if (listing.sellerId !== sellerId) {
-      this.logger.warn(
-        `Seller ${sellerId} attempted to unlist listing ${listingId} owned by ${listing.sellerId}`,
-      );
+      this.logger.warn(`Seller ${sellerId} attempted to unlist listing ${listingId} owned by ${listing.sellerId}`);
       throw new ForbiddenException('Forbidden');
     }
     listing.status = 'unlisted';

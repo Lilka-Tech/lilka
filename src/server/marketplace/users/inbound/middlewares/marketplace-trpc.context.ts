@@ -42,7 +42,6 @@ export class MarketplaceTrpcContext implements TRPCContext {
     @InjectRepository(MarketplaceUserEntity)
     private readonly userRepository: Repository<MarketplaceUserEntity>,
   ) {
-    this.logger.setContext(MarketplaceTrpcContext.name);
     this.auth0Domain = process.env.AUTH0_DOMAIN;
     this.isProduction = process.env.NODE_ENV === 'production';
 
@@ -52,14 +51,11 @@ export class MarketplaceTrpcContext implements TRPCContext {
       this.jwks = null;
       if (this.isProduction) {
         // Fail-loud on startup: the server is misconfigured for prod.
-        const msg =
-          'AUTH0_DOMAIN is required in production but was not set — all requests will be rejected.';
+        const msg = 'AUTH0_DOMAIN is required in production but was not set — all requests will be rejected.';
         this.logger.error(msg);
         throw new Error(msg);
       }
-      this.logger.warn(
-        'AUTH0_DOMAIN not set — running in dev mode with an anonymous DEV_USER fallback.',
-      );
+      this.logger.warn('AUTH0_DOMAIN not set — running in dev mode with an anonymous DEV_USER fallback.');
     }
   }
 
@@ -122,12 +118,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
     }
   }
 
-  private async getOrCreateUser(
-    auth0Id: string,
-    displayName: string,
-    email: string,
-    avatarUrl: string | null,
-  ): Promise<MarketplaceUserEntity> {
+  private async getOrCreateUser(auth0Id: string, displayName: string, email: string, avatarUrl: string | null): Promise<MarketplaceUserEntity> {
     const existing = await this.userRepository.findOne({ where: { auth0Id } });
     if (existing) return existing;
 

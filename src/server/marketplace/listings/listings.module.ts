@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ListingEntity } from './domain/entities/listing.entity';
-import { ListingsRepository } from './domain/repositories/listings.repository';
+import { ListingRepository } from './domain/repositories/listing.repository';
 import { BrowseListingsUseCase } from './domain/use-cases/browse-listings.use-case';
 import { CreateListingUseCase } from './domain/use-cases/create-listing.use-case';
 import { DeleteListingUseCase } from './domain/use-cases/delete-listing.use-case';
@@ -17,7 +17,7 @@ import { ListingRouter } from './inbound/routers/listing.router';
 @Module({
   imports: [TypeOrmModule.forFeature([ListingEntity])],
   providers: [
-    ListingsRepository,
+    ListingRepository,
     ListingRouter,
     ListingFormatter,
     BrowseListingsUseCase,
