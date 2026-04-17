@@ -458,7 +458,6 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribe: publicProcedure
       .input(TerminalSubscribeInput)
-      .output(TerminalResponseDto.TerminalDataResponse)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   toolGroupRouter: t.router({

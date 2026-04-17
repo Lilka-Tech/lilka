@@ -3,20 +3,22 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
-import { config } from '@/client/lilka/config';
-import { trpc } from '@/client/lilka/service';
-
-function getTerminalWsUrl(sessionId: string): string {
-  const httpUrl = config.trpcUrl; // e.g. http://localhost:3000/trpc
-  const base = httpUrl.replace(/\/trpc$/, '');
-  const wsBase = base.replace(/^http/, 'ws');
-  return `${wsBase}/terminal/ws/${sessionId}`;
-}
+import { trpc, trpcClient } from '@/client/lilka/service';
 
 interface UseTerminalOptions {
   sessionId: string | null;
 }
 
+/**
+ * xterm.js terminal wired to the server over tRPC:
+ *   - input  → `terminalRouter.write` mutation (keypresses debited to PTY)
+ *   - output ← `terminalRouter.subscribe` SSE subscription (PTY bytes to xterm)
+ *
+ * The legacy Fastify WebSocket gateway was removed during the tRPC-only
+ * refactor; this hook now uses the officially supported transport. The
+ * container also takes focus on click so keyboard events reach xterm's
+ * hidden textarea when Monaco (or any sibling editor) is on the page.
+ */
 export function useTerminal({ sessionId }: UseTerminalOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -45,41 +47,53 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
     terminal.loadAddon(new WebLinksAddon());
     terminal.open(containerRef.current);
 
-    // Delay initial fit to ensure container has dimensions
+    // Initial fit after mount so xterm reports accurate cols/rows to the PTY.
     requestAnimationFrame(() => {
-      fitAddon.fit();
+      try {
+        fitAddon.fit();
+      } catch {
+        // Terminal may be disposed mid-frame on fast remounts
+      }
+      // Grab focus immediately so the user can start typing without an extra click.
+      terminal.focus();
     });
 
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
 
-    // WebSocket connection for bidirectional terminal data
-    const wsUrl = getTerminalWsUrl(sessionId);
-    const ws = new WebSocket(wsUrl);
+    // --- Output: subscribe to PTY data stream via tRPC SSE subscription ---
+    const currentSessionId = sessionId;
+    const subscription = trpcClient.terminalRouter.subscribe.subscribe(
+      { sessionId: currentSessionId },
+      {
+        onData: (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+          const data = (payload as { data?: unknown }).data;
+          if (typeof data === 'string') terminal.write(data);
+        },
+        onError: () => {
+          terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');
+        },
+      },
+    );
 
-    ws.onmessage = (event) => {
-      terminal.write(typeof event.data === 'string' ? event.data : '');
-    };
-
-    ws.onerror = () => {
-      terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');
-    };
-
-    ws.onclose = () => {
-      terminal.write('\r\n\x1b[33m[Terminal disconnected]\x1b[0m\r\n');
-    };
-
-    // Terminal input -> WebSocket -> PTY
+    // --- Input: pipe keypresses to the PTY via tRPC mutation ---
     terminal.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(data);
-      }
+      trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch(() => {
+        // Swallow transient errors; the subscription will surface fatal ones.
+      });
     });
 
-    const currentSessionId = sessionId;
     terminal.onResize(({ cols, rows }) => {
       resizeMutation.mutate({ sessionId: currentSessionId, cols, rows });
     });
+
+    // Keep xterm's hidden textarea focused whenever the user clicks the pane.
+    // Without this, clicks on sibling editors (Monaco) steal focus and
+    // subsequent keypresses never reach the terminal.
+    const container = containerRef.current;
+    const focusTerminal = () => terminal.focus();
+    container?.addEventListener('mousedown', focusTerminal);
 
     const resizeObserver = new ResizeObserver(() => {
       try {
@@ -92,7 +106,8 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
 
     return () => {
       resizeObserver.disconnect();
-      ws.close();
+      container?.removeEventListener('mousedown', focusTerminal);
+      subscription.unsubscribe();
       terminalRef.current = null;
       fitAddonRef.current = null;
       terminal.dispose();
