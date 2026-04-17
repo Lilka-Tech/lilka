@@ -61,6 +61,14 @@ const config: Config = {
         sans: ['var(--font-family-base)'],
         mono: ['var(--font-family-mono)'],
       },
+      transitionDuration: {
+        fast: '80ms',
+        base: '120ms',
+        slow: '200ms',
+        '80': '80ms',
+        '120': '120ms',
+        '180': '180ms',
+      },
       keyframes: {
         'accordion-down': {
           from: { height: '0' },
