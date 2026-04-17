@@ -2,27 +2,41 @@ import type { TaskData } from '@client/lilka/features/cowork/hooks/useKanbanTask
 import { useTasksData } from '@client/lilka/features/cowork/hooks/useTasksData';
 import type React from 'react';
 import { useState } from 'react';
-import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
-import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { cn } from '@/client/lilka/lib/utils';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 type StatusFilter = 'all' | 'pending' | 'running' | 'completed' | 'failed';
 
-const STATUS_BADGE: Record<string, { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }> = {
-  pending: { label: 'Pendente', variant: 'outline' },
-  running: { label: 'Executando', variant: 'primary' },
-  completed: { label: 'Concluído', variant: 'secondary' },
-  failed: { label: 'Falhou', variant: 'error' },
+type StatusTone = 'neutral' | 'accent' | 'success' | 'error';
+
+const STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
+  pending: { label: 'Pendente', tone: 'neutral' },
+  running: { label: 'Executando', tone: 'accent' },
+  completed: { label: 'Concluído', tone: 'success' },
+  failed: { label: 'Falhou', tone: 'error' },
+};
+
+const STATUS_TONE_CLASS: Record<StatusTone, string> = {
+  neutral: 'border-border bg-fg-muted/5 text-fg-muted',
+  accent: 'border-[var(--amber-soft-border)] bg-accent/10 text-accent',
+  success: 'border-[var(--success-soft-border)] bg-[var(--success-soft-bg)] text-[var(--success-soft-fg)]',
+  error: 'border-[var(--error-soft-border)] bg-[var(--error-soft-bg)] text-[var(--error-soft-fg)]',
+};
+
+const STATUS_DOT_CLASS: Record<StatusTone, string> = {
+  neutral: 'bg-fg-subtle',
+  accent: 'bg-accent',
+  success: 'bg-[var(--success-soft-fg)]',
+  error: 'bg-[var(--error-soft-fg)]',
 };
 
 export const TasksDashboard: React.FC = () => {
@@ -76,6 +90,7 @@ export const TasksDashboard: React.FC = () => {
     <div className="flex h-full flex-1 flex-col">
       <PanelHeader
         title="Tasks"
+        subtitle="Execuções de agências — histórico e acompanhamento."
         icon="list-checks"
         onActionClick={() => setShowCreateForm(!showCreateForm)}
         actionLabel={showCreateForm ? 'Cancelar' : 'Nova Task'}
@@ -87,12 +102,12 @@ export const TasksDashboard: React.FC = () => {
         <TabItem label="Falhas" active={filter === 'failed'} onClick={() => setFilter('failed')} />
       </PanelHeader>
 
-      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
         <FormField placeholder="Buscar task..." value={search} onChange={(e) => setSearch(e.target.value)} />
         {showCreateForm && (
-          <div className="flex flex-col gap-[var(--spacing-3)] rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-4)]">
-            <div className="flex flex-col gap-[var(--spacing-1)]">
-              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">Agência</span>
+          <div className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm text-fg-muted">Agência</span>
               <Select
                 fullWidth
                 value={newTask.agencyId}
@@ -101,8 +116,8 @@ export const TasksDashboard: React.FC = () => {
                 options={(agencies ?? []).map((a) => ({ value: a.id, label: a.name }))}
               />
             </div>
-            <div className="flex flex-col gap-[var(--spacing-1)]">
-              <span className="text-[length:var(--text-sm)] text-[var(--on-surface-variant)]">Input</span>
+            <div className="flex flex-col gap-1">
+              <span className="text-sm text-fg-muted">Input</span>
               <Input fullWidth value={newTask.input} onChange={(e) => setNewTask((p) => ({ ...p, input: e.target.value }))} />
             </div>
             <Button variant="primary" size="sm" onClick={handleCreate} disabled={!newTask.agencyId || !newTask.input || createTasks.isPending}>
@@ -111,27 +126,24 @@ export const TasksDashboard: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-col gap-[var(--spacing-2)]">
-          {isLoading ? (
-            <Typography variant="body" color="surface-variant">
-              Carregando tasks...
-            </Typography>
-          ) : error ? (
-            <Typography variant="body" color="error">
-              Erro: {error.message}
-            </Typography>
-          ) : tasks.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-[var(--spacing-2)] py-[var(--spacing-6)] text-center">
-              <Icon name="list-checks" size={48} className="mb-[var(--spacing-2)] text-[var(--on-surface-variant)] opacity-40" />
-              <Typography variant="body" color="surface-variant">
-                Nenhuma task encontrada.
-              </Typography>
-              <Typography variant="label" color="surface-variant">
-                {filter !== 'all' ? `Nenhuma task com status '${STATUS_BADGE[filter]?.label || filter}'.` : 'Crie uma nova task para começar.'}
-              </Typography>
-            </div>
-          ) : (
-            tasks
+        {isLoading ? (
+          <p className="m-0 font-editorial text-sm italic text-fg-muted">Carregando tasks...</p>
+        ) : error ? (
+          <p className="m-0 font-editorial text-sm italic text-[var(--error)]">Erro: {error.message}</p>
+        ) : tasks.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
+            <Icon name="list-checks" size={40} className="text-fg-subtle" />
+            <h3 className="m-0 font-display text-xl text-fg">Nenhuma task encontrada.</h3>
+            <p className="m-0 font-editorial text-sm italic text-fg-muted">
+              {filter !== 'all' ? `Nenhuma task com status '${STATUS_META[filter]?.label || filter}'.` : 'Crie uma nova task para começar.'}
+            </p>
+            <Button variant="primary" size="sm" className="accent-glow mt-2" onClick={() => setShowCreateForm(true)}>
+              Nova Task
+            </Button>
+          </div>
+        ) : (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {tasks
               .filter((task) => {
                 if (!search.trim()) return true;
                 const q = search.toLowerCase();
@@ -139,85 +151,81 @@ export const TasksDashboard: React.FC = () => {
                 return task.input?.toLowerCase().includes(q) || agencyName.toLowerCase().includes(q);
               })
               .map((task) => {
-                const badge = STATUS_BADGE[task.status] || {
-                  label: task.status,
-                  variant: 'outline' as const,
-                };
+                const meta = STATUS_META[task.status] ?? { label: task.status, tone: 'neutral' as StatusTone };
                 const agencyName = task.agency?.name || 'Agência desconhecida';
                 const completedSteps = task.completedStepIds ?? [];
                 const completedCount = Array.isArray(completedSteps)
                   ? completedSteps.filter(Boolean).length
                   : String(completedSteps).split(',').filter(Boolean).length;
                 return (
-                  <Card
-                    key={task.id}
-                    variant="outlined"
-                    className="group"
-                    onClick={() => {
-                      if (task.agency?.id) {
-                        setSelectedAgencyId(task.agency.id);
-                        setActivePanel('AGENCY_DETAIL');
-                      }
-                    }}
-                  >
-                    <div className="mb-[var(--spacing-2)] flex items-center justify-between">
-                      <div className="flex items-center gap-[var(--spacing-2)]">
-                        <Badge label={badge.label} variant={badge.variant} size="sm" />
-                        <Badge label={agencyName} variant="secondary" size="sm" />
-                      </div>
-                      <Typography variant="label" color="surface-variant">
-                        {new Date(task.createdAt).toLocaleString()}
-                      </Typography>
-                    </div>
-                    <Typography variant="body" className="whitespace-pre-wrap break-words">
-                      {task.input}
-                    </Typography>
-                    {task.output && (
-                      <div className="mt-[var(--spacing-2)] flex flex-col gap-[var(--spacing-1)] rounded-[var(--radius-sm)] border border-[color-mix(in_srgb,hsl(var(--color-success))_20%,transparent)] bg-[color-mix(in_srgb,hsl(var(--color-success))_8%,var(--surface-container-low))] px-[var(--spacing-3)] py-[var(--spacing-2)]">
-                        <Typography variant="label" color="surface-variant">
-                          Output final
-                        </Typography>
-                        <Typography variant="body" className="whitespace-pre-wrap break-words">
-                          {task.output}
-                        </Typography>
-                      </div>
-                    )}
-                    <div className="mt-[var(--spacing-2)] flex flex-wrap gap-[var(--spacing-4)]">
-                      {completedCount > 0 && (
-                        <Typography variant="label" color="surface-variant">
-                          {completedCount} step{completedCount > 1 ? 's' : ''} concluído
-                          {completedCount > 1 ? 's' : ''}
-                        </Typography>
-                      )}
-                      {task.targetStepId && (
-                        <Typography variant="label" color="surface-variant">
-                          Com step alvo definido
-                        </Typography>
-                      )}
-                      {task.dependsOnTaskId && (
-                        <Typography variant="label" color="surface-variant">
-                          Com dependência
-                        </Typography>
-                      )}
-                    </div>
-                    <div className="mt-[var(--spacing-2)] flex items-center justify-between border-t border-[var(--outline-variant)] pt-[var(--spacing-2)]">
-                      <span className="font-mono text-[length:var(--text-xs)] opacity-0 transition-opacity duration-150 group-hover:opacity-50">{task.id}</span>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(task.id);
+                  <li key={task.id} className="border-b border-border last:border-0">
+                    <div className="group flex flex-col gap-2 py-4 transition duration-fast ease-out hover:bg-surface">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (task.agency?.id) {
+                            setSelectedAgencyId(task.agency.id);
+                            setActivePanel('AGENCY_DETAIL');
+                          }
                         }}
+                        className="flex w-full flex-col items-start text-left"
                       >
-                        Excluir
-                      </Button>
+                        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className={cn('inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs', STATUS_TONE_CLASS[meta.tone])}>
+                              <span className={cn('inline-block h-1.5 w-1.5 rounded-full', STATUS_DOT_CLASS[meta.tone])} aria-hidden />
+                              {meta.label}
+                            </span>
+                            <span className="text-xs text-fg-muted">{agencyName}</span>
+                          </div>
+                          <span className="font-mono text-xs text-fg-subtle">{new Date(task.createdAt).toLocaleString()}</span>
+                        </div>
+                        <p className="m-0 mt-2 whitespace-pre-wrap break-words text-sm leading-[1.55] text-fg">{task.input}</p>
+                        {task.output && (
+                          <div className="mt-3 w-full rounded-sm border border-[var(--success-soft-border)] bg-[var(--success-soft-bg)] px-3 py-2">
+                            <span className="block text-xs uppercase tracking-[0.04em] text-[var(--success-soft-fg)]">Output final</span>
+                            <p className="m-0 mt-1 whitespace-pre-wrap break-words text-sm leading-[1.55] text-fg">{task.output}</p>
+                          </div>
+                        )}
+                        <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+                          {completedCount > 0 && (
+                            <span>
+                              {completedCount} step{completedCount > 1 ? 's' : ''} concluído{completedCount > 1 ? 's' : ''}
+                            </span>
+                          )}
+                          {task.targetStepId && (
+                            <>
+                              {completedCount > 0 && <span className="text-fg-subtle">·</span>}
+                              <span>Com step alvo</span>
+                            </>
+                          )}
+                          {task.dependsOnTaskId && (
+                            <>
+                              {(completedCount > 0 || task.targetStepId) && <span className="text-fg-subtle">·</span>}
+                              <span>Com dependência</span>
+                            </>
+                          )}
+                        </span>
+                      </button>
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        <span className="font-mono text-xs opacity-0 transition-opacity duration-fast group-hover:opacity-50">{task.id}</span>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(task.id);
+                          }}
+                        >
+                          Excluir
+                        </Button>
+                      </div>
                     </div>
-                  </Card>
+                  </li>
                 );
-              })
-          )}
-        </div>
+              })}
+          </ul>
+        )}
       </div>
       <ConfirmDialog {...dialogProps} />
     </div>

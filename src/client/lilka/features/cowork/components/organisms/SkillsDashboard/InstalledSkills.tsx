@@ -2,9 +2,8 @@ import type React from 'react';
 import { useCallback, useState } from 'react';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { skillCardChip, skillGroupCreateRow, skillsChipsGrid } from './skills-styles';
+import { cn } from '@/client/lilka/lib/utils';
 import type { SkillGroup } from './types';
 
 interface Skill {
@@ -23,6 +22,15 @@ interface InstalledSkillsProps {
   onDeleteGroup: (id: string) => void;
 }
 
+const CHIP_CLASS = cn(
+  'inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium font-sans',
+  'rounded-sm border border-border bg-surface text-fg',
+  'transition duration-fast ease-out',
+  'hover:border-accent hover:text-accent hover:bg-accent/10',
+);
+
+const CHIPS_GRID = 'grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(140px,1fr))]';
+
 export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillGroups, isLoading, onView, onCreateGroup, onDeleteGroup }) => {
   const [newGroupName, setNewGroupName] = useState('');
   const { filtered, search, setSearch } = useFilteredList({
@@ -37,25 +45,19 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
   }, [newGroupName, onCreateGroup]);
 
   if (isLoading) {
-    return (
-      <Typography variant="body" color="surface-variant">
-        Carregando skills...
-      </Typography>
-    );
+    return <p className="m-0 font-editorial text-sm italic text-fg-muted">Carregando skills...</p>;
   }
 
   if (!skills || skills.length === 0) {
     return (
       <>
-        <div className={skillGroupCreateRow}>
+        <div className="mb-4 flex items-end gap-2 [&_.form-field]:flex-1">
           <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
           <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>
             Criar Grupo
           </Button>
         </div>
-        <Typography variant="body" color="surface-variant">
-          Nenhuma skill instalada. Busque online ou crie uma nova.
-        </Typography>
+        <p className="m-0 font-editorial text-sm italic text-fg-muted">Nenhuma skill instalada. Busque online ou crie uma nova.</p>
       </>
     );
   }
@@ -72,7 +74,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
 
   return (
     <>
-      <div className={skillGroupCreateRow}>
+      <div className="mb-4 flex items-end gap-2 [&_.form-field]:flex-1">
         <FormField placeholder="Nome do novo grupo..." value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
         <Button variant="secondary" size="sm" onClick={handleCreateGroup} disabled={!newGroupName.trim()}>
           Criar Grupo
@@ -82,49 +84,39 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
       <FormField placeholder="Buscar skill por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
 
       {filteredGroups.map((group) => (
-        <div key={group.id} className="tool-group-section">
-          <div className="tool-group-header">
-            <Typography variant="subtitle">{group.name}</Typography>
-            <div className="tool-group-actions">
-              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} className="text-[var(--error)]">
-                Excluir Grupo
-              </Button>
-            </div>
+        <section key={group.id} className="flex flex-col gap-3 border-b border-border py-4 last:border-0">
+          <div className="flex items-center justify-between">
+            <h3 className="m-0 font-display text-lg text-fg">{group.name}</h3>
+            <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} className="text-[var(--error)]">
+              Excluir Grupo
+            </Button>
           </div>
-          <div className={skillsChipsGrid}>
+          <div className={CHIPS_GRID}>
             {group.skills.map((skill) => (
-              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
+              <button key={skill.id} type="button" className={CHIP_CLASS} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
                 {skill.name}
               </button>
             ))}
-            {group.skills.length === 0 && (
-              <Typography variant="body" color="surface-variant">
-                Grupo vazio
-              </Typography>
-            )}
+            {group.skills.length === 0 && <p className="m-0 font-editorial text-sm italic text-fg-muted">Grupo vazio</p>}
           </div>
-        </div>
+        </section>
       ))}
 
       {ungroupedSkills.length > 0 && (
-        <div className="tool-group-section">
-          <div className="tool-group-header">
-            <Typography variant="subtitle">Sem grupo</Typography>
-          </div>
-          <div className={skillsChipsGrid}>
+        <section className="flex flex-col gap-3 border-b border-border py-4 last:border-0">
+          <h3 className="m-0 font-display text-lg text-fg">Sem grupo</h3>
+          <div className={CHIPS_GRID}>
             {ungroupedSkills.map((skill) => (
-              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
+              <button key={skill.id} type="button" className={CHIP_CLASS} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
                 {skill.name}
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {filteredGroups.length === 0 && ungroupedSkills.length === 0 && (
-        <Typography variant="body" color="surface-variant">
-          Nenhuma skill encontrada.
-        </Typography>
+        <p className="m-0 font-editorial text-sm italic text-fg-muted">Nenhuma skill encontrada.</p>
       )}
     </>
   );
