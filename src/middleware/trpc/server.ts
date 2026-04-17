@@ -14,21 +14,22 @@ import { z } from "zod";
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { AgencyResponseDto } from "@/server/lilka/agencies/inbound/response-dtos/agency.response-dto";
-import { QueryAgencyByIdInput, MutationCreateAgencyInput, MutationUpdateAgencyInput, MutationDeleteAgencyInput, MutationWriteAgencyOutputInput } from "@/server/lilka/agencies/domain/dtos/agency.dto";
+import { QueryAgencyByIdInput, MutationCreateAgencyInput, MutationUpdateAgencyInput, MutationWriteAgencyOutputInput } from "@/server/lilka/agencies/domain/dtos/agency.dto";
 import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/agent.response-dto";
-import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput, MutationDeleteAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
+import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
 import { FilesystemResponseDto } from "../../server/lilka/filesystem/inbound/routers/../response-dtos/filesystem.response-dto";
-import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspDestroyInput, LspSubscribeInput, LspMessageOutput } from "../../server/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
+import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspMessageOutput } from "../../server/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
+import { LspDestroyInput, LspSubscribeInput } from "../../server/lilka/lsp/inbound/routers/lsp.router";
 import { MarketplaceResponseDto } from "../../server/lilka/marketplace-proxy/inbound/routers/../response-dtos/marketplace.response-dto";
 import { McpResponseDto } from "@/server/lilka/mcp/inbound/response-dtos/mcp.response-dto";
 import { QueryMcpByIdInput, MutationCreateMcpInput, MutationUpdateMcpInput, MutationDeleteMcpInput } from "@/server/lilka/mcp/domain/dtos/mcp.dto";
 import { SubscriptionStreamInput } from "../../server/lilka/messages/inbound/routers/../../domain/dtos/stream.dto";
 import { MutationRespondToToolApprovalInput } from "../../server/lilka/messages/inbound/routers/../../domain/dtos/messages.dto";
 import { ModelResponseDto } from "../../server/lilka/models/inbound/routers/../response-dtos/model.response-dto";
-import { QueryModelByIdInput, QueryModelsByProviderInput, MutationCreateModelInput, MutationUpdateModelInput, MutationDeleteModelInput } from "@/server/lilka/models/domain/dtos/model.dto";
+import { QueryModelByIdInput, QueryModelsByProviderInput, MutationCreateModelInput, MutationUpdateModelInput } from "@/server/lilka/models/domain/dtos/model.dto";
 import { QueryExportInput, MutationImportPackageInput, MutationValidatePackageInput } from "../../server/lilka/packages/inbound/routers/../../domain/dtos/package.dto";
 import { PackageResponseDto } from "../../server/lilka/packages/inbound/routers/../response-dtos/package.response-dto";
 import { ProviderResponseDto } from "../../server/lilka/providers/inbound/routers/../response-dtos/provider.response-dto";
@@ -48,7 +49,7 @@ import { QueryToolGroupBySlugInput } from "@/server/lilka/tools/domain/dtos/tool
 import { ToolResponseDto } from "../../server/lilka/tools/inbound/routers/../response-dtos/tool.response-dto";
 import { QueryToolByIdInput } from "@/server/lilka/tools/domain/dtos/tool.dto";
 import { TriggerResponseDto } from "../../server/lilka/triggers/inbound/routers/../response-dtos/trigger.response-dto";
-import { QueryTriggerByIdInput, QueryValidateCronInput, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput } from "../../server/lilka/triggers/inbound/routers/../../domain/dtos/trigger.dto";
+import { QueryTriggerByIdInput, QueryValidateCronInput, MutationCreateTriggerInput, MutationUpdateTriggerInput } from "../../server/lilka/triggers/inbound/routers/../../domain/dtos/trigger.dto";
 import { UserProfileResponseDto } from "../../server/lilka/user-profile/inbound/routers/../response-dtos/user-profile.response-dto";
 import { MutationLinkProfileInput } from "../../server/lilka/user-profile/inbound/routers/../../domain/dtos/user-profile.dto";
 import { QueryUserSettingsInput, MutationUpdateUserSettingsInput, MutationAddModelPreferenceInput, MutationRemoveModelPreferenceInput, QueryModelPreferencesInput } from "@/server/lilka/user-settings/domain/dtos/user-settings.dto";
@@ -72,8 +73,8 @@ const appRouter = t.router({
       .output(AgencyResponseDto.MutationUpdateAgencyOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteAgency: publicProcedure
-      .input(MutationDeleteAgencyInput)
-      .output(AgencyResponseDto.MutationDeleteAgencyOutput)
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     writeOutput: publicProcedure
       .input(MutationWriteAgencyOutputInput)
@@ -96,8 +97,8 @@ const appRouter = t.router({
       .output(AgentResponseDto.MutationUpdateAgentOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteAgent: publicProcedure
-      .input(MutationDeleteAgentInput)
-      .output(AgentResponseDto.MutationDeleteAgentOutput)
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
@@ -172,6 +173,7 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     destroySession: publicProcedure
       .input(LspDestroyInput)
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribe: publicProcedure
       .input(LspSubscribeInput)
@@ -250,8 +252,8 @@ const appRouter = t.router({
       .output(ModelResponseDto.MutationUpdateModelResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteModel: publicProcedure
-      .input(MutationDeleteModelInput)
-      .output(ModelResponseDto.MutationDeleteModelResponse)
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   packageRouter: t.router({
@@ -444,12 +446,15 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     write: publicProcedure
       .input(TerminalWriteInput)
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     resize: publicProcedure
       .input(TerminalResizeInput)
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     destroySession: publicProcedure
       .input(TerminalDestroyInput)
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribe: publicProcedure
       .input(TerminalSubscribeInput)
@@ -495,8 +500,8 @@ const appRouter = t.router({
       .output(TriggerResponseDto.MutationUpdateTriggerResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteTrigger: publicProcedure
-      .input(MutationDeleteTriggerInput)
-      .output(TriggerResponseDto.MutationDeleteTriggerResponse)
+      .input(z.object({ id: z.string() }))
+      .output(z.object({ success: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   userProfileRouter: t.router({

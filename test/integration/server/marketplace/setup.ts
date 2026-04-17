@@ -3,7 +3,9 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
+import { LoggerModule } from 'nestjs-pino';
+
+const entitiesPath = path.join(__dirname, '../../../../src/server/marketplace/**/*.entity{.ts,.js}');
 
 export async function createTestApp(modules: any[] = []) {
   const builder = Test.createTestingModule({
@@ -13,8 +15,9 @@ export async function createTestApp(modules: any[] = []) {
         database: ':memory:',
         entities: [entitiesPath],
         synchronize: true,
-        autoLoadEntities: true,
+        autoLoadEntities: false,
       }),
+      LoggerModule.forRoot(),
       EventEmitterModule.forRoot(),
       ...modules,
     ],

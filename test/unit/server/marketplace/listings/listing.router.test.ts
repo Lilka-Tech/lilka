@@ -72,7 +72,8 @@ describe('ListingRouter', () => {
   it('delegates getListingById to GetListingByIdUseCase', async () => {
     const router = buildRouter();
     const result = await router.getListingById('listing-1');
-    expect(result.id).toBe('listing-1');
+    expect(result).not.toBeNull();
+    expect(result!.id).toBe('listing-1');
   });
 
   it('delegates createListing to CreateListingUseCase with sellerId from context', async () => {
@@ -92,13 +93,14 @@ describe('ListingRouter', () => {
 
   it('delegates publishListing to PublishListingUseCase', async () => {
     const router = buildRouter();
-    const result = await router.publishListing(mockCtx, 'listing-1');
-    expect(result.status).toBe('published');
+    const result = await router.publishListing(mockCtx, { id: 'listing-1' });
+    expect(result.success).toBe(true);
   });
 
   it('delegates deleteListing to DeleteListingUseCase', async () => {
     const router = buildRouter();
-    await router.deleteListing(mockCtx, 'listing-1');
+    const result = await router.deleteListing(mockCtx, { id: 'listing-1' });
+    expect(result.success).toBe(true);
   });
 
   it('delegates downloadPackage to DownloadPackageUseCase', async () => {
@@ -106,6 +108,6 @@ describe('ListingRouter', () => {
       download: { execute: async () => ({ version: '1.0' }) },
     });
     const result = await router.downloadPackage('listing-1');
-    expect(result).toEqual({ version: '1.0' });
+    expect(result).toEqual({ version: '1.0' } as any);
   });
 });
