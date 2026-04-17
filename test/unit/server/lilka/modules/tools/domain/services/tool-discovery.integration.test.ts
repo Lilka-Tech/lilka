@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
@@ -17,12 +18,6 @@ class MockHttpToolsProvider {
 }
 
 class MockFileOpsToolsProvider {
-  build() {
-    return {};
-  }
-}
-
-class MockFileReadToolsProvider {
   build() {
     return {};
   }
@@ -47,11 +42,18 @@ class MockGitToolsProvider {
 }
 
 describe('ToolDiscoveryService (integration with real registry)', () => {
+  // Wire the real FileReadToolsProvider so `file_read` (and siblings) are actually
+  // registered — the tests assert against real file-tool names to exercise the
+  // search/execute pipeline end-to-end. Other providers remain mocked because
+  // the assertions don't depend on their tools.
+  const fileValidator = new FileValidationService(createPinoLoggerMock() as any);
+  const fileReadProvider = new FileReadToolsProvider(fileValidator);
+
   const registry = new ToolRegistryAdapter(
     createPinoLoggerMock() as any,
     new MockHttpToolsProvider() as unknown as HttpToolsProvider,
     new MockFileOpsToolsProvider() as unknown as FileOpsToolsProvider,
-    new MockFileReadToolsProvider() as unknown as FileReadToolsProvider,
+    fileReadProvider,
     new MockFileWriteToolsProvider() as unknown as FileWriteToolsProvider,
     new MockDirToolsProvider() as unknown as DirToolsProvider,
     new MockGitToolsProvider() as unknown as GitToolsProvider,

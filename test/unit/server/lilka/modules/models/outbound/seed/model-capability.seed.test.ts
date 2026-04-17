@@ -3,7 +3,7 @@ import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-c
 
 function createMockHttpPort(responseBody: unknown) {
   return {
-    get: async () => ({ statusCode: 200, body: responseBody }),
+    get: async () => [{ statusCode: 200, body: responseBody }, null],
   };
 }
 
@@ -97,7 +97,7 @@ describe('ModelCapabilitySeed', () => {
 
   it('handles OpenRouter API failure gracefully', async () => {
     const mockHttpPort = {
-      get: async () => ({ statusCode: 500, body: null }),
+      get: async () => [{ statusCode: 500, body: null }, null],
     };
     const mocks = createMockUseCases([]);
     const seed = new ModelCapabilitySeed(
