@@ -15,7 +15,7 @@ describe('TaskDependencyService', () => {
           return [];
         },
       } as any,
-      { executeSafely: () => {} } as any,
+      { execute: async () => {} } as any,
     );
 
     await service.tryRunPending();
@@ -33,7 +33,7 @@ describe('TaskDependencyService', () => {
           return [];
         },
       } as any,
-      { executeSafely: () => {} } as any,
+      { execute: async () => {} } as any,
     );
 
     const listener = new TaskCompletedListener(service);

@@ -3,13 +3,13 @@ import { PinoLogger } from 'nestjs-pino';
 import type { CreateTaskInput } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import { TaskExecutionService } from '../services/task-execution.service';
+import { ExecuteTaskUseCase } from './execute-task.use-case';
 
 @Injectable()
 export class CreateTasksUseCase {
   constructor(
     private readonly taskRepository: TaskRepository,
-    private readonly taskExecutionService: TaskExecutionService,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -17,7 +17,13 @@ export class CreateTasksUseCase {
     this.logger.info(`input=${JSON.stringify({ count: data.length })}`);
     try {
       const tasks = await this.taskRepository.createMany(data);
-      this.taskExecutionService.runIndependent(tasks);
+      for (const task of tasks) {
+        if (task.dependsOnTaskId) continue;
+        this.executeTaskUseCase.execute(task.id).catch((err) => {
+          const stack = err instanceof Error ? err.stack || err.message : String(err);
+          this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
+        });
+      }
       this.logger.info(`completed`);
       return tasks;
     } catch (error) {
