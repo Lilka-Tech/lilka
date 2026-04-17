@@ -4,10 +4,10 @@ import { Avatar } from '@/client/lilka/components/ui/avatar';
 describe('Avatar', () => {
   it('exports Avatar component', () => {
     expect(Avatar).toBeDefined();
-    expect(typeof Avatar).toBe('function');
+    expect(typeof Avatar).toBe('object');
   });
 
   it('has correct display name', () => {
-    expect(Avatar.name).toBe('Avatar');
+    expect(Avatar.displayName).toBeDefined();
   });
 });

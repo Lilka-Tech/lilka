@@ -30,7 +30,7 @@ describe('AgentRouter', () => {
       queryAgentById: { execute: async (id: string) => ({ id, name: 'Test' }) },
     });
 
-    const result = await router.queryAgentById('1');
+    const result = await router.queryAgentById({ id: '1' });
     expect((result as any).id).toBe('1');
   });
 });
