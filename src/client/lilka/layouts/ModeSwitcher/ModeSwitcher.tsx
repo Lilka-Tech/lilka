@@ -1,5 +1,5 @@
 import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
@@ -9,17 +9,10 @@ const ITEM_BASE =
 
 const ITEM_ACTIVE = 'font-medium text-[var(--on-surface)] after:bg-[var(--on-surface)]';
 
-const ITEM_INACTIVE =
-  'pointer-events-none -translate-x-[6px] opacity-0 group-data-[expanded=true]:pointer-events-auto group-data-[expanded=true]:z-[1] group-data-[expanded=true]:translate-x-0 group-data-[expanded=true]:opacity-100 focus-visible:pointer-events-auto focus-visible:z-[1] focus-visible:translate-x-0 focus-visible:opacity-100 hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
-
-const DOTS_BASE =
-  'flex cursor-pointer items-center border-none bg-transparent px-1.5 font-sans text-[11px] tracking-[1px] text-[var(--on-surface-variant)] opacity-50 transition-[opacity,color] duration-120 ease-out hover:text-[var(--on-surface)] hover:opacity-80 focus-visible:rounded-[var(--radius-sm)] focus-visible:opacity-80 focus-visible:shadow-[var(--focus-ring)] focus-visible:outline-none group-data-[expanded=true]:w-0 group-data-[expanded=true]:overflow-hidden group-data-[expanded=true]:p-0 group-data-[expanded=true]:opacity-0 motion-reduce:transition-none';
+const ITEM_INACTIVE = 'hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
 
 export function ModeSwitcher() {
   const { activeMode, setActiveMode, availableModes } = useAppMode();
-  const [expanded, setExpanded] = useState(false);
-  const collapseTimerRef = useRef<number | undefined>(undefined);
-  const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -30,26 +23,10 @@ export function ModeSwitcher() {
     }
   }, [location.pathname, setActiveMode, availableModes]);
 
-  const handleMouseEnterDots = useCallback(() => {
-    clearTimeout(collapseTimerRef.current);
-    setExpanded(true);
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    collapseTimerRef.current = window.setTimeout(() => {
-      setExpanded(false);
-    }, 300);
-  }, []);
-
-  const handleMouseEnterContainer = useCallback(() => {
-    clearTimeout(collapseTimerRef.current);
-  }, []);
-
   const handleSelectMode = useCallback(
     (mode: AppMode) => {
       setActiveMode(mode);
       navigate(`/${mode}`);
-      setExpanded(false);
     },
     [setActiveMode, navigate],
   );
@@ -74,53 +51,27 @@ export function ModeSwitcher() {
     [activeMode, availableModes, setActiveMode, navigate],
   );
 
-  const activeConfig = availableModes.find((m) => m.id === activeMode);
-
-  if (!activeConfig) return null;
-
   return (
-    <div
-      ref={containerRef}
-      data-expanded={expanded ? 'true' : 'false'}
-      className={cn(
-        'group flex h-full items-center gap-0 transition-[max-width] duration-180 ease-in-out motion-reduce:transition-none',
-        expanded ? 'max-w-[520px] overflow-visible' : 'max-w-[160px] overflow-hidden',
-      )}
-      onMouseLeave={handleMouseLeave}
-      onMouseEnter={handleMouseEnterContainer}
-      role="tablist"
-      aria-label="Application mode"
-      onKeyDown={handleKeyDown}
-    >
-      <button type="button" className={cn(ITEM_BASE, ITEM_ACTIVE)} role="tab" aria-selected={true} tabIndex={0}>
-        <span className="flex items-center leading-none opacity-80">
-          <Icon name={activeConfig.icon} size={14} />
-        </span>
-        {activeConfig.label}
-      </button>
-
-      <button type="button" className={DOTS_BASE} onMouseEnter={handleMouseEnterDots} aria-expanded={expanded} aria-label="Show all modes" tabIndex={-1}>
-        ···
-      </button>
-
-      {availableModes
-        .filter((m) => m.id !== activeMode)
-        .map((mode) => (
+    <div className="flex h-full items-center gap-0" role="tablist" aria-label="Application mode" onKeyDown={handleKeyDown}>
+      {availableModes.map((mode) => {
+        const isActive = mode.id === activeMode;
+        return (
           <button
             key={mode.id}
             type="button"
-            className={cn(ITEM_BASE, ITEM_INACTIVE)}
+            className={cn(ITEM_BASE, isActive ? ITEM_ACTIVE : ITEM_INACTIVE)}
             role="tab"
-            aria-selected={false}
+            aria-selected={isActive}
             tabIndex={0}
             onClick={() => handleSelectMode(mode.id)}
           >
-            <span className="flex items-center leading-none opacity-60">
+            <span className={cn('flex items-center leading-none', isActive ? 'opacity-80' : 'opacity-60')}>
               <Icon name={mode.icon} size={14} />
             </span>
             {mode.label}
           </button>
-        ))}
+        );
+      })}
     </div>
   );
 }

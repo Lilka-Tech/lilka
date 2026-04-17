@@ -19,7 +19,7 @@ const SKELETON_CLASS = 'h-[200px] rounded-[var(--radius-lg)] border border-[var(
 
 const SettingsSkeleton: React.FC = () => (
   <div className={PANEL_CLASS}>
-    <PanelHeader title="Configuracoes" icon="gear" />
+    <PanelHeader title="Configurações" icon="gear" />
     <div className={CONTENT_CLASS}>
       <div className={SKELETON_CLASS} />
       <div className={SKELETON_CLASS} />
@@ -51,10 +51,10 @@ export const SettingsPanel: React.FC = () => {
 
   return (
     <div className={PANEL_CLASS}>
-      <PanelHeader title="Configuracoes" icon="gear" />
+      <PanelHeader title="Configurações" icon="gear" />
       <div className={CONTENT_CLASS}>
         <div className={SECTION_CLASS}>
-          <Typography variant="title">Geracao de Texto</Typography>
+          <Typography variant="title">Geração de Texto</Typography>
           <div className={FORM_CLASS}>
             <FormField
               label="Temperatura"
@@ -64,7 +64,7 @@ export const SettingsPanel: React.FC = () => {
               step={0.1}
               value={form.defaultTemperature}
               onChange={(e) => setForm({ ...form, defaultTemperature: Number(e.target.value) })}
-              helperText="Controla a criatividade das respostas (0 = deterministico, 2 = muito criativo)"
+              helperText="Controla a criatividade das respostas (0 = determinístico, 2 = muito criativo)"
             />
             <FormField
               label="Max Tokens"
@@ -74,7 +74,7 @@ export const SettingsPanel: React.FC = () => {
               value={form.defaultMaxTokens}
               onChange={(e) => setForm({ ...form, defaultMaxTokens: e.target.value })}
               placeholder="Sem limite"
-              helperText="Limite maximo de tokens na resposta"
+              helperText="Limite máximo de tokens na resposta"
             />
             <FormField
               label="Top P"
@@ -84,11 +84,11 @@ export const SettingsPanel: React.FC = () => {
               step={0.05}
               value={form.defaultTopP}
               onChange={(e) => setForm({ ...form, defaultTopP: e.target.value })}
-              placeholder="Padrao do modelo"
-              helperText="Nucleus sampling — alternativa a temperatura (0 a 1)"
+              placeholder="Padrão do modelo"
+              helperText="Nucleus sampling — alternativa à temperatura (0 a 1)"
             />
             <FormField
-              label="Penalidade de Presenca"
+              label="Penalidade de Presença"
               type="number"
               min={-2}
               max={2}
@@ -96,10 +96,10 @@ export const SettingsPanel: React.FC = () => {
               value={form.defaultPresencePenalty}
               onChange={(e) => setForm({ ...form, defaultPresencePenalty: e.target.value })}
               placeholder="0"
-              helperText="Penaliza tokens ja presentes no texto (-2 a 2)"
+              helperText="Penaliza tokens já presentes no texto (-2 a 2)"
             />
             <FormField
-              label="Penalidade de Frequencia"
+              label="Penalidade de Frequência"
               type="number"
               min={-2}
               max={2}
@@ -113,7 +113,7 @@ export const SettingsPanel: React.FC = () => {
         </div>
 
         <div className={SECTION_CLASS}>
-          <Typography variant="title">Execucao</Typography>
+          <Typography variant="title">Execução</Typography>
           <div className={FORM_CLASS}>
             <FormField
               label="Timeout por Step (ms)"
@@ -122,22 +122,22 @@ export const SettingsPanel: React.FC = () => {
               step={1000}
               value={form.defaultTimeout}
               onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
-              helperText={`Tempo maximo por step de execucao (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
+              helperText={`Tempo máximo por step de execução (${Math.round(form.defaultTimeout / 1000)}s). Cada tool call reinicia o timer.`}
             />
             <div className={INLINE_FIELD_CLASS}>
               <Typography variant="label" className="mb-[var(--spacing-1)]">
-                Modo de Execucao de Tools
+                Modo de Execução de Tools
               </Typography>
               <Select
                 value={form.toolExecutionMode}
                 onValueChange={(val) => setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })}
                 options={[
-                  { value: 'auto', label: 'Automatico' },
+                  { value: 'auto', label: 'Automático' },
                   { value: 'manual', label: 'Manual' },
                 ]}
               />
               <Typography variant="body" color="surface-variant" className="text-[length:var(--text-xs)]">
-                Auto: executa tools automaticamente. Manual: pede confirmacao.
+                Auto: executa tools automaticamente. Manual: pede confirmação.
               </Typography>
             </div>
             <div className={INLINE_FIELD_CLASS}>
@@ -151,7 +151,7 @@ export const SettingsPanel: React.FC = () => {
                 </Typography>
               </div>
               <Typography variant="body" color="surface-variant" className="text-[length:var(--text-xs)]">
-                Exibe a resposta em tempo real conforme e gerada
+                Exibe a resposta em tempo real conforme é gerada
               </Typography>
             </div>
           </div>
@@ -159,7 +159,7 @@ export const SettingsPanel: React.FC = () => {
 
         <div className="flex justify-end pt-[var(--spacing-2)]">
           <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
-            {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar Configuracoes'}
+            {updateSettings.isPending ? 'Salvando...' : saved ? 'Salvo!' : 'Salvar Configurações'}
           </Button>
         </div>
       </div>

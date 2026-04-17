@@ -67,7 +67,7 @@ export const CreateAgencyPage: React.FC = () => {
           <FormField
             id="name"
             label="Nome da Agência"
-            placeholder="Ex: Agencia de Processamento de Imagens"
+            placeholder="Ex: Agência de Processamento de Imagens"
             value={formData.name}
             onChange={handleChange}
             fullWidth

@@ -17,7 +17,7 @@ import {
 } from '@/client/lilka/features/cowork/components/organisms';
 import type { PanelType } from '@/client/lilka/types/panel';
 import type { LocalPanel } from '../ManagementNav/ManagementNav';
-import { MarketplaceDashboard } from '../MarketplaceDashboard/MarketplaceDashboard';
+import { MarketplaceDashboard } from '../MarketplaceDashboard';
 import { SettingsPage } from '../SettingsPage/SettingsPage';
 
 export interface ManagementContentProps {

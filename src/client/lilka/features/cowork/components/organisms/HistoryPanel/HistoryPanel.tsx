@@ -11,7 +11,7 @@ import { PanelHeader } from '../../PanelHeader/PanelHeader';
 type FilterType = 'all' | 'agency' | 'step' | 'command';
 
 const TYPE_BADGE_MAP: Record<string, { label: string; variant: 'primary' | 'secondary' | 'error' | 'outline' }> = {
-  agency: { label: 'Agencia', variant: 'secondary' },
+  agency: { label: 'Agência', variant: 'secondary' },
   step: { label: 'Step', variant: 'primary' },
   command: { label: 'Comando', variant: 'outline' },
   raw: { label: 'Raw', variant: 'outline' },
@@ -41,15 +41,15 @@ export const HistoryPanel: React.FC = () => {
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-[var(--radius-md)] bg-surface-container">
-      <PanelHeader title="Historico de Execucoes" icon="clock" />
+      <PanelHeader title="Histórico de Execuções" icon="clock" />
       <div className="flex-1 overflow-y-auto p-[var(--spacing-6)]">
         <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-6)]">
-          Visualize os logs e status das automacoes passadas.
+          Visualize os logs e status das automações passadas.
         </Typography>
 
         <div className="mb-[var(--spacing-4)] flex gap-[var(--spacing-2)]">
           <TabItem label="Todos" active={filter === 'all'} onClick={() => setFilter('all')} />
-          <TabItem label="Agencia" active={filter === 'agency'} onClick={() => setFilter('agency')} />
+          <TabItem label="Agência" active={filter === 'agency'} onClick={() => setFilter('agency')} />
           <TabItem label="Step" active={filter === 'step'} onClick={() => setFilter('step')} />
           <TabItem label="Comando" active={filter === 'command'} onClick={() => setFilter('command')} />
         </div>
@@ -57,7 +57,7 @@ export const HistoryPanel: React.FC = () => {
         <div className="flex flex-col gap-[var(--spacing-3)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
-              Carregando historico...
+              Carregando histórico...
             </Typography>
           ) : error ? (
             <Typography variant="body" color="error">
@@ -66,8 +66,8 @@ export const HistoryPanel: React.FC = () => {
           ) : tasks.length === 0 ? (
             <EmptyState
               icon="clock"
-              title="Nenhuma execucao encontrada"
-              subtitle="Quando voce executar agencias, comandos ou steps, o historico aparecera aqui."
+              title="Nenhuma execução encontrada"
+              subtitle="Quando você executar agências, comandos ou steps, o histórico aparecerá aqui."
             />
           ) : (
             (tasks as unknown as TaskEntry[]).map((task) => {

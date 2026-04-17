@@ -156,7 +156,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           ))
         ) : (
           <Typography variant="body" color="surface-variant">
-            Nenhuma ferramenta disponivel.
+            Nenhuma ferramenta disponível.
           </Typography>
         )}
       </div>
@@ -213,7 +213,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
           ))
         ) : (
           <Typography variant="body" color="surface-variant">
-            Nenhuma skill disponivel.
+            Nenhuma skill disponível.
           </Typography>
         )}
       </div>

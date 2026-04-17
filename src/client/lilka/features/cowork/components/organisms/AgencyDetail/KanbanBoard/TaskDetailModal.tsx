@@ -388,7 +388,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ task: taskWith
                               <div className={ioTextCls}>{execution.output}</div>
                             </div>
                           )}
-                          {!hasParallelChildren && !execution && !liveProgress && <div className={ioTextCls}>Sem dados de execucao</div>}
+                          {!hasParallelChildren && !execution && !liveProgress && <div className={ioTextCls}>Sem dados de execução</div>}
                         </div>
                       </div>
                     )}

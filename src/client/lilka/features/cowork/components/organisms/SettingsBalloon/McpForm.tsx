@@ -50,7 +50,7 @@ export const McpForm: React.FC<McpFormProps> = ({
         <Card variant="outlined" className="p-[var(--spacing-4)]">
           <div className="flex flex-col gap-[var(--spacing-2)]">
             <label htmlFor="mcp-json">
-              <Typography variant="label">Configuracao JSON</Typography>
+              <Typography variant="label">Configuração JSON</Typography>
               <textarea
                 id="mcp-json"
                 className="box-border w-full resize-y rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-3)] font-[var(--font-family-mono)] text-[length:var(--text-xs)] text-[var(--on-surface)] outline-none transition-colors duration-fast focus:border-accent"
@@ -66,7 +66,7 @@ export const McpForm: React.FC<McpFormProps> = ({
               </Typography>
             )}
             <Typography variant="label" color="surface-variant">
-              Cole o JSON de configuracao diretamente
+              Cole o JSON de configuração diretamente
             </Typography>
           </div>
         </Card>
@@ -121,15 +121,15 @@ export const McpForm: React.FC<McpFormProps> = ({
                   onChange={(e) => onFormChange({ command: e.target.value })}
                 />
                 <FormField
-                  label="Argumentos (separados por espaco)"
+                  label="Argumentos (separados por espaço)"
                   placeholder="arg1 arg2 arg3"
                   id="mcp-args"
                   value={formState.args}
                   onChange={(e) => onFormChange({ args: e.target.value })}
-                  helperText="Separados por espaco"
+                  helperText="Separados por espaço"
                 />
                 <FormField
-                  label="Variaveis de Ambiente (JSON)"
+                  label="Variáveis de Ambiente (JSON)"
                   placeholder='{"KEY": "value"}'
                   id="mcp-env"
                   value={formState.envData}

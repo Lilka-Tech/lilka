@@ -46,12 +46,12 @@ export const GeneralSettings: React.FC = () => {
   return (
     <div className="flex flex-col gap-[var(--spacing-4)]">
       <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-1)]">
-        Configuracoes padrao de geracao de texto e execucao de agentes.
+        Configurações padrão de geração de texto e execução de agentes.
       </Typography>
 
       <Card variant="outlined" className="p-[var(--spacing-5)]">
         <Typography variant="label" className={GROUP_TITLE_CLASS}>
-          Geracao de Texto
+          Geração de Texto
         </Typography>
         <div className="flex flex-col gap-[var(--spacing-3)]">
           <FormField
@@ -62,7 +62,7 @@ export const GeneralSettings: React.FC = () => {
             step={0.1}
             value={form.defaultTemperature}
             onChange={(e) => setForm({ ...form, defaultTemperature: Number(e.target.value) })}
-            helperText="Criatividade (0 = deterministico, 2 = muito criativo)"
+            helperText="Criatividade (0 = determinístico, 2 = muito criativo)"
           />
           <FormField
             label="Max Tokens"
@@ -72,7 +72,7 @@ export const GeneralSettings: React.FC = () => {
             value={form.defaultMaxTokens}
             onChange={(e) => setForm({ ...form, defaultMaxTokens: e.target.value })}
             placeholder="Sem limite"
-            helperText="Limite maximo de tokens na resposta"
+            helperText="Limite máximo de tokens na resposta"
           />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-[var(--spacing-3)]">
             <FormField
@@ -83,11 +83,11 @@ export const GeneralSettings: React.FC = () => {
               step={0.05}
               value={form.defaultTopP}
               onChange={(e) => setForm({ ...form, defaultTopP: e.target.value })}
-              placeholder="Padrao"
+              placeholder="Padrão"
               helperText="Nucleus sampling (0 a 1)"
             />
             <FormField
-              label="Penalidade Presenca"
+              label="Penalidade Presença"
               type="number"
               min={-2}
               max={2}
@@ -98,7 +98,7 @@ export const GeneralSettings: React.FC = () => {
               helperText="-2 a 2"
             />
             <FormField
-              label="Penalidade Frequencia"
+              label="Penalidade Frequência"
               type="number"
               min={-2}
               max={2}
@@ -114,7 +114,7 @@ export const GeneralSettings: React.FC = () => {
 
       <Card variant="outlined" className="p-[var(--spacing-5)]">
         <Typography variant="label" className={GROUP_TITLE_CLASS}>
-          Execucao
+          Execução
         </Typography>
         <div className="flex flex-col gap-[var(--spacing-3)]">
           <FormField
@@ -124,18 +124,18 @@ export const GeneralSettings: React.FC = () => {
             step={1000}
             value={form.defaultTimeout}
             onChange={(e) => setForm({ ...form, defaultTimeout: Number(e.target.value) })}
-            helperText="Tempo maximo por step em ms. Cada tool call reinicia o timer."
+            helperText="Tempo máximo por step em ms. Cada tool call reinicia o timer."
           />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-[var(--spacing-3)]">
             <div className="flex flex-col gap-[var(--spacing-2)]">
-              <Typography variant="label">Execucao de Tools</Typography>
+              <Typography variant="label">Execução de Tools</Typography>
               <Select
                 value={form.toolExecutionMode}
                 onValueChange={(val) => setForm({ ...form, toolExecutionMode: val as 'auto' | 'manual' })}
                 fullWidth
                 options={[
-                  { value: 'auto', label: 'Automatico' },
-                  { value: 'manual', label: 'Manual (confirmacao)' },
+                  { value: 'auto', label: 'Automático' },
+                  { value: 'manual', label: 'Manual (confirmação)' },
                 ]}
               />
             </div>
