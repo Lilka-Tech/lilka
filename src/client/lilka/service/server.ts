@@ -8,615 +8,531 @@
  * Learn more: https://nestjs-trpc.io
  */
 
-import { initTRPC } from '@trpc/server';
-import { z } from 'zod';
+import { initTRPC } from "@trpc/server";
+import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-
-import {
-  MutationCreateAgencyInput,
-  MutationCreateAgencyOutput,
-  MutationDeleteAgencyInput,
-  MutationDeleteAgencyOutput,
-  MutationUpdateAgencyInput,
-  MutationUpdateAgencyOutput,
-  MutationWriteAgencyOutputInput,
-  QueryAgenciesOutput,
-  QueryAgencyByIdInput,
-  QueryAgencyByIdOutput,
-} from '@/server/lilka/agencies/domain/dtos/agency.dto';
-import {
-  MutationCreateAgentInput,
-  MutationCreateAgentOutput,
-  MutationDeleteAgentInput,
-  MutationDeleteAgentOutput,
-  MutationUpdateAgentInput,
-  MutationUpdateAgentOutput,
-  QueryAgentByIdInput,
-  QueryAgentByIdOutput,
-  QueryAgentsOutput,
-} from '@/server/lilka/agents/domain/dtos/agent.dto';
-import {
-  MutationCreateCommandInput,
-  MutationCreateCommandOutput,
-  MutationDeleteCommandInput,
-  MutationDeleteCommandOutput,
-  MutationUpdateCommandInput,
-  MutationUpdateCommandOutput,
-  QueryCommandByIdInput,
-  QueryCommandByIdOutput,
-  QueryCommandsByAgentInput,
-  QueryCommandsByAgentOutput,
-  QueryCommandsOutput,
-} from '@/server/lilka/commands/domain/dtos/command.dto';
-import {
-  DeleteFileInput,
-  DeleteFileOutput,
-  FileStatInput,
-  FileStatOutput,
-  ListDirectoryInput,
-  ListDirectoryOutput,
-  MoveFileInput,
-  MoveFileOutput,
-  ReadFileBinaryInput,
-  ReadFileBinaryOutput,
-  ReadFileInput,
-  ReadFileOutput,
-  SearchFilesInput,
-  SearchFilesOutput,
-  WriteFileInput,
-  WriteFileOutput,
-} from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
-import {
-  MutationCreateMcpInput,
-  MutationCreateMcpOutput,
-  MutationDeleteMcpInput,
-  MutationDeleteMcpOutput,
-  MutationUpdateMcpInput,
-  MutationUpdateMcpOutput,
-  QueryMcpByIdInput,
-  QueryMcpByIdOutput,
-  QueryMcpsOutput,
-} from '@/server/lilka/mcp/domain/dtos/mcp.dto';
-import { MutationRespondToToolApprovalInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
-import { SubscriptionStreamInput } from '@/server/lilka/messages/domain/dtos/stream.dto';
-import {
-  MutationCreateModelInput,
-  MutationCreateModelOutput,
-  MutationDeleteModelInput,
-  MutationDeleteModelOutput,
-  MutationUpdateModelInput,
-  MutationUpdateModelOutput,
-  QueryModelByIdInput,
-  QueryModelByIdOutput,
-  QueryModelsByProviderInput,
-  QueryModelsByProviderOutput,
-  QueryModelsOutput,
-} from '@/server/lilka/models/domain/dtos/model.dto';
-import {
-  MutationImportPackageInput,
-  MutationImportPackageOutput,
-  MutationValidatePackageInput,
-  MutationValidatePackageOutput,
-  QueryExportInput,
-  QueryExportOutput,
-} from '@/server/lilka/packages/domain/dtos/package.dto';
-import {
-  MutationCreateProviderInput,
-  MutationCreateProviderOutput,
-  MutationDeleteProviderInput,
-  MutationDeleteProviderOutput,
-  MutationUpdateProviderInput,
-  MutationUpdateProviderOutput,
-  QueryProviderByIdInput,
-  QueryProviderByIdOutput,
-  QueryProvidersOutput,
-} from '@/server/lilka/providers/domain/dtos/provider.dto';
-import {
-  CreateSkillFileSchema,
-  DeleteSkillFileByIdInput,
-  DeleteSkillFileMutationInput,
-  DeleteSkillFileMutationOutput,
-  FindOnlineSkillsQueryInput,
-  FindOnlineSkillsQueryOutput,
-  InstallSkillMutationInput,
-  InstallSkillMutationOutput,
-  MutationCreateSkillInput,
-  MutationCreateSkillOutput,
-  MutationDeleteSkillInput,
-  MutationDeleteSkillOutput,
-  MutationUpdateSkillInput,
-  MutationUpdateSkillOutput,
-  QuerySkillByIdInput,
-  QuerySkillByIdOutput,
-  QuerySkillFilesInput,
-  QuerySkillFilesOutput,
-  QuerySkillsOutput,
-  SkillFileSchema,
-  UpdateSkillFileSchema,
-} from '@/server/lilka/skills/domain/dtos/skill.dto';
-import {
-  CreateSkillGroupSchema,
-  MutationDeleteSkillGroupInput,
-  MutationDeleteSkillGroupOutput,
-  QuerySkillGroupsOutput,
-  SkillGroupSchema,
-  UpdateSkillGroupSchema,
-} from '@/server/lilka/skills/domain/dtos/skill-group.dto';
-import {
-  MutationCreateStepInput,
-  MutationCreateStepOutput,
-  MutationDeleteStepInput,
-  MutationDeleteStepOutput,
-  MutationUpdateStepInput,
-  MutationUpdateStepOutput,
-  QueryStepByIdInput,
-  QueryStepByIdOutput,
-  QueryStepsByAgencyInput,
-  QueryStepsByAgencyOutput,
-  QueryStepsOutput,
-} from '@/server/lilka/steps/domain/dtos/step.dto';
-import {
-  MutationCreateTaskInput,
-  MutationCreateTaskOutput,
-  MutationCreateTasksInput,
-  MutationCreateTasksOutput,
-  MutationDeleteTaskInput,
-  MutationDeleteTaskOutput,
-  MutationRetryTaskInput,
-  MutationRetryTaskOutput,
-  MutationUpdateTaskInput,
-  MutationUpdateTaskOutput,
-  QueryTaskByIdInput,
-  QueryTaskByIdOutput,
-  QueryTasksByAgencyInput,
-  QueryTasksByAgencyOutput,
-  QueryTasksByStatusInput,
-  QueryTasksByStatusOutput,
-  QueryTasksInput,
-  QueryTasksOutput,
-  SubscriptionTaskProgressInput,
-  SubscriptionTasksUpdatedInput,
-} from '@/server/lilka/tasks/domain/dtos/task.dto';
-import {
-  CreateTerminalInput,
-  TerminalDataOutput,
-  TerminalDestroyInput,
-  TerminalResizeInput,
-  TerminalSessionOutput,
-  TerminalSubscribeInput,
-  TerminalWriteInput,
-} from '@/server/lilka/terminal/domain/dtos/terminal.dto';
-import { QueryToolByIdInput, QueryToolByIdOutput, QueryToolsOutput } from '@/server/lilka/tools/domain/dtos/tool.dto';
-import { QueryToolGroupBySlugInput, QueryToolGroupBySlugOutput, QueryToolGroupsOutput } from '@/server/lilka/tools/domain/dtos/tool-group.dto';
-import {
-  MutationCreateTriggerInput,
-  MutationCreateTriggerOutput,
-  MutationDeleteTriggerInput,
-  MutationDeleteTriggerOutput,
-  MutationUpdateTriggerInput,
-  MutationUpdateTriggerOutput,
-  QueryTriggerByIdInput,
-  QueryTriggerByIdOutput,
-  QueryTriggersOutput,
-  QueryValidateCronInput,
-  QueryValidateCronOutput,
-} from '@/server/lilka/triggers/domain/dtos/trigger.dto';
-import {
-  MutationLinkProfileInput,
-  MutationLinkProfileOutput,
-  MutationUnlinkProfileOutput,
-  QueryProfileOutput,
-} from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
-import {
-  MutationAddModelPreferenceInput,
-  MutationAddModelPreferenceOutput,
-  MutationRemoveModelPreferenceInput,
-  MutationRemoveModelPreferenceOutput,
-  MutationUpdateUserSettingsInput,
-  MutationUpdateUserSettingsOutput,
-  QueryModelPreferencesInput,
-  QueryModelPreferencesOutput,
-  QueryUserSettingsInput,
-  QueryUserSettingsOutput,
-} from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
+import { AgencyResponseDto } from "@/server/lilka/agencies/inbound/response-dtos/agency.response-dto";
+import { QueryAgencyByIdInput, MutationCreateAgencyInput, MutationUpdateAgencyInput, MutationDeleteAgencyInput, MutationWriteAgencyOutputInput } from "@/server/lilka/agencies/domain/dtos/agency.dto";
+import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/agent.response-dto";
+import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput, MutationDeleteAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
+import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
+import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
+import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, MoveFileInput, SearchFilesInput } from "@/server/lilka/filesystem/domain/dtos/filesystem.dto";
+import { FilesystemResponseDto } from "@/server/lilka/filesystem/inbound/response-dtos/filesystem.response-dto";
+import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspDestroyInput, LspSubscribeInput, LspMessageOutput } from "@/server/lilka/lsp/inbound/dtos/lsp.dtos";
+import { MarketplaceResponseDto } from "@/server/lilka/marketplace-proxy/inbound/response-dtos/marketplace.response-dto";
+import { McpResponseDto } from "@/server/lilka/mcp/inbound/response-dtos/mcp.response-dto";
+import { QueryMcpByIdInput, MutationCreateMcpInput, MutationUpdateMcpInput, MutationDeleteMcpInput } from "@/server/lilka/mcp/domain/dtos/mcp.dto";
+import { SubscriptionStreamInput } from "@/server/lilka/messages/domain/dtos/stream.dto";
+import { MutationRespondToToolApprovalInput } from "@/server/lilka/messages/domain/dtos/messages.dto";
+import { ModelResponseDto } from "@/server/lilka/models/inbound/response-dtos/model.response-dto";
+import { QueryModelByIdInput, QueryModelsByProviderInput, MutationCreateModelInput, MutationUpdateModelInput, MutationDeleteModelInput } from "@/server/lilka/models/domain/dtos/model.dto";
+import { QueryExportInput, MutationImportPackageInput, MutationValidatePackageInput } from "@/server/lilka/packages/domain/dtos/package.dto";
+import { PackageResponseDto } from "@/server/lilka/packages/inbound/response-dtos/package.response-dto";
+import { ProviderResponseDto } from "@/server/lilka/providers/inbound/response-dtos/provider.response-dto";
+import { QueryProviderByIdInput, MutationCreateProviderInput, MutationUpdateProviderInput, MutationDeleteProviderInput } from "@/server/lilka/providers/domain/dtos/provider.dto";
+import { SkillGroupResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill-group.response-dto";
+import { CreateSkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput } from "@/server/lilka/skills/domain/dtos/skill-group.dto";
+import { SkillResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill.response-dto";
+import { QuerySkillByIdInput, FindOnlineSkillsQueryInput, MutationCreateSkillInput, MutationUpdateSkillInput, MutationDeleteSkillInput, InstallSkillMutationInput, DeleteSkillFileMutationInput, QuerySkillFilesInput, CreateSkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
+import { StepResponseDto } from "@/server/lilka/steps/inbound/response-dtos/step.response-dto";
+import { QueryStepByIdInput, QueryStepsByAgencyInput, MutationCreateStepInput, MutationUpdateStepInput, MutationDeleteStepInput } from "@/server/lilka/steps/domain/dtos/step.dto";
+import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
+import { TaskResponseDto } from "@/server/lilka/tasks/inbound/response-dtos/task.response-dto";
+import { TerminalResponseDto } from "@/server/lilka/terminal/inbound/response-dtos/terminal.response-dto";
+import { CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput } from "@/server/lilka/terminal/domain/dtos/terminal.dto";
+import { ToolGroupResponseDto } from "@/server/lilka/tools/inbound/response-dtos/tool-group.response-dto";
+import { QueryToolGroupBySlugInput } from "@/server/lilka/tools/domain/dtos/tool-group.dto";
+import { ToolResponseDto } from "@/server/lilka/tools/inbound/response-dtos/tool.response-dto";
+import { QueryToolByIdInput } from "@/server/lilka/tools/domain/dtos/tool.dto";
+import { TriggerResponseDto } from "@/server/lilka/triggers/inbound/response-dtos/trigger.response-dto";
+import { QueryTriggerByIdInput, QueryValidateCronInput, MutationCreateTriggerInput, MutationUpdateTriggerInput, MutationDeleteTriggerInput } from "@/server/lilka/triggers/domain/dtos/trigger.dto";
+import { UserProfileResponseDto } from "@/server/lilka/user-profile/inbound/response-dtos/user-profile.response-dto";
+import { MutationLinkProfileInput } from "@/server/lilka/user-profile/domain/dtos/user-profile.dto";
+import { QueryUserSettingsInput, MutationUpdateUserSettingsInput, MutationAddModelPreferenceInput, MutationRemoveModelPreferenceInput, QueryModelPreferencesInput } from "@/server/lilka/user-settings/domain/dtos/user-settings.dto";
+import { UserSettingsResponseDto } from "@/server/lilka/user-settings/inbound/response-dtos/user-settings.response-dto";
 
 const appRouter = t.router({
   agencyRouter: t.router({
-    queryAgencies: publicProcedure.output(QueryAgenciesOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryAgencies: publicProcedure
+      .output(AgencyResponseDto.QueryAgenciesOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAgencyById: publicProcedure
       .input(QueryAgencyByIdInput)
-      .output(QueryAgencyByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgencyResponseDto.QueryAgencyByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createAgency: publicProcedure
       .input(MutationCreateAgencyInput)
-      .output(MutationCreateAgencyOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgencyResponseDto.MutationCreateAgencyOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateAgency: publicProcedure
       .input(MutationUpdateAgencyInput)
-      .output(MutationUpdateAgencyOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgencyResponseDto.MutationUpdateAgencyOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteAgency: publicProcedure
       .input(MutationDeleteAgencyInput)
-      .output(MutationDeleteAgencyOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    writeOutput: publicProcedure.input(MutationWriteAgencyOutputInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(AgencyResponseDto.MutationDeleteAgencyOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    writeOutput: publicProcedure
+      .input(MutationWriteAgencyOutputInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   agentRouter: t.router({
-    queryAgents: publicProcedure.output(QueryAgentsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryAgents: publicProcedure
+      .output(AgentResponseDto.QueryAgentsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAgentById: publicProcedure
       .input(QueryAgentByIdInput)
-      .output(QueryAgentByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgentResponseDto.QueryAgentByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createAgent: publicProcedure
       .input(MutationCreateAgentInput)
-      .output(MutationCreateAgentOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgentResponseDto.MutationCreateAgentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateAgent: publicProcedure
       .input(MutationUpdateAgentInput)
-      .output(MutationUpdateAgentOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(AgentResponseDto.MutationUpdateAgentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteAgent: publicProcedure
       .input(MutationDeleteAgentInput)
-      .output(MutationDeleteAgentOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(AgentResponseDto.MutationDeleteAgentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   commandRouter: t.router({
-    queryCommands: publicProcedure.output(QueryCommandsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryCommands: publicProcedure
+      .output(CommandResponseDto.QueryCommandsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryCommandById: publicProcedure
       .input(QueryCommandByIdInput)
-      .output(QueryCommandByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(CommandResponseDto.QueryCommandByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryCommandsByAgent: publicProcedure
       .input(QueryCommandsByAgentInput)
-      .output(QueryCommandsByAgentOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(CommandResponseDto.QueryCommandsByAgentOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createCommand: publicProcedure
       .input(MutationCreateCommandInput)
-      .output(MutationCreateCommandOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(CommandResponseDto.MutationCreateCommandOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateCommand: publicProcedure
       .input(MutationUpdateCommandInput)
-      .output(MutationUpdateCommandOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(CommandResponseDto.MutationUpdateCommandOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteCommand: publicProcedure
       .input(MutationDeleteCommandInput)
-      .output(MutationDeleteCommandOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(CommandResponseDto.MutationDeleteCommandOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   filesystemRouter: t.router({
     listDirectory: publicProcedure
       .input(ListDirectoryInput)
-      .output(ListDirectoryOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.ListDirectoryResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     readFile: publicProcedure
       .input(ReadFileInput)
-      .output(ReadFileOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.ReadFileResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     readFileBinary: publicProcedure
       .input(ReadFileBinaryInput)
-      .output(ReadFileBinaryOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.ReadFileBinaryResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getFileStat: publicProcedure
       .input(FileStatInput)
-      .output(FileStatOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.FileStatResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     writeFile: publicProcedure
       .input(WriteFileInput)
-      .output(WriteFileOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.WriteFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteFile: publicProcedure
       .input(DeleteFileInput)
-      .output(DeleteFileOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.DeleteFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     moveFile: publicProcedure
       .input(MoveFileInput)
-      .output(MoveFileOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(FilesystemResponseDto.MoveFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     searchFiles: publicProcedure
       .input(SearchFilesInput)
-      .output(SearchFilesOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(FilesystemResponseDto.SearchFilesResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  lspRouter: t.router({
+    listSessions: publicProcedure
+      .output(z.array(LspSessionOutput))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startSession: publicProcedure
+      .input(StartLspSessionInput)
+      .output(LspSessionOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    send: publicProcedure
+      .input(LspSendInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    destroySession: publicProcedure
+      .input(LspDestroyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribe: publicProcedure
+      .input(LspSubscribeInput)
+      .output(LspMessageOutput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  marketplaceRouter: t.router({
+    listListings: publicProcedure
+      .input(MarketplaceResponseDto.BrowseListingsInput)
+      .output(MarketplaceResponseDto.BrowseListingsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchListings: publicProcedure
+      .input(MarketplaceResponseDto.SearchListingsInput)
+      .output(MarketplaceResponseDto.SearchListingsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getListing: publicProcedure
+      .input(z.string())
+      .output(MarketplaceResponseDto.ListingDetail)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    publishListing: publicProcedure
+      .input(MarketplaceResponseDto.PublishListingInput)
+      .output(MarketplaceResponseDto.PublishListingOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installPackage: publicProcedure
+      .input(MarketplaceResponseDto.InstallPackageInput)
+      .output(MarketplaceResponseDto.InstallPackageOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   mcpRouter: t.router({
-    queryMcps: publicProcedure.output(QueryMcpsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryMcps: publicProcedure
+      .output(McpResponseDto.QueryMcpsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryMcpById: publicProcedure
       .input(QueryMcpByIdInput)
-      .output(QueryMcpByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(McpResponseDto.QueryMcpByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createMcp: publicProcedure
       .input(MutationCreateMcpInput)
-      .output(MutationCreateMcpOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(McpResponseDto.MutationCreateMcpOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateMcp: publicProcedure
       .input(MutationUpdateMcpInput)
-      .output(MutationUpdateMcpOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(McpResponseDto.MutationUpdateMcpOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteMcp: publicProcedure
       .input(MutationDeleteMcpInput)
-      .output(MutationDeleteMcpOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(McpResponseDto.MutationDeleteMcpOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   messageRouter: t.router({
-    stream: publicProcedure.input(SubscriptionStreamInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    respondToToolApproval: publicProcedure.input(MutationRespondToToolApprovalInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+    stream: publicProcedure
+      .input(SubscriptionStreamInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    respondToToolApproval: publicProcedure
+      .input(MutationRespondToToolApprovalInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   modelRouter: t.router({
-    queryModels: publicProcedure.output(QueryModelsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryModels: publicProcedure
+      .output(ModelResponseDto.QueryModelsResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModelById: publicProcedure
       .input(QueryModelByIdInput)
-      .output(QueryModelByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ModelResponseDto.QueryModelByIdResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModelsByProvider: publicProcedure
       .input(QueryModelsByProviderInput)
-      .output(QueryModelsByProviderOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ModelResponseDto.QueryModelsByProviderResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createModel: publicProcedure
       .input(MutationCreateModelInput)
-      .output(MutationCreateModelOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ModelResponseDto.MutationCreateModelResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateModel: publicProcedure
       .input(MutationUpdateModelInput)
-      .output(MutationUpdateModelOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ModelResponseDto.MutationUpdateModelResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteModel: publicProcedure
       .input(MutationDeleteModelInput)
-      .output(MutationDeleteModelOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(ModelResponseDto.MutationDeleteModelResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   packageRouter: t.router({
     exportAgency: publicProcedure
       .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(PackageResponseDto.QueryExportResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     exportAgent: publicProcedure
       .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(PackageResponseDto.QueryExportResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     exportSkill: publicProcedure
       .input(QueryExportInput)
-      .output(QueryExportOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(PackageResponseDto.QueryExportResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     importPackage: publicProcedure
       .input(MutationImportPackageInput)
-      .output(MutationImportPackageOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(PackageResponseDto.MutationImportPackageResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     validatePackage: publicProcedure
       .input(MutationValidatePackageInput)
-      .output(MutationValidatePackageOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(PackageResponseDto.MutationValidatePackageResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   providerRouter: t.router({
-    queryProviders: publicProcedure.output(QueryProvidersOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryProviders: publicProcedure
+      .output(ProviderResponseDto.QueryProvidersResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryProviderById: publicProcedure
       .input(QueryProviderByIdInput)
-      .output(QueryProviderByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ProviderResponseDto.QueryProviderByIdResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createProvider: publicProcedure
       .input(MutationCreateProviderInput)
-      .output(MutationCreateProviderOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ProviderResponseDto.MutationCreateProviderResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateProvider: publicProcedure
       .input(MutationUpdateProviderInput)
-      .output(MutationUpdateProviderOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ProviderResponseDto.MutationUpdateProviderResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteProvider: publicProcedure
       .input(MutationDeleteProviderInput)
-      .output(MutationDeleteProviderOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(ProviderResponseDto.MutationDeleteProviderResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     syncAllModels: publicProcedure
-      .output(
-        z.object({
-          synced: z.number(),
-          failed: z.array(z.object({ provider: z.string(), error: z.string() })),
-        }),
-      )
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(ProviderResponseDto.MutationSyncAllModelsResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   skillGroupRouter: t.router({
-    querySkillGroups: publicProcedure.output(QuerySkillGroupsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySkillGroups: publicProcedure
+      .output(SkillGroupResponseDto.QuerySkillGroupsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSkillGroup: publicProcedure
       .input(CreateSkillGroupSchema)
-      .output(SkillGroupSchema)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillGroupResponseDto.SkillGroupResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSkillGroup: publicProcedure
       .input(UpdateSkillGroupSchema)
-      .output(SkillGroupSchema)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillGroupResponseDto.SkillGroupResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteSkillGroup: publicProcedure
       .input(MutationDeleteSkillGroupInput)
-      .output(MutationDeleteSkillGroupOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(SkillGroupResponseDto.MutationDeleteSkillGroupOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   skillRouter: t.router({
-    querySkills: publicProcedure.output(QuerySkillsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySkills: publicProcedure
+      .output(SkillResponseDto.QuerySkillsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     querySkillById: publicProcedure
       .input(QuerySkillByIdInput)
-      .output(QuerySkillByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.QuerySkillByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     findOnlineSkills: publicProcedure
       .input(FindOnlineSkillsQueryInput)
-      .output(FindOnlineSkillsQueryOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.FindOnlineSkillsQueryOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSkill: publicProcedure
       .input(MutationCreateSkillInput)
-      .output(MutationCreateSkillOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.MutationCreateSkillOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSkill: publicProcedure
       .input(MutationUpdateSkillInput)
-      .output(MutationUpdateSkillOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.MutationUpdateSkillOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteSkill: publicProcedure
       .input(MutationDeleteSkillInput)
-      .output(MutationDeleteSkillOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.MutationDeleteSkillOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     installSkill: publicProcedure
       .input(InstallSkillMutationInput)
-      .output(InstallSkillMutationOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.InstallSkillMutationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteSkillFile: publicProcedure
       .input(DeleteSkillFileMutationInput)
-      .output(DeleteSkillFileMutationOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.DeleteSkillFileMutationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     querySkillFiles: publicProcedure
       .input(QuerySkillFilesInput)
-      .output(QuerySkillFilesOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.QuerySkillFilesOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSkillFile: publicProcedure
       .input(CreateSkillFileSchema)
-      .output(SkillFileSchema)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(SkillResponseDto.SkillFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSkillFile: publicProcedure
       .input(UpdateSkillFileSchema)
-      .output(SkillFileSchema)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    deleteSkillFileById: publicProcedure.input(DeleteSkillFileByIdInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(SkillResponseDto.SkillFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteSkillFileById: publicProcedure
+      .input(DeleteSkillFileByIdInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   stepRouter: t.router({
-    querySteps: publicProcedure.output(QueryStepsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    querySteps: publicProcedure
+      .output(StepResponseDto.QueryStepsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryStepById: publicProcedure
       .input(QueryStepByIdInput)
-      .output(QueryStepByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(StepResponseDto.QueryStepByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryStepsByAgency: publicProcedure
       .input(QueryStepsByAgencyInput)
-      .output(QueryStepsByAgencyOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(StepResponseDto.QueryStepsByAgencyOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createStep: publicProcedure
       .input(MutationCreateStepInput)
-      .output(MutationCreateStepOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(StepResponseDto.MutationCreateStepOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateStep: publicProcedure
       .input(MutationUpdateStepInput)
-      .output(MutationUpdateStepOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(StepResponseDto.MutationUpdateStepOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteStep: publicProcedure
       .input(MutationDeleteStepInput)
-      .output(MutationDeleteStepOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(StepResponseDto.MutationDeleteStepOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   tasksRouter: t.router({
     queryTasks: publicProcedure
       .input(QueryTasksInput)
-      .output(QueryTasksOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.QueryTasksOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTaskById: publicProcedure
       .input(QueryTaskByIdInput)
-      .output(QueryTaskByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.QueryTaskByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTasksByAgency: publicProcedure
       .input(QueryTasksByAgencyInput)
-      .output(QueryTasksByAgencyOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.QueryTasksByAgencyOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTasksByStatus: publicProcedure
       .input(QueryTasksByStatusInput)
-      .output(QueryTasksByStatusOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.QueryTasksByStatusOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createTask: publicProcedure
       .input(MutationCreateTaskInput)
-      .output(MutationCreateTaskOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.MutationCreateTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createTasks: publicProcedure
       .input(MutationCreateTasksInput)
-      .output(MutationCreateTasksOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.MutationCreateTasksOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateTask: publicProcedure
       .input(MutationUpdateTaskInput)
-      .output(MutationUpdateTaskOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.MutationUpdateTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteTask: publicProcedure
       .input(MutationDeleteTaskInput)
-      .output(MutationDeleteTaskOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TaskResponseDto.MutationDeleteTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     retryTask: publicProcedure
       .input(MutationRetryTaskInput)
-      .output(MutationRetryTaskOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    subscribeToTasks: publicProcedure.input(SubscriptionTasksUpdatedInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    subscribeToTaskProgress: publicProcedure.input(SubscriptionTaskProgressInput).subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(TaskResponseDto.MutationRetryTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeToTasks: publicProcedure
+      .input(SubscriptionTasksUpdatedInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeToTaskProgress: publicProcedure
+      .input(SubscriptionTaskProgressInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   terminalRouter: t.router({
-    listSessions: publicProcedure.output(z.array(TerminalSessionOutput)).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    listSessions: publicProcedure
+      .output(TerminalResponseDto.TerminalSessionListResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSession: publicProcedure
       .input(CreateTerminalInput)
-      .output(TerminalSessionOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    write: publicProcedure.input(TerminalWriteInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    resize: publicProcedure.input(TerminalResizeInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    destroySession: publicProcedure.input(TerminalDestroyInput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TerminalResponseDto.TerminalSessionResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    write: publicProcedure
+      .input(TerminalWriteInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resize: publicProcedure
+      .input(TerminalResizeInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    destroySession: publicProcedure
+      .input(TerminalDestroyInput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribe: publicProcedure
       .input(TerminalSubscribeInput)
-      .output(TerminalDataOutput)
-      .subscription(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(TerminalResponseDto.TerminalDataResponse)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   toolGroupRouter: t.router({
-    queryToolGroups: publicProcedure.output(QueryToolGroupsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryToolGroups: publicProcedure
+      .output(ToolGroupResponseDto.QueryToolGroupsResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryToolGroupBySlug: publicProcedure
       .input(QueryToolGroupBySlugInput)
-      .output(QueryToolGroupBySlugOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(ToolGroupResponseDto.QueryToolGroupBySlugResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   toolRouter: t.router({
-    queryTools: publicProcedure.output(QueryToolsOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryTools: publicProcedure
+      .output(ToolResponseDto.QueryToolsResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryToolById: publicProcedure
       .input(QueryToolByIdInput)
-      .output(QueryToolByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(ToolResponseDto.QueryToolByIdResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   triggerRouter: t.router({
-    queryTriggers: publicProcedure.output(QueryTriggersOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryTriggers: publicProcedure
+      .output(TriggerResponseDto.QueryTriggersResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryTriggerById: publicProcedure
       .input(QueryTriggerByIdInput)
-      .output(QueryTriggerByIdOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TriggerResponseDto.QueryTriggerByIdResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     validateCronExpression: publicProcedure
       .input(QueryValidateCronInput)
-      .output(QueryValidateCronOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TriggerResponseDto.QueryValidateCronResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createTrigger: publicProcedure
       .input(MutationCreateTriggerInput)
-      .output(MutationCreateTriggerOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TriggerResponseDto.MutationCreateTriggerResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateTrigger: publicProcedure
       .input(MutationUpdateTriggerInput)
-      .output(MutationUpdateTriggerOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(TriggerResponseDto.MutationUpdateTriggerResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     deleteTrigger: publicProcedure
       .input(MutationDeleteTriggerInput)
-      .output(MutationDeleteTriggerOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(TriggerResponseDto.MutationDeleteTriggerResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   userProfileRouter: t.router({
-    queryProfile: publicProcedure.output(QueryProfileOutput).query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+    queryProfile: publicProcedure
+      .output(UserProfileResponseDto.QueryProfileResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     linkProfile: publicProcedure
       .input(MutationLinkProfileInput)
-      .output(MutationLinkProfileOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-    unlinkProfile: publicProcedure.output(MutationUnlinkProfileOutput).mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(UserProfileResponseDto.MutationLinkProfileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unlinkProfile: publicProcedure
+      .output(UserProfileResponseDto.MutationUnlinkProfileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   userSettingsRouter: t.router({
     queryUserSettings: publicProcedure
       .input(QueryUserSettingsInput)
-      .output(QueryUserSettingsOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(UserSettingsResponseDto.QueryUserSettingsResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateUserSettings: publicProcedure
       .input(MutationUpdateUserSettingsInput)
-      .output(MutationUpdateUserSettingsOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(UserSettingsResponseDto.MutationUpdateUserSettingsResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     addModelPreference: publicProcedure
       .input(MutationAddModelPreferenceInput)
-      .output(MutationAddModelPreferenceOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(UserSettingsResponseDto.MutationAddModelPreferenceResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     removeModelPreference: publicProcedure
       .input(MutationRemoveModelPreferenceInput)
-      .output(MutationRemoveModelPreferenceOutput)
-      .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
+      .output(UserSettingsResponseDto.MutationRemoveModelPreferenceResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModelPreferences: publicProcedure
       .input(QueryModelPreferencesInput)
-      .output(QueryModelPreferencesOutput)
-      .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
-  }),
+      .output(UserSettingsResponseDto.QueryModelPreferencesResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    })
 });
 
 export type AppRouter = typeof appRouter;
