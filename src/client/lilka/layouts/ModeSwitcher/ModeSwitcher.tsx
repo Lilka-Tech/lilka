@@ -1,7 +1,7 @@
-import { Icon } from '@/client/lilka/components/ui/icon';
 import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
 
 const ITEM_BASE =

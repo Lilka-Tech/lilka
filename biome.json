@@ -86,6 +86,16 @@
       }
     },
     {
+      "includes": ["src/client/lilka/lib/env.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/server/**/*.dto.ts", "src/server/**/*.response-dto.ts"],
       "linter": {
         "rules": {

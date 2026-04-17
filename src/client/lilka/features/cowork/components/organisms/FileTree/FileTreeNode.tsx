@@ -1,7 +1,7 @@
+import { useDirectoryListingData } from '@client/lilka/features/cowork/hooks/useDirectoryListingData';
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { useDirectoryListingData } from '@client/lilka/features/cowork/hooks/useDirectoryListingData';
 
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git', '.next', 'dist', '.turbo']);
 
@@ -70,7 +70,7 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({ name, path, isDirect
         >
           <Icon name="chevron-right" size={12} />
         </span>
-        <Icon name={isDirectory ? 'folder' : 'file'} size={14} style={{ marginRight: 4, flexShrink: 0 }} />
+        <Icon name={isDirectory ? 'folder' : 'file'} size={14} className="mr-1 shrink-0" />
         <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">{name}</span>
       </div>
       {isExpanded && sortedChildren && (

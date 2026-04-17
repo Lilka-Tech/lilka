@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { cn } from '@/client/lilka/lib/utils';
 import type { OpenTab } from '../types';
 
 interface SkillEditorTabsProps {
@@ -14,8 +14,7 @@ function getFileName(path: string): string {
 }
 
 const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [hovered, setHovered] = useState(false);
-
+  // Using CSS-only hover opacity (was state-driven `hovered`) — visually equivalent.
   return (
     <button
       type="button"
@@ -31,20 +30,7 @@ const CloseButton: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           onClose();
         }
       }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        marginLeft: 'var(--spacing-1)',
-        opacity: hovered ? 1 : 0.5,
-        cursor: 'pointer',
-        lineHeight: 1,
-        fontSize: '14px',
-        userSelect: 'none',
-        background: 'transparent',
-        border: 'none',
-        padding: 0,
-        color: 'inherit',
-      }}
+      className="ml-[var(--spacing-1)] cursor-pointer select-none border-none bg-transparent p-0 text-[14px] leading-none text-inherit opacity-50 hover:opacity-100"
       aria-label="Close tab"
     >
       ×
@@ -56,17 +42,7 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({ tabs, activeTa
   if (tabs.length === 0) return null;
 
   return (
-    <div
-      role="tablist"
-      style={{
-        display: 'flex',
-        gap: 0,
-        background: 'var(--surface-container)',
-        overflowX: 'auto',
-        flexShrink: 0,
-        borderBottom: '1px solid var(--outline-variant)',
-      }}
-    >
+    <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container)]">
       {tabs.map((tab) => {
         const isActive = tab.fileId === activeTabId;
         return (
@@ -88,32 +64,12 @@ export const SkillEditorTabs: React.FC<SkillEditorTabsProps> = ({ tabs, activeTa
                 onTabClose(tab.fileId);
               }
             }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              padding: 'var(--spacing-2) var(--spacing-3)',
-              cursor: 'pointer',
-              fontSize: 'var(--text-sm)',
-              borderRight: '1px solid var(--outline-variant)',
-              background: isActive ? 'var(--surface-container-low)' : 'transparent',
-              borderBottom: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-              whiteSpace: 'nowrap',
-              userSelect: 'none',
-              outline: 'none',
-            }}
-          >
-            {tab.isDirty && (
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  background: 'var(--accent)',
-                  borderRadius: '50%',
-                  marginRight: 'var(--spacing-1)',
-                  flexShrink: 0,
-                }}
-              />
+            className={cn(
+              'flex cursor-pointer select-none items-center whitespace-nowrap border-r border-[color:var(--outline-variant)] border-b-2 px-[var(--spacing-3)] py-[var(--spacing-2)] text-[length:var(--text-sm)] outline-none',
+              isActive ? 'bg-[color:var(--surface-container-low)] border-b-[color:var(--accent)]' : 'bg-transparent border-b-transparent',
             )}
+          >
+            {tab.isDirty && <span className="mr-[var(--spacing-1)] h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--accent)]" />}
             <span>{getFileName(tab.path)}</span>
             <CloseButton onClose={() => onTabClose(tab.fileId)} />
           </div>

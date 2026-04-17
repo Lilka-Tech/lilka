@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import {
   skillsCreateActions,
   skillsCreateCta,

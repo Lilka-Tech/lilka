@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
 import type { StepData } from './useWorkflowSteps';
 

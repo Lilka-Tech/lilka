@@ -1,9 +1,9 @@
+import { useCreateCommand } from '@client/lilka/features/cowork/hooks/useCreateCommand';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
-import { useCreateCommand } from '@client/lilka/features/cowork/hooks/useCreateCommand';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 

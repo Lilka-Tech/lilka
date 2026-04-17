@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { trpc } from '@/client/lilka/service';
 
 export const useAgentHistoryData = () => {
@@ -17,7 +17,7 @@ export const useAgentHistoryData = () => {
 
   const handleToolComplete = useCallback(
     (toolName: string) => {
-      const FILESYSTEM_MUTATING_TOOLS = new Set([
+      const FilesystemMutatingTools = new Set([
         'file_delete',
         'file_move',
         'file_copy',
@@ -28,7 +28,7 @@ export const useAgentHistoryData = () => {
         'file_replace_text',
         'dir_create',
       ]);
-      if (FILESYSTEM_MUTATING_TOOLS.has(toolName)) {
+      if (FilesystemMutatingTools.has(toolName)) {
         utils.filesystemRouter.listDirectory.invalidate();
       }
     },

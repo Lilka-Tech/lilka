@@ -1,16 +1,16 @@
 import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeader/PanelHeader';
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
+import { useSkillsData } from '@client/lilka/features/cowork/hooks/useSkillsData';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
 import { cn } from '@/client/lilka/lib/utils';
-import { useSkillsData } from '@client/lilka/features/cowork/hooks/useSkillsData';
 import { SkillIDE } from '../SkillIDE';
 import {
   skillDangerZone,
@@ -93,16 +93,17 @@ export const SkillDetailPage: React.FC = () => {
       message: 'Tem certeza que deseja excluir esta skill? Essa ação não pode ser desfeita.',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteSkillFile.mutate(
-      { id: selectedSkillId },
-      {
-        onSuccess: () => {
-          showSuccess('Skill excluída.');
-          setActivePanel('SKILLS');
+    if (confirmed)
+      deleteSkillFile.mutate(
+        { id: selectedSkillId },
+        {
+          onSuccess: () => {
+            showSuccess('Skill excluída.');
+            setActivePanel('SKILLS');
+          },
+          onError: (err) => showError(`Erro ao excluir: ${err.message}`),
         },
-        onError: (err) => showError(`Erro ao excluir: ${err.message}`),
-      },
-    );
+      );
   };
 
   if (isLoading) {

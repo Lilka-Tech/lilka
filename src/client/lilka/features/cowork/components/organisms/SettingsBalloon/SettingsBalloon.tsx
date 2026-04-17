@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { HistoryPanel } from '../HistoryPanel/HistoryPanel';
 import { GeneralSettings } from './GeneralSettings';
 import { McpForm } from './McpForm';

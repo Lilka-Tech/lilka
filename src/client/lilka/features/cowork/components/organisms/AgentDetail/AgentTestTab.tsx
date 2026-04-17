@@ -1,7 +1,7 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { ChatInput } from '@/client/lilka/components/molecules/ChatInput';
 import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import type { AgentTestState } from './useAgentTest';
 
 interface AgentTestTabProps {

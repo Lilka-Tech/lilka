@@ -1,9 +1,9 @@
+import { useFileBrowserData } from '@client/lilka/features/cowork/hooks/useFileBrowserData';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
-import { useFileBrowserData } from '@client/lilka/features/cowork/hooks/useFileBrowserData';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 const root = 'h-full flex flex-col';
@@ -349,7 +349,7 @@ export const FileBrowser: React.FC = () => {
         </button>
         <div className={breadcrumb}>
           {breadcrumbSegments.map((seg, i) => (
-            <span key={seg.path} style={{ display: 'contents' }}>
+            <span key={seg.path} className="contents">
               {i > 0 && <span className={breadcrumbSeparator}>/</span>}
               <button className={breadcrumbSegment} onClick={() => navigateTo(seg.path)} type="button">
                 {seg.label}

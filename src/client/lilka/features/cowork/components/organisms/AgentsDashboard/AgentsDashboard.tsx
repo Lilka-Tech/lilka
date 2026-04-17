@@ -1,11 +1,11 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
-import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useAgentsData } from '@/client/lilka/features/cowork/hooks/useAgentsData';
+import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';

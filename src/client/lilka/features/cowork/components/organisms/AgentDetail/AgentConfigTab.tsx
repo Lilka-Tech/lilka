@@ -1,8 +1,8 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { ModelPicker } from '../../ModelPicker/ModelPicker';
@@ -104,7 +104,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             <Button variant="ghost" size="sm" onClick={handleAllowAllTools}>
               Permitir Tudo
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleDenyAllTools} style={{ color: 'var(--error)' }}>
+            <Button variant="ghost" size="sm" onClick={handleDenyAllTools} className="text-[var(--error)]">
               Negar Tudo
             </Button>
           </div>
@@ -131,7 +131,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
                   <Button variant="ghost" size="sm" onClick={() => handleAllowGroupTools(group.slug)}>
                     Permitir Todas
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDenyGroupTools(group.slug)} style={{ color: 'var(--error)' }}>
+                  <Button variant="ghost" size="sm" onClick={() => handleDenyGroupTools(group.slug)} className="text-[var(--error)]">
                     Negar Todas
                   </Button>
                 </div>
@@ -168,7 +168,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
             <Button variant="ghost" size="sm" onClick={handleAllowAllSkills}>
               Ativar Tudo
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleDisableAllSkills} style={{ color: 'var(--error)' }}>
+            <Button variant="ghost" size="sm" onClick={handleDisableAllSkills} className="text-[var(--error)]">
               Desativar Tudo
             </Button>
           </div>
@@ -192,7 +192,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
                   <Button variant="ghost" size="sm" onClick={() => handleActivateGroupSkills(group.id)}>
                     Ativar Todas
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleDeactivateGroupSkills(group.id)} style={{ color: 'var(--error)' }}>
+                  <Button variant="ghost" size="sm" onClick={() => handleDeactivateGroupSkills(group.id)} className="text-[var(--error)]">
                     Desativar Todas
                   </Button>
                 </div>
@@ -219,7 +219,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({
       </div>
 
       <div className="flex gap-[var(--spacing-3)]">
-        <Button variant="ghost" onClick={onDelete} style={{ color: 'var(--error)' }}>
+        <Button variant="ghost" onClick={onDelete} className="text-[var(--error)]">
           Excluir Agente
         </Button>
       </div>

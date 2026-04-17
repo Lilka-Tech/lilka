@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
-import type { PanelType } from '@/client/lilka/types/panel';
 import { usePanel } from '@/client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
+import type { PanelType } from '@/client/lilka/types/panel';
 import { ManagementContent } from '../../organisms/ManagementContent/ManagementContent';
 import {
   isLocalPanel,

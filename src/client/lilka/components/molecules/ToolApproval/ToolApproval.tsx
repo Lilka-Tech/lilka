@@ -1,7 +1,7 @@
+import type { PendingApproval } from '@client/lilka/features/cowork/hooks/useAgentChat';
 import type React from 'react';
 import { useState } from 'react';
 import { cn } from '@/client/lilka/lib/utils';
-import type { PendingApproval } from '@client/lilka/features/cowork/hooks/useAgentChat';
 
 export interface ToolApprovalProps {
   approval: PendingApproval;

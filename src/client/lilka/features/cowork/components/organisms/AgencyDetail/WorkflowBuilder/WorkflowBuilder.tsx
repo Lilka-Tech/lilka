@@ -2,9 +2,9 @@ import { closestCenter, DndContext, type DragEndEvent, DragOverlay, type DragSta
 import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/ui/button';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { Button } from '@/client/lilka/components/ui/button';
 import { cn } from '@/client/lilka/lib/utils';
 import { StepEditPanel } from './StepEditPanel';
 import { StepNode } from './StepNode';

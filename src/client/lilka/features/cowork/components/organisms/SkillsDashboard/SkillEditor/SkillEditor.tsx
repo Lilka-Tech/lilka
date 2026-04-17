@@ -21,17 +21,9 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
   const isMarkdown = getExtension(filePath) === 'md';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+    <div className="flex flex-1 flex-col overflow-hidden">
       {isMarkdown && (
-        <div
-          style={{
-            display: 'flex',
-            gap: 'var(--spacing-2)',
-            padding: 'var(--spacing-2) var(--spacing-3)',
-            borderBottom: '1px solid var(--outline-variant)',
-            flexShrink: 0,
-          }}
-        >
+        <div className="flex shrink-0 gap-[var(--spacing-2)] border-b border-[color:var(--outline-variant)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
           <button className={`lilka-btn btn-var-${!isPreview ? 'primary' : 'ghost'} btn-size-sm`} onClick={() => setIsPreview(false)} type="button">
             Editar
           </button>
@@ -42,28 +34,14 @@ export const SkillEditor: React.FC<SkillEditorProps> = ({ content, onChange, fil
       )}
 
       {isMarkdown && isPreview ? (
-        <div
-          className={MSG_MARKDOWN}
-          style={{
-            flex: 1,
-            padding: 'var(--spacing-4)',
-            background: 'var(--surface-container-low)',
-            overflow: 'auto',
-          }}
-        >
+        <div className={`${MSG_MARKDOWN} flex-1 overflow-auto bg-surface-container-low p-[var(--spacing-4)]`}>
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{content || '*Nenhum conteúdo*'}</ReactMarkdown>
         </div>
       ) : (
         <textarea
-          className={skillTemplateEditor}
+          className={`${skillTemplateEditor} w-full flex-1 resize-none font-[family-name:'Courier_New',monospace]`}
           value={content}
           onChange={(e) => onChange(e.target.value)}
-          style={{
-            flex: 1,
-            width: '100%',
-            fontFamily: '"Courier New", monospace',
-            resize: 'none',
-          }}
         />
       )}
     </div>

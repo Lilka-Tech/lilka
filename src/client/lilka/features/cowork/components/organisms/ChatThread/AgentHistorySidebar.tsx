@@ -1,16 +1,16 @@
-import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
-import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
-import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
-import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
-import { useAttachments } from '@/client/lilka/hooks/useAttachments';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import { cn } from '@/client/lilka/lib/utils';
 import { useAgentChat } from '@client/lilka/features/cowork/hooks/useAgentChat';
 import { useAgentHistoryData } from '@client/lilka/features/cowork/hooks/useAgentHistoryData';
 import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChatMessage, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
+import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
+import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
+import { useAttachments } from '@/client/lilka/hooks/useAttachments';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import { cn } from '@/client/lilka/lib/utils';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 

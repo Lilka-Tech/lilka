@@ -1,9 +1,10 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
+import { cn } from '@/client/lilka/lib/utils';
 import type { SkillFile } from './types';
 
 interface SkillFileTreeProps {
@@ -181,25 +182,17 @@ const TreeNodeItem: React.FC<TreeNodeItemProps> = ({
             <Icon
               name="chevron-right"
               size={12}
-              style={{
-                flexShrink: 0,
-                transition: 'transform 0.15s',
-                transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                color: 'var(--on-surface-variant)',
-              }}
+              className={cn('shrink-0 text-[color:var(--on-surface-variant)] transition-transform duration-150', isExpanded && 'rotate-90')}
             />
-            <Icon name="folder" size={14} style={{ flexShrink: 0, color: 'var(--on-surface-variant)' }} />
+            <Icon name="folder" size={14} className="shrink-0 text-[color:var(--on-surface-variant)]" />
           </>
         ) : (
           <>
-            <span style={{ width: 12, flexShrink: 0 }} />
+            <span className="w-3 shrink-0" />
             <Icon
               name={getFileIcon(node.name)}
               size={14}
-              style={{
-                flexShrink: 0,
-                color: isActive ? 'var(--accent)' : 'var(--on-surface-variant)',
-              }}
+              className={cn('shrink-0', isActive ? 'text-[color:var(--accent)]' : 'text-[color:var(--on-surface-variant)]')}
             />
           </>
         )}
@@ -318,13 +311,7 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeFileI
       <ConfirmDialog {...dialogProps} />
       <div style={scrollAreaStyle}>
         {tree.length === 0 && (
-          <div
-            style={{
-              padding: 'var(--spacing-3)',
-              textAlign: 'center',
-              color: 'var(--on-surface-variant)',
-            }}
-          >
+          <div className="p-[var(--spacing-3)] text-center text-[color:var(--on-surface-variant)]">
             <Typography variant="label" color="surface-variant">
               Nenhum arquivo
             </Typography>

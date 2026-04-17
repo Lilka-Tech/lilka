@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useSettingsData } from '@/client/lilka/features/cowork/hooks/useSettingsData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { buildUserSettingsUpdateInput, createUserSettingsFormState, type UserSettingsFormState } from '../UserSettings/user-settings-form';

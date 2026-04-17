@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { skillCardChip, skillGroupCreateRow, skillsChipsGrid } from '../skills-styles';
 import type { SkillGroup } from '../types';
@@ -86,7 +86,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
           <div className="tool-group-header">
             <Typography variant="subtitle">{group.name}</Typography>
             <div className="tool-group-actions">
-              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} style={{ color: 'var(--error)' }}>
+              <Button variant="ghost" size="sm" onClick={() => onDeleteGroup(group.id)} className="text-[var(--error)]">
                 Excluir Grupo
               </Button>
             </div>

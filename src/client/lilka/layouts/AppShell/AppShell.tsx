@@ -1,21 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { ModeSwitcher } from '../ModeSwitcher';
 import { CodeSkeleton } from '@/client/lilka/components/ui/code-skeleton';
 import { GenericFeatureSkeleton } from '@/client/lilka/components/ui/generic-feature-skeleton';
+import { ModeSwitcher } from '../ModeSwitcher';
 
-const CodePage = lazy(() =>
-  import('@client/lilka/features/code/CodePage.js').then((m) => ({ default: m.CodePage })),
-);
-const ChatPage = lazy(() =>
-  import('@client/lilka/features/chat/ChatPage.js').then((m) => ({ default: m.ChatPage })),
-);
-const CoworkPage = lazy(() =>
-  import('@client/lilka/features/cowork/CoworkPage.js').then((m) => ({ default: m.CoworkPage })),
-);
-const ManagementPage = lazy(() =>
-  import('@client/lilka/features/management/ManagementPage.js').then((m) => ({ default: m.ManagementPage })),
-);
+const CodePage = lazy(() => import('@client/lilka/features/code/CodePage.js').then((m) => ({ default: m.CodePage })));
+const ChatPage = lazy(() => import('@client/lilka/features/chat/ChatPage.js').then((m) => ({ default: m.ChatPage })));
+const CoworkPage = lazy(() => import('@client/lilka/features/cowork/CoworkPage.js').then((m) => ({ default: m.CoworkPage })));
+const ManagementPage = lazy(() => import('@client/lilka/features/management/ManagementPage.js').then((m) => ({ default: m.ManagementPage })));
 
 export function AppShell() {
   return (
@@ -32,26 +24,38 @@ export function AppShell() {
       <main className="flex-1 overflow-hidden">
         <Routes>
           <Route path="/" element={<Navigate to="/code" replace />} />
-          <Route path="/code" element={
-            <Suspense fallback={<CodeSkeleton />}>
-              <CodePage />
-            </Suspense>
-          } />
-          <Route path="/chat" element={
-            <Suspense fallback={<GenericFeatureSkeleton />}>
-              <ChatPage />
-            </Suspense>
-          } />
-          <Route path="/cowork" element={
-            <Suspense fallback={<GenericFeatureSkeleton />}>
-              <CoworkPage />
-            </Suspense>
-          } />
-          <Route path="/management" element={
-            <Suspense fallback={<GenericFeatureSkeleton />}>
-              <ManagementPage />
-            </Suspense>
-          } />
+          <Route
+            path="/code"
+            element={
+              <Suspense fallback={<CodeSkeleton />}>
+                <CodePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/chat"
+            element={
+              <Suspense fallback={<GenericFeatureSkeleton />}>
+                <ChatPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/cowork"
+            element={
+              <Suspense fallback={<GenericFeatureSkeleton />}>
+                <CoworkPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/management"
+            element={
+              <Suspense fallback={<GenericFeatureSkeleton />}>
+                <ManagementPage />
+              </Suspense>
+            }
+          />
         </Routes>
       </main>
     </div>

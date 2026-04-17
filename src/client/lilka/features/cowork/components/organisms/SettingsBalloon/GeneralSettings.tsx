@@ -1,12 +1,12 @@
+import { useGeneralSettings } from '@client/lilka/features/cowork/hooks/useGeneralSettings';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
-import { useGeneralSettings } from '@client/lilka/features/cowork/hooks/useGeneralSettings';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { buildUserSettingsUpdateInput, createUserSettingsFormState, type UserSettingsFormState } from '../UserSettings/user-settings-form';
 
 const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
@@ -15,7 +15,7 @@ const GROUP_TITLE_CLASS = 'block mb-[var(--spacing-3)] font-semibold tracking-[0
 
 const GeneralSkeleton: React.FC = () => (
   <div className="flex flex-col gap-[var(--spacing-4)]">
-    <div className={SKELETON_CLASS} style={{ width: '70%', height: '16px' }} />
+    <div className={`${SKELETON_CLASS} w-[70%] h-4`} />
     <div className={SKELETON_CARD_CLASS} />
     <div className={SKELETON_CARD_CLASS} />
   </div>

@@ -1,3 +1,6 @@
+import type { TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
+import { useStepsByAgencyData } from '@client/lilka/features/cowork/hooks/useStepsByAgencyData';
+import type { StepProgress, ToolCallProgress } from '@client/lilka/features/cowork/hooks/useTaskProgress';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { CopyButton } from '@/client/lilka/components/molecules/ChatMessage/CopyButton';
@@ -9,9 +12,6 @@ import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { cn } from '@/client/lilka/lib/utils';
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
-import type { TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
-import { useStepsByAgencyData } from '@client/lilka/features/cowork/hooks/useStepsByAgencyData';
-import type { StepProgress, ToolCallProgress } from '@client/lilka/features/cowork/hooks/useTaskProgress';
 import { type StepData, toStepData } from '../WorkflowBuilder/workflow-step-data';
 import { findStepExecution, getChildSteps, getExecutableSteps, getTaskStepStatus, hasStepLiveTrace, type StepExecutionRecord } from './task-detail.helpers';
 
@@ -135,9 +135,9 @@ const ParallelChildProgress: React.FC<{
     >
       <div className="flex items-center gap-[var(--spacing-2)]">
         <span className="shrink-0 text-xs">
-          {status === 'completed' && <span style={{ color: 'var(--success)' }}>&#10003;</span>}
-          {status === 'running' && <span style={{ color: 'var(--warning)' }}>&#9203;</span>}
-          {status === 'pending' && <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>}
+          {status === 'completed' && <span className="text-[var(--success)]">&#10003;</span>}
+          {status === 'running' && <span className="text-[var(--warning)]">&#9203;</span>}
+          {status === 'pending' && <span className="text-[var(--on-surface-variant)]">&#9675;</span>}
         </span>
         <span className="flex-1 text-xs font-medium text-[var(--on-surface)]">{child.name}</span>
         {isRunning && (
@@ -220,13 +220,13 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ task: taskWith
   const getStepIcon = (status: string) => {
     switch (status) {
       case 'completed':
-        return <span style={{ color: 'var(--success)' }}>&#10003;</span>;
+        return <span className="text-[var(--success)]">&#10003;</span>;
       case 'running':
-        return <span style={{ color: 'var(--warning)' }}>&#9203;</span>;
+        return <span className="text-[var(--warning)]">&#9203;</span>;
       case 'failed':
-        return <span style={{ color: 'var(--error)' }}>&#10007;</span>;
+        return <span className="text-[var(--error)]">&#10007;</span>;
       default:
-        return <span style={{ color: 'var(--on-surface-variant)' }}>&#9675;</span>;
+        return <span className="text-[var(--on-surface-variant)]">&#9675;</span>;
     }
   };
 

@@ -1,9 +1,9 @@
+import type { AgencyChatMessage } from '@client/lilka/features/cowork/hooks/useAgencyChat';
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { ChatInput } from '@/client/lilka/components/molecules/ChatInput';
 import { ChatMessage as ChatMessageMolecule, TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import type { AgencyChatMessage } from '@client/lilka/features/cowork/hooks/useAgencyChat';
 
 interface AgencyChatProps {
   messages: AgencyChatMessage[];
