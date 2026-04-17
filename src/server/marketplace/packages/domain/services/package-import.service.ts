@@ -11,15 +11,7 @@ import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-fil
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageCommand,
-  PackageImportResult,
-  PackageSkill,
-  PackageStep,
-} from '../types/package.types';
+import type { LilkaPackage, PackageAgency, PackageAgent, PackageCommand, PackageImportResult, PackageSkill, PackageStep } from '../types/package.types';
 import { PackageValidatorService } from './package-validator.service';
 
 @Injectable()
@@ -123,11 +115,7 @@ export class PackageImportService {
     return saved.id;
   }
 
-  private async importAgent(
-    agent: PackageAgent,
-    skillIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importAgent(agent: PackageAgent, skillIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const agentRepo = manager.getRepository(AgentEntity);
     const permissionRepo = manager.getRepository(AgentToolPermissionEntity);
 
@@ -181,11 +169,7 @@ export class PackageImportService {
     return saved.id;
   }
 
-  private async importCommand(
-    command: PackageCommand,
-    agentIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importCommand(command: PackageCommand, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const commandRepo = manager.getRepository(CommandEntity);
 
     const agentId = agentIdMap.get(command.agentRef);
@@ -201,11 +185,7 @@ export class PackageImportService {
     return saved.id;
   }
 
-  private async importAgency(
-    agency: PackageAgency,
-    agentIdMap: Map<string, string>,
-    manager: EntityManager,
-  ): Promise<string> {
+  private async importAgency(agency: PackageAgency, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
     const agencyRepo = manager.getRepository(AgencyEntity);
     const stepRepo = manager.getRepository(StepEntity);
 
@@ -230,6 +210,7 @@ export class PackageImportService {
         const stepId = stepIdMap.get(step.name);
         const returnToId = stepIdMap.get(step.returnToStepRef);
         if (stepId && returnToId) {
+          // biome-ignore lint/suspicious/noExplicitAny: TypeORM deep partial type mismatch for relation update
           await stepRepo.update(stepId, { returnToStep: { id: returnToId } } as any);
         }
       }
@@ -277,10 +258,8 @@ export class PackageImportService {
     return saved.id;
   }
 
-  private async resolveUniqueName(
-    name: string,
-    repo: { findOne: (opts: any) => Promise<any> },
-  ): Promise<string> {
+  // biome-ignore lint/suspicious/noExplicitAny: generic repo shape for name-uniqueness probe across entity types
+  private async resolveUniqueName(name: string, repo: { findOne: (opts: any) => Promise<any> }): Promise<string> {
     const existing = await repo.findOne({ where: { name } });
     if (!existing) return name;
 

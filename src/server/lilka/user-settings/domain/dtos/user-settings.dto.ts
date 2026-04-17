@@ -53,4 +53,3 @@ export const MutationAddModelPreferenceOutput = UserSettingsResponseDto.Mutation
 export const MutationRemoveModelPreferenceOutput = UserSettingsResponseDto.MutationRemoveModelPreferenceResponse;
 export const QueryModelPreferencesOutput = UserSettingsResponseDto.QueryModelPreferencesResponse;
 export type UserSettingsDto = z.infer<typeof UserSettingsResponseDto.UserSettingsResponse>;
-

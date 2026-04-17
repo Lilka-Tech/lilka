@@ -64,4 +64,3 @@ export const MutationDeleteStepOutput = StepResponseDto.MutationDeleteStepOutput
 export const QueryStepsOutput = StepResponseDto.QueryStepsOutput;
 export const QueryStepByIdOutput = StepResponseDto.QueryStepByIdOutput;
 export const QueryStepsByAgencyOutput = StepResponseDto.QueryStepsByAgencyOutput;
-

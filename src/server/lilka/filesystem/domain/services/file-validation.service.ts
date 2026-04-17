@@ -11,6 +11,7 @@ export class FileValidationService {
   constructor(private readonly logger: PinoLogger) {}
 
   validatePath(userPath: string): string {
+    this.logger.debug({ userPathLength: userPath?.length ?? 0 }, 'Validating path');
     if (!userPath || userPath.length > MAX_PATH_LENGTH) {
       throw new Error('Invalid path');
     }
@@ -33,6 +34,7 @@ export class FileValidationService {
   }
 
   formatDirEntry(entry: { name: string; isDirectory: boolean; size?: number; mtime?: Date }): string {
+    this.logger.debug({ name: entry.name, isDirectory: entry.isDirectory }, 'Formatting directory entry');
     const type = entry.isDirectory ? 'd' : '-';
     const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
     const size = entry.size?.toString().padStart(10) || '0'.repeat(10);
@@ -41,6 +43,7 @@ export class FileValidationService {
   }
 
   handleFileError(error: unknown): never {
+    this.logger.debug({ hasError: error !== undefined && error !== null }, 'Handling file error');
     const message = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(message);
   }

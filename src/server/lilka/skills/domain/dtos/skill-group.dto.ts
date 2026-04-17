@@ -31,4 +31,3 @@ import { SkillGroupResponseDto } from '../../inbound/response-dtos/skill-group.r
 export const QuerySkillGroupsOutput = SkillGroupResponseDto.QuerySkillGroupsOutput;
 export const MutationDeleteSkillGroupOutput = SkillGroupResponseDto.MutationDeleteSkillGroupOutput;
 export const SkillGroupSchema = SkillGroupResponseDto.SkillGroupResponse;
-

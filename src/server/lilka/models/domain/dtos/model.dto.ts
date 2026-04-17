@@ -53,4 +53,3 @@ export const QueryModelsOutput = ModelResponseDto.QueryModelsResponse;
 export const QueryModelByIdOutput = ModelResponseDto.QueryModelByIdResponse;
 export const QueryModelsByProviderOutput = ModelResponseDto.QueryModelsByProviderResponse;
 export type ModelDto = z.infer<typeof ModelResponseDto.ModelResponse>;
-

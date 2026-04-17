@@ -53,6 +53,7 @@ export const QueryAgencyByIdInput = AgencyDto.QueryAgencyByIdInput;
 
 // Backward-compat re-exports from response DTOs
 export { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
+
 import { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
 export const MutationCreateAgencyOutput = AgencyResponseDto.MutationCreateAgencyOutput;
 export const MutationUpdateAgencyOutput = AgencyResponseDto.MutationUpdateAgencyOutput;

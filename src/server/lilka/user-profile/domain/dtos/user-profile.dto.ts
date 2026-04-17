@@ -22,4 +22,3 @@ import { UserProfileResponseDto } from '../../inbound/response-dtos/user-profile
 export const QueryProfileOutput = UserProfileResponseDto.QueryProfileResponse;
 export const MutationLinkProfileOutput = UserProfileResponseDto.MutationLinkProfileResponse;
 export const MutationUnlinkProfileOutput = UserProfileResponseDto.MutationUnlinkProfileResponse;
-

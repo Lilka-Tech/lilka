@@ -84,4 +84,3 @@ export const MutationUpdateAgentOutput = AgentResponseDto.MutationUpdateAgentOut
 export const MutationDeleteAgentOutput = AgentResponseDto.MutationDeleteAgentOutput;
 export const QueryAgentsOutput = AgentResponseDto.QueryAgentsOutput;
 export const QueryAgentByIdOutput = AgentResponseDto.QueryAgentByIdOutput;
-

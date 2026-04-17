@@ -43,6 +43,7 @@ export class CommandRepository {
 
   async update(id: string, data: Partial<CommandEntity>): Promise<void> {
     this.logger.info(`input=${JSON.stringify({ id, data })}`);
+    // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
     await this.repo.update(id as string, data as any);
     this.logger.info('completed');
   }

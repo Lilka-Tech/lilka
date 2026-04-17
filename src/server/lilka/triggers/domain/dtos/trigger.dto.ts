@@ -111,4 +111,3 @@ export const QueryTriggersOutput = TriggerResponseDto.QueryTriggersResponse;
 export const QueryTriggerByIdOutput = TriggerResponseDto.QueryTriggerByIdResponse;
 export const QueryValidateCronOutput = TriggerResponseDto.QueryValidateCronResponse;
 export type TriggerDto = z.infer<typeof TriggerResponseDto.TriggerResponse>;
-

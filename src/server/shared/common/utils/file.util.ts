@@ -26,12 +26,7 @@ export function validatePath(userPath: string): string {
   return resolved;
 }
 
-export function formatDirEntry(entry: {
-  name: string;
-  isDirectory: boolean;
-  size?: number;
-  mtime?: Date;
-}): string {
+export function formatDirEntry(entry: { name: string; isDirectory: boolean; size?: number; mtime?: Date }): string {
   const type = entry.isDirectory ? 'd' : '-';
   const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
   const size = entry.size?.toString().padStart(10) || '0'.repeat(10);
