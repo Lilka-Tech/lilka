@@ -6,7 +6,7 @@ import { AgentEntity } from '../entities/agent.entity';
 import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
 import type { AgentToolPermissionData } from '../types/agent.type';
 
-const AGENT_RELATIONS = ['model', 'skills', 'toolPermissions', 'toolPermissions.tool'] as const;
+const AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'toolPermissions', 'toolPermissions.tool'] as const;
 const AGENT_TOOL_RELATIONS = ['toolPermissions', 'toolPermissions.tool'] as const;
 
 export type { AgentToolPermissionData };
