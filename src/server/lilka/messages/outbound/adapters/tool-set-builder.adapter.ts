@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { jsonSchema, type ToolSet, tool } from 'ai';
+import { jsonSchema, tool } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolDiscoveryContract } from '../../domain/contracts/tool-discovery.contract';
-import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { type DomainToolSet, ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import type { ToolPermissionInput, ToolSetBuildOptions } from '../../domain/types/tool-set-builder.type';
 
@@ -51,7 +51,7 @@ export class ToolSetBuilderAdapter extends ToolSetBuilderContract {
     super();
   }
 
-  buildToolSet(permissions: ToolPermissionInput[], options?: ToolSetBuildOptions): ToolSet {
+  buildToolSet(permissions: ToolPermissionInput[], options?: ToolSetBuildOptions): DomainToolSet {
     this.logger.info(`input=permissions.length=${permissions.length}`);
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
 
