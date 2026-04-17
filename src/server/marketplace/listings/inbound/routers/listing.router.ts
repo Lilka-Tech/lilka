@@ -46,10 +46,14 @@ export class ListingRouter {
     };
   }
 
-  @Query({ input: z.string(), output: ListingResponseDto.ListingResponse })
+  @Query({ input: z.string(), output: ListingResponseDto.ListingResponse.nullable() })
   async getListingById(@Input() id: string) {
-    const listing = await this.getListingByIdUseCase.execute(id);
-    return this.listingFormatter.toListingResponse(listing);
+    try {
+      const listing = await this.getListingByIdUseCase.execute(id);
+      return this.listingFormatter.toListingResponse(listing);
+    } catch (err) {
+      return null;
+    }
   }
 
   @Query({ output: ListingResponseDto.ListingListResponse })
@@ -73,24 +77,25 @@ export class ListingRouter {
     return this.listingFormatter.toListingResponse(listing);
   }
 
-  @Mutation({ input: z.string(), output: ListingResponseDto.ListingResponse })
-  async publishListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
+  @Mutation({ input: z.object({ id: z.string() }), output: z.object({ success: z.boolean() }) })
+  async publishListing(@Ctx() ctx: MarketplaceContext, @Input() data: { id: string }) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.publishListingUseCase.execute(sellerId, listingId);
-    return this.listingFormatter.toListingResponse(listing);
+    await this.publishListingUseCase.execute(sellerId, data.id);
+    return { success: true };
   }
 
-  @Mutation({ input: z.string(), output: ListingResponseDto.ListingResponse })
-  async unlistListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
+  @Mutation({ input: z.object({ id: z.string() }), output: z.object({ success: z.boolean() }) })
+  async unlistListing(@Ctx() ctx: MarketplaceContext, @Input() data: { id: string }) {
     const sellerId = this.requireSellerId(ctx);
-    const listing = await this.unlistListingUseCase.execute(sellerId, listingId);
-    return this.listingFormatter.toListingResponse(listing);
+    await this.unlistListingUseCase.execute(sellerId, data.id);
+    return { success: true };
   }
 
-  @Mutation({ input: z.string(), output: z.void() })
-  async deleteListing(@Ctx() ctx: MarketplaceContext, @Input() listingId: string) {
+  @Mutation({ input: z.object({ id: z.string() }), output: z.object({ success: z.boolean() }) })
+  async deleteListing(@Ctx() ctx: MarketplaceContext, @Input() data: { id: string }) {
     const sellerId = this.requireSellerId(ctx);
-    await this.deleteListingUseCase.execute(sellerId, listingId);
+    await this.deleteListingUseCase.execute(sellerId, data.id);
+    return { success: true };
   }
 
   @Query({ input: z.string(), output: z.record(z.string(), z.any()) })

@@ -82,9 +82,9 @@ export class TriggerDtoHelper {
 
   static MutationCreateTriggerInput = TriggerDtoHelper.CreateTriggerSchema;
   static MutationUpdateTriggerInput = TriggerDtoHelper.UpdateTriggerSchema;
-  static MutationDeleteTriggerInput = z.string();
-  static QueryTriggerByIdInput = z.string();
-  static QueryValidateCronInput = z.string();
+  static MutationDeleteTriggerInput = z.object({ id: z.uuid() });
+  static QueryTriggerByIdInput = z.object({ id: z.uuid() });
+  static QueryValidateCronInput = z.object({ expression: z.string() });
 }
 
 export const CreateTriggerSchema = TriggerDtoHelper.CreateTriggerSchema;

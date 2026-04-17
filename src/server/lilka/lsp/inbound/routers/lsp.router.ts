@@ -5,8 +5,12 @@ import { ListLspSessionsUseCase } from '../../domain/use-cases/list-lsp-sessions
 import { SendLspMessageUseCase } from '../../domain/use-cases/send-lsp-message.use-case';
 import { StartLspSessionUseCase } from '../../domain/use-cases/start-lsp-session.use-case';
 import { SubscribeLspMessagesUseCase } from '../../domain/use-cases/subscribe-lsp-messages.use-case';
-import { LspDestroyInput, LspMessageOutput, LspSendInput, LspSessionOutput, LspSubscribeInput, StartLspSessionInput } from '../dtos/lsp.dtos';
+import { LspMessageOutput, LspSendInput, LspSessionOutput, StartLspSessionInput } from '../dtos/lsp.dtos';
 import { LspFormatter } from '../formatters/lsp.formatter';
+
+export const LspDestroyInput = z.object({ sessionId: z.string() });
+
+export const LspSubscribeInput = z.object({ sessionId: z.string() });
 
 @Router()
 export class LspRouter {
@@ -36,13 +40,14 @@ export class LspRouter {
     this.sendLspMessageUseCase.execute(data);
   }
 
-  @Mutation({ input: LspDestroyInput })
-  destroySession(@Input() sessionId: string) {
-    this.destroyLspSessionUseCase.execute(sessionId);
+  @Mutation({ input: LspDestroyInput, output: z.object({ success: z.boolean() }) })
+  async destroySession(@Input() data: { sessionId: string }) {
+    this.destroyLspSessionUseCase.execute(data.sessionId);
+    return { success: true };
   }
 
   @Subscription({ input: LspSubscribeInput, output: LspMessageOutput })
-  async *subscribe(@Input() sessionId: string) {
-    yield* this.subscribeLspMessagesUseCase.execute(sessionId);
+  async *subscribe(@Input() data: { sessionId: string }) {
+    yield* this.subscribeLspMessagesUseCase.execute(data.sessionId);
   }
 }

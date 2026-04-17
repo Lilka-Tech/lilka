@@ -36,13 +36,17 @@ export namespace TaskDto {
   export const MutationCreateTaskInput = CreateInput;
   export const MutationCreateTasksInput = z.array(CreateInput);
   export const MutationUpdateTaskInput = UpdateInput;
-  export const MutationDeleteTaskInput = z.string();
-  export const MutationRetryTaskInput = z.uuid();
-  export const QueryTaskByIdInput = z.string();
-  export const QueryTasksByAgencyInput = z.string();
-  export const QueryTasksByStatusInput = TaskStatusEnum;
-  export const SubscriptionTasksUpdatedInput = z.string();
-  export const SubscriptionTaskProgressInput = z.uuid();
+  export const MutationDeleteTaskInput = z.object({ id: z.uuid() });
+  export const MutationRetryTaskInput = z.object({ id: z.uuid() });
+  export const QueryTaskByIdInput = z.object({ id: z.uuid() });
+  export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid() });
+  export const QueryTasksByStatusInput = z.object({
+    status: z.enum(['pending', 'running', 'completed', 'failed']),
+  });
+  export const SubscriptionTaskProgressInput = z.object({ taskId: z.uuid() });
+  export const SubscriptionTasksUpdatedInput = z.object({
+    agencyId: z.uuid().optional(),
+  });
 }
 
 export type CreateTaskInput = z.infer<typeof TaskDto.CreateInput>;

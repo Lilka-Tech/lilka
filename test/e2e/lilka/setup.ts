@@ -21,12 +21,15 @@ import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { HttpModule } from '@/server/shared/common/http.module';
 
-const entitiesPath = path.join(__dirname, '../../src/**/*.entity{.ts,.js}');
+const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
 }
+
+import { TRPCModule } from 'nestjs-trpc';
+import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 
 export async function createE2EApp(modules: any[] = []) {
   const builder = Test.createTestingModule({
@@ -37,6 +40,9 @@ export async function createE2EApp(modules: any[] = []) {
         entities: [entitiesPath],
         synchronize: true,
         autoLoadEntities: true,
+      }),
+      TRPCModule.forRoot({
+        logger: new DeferredTrpcLogger(),
       }),
       EventEmitterModule.forRoot(),
       HttpModule,

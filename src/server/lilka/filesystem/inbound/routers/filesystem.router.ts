@@ -38,10 +38,10 @@ export class FilesystemRouter {
     input: ListDirectoryInput,
     output: FilesystemResponseDto.ListDirectoryResponse,
   })
-  async listDirectory(@Input() path: string) {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+  async listDirectory(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.listDirectoryUseCase.execute(path);
+      const result = await this.listDirectoryUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -54,10 +54,10 @@ export class FilesystemRouter {
     input: ReadFileInput,
     output: FilesystemResponseDto.ReadFileResponse,
   })
-  async readFile(@Input() path: string) {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+  async readFile(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.readFileUseCase.execute(path);
+      const result = await this.readFileUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -70,10 +70,10 @@ export class FilesystemRouter {
     input: ReadFileBinaryInput,
     output: FilesystemResponseDto.ReadFileBinaryResponse,
   })
-  async readFileBinary(@Input() path: string) {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+  async readFileBinary(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.readFileBinaryUseCase.execute(path);
+      const result = await this.readFileBinaryUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -86,10 +86,10 @@ export class FilesystemRouter {
     input: FileStatInput,
     output: FilesystemResponseDto.FileStatResponse,
   })
-  async getFileStat(@Input() path: string) {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+  async getFileStat(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.getFileStatUseCase.execute(path);
+      const result = await this.getFileStatUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -118,10 +118,10 @@ export class FilesystemRouter {
     input: DeleteFileInput,
     output: FilesystemResponseDto.DeleteFileResponse,
   })
-  async deleteFile(@Input() path: string) {
-    this.logger.info(`input=${JSON.stringify({ path })}`);
+  async deleteFile(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteFileUseCase.execute(path);
+      const result = await this.deleteFileUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
