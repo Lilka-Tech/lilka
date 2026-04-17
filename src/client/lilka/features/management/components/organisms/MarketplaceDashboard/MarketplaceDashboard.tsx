@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
+import { PublishModal } from './PublishModal';
 
 type ListingType = 'agency' | 'agent' | 'skill' | 'all';
 
@@ -32,16 +33,17 @@ const formatCount = (n: number): string => {
  * Editorial marketplace browser.
  *
  * Proxies the standalone marketplace server via `trpc.marketplaceRouter.*`.
- * Ships browse + search + detail + install; publish is deferred (the publish
- * procedure exists on the server, but the client UI to select a local
- * agency/agent/skill and serialise it to `packageJson` is intentionally out
- * of scope for this phase).
+ * Ships browse + search + detail + install, plus a "Publicar" entry point
+ * that opens `PublishModal` for the select-entity → fill-details → publish
+ * flow (exports a local agency/agent/skill via `packageRouter.*` and POSTs
+ * it through `marketplaceRouter.publishListing`).
  */
 export const MarketplaceDashboard: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<ListingType>('all');
   const [searchInput, setSearchInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
 
   const listingsQuery = trpc.marketplaceRouter.listListings.useQuery(
     {
@@ -137,11 +139,17 @@ export const MarketplaceDashboard: React.FC = () => {
   return (
     <div className="h-full overflow-y-auto bg-bg px-[var(--spacing-8)] py-[var(--spacing-8)]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-[var(--spacing-6)]">
-        <header className="flex flex-col gap-[var(--spacing-2)]">
-          <h1 className="font-display text-[length:var(--text-3xl)] leading-[var(--leading-tight)] tracking-[-0.015em] text-fg">Marketplace</h1>
-          <p className="font-editorial italic text-[length:var(--text-base)] leading-[var(--leading-snug)] text-fg-muted">
-            Agencies, agents, and skills published by the community — installable into your local lilka in one click.
-          </p>
+        <header className="flex flex-col gap-[var(--spacing-3)] md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-[var(--spacing-2)]">
+            <h1 className="font-display text-[length:var(--text-3xl)] leading-[var(--leading-tight)] tracking-[-0.015em] text-fg">Marketplace</h1>
+            <p className="font-editorial italic text-[length:var(--text-base)] leading-[var(--leading-snug)] text-fg-muted">
+              Agencies, agents, and skills published by the community — installable into your local lilka in one click.
+            </p>
+          </div>
+          <Button variant="primary" onClick={() => setPublishOpen(true)} data-testid="marketplace-publish-button" className="md:mt-[var(--spacing-1)]">
+            <Icon name="upload" size={16} className="mr-[var(--spacing-2)]" />
+            Publicar
+          </Button>
         </header>
 
         <section className="flex flex-col gap-[var(--spacing-4)]">
@@ -341,6 +349,8 @@ export const MarketplaceDashboard: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <PublishModal open={publishOpen} onClose={() => setPublishOpen(false)} />
     </div>
   );
 };
