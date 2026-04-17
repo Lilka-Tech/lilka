@@ -76,8 +76,12 @@ export class MarketplaceHttpAdapter extends MarketplaceContract {
   }
 
   async publishListing(input: PublishListingInput): Promise<PublishListingOutput> {
+    // Marketplace's listingRouter.createListing returns the full listing;
+    // publishListing takes `{ id }` and returns `{ success }`. To keep the
+    // proxy contract returning a ListingDetail we re-fetch after publishing.
     const created = await this.mutation<PublishListingOutput>('listingRouter.createListing', input);
-    return this.mutation<PublishListingOutput>('listingRouter.publishListing', created.id);
+    await this.mutation<{ success: boolean }>('listingRouter.publishListing', { id: created.id });
+    return this.getListing(created.id);
   }
 
   async downloadPackage(listingId: string): Promise<Record<string, unknown>> {
