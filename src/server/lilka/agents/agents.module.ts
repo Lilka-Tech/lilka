@@ -42,6 +42,6 @@ import { AgentSeed } from './outbound/seed/agents.seed';
       useClass: AgentAdapter,
     },
   ],
-  exports: [AgentServiceContract],
+  exports: [AgentServiceContract, QueryAgentByIdUseCase, QueryAgentsUseCase],
 })
 export class AgentsModule {}
