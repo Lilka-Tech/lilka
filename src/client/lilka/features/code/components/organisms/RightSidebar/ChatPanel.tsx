@@ -1,10 +1,10 @@
+import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
+import { useAgencyChat } from '@client/lilka/features/code/hooks/useAgencyChat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TypingIndicator } from '@/client/lilka/components/molecules/ChatMessage/ChatMessage';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { cn } from '@/client/lilka/lib/utils';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
-import { useEditor } from '../../../contexts/EditorContext';
-import { useAgencyChat } from '../../../hooks/useAgencyChat';
 import { EntityInfoPanel } from './EntityInfoPanel';
 import { EntityPicker } from './EntityPicker';
 

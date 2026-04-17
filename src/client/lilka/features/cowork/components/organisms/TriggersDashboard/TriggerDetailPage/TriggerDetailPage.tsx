@@ -9,7 +9,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { cn } from '@/client/lilka/lib/utils';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
-import { useTriggersData } from '../../../../hooks/useTriggersData';
+import { useTriggersData } from '@client/lilka/features/cowork/hooks/useTriggersData';
 import { TriggerFormFields } from '../TriggerFormFields';
 import type { TriggerForm } from '../trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';

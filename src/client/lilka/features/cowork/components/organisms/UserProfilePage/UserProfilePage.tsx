@@ -2,7 +2,7 @@ import type React from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { useUserProfileData } from '../../../hooks/useUserProfileData';
+import { useUserProfileData } from '@client/lilka/features/cowork/hooks/useUserProfileData';
 
 const FIELD_CLASS = 'flex justify-between border-b border-[var(--outline-variant)] py-[var(--spacing-2)]';
 const FIELD_LABEL_CLASS = 'text-[length:var(--text-sm)] text-[var(--on-surface-variant)]';

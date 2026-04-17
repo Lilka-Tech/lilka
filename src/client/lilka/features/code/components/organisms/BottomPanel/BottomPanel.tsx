@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { cn } from '@/client/lilka/lib/utils';
-import { useBottomPanelTerminal } from '../../../hooks/useBottomPanelTerminal';
-import { useProject } from '../../../contexts/ProjectContext';
-import { useTerminalContext } from '../../../contexts/TerminalContext';
+import { useBottomPanelTerminal } from '@client/lilka/features/code/hooks/useBottomPanelTerminal';
+import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { useTerminalContext } from '@client/lilka/features/code/contexts/TerminalContext';
 import { TerminalPanel } from './TerminalPanel';
 
 interface BottomPanelProps {

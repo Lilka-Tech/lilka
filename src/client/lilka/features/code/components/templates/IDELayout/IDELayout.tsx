@@ -2,7 +2,7 @@ import { Allotment } from 'allotment';
 import 'allotment/dist/style.css';
 import type { ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import type { PanelVisibility } from '../../../hooks/usePanelLayout';
+import type { PanelVisibility } from '@client/lilka/features/code/hooks/usePanelLayout';
 
 interface IdeLayoutProps {
   titleBar: ReactNode;

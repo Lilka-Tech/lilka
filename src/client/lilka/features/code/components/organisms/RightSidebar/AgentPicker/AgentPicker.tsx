@@ -1,4 +1,4 @@
-import { useAgentPickerData } from '../../../../hooks/useAgentPickerData';
+import { useAgentPickerData } from '@client/lilka/features/code/hooks/useAgentPickerData';
 
 interface AgentPickerProps {
   selectedAgentId: string | null;
@@ -8,20 +8,11 @@ interface AgentPickerProps {
 export function AgentPicker({ selectedAgentId, onSelect }: AgentPickerProps) {
   const { agents } = useAgentPickerData();
   return (
-    <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--outline-variant)' }}>
+    <div className="border-b border-[color:var(--outline-variant)] px-3 py-2">
       <select
         value={selectedAgentId || ''}
         onChange={(e) => onSelect(e.target.value)}
-        style={{
-          width: '100%',
-          padding: '6px 8px',
-          background: 'var(--surface-container-highest)',
-          color: 'var(--on-surface)',
-          border: '1px solid var(--outline)',
-          borderRadius: 'var(--radius-md)',
-          fontSize: 'var(--text-xs)',
-          fontFamily: 'var(--font-family-base)',
-        }}
+        className="w-full rounded-[var(--radius-md)] border border-[color:var(--outline)] bg-[color:var(--surface-container-highest)] px-2 py-1.5 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface)]"
       >
         <option value="">Select an agent...</option>
         {agents?.map((agent) => (

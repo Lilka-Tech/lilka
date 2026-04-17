@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { useEditor } from '../../../../contexts/EditorContext';
-import { useProject } from '../../../../contexts/ProjectContext';
-import { useFileTree } from '../../../../hooks/useFileTree';
-import { FileTreeNode } from '../../../FileTreeNode/FileTreeNode';
+import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
+import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
+import { FileTreeNode } from '@client/lilka/features/code/components/FileTreeNode/FileTreeNode';
 
 export function FileExplorer() {
   const { projectRoot } = useProject();

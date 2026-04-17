@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type { ModelOption } from '../../../hooks/useModels';
-import { useModels } from '../../../hooks/useModels';
+import type { ModelOption } from '@client/lilka/features/cowork/hooks/useModels';
+import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
 import {
   type AgentSkillRecord,
   type AgentToolPermissionRecord,

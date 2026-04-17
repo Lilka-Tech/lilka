@@ -1,7 +1,7 @@
 import type React from 'react';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { useFileContentData } from '../../../hooks/useFileContentData';
+import { useFileContentData } from '@client/lilka/features/cowork/hooks/useFileContentData';
 import { useSelection } from '../../pages/Workspace/WorkspaceContext';
 
 export interface CodeEditorAreaProps {

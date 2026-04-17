@@ -8,9 +8,9 @@ import { SearchableSelect } from '@/client/lilka/components/molecules/Searchable
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { cn } from '@/client/lilka/lib/utils';
-import { useAgentChat } from '../../../hooks/useAgentChat';
-import { useAgentHistoryData } from '../../../hooks/useAgentHistoryData';
-import { useModels } from '../../../hooks/useModels';
+import { useAgentChat } from '@client/lilka/features/cowork/hooks/useAgentChat';
+import { useAgentHistoryData } from '@client/lilka/features/cowork/hooks/useAgentHistoryData';
+import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
 import { ModalityBadges } from '../../ModalityBadges/ModalityBadges';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 

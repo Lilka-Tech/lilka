@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
-import { useCommandExecution } from '../../../hooks/useExecution';
+import { useCommandExecution } from '@client/lilka/features/cowork/hooks/useExecution';
 
 interface CommandExecutionModalProps {
   commandId: string;

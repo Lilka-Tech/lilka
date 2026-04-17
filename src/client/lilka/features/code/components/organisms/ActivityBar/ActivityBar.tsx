@@ -1,5 +1,5 @@
 import { Icon, type IconName } from '@/client/lilka/components/ui/icon';
-import type { ActivityPanel } from '../../../hooks/useActivityBar';
+import type { ActivityPanel } from '@client/lilka/features/code/hooks/useActivityBar';
 import { ActivityBarIcon } from '../../ActivityBarIcon/ActivityBarIcon';
 
 interface ActivityBarProps {

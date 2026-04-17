@@ -1,7 +1,7 @@
+import { useFolderBrowserData } from '@client/lilka/features/code/hooks/useFolderBrowserData';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { useFolderBrowserData } from '../../../hooks/useFolderBrowserData';
 
 interface FolderBrowserProps {
   onSelect: (absolutePath: string) => void;
@@ -73,7 +73,7 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
             <Icon name="arrow-left" size={14} />
           </button>
           {breadcrumbSegments.map((seg, i) => (
-            <span key={seg.path} style={{ display: 'contents' }}>
+            <span key={seg.path} className="contents">
               {i > 0 && <span className="mx-[1px] text-[color:var(--on-surface-variant)] opacity-50">/</span>}
               <button
                 type="button"

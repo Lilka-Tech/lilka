@@ -8,7 +8,7 @@ import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Input } from '@/client/lilka/components/ui/input';
 import { cn } from '@/client/lilka/lib/utils';
-import { ModalityBadges } from '../../../ModalityBadges/ModalityBadges';
+import { ModalityBadges } from '@client/lilka/features/cowork/components/ModalityBadges/ModalityBadges';
 
 const stepNodeBase = cn(
   'group/step-node',

@@ -1,5 +1,5 @@
 import { cn } from '@/client/lilka/lib/utils';
-import type { OpenFile } from '../../../contexts/EditorContext';
+import type { OpenFile } from '@client/lilka/features/code/contexts/EditorContext';
 
 interface TabBarProps {
   tabs: OpenFile[];
