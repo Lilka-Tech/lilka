@@ -1,10 +1,10 @@
+import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { useActivityBar } from '@client/lilka/features/code/hooks/useActivityBar';
+import { useKeybindings } from '@client/lilka/features/code/hooks/useKeybindings';
+import { usePanelLayout } from '@client/lilka/features/code/hooks/usePanelLayout';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { useProject } from '../../../contexts/ProjectContext';
-import { useActivityBar } from '../../../hooks/useActivityBar';
-import { useKeybindings } from '../../../hooks/useKeybindings';
-import { usePanelLayout } from '../../../hooks/usePanelLayout';
 import { ActivityBar } from '../../organisms/ActivityBar/ActivityBar';
 import { BottomPanel } from '../../organisms/BottomPanel/BottomPanel';
 import { EditorArea } from '../../organisms/EditorArea/EditorArea';

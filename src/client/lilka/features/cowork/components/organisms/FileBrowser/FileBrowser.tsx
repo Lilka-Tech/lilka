@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
-import { useFileBrowserData } from '../../../hooks/useFileBrowserData';
+import { useFileBrowserData } from '@client/lilka/features/cowork/hooks/useFileBrowserData';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 
 const root = 'h-full flex flex-col';

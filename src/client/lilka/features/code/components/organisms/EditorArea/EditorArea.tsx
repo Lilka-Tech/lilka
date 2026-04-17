@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { trpcClient } from '@/client/lilka/service';
-import { useEditorTabs } from '../../../hooks/useEditorTabs';
-import { useMonacoEditor } from '../../../hooks/useMonacoEditor';
+import { useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
+import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
 import { TabBar } from './TabBar';
 
 interface EditorAreaProps {

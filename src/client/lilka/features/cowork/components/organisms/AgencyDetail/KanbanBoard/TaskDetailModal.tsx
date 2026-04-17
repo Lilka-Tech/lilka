@@ -9,9 +9,9 @@ import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { cn } from '@/client/lilka/lib/utils';
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
-import type { TaskWithPosition } from '../../../../hooks/useKanbanTasks';
-import { useStepsByAgencyData } from '../../../../hooks/useStepsByAgencyData';
-import type { StepProgress, ToolCallProgress } from '../../../../hooks/useTaskProgress';
+import type { TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
+import { useStepsByAgencyData } from '@client/lilka/features/cowork/hooks/useStepsByAgencyData';
+import type { StepProgress, ToolCallProgress } from '@client/lilka/features/cowork/hooks/useTaskProgress';
 import { type StepData, toStepData } from '../WorkflowBuilder/workflow-step-data';
 import { findStepExecution, getChildSteps, getExecutableSteps, getTaskStepStatus, hasStepLiveTrace, type StepExecutionRecord } from './task-detail.helpers';
 

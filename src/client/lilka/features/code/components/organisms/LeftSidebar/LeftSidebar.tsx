@@ -1,4 +1,4 @@
-import type { ActivityPanel } from '../../../hooks/useActivityBar';
+import type { ActivityPanel } from '@client/lilka/features/code/hooks/useActivityBar';
 import { FileExplorer } from './FileExplorer/FileExplorer';
 import { SearchPanel } from './SearchPanel/SearchPanel';
 
@@ -8,13 +8,7 @@ interface LeftSidebarProps {
 
 export function LeftSidebar({ activePanel }: LeftSidebarProps) {
   return (
-    <div
-      style={{
-        height: '100%',
-        background: 'var(--surface-container)',
-        borderRight: '1px solid var(--outline-variant)',
-      }}
-    >
+    <div className="h-full border-r border-[color:var(--outline-variant)] bg-[color:var(--surface-container)]">
       {activePanel === 'files' && <FileExplorer />}
       {activePanel === 'search' && <SearchPanel />}
     </div>

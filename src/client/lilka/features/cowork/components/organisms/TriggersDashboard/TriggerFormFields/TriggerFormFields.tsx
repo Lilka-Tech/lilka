@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Input } from '@/client/lilka/components/ui/input';
 import { cn } from '@/client/lilka/lib/utils';
-import { useCronValidation } from '../../../../hooks/useCronValidation';
+import { useCronValidation } from '@client/lilka/features/cowork/hooks/useCronValidation';
 import type { CronTriggerForm, FileWatchTriggerForm, TriggerForm } from '../trigger-form.types';
 import { DEFAULT_CRON_FORM, DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';
 import {

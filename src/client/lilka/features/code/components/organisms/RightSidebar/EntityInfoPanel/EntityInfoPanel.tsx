@@ -1,4 +1,4 @@
-import { useEntityInfoData } from '../../../../hooks/useEntityInfoData';
+import { useEntityInfoData } from '@client/lilka/features/code/hooks/useEntityInfoData';
 import type { EntitySelection } from '../EntityPicker';
 
 interface EntityInfoPanelProps {

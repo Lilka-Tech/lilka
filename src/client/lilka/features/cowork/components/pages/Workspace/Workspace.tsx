@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { useEntityChangePolling } from '../../../hooks/useEntityChangePolling';
+import { useEntityChangePolling } from '@client/lilka/features/cowork/hooks/useEntityChangePolling';
 import { AgenciesDashboard } from '../../organisms/AgenciesDashboard/AgenciesDashboard';
 import { AgencyDetailPage } from '../../organisms/AgencyDetail/AgencyDetailPage';
 import { AgentDetailPage } from '../../organisms/AgentDetail/AgentDetailPage';

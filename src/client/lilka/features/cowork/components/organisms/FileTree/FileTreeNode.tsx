@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { useDirectoryListingData } from '../../../hooks/useDirectoryListingData';
+import { useDirectoryListingData } from '@client/lilka/features/cowork/hooks/useDirectoryListingData';
 
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git', '.next', 'dist', '.turbo']);
 

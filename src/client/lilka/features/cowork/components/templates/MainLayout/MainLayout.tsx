@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
+import { cn } from '@/client/lilka/lib/utils';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 
 export interface MainLayoutProps {
@@ -15,9 +16,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ leftSidebar, centerWorks
   const [rightWidth, setRightWidth] = useState(320);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileRightOpen, setMobileRightOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
-  );
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
   const isDragging = useRef(false);
   const leftDrawerRef = useRef<HTMLElement | null>(null);
   const rightDrawerRef = useRef<HTMLElement | null>(null);
@@ -172,9 +171,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ leftSidebar, centerWorks
             aria-label="Árvore de arquivos"
             aria-hidden={!mobileLeftOpen}
             tabIndex={-1}
-            className={`fixed inset-y-0 left-0 z-[var(--z-overlay)] w-[min(85vw,320px)] overflow-hidden border-r border-[var(--outline-variant)] bg-surface-basis transition-transform duration-base ${
-              mobileLeftOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
-            }`}
+            className={cn(
+              'fixed inset-y-0 left-0 z-[var(--z-overlay)] w-[min(85vw,320px)] overflow-hidden border-r border-[var(--outline-variant)] bg-surface-basis transition-transform duration-base',
+              mobileLeftOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none',
+            )}
           >
             {leftSidebar}
           </aside>
@@ -186,9 +186,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ leftSidebar, centerWorks
             aria-label="Chat"
             aria-hidden={!mobileRightOpen}
             tabIndex={-1}
-            className={`fixed inset-y-0 right-0 z-[var(--z-overlay)] w-[min(85vw,320px)] overflow-hidden border-l border-[var(--outline-variant)] bg-surface-basis transition-transform duration-base ${
-              mobileRightOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
-            }`}
+            className={cn(
+              'fixed inset-y-0 right-0 z-[var(--z-overlay)] w-[min(85vw,320px)] overflow-hidden border-l border-[var(--outline-variant)] bg-surface-basis transition-transform duration-base',
+              mobileRightOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none',
+            )}
           >
             {rightSidebar}
           </aside>

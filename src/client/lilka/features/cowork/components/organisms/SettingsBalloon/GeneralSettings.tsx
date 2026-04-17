@@ -6,7 +6,7 @@ import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
-import { useGeneralSettings } from '../../../hooks/useGeneralSettings';
+import { useGeneralSettings } from '@client/lilka/features/cowork/hooks/useGeneralSettings';
 import { buildUserSettingsUpdateInput, createUserSettingsFormState, type UserSettingsFormState } from '../UserSettings/user-settings-form';
 
 const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';

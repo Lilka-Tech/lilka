@@ -11,8 +11,8 @@ import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import type { TaskData } from '../../../hooks/useKanbanTasks';
-import { useTasksData } from '../../../hooks/useTasksData';
+import type { TaskData } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
+import { useTasksData } from '@client/lilka/features/cowork/hooks/useTasksData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 

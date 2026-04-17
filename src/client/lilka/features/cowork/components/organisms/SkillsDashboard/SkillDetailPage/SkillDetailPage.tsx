@@ -10,7 +10,7 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useDebouncedCallback } from '@/client/lilka/hooks/useDebounce';
 import { cn } from '@/client/lilka/lib/utils';
-import { useSkillsData } from '../../../../hooks/useSkillsData';
+import { useSkillsData } from '@client/lilka/features/cowork/hooks/useSkillsData';
 import { SkillIDE } from '../SkillIDE';
 import {
   skillDangerZone,

@@ -1,8 +1,9 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
+import { cn } from '@/client/lilka/lib/utils';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import { DirectoryPicker } from './DirectoryPicker';
 import { useAgencySettings } from './useAgencySettings';
@@ -41,7 +42,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
   return (
     <div className="flex flex-col gap-[var(--spacing-3)] rounded-md border border-[var(--outline-variant)] bg-[hsl(var(--surface-container-low))] p-[var(--spacing-4)]">
       <div className={rowCls}>
-        <div className={`${fieldCls} flex-[0.7]`}>
+        <div className={cn(fieldCls, 'flex-[0.7]')}>
           <span className={labelCls}>Nome</span>
           <Input fullWidth value={agencyForm.name} onChange={(e) => handleAgencyChange('name', e.target.value)} />
         </div>
@@ -72,7 +73,7 @@ export const AgencySettingsBar: React.FC<AgencySettingsBarProps> = ({ agency, ag
             />
           )}
         </div>
-        <div className={`${fieldCls} max-w-[120px]`}>
+        <div className={cn(fieldCls, 'max-w-[120px]')}>
           <span className={labelCls}>Formato</span>
           <Select
             fullWidth

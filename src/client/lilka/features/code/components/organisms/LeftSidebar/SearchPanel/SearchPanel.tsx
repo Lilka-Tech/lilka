@@ -1,6 +1,6 @@
-import { useEditor } from '../../../../contexts/EditorContext';
-import { useProject } from '../../../../contexts/ProjectContext';
-import { useProjectSearch } from '../../../../hooks/useProjectSearch';
+import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
+import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
+import { useProjectSearch } from '@client/lilka/features/code/hooks/useProjectSearch';
 
 export function SearchPanel() {
   const { projectRoot } = useProject();

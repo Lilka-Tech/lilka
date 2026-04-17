@@ -1,6 +1,7 @@
 import { useAuth } from '@client/lilka/contexts/AuthContext';
 import type React from 'react';
 import { Icon } from '@/client/lilka/components/ui/icon';
+import { cn } from '@/client/lilka/lib/utils';
 
 export interface LoginButtonProps {
   onProfileClick?: () => void;
@@ -16,7 +17,7 @@ export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
 
   if (isLoading) {
     return (
-      <div className={`${BASE_CLASSES} pointer-events-none`}>
+      <div className={cn(BASE_CLASSES, 'pointer-events-none')}>
         <div className="h-5 w-full animate-pulse rounded-[var(--radius-lg)] bg-[var(--surface-container-high)]" />
       </div>
     );
@@ -24,7 +25,7 @@ export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
 
   if (isAuthenticated && user) {
     return (
-      <button type="button" className={`${BASE_CLASSES} cursor-pointer`} onClick={onProfileClick} title={user.name ?? user.email ?? 'Profile'}>
+      <button type="button" className={cn(BASE_CLASSES, 'cursor-pointer')} onClick={onProfileClick} title={user.name ?? user.email ?? 'Profile'}>
         {user.picture ? <img src={user.picture} alt="" className="h-6 w-6 rounded-full object-cover" /> : <Icon name="user" size={16} />}
         <span className="overflow-hidden text-ellipsis whitespace-nowrap">{user.name ?? user.email ?? 'Profile'}</span>
       </button>
@@ -32,7 +33,7 @@ export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
   }
 
   return (
-    <button type="button" className={`${BASE_CLASSES} cursor-pointer`} onClick={login}>
+    <button type="button" className={cn(BASE_CLASSES, 'cursor-pointer')} onClick={login}>
       <Icon name="user" size={16} />
       <span className="overflow-hidden text-ellipsis whitespace-nowrap">Sign in</span>
     </button>

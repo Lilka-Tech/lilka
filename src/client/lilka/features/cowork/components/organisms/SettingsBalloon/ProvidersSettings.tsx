@@ -7,7 +7,7 @@ import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Input } from '@/client/lilka/components/ui/input';
 import { cn } from '@/client/lilka/lib/utils';
-import { useProvidersSettings } from '../../../hooks/useProvidersSettings';
+import { useProvidersSettings } from '@client/lilka/features/cowork/hooks/useProvidersSettings';
 
 interface ProviderState {
   id: string;

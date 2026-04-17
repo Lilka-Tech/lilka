@@ -4,7 +4,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
-import { useSkillsData } from '../../../../hooks/useSkillsData';
+import { useSkillsData } from '@client/lilka/features/cowork/hooks/useSkillsData';
 
 export const OnlineSkillDetailPage: React.FC = () => {
   const { selectedOnlineSkill, setActivePanel } = useWorkspace();

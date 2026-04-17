@@ -1,6 +1,7 @@
+import { useEntityPickerData } from '@client/lilka/features/code/hooks/useEntityPickerData';
 import { useMemo, useState } from 'react';
 import { SearchableSelect } from '@/client/lilka/components/molecules/SearchableSelect';
-import { useEntityPickerData } from '../../../../hooks/useEntityPickerData';
+import { cn } from '@/client/lilka/lib/utils';
 
 export type EntityType = 'agent' | 'agency';
 
@@ -48,25 +49,24 @@ export function EntityPicker({ selection, onSelect }: EntityPickerProps) {
 
   const currentId = selection?.type === activeTab ? selection.id : '';
 
+  const tabClass = (isActive: boolean) =>
+    cn(
+      'cursor-pointer border-none bg-transparent px-1.5 py-[2px] font-[var(--font-family-base)] text-[10px] font-medium text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),color_var(--transition-fast)]',
+      'hover:bg-[color:var(--surface-container-high)]',
+      isActive && 'bg-[color:var(--surface-container-highest)] text-[color:var(--on-surface)]',
+    );
+
   return (
-    <div className="entity-picker">
-      <div className="entity-picker__tabs">
-        <button
-          type="button"
-          className={`entity-picker__tab ${activeTab === 'agent' ? 'entity-picker__tab--active' : ''}`}
-          onClick={() => handleTabChange('agent')}
-        >
+    <div className="flex items-center gap-2 border-b border-[color:var(--outline-variant)] px-2 py-1.5">
+      <div className="flex flex-shrink-0 gap-0 overflow-hidden rounded-[var(--radius-sm)] border border-[color:var(--outline-variant)]">
+        <button type="button" className={tabClass(activeTab === 'agent')} onClick={() => handleTabChange('agent')}>
           Agents
         </button>
-        <button
-          type="button"
-          className={`entity-picker__tab ${activeTab === 'agency' ? 'entity-picker__tab--active' : ''}`}
-          onClick={() => handleTabChange('agency')}
-        >
+        <button type="button" className={tabClass(activeTab === 'agency')} onClick={() => handleTabChange('agency')}>
           Agencies
         </button>
       </div>
-      <div className="entity-picker__select-wrapper">
+      <div className="min-w-0 flex-1">
         <SearchableSelect
           options={options}
           value={currentId}

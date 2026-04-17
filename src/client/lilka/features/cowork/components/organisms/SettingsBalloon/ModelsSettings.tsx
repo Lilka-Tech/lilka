@@ -8,8 +8,8 @@ import { Input } from '@/client/lilka/components/ui/input';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { cn } from '@/client/lilka/lib/utils';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
-import { useModels } from '../../../hooks/useModels';
-import { useModelsSettings } from '../../../hooks/useModelsSettings';
+import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
+import { useModelsSettings } from '@client/lilka/features/cowork/hooks/useModelsSettings';
 
 const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
 
