@@ -84,97 +84,100 @@ export function useTaskProgress(taskId: string, enabled: boolean) {
     }
   }, [enabled, taskId]);
 
-  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(taskId, {
-    enabled: enabled && !!taskId,
-    onData: (raw) => {
-      const chunk = raw as unknown as TaskProgressChunk;
-      setSteps((prev) => {
-        const next = new Map(prev);
+  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(
+    { taskId: taskId ?? '' },
+    {
+      enabled: enabled && !!taskId,
+      onData: (raw) => {
+        const chunk = raw as unknown as TaskProgressChunk;
+        setSteps((prev) => {
+          const next = new Map(prev);
 
-        switch (chunk.type) {
-          case 'step-start': {
-            if (chunk.stepId) {
-              // If we had a fallback, migrate its data to the real step
-              const fallback = next.get(FALLBACK_STEP_ID);
-              if (fallback) {
-                next.delete(FALLBACK_STEP_ID);
-                next.set(chunk.stepId, {
-                  ...fallback,
-                  stepId: chunk.stepId,
-                  stepName: chunk.stepName || '',
-                });
-              } else {
-                next.set(chunk.stepId, {
-                  stepId: chunk.stepId,
-                  stepName: chunk.stepName || '',
-                  text: '',
-                  reasoning: '',
-                  toolCalls: [],
-                  status: 'running',
-                });
+          switch (chunk.type) {
+            case 'step-start': {
+              if (chunk.stepId) {
+                // If we had a fallback, migrate its data to the real step
+                const fallback = next.get(FALLBACK_STEP_ID);
+                if (fallback) {
+                  next.delete(FALLBACK_STEP_ID);
+                  next.set(chunk.stepId, {
+                    ...fallback,
+                    stepId: chunk.stepId,
+                    stepName: chunk.stepName || '',
+                  });
+                } else {
+                  next.set(chunk.stepId, {
+                    stepId: chunk.stepId,
+                    stepName: chunk.stepName || '',
+                    text: '',
+                    reasoning: '',
+                    toolCalls: [],
+                    status: 'running',
+                  });
+                }
               }
+              break;
             }
-            break;
-          }
-          case 'step-done': {
-            if (chunk.stepId) {
-              const step = next.get(chunk.stepId);
-              if (step) {
-                next.set(chunk.stepId, { ...step, status: 'done' });
+            case 'step-done': {
+              if (chunk.stepId) {
+                const step = next.get(chunk.stepId);
+                if (step) {
+                  next.set(chunk.stepId, { ...step, status: 'done' });
+                }
               }
+              break;
             }
-            break;
-          }
-          case 'text-delta': {
-            const current = getOrCreateTargetStep(next, chunk);
-            next.set(current.stepId, {
-              ...current,
-              text: current.text + (chunk.text || ''),
-            });
-            break;
-          }
-          case 'reasoning': {
-            const current = getOrCreateTargetStep(next, chunk);
-            next.set(current.stepId, {
-              ...current,
-              reasoning: current.reasoning + (chunk.text || ''),
-            });
-            break;
-          }
-          case 'tool-call': {
-            if (chunk.toolName) {
+            case 'text-delta': {
               const current = getOrCreateTargetStep(next, chunk);
               next.set(current.stepId, {
                 ...current,
-                toolCalls: [...current.toolCalls, { toolName: chunk.toolName, args: chunk.args, status: 'running' }],
+                text: current.text + (chunk.text || ''),
               });
+              break;
             }
-            break;
-          }
-          case 'tool-result': {
-            if (chunk.toolName) {
+            case 'reasoning': {
               const current = getOrCreateTargetStep(next, chunk);
-              const toolCalls = current.toolCalls.map((tc) =>
-                tc.toolName === chunk.toolName && tc.status === 'running' ? { ...tc, result: chunk.result, status: 'done' as const } : tc,
-              );
-              next.set(current.stepId, { ...current, toolCalls });
+              next.set(current.stepId, {
+                ...current,
+                reasoning: current.reasoning + (chunk.text || ''),
+              });
+              break;
             }
-            break;
+            case 'tool-call': {
+              if (chunk.toolName) {
+                const current = getOrCreateTargetStep(next, chunk);
+                next.set(current.stepId, {
+                  ...current,
+                  toolCalls: [...current.toolCalls, { toolName: chunk.toolName, args: chunk.args, status: 'running' }],
+                });
+              }
+              break;
+            }
+            case 'tool-result': {
+              if (chunk.toolName) {
+                const current = getOrCreateTargetStep(next, chunk);
+                const toolCalls = current.toolCalls.map((tc) =>
+                  tc.toolName === chunk.toolName && tc.status === 'running' ? { ...tc, result: chunk.result, status: 'done' as const } : tc,
+                );
+                next.set(current.stepId, { ...current, toolCalls });
+              }
+              break;
+            }
+            case 'error': {
+              const current = getOrCreateTargetStep(next, chunk);
+              next.set(current.stepId, {
+                ...current,
+                text: `${current.text}\nErro: ${chunk.text || 'unknown'}`,
+              });
+              break;
+            }
           }
-          case 'error': {
-            const current = getOrCreateTargetStep(next, chunk);
-            next.set(current.stepId, {
-              ...current,
-              text: `${current.text}\nErro: ${chunk.text || 'unknown'}`,
-            });
-            break;
-          }
-        }
 
-        return next;
-      });
+          return next;
+        });
+      },
     },
-  });
+  );
 
   return { steps, reset };
 }

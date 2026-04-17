@@ -1,7 +1,7 @@
 import { trpc } from '@/client/lilka/service';
 
 export const useSkillsData = (selectedSkillId?: string) => {
-  const { data: skill, isLoading } = trpc.skillRouter.querySkillById.useQuery(selectedSkillId || '', { enabled: !!selectedSkillId });
+  const { data: skill, isLoading } = trpc.skillRouter.querySkillById.useQuery({ id: selectedSkillId || '' }, { enabled: !!selectedSkillId });
   const { data: skillGroups } = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const utils = trpc.useUtils();
 

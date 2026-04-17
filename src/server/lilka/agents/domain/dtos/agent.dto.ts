@@ -55,9 +55,9 @@ export namespace AgentDto {
 
   export const MutationCreateAgentInput = CreateInput;
   export const MutationUpdateAgentInput = UpdateInput;
-  export const MutationDeleteAgentInput = z.string();
+  export const MutationDeleteAgentInput = z.object({ id: z.uuid() });
   export const MutationExecuteAgentInput = ExecuteInput;
-  export const QueryAgentByIdInput = z.string();
+  export const QueryAgentByIdInput = z.object({ id: z.uuid() });
   export const SubscriptionOnAgentExecuteInput = ExecuteInput;
 }
 

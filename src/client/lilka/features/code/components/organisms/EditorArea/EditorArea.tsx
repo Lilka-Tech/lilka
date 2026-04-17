@@ -40,7 +40,7 @@ export function EditorArea({ onCursorChange }: EditorAreaProps) {
       return;
     }
 
-    trpcClient.filesystemRouter.readFile.query(activeFilePath).then((content) => {
+    trpcClient.filesystemRouter.readFile.query({ path: activeFilePath }).then((content) => {
       monacoOpen(activeFilePath, content ?? '', file.language);
     });
   }, [activeFilePath, getContent, monacoOpen, openFiles.find]);

@@ -83,7 +83,7 @@ export const TasksDashboard: React.FC = () => {
       message: 'Excluir esta task?',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteTask.mutate(taskId);
+    if (confirmed) deleteTask.mutate({ id: taskId });
   };
 
   return (

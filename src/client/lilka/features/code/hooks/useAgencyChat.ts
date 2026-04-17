@@ -40,9 +40,12 @@ export function useAgencyChat() {
 
   const createTask = trpc.tasksRouter.createTask.useMutation();
 
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(selection?.id ?? '', {
-    enabled: selection?.type === 'agency' && !!selection?.id,
-  });
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
+    { id: selection?.id ?? '' },
+    {
+      enabled: selection?.type === 'agency' && !!selection?.id,
+    },
+  );
 
   // Stream handler for single-agent mode
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {

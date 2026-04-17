@@ -36,9 +36,12 @@ export function useKanbanTasks(agencyId: string) {
   const [searchText, setSearchText] = useState('');
   const utils = trpc.useUtils();
 
-  const { data: tasks = [], isLoading: tasksLoading } = trpc.tasksRouter.queryTasksByAgency.useQuery(agencyId, {
-    enabled: !!agencyId,
-  });
+  const { data: tasks = [], isLoading: tasksLoading } = trpc.tasksRouter.queryTasksByAgency.useQuery(
+    { agencyId },
+    {
+      enabled: !!agencyId,
+    },
+  );
   const typedTasks = tasks as unknown as TaskData[];
 
   const hasActiveTasks = typedTasks.some((t) => t.status === 'pending' || t.status === 'running');
@@ -48,41 +51,44 @@ export function useKanbanTasks(agencyId: string) {
   });
   const typedSteps = steps as StepData[];
 
-  trpc.tasksRouter.subscribeToTasks.useSubscription(agencyId, {
-    enabled: hasActiveTasks,
-    onData: (updatedTask) => {
-      const updated = updatedTask as unknown as TaskData;
-      if (updated?.id && updated.agencyId === agencyId) {
-        // Optimistic update: merge the updated task into the cache immediately
-        utils.tasksRouter.queryTasksByAgency.setData(agencyId, (prev) => {
-          if (!prev) return prev;
-          const exists = prev.some((t) => (t as unknown as TaskData).id === updated.id);
-          if (exists) {
-            return prev.map((t) => ((t as unknown as TaskData).id === updated.id ? (updated as unknown as typeof t) : t));
-          }
-          return [...prev, updated as unknown as (typeof prev)[number]];
-        });
-      } else {
-        utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
-      }
+  trpc.tasksRouter.subscribeToTasks.useSubscription(
+    { agencyId },
+    {
+      enabled: hasActiveTasks,
+      onData: (updatedTask) => {
+        const updated = updatedTask as unknown as TaskData;
+        if (updated?.id && updated.agencyId === agencyId) {
+          // Optimistic update: merge the updated task into the cache immediately
+          utils.tasksRouter.queryTasksByAgency.setData({ agencyId }, (prev) => {
+            if (!prev) return prev;
+            const exists = prev.some((t) => (t as unknown as TaskData).id === updated.id);
+            if (exists) {
+              return prev.map((t) => ((t as unknown as TaskData).id === updated.id ? (updated as unknown as typeof t) : t));
+            }
+            return [...prev, updated as unknown as (typeof prev)[number]];
+          });
+        } else {
+          utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId });
+        }
+      },
     },
-  });
+  );
 
   const createTask = trpc.tasksRouter.createTasks.useMutation({
     onSuccess: () => {
-      utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
+      utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
 
   const deleteTask = trpc.tasksRouter.deleteTask.useMutation({
     onSuccess: () => {
-      utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
+      utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
 
   const retryTask = trpc.tasksRouter.retryTask.useMutation({
     onSuccess: () => {
-      utils.tasksRouter.queryTasksByAgency.invalidate(agencyId);
+      utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId });
     },
   });
 
@@ -155,8 +161,8 @@ export function useKanbanTasks(agencyId: string) {
     setSearchText,
     createTask: (input: { input: string; targetStepId?: string; dependsOnTaskId?: string }) =>
       createTask.mutateAsync([{ type: 'agency' as const, agencyId, ...input }]),
-    deleteTask: (taskId: string) => deleteTask.mutate(taskId),
-    retryTask: (taskId: string) => retryTask.mutate(taskId),
+    deleteTask: (taskId: string) => deleteTask.mutate({ id: taskId }),
+    retryTask: (taskId: string) => retryTask.mutate({ id: taskId }),
     isCreating: createTask.isPending,
     allTasks: typedTasks,
     rootSteps: typedSteps.filter((s) => !s.parentId).sort((a, b) => a.order - b.order),

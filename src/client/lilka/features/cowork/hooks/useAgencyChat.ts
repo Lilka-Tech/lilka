@@ -19,9 +19,12 @@ export function useAgencyChat(options: UseAgencyChatOptions) {
   const [input, setInput] = useState('');
   const [isExecuting, setIsExecuting] = useState(false);
 
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(agencyId, {
-    enabled: !!agencyId,
-  });
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
+    { id: agencyId ?? '' },
+    {
+      enabled: !!agencyId,
+    },
+  );
   const createTask = trpc.tasksRouter.createTask.useMutation();
 
   const sendMessage = useCallback(

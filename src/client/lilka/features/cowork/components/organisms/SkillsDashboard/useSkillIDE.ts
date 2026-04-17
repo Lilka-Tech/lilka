@@ -12,19 +12,19 @@ export const useSkillIDE = (skillId: string) => {
   const { toast, showError, showSuccess, hideToast } = useToast();
   const utils = trpc.useUtils();
 
-  const { data: files = [], isLoading } = trpc.skillRouter.querySkillFiles.useQuery(skillId);
+  const { data: files = [], isLoading } = trpc.skillRouter.querySkillFiles.useQuery({ skillId });
 
   const updateFileMutation = trpc.skillRouter.updateSkillFile.useMutation({
     onSuccess: () => {
-      utils.skillRouter.querySkillFiles.invalidate(skillId);
-      utils.skillRouter.querySkillById.invalidate(skillId);
+      utils.skillRouter.querySkillFiles.invalidate({ skillId });
+      utils.skillRouter.querySkillById.invalidate({ id: skillId });
     },
     onError: (err) => showError(`Erro ao salvar: ${err.message}`),
   });
 
   const createFileMutation = trpc.skillRouter.createSkillFile.useMutation({
     onSuccess: (newFile) => {
-      utils.skillRouter.querySkillFiles.invalidate(skillId);
+      utils.skillRouter.querySkillFiles.invalidate({ skillId });
       openFile({ id: newFile.id, path: newFile.path, content: newFile.content });
       showSuccess('Arquivo criado');
     },
@@ -33,8 +33,8 @@ export const useSkillIDE = (skillId: string) => {
 
   const deleteFileMutation = trpc.skillRouter.deleteSkillFileById.useMutation({
     onSuccess: () => {
-      utils.skillRouter.querySkillFiles.invalidate(skillId);
-      utils.skillRouter.querySkillById.invalidate(skillId);
+      utils.skillRouter.querySkillFiles.invalidate({ skillId });
+      utils.skillRouter.querySkillById.invalidate({ id: skillId });
       showSuccess('Arquivo excluído');
     },
     onError: (err) => showError(`Erro ao excluir: ${err.message}`),
@@ -122,7 +122,7 @@ export const useSkillIDE = (skillId: string) => {
   const deleteFile = useCallback(
     (fileId: string) => {
       closeTab(fileId);
-      deleteFileMutation.mutate(fileId);
+      deleteFileMutation.mutate({ fileId });
     },
     [closeTab, deleteFileMutation],
   );
@@ -132,7 +132,7 @@ export const useSkillIDE = (skillId: string) => {
       const folderFiles = files.filter((f) => f.path.startsWith(`${folderPath}/`) || f.path === folderPath);
       for (const file of folderFiles) {
         closeTab(file.id);
-        deleteFileMutation.mutate(file.id);
+        deleteFileMutation.mutate({ fileId: file.id });
       }
     },
     [files, closeTab, deleteFileMutation],

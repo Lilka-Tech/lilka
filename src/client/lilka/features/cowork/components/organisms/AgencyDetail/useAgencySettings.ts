@@ -28,9 +28,12 @@ export function useAgencySettings(agencyId: string, agency: AgencyResponse) {
 
   const [browsePath, setBrowsePath] = useState(agency.outputPath || '~');
   const [showBrowser, setShowBrowser] = useState(false);
-  const { data: dirEntries = [] } = trpc.filesystemRouter.listDirectory.useQuery(browsePath, {
-    enabled: showBrowser,
-  });
+  const { data: dirEntries = [] } = trpc.filesystemRouter.listDirectory.useQuery(
+    { path: browsePath },
+    {
+      enabled: showBrowser,
+    },
+  );
 
   const [triggerForm, setTriggerForm] = useState<TriggerFormState>(createTriggerFormState());
   const directories = useMemo(() => listDirectoryFolders(dirEntries as DirectoryEntry[], browsePath), [dirEntries, browsePath]);
@@ -51,7 +54,7 @@ export function useAgencySettings(agencyId: string, agency: AgencyResponse) {
 
   const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
     onSuccess: () => {
-      utils.agencyRouter.queryAgencyById.invalidate(agencyId);
+      utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
       utils.agencyRouter.queryAgencies.invalidate();
       setIsDirty(false);
     },
@@ -98,7 +101,7 @@ export function useAgencySettings(agencyId: string, agency: AgencyResponse) {
         await createTrigger.mutateAsync(triggerData);
       }
     } else if (!showTrigger && existingTrigger) {
-      await deleteTrigger.mutateAsync(existingTrigger.id);
+      await deleteTrigger.mutateAsync({ id: existingTrigger.id });
     }
   };
 

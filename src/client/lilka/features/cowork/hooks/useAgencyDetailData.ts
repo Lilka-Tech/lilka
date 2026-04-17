@@ -7,9 +7,12 @@ export const useAgencyDetailData = (agencyId: string | undefined) => {
     data: agency,
     isLoading,
     error,
-  } = trpc.agencyRouter.queryAgencyById.useQuery(agencyId || '', {
-    enabled: !!agencyId,
-  });
+  } = trpc.agencyRouter.queryAgencyById.useQuery(
+    { id: agencyId || '' },
+    {
+      enabled: !!agencyId,
+    },
+  );
 
   const deleteAgencyMutation = trpc.agencyRouter.deleteAgency.useMutation({
     onSuccess: () => {
@@ -17,7 +20,7 @@ export const useAgencyDetailData = (agencyId: string | undefined) => {
     },
   });
 
-  const deleteAgency = (id: string) => deleteAgencyMutation.mutate(id);
+  const deleteAgency = (id: string) => deleteAgencyMutation.mutate({ id });
 
   return {
     agency,

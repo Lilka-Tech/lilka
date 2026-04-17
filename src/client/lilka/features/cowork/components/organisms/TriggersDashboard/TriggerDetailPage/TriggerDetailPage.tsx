@@ -101,7 +101,7 @@ export const TriggerDetailPage: React.FC = () => {
       message: 'Excluir este trigger?',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteTrigger.mutate(selectedTriggerId, { onSuccess: () => setActivePanel('TRIGGERS_DASHBOARD') });
+    if (confirmed) deleteTrigger.mutate({ id: selectedTriggerId }, { onSuccess: () => setActivePanel('TRIGGERS_DASHBOARD') });
   };
 
   const isSubmitDisabled = () => {
