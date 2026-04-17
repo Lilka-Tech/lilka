@@ -13,6 +13,12 @@ export class CreateNestAppHelper {
 
     app.useLogger(app.get(Logger));
 
+    app.enableCors({
+      origin: true,
+      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+      credentials: true,
+    });
+
     if (!options.disableValidationPipe) {
       app.useGlobalPipes(
         new ValidationPipe({

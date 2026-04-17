@@ -104,6 +104,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     ToolRegistryContract,
     ToolDiscoveryService,
     ToolServiceContract,
+    BashAdapter,
   ],
 })
 export class ToolsModule {}
