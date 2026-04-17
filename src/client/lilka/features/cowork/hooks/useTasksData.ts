@@ -2,7 +2,10 @@ import { trpc } from '@/client/lilka/service';
 
 export const useTasksData = (filter: string) => {
   const allQuery = trpc.tasksRouter.queryTasks.useQuery(undefined, { enabled: filter === 'all' });
-  const statusQuery = trpc.tasksRouter.queryTasksByStatus.useQuery(filter as 'pending' | 'running' | 'completed' | 'failed', { enabled: filter !== 'all' });
+  const statusQuery = trpc.tasksRouter.queryTasksByStatus.useQuery(
+    { status: filter as 'pending' | 'running' | 'completed' | 'failed' },
+    { enabled: filter !== 'all' },
+  );
   const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
   const utils = trpc.useUtils();
 

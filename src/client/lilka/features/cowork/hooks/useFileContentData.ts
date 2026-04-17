@@ -5,9 +5,12 @@ export const useFileContentData = (filePath: string | undefined) => {
     data: content,
     isLoading,
     error,
-  } = trpc.filesystemRouter.readFile.useQuery(filePath || '', {
-    enabled: !!filePath,
-  });
+  } = trpc.filesystemRouter.readFile.useQuery(
+    { path: filePath || '' },
+    {
+      enabled: !!filePath,
+    },
+  );
 
   return { content, isLoading, error };
 };

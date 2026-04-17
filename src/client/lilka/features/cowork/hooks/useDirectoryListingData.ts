@@ -5,9 +5,12 @@ export const useDirectoryListingData = (path: string, enabled = true) => {
     data: entries,
     isLoading,
     error,
-  } = trpc.filesystemRouter.listDirectory.useQuery(path, {
-    enabled,
-  });
+  } = trpc.filesystemRouter.listDirectory.useQuery(
+    { path },
+    {
+      enabled,
+    },
+  );
 
   return { entries, isLoading, error };
 };

@@ -24,21 +24,30 @@ export const useFileBrowserData = ({
   isSearchOpen,
   debouncedQuery,
 }: UseFileBrowserDataOptions) => {
-  const { data: entries, isLoading, error } = trpc.filesystemRouter.listDirectory.useQuery(currentPath);
+  const { data: entries, isLoading, error } = trpc.filesystemRouter.listDirectory.useQuery({ path: currentPath });
 
-  const { data: fileStat } = trpc.filesystemRouter.getFileStat.useQuery(selectedFile?.path || '', {
-    enabled: !!selectedFile,
-  });
+  const { data: fileStat } = trpc.filesystemRouter.getFileStat.useQuery(
+    { path: selectedFile?.path || '' },
+    {
+      enabled: !!selectedFile,
+    },
+  );
 
-  const { data: fileContent } = trpc.filesystemRouter.readFile.useQuery(selectedFile?.path || '', {
-    enabled: !!selectedFile && isTextFile(selectedFile.name),
-  });
+  const { data: fileContent } = trpc.filesystemRouter.readFile.useQuery(
+    { path: selectedFile?.path || '' },
+    {
+      enabled: !!selectedFile && isTextFile(selectedFile.name),
+    },
+  );
 
   const canPreviewBinary = selectedFile && (isImageFile(selectedFile.name) || isPdfFile(selectedFile.name));
 
-  const { data: binaryData } = trpc.filesystemRouter.readFileBinary.useQuery(selectedFile?.path || '', {
-    enabled: !!canPreviewBinary,
-  });
+  const { data: binaryData } = trpc.filesystemRouter.readFileBinary.useQuery(
+    { path: selectedFile?.path || '' },
+    {
+      enabled: !!canPreviewBinary,
+    },
+  );
 
   const { data: searchResults, isLoading: isSearching } = trpc.filesystemRouter.searchFiles.useQuery(
     { path: currentPath, query: debouncedQuery },

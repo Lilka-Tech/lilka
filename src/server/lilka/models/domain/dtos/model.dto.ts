@@ -19,8 +19,8 @@ export class ModelDtoHelper {
 
   static MutationCreateModelInput = ModelDtoHelper.CreateModelSchema;
   static MutationUpdateModelInput = ModelDtoHelper.UpdateModelSchema;
-  static MutationDeleteModelInput = z.string();
-  static QueryModelByIdInput = z.string();
+  static MutationDeleteModelInput = z.object({ id: z.uuid() });
+  static QueryModelByIdInput = z.object({ id: z.uuid() });
   static QueryModelsByProviderInput = z.string();
 }
 

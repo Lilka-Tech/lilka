@@ -47,15 +47,18 @@ export function useAgentDetailController() {
     data: rawAgent,
     isLoading,
     error,
-  } = trpc.agentRouter.queryAgentById.useQuery(selectedAgentId || '', {
-    enabled: !!selectedAgentId,
-  });
+  } = trpc.agentRouter.queryAgentById.useQuery(
+    { id: selectedAgentId || '' },
+    {
+      enabled: !!selectedAgentId,
+    },
+  );
   const agent = rawAgent as AgentDetailData | undefined;
 
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
       utils.agentRouter.queryAgents.invalidate();
-      utils.agentRouter.queryAgentById.invalidate(selectedAgentId || '');
+      utils.agentRouter.queryAgentById.invalidate({ id: selectedAgentId || '' });
     },
     onError: (err: unknown) => {
       const message = err instanceof Error ? err.message : 'Erro ao atualizar agente';
@@ -101,7 +104,7 @@ export function useAgentDetailController() {
       message: 'Tem certeza que deseja excluir este agente?',
       confirmLabel: 'Excluir',
     });
-    if (confirmed) deleteAgent.mutate(selectedAgentId);
+    if (confirmed) deleteAgent.mutate({ id: selectedAgentId });
   }, [confirm, deleteAgent, selectedAgentId]);
 
   return {

@@ -14,7 +14,7 @@ export function useFileTree(rootPath: string) {
   const [tree, setTree] = useState<FileNode[]>([]);
 
   const loadDirectory = useCallback(async (dirPath: string): Promise<FileNode[]> => {
-    const entries = await trpcClient.filesystemRouter.listDirectory.query(dirPath);
+    const entries = await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath });
     return entries.map((entry) => ({
       name: entry.name,
       path: `${dirPath}/${entry.name}`,

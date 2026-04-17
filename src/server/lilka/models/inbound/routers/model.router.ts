@@ -1,5 +1,6 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type CreateModelInput,
   MutationCreateModelInput,
@@ -51,10 +52,10 @@ export class ModelRouter {
     input: QueryModelByIdInput,
     output: ModelResponseDto.QueryModelByIdResponse,
   })
-  async queryModelById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryModelById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const model = await this.queryModelByIdUseCase.execute(id);
+      const model = await this.queryModelByIdUseCase.execute(data.id);
       const result = model ? this.modelFormatter.toModelResponse(model) : null;
       this.logger.info(`completed`);
       return result;
@@ -116,15 +117,15 @@ export class ModelRouter {
   }
 
   @Mutation({
-    input: MutationDeleteModelInput,
-    output: ModelResponseDto.MutationDeleteModelResponse,
+    input: z.object({ id: z.string() }),
+    output: z.object({ success: z.boolean() }),
   })
-  async deleteModel(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteModel(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteModelUseCase.execute(id);
+      await this.deleteModelUseCase.execute(data.id);
       this.logger.info(`completed`);
-      return result;
+      return { success: true };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

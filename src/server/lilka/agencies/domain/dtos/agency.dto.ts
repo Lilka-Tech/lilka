@@ -31,9 +31,9 @@ export namespace AgencyDto {
 
   export const MutationCreateAgencyInput = CreateInput;
   export const MutationUpdateAgencyInput = UpdateInput;
-  export const MutationDeleteAgencyInput = z.string();
+  export const MutationDeleteAgencyInput = z.object({ id: z.uuid() });
   export const MutationWriteAgencyOutputInput = WriteOutputInput;
-  export const QueryAgencyByIdInput = z.string();
+  export const QueryAgencyByIdInput = z.object({ id: z.uuid() });
 }
 
 export type CreateAgencyInput = z.infer<typeof AgencyDto.CreateInput>;
