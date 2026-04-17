@@ -18,8 +18,8 @@ export class TerminalDtoHelper {
     rows: z.number().int().min(1),
   });
 
-  static TerminalDestroyInput = z.string().uuid();
-  static TerminalSubscribeInput = z.string().uuid();
+  static TerminalDestroyInput = z.object({ sessionId: z.string().uuid() });
+  static TerminalSubscribeInput = z.object({ sessionId: z.string().uuid() });
 }
 
 export type CreateTerminalInput = z.infer<typeof TerminalDtoHelper.CreateTerminalInput>;

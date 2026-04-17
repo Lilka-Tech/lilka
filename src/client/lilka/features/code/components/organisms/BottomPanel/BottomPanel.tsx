@@ -32,7 +32,7 @@ export function BottomPanel({ onAllClosed }: BottomPanelProps) {
 
   const closeTerminal = useCallback(
     async (id: string) => {
-      await destroySessionMutation.mutateAsync(id);
+      await destroySessionMutation.mutateAsync({ sessionId: id });
       removeSession(id);
       // sessions still has the old value here; check length - 1
       if (sessions.length <= 1) {

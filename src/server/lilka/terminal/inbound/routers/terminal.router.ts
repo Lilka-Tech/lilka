@@ -94,7 +94,7 @@ export class TerminalRouter {
     }
   }
 
-  @Subscription({ input: TerminalSubscribeInput, output: TerminalResponseDto.TerminalDataResponse })
+  @Subscription({ input: TerminalSubscribeInput })
   async *subscribe(@Input() data: { sessionId: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
