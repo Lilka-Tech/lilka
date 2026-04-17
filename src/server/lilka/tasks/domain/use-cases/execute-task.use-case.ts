@@ -1,16 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressMapperContract } from '../contracts/task-progress-mapper.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import type { MessageStreamChunk } from '../types/stream-chunk.type';
-import { type TaskProgressChunk, TaskStreamService } from './task-stream.service';
+import { type TaskProgressChunk, TaskStreamService } from '../services/task-stream.service';
 
 @Injectable()
-export class TaskExecutionService {
+export class ExecuteTaskUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
@@ -21,7 +21,7 @@ export class TaskExecutionService {
     @Inject(TaskProgressMapperContract) private readonly taskProgressChunkMapper: TaskProgressMapperContract,
   ) {}
 
-  async execute(taskId: string) {
+  async execute(taskId: string): Promise<void> {
     this.logger.info(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
     if (!task || task.status !== 'pending') {
@@ -58,7 +58,7 @@ export class TaskExecutionService {
     this.logger.info(`completed`);
   }
 
-  async updateStatus(task: TaskEntity, status: TaskEntity['status'], output?: string | null) {
+  private async updateStatus(task: TaskEntity, status: TaskEntity['status'], output?: string | null): Promise<void> {
     this.logger.info(`input=taskId="${task.id}", status="${status}"`);
     task.status = status;
     if (output !== undefined) {
@@ -72,48 +72,6 @@ export class TaskExecutionService {
       this.stream.publish(refreshed);
     }
     this.logger.info(`completed`);
-  }
-
-  executeSafely(taskId: string) {
-    this.logger.info(`input=taskId="${taskId}"`);
-    this.execute(taskId).catch((err) => {
-      const stack = err instanceof Error ? err.stack || err.message : String(err);
-      this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
-    });
-    this.logger.info(`completed`);
-  }
-
-  runIndependent(tasks: TaskEntity[]) {
-    this.logger.info(`input=tasks.length=${tasks.length}`);
-    tasks
-      .filter((t) => !t.dependsOnTaskId)
-      .forEach((t) => {
-        this.executeSafely(t.id);
-      });
-    this.logger.info(`completed`);
-  }
-
-  async retryTask(taskId: string) {
-    this.logger.info(`input=taskId="${taskId}"`);
-    const task = await this.repo.findById(taskId);
-    if (!task || task.status !== 'failed') {
-      this.logger.info(`completed`);
-      return null;
-    }
-
-    await this.repo.resetForRetry(task.id);
-    const saved = await this.repo.findById(task.id);
-
-    if (!saved) {
-      this.logger.info(`completed`);
-      return null;
-    }
-
-    this.stream.publish(saved);
-    this.executeSafely(saved.id);
-
-    this.logger.info(`completed`);
-    return saved;
   }
 
   private async runExecution(task: TaskEntity): Promise<string> {
@@ -159,7 +117,7 @@ export class TaskExecutionService {
     return nextInput;
   }
 
-  private forwardChunk(taskId: string, chunk: MessageStreamChunk) {
+  private forwardChunk(taskId: string, chunk: DomainStreamChunk) {
     if (!('type' in chunk)) return;
 
     const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(taskId, chunk);

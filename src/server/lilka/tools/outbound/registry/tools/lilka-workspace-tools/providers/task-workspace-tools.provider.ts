@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { PinoLogger } from 'nestjs-pino';
 import type { TaskEntity, TaskType } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
+import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -12,8 +13,9 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
     private readonly taskRepository: TaskRepository,
-    private readonly taskExecutionService: TaskExecutionService,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
+    private readonly logger: PinoLogger,
   ) {
     super(toolRegistry);
   }
@@ -57,7 +59,10 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
       const task = await this.taskRepository.findById(taskId);
       if (!task) return { error: `Task ${taskId} não encontrada` };
       if (task.status !== 'pending') return { error: `Task ${taskId} não está pendente (status: ${task.status})` };
-      this.taskExecutionService.executeSafely(taskId);
+      this.executeTaskUseCase.execute(taskId).catch((err) => {
+        const stack = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`Execution error for task ${taskId}: ${stack}`, err);
+      });
       return WorkspaceToolResultHelper.build('task', 'executing', {
         id: taskId,
         extra: { status: 'running' },

@@ -1,24 +1,45 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '../entities/task.entity';
-import { TaskExecutionService } from '../services/task-execution.service';
+import { TaskRepository } from '../repositories/task.repository';
+import { TaskStreamService } from '../services/task-stream.service';
+import { ExecuteTaskUseCase } from './execute-task.use-case';
 
 @Injectable()
 export class RetryTaskUseCase {
   constructor(
-    private readonly taskExecutionService: TaskExecutionService,
+    private readonly repo: TaskRepository,
+    private readonly stream: TaskStreamService,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly logger: PinoLogger,
   ) {}
 
   async execute(id: string): Promise<TaskEntity | null> {
     this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
-      const task = await this.taskExecutionService.retryTask(id);
-      if (!task) {
+      const task = await this.repo.findById(id);
+      if (!task || task.status !== 'failed') {
         this.logger.warn(`error=Task ${id} cannot be retried (not found or not failed)`);
+        this.logger.info(`completed`);
+        return null;
       }
+
+      await this.repo.resetForRetry(task.id);
+      const saved = await this.repo.findById(task.id);
+
+      if (!saved) {
+        this.logger.info(`completed`);
+        return null;
+      }
+
+      this.stream.publish(saved);
+      this.executeTaskUseCase.execute(saved.id).catch((err) => {
+        const stack = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`Execution error for task ${saved.id}: ${stack}`, err);
+      });
+
       this.logger.info(`completed`);
-      return task;
+      return saved;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

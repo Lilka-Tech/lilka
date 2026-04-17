@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskExecutionService } from '@/server/lilka/tasks/domain/services/task-execution.service';
+import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('TaskExecutionService', () => {
+describe('ExecuteTaskUseCase', () => {
   it('does not execute non-pending tasks', async () => {
     let executeCalled = false;
 
-    const service = new TaskExecutionService(
+    const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
       {
         findById: async () => ({ id: 't-1', status: 'completed', agency: { id: 'a-1' } }),
@@ -37,39 +37,8 @@ describe('TaskExecutionService', () => {
       { mapChunk: () => null } as any,
     );
 
-    await service.execute('t-1');
+    await useCase.execute('t-1');
     expect(executeCalled).toBe(false);
-  });
-
-  it('updates task status', async () => {
-    const task = { id: 't-1', status: 'pending', output: null } as any;
-    let emittedEvent: any;
-
-    const service = new TaskExecutionService(
-      createPinoLoggerMock() as any,
-      {
-        findById: async () => ({ ...task }),
-        save: async () => {},
-        updateStatus: async () => {},
-        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
-          task.status = status as any;
-          task.output = output ?? null;
-        },
-      } as any,
-      {} as any,
-      {} as any,
-      {
-        publish: (event: string) => {
-          emittedEvent = event;
-        },
-      } as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
-      { mapChunk: () => null } as any,
-    );
-
-    await service.updateStatus(task, 'running');
-    expect(task.status).toBe('running');
-    expect(emittedEvent).toBe('task.updated');
   });
 
   it('persists final output when task completes', async () => {
@@ -82,7 +51,7 @@ describe('TaskExecutionService', () => {
     } as any;
     const persistedStates: Array<{ status: string; output: string | null }> = [];
 
-    const service = new TaskExecutionService(
+    const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
       {
         findById: async () => ({ ...task }),
@@ -113,7 +82,7 @@ describe('TaskExecutionService', () => {
       { mapChunk: () => null } as any,
     );
 
-    await service.execute(task.id);
+    await useCase.execute(task.id);
 
     expect(persistedStates).toContainEqual({ status: 'completed', output: 'Hello World!' });
   });
@@ -131,7 +100,7 @@ describe('TaskExecutionService', () => {
     const streamCalls: any[] = [];
     const publishedChunks: any[] = [];
 
-    const service = new TaskExecutionService(
+    const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
       {
         findById: async () => ({ ...task }),
@@ -168,7 +137,7 @@ describe('TaskExecutionService', () => {
       { mapChunk: () => null } as any,
     );
 
-    await service.execute(task.id);
+    await useCase.execute(task.id);
 
     expect(streamCalls).toHaveLength(2);
     expect(streamCalls[0].agentId).toBe('agent-1');
@@ -178,5 +147,47 @@ describe('TaskExecutionService', () => {
     // Second step receives output of first step as input
     expect(streamCalls[1].userPrompt).toBe('output-from-agent-1');
     expect(task.output).toBe('output-from-agent-2');
+  });
+
+  it('emits task.updated event when status changes during execution', async () => {
+    const task = { id: 't-1', status: 'pending', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
+    const emittedEvents: string[] = [];
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+      } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', textDelta: 'Hi' } as any;
+          return 'Hi';
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+          },
+          null,
+        ],
+      } as any,
+      {
+        publish: (event: string) => {
+          emittedEvents.push(event);
+        },
+      } as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { mapChunk: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+    expect(emittedEvents).toContain('task.updated');
+    expect(emittedEvents).toContain('task.completed');
   });
 });

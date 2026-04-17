@@ -9,11 +9,11 @@ import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
-import { TaskExecutionService } from './domain/services/task-execution.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from './domain/use-cases/delete-task.use-case';
+import { ExecuteTaskUseCase } from './domain/use-cases/execute-task.use-case';
 import { QueryTaskByIdUseCase } from './domain/use-cases/query-task-by-id.use-case';
 import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from './domain/use-cases/query-tasks-by-agency.use-case';
@@ -36,7 +36,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskRouter,
     TaskFormatter,
     TaskDependencyService,
-    TaskExecutionService,
+    ExecuteTaskUseCase,
     TaskRepository,
     TaskStreamService,
     QueryTasksUseCase,
@@ -75,7 +75,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
   exports: [
     TaskStreamService,
     TaskRepository,
-    TaskExecutionService,
+    ExecuteTaskUseCase,
     TaskServiceContract,
     QueryTasksUseCase,
     QueryTaskByIdUseCase,
