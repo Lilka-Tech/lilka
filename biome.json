@@ -109,7 +109,13 @@
       }
     },
     {
-      "includes": ["src/server/shared/helpers/**"],
+      "includes": [
+        "src/server/shared/helpers/**",
+        "src/server/**/helpers/**",
+        "src/server/**/*.helper.ts",
+        "src/server/**/*.config.ts",
+        "src/server/**/*.service.ts"
+      ],
       "linter": {
         "rules": {
           "complexity": {

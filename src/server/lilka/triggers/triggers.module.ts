@@ -17,9 +17,9 @@ import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
+import { TriggerAdapter } from './outbound/adapters/trigger.adapter';
 import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
 import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapter';
-import { TriggerAdapter } from './outbound/adapters/trigger.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],

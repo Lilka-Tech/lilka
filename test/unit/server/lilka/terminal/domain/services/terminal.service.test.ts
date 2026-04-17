@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import * as bunPty from 'bun-pty';
 import { PinoLogger } from 'nestjs-pino';
 import { TerminalService } from '@/server/lilka/terminal/domain/services/terminal.service';
-import * as bunPty from 'bun-pty';
 
 mock.module('bun-pty', () => {
   return {
@@ -28,8 +28,8 @@ describe('TerminalService', () => {
       debug: mock(),
       trace: mock(),
     } as unknown as PinoLogger;
-    
-    // @ts-ignore - mock reset
+
+    // @ts-expect-error - mock reset
     bunPty.spawn.mockClear();
 
     terminalService = new TerminalService(mockLogger);
@@ -53,9 +53,9 @@ describe('TerminalService', () => {
 
   test('should resize an existing terminal session', () => {
     const sessionInfo = terminalService.create({ cols: 80, rows: 24, cwd: '/tmp' });
-    
+
     terminalService.resize(sessionInfo.id, { cols: 100, rows: 30 });
-    
+
     const session = terminalService.get(sessionInfo.id);
     expect(session?.cols).toBe(100);
     expect(session?.rows).toBe(30);
@@ -63,16 +63,16 @@ describe('TerminalService', () => {
 
   test('should delete session on destroy', () => {
     const sessionInfo = terminalService.create({ cols: 80, rows: 24, cwd: '/tmp' });
-    
+
     expect(terminalService.list().length).toBe(1);
     terminalService.destroy(sessionInfo.id);
     expect(terminalService.list().length).toBe(0);
     expect(terminalService.get(sessionInfo.id)).toBeUndefined();
   });
-  
+
   test('should throw error when writing to an invalid session', () => {
     expect(() => {
-        terminalService.write('invalid-id', 'echo test');
+      terminalService.write('invalid-id', 'echo test');
     }).toThrow('Terminal session invalid-id not found');
   });
 });

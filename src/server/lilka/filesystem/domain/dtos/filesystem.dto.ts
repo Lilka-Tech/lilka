@@ -54,4 +54,3 @@ export const DeleteFileOutput = FilesystemResponseDto.DeleteFileResponse;
 export const MoveFileOutput = FilesystemResponseDto.MoveFileResponse;
 export const SearchFilesOutput = FilesystemResponseDto.SearchFilesResponse;
 export type DirectoryEntry = z.infer<typeof FilesystemResponseDto.DirectoryEntryResponse>;
-

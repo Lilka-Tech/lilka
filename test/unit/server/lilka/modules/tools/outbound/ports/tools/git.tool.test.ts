@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
+import { GitToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git.tool';
 import { GitBranchToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-branch.config';
 import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-core.config';
 import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-remote.config';
 import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-stash.config';
 import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-tag.config';
-import { GitToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git.tool';
 import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
 
 describe('GitToolsProvider', () => {

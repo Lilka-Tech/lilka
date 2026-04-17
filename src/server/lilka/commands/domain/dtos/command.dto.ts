@@ -43,4 +43,3 @@ export const MutationDeleteCommandOutput = CommandResponseDto.MutationDeleteComm
 export const QueryCommandsOutput = CommandResponseDto.QueryCommandsOutput;
 export const QueryCommandByIdOutput = CommandResponseDto.QueryCommandByIdOutput;
 export const QueryCommandsByAgentOutput = CommandResponseDto.QueryCommandsByAgentOutput;
-

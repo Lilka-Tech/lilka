@@ -4,7 +4,7 @@ import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases
 describe('QueryProvidersUseCase', () => {
   it('returns all providers from the repository', async () => {
     const providers = [{ id: 'p-1' }, { id: 'p-2' }];
-    const loggerMock = { setContext: () => {}, info: () => {} };
+    const loggerMock = { setContext: () => {}, info: () => {}, debug: () => {} };
     const repoMock = { findAll: async () => providers };
 
     const useCase = new QueryProvidersUseCase(loggerMock as any, repoMock as any);

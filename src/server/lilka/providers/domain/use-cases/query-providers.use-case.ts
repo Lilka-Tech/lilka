@@ -11,6 +11,7 @@ export class QueryProvidersUseCase {
   ) {}
 
   async execute(): Promise<ProviderEntity[]> {
+    this.logger.debug({}, 'Querying providers');
     return this.providersRepository.findAll();
   }
 }

@@ -3,13 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageStep,
-  PackageValidationResult,
-} from '../types/package.types';
+import type { LilkaPackage, PackageAgency, PackageAgent, PackageStep, PackageValidationResult } from '../types/package.types';
 
 @Injectable()
 export class PackageValidatorService {
@@ -55,39 +49,24 @@ export class PackageValidatorService {
   private validateAgentRefs(agent: PackageAgent, skillNames: Set<string>, errors: string[]): void {
     for (const skillRef of agent.skillRefs) {
       if (!skillNames.has(skillRef)) {
-        errors.push(
-          `Agent '${agent.name}' references skill '${skillRef}' which is not included in the package`,
-        );
+        errors.push(`Agent '${agent.name}' references skill '${skillRef}' which is not included in the package`);
       }
     }
   }
 
-  private validateAgencyRefs(
-    agency: PackageAgency,
-    agentNames: Set<string>,
-    errors: string[],
-  ): void {
+  private validateAgencyRefs(agency: PackageAgency, agentNames: Set<string>, errors: string[]): void {
     const stepNames = this.collectStepNames(agency.steps);
     for (const step of agency.steps) {
       this.validateStepRefs(step, agentNames, stepNames, errors);
     }
   }
 
-  private validateStepRefs(
-    step: PackageStep,
-    agentNames: Set<string>,
-    stepNames: Set<string>,
-    errors: string[],
-  ): void {
+  private validateStepRefs(step: PackageStep, agentNames: Set<string>, stepNames: Set<string>, errors: string[]): void {
     if (step.agentRef && !agentNames.has(step.agentRef)) {
-      errors.push(
-        `Step '${step.name}' references agent '${step.agentRef}' which is not included in the package`,
-      );
+      errors.push(`Step '${step.name}' references agent '${step.agentRef}' which is not included in the package`);
     }
     if (step.returnToStepRef && !stepNames.has(step.returnToStepRef)) {
-      errors.push(
-        `Step '${step.name}' references returnToStep '${step.returnToStepRef}' which does not exist`,
-      );
+      errors.push(`Step '${step.name}' references returnToStep '${step.returnToStepRef}' which does not exist`);
     }
     if (step.subAgency) {
       this.validateAgencyRefs(step.subAgency, agentNames, errors);
@@ -116,9 +95,7 @@ export class PackageValidatorService {
           relations: ['provider'],
         });
         if (!model || model.provider.name !== agent.modelRef.providerName) {
-          warnings.push(
-            `Agent '${agent.name}' uses model '${agent.modelRef.modelName}' (${agent.modelRef.providerName}) which is not configured locally`,
-          );
+          warnings.push(`Agent '${agent.name}' uses model '${agent.modelRef.modelName}' (${agent.modelRef.providerName}) which is not configured locally`);
         }
       }
       for (const toolRef of agent.toolRefs) {
@@ -126,9 +103,7 @@ export class PackageValidatorService {
           where: { name: toolRef.toolName },
         });
         if (!tool) {
-          warnings.push(
-            `Agent '${agent.name}' references tool '${toolRef.toolName}' which does not exist locally`,
-          );
+          warnings.push(`Agent '${agent.name}' references tool '${toolRef.toolName}' which does not exist locally`);
         }
       }
     }

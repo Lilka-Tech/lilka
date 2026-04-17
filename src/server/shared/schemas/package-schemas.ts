@@ -95,9 +95,7 @@ export const LilkaPackageSchema = z
   .object({
     version: z.literal('1.0'),
     type: z.enum(['agency', 'agent', 'skill']),
-    exportedAt: z.union([z.date(), z.string().datetime()]).transform((val) =>
-      val instanceof Date ? val : new Date(val),
-    ),
+    exportedAt: z.union([z.date(), z.string().datetime()]).transform((val) => (val instanceof Date ? val : new Date(val))),
     agency: PackageAgencySchema.optional(),
     agent: PackageAgentSchema.optional(),
     skill: PackageSkillSchema.optional(),

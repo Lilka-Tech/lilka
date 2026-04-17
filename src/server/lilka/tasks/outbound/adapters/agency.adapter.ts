@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import type { SharedAgency } from '@/server/shared/domain/types/agency.type';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import type { SharedAgency } from '@/server/shared/domain/types/agency.type';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
 

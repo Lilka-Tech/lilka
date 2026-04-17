@@ -15,7 +15,16 @@ describe('ModelRouter', () => {
     ] as any[];
 
     const formatter = new ModelFormatter();
-    const router = new ModelRouter(createPinoLoggerMock() as any, { execute: async () => models } as any, {} as any, {} as any, {} as any, {} as any, {} as any, formatter);
+    const router = new ModelRouter(
+      createPinoLoggerMock() as any,
+      { execute: async () => models } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      formatter,
+    );
 
     const result = await router.queryModels();
     expect(result).toEqual(formatter.toModelListResponse(models));

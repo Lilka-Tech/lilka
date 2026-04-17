@@ -10,6 +10,7 @@ export class HttpValidationService {
   constructor(private readonly logger: PinoLogger) {}
 
   validateUrl(urlString: string): URL {
+    this.logger.debug({ length: urlString?.length ?? 0 }, 'Validating URL');
     if (!urlString) {
       throw new Error('URL is required');
     }
@@ -51,6 +52,7 @@ export class HttpValidationService {
   }
 
   validateHeaders(headers: Record<string, string>): void {
+    this.logger.debug({ count: headers ? Object.keys(headers).length : 0 }, 'Validating headers');
     if (!headers) return;
 
     Object.entries(headers).forEach(([key, value]) => {
@@ -67,6 +69,7 @@ export class HttpValidationService {
   }
 
   truncateResponse(text: string, maxLength: number = 100000): string {
+    this.logger.debug({ length: text.length, maxLength }, 'Truncating response');
     return text.length > maxLength ? `${text.substring(0, maxLength)}\n... [TRUNCATED - response exceeded ${maxLength} characters]` : text;
   }
 }

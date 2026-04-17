@@ -39,4 +39,3 @@ export const MutationUpdateProviderOutput = ProviderResponseDto.MutationUpdatePr
 export const MutationDeleteProviderOutput = ProviderResponseDto.MutationDeleteProviderResponse;
 export const QueryProvidersOutput = ProviderResponseDto.QueryProvidersResponse;
 export const QueryProviderByIdOutput = ProviderResponseDto.QueryProviderByIdResponse;
-

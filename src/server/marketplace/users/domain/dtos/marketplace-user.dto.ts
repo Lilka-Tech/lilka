@@ -7,4 +7,3 @@ export const UpdateProfileInputSchema = z.object({
 });
 
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
-

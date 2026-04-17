@@ -1,16 +1,7 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type {
-  BrowseListingsInput,
-  CreateListingInput,
-  UpdateListingInput,
-} from '@/server/shared/schemas';
+import type { BrowseListingsInput, CreateListingInput, UpdateListingInput } from '@/server/shared/schemas';
 import { LilkaPackageSchema } from '@/server/shared/schemas';
 import { ListingEntity } from '../entities/listing.entity';
 
@@ -57,9 +48,7 @@ export class ListingService {
       throw new BadRequestException(`Invalid package: ${parseResult.error.message}`);
     }
     if (parseResult.data.type !== listing.type) {
-      throw new BadRequestException(
-        `Package type "${parseResult.data.type}" does not match listing type "${listing.type}"`,
-      );
+      throw new BadRequestException(`Package type "${parseResult.data.type}" does not match listing type "${listing.type}"`);
     }
     listing.status = 'published';
     listing.publishedAt = new Date();
@@ -78,11 +67,11 @@ export class ListingService {
     const listing = await this.repository.findOne({ where: { id: listingId } });
     if (!listing) throw new NotFoundException('Listing not found');
     if (listing.sellerId !== sellerId) throw new ForbiddenException('Forbidden');
-    if (listing.status === 'published')
-      throw new BadRequestException('Cannot delete a published listing. Unlist it first.');
+    if (listing.status === 'published') throw new BadRequestException('Cannot delete a published listing. Unlist it first.');
     await this.repository.delete(listingId);
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: arbitrary JSON package payload
   async downloadPackage(listingId: string): Promise<Record<string, any>> {
     const listing = await this.repository.findOne({ where: { id: listingId } });
     if (!listing) throw new NotFoundException('Listing not found');
@@ -91,9 +80,8 @@ export class ListingService {
     return listing.packageJson;
   }
 
-  async browseListings(
-    input: BrowseListingsInput,
-  ): Promise<{ listings: ListingEntity[]; total: number; page: number }> {
+  async browseListings(input: BrowseListingsInput): Promise<{ listings: ListingEntity[]; total: number; page: number }> {
+    // biome-ignore lint/suspicious/noExplicitAny: dynamic TypeORM where clause built at runtime
     const where: any = { status: 'published' };
     if (input.type) where.type = input.type;
     const [listings, total] = await Promise.all([

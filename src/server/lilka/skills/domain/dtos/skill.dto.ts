@@ -83,4 +83,3 @@ export const FindOnlineSkillsQueryOutput = SkillResponseDto.FindOnlineSkillsQuer
 export const InstallSkillMutationOutput = SkillResponseDto.InstallSkillMutationOutput;
 export const DeleteSkillFileMutationOutput = SkillResponseDto.DeleteSkillFileMutationOutput;
 export const SkillFileSchema = SkillResponseDto.SkillFileResponse;
-

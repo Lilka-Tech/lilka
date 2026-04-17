@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
-import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 
 @Injectable()
 export class SkillFileSyncService {

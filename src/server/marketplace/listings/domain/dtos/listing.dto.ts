@@ -54,4 +54,3 @@ export type UpdateListingInput = z.infer<typeof UpdateListingInputSchema>;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 export type ListingOutput = z.infer<typeof ListingOutputSchema>;
-

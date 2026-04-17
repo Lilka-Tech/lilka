@@ -13,4 +13,3 @@ export const QueryToolGroupBySlugInput = ToolGroupDtoHelper.QueryToolGroupBySlug
 import { ToolGroupResponseDto } from '../../inbound/response-dtos/tool-group.response-dto';
 export const QueryToolGroupsOutput = ToolGroupResponseDto.QueryToolGroupsResponse;
 export const QueryToolGroupBySlugOutput = ToolGroupResponseDto.QueryToolGroupBySlugResponse;
-

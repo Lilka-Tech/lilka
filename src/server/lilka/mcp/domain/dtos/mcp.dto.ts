@@ -44,4 +44,3 @@ export const MutationUpdateMcpOutput = McpResponseDto.MutationUpdateMcpOutput;
 export const MutationDeleteMcpOutput = McpResponseDto.MutationDeleteMcpOutput;
 export const QueryMcpsOutput = McpResponseDto.QueryMcpsOutput;
 export const QueryMcpByIdOutput = McpResponseDto.QueryMcpByIdOutput;
-

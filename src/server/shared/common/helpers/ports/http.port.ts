@@ -26,10 +26,7 @@ export class HttpPort {
     return this.makeRequest<T>(RequestMethod.DELETE, options);
   }
 
-  private async makeRequest<T>(
-    method: RequestMethod,
-    options: HttpRequestOptions,
-  ): Promise<HttpResponse<T>> {
+  private async makeRequest<T>(method: RequestMethod, options: HttpRequestOptions): Promise<HttpResponse<T>> {
     const { url, body, headers, query, timeout } = options;
 
     const urlWithQuery = this.buildUrlWithQuery(url, query);
@@ -59,10 +56,7 @@ export class HttpPort {
     };
   }
 
-  private buildUrlWithQuery(
-    baseUrl: string,
-    query?: Record<string, string | number | boolean>,
-  ): string {
+  private buildUrlWithQuery(baseUrl: string, query?: Record<string, string | number | boolean>): string {
     if (!query || Object.keys(query).length === 0) {
       return baseUrl;
     }

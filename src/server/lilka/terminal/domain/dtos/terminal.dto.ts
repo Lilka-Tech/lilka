@@ -39,4 +39,3 @@ export const TerminalWriteInput = TerminalDtoHelper.TerminalWriteInput;
 import { TerminalResponseDto } from '../../inbound/response-dtos/terminal.response-dto';
 export const TerminalSessionOutput = TerminalResponseDto.TerminalSessionResponse;
 export const TerminalDataOutput = TerminalResponseDto.TerminalDataResponse;
-

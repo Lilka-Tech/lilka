@@ -18,9 +18,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
 
   constructor() {
     this.auth0Domain = process.env.AUTH0_DOMAIN;
-    this.jwks = this.auth0Domain
-      ? createRemoteJWKSet(new URL(`https://${this.auth0Domain}/.well-known/jwks.json`))
-      : null;
+    this.jwks = this.auth0Domain ? createRemoteJWKSet(new URL(`https://${this.auth0Domain}/.well-known/jwks.json`)) : null;
   }
 
   async create(opts: CreateFastifyContextOptions): Promise<MarketplaceContext> {

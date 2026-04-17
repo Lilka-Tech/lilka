@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
+import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
 import { SkillFileEntity } from './domain/entities/skill-file.entity';
@@ -12,8 +13,6 @@ import { SkillFileRepository } from './domain/repositories/skill-file.repository
 import { SkillGroupRepository } from './domain/repositories/skill-group.repository';
 import { SkillCliService } from './domain/services/skill-cli.service';
 import { SkillFileSyncService } from './domain/services/skill-file-sync.service';
-import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
-import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
 import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';
@@ -40,6 +39,7 @@ import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
 import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scanner';
+import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.adapter';
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 
 @Module({

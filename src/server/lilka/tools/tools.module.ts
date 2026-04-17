@@ -31,12 +31,12 @@ import { FileOpsToolsProvider } from './outbound/registry/tools/file-system-tool
 import { FileReadToolsProvider } from './outbound/registry/tools/file-system-tools/file-read.config';
 import { FileWriteToolsProvider } from './outbound/registry/tools/file-system-tools/file-write.config';
 import { HttpToolsProvider } from './outbound/registry/tools/general-tools/http.tool';
+import { GitToolsProvider } from './outbound/registry/tools/git-tools/git.tool';
 import { GitBranchToolsProvider } from './outbound/registry/tools/git-tools/git-branch.config';
 import { GitCoreToolsProvider } from './outbound/registry/tools/git-tools/git-core.config';
 import { GitRemoteToolsProvider } from './outbound/registry/tools/git-tools/git-remote.config';
 import { GitStashToolsProvider } from './outbound/registry/tools/git-tools/git-stash.config';
 import { GitTagToolsProvider } from './outbound/registry/tools/git-tools/git-tag.config';
-import { GitToolsProvider } from './outbound/registry/tools/git-tools/git.tool';
 import { ToolsSeed } from './outbound/seed/tool.seed';
 import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
