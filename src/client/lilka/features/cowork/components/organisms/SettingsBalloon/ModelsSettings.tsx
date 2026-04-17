@@ -86,7 +86,7 @@ export const ModelsSettings: React.FC = () => {
         </Button>
       </div>
 
-      <div className="flex items-center gap-[var(--spacing-2)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-surface-container-low px-[var(--spacing-3)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] focus-within:border-[rgba(6,182,212,0.3)]">
+      <div className="flex items-center gap-[var(--spacing-2)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-surface-container-low px-[var(--spacing-3)] text-[var(--on-surface-variant)] transition-colors duration-fast focus-within:border-[rgba(6,182,212,0.3)]">
         <Icon name="search" size={14} />
         <Input
           value={search}
@@ -114,7 +114,7 @@ export const ModelsSettings: React.FC = () => {
             <div key={providerName}>
               <button
                 type="button"
-                className="flex w-full cursor-pointer items-center gap-[var(--spacing-3)] rounded-r-[var(--radius-sm)] border-none border-l-[3px] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-3)] text-left font-[var(--font-family-base)] text-[length:var(--text-xs)] font-bold tracking-[0.06em] text-[var(--on-surface)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-highest"
+                className="flex w-full cursor-pointer items-center gap-[var(--spacing-3)] rounded-r-[var(--radius-sm)] border-none border-l-[3px] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-3)] text-left font-[var(--font-family-base)] text-[length:var(--text-xs)] font-bold tracking-[0.06em] text-[var(--on-surface)] transition-colors duration-fast hover:bg-surface-container-highest"
                 onClick={() => toggleProvider(providerName)}
                 style={{ borderLeftColor: color }}
               >
@@ -125,7 +125,7 @@ export const ModelsSettings: React.FC = () => {
                 <Icon
                   name="chevron-right"
                   size={12}
-                  className={cn('text-[var(--on-surface-variant)] transition-transform duration-[var(--transition-fast)]', isExpanded && 'rotate-90')}
+                  className={cn('text-[var(--on-surface-variant)] transition-transform duration-fast', isExpanded && 'rotate-90')}
                 />
               </button>
               {isExpanded && (
@@ -133,7 +133,7 @@ export const ModelsSettings: React.FC = () => {
                   {provModels.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between py-[var(--spacing-2)] pl-[var(--spacing-8)] pr-[var(--spacing-4)] text-[length:var(--text-sm)] text-[var(--on-surface)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high"
+                      className="flex items-center justify-between py-[var(--spacing-2)] pl-[var(--spacing-8)] pr-[var(--spacing-4)] text-[length:var(--text-sm)] text-[var(--on-surface)] transition-colors duration-fast hover:bg-surface-container-high"
                     >
                       <Typography variant="body" className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--text-sm)]">
                         {m.name}

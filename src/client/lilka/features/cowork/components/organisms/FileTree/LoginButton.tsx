@@ -7,7 +7,7 @@ export interface LoginButtonProps {
 }
 
 const BASE_CLASSES =
-  'flex w-full items-center gap-2 rounded-[var(--radius-lg)] border-0 bg-transparent px-3 py-2 font-sans text-sm text-[var(--on-surface)] transition-colors duration-[120ms] ease-out hover:bg-[var(--surface-container-high)]';
+  'flex w-full items-center gap-2 rounded-[var(--radius-lg)] border-0 bg-transparent px-3 py-2 font-sans text-sm text-[var(--on-surface)] transition-colors duration-120 ease-out hover:bg-[var(--surface-container-high)]';
 
 export const LoginButton: React.FC<LoginButtonProps> = ({ onProfileClick }) => {
   const { isAuthenticated, isLoading, user, isAuthEnabled, login } = useAuth();

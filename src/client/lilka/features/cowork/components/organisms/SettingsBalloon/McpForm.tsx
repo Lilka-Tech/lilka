@@ -20,7 +20,7 @@ interface McpFormProps {
 }
 
 const TRANSPORT_BTN_BASE =
-  'flex-1 cursor-pointer rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-2)] text-[length:var(--text-xs)] font-medium text-[var(--on-surface-variant)] transition-[border-color,background,color] duration-[var(--transition-fast)]';
+  'flex-1 cursor-pointer rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-high px-[var(--spacing-4)] py-[var(--spacing-2)] text-[length:var(--text-xs)] font-medium text-[var(--on-surface-variant)] transition-[border-color,background,color] duration-fast';
 const TRANSPORT_BTN_ACTIVE = 'border-accent bg-[var(--accent-container)] text-[var(--on-primary-container)]';
 
 export const McpForm: React.FC<McpFormProps> = ({
@@ -53,7 +53,7 @@ export const McpForm: React.FC<McpFormProps> = ({
               <Typography variant="label">Configuracao JSON</Typography>
               <textarea
                 id="mcp-json"
-                className="box-border w-full resize-y rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-3)] font-[var(--font-family-mono)] text-[length:var(--text-xs)] text-[var(--on-surface)] outline-none transition-colors duration-[var(--transition-fast)] focus:border-accent"
+                className="box-border w-full resize-y rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-surface-container-low p-[var(--spacing-3)] font-[var(--font-family-mono)] text-[length:var(--text-xs)] text-[var(--on-surface)] outline-none transition-colors duration-fast focus:border-accent"
                 placeholder={'{\n  "name": "...",\n  "transport": "...",\n  ...\n}'}
                 value={formState.jsonRaw}
                 onChange={(e) => onFormChange({ jsonRaw: e.target.value })}

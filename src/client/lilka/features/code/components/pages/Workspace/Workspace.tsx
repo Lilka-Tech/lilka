@@ -56,10 +56,10 @@ export function Workspace() {
     return (
       <>
         {showFolderBrowser && <FolderBrowser onSelect={handleFolderSelected} onCancel={handleFolderBrowserCancel} />}
-        <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-[color:var(--surface-basis)] font-[var(--font-family-base)] text-[color:var(--on-surface)]">
-          <div className="text-center">
-            <h2 className="mb-2 mt-0 text-base font-medium text-[color:var(--on-surface)]">Lilka Code</h2>
-            <p className="m-0 text-sm text-[color:var(--on-surface-variant)]">Open a project folder to get started</p>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-[color:var(--surface-basis)] px-4 font-[var(--font-family-base)] text-[color:var(--on-surface)]">
+          <div className="space-y-1 text-center">
+            <h2 className="m-0 text-lg font-semibold text-[color:var(--on-surface)] md:text-xl">Lilka Code</h2>
+            <p className="m-0 mt-1 text-sm text-[color:var(--on-surface-variant)]">Open a project folder to get started</p>
           </div>
 
           <button
@@ -81,7 +81,7 @@ export function Workspace() {
             ref={textInputRef}
             type="text"
             placeholder="/path/to/project"
-            className="w-[360px] rounded-md border border-[color:var(--outline)] bg-[color:var(--surface-container-high)] px-3 py-2 font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)] outline-none [transition:border-color_var(--transition-fast)] focus:border-[color:var(--on-surface-variant)]"
+            className="w-full max-w-[360px] rounded-md border border-[color:var(--outline)] bg-[color:var(--surface-container-high)] px-3 py-2 font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)] outline-none [transition:border-color_var(--transition-fast)] focus:border-[color:var(--on-surface-variant)]"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && e.currentTarget.value.trim()) {
                 setProjectRoot(e.currentTarget.value.trim());

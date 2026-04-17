@@ -128,7 +128,7 @@ export const ProvidersSettings: React.FC = () => {
               key={provider.id}
               variant="outlined"
               className={cn(
-                'px-[var(--spacing-4)] py-[var(--spacing-3)] transition-colors duration-[var(--transition-fast)]',
+                'px-[var(--spacing-4)] py-[var(--spacing-3)] transition-colors duration-fast',
                 provider.dirty && 'border-[var(--warning)]',
               )}
             >
@@ -168,7 +168,7 @@ export const ProvidersSettings: React.FC = () => {
                   />
                   <button
                     type="button"
-                    className="flex shrink-0 cursor-pointer items-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] hover:text-[var(--on-surface)]"
+                    className="flex shrink-0 cursor-pointer items-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] transition-colors duration-fast hover:text-[var(--on-surface)]"
                     onClick={() => toggleKeyVisibility(provider.id)}
                     aria-label={isVisible ? 'Ocultar chave' : 'Mostrar chave'}
                   >

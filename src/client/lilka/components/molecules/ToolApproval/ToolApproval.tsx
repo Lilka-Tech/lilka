@@ -9,7 +9,7 @@ export interface ToolApprovalProps {
 }
 
 const BTN_BASE =
-  'inline-flex cursor-pointer items-center gap-[var(--spacing-1)] rounded-[var(--radius-sm)] border px-[var(--spacing-3)] py-[var(--spacing-1)] text-xs font-medium transition-[background,border-color] duration-[80ms] ease-out';
+  'inline-flex cursor-pointer items-center gap-[var(--spacing-1)] rounded-[var(--radius-sm)] border px-[var(--spacing-3)] py-[var(--spacing-1)] text-xs font-medium transition-[background,border-color] duration-80 ease-out';
 
 const BTN_APPROVE =
   'bg-[var(--success-soft-bg)] border-[var(--success-soft-border)] text-[var(--success-soft-fg)] ' +

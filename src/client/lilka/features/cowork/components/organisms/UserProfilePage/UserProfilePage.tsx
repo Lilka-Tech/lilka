@@ -71,7 +71,7 @@ export const UserProfilePage: React.FC = () => {
       <div className="mt-[var(--spacing-8)]">
         <button
           type="button"
-          className="flex cursor-pointer items-center gap-[var(--spacing-2)] rounded-[var(--radius-lg)] border border-[var(--error)] bg-transparent px-[var(--spacing-4)] py-[var(--spacing-2)] font-[var(--font-family-base)] text-[length:var(--text-sm)] text-[var(--error)] transition-colors duration-[var(--transition-base)] hover:bg-[rgba(244,135,113,0.1)]"
+          className="flex cursor-pointer items-center gap-[var(--spacing-2)] rounded-[var(--radius-lg)] border border-[var(--error)] bg-transparent px-[var(--spacing-4)] py-[var(--spacing-2)] font-[var(--font-family-base)] text-[length:var(--text-sm)] text-[var(--error)] transition-colors duration-base hover:bg-[rgba(244,135,113,0.1)]"
           onClick={logout}
         >
           <Icon name="log-out" size={16} />

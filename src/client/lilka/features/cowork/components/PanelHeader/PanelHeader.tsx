@@ -35,7 +35,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, icon, onActionC
           </Button>
         )}
         <button
-          className="flex items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-2)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high hover:text-[var(--on-surface)]"
+          className="flex items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-2)] text-[var(--on-surface-variant)] transition-colors duration-fast hover:bg-surface-container-high hover:text-[var(--on-surface)]"
           onClick={toggleRightSidebar}
           type="button"
           aria-label={isRightSidebarOpen ? 'Recolher chat' : 'Expandir chat'}

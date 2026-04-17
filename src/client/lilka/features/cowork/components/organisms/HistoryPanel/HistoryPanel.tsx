@@ -79,7 +79,7 @@ export const HistoryPanel: React.FC = () => {
                 <Card
                   key={task.id}
                   variant="outlined"
-                  className="flex cursor-default flex-col gap-[var(--spacing-2)] transition-colors duration-[var(--transition-fast)] hover:border-[var(--outline)]"
+                  className="flex cursor-default flex-col gap-[var(--spacing-2)] transition-colors duration-fast hover:border-[var(--outline)]"
                 >
                   <div className="flex items-center justify-between">
                     <Badge label={badgeInfo.label} variant={badgeInfo.variant} size="sm" />

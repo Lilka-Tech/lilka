@@ -17,7 +17,7 @@ export const TabItem: React.FC<TabItemProps> = ({ label, active, onClick }) => {
         '-mb-px cursor-pointer select-none whitespace-nowrap border-0 bg-transparent',
         'px-[var(--spacing-3)] py-[var(--spacing-1-5)]',
         'text-xs border-b border-transparent',
-        'transition-[color,border-color] duration-[80ms] ease-out',
+        'transition-[color,border-color] duration-80 ease-out',
         active ? 'active text-[var(--on-surface)] border-b-[var(--on-surface)]' : 'text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]',
       )}
       onClick={onClick}

@@ -78,7 +78,7 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pe
             'block w-full cursor-pointer border-0 border-t border-t-[var(--accent-blue-bg)] bg-transparent ' +
             'rounded-none rounded-b-[var(--radius-sm)] ' +
             'px-[var(--spacing-3)] py-[6px] text-left text-xs font-medium text-primary ' +
-            'transition-[background,color] duration-[80ms] ease-out ' +
+            'transition-[background,color] duration-80 ease-out ' +
             'hover:bg-[var(--accent-blue-bg-subtle)] hover:text-[var(--accent-blue-strong)] ' +
             'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.4)]'
           }
