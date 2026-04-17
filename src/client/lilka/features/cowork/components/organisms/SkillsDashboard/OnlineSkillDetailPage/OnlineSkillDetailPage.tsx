@@ -53,7 +53,7 @@ export const OnlineSkillDetailPage: React.FC = () => {
         {selectedOnlineSkill.description && (
           <div>
             <Typography variant="label" color="surface-variant">
-              Descricao
+              Descrição
             </Typography>
             <Typography variant="body" className="mt-[var(--spacing-1)]">
               {selectedOnlineSkill.description}

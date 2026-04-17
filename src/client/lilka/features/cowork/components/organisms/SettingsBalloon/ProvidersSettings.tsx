@@ -32,7 +32,7 @@ const PROVIDER_LABELS: Record<string, { label: string; placeholder: string }> = 
   huggingface: { label: 'Hugging Face', placeholder: 'hf_...' },
   openrouter: { label: 'OpenRouter', placeholder: 'sk-or-...' },
   opencode: { label: 'OpenCode', placeholder: 'oc-...' },
-  ollama: { label: 'Ollama (Local)', placeholder: 'Nao requer chave' },
+  ollama: { label: 'Ollama (Local)', placeholder: 'Não requer chave' },
   lmstudio: { label: 'LM Studio (Local)', placeholder: 'http://localhost:1234/v1' },
 };
 
@@ -111,7 +111,7 @@ export const ProvidersSettings: React.FC = () => {
   return (
     <div className="flex flex-col gap-[var(--spacing-4)]">
       <Typography variant="body" color="surface-variant" className="mb-[var(--spacing-2)]">
-        Ative os provedores adicionando suas chaves de API. Os modelos serao carregados automaticamente.
+        Ative os provedores adicionando suas chaves de API. Os modelos serão carregados automaticamente.
       </Typography>
 
       <div className="flex flex-col gap-[var(--spacing-3)]">

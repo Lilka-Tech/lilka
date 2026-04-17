@@ -93,7 +93,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
           </div>
           <div className={skillsChipsGrid}>
             {group.skills.map((skill) => (
-              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
                 {skill.name}
               </button>
             ))}
@@ -113,7 +113,7 @@ export const InstalledSkills: React.FC<InstalledSkillsProps> = ({ skills, skillG
           </div>
           <div className={skillsChipsGrid}>
             {ungroupedSkills.map((skill) => (
-              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descricao'}>
+              <button key={skill.id} type="button" className={skillCardChip} onClick={() => onView(skill.id)} title={skill.description || 'Sem descrição'}>
                 {skill.name}
               </button>
             ))}

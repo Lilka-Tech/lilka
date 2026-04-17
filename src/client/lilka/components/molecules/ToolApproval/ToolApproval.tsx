@@ -38,7 +38,7 @@ export const ToolApproval: React.FC<ToolApprovalProps> = ({ approval, onRespond 
       <div className="flex items-center gap-[var(--spacing-2)] px-[var(--spacing-3)] py-[var(--spacing-2)]">
         <span className="flex-shrink-0 text-sm text-[var(--warning-soft-fg)]">&#9888;</span>
         <span className="flex-1 text-xs font-semibold text-[var(--warning-soft-fg)]">
-          Aprovar execucao de <span className="font-mono font-medium text-[var(--on-surface)]">{approval.toolName}</span>?
+          Aprovar execução de <span className="font-mono font-medium text-[var(--on-surface)]">{approval.toolName}</span>?
         </span>
       </div>
 

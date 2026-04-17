@@ -24,11 +24,11 @@ export const AgenciesDashboard: React.FC = () => {
 
   return (
     <div className="flex flex-1 flex-col h-full">
-      <PanelHeader title="Agencias" icon="network" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
+      <PanelHeader title="Agências" icon="network" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
       <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
         <div className="flex items-center justify-between">
           <Typography variant="body" color="surface-variant">
-            Gerencie as agencias de aplicativos disponiveis no sistema.
+            Gerencie as agências de aplicativos disponíveis no sistema.
           </Typography>
         </div>
 
@@ -36,11 +36,11 @@ export const AgenciesDashboard: React.FC = () => {
         <div className="flex flex-col gap-[var(--spacing-2)]">
           {isLoading ? (
             <Typography variant="body" color="surface-variant">
-              Carregando agencias...
+              Carregando agências...
             </Typography>
           ) : error ? (
             <Typography variant="body" color="error">
-              Erro ao carregar agencias: {error.message}
+              Erro ao carregar agências: {error.message}
             </Typography>
           ) : filtered.length > 0 ? (
             filtered.map((agency) => (

@@ -78,7 +78,7 @@ export const ModelsSettings: React.FC = () => {
     <div className="flex flex-col gap-[var(--spacing-3)]">
       <div className="flex items-center justify-between gap-[var(--spacing-3)]">
         <Typography variant="body" color="surface-variant" className="mb-0 flex-1">
-          {models.length} modelos disponiveis de {grouped.length} provedores.
+          {models.length} modelos disponíveis de {grouped.length} provedores.
         </Typography>
         <Button variant="primary" size="sm" onClick={handleSync} disabled={syncStatus === 'syncing'}>
           <Icon name="refresh-cw" size={12} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
