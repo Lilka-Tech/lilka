@@ -7,11 +7,12 @@ import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
+import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import { ToolApprovalService } from '../../domain/services/tool-approval.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { ParsedUserPrompt } from '../../domain/types/parsed-user-prompt.type';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../../domain/types/stream-events';
+import type { AppStreamChunk, AppStreamToolApprovalRequest, SubagentStreamEvent } from '../../domain/types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 import type { WorkspaceContext } from '../../domain/types/workspace-context.type';
 import { AiSdkMapper } from '../mappers/ai-sdk.mapper';
@@ -32,7 +33,8 @@ export class AiAdapter extends AiContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
-    private readonly toolSetBuilder: ToolSetBuilderService,
+    private readonly toolSetBuilderService: ToolSetBuilderService,
+    private readonly toolSetBuilderContract: ToolSetBuilderContract,
     private readonly subagentExecutor: SubagentExecutorContract,
     private readonly toolApprovalService: ToolApprovalService,
     private readonly chunkHandlerMapFactory: ChunkHandlerMapFactory,
@@ -43,7 +45,7 @@ export class AiAdapter extends AiContract {
 
   public async *generateStream(
     params: GenerateStreamParams,
-  ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  ): AsyncGenerator<AppStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     this.logger.info(`taskId=${params.taskId} agent=${params.agent.name} model=${params.model.name}`);
     const { agent, userSettings, parsedPrompt, history, model, taskId } = params;
 
@@ -51,10 +53,10 @@ export class AiAdapter extends AiContract {
     const message = this.aiSdkMapper.toModelMessages(parsedPrompt, history);
 
     const permissions = agent.toolPermissions ?? [];
-    const approvalRequired = this.toolSetBuilder.extractApprovalRequired(permissions);
-    const tools = this.toolSetBuilder.buildToolSet(permissions, {
+    const approvalRequired = this.toolSetBuilderService.extractApprovalRequired(permissions);
+    const tools = this.toolSetBuilderContract.buildToolSet(permissions, {
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
-    });
+    }) as ToolSet;
 
     const approvalEmitter = this.createApprovalEmitter();
     const streamRequestIds: string[] = [];

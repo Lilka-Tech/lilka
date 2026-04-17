@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { TextStreamPart, ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
 import type { StreamInput } from '@/server/lilka/messages/domain/types/stream-input.type';
 import { MessageContract } from '../../domain/contracts/message.contract';
+import type { MessageStreamChunk } from '../../domain/types/stream-chunk.type';
 
 @Injectable()
 export class MessageAdapter extends MessageContract {
@@ -15,7 +14,7 @@ export class MessageAdapter extends MessageContract {
     super();
   }
 
-  async *generateStream(input: StreamInput): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  async *generateStream(input: StreamInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
     this.logger.info(`taskId=${input.taskId} agentId=${input.agentId}`);
     try {
       const result = yield* this.messageService.generateStream(input);

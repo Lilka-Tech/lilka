@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { streamText } from 'ai';
+import { streamText, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
+import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
-import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import type { SubagentStreamEvent } from '../../domain/types/stream-events';
 import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } from '../../domain/types/subagent-executor.type';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
@@ -21,7 +21,7 @@ export class SubagentExecutorAdapter extends SubagentExecutorContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
-    private readonly toolSetBuilder: ToolSetBuilderService,
+    private readonly toolSetBuilder: ToolSetBuilderContract,
     private readonly userSettingsService: UserSettingsContract,
   ) {
     super();
@@ -89,12 +89,12 @@ ${tasksFormatted}
 ${customPrompt || ''}`;
   }
 
-  private buildToolsForDepth(parentAgent: AgentEntity, depth: number) {
+  private buildToolsForDepth(parentAgent: AgentEntity, depth: number): ToolSet {
     return this.toolSetBuilder.buildToolSet(parentAgent.toolPermissions ?? [], {
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
-    });
+    }) as ToolSet;
   }
 
   private async startStream(model: ModelEntity, systemPrompt: string, prompt: string, parentAgent: AgentEntity) {

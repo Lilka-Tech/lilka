@@ -1,8 +1,6 @@
-import type { SharedV3ProviderOptions } from '@ai-sdk/provider';
-import type { ContentPart } from 'ai';
-import { ToolSet } from 'ai';
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import type { MessageContentPart, MessageProviderOptions } from '../types/message-content.type';
 
 @Entity()
 export class MessageEntity {
@@ -13,10 +11,10 @@ export class MessageEntity {
   role!: 'user' | 'assistant' | 'system' | 'tool';
 
   @Column({ type: 'simple-json' })
-  content!: string | ContentPart<ToolSet>[];
+  content!: string | MessageContentPart[];
 
   @Column({ type: 'simple-json', nullable: true })
-  providerOptions?: SharedV3ProviderOptions | undefined;
+  providerOptions?: MessageProviderOptions | undefined;
 
   @ManyToOne('TaskEntity', (task: TaskEntity) => task.messages)
   @JoinColumn({ name: 'taskId' })
