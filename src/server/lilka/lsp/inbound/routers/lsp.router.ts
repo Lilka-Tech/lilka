@@ -1,58 +1,44 @@
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
-import { LspManagerService } from '../../domain/services/lsp-manager.service';
-import {
-  LspDestroyInput,
-  LspMessageOutput,
-  LspSendInput,
-  LspSessionOutput,
-  LspSubscribeInput,
-  StartLspSessionInput,
-} from '../dtos/lsp.dtos';
+import { DestroyLspSessionUseCase } from '../../domain/use-cases/destroy-lsp-session.use-case';
+import { ListLspSessionsUseCase } from '../../domain/use-cases/list-lsp-sessions.use-case';
+import { SendLspMessageUseCase } from '../../domain/use-cases/send-lsp-message.use-case';
+import { StartLspSessionUseCase } from '../../domain/use-cases/start-lsp-session.use-case';
+import { SubscribeLspMessagesUseCase } from '../../domain/use-cases/subscribe-lsp-messages.use-case';
+import { LspDestroyInput, LspMessageOutput, LspSendInput, LspSessionOutput, LspSubscribeInput, StartLspSessionInput } from '../dtos/lsp.dtos';
 
 @Router()
 export class LspRouter {
-  constructor(private readonly lspManagerService: LspManagerService) {}
+  constructor(
+    private readonly startLspSessionUseCase: StartLspSessionUseCase,
+    private readonly sendLspMessageUseCase: SendLspMessageUseCase,
+    private readonly subscribeLspMessagesUseCase: SubscribeLspMessagesUseCase,
+    private readonly destroyLspSessionUseCase: DestroyLspSessionUseCase,
+    private readonly listLspSessionsUseCase: ListLspSessionsUseCase,
+  ) {}
 
   @Query({ output: z.array(LspSessionOutput) })
   listSessions() {
-    return this.lspManagerService.list();
+    return this.listLspSessionsUseCase.execute();
   }
 
   @Mutation({ input: StartLspSessionInput, output: LspSessionOutput })
   async startSession(@Input() data: { rootPath: string; languageId?: string }) {
-    return this.lspManagerService.start(data);
+    return this.startLspSessionUseCase.execute(data);
   }
 
   @Mutation({ input: LspSendInput })
   send(@Input() data: { sessionId: string; message: unknown }) {
-    this.lspManagerService.send(data.sessionId, data.message);
+    this.sendLspMessageUseCase.execute(data);
   }
 
   @Mutation({ input: LspDestroyInput })
   destroySession(@Input() sessionId: string) {
-    this.lspManagerService.destroy(sessionId);
+    this.destroyLspSessionUseCase.execute(sessionId);
   }
 
   @Subscription({ input: LspSubscribeInput, output: LspMessageOutput })
   async *subscribe(@Input() sessionId: string) {
-    const buffer: Array<{ sessionId: string; payload: unknown }> = [];
-    let resolve: (() => void) | null = null;
-
-    this.lspManagerService.onMessage(sessionId, (message) => {
-      buffer.push(message);
-      resolve?.();
-    });
-
-    while (this.lspManagerService.get(sessionId)) {
-      if (buffer.length === 0) {
-        await new Promise<void>((r) => {
-          resolve = r;
-        });
-      }
-      while (buffer.length > 0) {
-        yield buffer.shift()!;
-      }
-    }
+    yield* this.subscribeLspMessagesUseCase.execute(sessionId);
   }
 }
