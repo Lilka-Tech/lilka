@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { CommandContract } from '../contracts/command.contract';
@@ -9,7 +10,7 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessageValidationService } from '../services/message.validation';
 import { MessageHistoryService } from '../services/message-history.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
-import type { AppStreamChunk, AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
+import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
 import type { StreamInput } from '../types/stream-input.type';
 
 @Injectable()
@@ -27,7 +28,7 @@ export class GenerateStreamUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  public async *execute(input: StreamInput): AsyncGenerator<AppStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  public async *execute(input: StreamInput): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     this.logger.info(`input=${JSON.stringify({ taskId: input.taskId, agentId: input.agentId })}`);
     try {
       const [task] = await this.taskService.findById(input.taskId);

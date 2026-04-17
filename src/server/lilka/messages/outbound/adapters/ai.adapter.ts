@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -12,7 +13,7 @@ import { MessageEntity } from '../../domain/entities/message.entity';
 import { ToolApprovalService } from '../../domain/services/tool-approval.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { ParsedUserPrompt } from '../../domain/types/parsed-user-prompt.type';
-import type { AppStreamChunk, AppStreamToolApprovalRequest, SubagentStreamEvent } from '../../domain/types/stream-events';
+import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../../domain/types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 import type { WorkspaceContext } from '../../domain/types/workspace-context.type';
 import { AiSdkMapper } from '../mappers/ai-sdk.mapper';
@@ -45,7 +46,7 @@ export class AiAdapter extends AiContract {
 
   public async *generateStream(
     params: GenerateStreamParams,
-  ): AsyncGenerator<AppStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  ): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     this.logger.info(`taskId=${params.taskId} agent=${params.agent.name} model=${params.model.name}`);
     const { agent, userSettings, parsedPrompt, history, model, taskId } = params;
 

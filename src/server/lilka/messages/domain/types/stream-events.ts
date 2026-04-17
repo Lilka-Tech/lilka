@@ -1,13 +1,3 @@
-/**
- * Opaque stream chunk emitted by the AI adapter to the domain.
- *
- * Kept structurally permissive so the domain layer does not depend on
- * the concrete AI SDK (`TextStreamPart<ToolSet>` etc.). The inbound tRPC
- * subscription forwards these chunks verbatim; consumers that need
- * precise shapes narrow on `type`.
- */
-export type AppStreamChunk = { type: string } & Record<string, unknown>;
-
 export type SubagentStreamEvent =
   | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
   | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
