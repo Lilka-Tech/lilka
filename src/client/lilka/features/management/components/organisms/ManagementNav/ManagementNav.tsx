@@ -56,7 +56,7 @@ export interface ManagementNavProps {
 
 export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onSelect }) => {
   return (
-    <nav className="flex w-[180px] flex-shrink-0 flex-col gap-0 border-r border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-[var(--spacing-3)]">
+    <nav className="hidden w-[180px] flex-shrink-0 gap-0 border-r border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-[var(--spacing-3)] md:flex md:flex-col">
       <div className="px-[var(--spacing-3)] py-[var(--spacing-2)] pl-4 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--on-surface-variant)] opacity-60">
         Management
       </div>
@@ -67,7 +67,7 @@ export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onS
             key={item.id}
             type="button"
             className={cn(
-              'flex w-full cursor-pointer items-center gap-[var(--spacing-2)] rounded-none border-0 border-l-2 border-transparent bg-transparent py-[5px] pl-[14px] pr-[var(--spacing-3)] text-left font-sans text-xs text-[var(--on-surface-variant)] transition-[background-color,color,border-color] duration-[var(--transition-fast)] hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
+              'flex w-full cursor-pointer items-center gap-[var(--spacing-2)] rounded-none border-0 border-l-2 border-transparent bg-transparent py-[5px] pl-[14px] pr-[var(--spacing-3)] text-left font-sans text-xs text-[var(--on-surface-variant)] transition-[background-color,color,border-color] duration-fast hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
               isActive && 'border-l-[var(--on-surface)] bg-[var(--surface-container)] text-[var(--on-surface)]',
             )}
             onClick={() => onSelect(item)}

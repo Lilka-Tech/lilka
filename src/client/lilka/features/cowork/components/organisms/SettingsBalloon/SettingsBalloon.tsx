@@ -44,7 +44,7 @@ export const SettingsBalloon: React.FC<SettingsBalloonProps> = ({ isOpen, onClos
           <Typography variant="title">Configurações</Typography>
           <button
             type="button"
-            className="flex cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-2)] text-[var(--on-surface-variant)] transition-colors duration-[var(--transition-fast)] hover:bg-surface-container-high hover:text-[var(--on-surface)]"
+            className="flex cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-2)] text-[var(--on-surface-variant)] transition-colors duration-fast hover:bg-surface-container-high hover:text-[var(--on-surface)]"
             onClick={onClose}
           >
             <Icon name="x" size={18} />

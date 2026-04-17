@@ -111,7 +111,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onChang
                       key={`in-${mod}`}
                       type="button"
                       className={cn(
-                        'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-[120ms]',
+                        'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-120',
                         'hover:border-[var(--outline)] hover:text-[var(--on-surface)]',
                         'disabled:cursor-not-allowed disabled:opacity-30',
                         selectedInputs.has(mod) && 'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',
@@ -131,7 +131,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onChang
                       key={`out-${mod}`}
                       type="button"
                       className={cn(
-                        'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-[120ms]',
+                        'cursor-pointer rounded-full border border-[var(--outline-variant)] bg-transparent px-2 py-[2px] font-[var(--font-family-base)] text-[11px] font-medium capitalize text-[var(--on-surface-variant)] transition-all duration-120',
                         'hover:border-[var(--outline)] hover:text-[var(--on-surface)]',
                         'disabled:cursor-not-allowed disabled:opacity-30',
                         selectedOutputs.has(mod) && 'border-[var(--on-surface)] bg-[var(--on-surface)] text-[var(--surface-basis)]',

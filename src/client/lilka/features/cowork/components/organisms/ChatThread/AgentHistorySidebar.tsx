@@ -191,7 +191,7 @@ export const AgentHistorySidebar: React.FC = () => {
             onChange={handleModelChange}
             placeholder="Selecione um modelo..."
             searchPlaceholder="Buscar modelo ou provedor..."
-            className="min-w-0 flex-1"
+            className="min-w-0 max-w-[240px] flex-1"
           />
         </div>
         <button

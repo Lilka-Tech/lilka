@@ -73,7 +73,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       )}
       <div
         className={cn(
-          'flex items-end gap-[var(--spacing-2)] border border-[var(--outline-variant)] bg-[var(--surface-container)] p-[var(--spacing-3)] transition-[border-color,box-shadow] duration-[80ms] ease-out focus-within:border-[var(--outline)] focus-within:shadow-[0_0_0_1px_var(--tint-white-soft)]',
+          'flex items-end gap-[var(--spacing-2)] border border-[var(--outline-variant)] bg-[var(--surface-container)] p-[var(--spacing-3)] transition-[border-color,box-shadow] duration-80 ease-out focus-within:border-[var(--outline)] focus-within:shadow-[0_0_0_1px_var(--tint-white-soft)]',
           hasAttachments ? 'rounded-b-[var(--radius-lg)] rounded-t-none' : 'rounded-[var(--radius-lg)]',
         )}
       >
@@ -99,7 +99,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           <button
             type="button"
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-[var(--radius-full)] border-none bg-accent text-sm font-semibold text-[var(--on-accent)] transition-[background,transform,opacity] duration-[80ms] ease-out',
+              'flex h-7 w-7 items-center justify-center rounded-[var(--radius-full)] border-none bg-accent text-sm font-semibold text-[var(--on-accent)] transition-[background,transform,opacity] duration-80 ease-out',
               'hover:enabled:bg-[var(--accent-hover)] hover:enabled:-translate-y-px',
               'active:enabled:translate-y-0',
               'disabled:cursor-not-allowed disabled:opacity-30',

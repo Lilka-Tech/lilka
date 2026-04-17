@@ -5,15 +5,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/client/lilka/lib/utils';
 
 const ITEM_BASE =
-  "relative flex h-full cursor-pointer items-center gap-[5px] border-none bg-transparent px-3 font-sans text-[12px] font-normal whitespace-nowrap text-[var(--on-surface-variant)] transition-[opacity,transform,color] duration-[120ms] ease-out after:absolute after:bottom-0 after:left-3 after:right-3 after:h-[1.5px] after:rounded-t-[1px] after:bg-transparent after:transition-[background,transform] after:duration-[120ms] after:ease-out after:content-[''] focus-visible:shadow-[inset_0_-2px_0_0_var(--on-surface-variant)] focus-visible:outline-none motion-reduce:transition-none motion-reduce:after:transition-none";
+  "relative flex h-full min-h-9 cursor-pointer items-center gap-[5px] border-none bg-transparent px-3 font-sans text-[12px] font-normal whitespace-nowrap text-[var(--on-surface-variant)] transition-[opacity,transform,color] duration-120 ease-out after:absolute after:bottom-0 after:left-3 after:right-3 after:h-[1.5px] after:rounded-t-[1px] after:bg-transparent after:transition-[background,transform] after:duration-120 after:ease-out after:content-[''] focus-visible:outline-none motion-reduce:transition-none motion-reduce:after:transition-none";
 
 const ITEM_ACTIVE = 'font-medium text-[var(--on-surface)] after:bg-[var(--on-surface)]';
 
 const ITEM_INACTIVE =
-  'pointer-events-none -translate-x-[6px] opacity-0 group-data-[expanded=true]:pointer-events-auto group-data-[expanded=true]:z-[1] group-data-[expanded=true]:translate-x-0 group-data-[expanded=true]:opacity-100 hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
+  'pointer-events-none -translate-x-[6px] opacity-0 group-data-[expanded=true]:pointer-events-auto group-data-[expanded=true]:z-[1] group-data-[expanded=true]:translate-x-0 group-data-[expanded=true]:opacity-100 focus-visible:pointer-events-auto focus-visible:z-[1] focus-visible:translate-x-0 focus-visible:opacity-100 hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
 
 const DOTS_BASE =
-  'flex cursor-pointer items-center border-none bg-transparent px-1.5 font-sans text-[11px] tracking-[1px] text-[var(--on-surface-variant)] opacity-50 transition-[opacity,color] duration-[120ms] ease-out hover:text-[var(--on-surface)] hover:opacity-80 focus-visible:rounded-[var(--radius-sm)] focus-visible:opacity-80 focus-visible:shadow-[var(--focus-ring)] focus-visible:outline-none group-data-[expanded=true]:w-0 group-data-[expanded=true]:overflow-hidden group-data-[expanded=true]:p-0 group-data-[expanded=true]:opacity-0 motion-reduce:transition-none';
+  'flex cursor-pointer items-center border-none bg-transparent px-1.5 font-sans text-[11px] tracking-[1px] text-[var(--on-surface-variant)] opacity-50 transition-[opacity,color] duration-120 ease-out hover:text-[var(--on-surface)] hover:opacity-80 focus-visible:rounded-[var(--radius-sm)] focus-visible:opacity-80 focus-visible:shadow-[var(--focus-ring)] focus-visible:outline-none group-data-[expanded=true]:w-0 group-data-[expanded=true]:overflow-hidden group-data-[expanded=true]:p-0 group-data-[expanded=true]:opacity-0 motion-reduce:transition-none';
 
 export function ModeSwitcher() {
   const { activeMode, setActiveMode, availableModes } = useAppMode();
@@ -83,7 +83,7 @@ export function ModeSwitcher() {
       ref={containerRef}
       data-expanded={expanded ? 'true' : 'false'}
       className={cn(
-        'group flex h-full items-center gap-0 transition-[max-width] duration-[180ms] ease-in-out motion-reduce:transition-none',
+        'group flex h-full items-center gap-0 transition-[max-width] duration-180 ease-in-out motion-reduce:transition-none',
         expanded ? 'max-w-[520px] overflow-visible' : 'max-w-[160px] overflow-hidden',
       )}
       onMouseLeave={handleMouseLeave}
@@ -112,7 +112,7 @@ export function ModeSwitcher() {
             className={cn(ITEM_BASE, ITEM_INACTIVE)}
             role="tab"
             aria-selected={false}
-            tabIndex={expanded ? 0 : -1}
+            tabIndex={0}
             onClick={() => handleSelectMode(mode.id)}
           >
             <span className="flex items-center leading-none opacity-60">

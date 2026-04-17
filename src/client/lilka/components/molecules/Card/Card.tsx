@@ -15,8 +15,9 @@ const VARIANT_CLASSES: Record<NonNullable<CardProps['variant']>, string> = {
 };
 
 const CLICKABLE_BASE =
-  'cursor-pointer transition-[background-color,border-color,box-shadow] duration-[80ms] ease-out ' +
-  'hover:bg-[var(--surface-container-high)] hover:border-[var(--outline)] hover:shadow-[var(--shadow-sm)]';
+  'cursor-pointer transition-[background-color,border-color,box-shadow] duration-80 ease-out ' +
+  'hover:bg-[var(--surface-container-high)] hover:border-[var(--outline)] hover:shadow-[var(--shadow-sm)] ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--on-surface)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-basis)]';
 
 const CLICKABLE_OUTLINED_OVERRIDE = 'hover:bg-[var(--surface-container)] hover:border-[var(--outline)]';
 

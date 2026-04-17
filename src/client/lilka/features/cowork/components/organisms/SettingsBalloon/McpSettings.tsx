@@ -63,7 +63,7 @@ export const McpSettings: React.FC<McpSettingsProps> = ({ mcps, isLoading, editi
                 </div>
                 <button
                   type="button"
-                  className="flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] opacity-40 transition-[opacity,color,background] duration-[var(--transition-fast)] hover:bg-[var(--error-container)] hover:text-[var(--error)] group-hover:opacity-100"
+                  className="flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent p-[var(--spacing-1-5)] text-[var(--on-surface-variant)] opacity-40 transition-[opacity,color,background] duration-fast hover:bg-[var(--error-container)] hover:text-[var(--error)] group-hover:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(mcp.id, mcp.name);
