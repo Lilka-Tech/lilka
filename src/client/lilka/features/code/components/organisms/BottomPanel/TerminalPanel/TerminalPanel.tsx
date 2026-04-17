@@ -6,5 +6,7 @@ interface TerminalPanelProps {
 
 export function TerminalPanel({ sessionId }: TerminalPanelProps) {
   const { containerRef } = useTerminal({ sessionId });
-  return <div ref={containerRef} className="h-full w-full bg-[#11111b]" />;
+  // Outer container uses the warm-obsidian surface; xterm renders its own
+  // canvas/DOM inside and is not styled here (third-party).
+  return <div ref={containerRef} className="h-full w-full bg-surface font-mono text-sm" />;
 }

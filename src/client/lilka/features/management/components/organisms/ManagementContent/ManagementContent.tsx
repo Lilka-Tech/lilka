@@ -25,7 +25,7 @@ export interface ManagementContentProps {
   workspacePanel: PanelType;
 }
 
-export const ManagementContent: React.FC<ManagementContentProps> = ({ localPanel, workspacePanel }) => {
+const renderPanel = (localPanel: LocalPanel | null, workspacePanel: PanelType): React.ReactNode => {
   // Local-only panels
   if (localPanel === 'MARKETPLACE') return <MarketplaceDashboard />;
   if (localPanel === 'SETTINGS') return <SettingsPage />;
@@ -78,4 +78,8 @@ export const ManagementContent: React.FC<ManagementContentProps> = ({ localPanel
     default:
       return <AgentsDashboard />;
   }
+};
+
+export const ManagementContent: React.FC<ManagementContentProps> = ({ localPanel, workspacePanel }) => {
+  return <div className="h-full overflow-auto bg-bg">{renderPanel(localPanel, workspacePanel)}</div>;
 };

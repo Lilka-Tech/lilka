@@ -42,41 +42,45 @@ export function IDELayout({ titleBar, activityBar, leftSidebar, editor, bottomPa
   }, []);
 
   return (
-    <div className="flex h-full w-full flex-col bg-[color:var(--surface-basis)] font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)]">
+    <div className="flex h-full w-full flex-col bg-bg font-sans text-sm text-fg">
       {titleBar}
-      <div className="flex-shrink-0">{activityBar}</div>
       <div className="flex flex-1 overflow-hidden">
-        <Allotment proportionalLayout={false}>
-          {visibility.leftSidebar && (
-            <Allotment.Pane preferredSize={220} minSize={150} maxSize={500}>
-              {leftSidebar}
-            </Allotment.Pane>
+        <div className="flex-shrink-0 border-r border-border">{activityBar}</div>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex flex-1 overflow-hidden">
+            <Allotment proportionalLayout={false}>
+              {visibility.leftSidebar && (
+                <Allotment.Pane preferredSize={220} minSize={150} maxSize={500}>
+                  <div className="h-full border-r border-border">{leftSidebar}</div>
+                </Allotment.Pane>
+              )}
+              <Allotment.Pane>{editor}</Allotment.Pane>
+              {visibility.rightSidebar && (
+                <Allotment.Pane preferredSize={320} minSize={250} maxSize={600}>
+                  <div className="h-full border-l border-border">{rightSidebar}</div>
+                </Allotment.Pane>
+              )}
+            </Allotment>
+          </div>
+          {visibility.bottomPanel && (
+            <div className="flex w-full flex-shrink-0 flex-col border-t border-border" style={{ height: bottomHeight }}>
+              {/* biome-ignore lint/a11y/useSemanticElements: resize handle needs div for drag logic; role="separator" is ARIA-correct */}
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-valuenow={bottomHeight}
+                aria-valuemin={100}
+                aria-valuemax={500}
+                aria-label="Bottom panel resizer"
+                tabIndex={0}
+                className="h-[2px] flex-shrink-0 cursor-row-resize bg-transparent transition-colors duration-fast ease-out hover:bg-accent"
+                onMouseDown={handleBottomResizeMouseDown}
+              />
+              {bottomPanel}
+            </div>
           )}
-          <Allotment.Pane>{editor}</Allotment.Pane>
-          {visibility.rightSidebar && (
-            <Allotment.Pane preferredSize={320} minSize={250} maxSize={600}>
-              {rightSidebar}
-            </Allotment.Pane>
-          )}
-        </Allotment>
-      </div>
-      {visibility.bottomPanel && (
-        <div className="flex w-full flex-shrink-0 flex-col border-t border-[color:var(--outline-variant)]" style={{ height: bottomHeight }}>
-          {/* biome-ignore lint/a11y/useSemanticElements: resize handle needs div for drag logic; role="separator" is ARIA-correct */}
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-valuenow={bottomHeight}
-            aria-valuemin={100}
-            aria-valuemax={500}
-            aria-label="Bottom panel resizer"
-            tabIndex={0}
-            className="h-1 flex-shrink-0 cursor-row-resize bg-transparent [transition:background_var(--transition-fast)] hover:bg-[color:var(--outline-variant)]"
-            onMouseDown={handleBottomResizeMouseDown}
-          />
-          {bottomPanel}
         </div>
-      )}
+      </div>
     </div>
   );
 }

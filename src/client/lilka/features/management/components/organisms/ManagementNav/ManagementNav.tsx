@@ -56,10 +56,8 @@ export interface ManagementNavProps {
 
 export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onSelect }) => {
   return (
-    <nav className="hidden w-[180px] flex-shrink-0 gap-0 border-r border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] py-[var(--spacing-3)] md:flex md:flex-col">
-      <div className="px-[var(--spacing-3)] py-[var(--spacing-2)] pl-4 text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--on-surface-variant)] opacity-60">
-        Management
-      </div>
+    <nav className="hidden w-[200px] flex-shrink-0 flex-col gap-1 border-r border-border bg-bg py-4 md:flex">
+      <div className="px-4 pb-2 font-mono text-xs uppercase tracking-[0.14em] text-fg-subtle">Management</div>
       {MANAGEMENT_NAV_ITEMS.map((item) => {
         const isActive = activeSection === item.id;
         return (
@@ -67,8 +65,9 @@ export const ManagementNav: React.FC<ManagementNavProps> = ({ activeSection, onS
             key={item.id}
             type="button"
             className={cn(
-              'flex w-full cursor-pointer items-center gap-[var(--spacing-2)] rounded-none border-0 border-l-2 border-transparent bg-transparent py-[5px] pl-[14px] pr-[var(--spacing-3)] text-left font-sans text-xs text-[var(--on-surface-variant)] transition-[background-color,color,border-color] duration-fast hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)]',
-              isActive && 'border-l-[var(--on-surface)] bg-[var(--surface-container)] text-[var(--on-surface)]',
+              'flex w-full cursor-pointer items-center gap-2 border-0 border-l-2 border-transparent bg-transparent py-2 pl-4 pr-3 text-left font-sans text-sm text-fg-muted transition-colors duration-fast ease-out',
+              'hover:bg-surface hover:text-fg',
+              isActive && 'border-l-accent bg-surface-raised text-fg',
             )}
             onClick={() => onSelect(item)}
           >
