@@ -1,10 +1,9 @@
-import type { TextStreamPart, ToolSet } from 'ai';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { MessageEntity } from '../entities/message.entity';
 import { ParsedUserPrompt } from '../types/parsed-user-prompt.type';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
+import type { AppStreamChunk, AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
 import type { WorkspaceContext } from '../types/workspace-context.type';
 
 export abstract class AiContract {
@@ -16,5 +15,5 @@ export abstract class AiContract {
     model: ModelEntity;
     context?: WorkspaceContext;
     taskId: string;
-  }): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown>;
+  }): AsyncGenerator<AppStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown>;
 }

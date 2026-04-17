@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { TextStreamPart, ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
-import type { AppStreamToolApprovalRequest, QualityGateResultEvent, SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressMapperContract } from '../contracts/task-progress-mapper.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import type { MessageStreamChunk } from '../types/stream-chunk.type';
 import { type TaskProgressChunk, TaskStreamService } from './task-stream.service';
 
 @Injectable()
@@ -160,13 +159,10 @@ export class TaskExecutionService {
     return nextInput;
   }
 
-  private forwardChunk(
-    taskId: string,
-    chunk: TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest | QualityGateResultEvent | { type: string; [key: string]: unknown },
-  ) {
+  private forwardChunk(taskId: string, chunk: MessageStreamChunk) {
     if (!('type' in chunk)) return;
 
-    const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(taskId, chunk as { type: string; [key: string]: unknown });
+    const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(taskId, chunk);
     if (progressChunk) {
       this.stream.publishChunk(progressChunk);
     }

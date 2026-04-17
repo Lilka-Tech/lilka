@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { TextStreamPart, ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { MessageEntity } from '../entities/message.entity';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
+import type { AppStreamChunk, AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
 import type { StreamInput } from '../types/stream-input.type';
 import { GenerateStreamUseCase } from '../use-cases/generate-stream.use-case';
 import { GetMessagesByTaskUseCase } from '../use-cases/get-messages-by-task.use-case';
@@ -17,7 +16,7 @@ export class MessageService {
     private readonly getMessagesByTaskUseCase: GetMessagesByTaskUseCase,
   ) {}
 
-  public generateStream(input: StreamInput): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  public generateStream(input: StreamInput): AsyncGenerator<AppStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
     this.logger.info(`input=taskId="${input.taskId}", agentId="${input.agentId}"`);
     const result = this.generateStreamUseCase.execute(input);
     this.logger.info(`completed`);

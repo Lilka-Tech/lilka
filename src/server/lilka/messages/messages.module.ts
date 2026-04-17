@@ -13,12 +13,13 @@ import { EventPublisherContract } from './domain/contracts/event-publisher.contr
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
 import { TaskContract } from './domain/contracts/task.contract';
 import { ToolDiscoveryContract } from './domain/contracts/tool-discovery.contract';
+import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { MessageService } from './domain/services/message.service';
-import { MessageHistoryService } from './domain/services/message-history.service';
 import { MessageValidationService } from './domain/services/message.validation';
+import { MessageHistoryService } from './domain/services/message-history.service';
 import { ToolApprovalService } from './domain/services/tool-approval.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
@@ -34,6 +35,7 @@ import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapt
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { ToolDiscoveryAdapter } from './outbound/adapters/tool-discovery.adapter';
+import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { MessageSentListener } from './outbound/listeners/message-sent.listener';
 import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
@@ -61,6 +63,7 @@ import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
     CommandAdapter,
     TaskAdapter,
     ToolDiscoveryAdapter,
+    ToolSetBuilderAdapter,
     UserSettingsAdapter,
     ChunkHandlerMapFactory,
     EventPublisherAdapter,
@@ -92,6 +95,10 @@ import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
     {
       provide: ToolDiscoveryContract,
       useClass: ToolDiscoveryAdapter,
+    },
+    {
+      provide: ToolSetBuilderContract,
+      useClass: ToolSetBuilderAdapter,
     },
     {
       provide: SubagentExecutorContract,
