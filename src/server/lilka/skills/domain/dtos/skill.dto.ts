@@ -8,7 +8,7 @@ export namespace SkillDto {
   });
 
   export const UpdateInput = z.object({
-    id: z.guid(),
+    id: z.string().uuid(),
     name: z.string().min(1).optional(),
     description: z.string().min(1).optional(),
     groupId: z.uuid().nullable().optional(),
@@ -37,10 +37,10 @@ export namespace SkillDto {
 
   export const MutationCreateSkillInput = CreateInput;
   export const MutationUpdateSkillInput = UpdateInput;
-  export const MutationDeleteSkillInput = z.string();
-  export const QuerySkillByIdInput = z.string();
-  export const QuerySkillFilesInput = z.uuid();
-  export const DeleteSkillFileByIdInput = z.uuid();
+  export const MutationDeleteSkillInput = z.object({ id: z.uuid() });
+  export const QuerySkillByIdInput = z.object({ id: z.uuid() });
+  export const QuerySkillFilesInput = z.object({ skillId: z.uuid() });
+  export const DeleteSkillFileByIdInput = z.object({ fileId: z.uuid() });
   export const FindOnlineSkillsQueryInput = FindOnlineSkillsInput;
   export const InstallSkillMutationInput = InstallSkillInput;
   export const DeleteSkillFileMutationInput = DeleteSkillFileInput;

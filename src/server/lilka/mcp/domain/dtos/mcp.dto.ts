@@ -23,7 +23,7 @@ export namespace McpDto {
   export const MutationCreateMcpInput = CreateInput;
   export const MutationUpdateMcpInput = UpdateInput;
   export const MutationDeleteMcpInput = z.object({ id: z.uuid() });
-  export const QueryMcpByIdInput = z.uuid();
+  export const QueryMcpByIdInput = z.object({ id: z.uuid() });
 }
 
 export type CreateMcpInput = z.infer<typeof McpDto.CreateInput>;

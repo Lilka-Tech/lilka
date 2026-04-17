@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type CreateAgencyInput,
   MutationCreateAgencyInput,
@@ -55,10 +56,10 @@ export class AgencyRouter {
     input: QueryAgencyByIdInput,
     output: AgencyResponseDto.QueryAgencyByIdOutput,
   })
-  async queryAgencyById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryAgencyById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const agency = await this.queryAgencyByIdUseCase.execute(id);
+      const agency = await this.queryAgencyByIdUseCase.execute(data.id);
       const result = agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
       this.logger.info(`completed`);
       return result;
@@ -103,15 +104,15 @@ export class AgencyRouter {
   }
 
   @Mutation({
-    input: MutationDeleteAgencyInput,
-    output: AgencyResponseDto.MutationDeleteAgencyOutput,
+    input: z.object({ id: z.string() }),
+    output: z.object({ success: z.boolean() }),
   })
-  async deleteAgency(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteAgency(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(id));
+      await this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(data.id));
       this.logger.info(`completed`);
-      return result;
+      return { success: true };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

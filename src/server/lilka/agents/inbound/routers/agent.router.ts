@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import {
   type CreateAgentInput,
   MutationCreateAgentInput,
@@ -51,10 +52,10 @@ export class AgentRouter {
     input: QueryAgentByIdInput,
     output: AgentResponseDto.QueryAgentByIdOutput,
   })
-  async queryAgentById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryAgentById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const agent = await this.queryAgentByIdUseCase.execute(id);
+      const agent = await this.queryAgentByIdUseCase.execute(data.id);
       const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
       this.logger.info(`completed`);
       return result;
@@ -99,14 +100,15 @@ export class AgentRouter {
   }
 
   @Mutation({
-    input: MutationDeleteAgentInput,
-    output: AgentResponseDto.MutationDeleteAgentOutput,
+    input: z.object({ id: z.string() }),
+    output: z.object({ success: z.boolean() }),
   })
-  async deleteAgent(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteAgent(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      await this.deleteAgentUseCase.execute(id);
+      await this.deleteAgentUseCase.execute(data.id);
       this.logger.info(`completed`);
+      return { success: true };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

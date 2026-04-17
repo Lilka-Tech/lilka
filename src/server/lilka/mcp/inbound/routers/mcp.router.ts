@@ -48,10 +48,10 @@ export class McpRouter {
     input: QueryMcpByIdInput,
     output: McpResponseDto.QueryMcpByIdOutput,
   })
-  async queryMcpById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryMcpById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const mcp = await this.queryMcpByIdUseCase.execute(id);
+      const mcp = await this.queryMcpByIdUseCase.execute(data.id);
       const result = mcp ? this.mcpFormatter.toMcpResponse(mcp) : null;
       this.logger.info(`completed`);
       return result;

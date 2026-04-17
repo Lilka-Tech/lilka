@@ -71,10 +71,10 @@ export class SkillRouter {
     input: QuerySkillByIdInput,
     output: SkillResponseDto.QuerySkillByIdOutput,
   })
-  async querySkillById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async querySkillById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const skill = await this.querySkillByIdUseCase.execute(id);
+      const skill = await this.querySkillByIdUseCase.execute(data.id);
       const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
       this.logger.info(`completed`);
       return result;
@@ -138,10 +138,10 @@ export class SkillRouter {
     input: MutationDeleteSkillInput,
     output: SkillResponseDto.MutationDeleteSkillOutput,
   })
-  async deleteSkill(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteSkill(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteSkillUseCase.execute(id);
+      const result = await this.deleteSkillUseCase.execute(data.id);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -188,10 +188,10 @@ export class SkillRouter {
     input: QuerySkillFilesInput,
     output: SkillResponseDto.QuerySkillFilesOutput,
   })
-  async querySkillFiles(@Input() skillId: string) {
-    this.logger.info(`input=${JSON.stringify({ skillId })}`);
+  async querySkillFiles(@Input() data: { skillId: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const files = await this.querySkillFilesUseCase.execute(skillId);
+      const files = await this.querySkillFilesUseCase.execute(data.skillId);
       const result = this.skillFormatter.toSkillFileListResponse(files);
       this.logger.info(`completed`);
       return result;
@@ -239,10 +239,10 @@ export class SkillRouter {
   @Mutation({
     input: DeleteSkillFileByIdInput,
   })
-  async deleteSkillFileById(@Input() fileId: string) {
-    this.logger.info(`input=${JSON.stringify({ fileId })}`);
+  async deleteSkillFileById(@Input() data: { fileId: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteSkillFileUseCase.execute(fileId);
+      const result = await this.deleteSkillFileUseCase.execute(data.fileId);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

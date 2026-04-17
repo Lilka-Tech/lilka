@@ -25,7 +25,7 @@ import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { HttpModule } from '@/server/shared/common/http.module';
 
-const entitiesPath = path.join(__dirname, '../../src/**/*.entity{.ts,.js}');
+const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
 class NoOpSeed {
@@ -73,6 +73,12 @@ export async function createTestApp(modules: any[] = []) {
   return { app, moduleRef };
 }
 
+import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { LspModule } from '@/server/lilka/lsp/lsp.module';
+import { McpModule } from '@/server/lilka/mcp/mcp.module';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
+import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
+
 export const modules = {
   providers: ProvidersModule,
   models: ModelsModule,
@@ -87,6 +93,11 @@ export const modules = {
   tasks: TasksModule,
   packages: PackagesModule,
   'user-profile': UserProfileModule,
+  messages: MessagesModule,
+  lsp: LspModule,
+  mcp: McpModule,
+  filesystem: FilesystemModule,
+  terminal: TerminalModule,
 };
 
 export type { INestApplication };

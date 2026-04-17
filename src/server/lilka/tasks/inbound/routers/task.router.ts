@@ -67,10 +67,10 @@ export class TaskRouter {
     input: QueryTaskByIdInput,
     output: TaskResponseDto.QueryTaskByIdOutput,
   })
-  async queryTaskById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryTaskById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const task = await this.queryTaskByIdUseCase.execute(id);
+      const task = await this.queryTaskByIdUseCase.execute(data.id);
       const result = task ? this.taskFormatter.toTaskResponse(task) : null;
       this.logger.info(`completed`);
       return result;
@@ -84,10 +84,10 @@ export class TaskRouter {
     input: QueryTasksByAgencyInput,
     output: TaskResponseDto.QueryTasksByAgencyOutput,
   })
-  async queryTasksByAgency(@Input() agencyId: string) {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+  async queryTasksByAgency(@Input() data: { agencyId: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const tasks = await this.queryTasksByAgencyUseCase.execute(agencyId);
+      const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
       const result = this.taskFormatter.toTaskListResponse(tasks);
       this.logger.info(`completed`);
       return result;
@@ -103,11 +103,11 @@ export class TaskRouter {
   })
   async queryTasksByStatus(
     @Input()
-    status: 'pending' | 'running' | 'completed' | 'failed',
+    data: { status: 'pending' | 'running' | 'completed' | 'failed' },
   ) {
-    this.logger.info(`input=${JSON.stringify({ status })}`);
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const tasks = await this.queryTasksByStatusUseCase.execute(status);
+      const tasks = await this.queryTasksByStatusUseCase.execute(data.status);
       const result = this.taskFormatter.toTaskListResponse(tasks);
       this.logger.info(`completed`);
       return result;
@@ -172,10 +172,10 @@ export class TaskRouter {
     input: MutationDeleteTaskInput,
     output: TaskResponseDto.MutationDeleteTaskOutput,
   })
-  async deleteTask(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteTask(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteTaskUseCase.execute(id);
+      const result = await this.deleteTaskUseCase.execute(data.id);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -188,10 +188,10 @@ export class TaskRouter {
     input: MutationRetryTaskInput,
     output: TaskResponseDto.MutationRetryTaskOutput,
   })
-  async retryTask(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async retryTask(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const task = await this.retryTaskUseCase.execute(id);
+      const task = await this.retryTaskUseCase.execute(data.id);
       const result = task ? this.taskFormatter.toTaskResponse(task) : null;
       this.logger.info(`completed`);
       return result;
@@ -214,9 +214,9 @@ export class TaskRouter {
   })
   subscribeToTaskProgress(
     @Input()
-    taskId: string,
+    data: { taskId: string },
   ) {
-    this.logger.info(`input=${JSON.stringify({ taskId })}`);
-    return this.stream.subscribeToProgress(taskId);
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    return this.stream.subscribeToProgress(data.taskId);
   }
 }

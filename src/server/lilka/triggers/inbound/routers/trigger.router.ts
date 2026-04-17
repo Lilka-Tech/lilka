@@ -1,6 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
+import { z } from 'zod';
 import {
   type CreateTriggerInput,
   MutationCreateTriggerInput,
@@ -50,10 +51,10 @@ export class TriggerRouter {
     input: QueryTriggerByIdInput,
     output: TriggerResponseDto.QueryTriggerByIdResponse,
   })
-  async queryTriggerById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async queryTriggerById(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const trigger = await this.queryTriggerByIdUseCase.execute(id);
+      const trigger = await this.queryTriggerByIdUseCase.execute(data.id);
       const result = trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
       this.logger.info(`completed`);
       return result;
@@ -67,9 +68,9 @@ export class TriggerRouter {
     input: QueryValidateCronInput,
     output: TriggerResponseDto.QueryValidateCronResponse,
   })
-  validateCronExpression(@Input() expression: string) {
-    this.logger.info(`input=${JSON.stringify({ expression })}`);
-    const result = { valid: cron.validate(expression) };
+  validateCronExpression(@Input() data: { expression: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const result = { valid: cron.validate(data.expression) };
     this.logger.info(`completed`);
     return result;
   }
@@ -109,16 +110,15 @@ export class TriggerRouter {
   }
 
   @Mutation({
-    input: MutationDeleteTriggerInput,
-    output: TriggerResponseDto.MutationDeleteTriggerResponse,
+    input: z.object({ id: z.string() }),
+    output: z.object({ success: z.boolean() }),
   })
-  async deleteTrigger(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async deleteTrigger(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      await this.deleteTriggerUseCase.execute(id);
-      const result = { success: true };
+      await this.deleteTriggerUseCase.execute(data.id);
       this.logger.info(`completed`);
-      return result;
+      return { success: true };
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

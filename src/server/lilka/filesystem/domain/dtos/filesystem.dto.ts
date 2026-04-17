@@ -1,17 +1,17 @@
 import { z } from 'zod';
 
 export class FilesystemDtoHelper {
-  static ListDirectoryInput = z.string();
-  static ReadFileInput = z.string();
-  static FileStatInput = z.string();
-  static ReadFileBinaryInput = z.string();
+  static ListDirectoryInput = z.object({ path: z.string() });
+  static ReadFileInput = z.object({ path: z.string() });
+  static FileStatInput = z.object({ path: z.string() });
+  static ReadFileBinaryInput = z.object({ path: z.string() });
 
   static WriteFileInput = z.object({
     path: z.string(),
     content: z.string(),
   });
 
-  static DeleteFileInput = z.string();
+  static DeleteFileInput = z.object({ path: z.string() });
 
   static MoveFileInput = z.object({
     source: z.string(),
