@@ -16,8 +16,10 @@ export const LspSubscribeInput = z.string();
 
 export const LspSessionOutput = z.object({
   sessionId: z.string(),
+  pid: z.number(),
   rootPath: z.string(),
-  languageId: z.string().optional(),
+  languageId: z.string(),
+  createdAt: z.date(),
 });
 
 export const LspMessageOutput = z.object({

@@ -6,6 +6,7 @@ import { SendLspMessageUseCase } from '../../domain/use-cases/send-lsp-message.u
 import { StartLspSessionUseCase } from '../../domain/use-cases/start-lsp-session.use-case';
 import { SubscribeLspMessagesUseCase } from '../../domain/use-cases/subscribe-lsp-messages.use-case';
 import { LspDestroyInput, LspMessageOutput, LspSendInput, LspSessionOutput, LspSubscribeInput, StartLspSessionInput } from '../dtos/lsp.dtos';
+import { LspFormatter } from '../formatters/lsp.formatter';
 
 @Router()
 export class LspRouter {
@@ -15,16 +16,19 @@ export class LspRouter {
     private readonly subscribeLspMessagesUseCase: SubscribeLspMessagesUseCase,
     private readonly destroyLspSessionUseCase: DestroyLspSessionUseCase,
     private readonly listLspSessionsUseCase: ListLspSessionsUseCase,
+    private readonly lspFormatter: LspFormatter,
   ) {}
 
   @Query({ output: z.array(LspSessionOutput) })
   listSessions() {
-    return this.listLspSessionsUseCase.execute();
+    const sessions = this.listLspSessionsUseCase.execute();
+    return this.lspFormatter.toSessionListResponse(sessions);
   }
 
   @Mutation({ input: StartLspSessionInput, output: LspSessionOutput })
   async startSession(@Input() data: { rootPath: string; languageId?: string }) {
-    return this.startLspSessionUseCase.execute(data);
+    const session = await this.startLspSessionUseCase.execute(data);
+    return this.lspFormatter.toSessionResponse(session);
   }
 
   @Mutation({ input: LspSendInput })
