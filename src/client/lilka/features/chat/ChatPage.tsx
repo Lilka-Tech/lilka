@@ -6,7 +6,9 @@ export function ChatPage() {
   return (
     <ErrorBoundary name="ChatPage">
       <WorkspaceProvider>
-        <ChatPageContent />
+        <div className="film-grain relative h-full w-full bg-bg">
+          <ChatPageContent />
+        </div>
       </WorkspaceProvider>
     </ErrorBoundary>
   );

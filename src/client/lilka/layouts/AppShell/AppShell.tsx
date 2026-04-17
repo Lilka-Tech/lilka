@@ -14,7 +14,9 @@ export function AppShell() {
     <div className="flex h-full w-full flex-col bg-[var(--surface-basis)]">
       <header className="z-[var(--z-sticky)] flex h-[38px] flex-shrink-0 items-center justify-between border-b border-[var(--outline-variant)] bg-[var(--surface-container-lowest)] px-[var(--spacing-4)] shadow-[var(--shadow-sm)]">
         <div className="flex min-w-[120px] items-center gap-[var(--spacing-2)]">
-          <span className="font-mono text-[12px] font-medium lowercase tracking-[0.06em] text-[var(--on-surface-variant)]">Lilka</span>
+          <span className="font-display italic text-fg text-lg leading-none">
+            Lilka<span className="text-accent">.</span>
+          </span>
         </div>
         <div className="flex flex-1 items-center justify-center">
           <ModeSwitcher />
