@@ -5,15 +5,10 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { toPackageAgency } from '../mappers/agency-package.mapper';
-import { toPackageAgent } from '../mappers/agent-package.mapper';
-import { toPackageSkill } from '../mappers/skill-package.mapper';
-import type {
-  LilkaPackage,
-  PackageAgent,
-  PackageCommand,
-  PackageSkill,
-} from '../types/package.types';
+import { toPackageAgency } from '../../outbound/mappers/agency-package.mapper';
+import { toPackageAgent } from '../../outbound/mappers/agent-package.mapper';
+import { toPackageSkill } from '../../outbound/mappers/skill-package.mapper';
+import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '../types/package.types';
 
 const MAX_SUBAGENCY_DEPTH = 5;
 
@@ -85,15 +80,7 @@ export class PackageExportService {
   async exportAgent(id: string): Promise<LilkaPackage> {
     const agent = await this.agentRepository.findOne({
       where: { id },
-      relations: [
-        'model',
-        'model.provider',
-        'toolPermissions',
-        'toolPermissions.tool',
-        'skills',
-        'skills.group',
-        'skills.files',
-      ],
+      relations: ['model', 'model.provider', 'toolPermissions', 'toolPermissions.tool', 'skills', 'skills.group', 'skills.files'],
     });
 
     if (!agent) throw new Error(`Agent '${id}' not found`);
@@ -148,6 +135,7 @@ export class PackageExportService {
   }
 
   private collectStepDependencies(
+    // biome-ignore lint/suspicious/noExplicitAny: loosely-typed agency step graph traversal
     step: any,
     agents: Map<string, PackageAgent>,
     skills: Map<string, PackageSkill>,
