@@ -58,7 +58,7 @@
 
     /* Text & content — slightly muted, never pure white */
     --on-surface: #c8c8c8;
-    --on-surface-variant: #707070;
+    --on-surface-variant: #a0a0a0;
 
     /* Status / utility (bare hex) */
     --error: #e06c60;
@@ -227,42 +227,35 @@
   }
 }
 
-/* === Layout Utilities === */
-.flex-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.flex-between {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.flex-start {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-}
-.flex-col {
-  display: flex;
-  flex-direction: column;
-}
-.flex-wrap {
-  flex-wrap: wrap;
-}
+@layer utilities {
+  .flex-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flex-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .flex-start {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
 
-/* === Gap Utilities === */
-.gap-1 {
-  gap: var(--spacing-1);
-}
-.gap-2 {
-  gap: var(--spacing-2);
-}
-.gap-3 {
-  gap: var(--spacing-3);
-}
-.gap-4 {
-  gap: var(--spacing-4);
+  .gap-1 {
+    gap: var(--spacing-1);
+  }
+  .gap-2 {
+    gap: var(--spacing-2);
+  }
+  .gap-3 {
+    gap: var(--spacing-3);
+  }
+  .gap-4 {
+    gap: var(--spacing-4);
+  }
 }
 
 /* Ambient Floating Layers */
@@ -271,9 +264,11 @@
 }
 
 /* Focus-visible for keyboard navigation */
-:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+@layer base {
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
 }
 
 /* === Global Form Inputs === */
