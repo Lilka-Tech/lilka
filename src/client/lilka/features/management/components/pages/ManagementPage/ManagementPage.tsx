@@ -33,9 +33,17 @@ export const ManagementPageContent: React.FC = () => {
   const currentSection: ManagementSection | undefined = localPanel ? (localPanel === 'MARKETPLACE' ? 'marketplace' : 'settings') : activeSectionFromPanel;
 
   return (
-    <ManagementLayout
-      sidebar={<ManagementNav activeSection={currentSection} onSelect={handleNavClick} />}
-      content={<ManagementContent localPanel={localPanel} workspacePanel={activePanel} />}
-    />
+    <div className="film-grain flex h-full flex-col bg-bg text-fg">
+      <header className="flex-shrink-0 border-b border-border px-8 pb-5 pt-8">
+        <h1 className="m-0 font-display text-3xl font-normal tracking-tight text-fg">Management</h1>
+        <p className="m-0 mt-1 font-editorial italic text-fg-muted">Orchestrate agents, skills, and the systems they inhabit.</p>
+      </header>
+      <div className="flex-1 overflow-hidden">
+        <ManagementLayout
+          sidebar={<ManagementNav activeSection={currentSection} onSelect={handleNavClick} />}
+          content={<ManagementContent localPanel={localPanel} workspacePanel={activePanel} />}
+        />
+      </div>
+    </div>
   );
 };

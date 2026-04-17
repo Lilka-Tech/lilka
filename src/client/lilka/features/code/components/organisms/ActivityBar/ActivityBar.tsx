@@ -14,18 +14,16 @@ const PANELS: Array<{ id: ActivityPanel; icon: IconName; label: string }> = [
 
 export function ActivityBar({ activePanel, onPanelChange }: ActivityBarProps) {
   return (
-    <div className="flex h-7 w-full flex-shrink-0 items-center border-b border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] px-2">
-      <div className="flex flex-row items-center gap-1">
-        {PANELS.map((panel) => (
-          <ActivityBarIcon
-            key={panel.id}
-            icon={<Icon name={panel.icon} size={18} />}
-            label={panel.label}
-            isActive={activePanel === panel.id}
-            onClick={() => onPanelChange(panel.id)}
-          />
-        ))}
-      </div>
+    <div className="flex h-full w-11 flex-shrink-0 flex-col items-center gap-1 bg-bg py-2">
+      {PANELS.map((panel) => (
+        <ActivityBarIcon
+          key={panel.id}
+          icon={<Icon name={panel.icon} size={18} />}
+          label={panel.label}
+          isActive={activePanel === panel.id}
+          onClick={() => onPanelChange(panel.id)}
+        />
+      ))}
     </div>
   );
 }

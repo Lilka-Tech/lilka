@@ -12,9 +12,9 @@ export function ActivityBarIcon({ icon, label, isActive, onClick }: ActivityBarI
   return (
     <button
       className={cn(
-        'flex h-6 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-base text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),color_var(--transition-fast)]',
-        'hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]',
-        isActive && 'bg-[color:var(--surface-container-high)] text-[color:var(--on-surface)]',
+        'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent text-fg-muted transition-colors duration-fast ease-out',
+        'hover:text-fg',
+        isActive && 'text-accent before:absolute before:left-0 before:top-1/2 before:h-6 before:w-[2px] before:-translate-y-1/2 before:bg-accent',
       )}
       onClick={onClick}
       title={label}
