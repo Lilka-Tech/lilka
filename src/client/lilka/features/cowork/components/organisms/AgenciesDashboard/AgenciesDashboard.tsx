@@ -1,9 +1,7 @@
 import type React from 'react';
-import { Card } from '@/client/lilka/components/molecules/Card';
-import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
-import { Badge } from '@/client/lilka/components/ui/badge';
-import { Typography } from '@/client/lilka/components/ui/typography';
+import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { useAgenciesData } from '@/client/lilka/features/cowork/hooks/useAgenciesData';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
@@ -23,42 +21,60 @@ export const AgenciesDashboard: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-1 flex-col h-full">
-      <PanelHeader title="Agências" icon="network" onActionClick={() => setActivePanel('CREATE_AGENCY')} actionLabel="Nova Agência" />
-      <div className="flex flex-1 flex-col gap-[var(--spacing-4)] overflow-y-auto p-[var(--spacing-4)]">
-        <div className="flex items-center justify-between">
-          <Typography variant="body" color="surface-variant">
-            Gerencie as agências de aplicativos disponíveis no sistema.
-          </Typography>
-        </div>
-
+    <div className="flex h-full flex-1 flex-col">
+      <PanelHeader
+        title="Agências"
+        subtitle="Gerencie as agências de aplicativos do sistema."
+        icon="network"
+        onActionClick={() => setActivePanel('CREATE_AGENCY')}
+        actionLabel="Nova Agência"
+      />
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
         <FormField placeholder="Buscar agência por nome..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        <div className="flex flex-col gap-[var(--spacing-2)]">
-          {isLoading ? (
-            <Typography variant="body" color="surface-variant">
-              Carregando agências...
-            </Typography>
-          ) : error ? (
-            <Typography variant="body" color="error">
-              Erro ao carregar agências: {error.message}
-            </Typography>
-          ) : filtered.length > 0 ? (
-            filtered.map((agency) => (
-              <Card key={agency.id} variant="outlined" onClick={() => handleViewAgency(agency.id)}>
-                <Typography variant="title">{agency.name}</Typography>
-                <Typography variant="body" color="surface-variant">
-                  {agency.description}
-                </Typography>
-                <div className="flex flex-wrap gap-[var(--spacing-2)]">
-                  <Badge label={`${(agency.steps as unknown[] | undefined)?.length || 0} etapa(s)`} variant="outline" size="sm" />
-                  {agency.outputPath && <Badge label={agency.outputPath} variant="outline" size="sm" />}
-                </div>
-              </Card>
-            ))
-          ) : (
-            <EmptyState icon="network" title="Nenhuma agência encontrada." subtitle="Clique em 'Nova Agência' para criar uma." />
-          )}
-        </div>
+
+        {isLoading ? (
+          <p className="m-0 font-editorial text-sm italic text-fg-muted">Carregando agências...</p>
+        ) : error ? (
+          <p className="m-0 font-editorial text-sm italic text-[var(--error)]">Erro ao carregar agências: {error.message}</p>
+        ) : filtered.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {filtered.map((agency) => {
+              const stepsCount = (agency.steps as unknown[] | undefined)?.length ?? 0;
+              return (
+                <li key={agency.id} className="border-b border-border last:border-0">
+                  <button
+                    type="button"
+                    onClick={() => handleViewAgency(agency.id)}
+                    className="group flex w-full flex-col items-start px-0 py-4 text-left transition duration-fast ease-out hover:bg-surface"
+                  >
+                    <span className="font-semibold text-fg">{agency.name}</span>
+                    {agency.description && <span className="mt-1 text-sm leading-[1.55] text-fg-muted">{agency.description}</span>}
+                    <span className="mt-2 flex items-center gap-2 text-xs text-fg-subtle">
+                      <span>
+                        {stepsCount} etapa{stepsCount === 1 ? '' : 's'}
+                      </span>
+                      {agency.outputPath && (
+                        <>
+                          <span className="text-fg-subtle">·</span>
+                          <span className="font-mono">{agency.outputPath}</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
+            <Icon name="network" size={40} className="text-fg-subtle" />
+            <h3 className="m-0 font-display text-xl text-fg">Nenhuma agência encontrada.</h3>
+            <p className="m-0 font-editorial text-sm italic text-fg-muted">Crie a primeira agência para orquestrar seus agentes.</p>
+            <Button variant="primary" size="sm" onClick={() => setActivePanel('CREATE_AGENCY')} className="accent-glow mt-2">
+              Nova Agência
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
