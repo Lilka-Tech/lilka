@@ -66,15 +66,48 @@ export const SubscriptionTasksUpdatedInput = TaskDto.SubscriptionTasksUpdatedInp
 export const SubscriptionTaskProgressInput = TaskDto.SubscriptionTaskProgressInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 
-// Backward-compat re-exports from response DTOs
-import { TaskResponseDto } from '../../inbound/response-dtos/task.response-dto';
-export const MutationCreateTaskOutput = TaskResponseDto.MutationCreateTaskOutput;
-export const MutationCreateTasksOutput = TaskResponseDto.MutationCreateTasksOutput;
-export const MutationUpdateTaskOutput = TaskResponseDto.MutationUpdateTaskOutput;
-export const MutationDeleteTaskOutput = TaskResponseDto.MutationDeleteTaskOutput;
-export const MutationRetryTaskOutput = TaskResponseDto.MutationRetryTaskOutput;
-export const QueryTasksOutput = TaskResponseDto.QueryTasksOutput;
-export const QueryTaskByIdOutput = TaskResponseDto.QueryTaskByIdOutput;
-export const QueryTasksByAgencyOutput = TaskResponseDto.QueryTasksByAgencyOutput;
-export const QueryTasksByStatusOutput = TaskResponseDto.QueryTasksByStatusOutput;
+// Response schemas - defined first to avoid TDZ
+const TaskResponse = z.object({
+  id: z.string(),
+  type: TaskDto.TaskTypeEnum,
+  status: TaskDto.TaskStatusEnum,
+  input: z.string().nullable(),
+  output: z.string().nullable().optional(),
+  agencyId: z.string().nullable().optional(),
+  stepId: z.string().nullable().optional(),
+  commandId: z.string().nullable().optional(),
+  targetStepId: z.string().nullable().optional(),
+  dependsOnTaskId: z.string().nullable().optional(),
+  completedStepIds: z.array(z.string()).nullish(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date().optional(),
+});
 
+const TaskListResponse = z.array(TaskResponse);
+
+export const TaskProgressResponse = z.object({
+  taskId: z.string(),
+  stepId: z.string().optional(),
+  stepName: z.string().optional(),
+  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error']),
+  text: z.string().optional(),
+  toolName: z.string().optional(),
+  args: z.any().optional(),
+  result: z.any().optional(),
+  passed: z.boolean().optional(),
+  feedback: z.string().optional(),
+  attempt: z.number().optional(),
+  maxRetries: z.number().optional(),
+  returnToStepId: z.string().optional(),
+});
+
+// Output schemas (formerly from response DTOs)
+export const MutationCreateTaskOutput = TaskResponse.nullable();
+export const MutationCreateTasksOutput = TaskListResponse;
+export const MutationUpdateTaskOutput = TaskResponse;
+export const MutationDeleteTaskOutput = z.any();
+export const MutationRetryTaskOutput = TaskResponse.nullable();
+export const QueryTasksOutput = TaskListResponse;
+export const QueryTaskByIdOutput = TaskResponse.nullable();
+export const QueryTasksByAgencyOutput = TaskListResponse;
+export const QueryTasksByStatusOutput = TaskListResponse;
