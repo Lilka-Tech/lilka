@@ -12,6 +12,7 @@ import { AgencyModule } from './agencies/agencies.module';
 import { AgentsModule } from './agents/agents.module';
 import { CommandsModule } from './commands/commands.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
+import { MarketplaceProxyModule } from './marketplace-proxy/marketplace-proxy.module';
 import { McpModule } from './mcp/mcp.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
@@ -52,6 +53,7 @@ const DomainModules = [
   AgentsModule,
   CommandsModule,
   FilesystemModule,
+  MarketplaceProxyModule,
   McpModule,
   MessagesModule,
   ModelsModule,
