@@ -1,9 +1,9 @@
+import { useAgenciesData } from '@client/lilka/features/cowork/hooks/useAgenciesData';
 import type React from 'react';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { useAgenciesData } from '@client/lilka/features/cowork/hooks/useAgenciesData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { usePanel } from '../../pages/Workspace/WorkspaceContext';
 

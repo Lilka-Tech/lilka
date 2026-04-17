@@ -1,7 +1,7 @@
+import { useCommandPaletteData } from '@client/lilka/features/cowork/hooks/useCommandPaletteData';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { useCommandPaletteData } from '@client/lilka/features/cowork/hooks/useCommandPaletteData';
 import { CommandInputMolecule } from '../../CommandInput/CommandInputMolecule';
 import { FileItem } from '../../FileItem/FileItem';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';

@@ -29,9 +29,14 @@ export function useExecution(options: UseExecutionOptions) {
         });
         taskIdRef.current = task?.id ?? null;
 
+        const taskId = taskIdRef.current;
+        if (!taskId) {
+          throw new Error('Failed to create or resolve task id');
+        }
+
         await executeStream({
           input: {
-            taskId: taskIdRef.current!,
+            taskId,
             userPrompt: input,
             agentId,
           },

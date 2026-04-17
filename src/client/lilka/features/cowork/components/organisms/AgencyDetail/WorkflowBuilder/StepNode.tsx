@@ -1,14 +1,14 @@
+import { ModalityBadges } from '@client/lilka/features/cowork/components/ModalityBadges/ModalityBadges';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Select } from '@/client/lilka/components/molecules/Select';
 import { Badge } from '@/client/lilka/components/ui/badge';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
-import { ModalityBadges } from '@client/lilka/features/cowork/components/ModalityBadges/ModalityBadges';
 
 const stepNodeBase = cn(
   'group/step-node',

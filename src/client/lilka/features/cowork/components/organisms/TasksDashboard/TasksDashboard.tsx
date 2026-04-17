@@ -1,7 +1,7 @@
+import type { TaskData } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
+import { useTasksData } from '@client/lilka/features/cowork/hooks/useTasksData';
 import type React from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
@@ -9,10 +9,10 @@ import { Select } from '@/client/lilka/components/molecules/Select';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import type { TaskData } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
-import { useTasksData } from '@client/lilka/features/cowork/hooks/useTasksData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 

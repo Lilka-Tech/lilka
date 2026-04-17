@@ -1,15 +1,15 @@
 import { DetailPageShell } from '@client/lilka/features/cowork/components/DetailPageShell/DetailPageShell';
 import { PanelHeader } from '@client/lilka/features/cowork/components/PanelHeader/PanelHeader';
 import { useWorkspace } from '@client/lilka/features/cowork/components/pages/Workspace/WorkspaceContext';
+import { useTriggersData } from '@client/lilka/features/cowork/hooks/useTriggersData';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { cn } from '@/client/lilka/lib/utils';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
-import { useTriggersData } from '@client/lilka/features/cowork/hooks/useTriggersData';
 import { TriggerFormFields } from '../TriggerFormFields';
 import type { TriggerForm } from '../trigger-form.types';
 import { DEFAULT_FILE_WATCH_FORM } from '../trigger-form.types';
@@ -144,7 +144,7 @@ export const TriggerDetailPage: React.FC = () => {
             <Button variant="primary" size="sm" onClick={handleSubmit} disabled={isSubmitDisabled()}>
               Salvar
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteTrigger.isPending} style={{ color: 'var(--error)' }}>
+            <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteTrigger.isPending} className="text-[var(--error)]">
               Excluir Trigger
             </Button>
           </div>

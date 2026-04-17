@@ -1,6 +1,6 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 
 interface DirectoryPickerProps {
   browsePath: string;
@@ -10,58 +10,20 @@ interface DirectoryPickerProps {
   onNavigateUp: () => void;
 }
 
+// hover backgrounds converted from onMouseEnter/Leave handlers to Tailwind `hover:` — visually equivalent.
 export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({ browsePath, directories, onSelect, onNavigate, onNavigateUp }) => {
   return (
-    <div
-      style={{
-        background: 'var(--surface-container-lowest)',
-        border: '1px solid var(--outline-variant)',
-        borderRadius: 'var(--radius-sm)',
-        padding: 'var(--spacing-2)',
-        marginTop: 'var(--spacing-1)',
-        maxHeight: 160,
-        overflowY: 'auto',
-        fontSize: 'var(--text-xs)',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--spacing-1)',
-          marginBottom: 'var(--spacing-1)',
-          color: 'var(--on-surface-variant)',
-        }}
-      >
-        <span
-          style={{
-            flex: 1,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {browsePath}
-        </span>
+    <div className="mt-[var(--spacing-1)] max-h-40 overflow-y-auto rounded-[var(--radius-sm)] border border-[color:var(--outline-variant)] bg-[color:var(--surface-container-lowest)] p-[var(--spacing-2)] text-[length:var(--text-xs)]">
+      <div className="mb-[var(--spacing-1)] flex items-center gap-[var(--spacing-1)] text-[color:var(--on-surface-variant)]">
+        <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{browsePath}</span>
         <Button variant="primary" size="sm" onClick={() => onSelect(browsePath)}>
           Selecionar
         </Button>
       </div>
       <button
         type="button"
-        style={{
-          cursor: 'pointer',
-          padding: '2px 4px',
-          borderRadius: 3,
-          color: 'var(--on-surface-variant)',
-          background: 'transparent',
-          border: 0,
-          textAlign: 'left',
-          width: '100%',
-        }}
+        className="w-full cursor-pointer rounded-[3px] border-0 bg-transparent px-1 py-0.5 text-left text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-low)]"
         onClick={onNavigateUp}
-        onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-container-low)')}
-        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
       >
         ..
       </button>
@@ -69,21 +31,8 @@ export const DirectoryPicker: React.FC<DirectoryPickerProps> = ({ browsePath, di
         <button
           type="button"
           key={directory.path}
-          style={{
-            cursor: 'pointer',
-            padding: '2px 4px',
-            borderRadius: 3,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            background: 'transparent',
-            border: 0,
-            textAlign: 'left',
-            width: '100%',
-          }}
+          className="flex w-full cursor-pointer items-center gap-1 rounded-[3px] border-0 bg-transparent px-1 py-0.5 text-left hover:bg-[color:var(--surface-container-low)]"
           onClick={() => onNavigate(directory.path)}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-container-low)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
         >
           <Icon name="folder" size={12} />
           {directory.name}

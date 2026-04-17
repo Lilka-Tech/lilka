@@ -1,9 +1,9 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
 import { Switch } from '@/client/lilka/components/ui/switch';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
 import type { McpFormState } from './types';
 

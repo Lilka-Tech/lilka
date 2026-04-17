@@ -1,7 +1,7 @@
 import type React from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { skillCardChip, skillsChipsGrid, skillsSearch, skillsSearchBar } from '../skills-styles';
 import type { OnlineSkill } from '../types';
 

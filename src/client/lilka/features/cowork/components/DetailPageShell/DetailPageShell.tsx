@@ -30,7 +30,7 @@ export const DetailPageShell: React.FC<DetailPageShellProps> = ({
     return (
       <div className={wrapperClassName}>
         <PanelHeader title={title} icon={icon} onBack={onBack} />
-        <div style={{ padding: '2rem', textAlign: 'center' }}>
+        <div className="p-8 text-center">
           <Typography variant="body" color="surface-variant">
             Selecione um {entityName} para ver os detalhes.
           </Typography>
@@ -42,7 +42,7 @@ export const DetailPageShell: React.FC<DetailPageShellProps> = ({
     return (
       <div className={wrapperClassName}>
         <PanelHeader title={title} icon={icon} onBack={onBack} />
-        <div style={{ padding: '2rem', textAlign: 'center' }}>
+        <div className="p-8 text-center">
           <Typography variant="body" color="surface-variant">
             Carregando...
           </Typography>
@@ -54,7 +54,7 @@ export const DetailPageShell: React.FC<DetailPageShellProps> = ({
     return (
       <div className={wrapperClassName}>
         <PanelHeader title={title} icon={icon} onBack={onBack} />
-        <div style={{ padding: '2rem', textAlign: 'center' }}>
+        <div className="p-8 text-center">
           <Typography variant="body" color="error">
             Erro ao carregar {entityName}.
           </Typography>

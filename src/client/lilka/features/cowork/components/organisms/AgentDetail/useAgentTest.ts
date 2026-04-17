@@ -1,9 +1,9 @@
+import { useAgentChat } from '@client/lilka/features/cowork/hooks/useAgentChat';
 import type { RefObject } from 'react';
 import { useCallback } from 'react';
 import type { Attachment } from '@/client/lilka/hooks/useAttachments';
 import { useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import { useAgentChat } from '@client/lilka/features/cowork/hooks/useAgentChat';
 
 interface UseAgentTestOptions {
   agentId: string;

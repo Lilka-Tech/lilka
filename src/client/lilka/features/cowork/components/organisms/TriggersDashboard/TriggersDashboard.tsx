@@ -1,14 +1,14 @@
+import { useTriggersData } from '@client/lilka/features/cowork/hooks/useTriggersData';
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
 import type { TriggerDto } from '@/server/lilka/triggers/domain/dtos/trigger.dto';
-import { useTriggersData } from '@client/lilka/features/cowork/hooks/useTriggersData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { TriggerFormFields } from './TriggerFormFields';

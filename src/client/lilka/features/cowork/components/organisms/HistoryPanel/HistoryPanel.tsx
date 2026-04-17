@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { TabItem } from '@/client/lilka/components/molecules/TabItem';
 import { Badge } from '@/client/lilka/components/ui/badge';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { useHistoryData } from '@/client/lilka/features/cowork/hooks/useHistoryData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 

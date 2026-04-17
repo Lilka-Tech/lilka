@@ -1,13 +1,13 @@
+import { useProvidersSettings } from '@client/lilka/features/cowork/hooks/useProvidersSettings';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
-import { useProvidersSettings } from '@client/lilka/features/cowork/hooks/useProvidersSettings';
 
 interface ProviderState {
   id: string;
@@ -42,7 +42,7 @@ const KEY_INPUT_CLASS = 'font-mono text-[length:var(--text-sm)]';
 
 const ProviderSkeleton: React.FC = () => (
   <div className="flex flex-col gap-[var(--spacing-4)]">
-    <div className={SKELETON_CLASS} style={{ width: '75%', height: '16px' }} />
+    <div className={`${SKELETON_CLASS} w-3/4 h-4`} />
     {[1, 2, 3].map((i) => (
       <div key={i} className={SKELETON_CARD_CLASS} />
     ))}
@@ -127,10 +127,7 @@ export const ProvidersSettings: React.FC = () => {
             <Card
               key={provider.id}
               variant="outlined"
-              className={cn(
-                'px-[var(--spacing-4)] py-[var(--spacing-3)] transition-colors duration-fast',
-                provider.dirty && 'border-[var(--warning)]',
-              )}
+              className={cn('px-[var(--spacing-4)] py-[var(--spacing-3)] transition-colors duration-fast', provider.dirty && 'border-[var(--warning)]')}
             >
               <div className="mb-[var(--spacing-2)] flex items-center justify-between">
                 <div className="flex items-center gap-[var(--spacing-3)]">

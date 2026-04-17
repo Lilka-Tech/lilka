@@ -1,6 +1,6 @@
+import type { KanbanColumnData, TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
 import type React from 'react';
 import { Badge } from '@/client/lilka/components/ui/badge';
-import type { KanbanColumnData, TaskWithPosition } from '@client/lilka/features/cowork/hooks/useKanbanTasks';
 import { TaskCard } from './TaskCard';
 
 interface KanbanColumnProps {

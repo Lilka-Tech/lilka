@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
@@ -8,16 +7,17 @@ import { FormField } from '@/client/lilka/components/molecules/FormField';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
+import { useCommandsData } from '@/client/lilka/features/cowork/hooks/useCommandsData';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
 import { useFilteredList } from '@/client/lilka/hooks/useFilteredList';
-import { useCommandsData } from '@/client/lilka/features/cowork/hooks/useCommandsData';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';
 import { CommandExecutionModal } from './CommandExecutionModal';
 
 export const CommandsDashboard: React.FC = () => {
   const { commands, agents, isLoading, error, deleteCommand } = useCommandsData();
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { setActivePanel, setSelectedCommandId } = useWorkspace();
   const { confirm, dialogProps } = useConfirm();
   const [executingCommand, setExecutingCommand] = useState<{

@@ -1,9 +1,9 @@
 import type React from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/molecules/EmptyState';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { cn } from '@/client/lilka/lib/utils';
 import type { McpListItem } from './types';
 
@@ -22,7 +22,7 @@ const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)]
 
 const McpSkeleton: React.FC = () => (
   <div className={PANE_CLASS}>
-    <div className={SKELETON_CLASS} style={{ width: '50%', height: '20px' }} />
+    <div className={`${SKELETON_CLASS} w-1/2 h-5`} />
     {[1, 2].map((i) => (
       <div key={i} className={SKELETON_CARD_CLASS} />
     ))}

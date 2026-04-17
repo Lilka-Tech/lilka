@@ -1,3 +1,5 @@
+import { useAgencyChat } from '@client/lilka/features/cowork/hooks/useAgencyChat';
+import { useAgencyDetailData } from '@client/lilka/features/cowork/hooks/useAgencyDetailData';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -7,8 +9,6 @@ import { Button } from '@/client/lilka/components/ui/button';
 import { Icon } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { useConfirm } from '@/client/lilka/hooks/useConfirm';
-import { useAgencyChat } from '@client/lilka/features/cowork/hooks/useAgencyChat';
-import { useAgencyDetailData } from '@client/lilka/features/cowork/hooks/useAgencyDetailData';
 import { DetailPageShell } from '../../DetailPageShell/DetailPageShell';
 import { PanelHeader } from '../../PanelHeader/PanelHeader';
 import { useWorkspace } from '../../pages/Workspace/WorkspaceContext';

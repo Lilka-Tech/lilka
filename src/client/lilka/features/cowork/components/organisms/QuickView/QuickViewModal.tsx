@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect } from 'react';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Typography } from '@/client/lilka/components/ui/typography';
 
 export interface QuickViewModalProps {
   isOpen: boolean;

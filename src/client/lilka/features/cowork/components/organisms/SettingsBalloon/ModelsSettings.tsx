@@ -1,24 +1,24 @@
+import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
+import { useModelsSettings } from '@client/lilka/features/cowork/hooks/useModelsSettings';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { Typography } from '@/client/lilka/components/ui/typography';
 import { Badge } from '@/client/lilka/components/ui/badge';
 import { Button } from '@/client/lilka/components/ui/button';
+import { Icon } from '@/client/lilka/components/ui/icon';
 import { Input } from '@/client/lilka/components/ui/input';
+import { Typography } from '@/client/lilka/components/ui/typography';
 import { PROVIDER_COLORS } from '@/client/lilka/constants/provider-colors';
 import { cn } from '@/client/lilka/lib/utils';
 import { groupModelsByProvider } from '@/client/lilka/utils/model-grouping';
-import { useModels } from '@client/lilka/features/cowork/hooks/useModels';
-import { useModelsSettings } from '@client/lilka/features/cowork/hooks/useModelsSettings';
 
 const SKELETON_CLASS = 'min-h-4 mb-[var(--spacing-3)] rounded-[var(--radius-md)] bg-surface-container-high animate-skeleton-pulse';
 
 const ModelsSkeleton: React.FC = () => (
   <div className="flex flex-col gap-[var(--spacing-3)]">
-    <div className={SKELETON_CLASS} style={{ width: '60%', height: '16px' }} />
-    <div className={SKELETON_CLASS} style={{ width: '100%', height: '36px' }} />
+    <div className={`${SKELETON_CLASS} w-[60%] h-4`} />
+    <div className={`${SKELETON_CLASS} w-full h-9`} />
     {[1, 2, 3].map((i) => (
-      <div key={i} className={SKELETON_CLASS} style={{ width: '100%', height: '32px' }} />
+      <div key={i} className={`${SKELETON_CLASS} w-full h-8`} />
     ))}
   </div>
 );

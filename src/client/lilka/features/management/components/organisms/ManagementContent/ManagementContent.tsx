@@ -1,5 +1,4 @@
 import type React from 'react';
-import type { PanelType } from '@/client/lilka/types/panel';
 import {
   AgenciesDashboard,
   AgencyDetailPage,
@@ -16,6 +15,7 @@ import {
   TriggerDetailPage,
   TriggersDashboard,
 } from '@/client/lilka/features/cowork/components/organisms';
+import type { PanelType } from '@/client/lilka/types/panel';
 import type { LocalPanel } from '../ManagementNav/ManagementNav';
 import { MarketplaceDashboard } from '../MarketplaceDashboard/MarketplaceDashboard';
 import { SettingsPage } from '../SettingsPage/SettingsPage';

@@ -1,7 +1,7 @@
 import type React from 'react';
+import { Button } from '@/client/lilka/components/ui/button';
 import { Icon, type IconProps } from '@/client/lilka/components/ui/icon';
 import { Typography } from '@/client/lilka/components/ui/typography';
-import { Button } from '@/client/lilka/components/ui/button';
 import { usePanel } from '../pages/Workspace/WorkspaceContext';
 
 export interface PanelHeaderProps {
