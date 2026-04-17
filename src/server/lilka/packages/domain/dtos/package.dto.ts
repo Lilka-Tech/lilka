@@ -127,9 +127,17 @@ export const MutationImportPackageInput = LilkaPackageSchema;
 export const MutationValidatePackageInput = LilkaPackageSchema;
 export const QueryExportInput = z.string();
 
-// Backward-compat re-exports from response DTOs
-import { PackageResponseDto } from '../../inbound/response-dtos/package.response-dto';
-export const MutationImportPackageOutput = PackageResponseDto.MutationImportPackageResponse;
-export const MutationValidatePackageOutput = PackageResponseDto.MutationValidatePackageResponse;
-export const QueryExportOutput = PackageResponseDto.QueryExportResponse;
+// Output schemas (formerly from response DTOs)
+export const MutationImportPackageOutput = z.object({
+  createdIds: z.record(z.string(), z.array(z.string())),
+  warnings: z.array(z.string()),
+});
 
+export const MutationValidatePackageOutput = z.object({
+  valid: z.boolean(),
+  compatible: z.boolean(),
+  errors: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+
+export const QueryExportOutput = LilkaPackageSchema;
