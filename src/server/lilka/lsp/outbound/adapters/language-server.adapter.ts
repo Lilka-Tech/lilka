@@ -2,7 +2,8 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
-import type { LspMessage, LspSession } from '../types/lsp.types';
+import { LanguageServerContract } from '../../domain/contracts/language-server.contract';
+import type { LspMessage, LspSession } from '../../domain/types/lsp.types';
 
 interface ManagedSession {
   meta: LspSession;
@@ -10,10 +11,12 @@ interface ManagedSession {
   listeners: Array<(message: LspMessage) => void>;
   buffer: Buffer;
   requestId: number;
+  destroyed: boolean;
+  waiters: Array<() => void>;
 }
 
 @Injectable()
-export class LspManagerService implements OnApplicationShutdown {
+export class LanguageServerAdapter extends LanguageServerContract implements OnApplicationShutdown {
   private sessions = new Map<string, ManagedSession>();
 
   async start(options: { rootPath: string; languageId?: string }): Promise<LspSession> {
@@ -22,6 +25,7 @@ export class LspManagerService implements OnApplicationShutdown {
     const languageId = options.languageId ?? 'typescript';
 
     const proc = spawn('typescript-language-server', ['--stdio'], {
+      // biome-ignore lint/style/useNamingConvention: external env var name required by typescript-language-server
       env: { ...process.env, TSS_LOG: '' },
     });
 
@@ -31,6 +35,8 @@ export class LspManagerService implements OnApplicationShutdown {
       listeners: [],
       buffer: Buffer.alloc(0),
       requestId: 1,
+      destroyed: false,
+      waiters: [],
     };
 
     proc.stdout.on('data', (chunk: Buffer) => {
@@ -40,7 +46,6 @@ export class LspManagerService implements OnApplicationShutdown {
 
     this.sessions.set(id, managed);
 
-    // Send LSP initialize request
     const initRequest = {
       jsonrpc: '2.0',
       id: managed.requestId++,
@@ -65,9 +70,7 @@ export class LspManagerService implements OnApplicationShutdown {
             workspaceFolders: true,
           },
         },
-        workspaceFolders: [
-          { uri: rootUri, name: options.rootPath.split('/').pop() ?? 'workspace' },
-        ],
+        workspaceFolders: [{ uri: rootUri, name: options.rootPath.split('/').pop() ?? 'workspace' }],
       },
     };
 
@@ -82,14 +85,42 @@ export class LspManagerService implements OnApplicationShutdown {
     this.writeMessage(session, message);
   }
 
-  onMessage(sessionId: string, callback: (message: LspMessage) => void): void {
+  async *subscribe(sessionId: string): AsyncGenerator<LspMessage, void, unknown> {
     const session = this.sessions.get(sessionId);
     if (!session) throw new Error(`LSP session ${sessionId} not found`);
-    session.listeners.push(callback);
-  }
 
-  get(sessionId: string): LspSession | undefined {
-    return this.sessions.get(sessionId)?.meta;
+    const buffer: LspMessage[] = [];
+    const listener = (message: LspMessage) => {
+      buffer.push(message);
+      const waiter = session.waiters.shift();
+      waiter?.();
+    };
+    session.listeners.push(listener);
+
+    try {
+      while (!session.destroyed) {
+        while (buffer.length > 0) {
+          const next = buffer.shift();
+          if (next) yield next;
+        }
+        if (session.destroyed) break;
+        await new Promise<void>((resolve) => {
+          // Register the waiter BEFORE rechecking the buffer to close the race:
+          // if a listener fires between the buffer check and push, it will find
+          // this waiter and wake us. If the buffer already has items (pushed
+          // before we registered), resolve synchronously so we loop and drain.
+          session.waiters.push(resolve);
+          if (buffer.length > 0 || session.destroyed) {
+            const idx = session.waiters.indexOf(resolve);
+            if (idx !== -1) session.waiters.splice(idx, 1);
+            resolve();
+          }
+        });
+      }
+    } finally {
+      const idx = session.listeners.indexOf(listener);
+      if (idx !== -1) session.listeners.splice(idx, 1);
+    }
   }
 
   list(): LspSession[] {
@@ -100,16 +131,23 @@ export class LspManagerService implements OnApplicationShutdown {
     const session = this.sessions.get(sessionId);
     if (!session) return;
 
-    // Clear listeners first
+    session.destroyed = true;
     session.listeners.length = 0;
     session.process.stdout.removeAllListeners('data');
+
+    const waiters = session.waiters.splice(0);
+    for (const resolve of waiters) resolve();
 
     try {
       this.writeMessage(session, { jsonrpc: '2.0', method: 'shutdown', id: session.requestId++ });
       this.writeMessage(session, { jsonrpc: '2.0', method: 'exit' });
       session.process.kill();
     } catch {
-      try { session.process.kill(); } catch { /* already dead */ }
+      try {
+        session.process.kill();
+      } catch {
+        /* already dead */
+      }
     }
     this.sessions.delete(sessionId);
   }
