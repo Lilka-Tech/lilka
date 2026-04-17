@@ -10,16 +10,15 @@ describe('SkillFileSyncService', () => {
   });
 
   it('syncs prompt template and filesystem for a skill', async () => {
-    const repoCalls: any[] = [];
     const fsCalls: any[] = [];
 
+    // Note: syncPromptTemplate is intentionally a deprecated no-op as part of the
+    // `promptTemplate` column deprecation (see service JSDoc). The entrypoint
+    // still runs it, but only the filesystem half mutates state now.
     const service = new SkillFileSyncService(
       createPinoLoggerMock() as any,
       {
         findById: async () => ({ id: 'skill-1', name: 'my-skill' }),
-        update: async (input: any) => {
-          repoCalls.push(input);
-        },
       } as any,
       {
         findBySkillId: async () => [
@@ -36,7 +35,6 @@ describe('SkillFileSyncService', () => {
 
     await service.syncPromptTemplateAndFilesystem('skill-1');
 
-    expect(repoCalls).toEqual([{ id: 'skill-1', promptTemplate: 'Prompt text' }]);
     expect(fsCalls).toEqual([
       {
         skillName: 'my-skill',
@@ -67,13 +65,12 @@ describe('SkillFileSyncService', () => {
       id: 'skill-1',
       name: 'my-skill',
       description: 'My skill',
-      promptTemplate: '# prompt',
     } as any);
 
     expect(created).toHaveLength(2);
     expect(created[0]).toEqual({
       path: 'SKILL.md',
-      content: '# prompt',
+      content: '# my-skill\n\nMy skill',
       skill: { id: 'skill-1' },
     });
     expect(created[1].path).toBe('manifest.json');
