@@ -2,134 +2,204 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================================================
+   Lilka 2.0 — "Editorial IDE" design tokens
+   Dark-mode first; warm-obsidian base, electric amber accent, muted teal.
+   Philosophy: Linear meets Arc browser meets jazz-club programme.
+
+   Shadcn integration note:
+     shadcn components consume variables via hsl(var(--name)).
+     All colliding names (--background, --foreground, --primary, --secondary,
+     --muted, --accent, --destructive, --border, --input, --ring, --card,
+     --popover) are stored as HSL triplets. The Lilka hex palette is mirrored
+     under distinct names (--bg, --surface, --fg, --accent-hex, etc.) for
+     direct bare var(...) consumption.
+
+     Legacy token names from pre-2.0 (--surface-container-*, --on-surface*,
+     --outline*, --spacing-*, --transition-*, --radius-{sm,md,lg,full}, …)
+     are preserved — Phase-2B will migrate .tsx callsites to the new names.
+     Their values are repointed onto the warm-obsidian palette so visuals
+     cohere during the transition.
+   ========================================================================= */
+
 @layer base {
   :root {
-    /* shadcn slate palette — light (HSL triplets, consumed via hsl(var(...))) */
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --radius: 0.5rem;
+    /* ---------------------------------------------------------------
+       Shadcn palette (HSL triplets — consumed via hsl(var(--name)))
+       Lilka is dark-mode-first; :root == dark values.
+       --------------------------------------------------------------- */
+    --background: 30 11.1% 3.5%;           /* #0A0908 warm obsidian */
+    --foreground: 40 42.9% 93.1%;          /* #F5F0E6 warm paper    */
 
-    /* Domain semantic status colors (HSL triplets for shadcn-style consumption) */
-    --color-success: 150 48% 47%;
-    --color-warning: 41 65% 51%;
-    --color-info: 216 71% 69%;
+    --card: 30 11.8% 6.7%;                 /* #13110F surface       */
+    --card-foreground: 40 42.9% 93.1%;
+    --popover: 36 10.6% 9.2%;              /* #1A1815 surface-raised */
+    --popover-foreground: 40 42.9% 93.1%;
 
-    /* === Domain tokens (used bare via var(...), hex / rgba values) === */
+    --primary: 21.2 100% 55.1%;            /* #FF6B1A electric amber */
+    --primary-foreground: 30 11.1% 3.5%;   /* bg on amber            */
 
-    /* Surface layers — flatter, less contrast between steps */
-    --surface-basis: #0a0a0a;
-    --surface-container-lowest: #0f0f0f;
-    --surface-container-low: #141414;
-    --surface-container: #181818;
-    --surface-container-high: #1e1e1e;
-    --surface-container-highest: #252525;
+    --secondary: 168.1 100% 41.6%;         /* #00D4AA muted teal     */
+    --secondary-foreground: 30 11.1% 3.5%;
 
-    /* Primary text tokens (paired with shadcn --primary HSL above; used bare) */
-    --on-primary: #0f0f0f;
-    --primary-container: rgba(255, 255, 255, 0.04);
-    --on-primary-container: #e0e0e0;
+    --muted: 36 10.6% 9.2%;                /* surface-raised         */
+    --muted-foreground: 30 8.2% 56.9%;     /* #9A9188 fg-muted       */
 
-    /* Accent companion tokens (used bare) */
-    --accent-hover: #e0e0e0;
-    --accent-container: rgba(255, 255, 255, 0.05);
-    --on-accent: #0a0a0a;
+    --accent: 21.2 100% 55.1%;             /* amber (shadcn "accent" == our primary) */
+    --accent-foreground: 30 11.1% 3.5%;
 
-    /* Secondary companion tokens */
-    --secondary-container: #1e1e1e;
-    --on-secondary: #0a0a0a;
-    --on-secondary-container: #888888;
+    --destructive: 7.2 77.5% 60%;          /* #E85D4A error          */
+    --destructive-foreground: 40 42.9% 93.1%;
 
-    /* Text & content — slightly muted, never pure white */
-    --on-surface: #c8c8c8;
-    --on-surface-variant: #a0a0a0;
+    --border: 40 7.7% 15.3%;               /* #2A2824 hairline       */
+    --input: 40 7.7% 15.3%;
+    --ring: 21.2 100% 55.1%;               /* amber focus ring       */
 
-    /* Status / utility (bare hex) */
-    --error: #e06c60;
-    --error-container: rgba(224, 108, 96, 0.1);
-    --success: #3fb380;
-    --success-container: rgba(63, 179, 128, 0.08);
-    --warning: #d4a030;
-    --warning-container: rgba(212, 160, 48, 0.08);
+    --radius: 6px;                         /* base radius (Lilka: restrained) */
 
-    /* Outline / borders (bare hex; legacy css uses var(--outline) directly) */
-    --outline: #262626;
-    --outline-variant: #1e1e1e;
+    /* Status color HSL triplets (used via tailwind bg-success etc.) */
+    --color-success: 89.5 53.2% 48.6%;     /* #7DBE3A */
+    --color-warning: 41 77.5% 60%;         /* #E8B64A */
+    --color-info: 206.6 75.5% 63.1%;       /* #5AA9E8 */
 
-    /* Semantic soft tints — translucent backgrounds/borders for status states */
-    --error-soft-bg: rgba(248, 113, 113, 0.08);
-    --error-soft-bg-hover: rgba(248, 113, 113, 0.12);
-    --error-soft-border: rgba(248, 113, 113, 0.2);
-    --error-soft-border-strong: rgba(248, 113, 113, 0.4);
-    --error-soft-fg: #f87171;
-    --success-soft-bg: rgba(34, 197, 94, 0.1);
-    --success-soft-bg-hover: rgba(34, 197, 94, 0.2);
-    --success-soft-border: rgba(34, 197, 94, 0.3);
-    --success-soft-border-strong: rgba(34, 197, 94, 0.5);
-    --success-soft-fg: #22c55e;
-    --warning-soft-bg: rgba(250, 204, 21, 0.04);
-    --warning-soft-bg-hover: rgba(250, 204, 21, 0.08);
-    --warning-soft-border: rgba(250, 204, 21, 0.3);
-    --warning-soft-border-subtle: rgba(250, 204, 21, 0.1);
-    --warning-soft-fg: rgba(250, 204, 21, 0.9);
-    --warning-soft-fg-muted: rgba(250, 204, 21, 0.5);
-    --amber-soft-bg: rgba(251, 191, 36, 0.08);
-    --amber-soft-border: rgba(251, 191, 36, 0.2);
-    --amber-soft-border-strong: rgba(251, 191, 36, 0.4);
-    --error-denied-bg: rgba(244, 71, 71, 0.08);
-    --error-denied-bg-hover: rgba(244, 71, 71, 0.12);
+    /* ---------------------------------------------------------------
+       Lilka 2.0 tokens — hex / rgba, consumed bare via var(--name)
+       --------------------------------------------------------------- */
 
-    /* Black overlays — modals, backdrops, code blocks */
-    --overlay-backdrop: rgba(0, 0, 0, 0.6);
-    --overlay-scrim: rgba(0, 0, 0, 0.5);
-    --overlay-code: rgba(0, 0, 0, 0.25);
-    --overlay-subtle: rgba(0, 0, 0, 0.2);
+    /* Core surfaces (warm-obsidian stack) */
+    --bg: #0A0908;
+    --surface: #13110F;
+    --surface-raised: #1A1815;
 
-    /* Semi-transparent dark panel — balloons/overlays with backdrop blur */
-    --panel-translucent-low: rgba(12, 14, 16, 0.6);
-    --panel-translucent: rgba(12, 14, 16, 0.7);
-    --panel-translucent-high: rgba(12, 14, 16, 0.85);
+    /* Borders */
+    --border-hex: #2A2824;
+    --border-strong: #3D3A34;
 
-    /* White tints — translucent light surfaces on dark bg */
-    --tint-white-subtle: rgba(255, 255, 255, 0.03);
-    --tint-white-soft: rgba(255, 255, 255, 0.04);
-    --tint-white-medium: rgba(255, 255, 255, 0.06);
+    /* Foreground (warm paper ramp) */
+    --fg: #F5F0E6;
+    --fg-muted: #9A9188;
+    --fg-subtle: #6B645C;
 
-    /* Category accents — semantic labels for taxonomies */
-    --accent-blue: #7aabe8;
-    --accent-blue-strong: #93bbef;
-    --accent-blue-bg: rgba(96, 165, 250, 0.08);
-    --accent-blue-bg-subtle: rgba(96, 165, 250, 0.06);
-    --accent-blue-border: rgba(96, 165, 250, 0.12);
-    --accent-cyan: #4ec8db;
-    --accent-cyan-bg: rgba(6, 182, 212, 0.06);
-    --accent-cyan-border: rgba(6, 182, 212, 0.1);
-    --accent-yellow: #d4a030;
-    --accent-yellow-bg: rgba(250, 204, 21, 0.06);
-    --accent-yellow-border: rgba(250, 204, 21, 0.1);
+    /* Accent — electric amber */
+    --accent-hex: #FF6B1A;
+    --accent-hover: #FF8234;
+    --accent-muted: #3D1F0B;
+
+    /* Secondary — muted teal */
+    --secondary-hex: #00D4AA;
+    --secondary-muted: #0B3D32;
+
+    /* Status (hex) */
+    --success: #7DBE3A;
+    --warning: #E8B64A;
+    --error: #E85D4A;
+    --info: #5AA9E8;
+
+    /* ---------------------------------------------------------------
+       Legacy token names (pre-2.0) — preserved for Phase-2B migration.
+       Values repointed to the warm-obsidian palette.
+       --------------------------------------------------------------- */
+
+    /* Surface ramp — mapped to warm-obsidian stack */
+    --surface-basis: var(--bg);
+    --surface-container-lowest: #0E0C0B;
+    --surface-container-low: var(--surface);
+    --surface-container: #16130F;
+    --surface-container-high: var(--surface-raised);
+    --surface-container-highest: #201D18;
+
+    /* Text & content (legacy) */
+    --on-surface: var(--fg);
+    --on-surface-variant: var(--fg-muted);
+    --on-primary: var(--bg);
+    --primary-container: rgba(255, 107, 26, 0.08);
+    --on-primary-container: #F5E4D6;
+    --on-accent: var(--bg);
+    --accent-container: rgba(255, 107, 26, 0.08);
+    --secondary-container: var(--secondary-muted);
+    --on-secondary: var(--bg);
+    --on-secondary-container: #9AE3CE;
+
+    /* Status containers (legacy) */
+    --error-container: rgba(232, 93, 74, 0.12);
+    --success-container: rgba(125, 190, 58, 0.10);
+    --warning-container: rgba(232, 182, 74, 0.10);
+
+    /* Borders (legacy) */
+    --outline: var(--border-hex);
+    --outline-variant: #1F1D1A;
+
+    /* Semantic soft tints — translucent status states */
+    --error-soft-bg: rgba(232, 93, 74, 0.08);
+    --error-soft-bg-hover: rgba(232, 93, 74, 0.14);
+    --error-soft-border: rgba(232, 93, 74, 0.22);
+    --error-soft-border-strong: rgba(232, 93, 74, 0.42);
+    --error-soft-fg: #E85D4A;
+    --success-soft-bg: rgba(125, 190, 58, 0.10);
+    --success-soft-bg-hover: rgba(125, 190, 58, 0.18);
+    --success-soft-border: rgba(125, 190, 58, 0.30);
+    --success-soft-border-strong: rgba(125, 190, 58, 0.50);
+    --success-soft-fg: #7DBE3A;
+    --warning-soft-bg: rgba(232, 182, 74, 0.06);
+    --warning-soft-bg-hover: rgba(232, 182, 74, 0.12);
+    --warning-soft-border: rgba(232, 182, 74, 0.30);
+    --warning-soft-border-subtle: rgba(232, 182, 74, 0.10);
+    --warning-soft-fg: rgba(232, 182, 74, 0.92);
+    --warning-soft-fg-muted: rgba(232, 182, 74, 0.50);
+    --amber-soft-bg: rgba(255, 107, 26, 0.08);
+    --amber-soft-border: rgba(255, 107, 26, 0.22);
+    --amber-soft-border-strong: rgba(255, 107, 26, 0.42);
+    --error-denied-bg: rgba(232, 93, 74, 0.08);
+    --error-denied-bg-hover: rgba(232, 93, 74, 0.14);
+
+    /* Black overlays */
+    --overlay-backdrop: rgba(0, 0, 0, 0.62);
+    --overlay-scrim: rgba(0, 0, 0, 0.52);
+    --overlay-code: rgba(0, 0, 0, 0.28);
+    --overlay-subtle: rgba(0, 0, 0, 0.22);
+
+    /* Translucent panels */
+    --panel-translucent-low: rgba(10, 9, 8, 0.58);
+    --panel-translucent: rgba(10, 9, 8, 0.72);
+    --panel-translucent-high: rgba(10, 9, 8, 0.88);
+
+    /* White tints */
+    --tint-white-subtle: rgba(245, 240, 230, 0.03);
+    --tint-white-soft: rgba(245, 240, 230, 0.05);
+    --tint-white-medium: rgba(245, 240, 230, 0.08);
+
+    /* Category accents — editorial tints for taxonomies */
+    --accent-blue: #5AA9E8;
+    --accent-blue-strong: #7DBDEF;
+    --accent-blue-bg: rgba(90, 169, 232, 0.08);
+    --accent-blue-bg-subtle: rgba(90, 169, 232, 0.05);
+    --accent-blue-border: rgba(90, 169, 232, 0.14);
+    --accent-cyan: #00D4AA;
+    --accent-cyan-bg: rgba(0, 212, 170, 0.06);
+    --accent-cyan-border: rgba(0, 212, 170, 0.12);
+    --accent-yellow: #E8B64A;
+    --accent-yellow-bg: rgba(232, 182, 74, 0.06);
+    --accent-yellow-border: rgba(232, 182, 74, 0.12);
 
     /* Node / flow indicators */
-    --node-cyan: #22d3ee;
-    --node-green: #10b981;
-    --node-blue: #3b82f6;
+    --node-cyan: #00D4AA;
+    --node-green: #7DBE3A;
+    --node-blue: #5AA9E8;
 
-    /* Spacing */
+    /* ---------------------------------------------------------------
+       Spacing — 4px base, editorial rhythm
+       --------------------------------------------------------------- */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-24: 96px;
+
+    /* Legacy spacing aliases (kept as rem for backwards compat) */
     --spacing-1: 0.25rem;
     --spacing-1-5: 0.375rem;
     --spacing-2: 0.5rem;
@@ -140,37 +210,72 @@
     --spacing-8: 2rem;
     --spacing-10: 2.5rem;
 
-    /* Rounding (domain radii; --radius above is shadcn's scale base) */
-    --radius-sm: 3px;
-    --radius-md: 5px;
-    --radius-lg: 7px;
+    /* ---------------------------------------------------------------
+       Radii — restrained, no full-round pills on data chrome
+       --------------------------------------------------------------- */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
     --radius-full: 9999px;
 
-    /* Shadows — very subtle, used sparingly */
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
-    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.24);
-    --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.28);
-    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.32);
+    /* ---------------------------------------------------------------
+       Shadows — subtle single-tint, not giant blurs
+       --------------------------------------------------------------- */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+    --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.6);
+    --shadow-glow: 0 0 24px -4px rgba(255, 107, 26, 0.35);
+    --shadow-glow-teal: 0 0 24px -4px rgba(0, 212, 170, 0.30);
 
-    /* Transitions — snappier */
-    --transition-fast: 80ms ease-out;
-    --transition-base: 120ms ease-out;
-    --transition-slow: 200ms ease-out;
+    /* ---------------------------------------------------------------
+       Motion — physics-based easing
+       --------------------------------------------------------------- */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --dur-fast: 120ms;
+    --dur: 220ms;
+    --dur-slow: 420ms;
 
-    /* Focus ring — subtle */
-    --focus-ring: 0 0 0 1px var(--surface-basis), 0 0 0 2px var(--on-surface-variant);
+    /* Legacy transition aliases */
+    --transition-fast: 120ms var(--ease-out);
+    --transition-base: 220ms var(--ease-out);
+    --transition-slow: 420ms var(--ease-out);
 
-    /* Typography */
-    --font-family-base: "Inter", system-ui, -apple-system, sans-serif;
-    --font-family-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
-    --text-xs: 0.75rem;
-    --text-sm: 0.875rem;
-    --text-base: 1rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.5rem;
+    /* ---------------------------------------------------------------
+       Focus — amber 2px offset
+       --------------------------------------------------------------- */
+    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-hex);
 
-    /* Z-index scale */
+    /* ---------------------------------------------------------------
+       Typography
+       --------------------------------------------------------------- */
+    --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+    --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
+
+    /* Legacy aliases */
+    --font-family-base: var(--font-sans);
+    --font-family-mono: var(--font-mono);
+
+    --text-xs: 11px;
+    --text-sm: 12px;
+    --text-base: 13.5px;
+    --text-lg: 16px;
+    --text-xl: 19px;
+    --text-2xl: 24px;
+    --text-3xl: 32px;
+    --text-4xl: 44px;
+
+    --leading-tight: 1.2;
+    --leading-snug: 1.3;
+    --leading-normal: 1.5;
+    --leading-body: 1.55;
+
+    /* ---------------------------------------------------------------
+       Z-index scale
+       --------------------------------------------------------------- */
     --z-base: 1;
     --z-dropdown: 100;
     --z-sticky: 200;
@@ -179,30 +284,37 @@
     --z-toast: 1500;
   }
 
+  /*
+   * .dark mirrors :root — Lilka is dark-mode-first, so both selectors
+   * resolve to the same palette. Included for shadcn's `darkMode: "class"`
+   * semantics: components that conditionally style on .dark continue to work.
+   */
   .dark {
-    /* shadcn slate palette — dark */
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --background: 30 11.1% 3.5%;
+    --foreground: 40 42.9% 93.1%;
+    --card: 30 11.8% 6.7%;
+    --card-foreground: 40 42.9% 93.1%;
+    --popover: 36 10.6% 9.2%;
+    --popover-foreground: 40 42.9% 93.1%;
+    --primary: 21.2 100% 55.1%;
+    --primary-foreground: 30 11.1% 3.5%;
+    --secondary: 168.1 100% 41.6%;
+    --secondary-foreground: 30 11.1% 3.5%;
+    --muted: 36 10.6% 9.2%;
+    --muted-foreground: 30 8.2% 56.9%;
+    --accent: 21.2 100% 55.1%;
+    --accent-foreground: 30 11.1% 3.5%;
+    --destructive: 7.2 77.5% 60%;
+    --destructive-foreground: 40 42.9% 93.1%;
+    --border: 40 7.7% 15.3%;
+    --input: 40 7.7% 15.3%;
+    --ring: 21.2 100% 55.1%;
   }
 }
 
+/* =========================================================================
+   Base layer resets
+   ========================================================================= */
 @layer base {
   * {
     border-color: hsl(var(--border));
@@ -216,62 +328,149 @@
     padding: 0;
   }
 
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-family: var(--font-family-base);
-    background-color: var(--surface-basis);
-    color: var(--on-surface);
-    line-height: 1.5;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-body);
+    font-feature-settings: "ss01", "cv01", "cv02";
     -webkit-font-smoothing: antialiased;
-  }
-}
-
-@layer utilities {
-  .flex-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .flex-between {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .flex-start {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    position: relative;
   }
 
-  .gap-1 {
-    gap: var(--spacing-1);
+  /* Film-grain atmosphere — subtle, global, non-interactive */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.94 0 0 0 0 0.90 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 200px 200px;
   }
-  .gap-2 {
-    gap: var(--spacing-2);
-  }
-  .gap-3 {
-    gap: var(--spacing-3);
-  }
-  .gap-4 {
-    gap: var(--spacing-4);
-  }
-}
 
-/* Ambient Floating Layers */
-.floating-layer {
-  box-shadow: var(--shadow-xl);
-}
+  /* Editorial headings — display serif for h1–h3 */
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+  }
+  h1 { font-size: var(--text-4xl); line-height: var(--leading-tight); letter-spacing: -0.02em; }
+  h2 { font-size: var(--text-3xl); line-height: var(--leading-tight); letter-spacing: -0.015em; }
+  h3 { font-size: var(--text-2xl); line-height: var(--leading-snug); }
+  h4, h5, h6 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  h4 { font-size: var(--text-xl); }
+  h5 { font-size: var(--text-lg); }
+  h6 { font-size: var(--text-base); }
 
-/* Focus-visible for keyboard navigation */
-@layer base {
+  code, kbd, samp, pre {
+    font-family: var(--font-mono);
+    font-feature-settings: "calt", "liga";
+  }
+
+  ::selection {
+    background-color: var(--accent-muted);
+    color: var(--fg);
+  }
+
+  /* Focus-visible — amber ring, offset */
   :focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+    border-radius: inherit;
   }
 }
 
-/* === Global Form Inputs === */
+/* =========================================================================
+   Utilities
+   ========================================================================= */
+@layer utilities {
+  /* Layout helpers (legacy) */
+  .flex-center   { display: flex; align-items: center; justify-content: center; }
+  .flex-between  { display: flex; align-items: center; justify-content: space-between; }
+  .flex-start    { display: flex; align-items: center; justify-content: flex-start; }
+
+  .gap-1 { gap: var(--spacing-1); }
+  .gap-2 { gap: var(--spacing-2); }
+  .gap-3 { gap: var(--spacing-3); }
+  .gap-4 { gap: var(--spacing-4); }
+
+  /* Typography utilities — editorial */
+  .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+  .font-editorial { font-family: var(--font-display); font-style: italic; letter-spacing: -0.005em; }
+
+  /* Film-grain overlay (opt-in, for sections that need extra atmosphere) */
+  .film-grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .film-grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.94 0 0 0 0 0.90 0 0 0 0.8 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 160px 160px;
+  }
+
+  /* Accent glow — for amber-emitting elements (CTAs, active pills) */
+  .accent-glow { box-shadow: var(--shadow-glow); }
+  .accent-glow-teal { box-shadow: var(--shadow-glow-teal); }
+
+  /* Hairline divider */
+  .hairline { border-color: var(--border-hex); }
+  .hairline-strong { border-color: var(--border-strong); }
+}
+
+/* =========================================================================
+   Floating layer ambient shadow (legacy)
+   ========================================================================= */
+.floating-layer {
+  box-shadow: var(--shadow-xl);
+  border: 1px solid var(--border-hex);
+  background-color: var(--surface-raised);
+}
+
+/* =========================================================================
+   Custom scrollbars — hairline, amber on hover
+   ========================================================================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-hex);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--radius-full);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent-hex);
+}
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* =========================================================================
+   Global form inputs — editorial restraint
+   ========================================================================= */
 input[type="text"],
 input[type="number"],
 input[type="url"],
@@ -280,16 +479,17 @@ input[type="password"],
 input[type="search"],
 textarea,
 select {
-  background: var(--surface-container);
-  color: var(--on-surface);
-  border: 1px solid var(--outline);
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border-hex);
   border-radius: var(--radius-md);
-  font-size: 13px;
-  font-family: var(--font-family-base);
+  font-size: var(--text-sm);
+  font-family: var(--font-sans);
   padding: 6px 10px;
   transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
   outline: none;
 }
 
@@ -301,34 +501,46 @@ input[type="password"]:focus,
 input[type="search"]:focus,
 textarea:focus,
 select:focus {
-  border-color: var(--on-surface-variant);
+  border-color: var(--accent-hex);
+  box-shadow: 0 0 0 3px rgba(255, 107, 26, 0.14);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--on-surface-variant);
-  opacity: 0.5;
+  color: var(--fg-subtle);
+  opacity: 1;
 }
 
-/* === Global Button Reset === */
+/* =========================================================================
+   Global button reset
+   ========================================================================= */
 button {
-  font-family: var(--font-family-base);
+  font-family: var(--font-sans);
 }
 
-/* Monaco editor widgets z-index fix (third-party override) */
+/* =========================================================================
+   Monaco editor widgets z-index fix (third-party override)
+   ========================================================================= */
 .monaco-editor .suggest-widget,
 .monaco-editor .parameter-hints-widget,
 .monaco-editor .editor-widget {
   z-index: var(--z-dropdown);
 }
 
-/* Reduced motion support */
+/* =========================================================================
+   Reduced motion — disable transitions and grain
+   ========================================================================= */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms;
-    animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  body::before,
+  .film-grain::after {
+    display: none;
   }
 }
