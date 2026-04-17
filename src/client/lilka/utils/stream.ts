@@ -73,7 +73,11 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
           if (!part.type) return;
 
           if (part.type === 'text-delta') {
-            const text = (part as { text?: string }).text ?? '';
+            // Server chunk handlers normalise to `textDelta` (legacy shape);
+            // raw pass-through from the AI SDK emits `text`. Accept either so
+            // either code path produces user-visible output.
+            const p = part as { text?: string; textDelta?: string; delta?: string };
+            const text = p.text ?? p.textDelta ?? p.delta ?? '';
             if (text) onChunk?.(text);
           } else if (
             part.type === 'reasoning-delta' ||

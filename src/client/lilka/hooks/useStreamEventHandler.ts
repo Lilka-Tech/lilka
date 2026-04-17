@@ -80,13 +80,19 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           s.currentTextPart = null;
           onUpdate({ ...s });
           break;
-        case 'reasoning-delta':
-          s.reasoning += event.text || '';
+        case 'reasoning-delta': {
+          // Server chunk handlers emit `{ type: 'reasoning-delta', textDelta }`
+          // (legacy shape); the AI SDK pass-through emits `text`. Accept both
+          // so thinking blocks render regardless of which path produced the
+          // chunk.
+          const e = event as { text?: string; textDelta?: string; delta?: string };
+          s.reasoning += e.text ?? e.textDelta ?? e.delta ?? '';
           if (s.currentReasoningPart) {
             s.currentReasoningPart.text = s.reasoning;
           }
           onUpdate({ ...s });
           break;
+        }
         case 'reasoning-end':
           s.isReasoning = false;
           if (s.currentReasoningPart) {
