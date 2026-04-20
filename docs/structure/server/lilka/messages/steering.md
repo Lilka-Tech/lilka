@@ -11,20 +11,23 @@
 - TasksModule
 
 ## Contracts Exposed
-- MessageServiceContract
-- SubagentExecutorService
+- GenerateStreamUseCase
+- UpdateMessageUseCase
+- GetMessagesByTaskUseCase
+- SubagentExecutorContract
 - ToolApprovalService
-- StreamTextHelper
 
 ## Contracts Consumed
-- UserSettingsServiceContract
-- ToolServiceContract
-- AgentServiceContract
-- CommandServiceContract
-- TaskServiceContract
+- UserSettingsContract
+- ToolDiscoveryContract
+- AgentContract
+- CommandContract
+- TaskContract
+- AiContract
+- ToolSetBuilderContract
+- EventPublisherContract
 
 ## Dependency Diagram
-<!-- Mermaid diagram showing relationships -->
 
 ```mermaid
 graph LR

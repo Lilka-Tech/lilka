@@ -1,22 +1,23 @@
 # Lilka Client
 
 ## Purpose
-React-based desktop application for AI-powered development, providing chat, code editing, cowork workspace management, and settings.
+React 19 + Vite desktop-class workspace for composing and running AI agencies, chatting with agents, organizing files, and editing code — all in a single app with four coexisting modes.
 
 ## Target Users
-Developers and technical users who interact with AI agents, manage workflows, and write code.
+Developers and technical users who build, orchestrate, and operate multi-agent LLM workflows, and use AI as a co-pilot for filesystem organization and code authoring.
 
 ## Key Features
-- AI chat interface with streaming responses and tool approval
-- IDE-like code editor with terminal integration
-- Comprehensive cowork workspace for managing agents, agencies, skills, tools, tasks, and triggers
-- Settings and marketplace browsing for discovering and installing packages
+- Console mode: agency DAG editor, agents library, marketplace, kanban execution, versioning
+- Chat mode: 1-on-1 or agency-driven threads with persisted conversations
+- Cowork mode: Finder-style file browser with AI classification and smart folders
+- Code mode: Monaco IDE with file explorer, terminal, LSP, and chat panel driving spec-driven agencies
+- Settings overlay (⌘,): providers, models, MCP, profile — accessible from every mode
 
 ## Feature Index
 
 | Feature | Purpose |
 |---------|---------|
-| chat | Direct AI chat interface with streaming and tool approval |
-| code | IDE-like environment for code editing and project management |
-| cowork | Main workspace for managing all AI entities and workflows |
-| management | User settings, profile, and marketplace browsing |
+| console | Agency editor, kanban executions, versions, agents library, marketplace |
+| chat | Persisted 1-on-1 and agency conversations with streaming replies |
+| cowork | Finder + AI: file classification, smart folders, duplicate detection |
+| code | IDE shell (Monaco + terminal + LSP) with a spec-driven chat panel |

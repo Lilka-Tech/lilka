@@ -1,17 +1,21 @@
 # cowork
 
 ## Purpose
-Visualização colaborativa de execução de agências/tarefas em tempo real (cowork mode).
+Finder-style file workspace with an AI co-pilot (Scout) that classifies files, suggests destinations, and surfaces smart folders.
 
 ## Responsibilities
-- Exibir progresso de tasks em execução
-- Streaming de steps e outputs
-- Permitir intervenção do usuário em pontos de aprovação
+- Browse the user's filesystem with breadcrumbs, back/forward, and view toggles
+- Show AI classification per file (suggested destination + confidence)
+- Highlight smart folders (to-organize, duplicates, screenshots, receipts) in the rail
+- Let the user compare two files to detect duplicates
+- Attach the selected file as context in a side chat panel
 
 ## User Interactions
-- Acompanhar progresso de tasks
-- Aprovar/recusar steps
-- Reinicar task
+- Navigate directories via breadcrumb or grid clicks
+- Read the Scout banner at the top of the grid for bulk suggestions
+- Select a file and open the chat panel to discuss/move it
+- Open `DiffPreview` to verify duplicates (SHA-256 match)
 
 ## User Stories
-TBD: user stories ainda não formalizadas para esta feature.
+- "As a user I clean up my Downloads by accepting Scout's per-file suggestions."
+- "As a user I find and delete duplicate copies of the same contract file."

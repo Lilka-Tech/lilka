@@ -1,9 +1,8 @@
 # cowork
 
 ## Stack
-- React
-- Vite
-- tRPC client (subscriptions)
+- Shared lilka stack
+- File-type → visual color map in `components/FileGrid/fileVisual.ts`
 
 ## External Dependencies
-(nenhuma direta)
+None directly — backend `coworkRouter` does the filesystem + LLM classification calls.
