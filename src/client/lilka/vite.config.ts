@@ -23,7 +23,13 @@ const config = defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['monaco-editor'],
+    include: [
+      'monaco-editor',
+      'monaco-editor/esm/vs/language/json/jsonMode',
+      'monaco-editor/esm/vs/language/typescript/tsMode',
+      'monaco-editor/esm/vs/basic-languages/typescript/typescript',
+      'monaco-editor/esm/vs/basic-languages/javascript/javascript',
+    ],
   },
   build: {
     outDir: '../../../dist',
