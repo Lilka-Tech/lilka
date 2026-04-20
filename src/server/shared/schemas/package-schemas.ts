@@ -19,7 +19,6 @@ export const PackageModelRefSchema = z.object({
 
 export const PackageToolRefSchema = z.object({
   toolName: z.string().min(1),
-  needsApproval: z.boolean(),
 });
 
 export const PackageAgentSchema = z.object({

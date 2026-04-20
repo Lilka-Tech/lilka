@@ -15,19 +15,24 @@ const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { AgencyResponseDto } from "@/server/lilka/agencies/inbound/response-dtos/agency.response-dto";
 import { QueryAgencyByIdInput, MutationCreateAgencyInput, MutationUpdateAgencyInput, MutationWriteAgencyOutputInput } from "@/server/lilka/agencies/domain/dtos/agency.dto";
+import { AgencyVersionDto } from "@/server/lilka/agency-versions/domain/dtos/agency-version.dto";
+import { AgencyVersionResponseDto } from "@/server/lilka/agency-versions/inbound/response-dtos/agency-version.response-dto";
 import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/agent.response-dto";
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
-import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
+import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
+import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
+import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput } from "../../server/lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
+import { CoworkResponseDto } from "../../server/lilka/cowork/inbound/routers/../response-dtos/cowork.response-dto";
+import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
 import { FilesystemResponseDto } from "../../server/lilka/filesystem/inbound/routers/../response-dtos/filesystem.response-dto";
 import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspMessageOutput } from "../../server/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
 import { LspDestroyInput, LspSubscribeInput } from "../../server/lilka/lsp/inbound/routers/lsp.router";
 import { MarketplaceResponseDto } from "../../server/lilka/marketplace-proxy/inbound/routers/../response-dtos/marketplace.response-dto";
 import { McpResponseDto } from "@/server/lilka/mcp/inbound/response-dtos/mcp.response-dto";
 import { QueryMcpByIdInput, MutationCreateMcpInput, MutationUpdateMcpInput, MutationDeleteMcpInput } from "@/server/lilka/mcp/domain/dtos/mcp.dto";
-import { SubscriptionStreamInput } from "../../server/lilka/messages/inbound/routers/../../domain/dtos/stream.dto";
-import { MutationRespondToToolApprovalInput } from "../../server/lilka/messages/inbound/routers/../../domain/dtos/messages.dto";
+import { SubscriptionStreamInput } from "../../server/lilka/messages/inbound/routers/../../domain/dtos/messages.dto";
 import { ModelResponseDto } from "../../server/lilka/models/inbound/routers/../response-dtos/model.response-dto";
 import { QueryModelByIdInput, QueryModelsByProviderInput, MutationCreateModelInput, MutationUpdateModelInput } from "@/server/lilka/models/domain/dtos/model.dto";
 import { QueryExportInput, MutationImportPackageInput, MutationValidatePackageInput } from "../../server/lilka/packages/inbound/routers/../../domain/dtos/package.dto";
@@ -80,6 +85,28 @@ const appRouter = t.router({
       .input(MutationWriteAgencyOutputInput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  agencyVersionRouter: t.router({
+    queryVersionsByAgency: publicProcedure
+      .input(AgencyVersionDto.ListByAgencyInput)
+      .output(AgencyVersionResponseDto.QueryVersionsByAgencyOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryVersionById: publicProcedure
+      .input(AgencyVersionDto.GetByIdInput)
+      .output(AgencyVersionResponseDto.QueryVersionByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createVersion: publicProcedure
+      .input(AgencyVersionDto.CreateInput)
+      .output(AgencyVersionResponseDto.MutationCreateVersionOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revertToVersion: publicProcedure
+      .input(AgencyVersionDto.RevertInput)
+      .output(AgencyVersionResponseDto.MutationRevertToVersionOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    diffVersions: publicProcedure
+      .input(AgencyVersionDto.DiffInput)
+      .output(AgencyVersionResponseDto.QueryDiffVersionsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   agentRouter: t.router({
     queryAgents: publicProcedure
       .output(AgentResponseDto.QueryAgentsOutput)
@@ -126,6 +153,48 @@ const appRouter = t.router({
       .output(CommandResponseDto.MutationDeleteCommandOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  conversationRouter: t.router({
+    queryConversations: publicProcedure
+      .output(ConversationResponseDto.QueryConversationsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryConversationById: publicProcedure
+      .input(QueryConversationByIdInput)
+      .output(ConversationResponseDto.QueryConversationByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createConversation: publicProcedure
+      .input(MutationCreateConversationInput)
+      .output(ConversationResponseDto.MutationCreateConversationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateConversation: publicProcedure
+      .input(MutationUpdateConversationInput)
+      .output(ConversationResponseDto.MutationUpdateConversationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteConversation: publicProcedure
+      .input(MutationDeleteConversationInput)
+      .output(ConversationResponseDto.MutationDeleteConversationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    appendMessage: publicProcedure
+      .input(MutationAppendMessageInput)
+      .output(ConversationResponseDto.MutationAppendMessageOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  coworkRouter: t.router({
+    listFolderEnriched: publicProcedure
+      .input(ListFolderEnrichedInput)
+      .output(CoworkResponseDto.ListFolderEnrichedResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    classifyBatch: publicProcedure
+      .input(ClassifyBatchInput)
+      .output(CoworkResponseDto.ClassifyBatchResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    diffFiles: publicProcedure
+      .input(DiffFilesInput)
+      .output(CoworkResponseDto.DiffFilesResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    smartFolders: publicProcedure
+      .output(CoworkResponseDto.SmartFoldersResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   filesystemRouter: t.router({
     listDirectory: publicProcedure
       .input(ListDirectoryInput)
@@ -150,6 +219,14 @@ const appRouter = t.router({
     deleteFile: publicProcedure
       .input(DeleteFileInput)
       .output(FilesystemResponseDto.DeleteFileResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteDirectory: publicProcedure
+      .input(DeleteDirectoryInput)
+      .output(FilesystemResponseDto.DeleteDirectoryResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createDirectory: publicProcedure
+      .input(CreateDirectoryInput)
+      .output(FilesystemResponseDto.CreateDirectoryResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     moveFile: publicProcedure
       .input(MoveFileInput)
@@ -226,10 +303,7 @@ const appRouter = t.router({
   messageRouter: t.router({
     stream: publicProcedure
       .input(SubscriptionStreamInput)
-      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    respondToToolApproval: publicProcedure
-      .input(MutationRespondToToolApprovalInput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   modelRouter: t.router({
     queryModels: publicProcedure
