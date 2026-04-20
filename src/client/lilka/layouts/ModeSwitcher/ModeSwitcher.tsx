@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { APP_MODES, type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
@@ -17,12 +17,23 @@ const MODES: readonly ModeDescriptor[] = [
   { id: 'code', label: 'Code', icon: 'CodeM' },
 ];
 
-const containerStyle: CSSProperties = {
-  position: 'fixed',
-  bottom: 16,
-  left: '50%',
-  transform: 'translateX(-50%)',
+const SHORTCUT_MODES: readonly AppMode[] = MODES.map((entry) => entry.id);
+
+export const MODE_SWITCHER_HEIGHT = 56;
+
+const slotStyle: CSSProperties = {
+  flexShrink: 0,
+  height: MODE_SWITCHER_HEIGHT,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  padding: '0 16px',
+  borderTop: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
   zIndex: 50,
+};
+
+const containerStyle: CSSProperties = {
   display: 'flex',
   gap: 3,
   padding: 4,
@@ -86,32 +97,57 @@ export function ModeSwitcher() {
     [goTo],
   );
 
+  useEffect(() => {
+    // Alt/Option+1..4 global shortcut. `event.code` is layout-independent and
+    // avoids macOS Option-character quirks (¡ ™ £ ¢). Skip while typing.
+    const handler = (event: globalThis.KeyboardEvent): void => {
+      if (!event.altKey) return;
+      if (event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      const match = /^Digit([1-4])$/.exec(event.code);
+      if (!match) return;
+      const index = Number(match[1]) - 1;
+      const nextMode = SHORTCUT_MODES[index];
+      if (!nextMode) return;
+      event.preventDefault();
+      goTo(nextMode);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [goTo]);
+
   return (
-    <div role="tablist" aria-label="Modos do aplicativo" style={containerStyle}>
-      {MODES.map((entry, index) => {
-        const isActive = entry.id === mode;
-        return (
-          <button
-            ref={(el) => {
-              buttonRefs.current[index] = el;
-            }}
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            tabIndex={isActive ? 0 : -1}
-            onClick={() => goTo(entry.id)}
-            onKeyDown={(event) => handleKeyDown(event, index)}
-            style={{
-              ...baseButtonStyle,
-              ...(isActive ? activeButtonStyle : inactiveButtonStyle),
-            }}
-          >
-            <Icon name={entry.icon} size="sm" />
-            <span>{entry.label}</span>
-          </button>
-        );
-      })}
+    <div style={slotStyle}>
+      <div role="tablist" aria-label="Modos do aplicativo" style={containerStyle}>
+        {MODES.map((entry, index) => {
+          const isActive = entry.id === mode;
+          return (
+            <button
+              ref={(el) => {
+                buttonRefs.current[index] = el;
+              }}
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-keyshortcuts={`Alt+${index + 1}`}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => goTo(entry.id)}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+              style={{
+                ...baseButtonStyle,
+                ...(isActive ? activeButtonStyle : inactiveButtonStyle),
+              }}
+            >
+              <Icon name={entry.icon} size="sm" />
+              <span>{entry.label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
