@@ -136,9 +136,7 @@ export class FileOpsToolsProvider {
                     if (content.includes(query)) {
                       results.push(fullPath);
                     }
-                  } catch {
-                    // Intentional: skip files we can't read (binary, permission denied, etc.)
-                  }
+                  } catch {}
                 }
               }
               await dir.close();

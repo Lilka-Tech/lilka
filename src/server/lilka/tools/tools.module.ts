@@ -23,6 +23,7 @@ import { ToolFormatter } from './inbound/formatters/tool.formatter';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
+import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { ToolAdapter } from './outbound/adapters/tool.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
@@ -83,6 +84,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     GitToolsProvider,
     WorkspaceToolDispatcher,
     ToolDiscoveryService,
+    DiscoveryToolSetBuilder,
     ToolsSeed,
     ToolGroupsSeed,
     WorkspaceToolsPermissionsSeed,
@@ -103,6 +105,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     ToolRegistryAdapter,
     ToolRegistryContract,
     ToolDiscoveryService,
+    DiscoveryToolSetBuilder,
     ToolServiceContract,
     BashAdapter,
   ],

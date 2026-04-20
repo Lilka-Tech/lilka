@@ -1,13 +1,10 @@
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
 
-// Neither entry below provides an `execute` handler: both subagent-spawning
-// tools are routed through SubagentExecutorContract in the messages module,
-// which intercepts them before the generic tool-discovery execute path runs.
 export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent: {
     name: 'spawn_subagent',
     description:
-      'Spawn a subagent to complete a specific task autonomously. The subagent runs as an independent LLM conversation and returns the result when done.',
+      'Spawn a subagent to complete a specific task autonomously. The subagent runs as an independent LLM conversation and returns the result when done. You must provide both the prompt (what to do) and the systemPrompt (who the subagent is).',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -18,16 +15,17 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         },
         systemPrompt: {
           type: 'string',
-          description: 'Optional role/personality for the subagent. Defaults to a general helpful assistant.',
+          description:
+            'The full system prompt defining the subagent role, personality, and behavior. Write it as if onboarding a new assistant for this specific task.',
         },
       },
-      required: ['prompt'],
+      required: ['prompt', 'systemPrompt'],
     },
   },
   spawn_subagent_team: {
     name: 'spawn_subagent_team',
     description:
-      'Spawn a team of subagents coordinated by a leader. The leader analyzes the objective, delegates tasks to worker subagents, and returns a synthesized result.',
+      'Spawn a team of subagents coordinated by a leader. The leader analyzes the objective, delegates tasks to worker subagents, and returns a synthesized result. You must provide the objective, suggested tasks, and the leaderSystemPrompt.',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -43,10 +41,10 @@ export const SubagentTools: Record<string, ToolDefinition> = {
         },
         leaderSystemPrompt: {
           type: 'string',
-          description: 'Optional additional instructions for the team leader',
+          description: 'The full system prompt for the team leader, including coordination strategy and how to delegate to worker subagents.',
         },
       },
-      required: ['objective', 'suggestedTasks'],
+      required: ['objective', 'suggestedTasks', 'leaderSystemPrompt'],
     },
   },
 };

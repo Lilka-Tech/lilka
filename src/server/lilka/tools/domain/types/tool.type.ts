@@ -10,8 +10,6 @@ export type ToolDefinition = {
   description: string;
   group: string;
   parametersSchema: ToolParametersSchema;
-  // Each tool defines its own input shape; the args bag is untyped because
-  // validation is performed separately via JSONSchema + Ajv.
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
   execute?: (args: any) => Promise<unknown>;
 };
