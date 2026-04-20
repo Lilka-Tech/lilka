@@ -438,3 +438,165 @@
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* =========================================================================
+   Responsive — shared global rules (Agent H, Wave 2)
+   ========================================================================= */
+
+/* Bubble / message body defaults. Match both the documented selectors
+   (.lk-bubble, [data-role="bubble"]) and the current chat message rows,
+   so a user or assistant message cannot collapse into a 1-char column
+   when the container is narrow. */
+.lk-bubble,
+[data-role="bubble"],
+[data-role="chat-message"] {
+  word-break: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Defensive: <pre>/<code> inside chat messages must wrap long tokens
+   instead of exploding horizontally on narrow viewports. */
+[data-role="chat-message"] pre,
+[data-role="chat-message"] code {
+  word-break: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* --- Tablet (768-1024): trim sidebar widths so content breathes. ------- */
+@media (min-width: 768px) and (max-width: 1024px) {
+  aside[aria-label="Navegação do Console"],
+  aside[aria-label="Lista de conversas"],
+  aside[aria-label="Project explorer"] {
+    width: 180px !important;
+  }
+
+  /* Reduce horizontal padding on primary content sections to recover space. */
+  main > section,
+  [data-role="page-content"] {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+}
+
+/* --- Mobile (<= 900px): hide the primary feature sidebars. -------------
+   We target only the well-known navigation asides by aria-label to avoid
+   collapsing secondary panels (chat side-panels, inspectors, rails) that
+   also render as <aside>. Drawer pattern (Agent K, Wave 3) reopens them
+   via body[data-drawer-open="true"] below. */
+@media (max-width: 900px) {
+  aside[aria-label="Navegação do Console"],
+  aside[aria-label="Lista de conversas"],
+  aside[aria-label="Project explorer"],
+  aside[aria-label="Inspector do flow"],
+  aside[aria-label="Lista de agentes"],
+  aside[aria-label="Lugares"] {
+    display: none !important;
+  }
+
+  /* Keep the shell laying out left→right but let content claim full width. */
+  .lk-shell {
+    width: 100%;
+  }
+
+  /* Ensure chat message text never collapses into a vertical column when
+     the parent grid is narrow — mirrors the bubble rule above with extra
+     safety for the current Tailwind-based ChatMessage layout. */
+  [class*="grid-cols-[16px_1fr]"] > * {
+    min-width: 0;
+  }
+}
+
+/* =========================================================================
+   Mobile drawer (Agent K, Wave 3)
+   Hamburger trigger is always mounted; CSS hides it on desktop. When
+   body[data-drawer-open="true"] at <=900px, the primary sidebar for the
+   current feature is restored as a fixed left panel on top of the shell.
+   ========================================================================= */
+
+.lk-mobile-trigger {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 62;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--lk-panel);
+  color: var(--lk-fg);
+  border: 1px solid var(--lk-border);
+  box-shadow: var(--lk-sh-2);
+  cursor: pointer;
+  padding: 0;
+}
+.lk-mobile-trigger:hover {
+  background: var(--lk-bg-2);
+}
+
+.lk-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 60;
+  animation: lk-fade-in 0.12s ease-out;
+}
+
+@keyframes lk-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lk-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Desktop: never render the hamburger. */
+@media (min-width: 901px) {
+  .lk-mobile-trigger,
+  .lk-mobile-backdrop {
+    display: none !important;
+  }
+}
+
+/* Open-state override: reveal the current feature sidebar as a fixed
+   drawer. Inline `style` props on the <aside> elements set width/height,
+   so every positional rule here needs !important to win. */
+@media (max-width: 900px) {
+  body[data-drawer-open="true"] aside[aria-label="Navegação do Console"],
+  body[data-drawer-open="true"] aside[aria-label="Lista de conversas"],
+  body[data-drawer-open="true"] aside[aria-label="Project explorer"],
+  body[data-drawer-open="true"] aside[aria-label="Inspector do flow"],
+  body[data-drawer-open="true"] aside[aria-label="Lista de agentes"],
+  body[data-drawer-open="true"] aside[aria-label="Lugares"] {
+    display: flex !important;
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    height: 100vh !important;
+    width: 280px !important;
+    max-width: 85vw !important;
+    z-index: 61 !important;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.25) !important;
+    animation: lk-slide-in-left 0.18s ease-out;
+    overflow-y: auto;
+  }
+
+  /* Lock body scroll while drawer is open so touch scroll targets the drawer. */
+  body[data-drawer-open="true"] {
+    overflow: hidden;
+  }
+}

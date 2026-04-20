@@ -47,7 +47,7 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate }) 
           <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--on-surface-variant)] opacity-70">
             args
           </span>
-          <pre className="m-0 max-h-[150px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:break-all]">
+          <pre className="m-0 max-h-[150px] min-w-0 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:normal] [overflow-wrap:anywhere]">
             {JSON.stringify(tc.args, null, 2)}
           </pre>
         </div>
@@ -57,7 +57,7 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate }) 
           <span className="mb-[var(--spacing-1)] block text-xs font-semibold uppercase tracking-[0.05em] text-[var(--on-surface-variant)] opacity-70">
             result
           </span>
-          <pre className="m-0 max-h-[150px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:break-all]">
+          <pre className="m-0 max-h-[150px] min-w-0 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--tint-white-subtle)] bg-[var(--overlay-code)] p-[var(--spacing-2)] font-mono text-xs leading-[1.5] text-[var(--on-surface)] [white-space:pre-wrap] [word-break:normal] [overflow-wrap:anywhere]">
             {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
           </pre>
         </div>
