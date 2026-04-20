@@ -22,11 +22,13 @@ import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
-import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
+import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
 import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput } from "../../server/lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
 import { CoworkResponseDto } from "../../server/lilka/cowork/inbound/routers/../response-dtos/cowork.response-dto";
 import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
 import { FilesystemResponseDto } from "../../server/lilka/filesystem/inbound/routers/../response-dtos/filesystem.response-dto";
+import { CurrentBranchInput, StatusInput, StageFileInput, UnstageFileInput } from "../../server/lilka/git-status/inbound/routers/../../domain/dtos/git-status.dto";
+import { GitStatusResponseDto } from "../../server/lilka/git-status/inbound/routers/../response-dtos/git-status.response-dto";
 import { LspSessionOutput, StartLspSessionInput, LspSendInput, LspMessageOutput } from "../../server/lilka/lsp/inbound/routers/../dtos/lsp.dtos";
 import { LspDestroyInput, LspSubscribeInput } from "../../server/lilka/lsp/inbound/routers/lsp.router";
 import { MarketplaceResponseDto } from "../../server/lilka/marketplace-proxy/inbound/routers/../response-dtos/marketplace.response-dto";
@@ -176,7 +178,10 @@ const appRouter = t.router({
     appendMessage: publicProcedure
       .input(MutationAppendMessageInput)
       .output(ConversationResponseDto.MutationAppendMessageOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    streamAssistantReply: publicProcedure
+      .input(SubscriptionStreamAssistantReplyInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   coworkRouter: t.router({
     listFolderEnriched: publicProcedure
@@ -236,6 +241,24 @@ const appRouter = t.router({
       .input(SearchFilesInput)
       .output(FilesystemResponseDto.SearchFilesResponse)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  gitRouter: t.router({
+    currentBranch: publicProcedure
+      .input(CurrentBranchInput)
+      .output(GitStatusResponseDto.CurrentBranchResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    status: publicProcedure
+      .input(StatusInput)
+      .output(GitStatusResponseDto.StatusResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stageFile: publicProcedure
+      .input(StageFileInput)
+      .output(GitStatusResponseDto.StageResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unstageFile: publicProcedure
+      .input(UnstageFileInput)
+      .output(GitStatusResponseDto.UnstageResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   lspRouter: t.router({
     listSessions: publicProcedure

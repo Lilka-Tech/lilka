@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type AppendMessageInput,
   type CreateConversationInput,
@@ -9,6 +9,8 @@ import {
   MutationDeleteConversationInput,
   MutationUpdateConversationInput,
   QueryConversationByIdInput,
+  type StreamAssistantReplyInput,
+  SubscriptionStreamAssistantReplyInput,
   type UpdateConversationInput,
 } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
 import { ConversationResponseDto } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
@@ -18,6 +20,7 @@ import { CreateConversationUseCase } from '../../domain/use-cases/create-convers
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
 import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
+import { StreamAssistantReplyUseCase } from '../../domain/use-cases/stream-assistant-reply.use-case';
 import { UpdateConversationUseCase } from '../../domain/use-cases/update-conversation.use-case';
 import { ConversationFormatter } from '../formatters/conversation.formatter';
 
@@ -31,6 +34,7 @@ export class ConversationRouter {
     private readonly updateConversationUseCase: UpdateConversationUseCase,
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
     private readonly appendMessageUseCase: AppendMessageUseCase,
+    private readonly streamAssistantReplyUseCase: StreamAssistantReplyUseCase,
     private readonly conversationFormatter: ConversationFormatter,
     @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
   ) {
@@ -65,7 +69,10 @@ export class ConversationRouter {
       this.logger.info(`completed`);
       return result;
     } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      // Stack trace is required to diagnose the intermittent 500 reported in
+      // docs/qa/frontend-report-2026-04-20.md §8 on the first read after create.
+      const stack = err instanceof Error ? err.stack : undefined;
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)} stack=${stack ?? '<none>'}`);
       throw err;
     }
   }
@@ -131,6 +138,20 @@ export class ConversationRouter {
       const result = this.conversationFormatter.toItemResponse(conversation);
       this.logger.info(`completed`);
       return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Subscription({
+    input: SubscriptionStreamAssistantReplyInput,
+  })
+  async *streamAssistantReply(@Input() data: StreamAssistantReplyInput) {
+    this.logger.info(`input=${JSON.stringify({ conversationId: data.conversationId })}`);
+    try {
+      yield* this.streamAssistantReplyUseCase.execute(data);
+      this.logger.info('completed');
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

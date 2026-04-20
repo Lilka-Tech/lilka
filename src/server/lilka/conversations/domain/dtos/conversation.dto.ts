@@ -37,6 +37,11 @@ export namespace ConversationDto {
     message: Message,
   });
 
+  export const StreamAssistantReplyInput = z.object({
+    conversationId: z.uuid(),
+    userPrompt: z.string().min(1).max(100_000),
+  });
+
   export const GetByIdInput = z.object({ id: z.uuid() });
   export const DeleteInput = z.object({ id: z.uuid() });
 
@@ -45,11 +50,13 @@ export namespace ConversationDto {
   export const MutationDeleteConversationInput = DeleteInput;
   export const MutationAppendMessageInput = AppendMessageInput;
   export const QueryConversationByIdInput = GetByIdInput;
+  export const SubscriptionStreamAssistantReplyInput = StreamAssistantReplyInput;
 }
 
 export type CreateConversationInput = z.infer<typeof ConversationDto.CreateInput>;
 export type UpdateConversationInput = z.infer<typeof ConversationDto.UpdateInput>;
 export type AppendMessageInput = z.infer<typeof ConversationDto.AppendMessageInput>;
+export type StreamAssistantReplyInput = z.infer<typeof ConversationDto.StreamAssistantReplyInput>;
 export type ConversationKindInput = z.infer<typeof ConversationDto.Kind>;
 export type ConversationMessageInput = z.infer<typeof ConversationDto.Message>;
 
@@ -63,3 +70,4 @@ export const MutationUpdateConversationInput = ConversationDto.MutationUpdateCon
 export const MutationDeleteConversationInput = ConversationDto.MutationDeleteConversationInput;
 export const MutationAppendMessageInput = ConversationDto.MutationAppendMessageInput;
 export const QueryConversationByIdInput = ConversationDto.QueryConversationByIdInput;
+export const SubscriptionStreamAssistantReplyInput = ConversationDto.SubscriptionStreamAssistantReplyInput;

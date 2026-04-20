@@ -31,9 +31,7 @@ export class AppendMessageUseCase {
       const existing = conversation.messages ?? [];
       if (existing.length >= MAX_MESSAGES_PER_CONVERSATION) {
         this.logger.error(`error=Conversation ${data.conversationId} reached message cap`);
-        throw new PayloadTooLargeException(
-          `Conversation has reached the maximum of ${MAX_MESSAGES_PER_CONVERSATION} messages`,
-        );
+        throw new PayloadTooLargeException(`Conversation has reached the maximum of ${MAX_MESSAGES_PER_CONVERSATION} messages`);
       }
       const nextMessages = [...existing, data.message];
 

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { trpc } from '@/client/lilka/service';
-import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
+import { trpc, trpcClient } from '@/client/lilka/service';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
 import type { AgentMsgToolCall } from '../components/molecules/AgentMsg';
-import { toAgentMsgToolCall } from '../components/molecules/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -17,14 +15,18 @@ export interface ConversationStreamingState {
 export interface UseConversationStreamOptions {
   /** Conversation aggregate id (from `conversationRouter`). */
   conversationId: string;
-  /** Agent uuid the message will be routed to. */
-  agentId: string;
   /**
-   * Existing task id to attach the stream to. The streaming subsystem
-   * (`messageRouter.stream`) is task-based; the conversation aggregate doesn't
-   * carry one yet, so callers must provide one (Round 3 will own creation).
+   * Agent uuid. Kept on the options for call-site compatibility but unused:
+   * `conversationRouter.streamAssistantReply` derives the agent from the
+   * conversation's `targetId`.
    */
-  taskId: string;
+  agentId?: string;
+  /**
+   * Legacy prop from the task-based `messageRouter.stream` flow. The new
+   * conversation-scoped subscription does not need a task id; kept optional
+   * to avoid breaking call sites while the client rewires.
+   */
+  taskId?: string;
 }
 
 export interface UseConversationStreamReturn {
@@ -36,133 +38,92 @@ export interface UseConversationStreamReturn {
   error: Error | null;
   /** Whether the conversation query is loading. */
   isLoading: boolean;
-  /** Send a user prompt: persists user msg, opens the stream, persists final reply. */
+  /** Send a user prompt: backend persists user/assistant msgs and streams chunks. */
   send: (userPrompt: string) => Promise<void>;
   /** Cancel the in-flight stream (no-op if nothing is streaming). */
   cancel: () => void;
 }
 
 /**
- * useConversationStream — combines the persisted conversation history
- * (`conversationRouter.queryConversationById`) with the live streaming output
- * from `messageRouter.stream`.
+ * useConversationStream — consumes `conversationRouter.streamAssistantReply`
+ * and combines the in-flight assistant text with the persisted conversation
+ * history (`conversationRouter.queryConversationById`).
  *
- * Reuses `executeStream` (`utils/stream.ts`) so chunk normalisation
- * (text-delta variants, error mapping) stays in one place. The chat-shape
- * accumulator below is *not* a parser — it merely re-projects normalised
- * chunks into `AgentMsgToolCall` so AgentMsg can render without conversion.
+ * The backend owns persistence: user msg is appended when the subscription
+ * starts, assistant msg when it finishes. The hook does NOT call
+ * `appendMessage` itself — double-writes caused the previous duplicate bubbles
+ * noted in the QA report.
  *
- * On stream completion the assistant message is persisted via
- * `conversationRouter.appendMessage`. The backend (`GenerateStreamUseCase`)
- * persists into its own task-based message store but does NOT touch the
- * conversation aggregate, so this client-side append is required.
+ * Tool-call / subagent events are NOT propagated by the new subscription;
+ * `messageRouter.stream` remains the task-based entry point for those flows.
  */
-export function useConversationStream({ conversationId, agentId, taskId }: UseConversationStreamOptions): UseConversationStreamReturn {
+export function useConversationStream({ conversationId }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
   const conversation = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId });
-  const appendMessage = trpc.conversationRouter.appendMessage.useMutation({
-    onSuccess: () => {
-      utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
-      utils.conversationRouter.queryConversations.invalidate();
-    },
-  });
 
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const controllerRef = useRef<StreamController | null>(null);
-  const startedAtRef = useRef<number | null>(null);
+  const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
 
-  // Cancel any in-flight stream when unmounting / changing conversation.
   useEffect(() => {
-    return () => controllerRef.current?.cancel();
+    return () => subscriptionRef.current?.unsubscribe();
   }, []);
 
   const cancel = useCallback(() => {
-    controllerRef.current?.cancel();
-    controllerRef.current = null;
+    subscriptionRef.current?.unsubscribe();
+    subscriptionRef.current = null;
     setStreaming(null);
   }, []);
 
   const send = useCallback(
-    async (userPrompt: string) => {
+    (userPrompt: string) => {
       const trimmed = userPrompt.trim();
       if (!trimmed) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
-        return;
+        return Promise.resolve();
       }
 
       setError(null);
-
-      // 1. Persist the user message immediately so the UI renders the bubble
-      //    even if the stream takes a moment to start.
-      await appendMessage.mutateAsync({
-        conversationId,
-        message: {
-          role: 'user',
-          content: trimmed,
-          createdAt: new Date().toISOString(),
-        },
-      });
-
-      // 2. Start the stream. Maintain a chat-shape accumulator.
       const accumulator: ConversationStreamingState = { text: '', toolCalls: [] };
       setStreaming({ ...accumulator });
-      startedAtRef.current = Date.now();
 
-      const controller = executeStream({
-        input: { taskId, agentId, userPrompt: trimmed },
-        onChunk: (chunk) => {
-          accumulator.text += chunk;
-          setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls] });
-        },
-        onStreamEvent: (event: StreamEvent) => {
-          if (event.type === 'tool-call') {
-            const e = event as unknown as { toolName: string; args?: unknown; input?: unknown };
-            accumulator.toolCalls.push(toAgentMsgToolCall({ toolName: e.toolName, args: e.args ?? e.input }));
-            setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls] });
-          } else if (event.type === 'tool-result') {
-            const e = event as unknown as { toolName: string; result?: unknown; output?: unknown };
-            const payload = e.result ?? e.output;
-            const target = [...accumulator.toolCalls].reverse().find((t) => t.name === e.toolName && t.out === undefined);
-            if (target) {
-              target.out = typeof payload === 'string' ? payload : safeJsonStringify(payload);
-            }
-            setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls] });
-          }
-          // reasoning-* events are intentionally ignored here — chat surface
-          // shows the final answer, not the chain-of-thought.
-        },
-        onError: (err) => {
-          setError(err);
-        },
-      });
-      controllerRef.current = controller;
+      return new Promise<void>((resolve) => {
+        let settled = false;
+        const settle = () => {
+          if (settled) return;
+          settled = true;
+          subscriptionRef.current = null;
+          setStreaming(null);
+          utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+          utils.conversationRouter.queryConversations.invalidate();
+          resolve();
+        };
 
-      try {
-        await controller.promise;
-      } finally {
-        controllerRef.current = null;
-      }
-
-      // 3. Persist the assistant message (only when we got something).
-      if (accumulator.text || accumulator.toolCalls.length > 0) {
-        const startedAt = startedAtRef.current ?? Date.now();
-        await appendMessage.mutateAsync({
-          conversationId,
-          message: {
-            role: 'assistant',
-            content: accumulator.text,
-            toolCalls: accumulator.toolCalls.length ? accumulator.toolCalls.map((t) => ({ name: t.name, input: t.input, output: t.out })) : undefined,
-            durationMs: Date.now() - startedAt,
-            createdAt: new Date().toISOString(),
+        const sub = trpcClient.conversationRouter.streamAssistantReply.subscribe(
+          { conversationId, userPrompt: trimmed },
+          {
+            onData: (part) => {
+              if (!part || typeof part !== 'object') return;
+              const p = part as { type?: string } & Record<string, unknown>;
+              if (p.type !== 'text-delta') return;
+              const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
+              if (!text) return;
+              accumulator.text += text;
+              setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls] });
+            },
+            onError: (err: unknown) => {
+              setError(new Error(extractStreamErrorMessage(err)));
+              settle();
+            },
+            onComplete: () => {
+              settle();
+            },
           },
-        });
-      }
-
-      setStreaming(null);
-      startedAtRef.current = null;
+        );
+        subscriptionRef.current = sub;
+      });
     },
-    [appendMessage, conversationId, agentId, taskId],
+    [conversationId, utils],
   );
 
   return {
@@ -175,10 +136,16 @@ export function useConversationStream({ conversationId, agentId, taskId }: UseCo
   };
 }
 
-function safeJsonStringify(value: unknown): string {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
+function extractStreamErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const e = err as {
+      data?: { error?: { message?: string } };
+      message?: string;
+      shape?: { message?: string };
+    };
+    return e.shape?.message || e.data?.error?.message || e.message || 'Erro na geração';
   }
+  return 'Erro na geração';
 }
