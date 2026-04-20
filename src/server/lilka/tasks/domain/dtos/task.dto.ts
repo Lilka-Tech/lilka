@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export namespace TaskDto {
   export const TaskTypeEnum = z.enum(['raw', 'agency', 'step', 'command', 'subagent']);
-  export const TaskStatusEnum = z.enum(['pending', 'running', 'completed', 'failed']);
+  export const TaskStatusEnum = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled']);
 
   export const CreateInput = z.object({
     type: TaskTypeEnum,
@@ -41,8 +41,9 @@ export namespace TaskDto {
   export const QueryTaskByIdInput = z.object({ id: z.uuid() });
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid() });
   export const QueryTasksByStatusInput = z.object({
-    status: z.enum(['pending', 'running', 'completed', 'failed']),
+    status: TaskStatusEnum,
   });
+  export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const SubscriptionTaskProgressInput = z.object({ taskId: z.uuid() });
   export const SubscriptionTasksUpdatedInput = z.object({
     agencyId: z.uuid().optional(),
@@ -62,6 +63,7 @@ export const MutationCreateTasksInput = TaskDto.MutationCreateTasksInput;
 export const MutationUpdateTaskInput = TaskDto.MutationUpdateTaskInput;
 export const MutationDeleteTaskInput = TaskDto.MutationDeleteTaskInput;
 export const MutationRetryTaskInput = TaskDto.MutationRetryTaskInput;
+export const MutationCancelTaskInput = TaskDto.MutationCancelTaskInput;
 export const QueryTaskByIdInput = TaskDto.QueryTaskByIdInput;
 export const QueryTasksByAgencyInput = TaskDto.QueryTasksByAgencyInput;
 export const QueryTasksByStatusInput = TaskDto.QueryTasksByStatusInput;
@@ -108,6 +110,7 @@ export const MutationCreateTasksOutput = TaskListResponse;
 export const MutationUpdateTaskOutput = TaskResponse;
 export const MutationDeleteTaskOutput = z.any();
 export const MutationRetryTaskOutput = TaskResponse.nullable();
+export const MutationCancelTaskOutput = TaskResponse.nullable();
 export const QueryTasksOutput = TaskListResponse;
 export const QueryTaskByIdOutput = TaskResponse.nullable();
 export const QueryTasksByAgencyOutput = TaskListResponse;

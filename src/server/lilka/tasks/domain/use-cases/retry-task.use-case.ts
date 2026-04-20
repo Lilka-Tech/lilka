@@ -18,8 +18,8 @@ export class RetryTaskUseCase {
     this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
       const task = await this.repo.findById(id);
-      if (!task || task.status !== 'failed') {
-        this.logger.warn(`error=Task ${id} cannot be retried (not found or not failed)`);
+      if (!task || (task.status !== 'failed' && task.status !== 'cancelled')) {
+        this.logger.warn(`error=Task ${id} cannot be retried (not found or not in failed/cancelled state)`);
         this.logger.info(`completed`);
         return null;
       }
