@@ -4,7 +4,7 @@ import { Kv } from '../../../components/molecules/Kv/index.js';
 export function AboutTab() {
   const { user, isAuthenticated } = useAuth();
 
-  const userLabel = isAuthenticated ? (user?.name ?? user?.email ?? 'Autenticado') : 'Não autenticado';
+  const userLabel = isAuthenticated ? (user?.name ?? user?.email ?? 'Anônimo') : 'Anônimo';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
