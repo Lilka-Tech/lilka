@@ -2,13 +2,17 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
+import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
-import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import { ChatActionsMenu } from './components/ChatActionsMenu';
 import { ChatComposer } from './components/ChatComposer';
 import { ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
+import { RenameDialog } from './components/RenameDialog';
+import { ShareDialog } from './components/ShareDialog';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -45,14 +49,68 @@ const emptyStateStyle: CSSProperties = {
   padding: 32,
 };
 
+function downloadBlob(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportConversationAsJson(conversation: ConversationResponse) {
+  const payload = {
+    id: conversation.id,
+    title: conversation.title,
+    kind: conversation.kind,
+    targetId: conversation.targetId,
+    targetName: conversation.targetName ?? null,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+    messages: conversation.messages,
+  };
+  const filename = `${conversation.title.replace(/[^\w-]+/g, '_') || 'conversa'}.json`;
+  downloadBlob(filename, JSON.stringify(payload, null, 2), 'application/json');
+}
+
+function exportConversationAsMarkdown(conversation: ConversationResponse) {
+  const lines: string[] = [];
+  lines.push(`# ${conversation.title}`);
+  lines.push('');
+  lines.push(`- **Tipo:** ${conversation.kind}`);
+  if (conversation.targetName) lines.push(`- **Agente/Agência:** ${conversation.targetName}`);
+  lines.push(`- **Criada em:** ${conversation.createdAt}`);
+  lines.push('');
+  for (const msg of conversation.messages) {
+    const label = msg.role === 'user' ? 'Usuário' : msg.role === 'assistant' ? 'Assistente' : msg.role;
+    lines.push(`## ${label}`);
+    lines.push('');
+    lines.push(msg.content);
+    lines.push('');
+  }
+  const filename = `${conversation.title.replace(/[^\w-]+/g, '_') || 'conversa'}.md`;
+  downloadBlob(filename, lines.join('\n'), 'text/markdown');
+}
+
 export function ChatPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const { conversations, create } = useConversations();
+  const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
 
   // Auto-select most recent conversation on first load.
   useEffect(() => {
     if (!activeConversationId && conversations.length > 0) {
+      setActiveConversationId(conversations[0]?.id ?? null);
+    }
+  }, [conversations, activeConversationId]);
+
+  // If the selected conversation disappears (deleted), fall back to the next one.
+  useEffect(() => {
+    if (activeConversationId && !conversations.find((c) => c.id === activeConversationId)) {
       setActiveConversationId(conversations[0]?.id ?? null);
     }
   }, [conversations, activeConversationId]);
@@ -76,11 +134,20 @@ export function ChatPage() {
       />
       <div style={mainStyle}>
         {active ? (
-          <ActiveChatPane conversation={active} isSidebarCollapsed={collapsed} onExpandSidebar={() => setCollapsed(false)} />
+          <ActiveChatPane
+            conversation={active}
+            isSidebarCollapsed={collapsed}
+            onExpandSidebar={() => setCollapsed(false)}
+            onConversationDeleted={() => setActiveConversationId(null)}
+            onToastInfo={showInfo}
+            onToastError={showError}
+            onToastSuccess={showSuccess}
+          />
         ) : (
           <EmptyState onNewChat={handleNewChat} isSidebarCollapsed={collapsed} onExpandSidebar={() => setCollapsed(false)} />
         )}
       </div>
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </div>
   );
 }
@@ -89,10 +156,14 @@ interface ActiveChatPaneProps {
   conversation: ConversationListItemResponse;
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
+  onConversationDeleted: () => void;
+  onToastInfo: (message: string) => void;
+  onToastError: (message: string) => void;
+  onToastSuccess: (message: string) => void;
 }
 
 /**
- * ActiveChatPane — header (with AgentAgencyPicker + Compartilhar) +
+ * ActiveChatPane — header (with AgentAgencyPicker + Compartilhar + kebab) +
  * MessagesList + ChatComposer. Owns the per-conversation `taskId` synthesis
  * and the conversation-level stream hook.
  *
@@ -103,7 +174,15 @@ interface ActiveChatPaneProps {
  * is incorrect at the backend — agency streaming is not yet wired — but it
  * lets the UI compile and render the first turn. Flagged in the report.
  */
-function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: ActiveChatPaneProps) {
+function ActiveChatPane({
+  conversation,
+  isSidebarCollapsed,
+  onExpandSidebar,
+  onConversationDeleted,
+  onToastInfo,
+  onToastError,
+  onToastSuccess,
+}: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
     if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -120,6 +199,12 @@ function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: A
     taskId,
   });
 
+  // Fetch the full agent record for `kind === 'agent'` so the assistant bubble
+  // shows the canonical name (e.g. "Assistente Geral") instead of a truncated
+  // `targetName` snapshot persisted on the conversation row.
+  const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: conversation.targetId }, { enabled: conversation.kind === 'agent' });
+  const resolvedAgentName = agentQuery.data?.name ?? conversation.targetName ?? null;
+
   // Fetch agency steps (names only) when this is an agency conversation, to
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: conversation.targetId }, { enabled: conversation.kind === 'agency' });
@@ -134,6 +219,64 @@ function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: A
   // Picker value is read from the conversation; changing it is intentionally
   // not supported (would require re-routing a thread across agents/agencies).
   const pickerValue: AgentAgencyPickerValue = { kind: conversation.kind, id: conversation.targetId };
+
+  const [shareOpen, setShareOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
+
+  const { update, remove } = useConversations();
+
+  const handleMenuAction = (action: 'rename' | 'delete' | 'export-json' | 'export-md') => {
+    if (action === 'rename') {
+      setRenameError(null);
+      setRenameOpen(true);
+      return;
+    }
+    if (action === 'delete') {
+      if (!window.confirm('Deletar esta conversa? Esta ação não pode ser desfeita.')) return;
+      remove.mutate(
+        { id: conversation.id },
+        {
+          onSuccess: () => {
+            onConversationDeleted();
+            onToastInfo('Conversa deletada');
+          },
+          onError: (err) => onToastError(err.message ?? 'Erro ao deletar conversa'),
+        },
+      );
+      return;
+    }
+    if (action === 'export-json' || action === 'export-md') {
+      const snapshot: ConversationResponse = {
+        id: conversation.id,
+        title: conversation.title,
+        kind: conversation.kind,
+        targetId: conversation.targetId,
+        targetName: conversation.targetName,
+        pinned: conversation.pinned,
+        createdAt: conversation.createdAt,
+        updatedAt: conversation.updatedAt,
+        messages,
+      };
+      if (action === 'export-json') exportConversationAsJson(snapshot);
+      else exportConversationAsMarkdown(snapshot);
+      onToastSuccess('Exportação iniciada');
+    }
+  };
+
+  const handleRenameConfirm = (nextTitle: string) => {
+    setRenameError(null);
+    update.mutate(
+      { id: conversation.id, title: nextTitle },
+      {
+        onSuccess: () => {
+          setRenameOpen(false);
+          onToastSuccess('Conversa renomeada');
+        },
+        onError: (err) => setRenameError(err.message ?? 'Erro ao renomear'),
+      },
+    );
+  };
 
   return (
     <>
@@ -151,12 +294,10 @@ function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: A
           compact
         />
         <div style={{ flex: 1 }} />
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}>
           <Icon name="Copy" size="sm" /> Compartilhar
         </Button>
-        <Button variant="ghost" size="sm" iconOnly aria-label="Mais ações">
-          <Icon name="Dots" size="sm" />
-        </Button>
+        <ChatActionsMenu onAction={handleMenuAction} />
       </div>
 
       <MessagesList
@@ -165,7 +306,7 @@ function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: A
           title: conversation.title,
           kind: conversation.kind,
           targetId: conversation.targetId,
-          targetName: conversation.targetName,
+          targetName: resolvedAgentName,
           pinned: conversation.pinned,
           createdAt: conversation.createdAt,
           updatedAt: conversation.updatedAt,
@@ -181,7 +322,26 @@ function ActiveChatPane({ conversation, isSidebarCollapsed, onExpandSidebar }: A
         </div>
       )}
 
-      <ChatComposer onSend={(text) => send(text)} disabled={isLoading || streaming !== null} />
+      <ChatComposer
+        onSend={(text, attachments) => {
+          if (attachments.length > 0) {
+            // TODO(attachments): once backend accepts uploads, forward the files.
+            onToastInfo(`${attachments.length} anexo(s) pendentes de upload`);
+          }
+          return send(text);
+        }}
+        disabled={isLoading || streaming !== null}
+      />
+
+      <ShareDialog isOpen={shareOpen} onClose={() => setShareOpen(false)} conversationId={conversation.id} onToast={onToastSuccess} />
+      <RenameDialog
+        isOpen={renameOpen}
+        initialValue={conversation.title}
+        isPending={update.isPending}
+        errorMessage={renameError}
+        onCancel={() => setRenameOpen(false)}
+        onConfirm={handleRenameConfirm}
+      />
     </>
   );
 }
