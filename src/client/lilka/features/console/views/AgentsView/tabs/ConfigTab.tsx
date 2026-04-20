@@ -7,28 +7,6 @@ import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 
-/**
- * Sparkline bars — decorative until an analytics endpoint for the
- * "usage (últimos 7 dias)" card is available. Named id field makes the keys
- * stable (biome's `noArrayIndexKey`).
- */
-const SPARKLINE_BARS = [
-  { id: 'd-13', h: 32 },
-  { id: 'd-12', h: 48 },
-  { id: 'd-11', h: 41 },
-  { id: 'd-10', h: 55 },
-  { id: 'd-9', h: 38 },
-  { id: 'd-8', h: 62 },
-  { id: 'd-7', h: 44 },
-  { id: 'd-6', h: 51 },
-  { id: 'd-5', h: 59 },
-  { id: 'd-4', h: 71 },
-  { id: 'd-3', h: 66 },
-  { id: 'd-2', h: 58 },
-  { id: 'd-1', h: 72 },
-  { id: 'd-0', h: 80 },
-];
-
 export interface ConfigTabProps {
   agent: AgentResponse;
 }
@@ -164,20 +142,19 @@ export function ConfigTab({ agent }: ConfigTabProps) {
             <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: -0.5 }}>—</div>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>execuções · dados em breve</div>
           </div>
-          {/* Sparkline bars — fixed decorative data until analytics endpoint is available. */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, padding: '0 16px 12px', height: 60 }}>
-            {SPARKLINE_BARS.map((bar, i) => (
-              <div
-                key={bar.id}
-                style={{
-                  flex: 1,
-                  height: `${bar.h}%`,
-                  background: i > 10 ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
-                  borderRadius: 2,
-                  minWidth: 4,
-                }}
-              />
-            ))}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0 16px 16px',
+              height: 60,
+              fontSize: 11,
+              color: 'var(--lk-fg-4)',
+              fontStyle: 'italic',
+            }}
+          >
+            Gráfico de uso disponível quando o endpoint de analytics estiver ativo.
           </div>
         </Card>
 

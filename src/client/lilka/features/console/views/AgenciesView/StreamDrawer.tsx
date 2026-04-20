@@ -34,8 +34,7 @@ const backdropStyle: CSSProperties = {
   zIndex: 50,
 };
 
-const drawerStyle: CSSProperties = {
-  width: 520,
+const drawerBaseStyle: CSSProperties = {
   height: '100%',
   background: 'var(--lk-panel)',
   borderLeft: '1px solid var(--lk-border)',
@@ -95,6 +94,12 @@ export function StreamDrawer({ taskId, stepName, agentName, agentId, status, onC
 
   const color = pickAgentColor(agentId);
   const avatar = pickAgentAvatar(agentName ?? stepName);
+  const isEmpty = lines.length === 0 && status !== 'running';
+  const drawerStyle: CSSProperties = {
+    ...drawerBaseStyle,
+    width: isEmpty ? 360 : 520,
+    maxWidth: '95vw',
+  };
 
   return (
     <div
@@ -141,7 +146,24 @@ export function StreamDrawer({ taskId, stepName, agentName, agentId, status, onC
             lineHeight: 1.6,
           }}
         >
-          {lines.length === 0 && status !== 'running' && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>Sem eventos de stream para esta execução.</div>}
+          {isEmpty && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 6,
+                padding: '24px 8px',
+                color: 'var(--lk-fg-3)',
+                fontFamily: 'var(--lk-ff)',
+                textAlign: 'center',
+              }}
+            >
+              <Icon name="Eye" size="md" style={{ color: 'var(--lk-fg-4)' }} />
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--lk-fg-2)' }}>Sem eventos de stream</div>
+              <div style={{ fontSize: 11 }}>Esta execução não registrou progresso para exibir aqui.</div>
+            </div>
+          )}
           {lines.map((line) => (
             <StreamLineItem key={line.id} line={line} />
           ))}
@@ -160,7 +182,20 @@ export function StreamDrawer({ taskId, stepName, agentName, agentId, status, onC
           <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />}>
             Re-rodar
           </Button>
-          <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />}>
+          <Button
+            size="sm"
+            leftIcon={<Icon name="Copy" size="sm" />}
+            disabled={lines.length === 0}
+            onClick={() => {
+              const text = lines
+                .map((l) => l.text ?? '')
+                .filter(Boolean)
+                .join('\n');
+              if (text && typeof navigator !== 'undefined' && navigator.clipboard) {
+                navigator.clipboard.writeText(text).catch(() => {});
+              }
+            }}
+          >
             Copiar output
           </Button>
         </div>

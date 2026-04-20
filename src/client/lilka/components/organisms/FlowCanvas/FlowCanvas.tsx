@@ -201,9 +201,10 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             variant="ghost"
             size="sm"
             iconOnly={!btn.label}
-            leftIcon={<Icon name={btn.icon} size="sm" />}
+            leftIcon={<Icon name={btn.icon} size="sm" aria-hidden="true" focusable={false} />}
             onClick={() => handleToolbar(btn.action)}
-            data-tip={btn.label}
+            data-tip={btn.label ? undefined : 'Adicionar'}
+            aria-label={btn.label ? undefined : 'Adicionar'}
           >
             {btn.label}
           </Button>

@@ -7,6 +7,7 @@ import { trpc } from '@/client/lilka/service';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/types/marketplace.types';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
+import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 
 type FilterId = 'all' | 'agent' | 'agency';
 
@@ -59,6 +60,7 @@ const sectionLabelStyle: CSSProperties = {
 export function MarketView() {
   const [filter, setFilter] = useState<FilterId>('all');
   const [search, setSearch] = useState('');
+  const [publishOpen, setPublishOpen] = useState(false);
 
   const listingsQuery = trpc.marketplaceRouter.listListings.useQuery({
     page: 1,
@@ -92,7 +94,7 @@ export function MarketView() {
             <MStat n={String(items.filter((i) => i.type === 'agency').length)} l="agências" />
             <MStat n={String(items.reduce((s, i) => s + i.downloadCount, 0))} l="instalações" />
           </div>
-          <Button variant="primary" leftIcon={<Icon name="Plus" size="sm" />}>
+          <Button variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setPublishOpen(true)}>
             Publicar
           </Button>
         </div>
@@ -177,6 +179,8 @@ export function MarketView() {
           ))}
         </div>
       </div>
+
+      {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} />}
     </div>
   );
 }

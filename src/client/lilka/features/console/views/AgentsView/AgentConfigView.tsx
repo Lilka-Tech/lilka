@@ -33,6 +33,25 @@ const headerStyle: CSSProperties = {
   alignItems: 'center',
   gap: 14,
   background: 'var(--lk-bg)',
+  flexWrap: 'wrap',
+  minWidth: 0,
+};
+
+const headerActionsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  marginLeft: 'auto',
+  flexShrink: 0,
+};
+
+const headerStatsStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 14,
+  fontFamily: 'var(--lk-ff-mono)',
+  flexWrap: 'wrap',
+  minWidth: 0,
 };
 
 const tabsBarStyle: CSSProperties = {
@@ -100,18 +119,20 @@ export function AgentConfigView({ agent }: AgentConfigViewProps) {
             {agent.description}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'var(--lk-ff-mono)' }}>
+        <div style={headerStatsStyle}>
           <Stat label="skills" value={(agent.skills ?? []).length} />
           <Stat label="tools" value={(agent.toolPermissions ?? []).length} />
           <Stat label="modelo" value={agent.model?.name ?? '—'} />
         </div>
-        <div style={{ width: 1, height: 28, background: 'var(--lk-divider)' }} />
-        <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />}>
-          Duplicar
-        </Button>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />}>
-          Salvar
-        </Button>
+        <div style={headerActionsStyle}>
+          <div style={{ width: 1, height: 28, background: 'var(--lk-divider)' }} />
+          <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />}>
+            Duplicar
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />}>
+            Salvar
+          </Button>
+        </div>
       </div>
 
       <div style={tabsBarStyle}>

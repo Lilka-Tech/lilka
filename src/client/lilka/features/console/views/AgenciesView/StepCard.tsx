@@ -113,7 +113,7 @@ export function StepCard({ data, onOpen }: StepCardProps) {
       {onOpen && !isQueued && !isSkipped && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>
           <Icon name="Eye" size="sm" />
-          <span>Ver stream</span>
+          <span>Clique no card para ver o stream</span>
         </div>
       )}
     </button>

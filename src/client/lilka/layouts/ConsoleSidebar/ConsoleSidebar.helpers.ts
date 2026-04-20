@@ -19,6 +19,7 @@ export const SELECTED_AGENCY_STORAGE_KEY = 'lilka:selectedAgencyId';
 export const DEFAULT_CONSOLE_NAV: ConsoleNavId = 'agencies';
 export const OPEN_COMMAND_PALETTE_EVENT = 'lilka:openCommandPalette';
 export const OPEN_SETTINGS_EVENT = 'lilka:openSettings';
+export const OPEN_NEW_AGENCY_EVENT = 'lilka:openNewAgency';
 
 const isConsoleNavId = (value: unknown): value is ConsoleNavId => value === 'agencies' || value === 'agents' || value === 'market';
 

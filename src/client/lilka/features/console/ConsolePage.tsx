@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   type ConsoleNavId,
   ConsoleSidebar,
+  OPEN_COMMAND_PALETTE_EVENT,
+  OPEN_NEW_AGENCY_EVENT,
   readStoredConsoleNav,
   readStoredSelectedAgencyId,
   writeStoredConsoleNav,
@@ -10,7 +12,9 @@ import {
 } from '@/client/lilka/layouts/ConsoleSidebar';
 import { AgenciesView } from './views/AgenciesView';
 import { AgentsView } from './views/AgentsView';
+import { CommandPalette } from './views/CommandPalette';
 import { MarketView } from './views/MarketView';
+import { NewAgencyDialog } from './views/NewAgencyDialog';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -36,13 +40,17 @@ const mainStyle: CSSProperties = {
  * helpers so navigation survives full-page reloads and the sidebar stays
  * in sync even when rendered elsewhere.
  *
- * The sidebar is used in *controlled* mode (we pass `value`/`onChange`) so
- * the page can react immediately to user clicks — the uncontrolled fallback
- * inside ConsoleSidebar keeps it usable on the foundation gallery page too.
+ * Also hosts the Console-level overlays that the sidebar and top-bar feed
+ * into:
+ *   - `CommandPalette` (opened by ⌘K or the sidebar search shortcut event)
+ *   - `NewAgencyDialog` (opened by the sidebar `+` button via custom event
+ *     OR by the palette's "Nova agência" action)
  */
 export function ConsolePage() {
   const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(readStoredConsoleNav);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(readStoredSelectedAgencyId);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [newAgencyOpen, setNewAgencyOpen] = useState(false);
 
   const handleNavChange = useCallback((next: ConsoleNavId) => {
     setConsoleNav(next);
@@ -57,6 +65,28 @@ export function ConsolePage() {
     writeStoredConsoleNav('agencies');
   }, []);
 
+  useEffect(() => {
+    const openPalette = () => setPaletteOpen(true);
+    const openNewAgency = () => setNewAgencyOpen(true);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, openPalette);
+    window.addEventListener(OPEN_NEW_AGENCY_EVENT, openNewAgency);
+    return () => {
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, openPalette);
+      window.removeEventListener(OPEN_NEW_AGENCY_EVENT, openNewAgency);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <div style={rootStyle}>
       <ConsoleSidebar value={consoleNav} onChange={handleNavChange} selectedAgencyId={selectedAgencyId} onSelectAgency={handleSelectAgency} />
@@ -65,6 +95,24 @@ export function ConsolePage() {
         {consoleNav === 'agents' && <AgentsView />}
         {consoleNav === 'market' && <MarketView />}
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={handleNavChange}
+        onSelectAgency={handleSelectAgency}
+        onNewAgency={() => setNewAgencyOpen(true)}
+        onNewTest={() => {
+          // These two actions are handled by AgenciesView via events on the top bar.
+          // The palette defers to that by routing to the agencies tab first.
+          handleNavChange('agencies');
+        }}
+        onPublish={() => {
+          handleNavChange('agencies');
+        }}
+        canAct={!!selectedAgencyId}
+      />
+      {newAgencyOpen && <NewAgencyDialog onClose={() => setNewAgencyOpen(false)} onCreated={handleSelectAgency} />}
     </div>
   );
 }
