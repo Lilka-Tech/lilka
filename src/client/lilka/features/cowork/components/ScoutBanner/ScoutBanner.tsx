@@ -7,6 +7,10 @@ export interface ScoutBannerProps {
   hint: string;
   onApplyAll?: () => void;
   onReview?: () => void;
+  /** Disables the primary CTA while the applyAll mutation is in flight. */
+  isApplying?: boolean;
+  /** Number of suggestions — used to disable both buttons when zero. */
+  suggestionCount?: number;
 }
 
 const wrapperStyle: CSSProperties = {
@@ -37,7 +41,8 @@ const glyphStyle: CSSProperties = {
  * the response (the backend omits it for empty/trivial folders).
  * Mirrors mock cowork-mode.jsx:71-85.
  */
-export function ScoutBanner({ hint, onApplyAll, onReview }: ScoutBannerProps) {
+export function ScoutBanner({ hint, onApplyAll, onReview, isApplying = false, suggestionCount }: ScoutBannerProps) {
+  const hasSuggestions = suggestionCount == null || suggestionCount > 0;
   return (
     <div style={wrapperStyle} role="status">
       <div style={glyphStyle}>
@@ -47,10 +52,10 @@ export function ScoutBanner({ hint, onApplyAll, onReview }: ScoutBannerProps) {
         <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--lk-accent)' }}>Scout analisou esta pasta</div>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', marginTop: 2 }}>{hint}</div>
       </div>
-      <Button size="sm" onClick={onApplyAll} leftIcon={<Icon name="Check" size="sm" />}>
-        Aplicar tudo
+      <Button size="sm" onClick={onApplyAll} disabled={isApplying || !hasSuggestions} leftIcon={<Icon name="Check" size="sm" />}>
+        {isApplying ? 'Aplicando…' : suggestionCount != null ? `Aplicar tudo (${suggestionCount})` : 'Aplicar tudo'}
       </Button>
-      <Button size="sm" variant="ghost" onClick={onReview}>
+      <Button size="sm" variant="ghost" onClick={onReview} disabled={isApplying || !hasSuggestions}>
         Revisar
       </Button>
     </div>

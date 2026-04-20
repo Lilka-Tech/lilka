@@ -24,6 +24,10 @@ export interface PlacesRailProps {
   activePathSegments: string[];
   /** Called with a leading-segment set when the user picks a favorite. */
   onNavigate: (segments: string[]) => void;
+  /** Called when the user picks a smart-folder entry. Receives the raw DTO `kind` (e.g. `duplicates`). */
+  onSmartFolderSelect?: (kind: string) => void;
+  /** Currently active smart-folder kind, if any (for highlighting). */
+  activeSmartFolderKind?: string | null;
 }
 
 const asideStyle: CSSProperties = {
@@ -111,7 +115,7 @@ const iconMapKeys: Readonly<Partial<Record<IconName, true>>> = {
  * `coworkRouter.smartFolders`.
  * Mirrors mock cowork-mode.jsx:52-66 + `PlaceGroup` (160-182).
  */
-export function PlacesRail({ smartFolders, activePathSegments, onNavigate }: PlacesRailProps) {
+export function PlacesRail({ smartFolders, activePathSegments, onNavigate, onSmartFolderSelect, activeSmartFolderKind = null }: PlacesRailProps) {
   return (
     <aside style={asideStyle} aria-label="Lugares">
       <PlaceGroup label="Favoritos">
@@ -121,7 +125,7 @@ export function PlacesRail({ smartFolders, activePathSegments, onNavigate }: Pla
             item={{
               name: fav.name,
               icon: fav.icon,
-              active: segmentsEqual(fav.segments, activePathSegments),
+              active: activeSmartFolderKind == null && segmentsEqual(fav.segments, activePathSegments),
               onSelect: () => onNavigate(fav.segments),
             }}
           />
@@ -136,12 +140,13 @@ export function PlacesRail({ smartFolders, activePathSegments, onNavigate }: Pla
               item={{
                 name: sf.name,
                 icon: resolveSmartIcon(sf.icon),
-                count: sf.count,
-                accent: sf.kind === 'unorganized',
-                // Smart folders are virtual — clicks are a no-op today; the
-                // page can wire an onSelect once the backend exposes a real
-                // view (e.g. a filter query).
-                onSelect: undefined,
+                // Suppress badge when the count is zero — a "0" next to a
+                // smart folder reads as "we checked and found nothing",
+                // which is not what we mean for stub filters.
+                count: sf.count > 0 ? sf.count : undefined,
+                accent: sf.kind === 'unorganized' || sf.kind === 'to-organize',
+                active: activeSmartFolderKind === sf.kind,
+                onSelect: onSmartFolderSelect ? () => onSmartFolderSelect(sf.kind) : undefined,
               }}
             />
           ))}

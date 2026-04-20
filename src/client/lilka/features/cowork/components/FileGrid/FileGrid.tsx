@@ -11,6 +11,8 @@ export interface FileGridProps {
   buckets: FileGridBucket[];
   selectedPath: string | null;
   onSelect: (path: string) => void;
+  /** Optional; when set, fires on double-click (e.g. to open folders). */
+  onOpen?: (path: string) => void;
 }
 
 const sectionHeaderStyle: CSSProperties = {
@@ -35,7 +37,7 @@ const gridStyle: CSSProperties = {
  * Mirrors mock `FileGrid` (cowork-mode.jsx:224-230) with additional section
  * headers (Hoje / Ontem / Semana passada).
  */
-export function FileGrid({ buckets, selectedPath, onSelect }: FileGridProps) {
+export function FileGrid({ buckets, selectedPath, onSelect, onOpen }: FileGridProps) {
   if (buckets.length === 0) {
     return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Pasta vazia.</div>;
   }
@@ -47,7 +49,13 @@ export function FileGrid({ buckets, selectedPath, onSelect }: FileGridProps) {
           <div style={sectionHeaderStyle}>{bucket.label}</div>
           <div style={gridStyle}>
             {bucket.files.map((file) => (
-              <FileTile key={file.path} file={file} selected={selectedPath === file.path} onClick={() => onSelect(file.path)} />
+              <FileTile
+                key={file.path}
+                file={file}
+                selected={selectedPath === file.path}
+                onClick={() => onSelect(file.path)}
+                onDoubleClick={onOpen ? () => onOpen(file.path) : undefined}
+              />
             ))}
           </div>
         </section>

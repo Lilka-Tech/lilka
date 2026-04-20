@@ -7,6 +7,7 @@ export interface FileTileProps {
   file: EnrichedFile;
   selected?: boolean;
   onClick?: () => void;
+  onDoubleClick?: () => void;
 }
 
 const tileBase: CSSProperties = {
@@ -65,25 +66,32 @@ const ellipsed: CSSProperties = {
  * null, matching the mock's "classified by IA" affordance.
  * Mirrors mock `FileTile` (cowork-mode.jsx:195-222).
  */
-export function FileTile({ file, selected = false, onClick }: FileTileProps) {
+export function FileTile({ file, selected = false, onClick, onDoubleClick }: FileTileProps) {
   const vis = resolveFileVisual(file);
   const hasClassification = file.classification != null;
+  const classificationTitle = file.classification
+    ? `Scout sugere: ${file.classification.suggested}${
+        typeof file.classification.confidence === 'number' ? ` (${Math.round(file.classification.confidence * 100)}%)` : ''
+      }`
+    : 'Classificado pelo Scout';
 
   return (
     <button
       type="button"
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       style={{
         ...tileBase,
         background: selected ? 'var(--lk-accent-soft)' : 'transparent',
         borderColor: selected ? 'var(--lk-accent)' : 'transparent',
       }}
       aria-pressed={selected}
+      title={file.name}
     >
       <div style={{ ...thumbBase, background: vis.bg }}>
         {vis.ext}
         {hasClassification && (
-          <div style={sparkleBadge}>
+          <div style={sparkleBadge} role="img" aria-label={classificationTitle} title={classificationTitle}>
             <Icon name="Sparkles" size="sm" style={{ width: 7, height: 7 }} />
           </div>
         )}
