@@ -1,51 +1,60 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import type { IconName } from '../components/ui/icon';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'code' | 'chat' | 'cowork' | 'management';
+export type AppMode = 'console' | 'chat' | 'cowork' | 'code';
 
-export interface ModeConfig {
-  id: AppMode;
-  label: string;
-  icon: IconName;
-}
-
-export const APP_MODES: ModeConfig[] = [
-  { id: 'code', label: 'Code', icon: 'code' },
-  { id: 'chat', label: 'Chat', icon: 'message-square' },
-  { id: 'cowork', label: 'Cowork', icon: 'users' },
-  { id: 'management', label: 'Management', icon: 'gear' },
-];
+export const APP_MODES: readonly AppMode[] = ['console', 'chat', 'cowork', 'code'];
 
 interface AppModeContextValue {
-  activeMode: AppMode;
-  setActiveMode: (mode: AppMode) => void;
-  availableModes: ModeConfig[];
+  mode: AppMode;
+  setMode: (mode: AppMode) => void;
 }
+
+const STORAGE_KEY = 'lilka:mode';
+const DEFAULT_MODE: AppMode = 'console';
 
 const AppModeContext = createContext<AppModeContextValue | null>(null);
 
-function isValidMode(value: string | null): value is AppMode {
-  return value === 'code' || value === 'chat' || value === 'cowork' || value === 'management';
+const isAppMode = (value: unknown): value is AppMode => typeof value === 'string' && (APP_MODES as readonly string[]).includes(value);
+
+const readStoredMode = (): AppMode => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return isAppMode(raw) ? raw : DEFAULT_MODE;
+  } catch {
+    return DEFAULT_MODE;
+  }
+};
+
+interface AppModeProviderProps {
+  children: ReactNode;
+  /** Optional override (e.g. when route already pinned a mode). */
+  initialMode?: AppMode;
 }
 
-export function AppModeProvider({ children }: { children: ReactNode }) {
-  const [activeMode, setActiveModeState] = useState<AppMode>(() => {
-    const stored = localStorage.getItem('lilka:activeMode');
-    return isValidMode(stored) ? stored : 'code';
-  });
+export function AppModeProvider({ children, initialMode }: AppModeProviderProps) {
+  const [mode, setModeState] = useState<AppMode>(() => initialMode ?? readStoredMode());
 
-  const setActiveMode = useCallback((mode: AppMode) => {
-    setActiveModeState(mode);
-    localStorage.setItem('lilka:activeMode', mode);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, mode);
+    } catch {
+      /* localStorage may be unavailable (private mode); ignore */
+    }
+  }, [mode]);
+
+  const setMode = useCallback((next: AppMode) => {
+    setModeState(next);
   }, []);
 
-  const value = useMemo(() => ({ activeMode, setActiveMode, availableModes: APP_MODES }), [activeMode, setActiveMode]);
+  const value = useMemo<AppModeContextValue>(() => ({ mode, setMode }), [mode, setMode]);
 
   return <AppModeContext.Provider value={value}>{children}</AppModeContext.Provider>;
 }
 
-export function useAppMode() {
+export function useAppMode(): AppModeContextValue {
   const ctx = useContext(AppModeContext);
-  if (!ctx) throw new Error('useAppMode must be used within AppModeProvider');
+  if (!ctx) {
+    throw new Error('useAppMode must be used within a <AppModeProvider>.');
+  }
   return ctx;
 }
