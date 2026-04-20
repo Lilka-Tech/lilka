@@ -1,6 +1,8 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
+  CreateDirectoryInput,
+  DeleteDirectoryInput,
   DeleteFileInput,
   FileStatInput,
   ListDirectoryInput,
@@ -10,6 +12,8 @@ import {
   SearchFilesInput,
   WriteFileInput,
 } from '../../domain/dtos/filesystem.dto';
+import { CreateDirectoryUseCase } from '../../domain/use-cases/create-directory.use-case';
+import { DeleteDirectoryUseCase } from '../../domain/use-cases/delete-directory.use-case';
 import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
 import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from '../../domain/use-cases/list-directory.use-case';
@@ -30,6 +34,8 @@ export class FilesystemRouter {
     private readonly getFileStatUseCase: GetFileStatUseCase,
     private readonly writeFileUseCase: WriteFileUseCase,
     private readonly deleteFileUseCase: DeleteFileUseCase,
+    private readonly deleteDirectoryUseCase: DeleteDirectoryUseCase,
+    private readonly createDirectoryUseCase: CreateDirectoryUseCase,
     private readonly moveFileUseCase: MoveFileUseCase,
     private readonly searchFilesUseCase: SearchFilesUseCase,
   ) {}
@@ -122,6 +128,38 @@ export class FilesystemRouter {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const result = await this.deleteFileUseCase.execute(data.path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: DeleteDirectoryInput,
+    output: FilesystemResponseDto.DeleteDirectoryResponse,
+  })
+  async deleteDirectory(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.deleteDirectoryUseCase.execute(data.path);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: CreateDirectoryInput,
+    output: FilesystemResponseDto.CreateDirectoryResponse,
+  })
+  async createDirectory(@Input() data: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.createDirectoryUseCase.execute(data.path);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

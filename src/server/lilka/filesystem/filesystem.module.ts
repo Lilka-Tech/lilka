@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { FilesystemServiceContract } from './domain/contracts/filesystem-service.contract';
 import { FileValidationService } from './domain/services/file-validation.service';
+import { CreateDirectoryUseCase } from './domain/use-cases/create-directory.use-case';
+import { DeleteDirectoryUseCase } from './domain/use-cases/delete-directory.use-case';
 import { DeleteFileUseCase } from './domain/use-cases/delete-file.use-case';
 import { GetFileStatUseCase } from './domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from './domain/use-cases/list-directory.use-case';
@@ -26,6 +28,8 @@ import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
     GetFileStatUseCase,
     WriteFileUseCase,
     DeleteFileUseCase,
+    DeleteDirectoryUseCase,
+    CreateDirectoryUseCase,
     MoveFileUseCase,
     SearchFilesUseCase,
     {
@@ -46,6 +50,8 @@ import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
     GetFileStatUseCase,
     WriteFileUseCase,
     DeleteFileUseCase,
+    DeleteDirectoryUseCase,
+    CreateDirectoryUseCase,
     MoveFileUseCase,
     SearchFilesUseCase,
   ],
