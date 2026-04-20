@@ -1,8 +1,10 @@
-import { trpc } from '@/client/lilka/service';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { Kv } from '../../../components/molecules/Kv/index.js';
 
 export function AboutTab() {
-  const profile = trpc.userProfileRouter.queryProfile.useQuery();
+  const { user, isAuthenticated } = useAuth();
+
+  const userLabel = isAuthenticated ? (user?.name ?? user?.email ?? 'Autenticado') : 'Não autenticado';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -24,7 +26,7 @@ export function AboutTab() {
       >
         <Kv k="versão" v="0.x redesign" />
         <Kv k="build" v="development" />
-        <Kv k="usuário" v={profile.data?.name ?? 'desvinculado'} />
+        <Kv k="usuário" v={userLabel} />
       </div>
     </div>
   );
