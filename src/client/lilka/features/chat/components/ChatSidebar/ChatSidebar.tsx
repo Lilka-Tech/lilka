@@ -1,3 +1,4 @@
+import { PanelLeftClose } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -116,8 +117,8 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
             </div>
           )}
         </div>
-        <Button size="sm" iconOnly onClick={() => setCollapsed(true)} aria-label="Fechar lista">
-          <Icon name="X" size="sm" />
+        <Button size="sm" iconOnly onClick={() => setCollapsed(true)} aria-label="Recolher lista de conversas">
+          <PanelLeftClose size={16} strokeWidth={2} aria-hidden="true" />
         </Button>
       </div>
 
