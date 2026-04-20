@@ -1,10 +1,8 @@
 # chat
 
 ## Stack
-- React
-- Vite
-- tRPC client
-- CSS tokens
+- `react-markdown` + `remark-gfm` for rendering assistant replies inside `AgentMsg`
+- Shared lilka stack otherwise
 
 ## External Dependencies
-(nenhuma direta)
+None. All streaming flows through the tRPC server.
