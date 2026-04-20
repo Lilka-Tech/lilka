@@ -344,9 +344,8 @@ function ActiveStream({ conversationId, agentId, targetName, pendingPromptRef, p
 }
 
 function EmptyStream() {
-  return (
-    <div style={{ ...messagesScroller, alignItems: 'center', justifyContent: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-      <div style={{ textAlign: 'center', maxWidth: 240 }}>Envie uma mensagem para iniciar uma conversa sobre esta pasta.</div>
-    </div>
-  );
+  // Intentionally empty: the composer already invites the user via its
+  // placeholder ("Pergunte ou arraste um arquivo…"). Two prompts in the
+  // same panel reads as nagging.
+  return <div style={{ ...messagesScroller, minHeight: 0 }} aria-hidden />;
 }

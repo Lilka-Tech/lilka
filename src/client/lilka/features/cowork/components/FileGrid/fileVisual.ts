@@ -18,15 +18,18 @@ export interface FileVisual {
   ext: string;
 }
 
+// Palette — color per kind follows a simple rule documented by the helper
+// `getFileColor` below. Spreadsheets=green, PDFs=red, images=orange,
+// archives=purple, folders=blue-grey, everything else=neutral grey.
 const VISUAL_TABLE: Record<FileVisualKind, { bg: string; ext: string }> = {
   pdf: { bg: 'oklch(0.58 0.2 25)', ext: 'PDF' },
-  doc: { bg: 'oklch(0.55 0.16 230)', ext: 'DOC' },
+  doc: { bg: 'oklch(0.5 0.02 300)', ext: 'DOC' },
   sheet: { bg: 'oklch(0.58 0.14 150)', ext: 'XLS' },
-  img: { bg: 'oklch(0.62 0.14 80)', ext: 'IMG' },
-  video: { bg: 'oklch(0.55 0.17 300)', ext: 'MP4' },
-  archive: { bg: 'oklch(0.55 0.06 300)', ext: 'ZIP' },
-  md: { bg: 'oklch(0.45 0.04 300)', ext: 'MD' },
-  design: { bg: 'oklch(0.62 0.18 40)', ext: 'SKT' },
+  img: { bg: 'oklch(0.65 0.17 55)', ext: 'IMG' },
+  video: { bg: 'oklch(0.65 0.17 55)', ext: 'MP4' },
+  archive: { bg: 'oklch(0.55 0.17 300)', ext: 'ZIP' },
+  md: { bg: 'oklch(0.5 0.02 300)', ext: 'MD' },
+  design: { bg: 'oklch(0.5 0.02 300)', ext: 'SKT' },
   folder: { bg: 'oklch(0.58 0.06 260)', ext: 'DIR' },
   other: { bg: 'oklch(0.5 0.02 300)', ext: 'FILE' },
 };
@@ -96,6 +99,17 @@ export function resolveFileVisual(file: { name: string; isDirectory: boolean; mi
   if (file.isDirectory) return { kind: 'folder', ...VISUAL_TABLE.folder };
   const kind = kindFromMimeHint(file.mimeHint) ?? kindFromFilename(file.name);
   return { kind, ...VISUAL_TABLE[kind] };
+}
+
+/**
+ * getFileColor — color-only variant of {@link resolveFileVisual}, derived
+ * purely from a file extension. Kept as a separate helper so callers that
+ * only care about colour (legends, chips, swatches) don't need to build a
+ * full `{ name, isDirectory, mimeHint }` shape.
+ */
+export function getFileColor(ext: string): string {
+  const kind = EXT_TO_KIND[ext.toLowerCase().replace(/^\./, '')] ?? 'other';
+  return VISUAL_TABLE[kind].bg;
 }
 
 /** Human-readable size (e.g. 84 KB, 3.4 MB). Mirrors the mock rendering. */

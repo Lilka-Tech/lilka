@@ -1,11 +1,14 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
-import { CoworkHeader, type CoworkViewMode } from './components/CoworkHeader';
+import { type CoworkFilterState, CoworkHeader, type CoworkViewMode, DEFAULT_FILTER, isFilterActive } from './components/CoworkHeader';
 import { DiffPreview } from './components/DiffPreview';
 import { FileGrid, type FileGridBucket } from './components/FileGrid';
 import { PlacesRail } from './components/PlacesRail';
+import { ReviewDrawer } from './components/ReviewDrawer';
 import { ScoutBanner } from './components/ScoutBanner';
+import { applyGridFilter } from './gridFilter';
+import { applySmartFolder, normalizeSmartKind, type SmartFolderKind, smartFolderEmptyMessage } from './smartFilter';
 import type { EnrichedFile } from './types';
 
 const rootStyle: CSSProperties = {
@@ -108,6 +111,11 @@ export function CoworkPage() {
   const [chatOpen, setChatOpen] = useState(true);
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
   const [didBootFallback, setDidBootFallback] = useState(false);
+  const [filter, setFilter] = useState<CoworkFilterState>(DEFAULT_FILTER);
+  const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
+  const [banner, setBanner] = useState<{ tone: 'ok' | 'info'; message: string } | null>(null);
 
   const fullPath = pathSegments.join('/');
 
@@ -128,6 +136,9 @@ export function CoworkPage() {
 
   // History navigation — purely client-side. Pushes segments on navigate.
   const navigate = (next: string[]) => {
+    // Any explicit folder navigation resets the virtual smart-folder view;
+    // the user is leaving the derived query behind.
+    setActiveSmartFolder(null);
     // Dedup against current entry; no-op prevents historyIdx from drifting past history.length.
     const current = history[historyIdx];
     if (current && current.join('/') === next.join('/')) {
@@ -162,9 +173,17 @@ export function CoworkPage() {
     }
   };
 
-  // Derived view data.
-  const filteredFiles = useMemo(() => filterBySearch(enriched.data?.files ?? [], searchQuery), [enriched.data?.files, searchQuery]);
+  // Derived view data. The pipeline is:
+  //  raw → smart folder filter → toolbar filter popover → search box → buckets
+  // Smart folders reset selection when toggled (below).
+  const allFiles = enriched.data?.files ?? [];
+  const smartFiltered = useMemo(() => (activeSmartFolder ? applySmartFolder(activeSmartFolder, allFiles) : allFiles), [activeSmartFolder, allFiles]);
+  const gridFiltered = useMemo(() => applyGridFilter(smartFiltered, filter), [smartFiltered, filter]);
+  const filteredFiles = useMemo(() => filterBySearch(gridFiltered, searchQuery), [gridFiltered, searchQuery]);
   const buckets = useMemo(() => bucketFiles(filteredFiles, Date.now()), [filteredFiles]);
+
+  // Scout suggestions — drives the banner CTAs and the `Revisar` drawer.
+  const scoutCandidates = useMemo(() => allFiles.filter((f) => !f.isDirectory && f.classification != null), [allFiles]);
 
   const selectedFile = useMemo(
     () => (selectedPath ? (enriched.data?.files.find((f) => f.path === selectedPath) ?? null) : null),
@@ -189,6 +208,127 @@ export function CoworkPage() {
     );
   }, [enriched.data?.files, selectedFile]);
 
+  // Smart folder selection: toggle the kind, reset selection, keep the base
+  // listing intact. Clicking the same entry twice deactivates it.
+  const handleSmartFolderSelect = (rawKind: string) => {
+    const normalized = normalizeSmartKind(rawKind);
+    if (!normalized) return;
+    setActiveSmartFolder((current) => (current === normalized ? null : normalized));
+    setSelectedPath(null);
+  };
+
+  // `Aplicar tudo` — batch apply every Scout suggestion in the current
+  // folder. There is no dedicated backend endpoint today, so we stub the
+  // mutation with a short-lived delay and surface a result banner. The real
+  // call should go through `coworkRouter.applySuggestions` (TODO).
+  const handleApplyAll = async (picks: EnrichedFile[] = scoutCandidates) => {
+    if (picks.length === 0) return;
+    setIsApplying(true);
+    setBanner(null);
+    try {
+      // TODO: swap the timeout for `coworkRouter.applySuggestions.mutateAsync`
+      // once that endpoint exists. The accepted subset arrives as `picks`.
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      const isSingular = picks.length === 1;
+      const noun = isSingular ? 'sugestão' : 'sugestões';
+      const adj = isSingular ? 'marcada' : 'marcadas';
+      setBanner({
+        tone: 'ok',
+        message: `${picks.length} ${noun} ${adj} (stub — backend pendente).`,
+      });
+      setReviewOpen(false);
+    } finally {
+      setIsApplying(false);
+    }
+  };
+
+  const filesColumn = (() => {
+    if (enriched.isLoading) {
+      return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>;
+    }
+    if (enriched.isError) {
+      return (
+        <div role="alert" style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
+          Não foi possível abrir <code>{fullPath}</code>: {enriched.error?.message ?? 'erro desconhecido'}
+        </div>
+      );
+    }
+    if (!enriched.data) return null;
+
+    const showScoutBanner = !activeSmartFolder && enriched.data.smartHint;
+    const showEmptySmartFolder = activeSmartFolder && buckets.length === 0 && !isFilterActive(filter) && !searchQuery;
+
+    return (
+      <>
+        {activeSmartFolder && (
+          <SmartFolderBanner
+            kind={activeSmartFolder}
+            count={gridFiltered.length}
+            onClear={() => {
+              setActiveSmartFolder(null);
+              setSelectedPath(null);
+            }}
+          />
+        )}
+
+        {showScoutBanner && (
+          <ScoutBanner
+            hint={enriched.data.smartHint as string}
+            suggestionCount={scoutCandidates.length}
+            isApplying={isApplying}
+            onApplyAll={() => void handleApplyAll()}
+            onReview={() => setReviewOpen(true)}
+          />
+        )}
+
+        {banner && (
+          <div
+            role="status"
+            style={{
+              padding: 10,
+              marginBottom: 16,
+              fontSize: 12,
+              borderRadius: 8,
+              border: `1px solid var(--lk-accent)`,
+              background: 'var(--lk-accent-soft)',
+              color: 'var(--lk-accent)',
+            }}
+          >
+            {banner.message}
+          </div>
+        )}
+
+        {showEmptySmartFolder ? (
+          <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{smartFolderEmptyMessage(activeSmartFolder)}</div>
+        ) : (
+          <FileGrid
+            buckets={buckets}
+            selectedPath={selectedPath}
+            onSelect={(path) => {
+              // Single click selects (so the chat panel context chip and
+              // the duplicate-diff affordance update). Folders are opened
+              // on double-click below — matches Finder/Explorer muscle
+              // memory.
+              setSelectedPath(path);
+            }}
+            onOpen={(path) => {
+              const entry = enriched.data?.files.find((f) => f.path === path);
+              if (entry?.isDirectory) navigate([...pathSegments, entry.name]);
+            }}
+          />
+        )}
+
+        {duplicateCandidate && selectedFile && (
+          <div style={{ marginTop: 16, textAlign: 'center' }}>
+            <button type="button" className="lk-btn lk-accent lk-sm" onClick={() => setDiffPair({ a: selectedFile.path, b: duplicateCandidate.path })}>
+              Ver diff com {duplicateCandidate.name}
+            </button>
+          </div>
+        )}
+      </>
+    );
+  })();
+
   return (
     <div style={rootStyle}>
       <div style={mainColumnStyle}>
@@ -205,51 +345,20 @@ export function CoworkPage() {
           canGoForward={historyIdx < history.length - 1}
           onGoBack={goBack}
           onGoForward={goForward}
+          filter={filter}
+          onFilterChange={setFilter}
         />
 
         <div style={bodyStyle}>
-          <PlacesRail smartFolders={smartFolders.data?.folders ?? []} activePathSegments={pathSegments} onNavigate={navigate} />
+          <PlacesRail
+            smartFolders={smartFolders.data?.folders ?? []}
+            activePathSegments={pathSegments}
+            onNavigate={navigate}
+            onSmartFolderSelect={handleSmartFolderSelect}
+            activeSmartFolderKind={activeSmartFolder}
+          />
 
-          <div style={gridColumnStyle}>
-            {enriched.isLoading && <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>}
-            {enriched.isError && !enriched.isLoading && (
-              <div role="alert" style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-                Não foi possível abrir <code>{fullPath}</code>: {enriched.error?.message ?? 'erro desconhecido'}
-              </div>
-            )}
-
-            {!enriched.isError && !enriched.isLoading && enriched.data && (
-              <>
-                {enriched.data.smartHint && <ScoutBanner hint={enriched.data.smartHint} />}
-
-                {viewMode === 'grid' ? (
-                  <FileGrid
-                    buckets={buckets}
-                    selectedPath={selectedPath}
-                    onSelect={(path) => {
-                      // If the clicked entry is a directory, navigate into
-                      // it (append its name as a new segment). Otherwise
-                      // just select it so the chat panel's context chip
-                      // updates.
-                      const entry = enriched.data?.files.find((f) => f.path === path);
-                      if (entry?.isDirectory) navigate([...pathSegments, entry.name]);
-                      else setSelectedPath(path);
-                    }}
-                  />
-                ) : (
-                  <ListModeStub />
-                )}
-
-                {duplicateCandidate && selectedFile && (
-                  <div style={{ marginTop: 16, textAlign: 'center' }}>
-                    <button type="button" className="lk-btn lk-accent lk-sm" onClick={() => setDiffPair({ a: selectedFile.path, b: duplicateCandidate.path })}>
-                      Ver diff com {duplicateCandidate.name}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          <div style={gridColumnStyle}>{viewMode === 'grid' ? filesColumn : null}</div>
         </div>
       </div>
 
@@ -257,19 +366,59 @@ export function CoworkPage() {
         <CoworkChatPanel selectedFilePath={selectedFile?.path ?? null} selectedFileName={selectedFile?.name ?? null} onClose={() => setChatOpen(false)} />
       )}
 
+      {reviewOpen && (
+        <ReviewDrawer
+          candidates={scoutCandidates}
+          onClose={() => setReviewOpen(false)}
+          isApplying={isApplying}
+          onApply={(accepted) => void handleApplyAll(accepted)}
+        />
+      )}
+
       {diffPair && <DiffPreview pathA={diffPair.a} pathB={diffPair.b} onClose={() => setDiffPair(null)} />}
     </div>
   );
 }
 
+const SMART_FOLDER_LABEL: Record<SmartFolderKind, string> = {
+  'to-organize': 'Para organizar',
+  duplicates: 'Duplicados',
+  screenshots: 'Screenshots',
+  receipts: 'Recibos',
+};
+
+interface SmartFolderBannerProps {
+  kind: SmartFolderKind;
+  count: number;
+  onClear: () => void;
+}
+
 /**
- * List-mode placeholder. Full table view is out of scope for this round; we
- * keep the toggle in the header wired so the affordance is discoverable.
+ * SmartFolderBanner — thin header shown above the grid whenever a smart
+ * folder filter is active. Makes the virtual view explicit and gives the
+ * user a single click to return to the flat listing.
  */
-function ListModeStub() {
+function SmartFolderBanner({ kind, count, onClear }: SmartFolderBannerProps) {
   return (
-    <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-      Modo lista em breve. Use o modo grade para ver as miniaturas e as sugestões do Scout.
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: 10,
+        marginBottom: 16,
+        background: 'var(--lk-bg-2)',
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+      }}
+      role="status"
+    >
+      <div style={{ flex: 1, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+        Exibindo <strong style={{ color: 'var(--lk-fg)' }}>{SMART_FOLDER_LABEL[kind]}</strong> · {count} item{count === 1 ? '' : 's'}
+      </div>
+      <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onClear}>
+        Limpar
+      </button>
     </div>
   );
 }

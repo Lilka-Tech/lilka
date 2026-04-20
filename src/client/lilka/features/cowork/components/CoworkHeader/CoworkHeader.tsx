@@ -2,6 +2,7 @@ import { type CSSProperties, Fragment } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { type CoworkFilterState, FilterToggleButton } from './FilterPopover';
 
 export type CoworkViewMode = 'grid' | 'list';
 
@@ -22,6 +23,9 @@ export interface CoworkHeaderProps {
   canGoForward?: boolean;
   onGoBack?: () => void;
   onGoForward?: () => void;
+  /** Filter state for the grid. When provided, the header renders the `Filtrar` popover. */
+  filter: CoworkFilterState;
+  onFilterChange: (next: CoworkFilterState) => void;
 }
 
 const headerStyle: CSSProperties = {
@@ -66,6 +70,8 @@ export function CoworkHeader({
   canGoForward = false,
   onGoBack,
   onGoForward,
+  filter,
+  onFilterChange,
 }: CoworkHeaderProps) {
   return (
     <div style={headerStyle}>
@@ -80,6 +86,12 @@ export function CoworkHeader({
 
       <div style={{ flex: 1 }} />
 
+      {/*
+        Only the grid toggle is exposed for now — list mode is still stubbed.
+        Hiding the affordance beats showing a placeholder after clicking.
+        TODO: re-introduce the `Lista` button once `ListModeStub` is replaced
+        by a real table view.
+      */}
       <div style={toggleGroupStyle}>
         <button
           type="button"
@@ -91,21 +103,9 @@ export function CoworkHeader({
         >
           <Icon name="Grid" size="sm" />
         </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('list')}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
-          aria-pressed={viewMode === 'list'}
-          aria-label="Lista"
-        >
-          <Icon name="List" size="sm" />
-        </button>
       </div>
 
-      <Button variant="default" size="sm" leftIcon={<Icon name="Filter" size="sm" />}>
-        Filtrar
-      </Button>
+      <FilterToggleButton value={filter} onChange={onFilterChange} />
 
       <div style={{ position: 'relative' }}>
         <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />

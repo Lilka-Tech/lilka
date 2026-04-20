@@ -1,3 +1,3 @@
 export { FileGrid, type FileGridBucket, type FileGridProps } from './FileGrid';
 export { FileTile, type FileTileProps } from './FileTile';
-export { formatRelativeDate, formatSize, resolveFileVisual } from './fileVisual';
+export { formatRelativeDate, formatSize, getFileColor, resolveFileVisual } from './fileVisual';
