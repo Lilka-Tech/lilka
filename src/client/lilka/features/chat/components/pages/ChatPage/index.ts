@@ -1,1 +1,0 @@
-export { ChatPageContent } from './ChatPage';
