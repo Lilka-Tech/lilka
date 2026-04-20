@@ -1,1 +1,0 @@
-export { TriggerDetailPage } from './TriggerDetailPage';

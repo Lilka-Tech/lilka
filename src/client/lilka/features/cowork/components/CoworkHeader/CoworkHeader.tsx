@@ -1,0 +1,170 @@
+import { type CSSProperties, Fragment } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+
+export type CoworkViewMode = 'grid' | 'list';
+
+export interface CoworkHeaderProps {
+  /** Path segments (e.g. `['~', 'Downloads']`). First segment is the root. */
+  pathSegments: string[];
+  /** Called when the user clicks a breadcrumb segment; receives segments up to (and including) that index. */
+  onNavigate: (segments: string[]) => void;
+  viewMode: CoworkViewMode;
+  onViewModeChange: (mode: CoworkViewMode) => void;
+  searchQuery: string;
+  onSearchQueryChange: (next: string) => void;
+  /** Whether the right-side chat panel is visible. When false, render the `Abrir IA` CTA. */
+  chatOpen: boolean;
+  onToggleChat: () => void;
+  /** History navigation stubs — UI renders but can be wired later by the page. */
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  onGoBack?: () => void;
+  onGoForward?: () => void;
+}
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '10px 20px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
+  flexShrink: 0,
+};
+
+const toggleGroupStyle: CSSProperties = {
+  display: 'flex',
+  gap: 2,
+  background: 'var(--lk-bg-2)',
+  padding: 2,
+  borderRadius: 6,
+  border: '1px solid var(--lk-border)',
+};
+
+/**
+ * CoworkHeader — Finder-style header with back/forward arrows, a clickable
+ * breadcrumb, view-mode toggle (grid/list), search input and an "Abrir IA"
+ * CTA when the chat panel is collapsed.
+ *
+ * The breadcrumb is inlined (not the shared `Breadcrumb` molecule) because
+ * this variant needs per-segment click handlers — the molecule renders
+ * read-only spans.
+ * Mirrors mock cowork-mode.jsx:32-47.
+ */
+export function CoworkHeader({
+  pathSegments,
+  onNavigate,
+  viewMode,
+  onViewModeChange,
+  searchQuery,
+  onSearchQueryChange,
+  chatOpen,
+  onToggleChat,
+  canGoBack = false,
+  canGoForward = false,
+  onGoBack,
+  onGoForward,
+}: CoworkHeaderProps) {
+  return (
+    <div style={headerStyle}>
+      <Button variant="ghost" size="sm" iconOnly disabled={!canGoBack} onClick={onGoBack} aria-label="Voltar">
+        <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
+      </Button>
+      <Button variant="ghost" size="sm" iconOnly disabled={!canGoForward} onClick={onGoForward} aria-label="Avançar">
+        <Icon name="ChevR" size="sm" />
+      </Button>
+
+      <ClickableBreadcrumb segments={pathSegments} onNavigate={onNavigate} />
+
+      <div style={{ flex: 1 }} />
+
+      <div style={toggleGroupStyle}>
+        <button
+          type="button"
+          onClick={() => onViewModeChange('grid')}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          style={{ background: viewMode === 'grid' ? 'var(--lk-panel)' : 'transparent' }}
+          aria-pressed={viewMode === 'grid'}
+          aria-label="Grade"
+        >
+          <Icon name="Grid" size="sm" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onViewModeChange('list')}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
+          aria-pressed={viewMode === 'list'}
+          aria-label="Lista"
+        >
+          <Icon name="List" size="sm" />
+        </button>
+      </div>
+
+      <Button variant="default" size="sm" leftIcon={<Icon name="Filter" size="sm" />}>
+        Filtrar
+      </Button>
+
+      <div style={{ position: 'relative' }}>
+        <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+        <input
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange(e.target.value)}
+          placeholder={pathSegments.length > 0 ? `Buscar em ${pathSegments[pathSegments.length - 1]}…` : 'Buscar…'}
+          style={{ ...inputStyle, paddingLeft: 28, width: 200 }}
+          aria-label="Buscar arquivos"
+        />
+      </div>
+
+      {!chatOpen && (
+        <Button variant="accent" size="sm" onClick={onToggleChat} leftIcon={<Icon name="Sparkles" size="sm" />}>
+          Abrir IA
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface ClickableBreadcrumbProps {
+  segments: string[];
+  onNavigate: (segments: string[]) => void;
+}
+
+function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps) {
+  if (segments.length === 0) {
+    return <span style={{ fontSize: 13, color: 'var(--lk-fg-3)' }}>Raiz</span>;
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--lk-fg-2)' }}>
+      {segments.map((seg, i) => {
+        const last = i === segments.length - 1;
+        const key = segments.slice(0, i + 1).join('/');
+        return (
+          <Fragment key={key}>
+            {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-4)' }} />}
+            <button
+              type="button"
+              onClick={() => onNavigate(segments.slice(0, i + 1))}
+              disabled={last}
+              style={{
+                border: 0,
+                padding: '2px 4px',
+                borderRadius: 4,
+                background: 'transparent',
+                cursor: last ? 'default' : 'pointer',
+                color: last ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+                fontWeight: last ? 600 : 400,
+                fontSize: 13,
+                fontFamily: 'inherit',
+              }}
+            >
+              {seg}
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
