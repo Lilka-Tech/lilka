@@ -1,8 +1,6 @@
-import type { PendingApproval } from '@client/lilka/hooks/useStreamEventHandler';
 import type { ToolCallState } from '@client/lilka/types';
 import type React from 'react';
 import { CollapsibleBlock } from '@/client/lilka/components/molecules/CollapsibleBlock';
-import { ToolApproval } from '../../ToolApproval/ToolApproval';
 
 export interface NavigateTarget {
   panel: string;
@@ -13,8 +11,6 @@ export interface NavigateTarget {
 export interface ToolCallBlockProps {
   tc: ToolCallState;
   onNavigate?: (target: NavigateTarget) => void;
-  pendingApproval?: PendingApproval;
-  onRespondApproval?: (requestId: string, approved: boolean) => void;
 }
 
 function getNavigateButtonLabel(entity: string): string {
@@ -32,13 +28,8 @@ function getNavigateButtonLabel(entity: string): string {
   }
 }
 
-export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pendingApproval, onRespondApproval }) => {
+export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate }) => {
   const isDone = tc.status === 'done';
-
-  // If this tool call has a pending approval, show the approval UI
-  if (pendingApproval && onRespondApproval) {
-    return <ToolApproval approval={pendingApproval} onRespond={onRespondApproval} />;
-  }
 
   const result = tc.result as Record<string, unknown> | undefined;
   const navigateTo = result?.navigateTo as { panel: string; agencyId?: string; agentId?: string } | undefined;
@@ -70,6 +61,9 @@ export const ToolCallBlock: React.FC<ToolCallBlockProps> = ({ tc, onNavigate, pe
             {typeof tc.result === 'string' ? tc.result : JSON.stringify(tc.result, null, 2)}
           </pre>
         </div>
+      )}
+      {!isDone && tc.result == null && (
+        <div className="mb-[var(--spacing-2)] last:mb-0 text-xs italic text-[var(--on-surface-variant)] opacity-70">aguardando resultado…</div>
       )}
       {isDone && navigateTo && entity && onNavigate && (
         <button

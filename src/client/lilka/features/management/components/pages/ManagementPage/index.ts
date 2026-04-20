@@ -1,1 +1,0 @@
-export { ManagementPageContent } from './ManagementPage';

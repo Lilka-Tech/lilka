@@ -1,0 +1,117 @@
+import type { CSSProperties } from 'react';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
+import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/types/marketplace.types';
+
+export interface MarketCardProps {
+  item: ListingSummary;
+  compact?: boolean;
+  onOpen?: (item: ListingSummary) => void;
+}
+
+const cardStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  padding: 14,
+  boxShadow: 'var(--lk-sh-1)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  cursor: 'pointer',
+  transition: 'box-shadow .15s, transform .12s',
+  textAlign: 'left',
+  width: '100%',
+  color: 'inherit',
+};
+
+function kindLabel(kind: ListingSummary['type']): string {
+  if (kind === 'agency') return 'agência';
+  if (kind === 'agent') return 'agente';
+  return 'skill';
+}
+
+function kindIcon(kind: ListingSummary['type']): 'Agency' | 'Agents' | 'Sparkles' {
+  if (kind === 'agency') return 'Agency';
+  if (kind === 'agent') return 'Agents';
+  return 'Sparkles';
+}
+
+/**
+ * MarketCard — compact card rendering a single `ListingSummary`.
+ * Mirrors mock `MarketCard` (marketplace.jsx:181-225). Rating / reviews /
+ * verified / priceKind / agents mock fields are *not* on the server schema —
+ * we derive what we can (downloadCount → installs) and omit the rest.
+ */
+export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
+  const price =
+    item.price === 0 ? (
+      <Chip tone="ok">Free</Chip>
+    ) : (
+      <span className="lk-mono" style={{ fontSize: 12, fontWeight: 600 }}>
+        {formatPrice(item.price, item.currency)}
+      </span>
+    );
+
+  return (
+    <button type="button" style={cardStyle} onClick={() => onOpen?.(item)}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Chip
+          tone={item.type === 'agency' ? 'accent' : 'default'}
+          leftIcon={<Icon name={kindIcon(item.type)} size="sm" />}
+          style={{ fontSize: 10, height: 18 }}
+        >
+          {kindLabel(item.type)}
+        </Chip>
+        <div style={{ flex: 1 }} />
+        {price}
+      </div>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: -0.1 }}>{item.title}</div>
+        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>por {item.sellerName}</div>
+      </div>
+      <div
+        style={{
+          fontSize: 12,
+          color: 'var(--lk-fg-2)',
+          lineHeight: 1.5,
+          display: '-webkit-box',
+          // biome-ignore lint/style/useNamingConvention: React CSS vendor-prefix property.
+          WebkitLineClamp: compact ? 2 : 3,
+          // biome-ignore lint/style/useNamingConvention: React CSS vendor-prefix property.
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+        }}
+      >
+        {item.description}
+      </div>
+      {!compact && item.type === 'agency' && (
+        <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
+          <MiniFlowPreview agentsCount={4} />
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--lk-fg-2)', marginTop: 'auto' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--lk-fg-3)' }}>
+          <Icon name="Download" size="sm" /> {item.downloadCount}
+        </span>
+        <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', gap: 4, overflow: 'hidden' }}>
+          {item.tags.slice(0, 2).map((t) => (
+            <Chip key={t} style={{ fontSize: 10 }}>
+              {t}
+            </Chip>
+          ))}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function formatPrice(price: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 0 }).format(price);
+  } catch {
+    return `${currency.toUpperCase()} ${price}`;
+  }
+}

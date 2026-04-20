@@ -1,45 +1,45 @@
-import type React from 'react';
-import { cn } from '@/client/lilka/lib/utils';
+import type { ReactNode } from 'react';
 
 export interface CardProps {
-  children: React.ReactNode;
-  variant?: 'default' | 'outlined' | 'elevated';
-  className?: string;
-  onClick?: () => void;
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  right?: ReactNode;
+  pad?: boolean;
+  children: ReactNode;
 }
 
-const VARIANT_CLASSES: Record<NonNullable<CardProps['variant']>, string> = {
-  default: 'bg-[var(--surface-container)]',
-  outlined: 'bg-transparent border border-[var(--outline-variant)]',
-  elevated: 'bg-[var(--surface-container-high)] shadow-[var(--shadow-lg)]',
-};
-
-const CLICKABLE_BASE =
-  'cursor-pointer transition-[background-color,border-color,box-shadow] duration-80 ease-out ' +
-  'hover:bg-[var(--surface-container-high)] hover:border-[var(--outline)] hover:shadow-[var(--shadow-sm)] ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--on-surface)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-basis)]';
-
-const CLICKABLE_OUTLINED_OVERRIDE = 'hover:bg-[var(--surface-container)] hover:border-[var(--outline)]';
-
-export const Card: React.FC<CardProps> = ({ children, variant = 'default', className = '', onClick }) => {
-  const baseClassName = cn(
-    // `lilka-card` kept as an unstyled marker consumed by external selectors
-    // (e.g. TasksDashboard.css uses `.lilka-card:hover .task-card-id`).
-    'lilka-card',
-    'flex flex-col gap-[var(--spacing-2)] rounded-[var(--radius-lg)] p-[var(--spacing-3)] transition-all duration-200 ease',
-    VARIANT_CLASSES[variant],
-    onClick && CLICKABLE_BASE,
-    onClick && variant === 'outlined' && CLICKABLE_OUTLINED_OVERRIDE,
-    className,
+/**
+ * Card — bordered panel with optional title/subtitle/right header slot.
+ * Mirrors mock `Card` (agent-config.jsx:80-95).
+ */
+export function Card({ title, subtitle, right, pad = true, children }: CardProps) {
+  return (
+    <div
+      style={{
+        background: 'var(--lk-panel)',
+        border: '1px solid var(--lk-border)',
+        borderRadius: 'var(--lk-r-lg)',
+        boxShadow: 'var(--lk-sh-1)',
+      }}
+    >
+      {title && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderBottom: '1px solid var(--lk-divider)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
+            {subtitle && <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>{subtitle}</div>}
+          </div>
+          {right}
+        </div>
+      )}
+      <div style={{ padding: pad ? 16 : 0 }}>{children}</div>
+    </div>
   );
-
-  if (onClick) {
-    return (
-      <button type="button" className={cn(baseClassName, 'text-left')} onClick={onClick}>
-        {children}
-      </button>
-    );
-  }
-
-  return <div className={baseClassName}>{children}</div>;
-};
+}

@@ -148,13 +148,12 @@ describe('Cascade integration — Agent with relations', () => {
       name: 'AgentWithTools',
       description: 'Agent with tool permissions',
       systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool.id, needsApproval: false }],
+      toolPermissions: [{ toolId: tool.id }],
     });
 
     expect(agent.toolPermissions).toBeDefined();
     expect(agent.toolPermissions.length).toBe(1);
     expect(agent.toolPermissions[0].toolId).toBe(tool.id);
-    expect(agent.toolPermissions[0].needsApproval).toBe(false);
   });
 
   it('updates agent tool permissions — replaces old with new', async () => {
@@ -181,22 +180,20 @@ describe('Cascade integration — Agent with relations', () => {
       name: 'AgentPermUpdate',
       description: 'Agent for permission update test',
       systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool1.id, needsApproval: false }],
+      toolPermissions: [{ toolId: tool1.id }],
     });
 
     expect(agent.toolPermissions.length).toBe(1);
     expect(agent.toolPermissions[0].toolId).toBe(tool1.id);
 
-    // Update permissions — replace tool1 with tool2
     const updated = await updateAgentUseCase.execute({
       id: agent.id,
-      toolPermissions: [{ toolId: tool2.id, needsApproval: true }],
+      toolPermissions: [{ toolId: tool2.id }],
     });
 
     expect(updated).not.toBeNull();
     expect(updated!.toolPermissions.length).toBe(1);
     expect(updated!.toolPermissions[0].toolId).toBe(tool2.id);
-    expect(updated!.toolPermissions[0].needsApproval).toBe(true);
   });
 
   it('deletes agent and cascades tool permissions', async () => {
@@ -216,7 +213,7 @@ describe('Cascade integration — Agent with relations', () => {
       name: 'CascadeDeleteAgent',
       description: 'Agent for cascade delete test',
       systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool.id, needsApproval: false }],
+      toolPermissions: [{ toolId: tool.id }],
     });
 
     // Verify permissions exist

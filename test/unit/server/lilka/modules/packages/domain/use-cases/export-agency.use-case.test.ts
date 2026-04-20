@@ -39,7 +39,7 @@ function makeAgency() {
             name: 'gpt-4o',
             provider: { id: 'p1', name: 'openai' },
           },
-          toolPermissions: [{ toolId: 't1', needsApproval: false, tool: { id: 't1', name: 'read_file' } }],
+          toolPermissions: [{ toolId: 't1', tool: { id: 't1', name: 'read_file' } }],
           skills: [
             {
               id: 'skill-1',

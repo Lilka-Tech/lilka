@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { SUBAGENT_TOOL_NAMES } from '@/server/lilka/messages/domain/types/subagent-tools.const';
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -28,8 +29,8 @@ describe('SubagentExecutorAdapter', () => {
       expect(SubagentExecutorAdapter.MAX_DEPTH).toBe(3);
     });
 
-    it('has SUBAGENT_TOOL_NAMES', () => {
-      expect(SubagentExecutorAdapter.SUBAGENT_TOOL_NAMES).toEqual(['spawn_subagent', 'spawn_subagent_team']);
+    it('exposes SUBAGENT_TOOL_NAMES from shared constant', () => {
+      expect([...SUBAGENT_TOOL_NAMES]).toEqual(['spawn_subagent', 'spawn_subagent_team']);
     });
   });
 
@@ -46,6 +47,7 @@ describe('SubagentExecutorAdapter', () => {
         parentAgent,
         model: parentAgent.model,
         prompt: 'test',
+        systemPrompt: 'You are a test assistant',
         depth: 3,
       });
 
@@ -63,9 +65,10 @@ describe('SubagentExecutorAdapter', () => {
       const service = createService();
       const parentAgent = {
         id: 'parent-1',
+        name: 'ResearcherAgent',
         model: { id: 'model-1', name: 'test', provider: { name: 'openai', apiKey: 'key' } },
         toolPermissions: [],
-        systemPrompt: 'test',
+        systemPrompt: 'You are a researcher',
       } as any;
 
       const stream = service.executeSubagentStream({
@@ -76,7 +79,6 @@ describe('SubagentExecutorAdapter', () => {
         depth: 0,
       });
 
-      // We can only test the first event reliably without mocking streamText
       const first = await stream.next();
       expect(first.done).toBe(false);
       expect(first.value).toMatchObject({

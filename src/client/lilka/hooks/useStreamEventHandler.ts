@@ -1,14 +1,8 @@
 import { useCallback, useRef } from 'react';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
-import type { StreamEvent, SubagentStreamEvent, ToolApprovalRequestEvent } from '../utils/stream';
+import type { StreamEvent, SubagentStreamEvent } from '../utils/stream';
 
 export type { MessagePart, SubagentState, ToolCallState };
-
-export interface PendingApproval {
-  requestId: string;
-  toolName: string;
-  args: Record<string, unknown>;
-}
 
 export interface StreamTrackingState {
   fullResponse: string;
@@ -16,7 +10,6 @@ export interface StreamTrackingState {
   isReasoning: boolean;
   toolCallsList: ToolCallState[];
   subagentsMap: Map<string, SubagentState>;
-  pendingApprovals: PendingApproval[];
   parts: MessagePart[];
   currentReasoningPart: (MessagePart & { type: 'reasoning' }) | null;
   currentTextPart: (MessagePart & { type: 'text' }) | null;
@@ -34,18 +27,12 @@ function createInitialState(): StreamTrackingState {
     isReasoning: false,
     toolCallsList: [],
     subagentsMap: new Map(),
-    pendingApprovals: [],
     parts: [],
     currentReasoningPart: null,
     currentTextPart: null,
   };
 }
 
-/**
- * NOTE: Internal arrays (parts, toolCallsList) and the subagentsMap are mutated
- * in-place for performance during streaming. Each onUpdate call spreads the
- * top-level state object so React's setState can detect a new reference.
- */
 export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
   const { onToolAction, onUpdate } = options;
   const stateRef = useRef<StreamTrackingState>(createInitialState());
@@ -81,10 +68,6 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           onUpdate({ ...s });
           break;
         case 'reasoning-delta': {
-          // Server chunk handlers emit `{ type: 'reasoning-delta', textDelta }`
-          // (legacy shape); the AI SDK pass-through emits `text`. Accept both
-          // so thinking blocks render regardless of which path produced the
-          // chunk.
           const e = event as { text?: string; textDelta?: string; delta?: string };
           s.reasoning += e.text ?? e.textDelta ?? e.delta ?? '';
           if (s.currentReasoningPart) {
@@ -102,9 +85,10 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           onUpdate({ ...s });
           break;
         case 'tool-call': {
+          const e = event as { args?: unknown; input?: unknown };
           const tc: ToolCallState = {
             toolName: event.toolName,
-            args: event.input,
+            args: e.args ?? e.input,
             status: 'calling',
           };
           s.toolCallsList.push(tc);
@@ -116,13 +100,15 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           break;
         }
         case 'tool-result': {
+          const e = event as { result?: unknown; output?: unknown };
+          const payload = e.result ?? e.output;
           const tc = s.toolCallsList.find((t) => t.toolName === event.toolName && t.status === 'calling');
           if (tc) {
-            tc.result = event.output;
+            tc.result = payload;
             tc.status = 'done';
           }
-          if (event.output && typeof event.output === 'object' && 'entity' in (event.output as Record<string, unknown>)) {
-            onToolAction?.(event.output);
+          if (payload && typeof payload === 'object' && 'entity' in (payload as Record<string, unknown>)) {
+            onToolAction?.(payload);
           }
           onUpdate({ ...s });
           break;
@@ -175,35 +161,11 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
     [onUpdate],
   );
 
-  const handleToolApprovalRequest = useCallback(
-    (event: ToolApprovalRequestEvent) => {
-      const s = stateRef.current;
-      s.pendingApprovals.push({
-        requestId: event.requestId,
-        toolName: event.toolName,
-        args: event.args,
-      });
-      onUpdate({ ...s });
-    },
-    [onUpdate],
-  );
-
-  const resolveApproval = useCallback(
-    (requestId: string) => {
-      const s = stateRef.current;
-      s.pendingApprovals = s.pendingApprovals.filter((a) => a.requestId !== requestId);
-      onUpdate({ ...s });
-    },
-    [onUpdate],
-  );
-
   return {
     stateRef,
     reset,
     handleChunk,
     handleStreamEvent,
     handleSubagentEvent,
-    handleToolApprovalRequest,
-    resolveApproval,
   };
 }

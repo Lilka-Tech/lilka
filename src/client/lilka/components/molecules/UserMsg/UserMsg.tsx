@@ -1,0 +1,48 @@
+export interface UserMsgProps {
+  /** Message body. Plain text — no markdown rendering for user messages. */
+  text: string;
+  /** Two-letter author initials rendered in the right-side avatar circle. */
+  authorInitials?: string;
+}
+
+/**
+ * UserMsg — right-aligned chat bubble with author initials avatar.
+ * Mirrors mock `UserMsg` (chat-mode.jsx:146-155).
+ */
+export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
+  return (
+    <div style={{ display: 'flex', gap: 12, alignSelf: 'flex-end', maxWidth: '85%' }}>
+      <div
+        style={{
+          flex: 1,
+          fontSize: 13.5,
+          lineHeight: 1.6,
+          padding: '10px 14px',
+          background: 'var(--lk-bg-2)',
+          borderRadius: 12,
+          border: '1px solid var(--lk-border)',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+        }}
+      >
+        {text}
+      </div>
+      <div
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 999,
+          background: 'var(--lk-fg)',
+          color: 'var(--lk-bg)',
+          display: 'grid',
+          placeItems: 'center',
+          fontSize: 11,
+          fontWeight: 600,
+          flexShrink: 0,
+        }}
+      >
+        {authorInitials}
+      </div>
+    </div>
+  );
+}

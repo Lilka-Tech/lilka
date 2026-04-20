@@ -30,8 +30,8 @@ describe('GenerateStreamUseCase', () => {
         getOrCreateDefault: async () => [{ defaultTemperature: 0 }, null],
       } as any,
       {
-        getMessageHistory: async () => {
-          callOrder.push('getMessageHistory');
+        findHistoryByTaskId: async () => {
+          callOrder.push('findHistoryByTaskId');
           return history as any;
         },
       } as any,
@@ -60,7 +60,7 @@ describe('GenerateStreamUseCase', () => {
     expect(result).toBe('assistant output');
     expect(capturedParsedPrompt).toEqual([{ type: 'text', text: 'new prompt' }]);
     expect(capturedHistory).toEqual(history);
-    expect(callOrder[0]).toBe('getMessageHistory');
+    expect(callOrder[0]).toBe('findHistoryByTaskId');
   });
 
   it('throws when task is not found', async () => {

@@ -38,7 +38,7 @@ function makeValidAgentPackage() {
       presencePenalty: null,
       frequencyPenalty: null,
       modelRef: { providerName: 'openai', modelName: 'gpt-4o' },
-      toolRefs: [{ toolName: 'read_file', needsApproval: false }],
+      toolRefs: [{ toolName: 'read_file' }],
       skillRefs: ['Dep Skill'],
     },
     agents: [],

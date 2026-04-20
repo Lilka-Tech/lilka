@@ -20,9 +20,7 @@ export function createStreamParser(): ParsedStream {
         const parsed = JSON.parse(jsonStr) as StreamChunk;
         chunks.push(parsed);
       }
-    } catch {
-      // ignore parse errors for non-JSON chunks
-    }
+    } catch {}
   };
 
   return {

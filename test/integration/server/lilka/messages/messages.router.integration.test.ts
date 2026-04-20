@@ -18,19 +18,7 @@ afterAll(async () => {
 });
 
 describe('MessageRouter integration', () => {
-  it('responds to tool approval', async () => {
-    // Note: This test verifies the router endpoint can be called.
-    // Full tool approval flow might require more setup, but we're testing the router here.
-    const result = await messageRouter.respondToToolApproval({
-      requestId: 'test-request',
-      approved: true,
-      taskId: 'test-task',
-    });
-    expect(result.success).toBe(true);
-  });
-
   it('streams messages (basic iteration)', async () => {
-    // Create a task first to have a valid context if needed
     const task = await taskRouter.createTask({
       type: 'raw',
       input: 'Stream Test Task',
@@ -45,8 +33,5 @@ describe('MessageRouter integration', () => {
     });
 
     expect(iterator).toBeDefined();
-    // We don't necessarily need to consume the whole stream in an integration test
-    // if the underlying AI service is mocked or not configured,
-    // but we verify the router correctly returns an async generator.
   });
 });
