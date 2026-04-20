@@ -15,6 +15,7 @@ import { CommandsModule } from './commands/commands.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { CoworkModule } from './cowork/cowork.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
+import { GitStatusModule } from './git-status/git-status.module';
 import { MarketplaceProxyModule } from './marketplace-proxy/marketplace-proxy.module';
 import { McpModule } from './mcp/mcp.module';
 import { MessagesModule } from './messages/messages.module';
@@ -59,6 +60,7 @@ const DomainModules = [
   ConversationsModule,
   CoworkModule,
   FilesystemModule,
+  GitStatusModule,
   MarketplaceProxyModule,
   McpModule,
   MessagesModule,

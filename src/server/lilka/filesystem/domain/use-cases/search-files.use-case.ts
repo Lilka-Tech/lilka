@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { normalize, relative } from 'node:path';
-import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
+import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PinoLogger } from 'nestjs-pino';
 import { FileValidationService } from '../services/file-validation.service';
 import type { SearchResult } from '../types/filesystem.types';
-
-const execFileAsync = promisify(execFile);
 
 const SEARCH_MAX_RESULTS = 100;
 const SEARCH_INCLUDE_EXTENSIONS = [
@@ -62,7 +59,7 @@ export class SearchFilesUseCase {
 
       try {
         const args = this.buildGrepArgs(query, validatedPath);
-        const { stdout } = await execFileAsync('grep', args, {
+        const { stdout } = await ExecHelper.execFileAsync('grep', args, {
           maxBuffer: 10 * 1024 * 1024,
           timeout: 15000,
         });
