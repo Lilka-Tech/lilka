@@ -56,6 +56,29 @@ export function MobileDrawerTrigger() {
     return () => window.removeEventListener('keydown', handler);
   }, [open]);
 
+  // Click inside the open drawer on a navigable item closes it even when the
+  // route stays identical (e.g. tapping the already-active conversation) or
+  // when the target handler runs `preventDefault` and swallows the pathname
+  // change. We only react to clicks inside an `aside[aria-label]` — the CSS
+  // list of known sidebars — and only when the target is an actual link/
+  // button. The hamburger trigger itself is excluded so opening doesn't
+  // immediately close.
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('.lk-mobile-trigger')) return;
+      const aside = target.closest('aside[aria-label]');
+      if (!aside) return;
+      const navigable = target.closest('a, button, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"]');
+      if (!navigable) return;
+      setOpen(false);
+    };
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, [open]);
+
   const backdrop = open
     ? createPortal(
         <div
