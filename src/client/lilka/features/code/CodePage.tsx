@@ -2,13 +2,16 @@ import { FolderBrowser } from '@client/lilka/features/code/components/organisms/
 import { EditorProvider } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
-import { type CSSProperties, useCallback, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
+import { CodeAIHint } from './components/organisms/CodeAIHint';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import { CodeEditorArea } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
+import { CodeSourceControl } from './components/organisms/CodeSourceControl';
 import { CodeStatusBar } from './components/organisms/CodeStatusBar';
+import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -103,6 +106,7 @@ function CodePageInner() {
   const [activePanel, setActivePanel] = useState<CodeActivityPanel>('files');
   const [cursor, setCursor] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
   const [activeAgencyName, setActiveAgencyName] = useState<string | null>(null);
+  const [terminalOpen, setTerminalOpen] = useState(false);
 
   const handleCursorChange = useCallback((line: number, col: number) => {
     setCursor({ line, col });
@@ -110,6 +114,21 @@ function CodePageInner() {
 
   const handleActiveAgencyChange = useCallback((name: string | null) => {
     setActiveAgencyName(name);
+  }, []);
+
+  const toggleTerminal = useCallback(() => {
+    setTerminalOpen((v) => !v);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+        e.preventDefault();
+        setTerminalOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
   }, []);
 
   if (!projectRoot) {
@@ -135,9 +154,18 @@ function CodePageInner() {
           Search — em breve
         </aside>
       )}
+      {activePanel === 'git' && <CodeSourceControl />}
+      {activePanel === 'ai' && <CodeAIHint />}
       <div style={editorColumnStyle}>
         <CodeEditorArea onCursorChange={handleCursorChange} />
-        <CodeStatusBar line={cursor.line} column={cursor.col} activeAgencyName={activeAgencyName ?? 'Spec-Driven Dev'} />
+        {terminalOpen && <CodeTerminalPanel onClose={() => setTerminalOpen(false)} />}
+        <CodeStatusBar
+          line={cursor.line}
+          column={cursor.col}
+          activeAgencyName={activeAgencyName ?? 'Spec-Driven Dev'}
+          onToggleTerminal={toggleTerminal}
+          terminalOpen={terminalOpen}
+        />
       </div>
       <CodeChatPanel onActiveAgencyChange={handleActiveAgencyChange} />
     </div>
