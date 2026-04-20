@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
 import { ModeSwitcher } from '@/client/lilka/layouts/ModeSwitcher';
 import { SettingsOverlayProvider } from '@/client/lilka/overlays/SettingsOverlay';
 
@@ -14,12 +15,16 @@ const MoleculesPage = lazy(() => import('@/client/lilka/foundation/MoleculesPage
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
+const shellStyle: CSSProperties = {
+  flexDirection: 'column',
+};
+
 const routeContainerStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
+  minHeight: 0,
   display: 'flex',
   flexDirection: 'row',
-  height: '100%',
 };
 
 const fallbackStyle: CSSProperties = {
@@ -36,7 +41,7 @@ function RouteFallback() {
 
 /**
  * Keeps the `/<mode>` URL segment in sync with AppModeContext, so deep links
- * and browser back/forward align with the floating ModeSwitcher.
+ * and browser back/forward align with the ModeSwitcher.
  */
 function ModeRouteSync() {
   const location = useLocation();
@@ -57,7 +62,7 @@ export function AppShell() {
     <AppModeProvider>
       <SettingsOverlayProvider>
         <ModeRouteSync />
-        <div className="lk-shell" style={{ flexDirection: 'row' }}>
+        <div className="lk-shell" style={shellStyle}>
           <div style={routeContainerStyle}>
             <Routes>
               <Route
@@ -113,6 +118,7 @@ export function AppShell() {
             </Routes>
           </div>
           <ModeSwitcher />
+          <MobileDrawerTrigger />
         </div>
       </SettingsOverlayProvider>
     </AppModeProvider>
