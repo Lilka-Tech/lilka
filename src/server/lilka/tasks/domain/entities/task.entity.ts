@@ -15,7 +15,7 @@ export class TaskEntity {
   type!: TaskType;
 
   @Column({ default: 'pending' })
-  status!: 'pending' | 'running' | 'completed' | 'failed';
+  status!: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
   @Column('text', { nullable: true })
   input!: string;

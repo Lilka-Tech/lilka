@@ -8,8 +8,10 @@ import { TaskProgressMapperContract } from './domain/contracts/task-progress-map
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
+import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
+import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from './domain/use-cases/delete-task.use-case';
@@ -48,6 +50,8 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     UpdateTaskUseCase,
     DeleteTaskUseCase,
     RetryTaskUseCase,
+    CancelTaskUseCase,
+    TaskBootstrapService,
     TaskAdapter,
     TaskCompletedListener,
     TaskProgressChunkMapper,
@@ -86,6 +90,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     UpdateTaskUseCase,
     DeleteTaskUseCase,
     RetryTaskUseCase,
+    CancelTaskUseCase,
   ],
 })
 export class TasksModule {}

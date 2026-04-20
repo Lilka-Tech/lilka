@@ -9,6 +9,13 @@ import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { type TaskProgressChunk, TaskStreamService } from '../services/task-stream.service';
 
+class TaskCancelledError extends Error {
+  constructor() {
+    super('Task cancelled by user');
+    this.name = 'TaskCancelledError';
+  }
+}
+
 @Injectable()
 export class ExecuteTaskUseCase {
   constructor(
@@ -41,6 +48,18 @@ export class ExecuteTaskUseCase {
         agencyId: task.agencyId,
       });
     } catch (err) {
+      if (err instanceof TaskCancelledError) {
+        // Cancel was triggered mid-run. CancelTaskUseCase already flipped the
+        // DB status, but we refresh the stream so subscribers see it.
+        const refreshed = await this.repo.findById(task.id);
+        if (refreshed) {
+          this.eventPublisher.publish('task.updated', refreshed);
+          this.stream.publish(refreshed);
+        }
+        this.logger.info(`Task ${task.id} cancelled`);
+        return;
+      }
+
       const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
       this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
 
@@ -85,6 +104,14 @@ export class ExecuteTaskUseCase {
 
     for (const step of steps) {
       if (!step.agent) continue;
+      // Cooperative cancellation: between steps, re-read the status and bail
+      // out if the user cancelled. Cancellation mid-step is not supported
+      // (TODO: thread an AbortSignal into messageService.generateStream).
+      const fresh = await this.repo.findById(task.id);
+      if (fresh?.status === 'cancelled') {
+        this.logger.info(`task ${task.id} cancelled mid-run, stopping`);
+        throw new TaskCancelledError();
+      }
       currentInput = await this.executeStep(task.id, currentInput, step.agent.id);
     }
 

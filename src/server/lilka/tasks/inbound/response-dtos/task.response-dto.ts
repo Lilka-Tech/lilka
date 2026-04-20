@@ -41,6 +41,7 @@ export namespace TaskResponseDto {
   export const MutationUpdateTaskOutput = TaskResponse;
   export const MutationDeleteTaskOutput = z.any();
   export const MutationRetryTaskOutput = TaskResponse.nullable();
+  export const MutationCancelTaskOutput = TaskResponse.nullable();
   export const QueryTasksOutput = TaskListResponse;
   export const QueryTaskByIdOutput = TaskResponse.nullable();
   export const QueryTasksByAgencyOutput = TaskListResponse;

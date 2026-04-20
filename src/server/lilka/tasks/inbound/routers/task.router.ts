@@ -2,6 +2,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
+  MutationCancelTaskInput,
   MutationCreateTaskInput,
   MutationCreateTasksInput,
   MutationDeleteTaskInput,
@@ -25,6 +26,7 @@ import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.us
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by-status.use-case';
+import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 import { TaskFormatter } from '../formatters/task.formatter';
@@ -42,6 +44,7 @@ export class TaskRouter {
     private readonly updateTaskUseCase: UpdateTaskUseCase,
     private readonly deleteTaskUseCase: DeleteTaskUseCase,
     private readonly retryTaskUseCase: RetryTaskUseCase,
+    private readonly cancelTaskUseCase: CancelTaskUseCase,
     private readonly stream: TaskStreamService,
     private readonly taskFormatter: TaskFormatter,
   ) {}
@@ -103,7 +106,7 @@ export class TaskRouter {
   })
   async queryTasksByStatus(
     @Input()
-    data: { status: 'pending' | 'running' | 'completed' | 'failed' },
+    data: { status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' },
   ) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
@@ -192,6 +195,23 @@ export class TaskRouter {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const task = await this.retryTaskUseCase.execute(data.id);
+      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: MutationCancelTaskInput,
+    output: TaskResponseDto.MutationCancelTaskOutput,
+  })
+  async cancelTask(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const task = await this.cancelTaskUseCase.execute(data.id);
       const result = task ? this.taskFormatter.toTaskResponse(task) : null;
       this.logger.info(`completed`);
       return result;

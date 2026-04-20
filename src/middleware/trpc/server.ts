@@ -47,7 +47,7 @@ import { SkillResponseDto } from "@/server/lilka/skills/inbound/response-dtos/sk
 import { QuerySkillByIdInput, FindOnlineSkillsQueryInput, MutationCreateSkillInput, MutationUpdateSkillInput, MutationDeleteSkillInput, InstallSkillMutationInput, DeleteSkillFileMutationInput, QuerySkillFilesInput, CreateSkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
 import { StepResponseDto } from "@/server/lilka/steps/inbound/response-dtos/step.response-dto";
 import { QueryStepByIdInput, QueryStepsByAgencyInput, MutationCreateStepInput, MutationUpdateStepInput, MutationDeleteStepInput } from "@/server/lilka/steps/domain/dtos/step.dto";
-import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
+import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
 import { TaskResponseDto } from "@/server/lilka/tasks/inbound/response-dtos/task.response-dto";
 import { TerminalResponseDto } from "../../server/lilka/terminal/inbound/routers/../response-dtos/terminal.response-dto";
 import { CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput } from "../../server/lilka/terminal/inbound/routers/../../domain/dtos/terminal.dto";
@@ -525,6 +525,10 @@ const appRouter = t.router({
     retryTask: publicProcedure
       .input(MutationRetryTaskInput)
       .output(TaskResponseDto.MutationRetryTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelTask: publicProcedure
+      .input(MutationCancelTaskInput)
+      .output(TaskResponseDto.MutationCancelTaskOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeToTasks: publicProcedure
       .input(SubscriptionTasksUpdatedInput)
