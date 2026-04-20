@@ -56,7 +56,6 @@ export type FindOnlineSkillsQueryInput = z.infer<typeof SkillDto.FindOnlineSkill
 export type InstallSkillMutationInput = z.infer<typeof SkillDto.InstallSkillInput>;
 export type DeleteSkillFileMutationInput = z.infer<typeof SkillDto.DeleteSkillFileInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateSkillSchema = SkillDto.CreateInput;
 export const UpdateSkillSchema = SkillDto.UpdateInput;
 export const CreateSkillFileSchema = SkillDto.CreateSkillFileInput;
@@ -71,7 +70,6 @@ export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
-// Backward-compat re-exports from response DTOs
 import { SkillResponseDto } from '../../inbound/response-dtos/skill.response-dto';
 export const MutationCreateSkillOutput = SkillResponseDto.MutationCreateSkillOutput;
 export const MutationUpdateSkillOutput = SkillResponseDto.MutationUpdateSkillOutput;

@@ -29,7 +29,6 @@ export namespace McpDto {
 export type CreateMcpInput = z.infer<typeof McpDto.CreateInput>;
 export type UpdateMcpInput = z.infer<typeof McpDto.UpdateInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateMcpSchema = McpDto.CreateInput;
 export const UpdateMcpSchema = McpDto.UpdateInput;
 export const MutationCreateMcpInput = McpDto.MutationCreateMcpInput;
@@ -37,7 +36,6 @@ export const MutationUpdateMcpInput = McpDto.MutationUpdateMcpInput;
 export const MutationDeleteMcpInput = McpDto.MutationDeleteMcpInput;
 export const QueryMcpByIdInput = McpDto.QueryMcpByIdInput;
 
-// Backward-compat re-exports from response DTOs
 import { McpResponseDto } from '../../inbound/response-dtos/mcp.response-dto';
 export const MutationCreateMcpOutput = McpResponseDto.MutationCreateMcpOutput;
 export const MutationUpdateMcpOutput = McpResponseDto.MutationUpdateMcpOutput;

@@ -21,9 +21,6 @@ export class UpdateProviderUseCase {
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
 
-    // Re-seed models whenever the apiKey changes (remote providers) or
-    // whenever a local provider's baseUrl changes (e.g. LM Studio was
-    // reconfigured), since either can shift the remote model catalogue.
     const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
     const baseUrlChanged = data.baseUrl && data.baseUrl !== existingProvider.baseUrl;
     const isLocal = ProviderClassifier.isLocal(existingProvider.name);

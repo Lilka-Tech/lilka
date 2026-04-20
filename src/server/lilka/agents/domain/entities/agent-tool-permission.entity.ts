@@ -1,5 +1,5 @@
 import type { Relation } from 'typeorm';
-import { Column, Entity, ManyToOne, PrimaryColumn } from 'typeorm';
+import { Entity, ManyToOne, PrimaryColumn } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 
@@ -10,9 +10,6 @@ export class AgentToolPermissionEntity {
 
   @PrimaryColumn()
   toolId!: string;
-
-  @Column({ default: false })
-  needsApproval!: boolean;
 
   @ManyToOne(
     () => AgentEntity,

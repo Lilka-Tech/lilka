@@ -102,7 +102,6 @@ export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
 
-// Backward-compat re-exports from response DTOs
 import { TriggerResponseDto } from '../../inbound/response-dtos/trigger.response-dto';
 export const MutationCreateTriggerOutput = TriggerResponseDto.MutationCreateTriggerResponse;
 export const MutationUpdateTriggerOutput = TriggerResponseDto.MutationUpdateTriggerResponse;

@@ -32,7 +32,6 @@ export type MutationDeleteModelInput = z.infer<typeof ModelDtoHelper.MutationDel
 export type QueryModelByIdInput = z.infer<typeof ModelDtoHelper.QueryModelByIdInput>;
 export type QueryModelsByProviderInput = z.infer<typeof ModelDtoHelper.QueryModelsByProviderInput>;
 
-// tRPC re-exports: expose Helper members as top-level consts
 export const CreateModelSchema = ModelDtoHelper.CreateModelSchema;
 export const UpdateModelSchema = ModelDtoHelper.UpdateModelSchema;
 export const MutationCreateModelInput = ModelDtoHelper.MutationCreateModelInput;
@@ -41,10 +40,8 @@ export const MutationDeleteModelInput = ModelDtoHelper.MutationDeleteModelInput;
 export const QueryModelByIdInput = ModelDtoHelper.QueryModelByIdInput;
 export const QueryModelsByProviderInput = ModelDtoHelper.QueryModelsByProviderInput;
 
-// Backward-compat re-export: ModelSchema used by agent response DTOs
 export const ModelSchema = ModelResponseDto.ModelResponse;
 
-// Backward-compat re-exports from response DTOs
 import { ModelResponseDto } from '../../inbound/response-dtos/model.response-dto';
 export const MutationCreateModelOutput = ModelResponseDto.MutationCreateModelResponse;
 export const MutationUpdateModelOutput = ModelResponseDto.MutationUpdateModelResponse;

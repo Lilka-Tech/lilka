@@ -105,10 +105,6 @@ export class LanguageServerAdapter extends LanguageServerContract implements OnA
         }
         if (session.destroyed) break;
         await new Promise<void>((resolve) => {
-          // Register the waiter BEFORE rechecking the buffer to close the race:
-          // if a listener fires between the buffer check and push, it will find
-          // this waiter and wake us. If the buffer already has items (pushed
-          // before we registered), resolve synchronously so we loop and drain.
           session.waiters.push(resolve);
           if (buffer.length > 0 || session.destroyed) {
             const idx = session.waiters.indexOf(resolve);
@@ -192,9 +188,7 @@ export class LanguageServerAdapter extends LanguageServerContract implements OnA
         for (const listener of session.listeners) {
           listener(lspMessage);
         }
-      } catch {
-        // ignore malformed JSON
-      }
+      } catch {}
     }
   }
 }

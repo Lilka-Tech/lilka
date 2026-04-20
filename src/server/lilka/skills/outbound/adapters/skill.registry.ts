@@ -104,14 +104,11 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
         const fullPath = path.join(dir, entry.name);
 
         if (entry.isDirectory()) {
-          // Look for SKILL.md inside the subdirectory
           const skillMdPath = path.join(fullPath, 'SKILL.md');
           try {
             await fs.promises.access(skillMdPath);
             await this.processSkillDirectory(fullPath, entry.name);
-          } catch {
-            // No SKILL.md in this dir, skip
-          }
+          } catch {}
         } else {
           await this.processSkillFile(fullPath);
         }

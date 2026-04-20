@@ -45,7 +45,6 @@ export type UpdateUserSettingsInput = z.infer<typeof UserSettingsDtoHelper.Updat
 export type AddModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.AddModelPreferenceSchema>;
 export type RemoveModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema>;
 
-// Backward-compat re-exports from response DTOs
 import { UserSettingsResponseDto } from '../../inbound/response-dtos/user-settings.response-dto';
 export const QueryUserSettingsOutput = UserSettingsResponseDto.QueryUserSettingsResponse;
 export const MutationUpdateUserSettingsOutput = UserSettingsResponseDto.MutationUpdateUserSettingsResponse;

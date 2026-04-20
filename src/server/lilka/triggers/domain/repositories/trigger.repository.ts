@@ -53,7 +53,6 @@ export class TriggerRepository {
     const trigger = await this.repo.findOne({ where: { id: data.id as string } });
     if (!trigger) return null;
 
-    // Explicit field assignment — never spread arbitrary input into the entity.
     for (const field of UPDATABLE_FIELDS) {
       const value = data[field];
       if (value !== undefined) {

@@ -138,7 +138,6 @@ export class ImportPackageUseCase {
         const permission = permissionRepo.create({
           agentId: saved.id,
           toolId: tool.id,
-          needsApproval: toolRef.needsApproval,
         });
         await permissionRepo.save(permission);
       }

@@ -14,7 +14,6 @@ export function toPackageAgent(entity: AgentEntity): PackageAgent {
     modelRef: entity.model ? { providerName: entity.model.provider.name, modelName: entity.model.name } : null,
     toolRefs: (entity.toolPermissions ?? []).map((tp) => ({
       toolName: tp.tool.name,
-      needsApproval: tp.needsApproval,
     })),
     skillRefs: (entity.skills ?? []).map((s) => s.name),
   };

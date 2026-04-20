@@ -45,7 +45,6 @@ export type CreateStepInput = z.infer<typeof StepDto.CreateInput>;
 export type UpdateStepInput = z.infer<typeof StepDto.UpdateInput>;
 export type ExecuteStepSequenceInput = z.infer<typeof StepDto.ExecuteStepSequenceInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateStepSchema = StepDto.CreateInput;
 export const UpdateStepSchema = StepDto.UpdateInput;
 export const ExecuteStepSequenceSchema = StepDto.ExecuteStepSequenceInput;
@@ -56,7 +55,6 @@ export const MutationExecuteStepSequenceInput = StepDto.MutationExecuteStepSeque
 export const QueryStepByIdInput = StepDto.QueryStepByIdInput;
 export const QueryStepsByAgencyInput = StepDto.QueryStepsByAgencyInput;
 
-// Backward-compat re-exports from response DTOs
 import { StepResponseDto } from '../../inbound/response-dtos/step.response-dto';
 export const MutationCreateStepOutput = StepResponseDto.MutationCreateStepOutput;
 export const MutationUpdateStepOutput = StepResponseDto.MutationUpdateStepOutput;

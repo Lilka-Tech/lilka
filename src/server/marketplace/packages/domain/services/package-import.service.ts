@@ -43,7 +43,6 @@ export class PackageImportService {
       const skillIdMap = new Map<string, string>();
       const agentIdMap = new Map<string, string>();
 
-      // 1. Create skills (from dependency array + root if type=skill)
       const allSkills = [...pkg.skills];
       if (pkg.type === 'skill' && pkg.skill) allSkills.push(pkg.skill);
 
@@ -53,7 +52,6 @@ export class PackageImportService {
         createdIds.skills.push(id);
       }
 
-      // 2. Create agents (from dependency array + root if type=agent)
       const allAgents = [...pkg.agents];
       if (pkg.type === 'agent' && pkg.agent) allAgents.push(pkg.agent);
 
@@ -63,13 +61,11 @@ export class PackageImportService {
         createdIds.agents.push(id);
       }
 
-      // 3. Create commands
       for (const command of pkg.commands) {
         const id = await this.importCommand(command, agentIdMap, manager);
         createdIds.commands.push(id);
       }
 
-      // 4. Create agency if type=agency
       if (pkg.type === 'agency' && pkg.agency) {
         const id = await this.importAgency(pkg.agency, agentIdMap, manager);
         createdIds.agencies.push(id);
@@ -121,7 +117,6 @@ export class PackageImportService {
 
     const name = await this.resolveUniqueName(agent.name, agentRepo);
 
-    // Resolve model
     let modelId: string | null = null;
     if (agent.modelRef) {
       const model = await this.modelRepository.findOne({
@@ -133,7 +128,6 @@ export class PackageImportService {
       }
     }
 
-    // Resolve skills
     const skills = agent.skillRefs
       .map((ref) => skillIdMap.get(ref))
       .filter((id): id is string => id !== undefined)
@@ -153,14 +147,12 @@ export class PackageImportService {
     } as Partial<AgentEntity>) as AgentEntity;
     const saved = await agentRepo.save(entity);
 
-    // Create tool permissions
     for (const toolRef of agent.toolRefs) {
       const tool = await this.toolRepository.findOne({ where: { name: toolRef.toolName } });
       if (tool) {
         const permission = permissionRepo.create({
           agentId: saved.id,
           toolId: tool.id,
-          needsApproval: toolRef.needsApproval,
         });
         await permissionRepo.save(permission);
       }
@@ -199,12 +191,10 @@ export class PackageImportService {
 
     const stepIdMap = new Map<string, string>();
 
-    // First pass: create all steps
     for (const step of agency.steps) {
       await this.importStep(step, savedAgency.id, agentIdMap, stepIdMap, manager);
     }
 
-    // Second pass: resolve returnToStepRef
     for (const step of agency.steps) {
       if (step.returnToStepRef) {
         const stepId = stepIdMap.get(step.name);

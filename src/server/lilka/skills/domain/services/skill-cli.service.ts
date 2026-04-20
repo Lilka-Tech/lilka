@@ -107,7 +107,6 @@ export class SkillCliService {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
-      // Match pattern: owner/repo@skill-name  NNK installs
       const match = line.match(/^([a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+@[a-zA-Z0-9_.-]+)/);
       if (!match) continue;
 
@@ -116,7 +115,6 @@ export class SkillCliService {
       const ownerRepo = parts[0];
       const skillName = parts[1] || ownerRepo.split('/').pop() || fullRef;
 
-      // Next line might have the URL
       let url = '';
       if (i + 1 < lines.length) {
         const nextLine = lines[i + 1];

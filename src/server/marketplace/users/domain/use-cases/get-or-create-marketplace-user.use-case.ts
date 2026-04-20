@@ -25,7 +25,6 @@ export class GetOrCreateMarketplaceUserUseCase {
       });
       return await this.marketplaceUserRepository.save(user);
     } catch (err) {
-      // Race condition: unique(auth0Id) rejects a concurrent insert — re-fetch.
       if (err instanceof QueryFailedError) {
         this.logger.warn({ auth0Id }, 'Concurrent marketplace user insert detected, re-fetching');
         const retry = await this.marketplaceUserRepository.findByAuth0Id(auth0Id);

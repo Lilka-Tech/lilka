@@ -5,7 +5,6 @@ export namespace AgentResponseDto {
   export const ToolPermissionResponse = z.object({
     agentId: z.string(),
     toolId: z.string(),
-    needsApproval: z.boolean(),
   });
 
   export const SkillRef = z.object({

@@ -12,10 +12,8 @@ export class GetSellerProfileUseCase {
 
   async execute(sellerId: string): Promise<MarketplaceUserEntity & { listingsCount: number }> {
     this.logger.debug({ sellerId }, 'Fetching seller profile');
-    let user = await this.marketplaceUserRepository.findById(sellerId);
+    const user = await this.marketplaceUserRepository.findById(sellerId);
     if (!user) {
-      // Fallback: try querying by auth0Id in case an Auth0 sub string was passed
-      user = await this.marketplaceUserRepository.findByAuth0Id(sellerId);
     }
     if (!user) throw new NotFoundException('Seller not found');
     const listingsCount = await this.marketplaceUserRepository.countPublishedListingsBySeller(user.id);

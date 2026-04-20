@@ -10,7 +10,6 @@ export namespace AgentDto {
       .array(
         z.object({
           toolId: z.uuid(),
-          needsApproval: z.boolean().default(false),
         }),
       )
       .optional(),
@@ -32,7 +31,6 @@ export namespace AgentDto {
       .array(
         z.object({
           toolId: z.uuid(),
-          needsApproval: z.boolean(),
         }),
       )
       .optional(),
@@ -66,7 +64,6 @@ export type UpdateAgentInput = z.infer<typeof AgentDto.UpdateInput>;
 export type ExecuteAgentInput = z.infer<typeof AgentDto.ExecuteInput>;
 export type SubscriptionOnAgentExecuteInput = z.infer<typeof AgentDto.ExecuteInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateAgentSchema = AgentDto.CreateInput;
 export const UpdateAgentSchema = AgentDto.UpdateInput;
 export const ExecuteAgentSchema = AgentDto.ExecuteInput;
@@ -77,7 +74,6 @@ export const MutationExecuteAgentInput = AgentDto.MutationExecuteAgentInput;
 export const QueryAgentByIdInput = AgentDto.QueryAgentByIdInput;
 export const SubscriptionOnAgentExecuteInput = AgentDto.SubscriptionOnAgentExecuteInput;
 
-// Backward-compat re-exports from response DTOs
 import { AgentResponseDto } from '../../inbound/response-dtos/agent.response-dto';
 export const MutationCreateAgentOutput = AgentResponseDto.MutationCreateAgentOutput;
 export const MutationUpdateAgentOutput = AgentResponseDto.MutationUpdateAgentOutput;

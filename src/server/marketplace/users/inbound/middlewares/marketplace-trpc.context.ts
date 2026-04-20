@@ -50,7 +50,6 @@ export class MarketplaceTrpcContext implements TRPCContext {
     } else {
       this.jwks = null;
       if (this.isProduction) {
-        // Fail-loud on startup: the server is misconfigured for prod.
         const msg = 'AUTH0_DOMAIN is required in production but was not set — all requests will be rejected.';
         this.logger.error(msg);
         throw new Error(msg);
@@ -79,7 +78,6 @@ export class MarketplaceTrpcContext implements TRPCContext {
       }
     }
 
-    // Dev fallback: when Auth0 is not configured and no valid token was presented.
     if (!this.auth0Domain && !auth0Id && !this.isProduction) {
       auth0Id = DEV_USER.auth0Id;
       displayName = DEV_USER.displayName;
@@ -104,7 +102,6 @@ export class MarketplaceTrpcContext implements TRPCContext {
 
   private async verifyToken(token: string): Promise<Auth0UserPayload | null> {
     if (!this.jwks || !this.auth0Domain) {
-      // Dev mode without Auth0 — tokens are not trusted and are ignored.
       return null;
     }
     try {
@@ -132,8 +129,6 @@ export class MarketplaceTrpcContext implements TRPCContext {
       });
       return await this.userRepository.save(user);
     } catch (err) {
-      // Race condition: another request created the user between our find and save.
-      // The unique constraint on auth0Id will reject the duplicate — re-fetch.
       if (err instanceof QueryFailedError) {
         const retry = await this.userRepository.findOne({ where: { auth0Id } });
         if (retry) return retry;
