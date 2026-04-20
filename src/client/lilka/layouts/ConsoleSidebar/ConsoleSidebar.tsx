@@ -11,6 +11,7 @@ import {
   type ConsoleNavId,
   initialsFromName,
   OPEN_COMMAND_PALETTE_EVENT,
+  OPEN_NEW_AGENCY_EVENT,
   OPEN_SETTINGS_EVENT,
   readStoredConsoleNav,
   readStoredSelectedAgencyId,
@@ -270,7 +271,12 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
 
       <div style={sectionHeaderStyle}>
         <span style={sectionLabelStyle}>Suas agências</span>
-        <button type="button" className={cn('lk-btn', 'lk-icon', 'lk-sm', 'lk-ghost')} aria-label="Nova agência">
+        <button
+          type="button"
+          className={cn('lk-btn', 'lk-icon', 'lk-sm', 'lk-ghost')}
+          aria-label="Nova agência"
+          onClick={() => dispatchCustomEvent(OPEN_NEW_AGENCY_EVENT)}
+        >
           <Icon name="Plus" size="sm" />
         </button>
       </div>

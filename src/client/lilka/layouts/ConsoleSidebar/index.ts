@@ -6,6 +6,7 @@ export {
   DEFAULT_CONSOLE_NAV,
   initialsFromName,
   OPEN_COMMAND_PALETTE_EVENT,
+  OPEN_NEW_AGENCY_EVENT,
   OPEN_SETTINGS_EVENT,
   readStoredConsoleNav,
   readStoredSelectedAgencyId,

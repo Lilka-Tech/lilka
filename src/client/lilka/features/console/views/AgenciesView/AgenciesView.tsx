@@ -7,6 +7,9 @@ import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/T
 import { trpc } from '@/client/lilka/service';
 import { EditorTab } from './EditorTab';
 import { ExecutionTab } from './ExecutionTab';
+import { JsonDrawer } from './JsonDrawer';
+import { PublishDialog } from './PublishDialog';
+import { TestDrawer } from './TestDrawer';
 import { VersionsTab } from './VersionsTab';
 
 export type AgencyTabId = 'editor' | 'exec' | 'versions';
@@ -44,8 +47,13 @@ function writeStoredTab(t: AgencyTabId): void {
  */
 export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewProps) {
   const [tab, setTab] = useState<AgencyTabId>(readStoredTab);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const agencies = agenciesQuery.data ?? [];
+  const profileQuery = trpc.userProfileRouter.queryProfile.useQuery();
 
   // Auto-select the first agency once the list lands.
   useEffect(() => {
@@ -62,10 +70,17 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
   const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId: selectedAgencyId ?? '' }, { enabled: !!selectedAgencyId });
   const runningCount = (tasksQuery.data ?? []).filter((t) => t.status === 'running').length;
 
+  const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId: selectedAgencyId ?? '' }, { enabled: !!selectedAgencyId });
+
   const handleTabChange = (next: string) => {
     const id = next as AgencyTabId;
     setTab(id);
     writeStoredTab(id);
+  };
+
+  const handleTestCreated = () => {
+    setTab('exec');
+    writeStoredTab('exec');
   };
 
   const tabs: TopBarTabDef[] = [
@@ -85,22 +100,27 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
     );
   }
 
-  const nextVersionLabel = 'vN'; // without a read on queryVersionsByAgency this is decorative.
+  const versions = versionsQuery.data ?? [];
+  const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
+  const nextVersionLabel = `v${versions.length + 1}`;
+  const authorName = profileQuery.data?.name ?? 'Você';
+  const headLabel = currentVersion?.versionLabel ?? 'draft';
+
   const rightSlot = (
     <>
-      <Button size="sm" leftIcon={<Icon name="Code" size="sm" />}>
+      <Button size="sm" leftIcon={<Icon name="Code" size="sm" />} onClick={() => setJsonOpen(true)}>
         JSON
       </Button>
-      <Button size="sm" leftIcon={<Icon name="PlayO" size="sm" />}>
+      <Button size="sm" leftIcon={<Icon name="PlayO" size="sm" />} onClick={() => setTestOpen(true)}>
         Testar
       </Button>
-      {tab === 'editor' ? (
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />}>
-          Publicar {nextVersionLabel}
+      {tab === 'exec' ? (
+        <Button variant="accent" size="sm" leftIcon={<Icon name="Bolt" size="sm" />} onClick={() => setTestOpen(true)}>
+          Nova execução
         </Button>
       ) : (
-        <Button variant="accent" size="sm" leftIcon={<Icon name="Bolt" size="sm" />}>
-          Nova execução
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={() => setPublishOpen(true)}>
+          Publicar {nextVersionLabel}
         </Button>
       )}
     </>
@@ -112,7 +132,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Breadcrumb items={['Agências', agency.name]} />
-            <Chip>v1</Chip>
+            <Chip>{headLabel}</Chip>
           </div>
         }
         tabs={tabs}
@@ -123,6 +143,19 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
       {tab === 'editor' && <EditorTab agencyId={agency.id} />}
       {tab === 'exec' && <ExecutionTab agency={agency} />}
       {tab === 'versions' && <VersionsTab agencyId={agency.id} />}
+
+      {jsonOpen && <JsonDrawer agencyId={agency.id} onClose={() => setJsonOpen(false)} />}
+      {testOpen && <TestDrawer agencyId={agency.id} agencyName={agency.name} onCreated={handleTestCreated} onClose={() => setTestOpen(false)} />}
+      {publishOpen && (
+        <PublishDialog
+          agencyId={agency.id}
+          agencyName={agency.name}
+          currentVersionLabel={currentVersion?.versionLabel ?? null}
+          nextVersionLabel={nextVersionLabel}
+          authorName={authorName}
+          onClose={() => setPublishOpen(false)}
+        />
+      )}
     </>
   );
 }

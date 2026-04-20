@@ -96,32 +96,42 @@ export function InspectorPanel({ agencyId, selectedStepId }: InspectorPanelProps
           leftIcon={<Icon name="Model" size="sm" style={{ color: 'var(--lk-fg-3)' }} />}
           rightIcon={<Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)' }} />}
         >
-          {agent.model?.name ?? 'Sem modelo'}
+          <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {agent.model?.name ?? 'Sem modelo'}
+          </span>
         </Button>
         {agent.model?.provider?.name && (
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4, fontFamily: 'var(--lk-ff-mono)' }}>{agent.model.provider.name}</div>
+          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4, fontFamily: 'var(--lk-ff-mono)' }}>via {agent.model.provider.name}</div>
         )}
       </Field>
 
-      <Field
-        label="Temperatura"
-        right={
-          <span className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            {temperature.toFixed(2)}
-          </span>
-        }
-      >
-        <Slider label="Temperatura" value={temperature} min={0} max={1} step={0.05} />
-      </Field>
+      <div>
+        <Slider label="Temperatura" value={temperature} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)} />
+      </div>
 
-      <Field
-        label="Max Tokens"
-        right={
-          <span className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            {maxTokens.toLocaleString()}
-          </span>
-        }
-      />
+      <Field label="Max Tokens">
+        <input
+          type="number"
+          min={1}
+          max={200_000}
+          step={256}
+          value={maxTokens}
+          readOnly
+          aria-label="Max tokens"
+          className="lk-mono"
+          style={{
+            width: '100%',
+            height: 30,
+            background: 'var(--lk-bg-2)',
+            color: 'var(--lk-fg)',
+            border: '1px solid var(--lk-border)',
+            borderRadius: 6,
+            padding: '0 10px',
+            fontSize: 12,
+            fontFamily: 'var(--lk-ff-mono)',
+          }}
+        />
+      </Field>
 
       <Field label="Skills">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
