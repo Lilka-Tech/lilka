@@ -7,12 +7,10 @@ import { MessageEntity } from '../entities/message.entity';
 @Injectable()
 export class MessagesRepository {
   constructor(
-    private readonly logger: PinoLogger,
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
+    private readonly logger: PinoLogger,
   ) {}
-
-  // ----- Messages -----
 
   async findById(id: string): Promise<MessageEntity | null> {
     this.logger.info(`input=${id}`);

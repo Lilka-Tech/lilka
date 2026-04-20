@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
@@ -7,13 +7,11 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 
 @Injectable()
-export class AgentAdapter extends AgentContract {
+export class AgentAdapter implements AgentContract {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(QueryAgentByIdUseCase) private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
-  ) {
-    super();
-  }
+    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+  ) {}
 
   async queryAgentById(id: string): Promise<Result<AgentEntity>> {
     this.logger.info(`id=${id}`);

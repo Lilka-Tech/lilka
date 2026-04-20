@@ -1,4 +1,5 @@
 import { REASONING_CLOSE_TAG, REASONING_OPEN_TAG } from '@server/lilka/messages/domain/types/reasoning-tags.const';
+import { TOOL_CALL_PREFIX_REGEX, UNCLOSED_THINK_REGEX } from '@server/lilka/messages/domain/types/tool-call-tags.const';
 import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 
 interface TextDeltaChunk extends StreamChunkInput {
@@ -6,11 +7,19 @@ interface TextDeltaChunk extends StreamChunkInput {
   text?: string;
 }
 
+function cleanTextDelta(text: string): string {
+  let cleaned = text.replace(TOOL_CALL_PREFIX_REGEX, '');
+  cleaned = cleaned.replace(UNCLOSED_THINK_REGEX, '');
+  return cleaned;
+}
+
 export class TextDeltaHandler implements ChunkHandler {
   *handle(chunk: StreamChunkInput, state: StreamState): Generator<StreamYield> {
     const c = chunk as TextDeltaChunk;
     let text = c.delta ?? c.text ?? '';
     if (!text) return;
+
+    text = cleanTextDelta(text);
 
     while (text) {
       if (state.insideThinkTag) {

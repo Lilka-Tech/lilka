@@ -3,6 +3,7 @@ import type { AgentEntity } from '@server/lilka/agents/domain/entities/agent.ent
 import type { SubagentExecutorContract } from '@server/lilka/messages/domain/contracts/subagent-executor.contract';
 import type { ModelEntity } from '@server/lilka/models/domain/entities/model.entity';
 import type { ChunkHandler } from './chunk-handler.type';
+import { ErrorChunkHandler } from './error.handler';
 import { PassthroughHandler } from './passthrough.handler';
 import { ReasoningHandler } from './reasoning.handler';
 import { StepHandler } from './step.handler';
@@ -26,7 +27,7 @@ export class ChunkHandlerMapFactory {
     map.set('finish-step', step);
     map.set('tool-call', new ToolHandler());
     map.set('tool-result', new ToolHandler());
-    map.set('error', new PassthroughHandler());
+    map.set('error', new ErrorChunkHandler());
     map.set('finish', new PassthroughHandler());
 
     for (const name of subagentToolNames) {

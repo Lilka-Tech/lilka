@@ -13,24 +13,19 @@ import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } f
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
 
 @Injectable()
-export class SubagentExecutorAdapter extends SubagentExecutorContract {
+export class SubagentExecutorAdapter implements SubagentExecutorContract {
   static readonly MAX_DEPTH = 3;
-  /** @deprecated Use SUBAGENT_TOOL_NAMES from constants/subagent-tools.const instead. */
-  static readonly SUBAGENT_TOOL_NAMES: readonly string[] = SUBAGENT_TOOL_NAMES;
 
   constructor(
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderContract,
     private readonly userSettingsService: UserSettingsContract,
-  ) {
-    super();
-  }
+  ) {}
 
   async *executeSubagentStream(params: ExecuteSubagentParams): AsyncGenerator<SubagentStreamEvent, string, unknown> {
-    const { parentAgent, model, prompt, depth } = params;
+    const { parentAgent, model, prompt, systemPrompt, depth } = params;
     const subagentId = randomUUID();
-    const role = params.systemPrompt || 'Helpful assistant';
 
     if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
       this.logger.warn(`Max depth reached: ${depth} for subagent ${subagentId}`);
@@ -39,11 +34,9 @@ export class SubagentExecutorAdapter extends SubagentExecutorContract {
     }
 
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
-    yield { type: 'subagent-start', subagentId, depth, role };
+    yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const systemPrompt = this.buildSystemPrompt(params.systemPrompt);
     const result = await this.startStream(model, systemPrompt, prompt, parentAgent);
-
     const accumulatedText = yield* this.processStream(result, subagentId, depth, parentAgent, model);
 
     yield { type: 'subagent-done', subagentId, depth, result: accumulatedText };
@@ -51,42 +44,17 @@ export class SubagentExecutorAdapter extends SubagentExecutorContract {
   }
 
   async *executeTeamStream(params: ExecuteTeamParams): AsyncGenerator<SubagentStreamEvent, string, unknown> {
-    const { parentAgent, model, objective, suggestedTasks, depth } = params;
-    const leaderSystemPrompt = this.buildLeaderSystemPrompt(objective, suggestedTasks, params.leaderSystemPrompt);
+    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth } = params;
+    const tasksFormatted = suggestedTasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
+    const prompt = `## Objective\n${objective}\n\n## Suggested Tasks\n${tasksFormatted}`;
 
     return yield* this.executeSubagentStream({
       parentAgent,
       model,
-      prompt: `Complete the following objective by coordinating subagents: ${objective}`,
+      prompt,
       systemPrompt: leaderSystemPrompt,
       depth,
     });
-  }
-
-  private buildSystemPrompt(customPrompt?: string): string {
-    const suffix = 'You are a subagent spawned to complete a specific task. Focus exclusively on the task given to you and return a clear, complete result.';
-    return customPrompt ? `${customPrompt}\n\n${suffix}` : `You are a helpful assistant. ${suffix}`;
-  }
-
-  private buildLeaderSystemPrompt(objective: string, suggestedTasks: string[], customPrompt?: string): string {
-    const tasksFormatted = suggestedTasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
-
-    return `You are a team leader responsible for completing a complex objective by delegating work to subagents.
-
-## Objective
-${objective}
-
-## Suggested Tasks (you may adjust, split, or reorganize these)
-${tasksFormatted}
-
-## Instructions
-1. Analyze the objective and suggested tasks
-2. Decide the execution strategy: which tasks to run in parallel, which sequentially
-3. Use the spawn_subagent tool to delegate each task, providing clear instructions
-4. After all subagents complete, synthesize their results into a cohesive final answer
-5. Return ONLY the final synthesized result
-
-${customPrompt || ''}`;
   }
 
   private buildToolsForDepth(parentAgent: AgentEntity, depth: number): ToolSet {
@@ -157,7 +125,7 @@ ${customPrompt || ''}`;
     const typedArgs = args as SubagentToolCallArgs;
 
     if (toolName === 'spawn_subagent') {
-      if (!typedArgs.prompt) return '';
+      if (!typedArgs.prompt || !typedArgs.systemPrompt) return '';
       return yield* this.executeSubagentStream({
         parentAgent,
         model,
@@ -168,7 +136,7 @@ ${customPrompt || ''}`;
     }
 
     if (toolName === 'spawn_subagent_team') {
-      if (!typedArgs.objective || !typedArgs.suggestedTasks) return '';
+      if (!typedArgs.objective || !typedArgs.suggestedTasks || !typedArgs.leaderSystemPrompt) return '';
       return yield* this.executeTeamStream({
         parentAgent,
         model,

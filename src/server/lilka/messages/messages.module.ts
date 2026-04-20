@@ -12,15 +12,11 @@ import { CommandContract } from './domain/contracts/command.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
 import { TaskContract } from './domain/contracts/task.contract';
-import { ToolDiscoveryContract } from './domain/contracts/tool-discovery.contract';
 import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
-import { MessageService } from './domain/services/message.service';
 import { MessageValidationService } from './domain/services/message.validation';
-import { MessageHistoryService } from './domain/services/message-history.service';
-import { ToolApprovalService } from './domain/services/tool-approval.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateStreamUseCase } from './domain/use-cases/generate-stream.use-case';
@@ -34,7 +30,6 @@ import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
-import { ToolDiscoveryAdapter } from './outbound/adapters/tool-discovery.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { MessageSentListener } from './outbound/listeners/message-sent.listener';
@@ -46,65 +41,25 @@ import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
   providers: [
     AiPort,
     MessagesRepository,
-    MessageService,
     GenerateStreamUseCase,
     UpdateMessageUseCase,
     GetMessagesByTaskUseCase,
-    MessageHistoryService,
     MessageValidationService,
-    AiSdkMapper,
     UserPromptParserService,
     ToolSetBuilderService,
-    ToolApprovalService,
-    SubagentExecutorAdapter,
-    MessageRouter,
-    AgentAdapter,
-    AiAdapter,
-    CommandAdapter,
-    TaskAdapter,
-    ToolDiscoveryAdapter,
-    ToolSetBuilderAdapter,
-    UserSettingsAdapter,
+    AiSdkMapper,
     ChunkHandlerMapFactory,
-    EventPublisherAdapter,
+    MessageRouter,
     MessageSentListener,
-    {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
-    },
-    {
-      provide: AiContract,
-      useClass: AiAdapter,
-    },
-    {
-      provide: AgentContract,
-      useClass: AgentAdapter,
-    },
-    {
-      provide: CommandContract,
-      useClass: CommandAdapter,
-    },
-    {
-      provide: TaskContract,
-      useClass: TaskAdapter,
-    },
-    {
-      provide: UserSettingsContract,
-      useClass: UserSettingsAdapter,
-    },
-    {
-      provide: ToolDiscoveryContract,
-      useClass: ToolDiscoveryAdapter,
-    },
-    {
-      provide: ToolSetBuilderContract,
-      useClass: ToolSetBuilderAdapter,
-    },
-    {
-      provide: SubagentExecutorContract,
-      useClass: SubagentExecutorAdapter,
-    },
+    { provide: AiContract, useClass: AiAdapter },
+    { provide: AgentContract, useClass: AgentAdapter },
+    { provide: CommandContract, useClass: CommandAdapter },
+    { provide: TaskContract, useClass: TaskAdapter },
+    { provide: UserSettingsContract, useClass: UserSettingsAdapter },
+    { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
+    { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
+    { provide: EventPublisherContract, useClass: EventPublisherAdapter },
   ],
-  exports: [MessageService, SubagentExecutorContract, ToolApprovalService],
+  exports: [GenerateStreamUseCase, UpdateMessageUseCase, GetMessagesByTaskUseCase, SubagentExecutorContract, AiPort],
 })
 export class MessagesModule {}

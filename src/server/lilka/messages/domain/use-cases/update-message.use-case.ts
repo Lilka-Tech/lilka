@@ -4,8 +4,6 @@ import type { UpdateMessageInput } from '../dtos/messages.dto';
 import { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 
-export type { UpdateMessageInput };
-
 @Injectable()
 export class UpdateMessageUseCase {
   constructor(

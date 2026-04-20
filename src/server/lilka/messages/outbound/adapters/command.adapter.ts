@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
@@ -7,13 +7,11 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { CommandContract } from '../../domain/contracts/command.contract';
 
 @Injectable()
-export class CommandAdapter extends CommandContract {
+export class CommandAdapter implements CommandContract {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(QueryCommandByIdUseCase) private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
-  ) {
-    super();
-  }
+    private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
+  ) {}
 
   async queryCommandById(id: string): Promise<Result<CommandEntity>> {
     this.logger.info(`id=${id}`);

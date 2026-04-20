@@ -4,13 +4,11 @@ import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../../domain/contracts/event-publisher.contract';
 
 @Injectable()
-export class EventPublisherAdapter extends EventPublisherContract {
+export class EventPublisherAdapter implements EventPublisherContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly eventEmitter: EventEmitter2,
-  ) {
-    super();
-  }
+  ) {}
 
   publish<T>(name: string, payload: T): void {
     this.logger.debug({ event: name }, 'Publishing event');

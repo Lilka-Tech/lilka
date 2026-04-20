@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { AgentContract } from '../contracts/agent.contract';
@@ -7,28 +7,28 @@ import { CommandContract } from '../contracts/command.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { TaskContract } from '../contracts/task.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
+import type { StreamInput } from '../dtos/messages.dto';
+import { MessagesRepository } from '../repositories/messages.repository';
 import { MessageValidationService } from '../services/message.validation';
-import { MessageHistoryService } from '../services/message-history.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '../types/stream-events';
-import type { StreamInput } from '../types/stream-input.type';
+import type { SubagentStreamEvent } from '../types/stream-events';
 
 @Injectable()
 export class GenerateStreamUseCase {
   constructor(
     private readonly userPromptParser: UserPromptParserService,
     private readonly aiContract: AiContract,
-    @Inject(UserSettingsContract) private readonly userSettingsService: UserSettingsContract,
-    private readonly historyService: MessageHistoryService,
-    @Inject(AgentContract) private readonly agentService: AgentContract,
-    @Inject(CommandContract) private readonly commandService: CommandContract,
-    @Inject(TaskContract) private readonly taskService: TaskContract,
+    private readonly userSettingsService: UserSettingsContract,
+    private readonly messagesRepository: MessagesRepository,
+    private readonly agentService: AgentContract,
+    private readonly commandService: CommandContract,
+    private readonly taskService: TaskContract,
     private readonly eventPublisher: EventPublisherContract,
     private readonly validationService: MessageValidationService,
     private readonly logger: PinoLogger,
   ) {}
 
-  public async *execute(input: StreamInput): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent | AppStreamToolApprovalRequest, string, unknown> {
+  async *execute(input: StreamInput): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent, string, unknown> {
     this.logger.info(`input=${JSON.stringify({ taskId: input.taskId, agentId: input.agentId })}`);
     try {
       const [task] = await this.taskService.findById(input.taskId);
@@ -44,7 +44,7 @@ export class GenerateStreamUseCase {
       const model = this.validationService.validateAgentHasModel(agent);
       this.validationService.validateInputModalities(parsedPrompt, model);
 
-      const history = await this.historyService.getMessageHistory(input.taskId);
+      const history = await this.messagesRepository.findHistoryByTaskId(input.taskId);
       this.eventPublisher.publish('message.user-sent', {
         taskId: input.taskId,
         prompt: parsedPrompt,
