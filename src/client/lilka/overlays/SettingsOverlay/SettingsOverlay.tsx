@@ -56,6 +56,8 @@ export function SettingsOverlay({ onClose }: SettingsOverlayProps) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(880px, 92vw)',
+          height: 'min(560px, 80vh)',
+          minHeight: 480,
           maxHeight: '80vh',
           background: 'var(--lk-panel)',
           border: '1px solid var(--lk-border)',
