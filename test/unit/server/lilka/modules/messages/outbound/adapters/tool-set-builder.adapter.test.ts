@@ -1,26 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
+import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
-  const mockDiscovery = {
-    search: (_query: string, _includeSchema: boolean, _permissions: string[]) => [],
-    execute: async (_name: string, _args: any, _permissions: string[]) => ({}),
-  } as any;
-
   const createAdapter = () => {
     const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
-    return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, mockDiscovery, domainService);
+    const discoveryService: any = {
+      search: () => [],
+      execute: async () => ({}),
+    };
+    const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+    return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder);
   };
 
   describe('buildToolSet', () => {
     it('returns exactly two tools: search_tools and execute_tool', () => {
       const adapter = createAdapter();
-      const permissions = [
-        { tool: { name: 'file_read' }, needsApproval: false },
-        { tool: { name: 'file_write' }, needsApproval: false },
-      ];
+      const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
       const keys = Object.keys(tools);
@@ -32,10 +30,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('does not include original tool names in the toolset', () => {
       const adapter = createAdapter();
-      const permissions = [
-        { tool: { name: 'file_read' }, needsApproval: false },
-        { tool: { name: 'git_status' }, needsApproval: false },
-      ];
+      const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
 
@@ -51,11 +46,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('filters null/undefined tool permissions', () => {
       const adapter = createAdapter();
-      const permissions = [
-        { tool: null, needsApproval: false },
-        { tool: undefined, needsApproval: false } as any,
-        { tool: { name: 'file_read' }, needsApproval: false },
-      ];
+      const permissions = [{ tool: null }, { tool: undefined } as any, { tool: { name: 'file_read' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
       expect(Object.keys(tools)).toHaveLength(2);
@@ -63,11 +54,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('still handles subagent tools with depth filtering', () => {
       const adapter = createAdapter();
-      const permissions = [
-        { tool: { name: 'spawn_subagent' }, needsApproval: false },
-        { tool: { name: 'spawn_subagent_team' }, needsApproval: false },
-        { tool: { name: 'file_read' }, needsApproval: false },
-      ];
+      const permissions = [{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'file_read' } }];
 
       const tools = adapter.buildToolSet(permissions, {
         currentDepth: 2,

@@ -5,7 +5,7 @@ import type { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
+import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -169,13 +169,13 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
 // ===========================================================================
 describe('Streaming integration — Agent message streaming', () => {
   let app: INestApplication;
-  let messageService: MessageService;
+  let generateStreamUseCase: GenerateStreamUseCase;
   let model: ModelEntity;
   let agent: AgentEntity;
 
   beforeAll(async () => {
     ({ app } = await createTestAppWithMockAi());
-    messageService = app.get(MessageService);
+    generateStreamUseCase = app.get(GenerateStreamUseCase);
     model = await seedProviderAndModel(app);
     agent = await seedAgent(app, model);
   });
@@ -186,7 +186,7 @@ describe('Streaming integration — Agent message streaming', () => {
 
   it('streams text-delta chunks and accumulates correct text', async () => {
     const task = await seedTask(app, 'Say hello');
-    const stream = messageService.generateStream({
+    const stream = generateStreamUseCase.execute({
       taskId: task.id,
       userPrompt: 'Say hello',
       agentId: agent.id,
@@ -204,7 +204,7 @@ describe('Streaming integration — Agent message streaming', () => {
 
   it('persists task messages after streaming', async () => {
     const task = await seedTask(app, 'Persist test');
-    const stream = messageService.generateStream({
+    const stream = generateStreamUseCase.execute({
       taskId: task.id,
       userPrompt: 'Persist test',
       agentId: agent.id,
@@ -255,8 +255,8 @@ describe('Streaming integration — Edge cases', () => {
     );
 
     const task = await seedTask(app, 'test');
-    const messageService = app.get(MessageService);
-    const stream = messageService.generateStream({
+    const useCase = app.get(GenerateStreamUseCase);
+    const stream = useCase.execute({
       taskId: task.id,
       userPrompt: 'test',
       agentId: agentWithoutModel.id,
@@ -271,9 +271,9 @@ describe('Streaming integration — Edge cases', () => {
     const errorModel = await seedProviderAndModel(errorApp);
     const errorAgent = await seedAgent(errorApp, errorModel, 'MidErrorAgent');
     const errorTask = await seedTask(errorApp, 'will fail mid-stream');
-    const messageService = errorApp.get(MessageService);
+    const useCase = errorApp.get(GenerateStreamUseCase);
 
-    const stream = messageService.generateStream({
+    const stream = useCase.execute({
       taskId: errorTask.id,
       userPrompt: 'will fail mid-stream',
       agentId: errorAgent.id,

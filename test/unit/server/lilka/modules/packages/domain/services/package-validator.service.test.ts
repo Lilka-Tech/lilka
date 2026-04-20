@@ -39,7 +39,7 @@ function makeValidAgencyPackage() {
         presencePenalty: null,
         frequencyPenalty: null,
         modelRef: { providerName: 'openai', modelName: 'gpt-4o' },
-        toolRefs: [{ toolName: 'read_file', needsApproval: false }],
+        toolRefs: [{ toolName: 'read_file' }],
         skillRefs: ['Skill A'],
       },
     ],
@@ -103,7 +103,7 @@ describe('PackageValidatorService', () => {
   it('reports warning for missing tool', async () => {
     const service = new PackageValidatorService(createPinoLoggerMock() as any, mockPackageRepository);
     const pkg = makeValidAgencyPackage();
-    pkg.agents[0].toolRefs = [{ toolName: 'unknown_tool', needsApproval: false }];
+    pkg.agents[0].toolRefs = [{ toolName: 'unknown_tool' }];
     const result = await service.validate(pkg);
     expect(result.valid).toBe(true);
     expect(result.compatible).toBe(false);

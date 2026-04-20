@@ -32,3 +32,31 @@ describe('useStreamEventHandler reasoning-delta shape tolerance', () => {
     expect(caseBody).toContain('e.delta');
   });
 });
+
+/**
+ * Regression coverage for Bug: chat tool-call/tool-result chunks render
+ * empty args/result. The server's ToolHandler normalises SDK chunks from
+ * `input`/`output` to `args`/`result`, but if the chunk ever reaches the
+ * client with the raw SDK shape (pass-through path or future refactor),
+ * the handler must still pick it up. Mirror the server-side defensive
+ * coalescing (`c.args ?? c.input`, `c.result ?? c.output`).
+ */
+describe('useStreamEventHandler tool-call/tool-result shape tolerance', () => {
+  it('tool-call handler reads both args and input field names', () => {
+    const source = readFileSync(join(__dirname, '../../../../../src/client/lilka/hooks/useStreamEventHandler.ts'), 'utf-8');
+    const caseStart = source.indexOf("case 'tool-call'");
+    expect(caseStart).toBeGreaterThan(-1);
+    const caseBody = source.slice(caseStart, caseStart + 800);
+    expect(caseBody).toContain('e.args');
+    expect(caseBody).toContain('e.input');
+  });
+
+  it('tool-result handler reads both result and output field names', () => {
+    const source = readFileSync(join(__dirname, '../../../../../src/client/lilka/hooks/useStreamEventHandler.ts'), 'utf-8');
+    const caseStart = source.indexOf("case 'tool-result'");
+    expect(caseStart).toBeGreaterThan(-1);
+    const caseBody = source.slice(caseStart, caseStart + 800);
+    expect(caseBody).toContain('e.result');
+    expect(caseBody).toContain('e.output');
+  });
+});

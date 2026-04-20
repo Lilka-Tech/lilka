@@ -1,7 +1,5 @@
 export type { PanelType } from './panel';
 
-// Chat message types
-
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'agency';
   content: string;
@@ -16,9 +14,9 @@ export interface ChatMessageWithChunks extends ChatMessage {
   subagents?: Map<string, SubagentState>;
   parts?: MessagePart[];
   agentName?: string;
+  agentInput?: string;
+  stepKey?: string;
 }
-
-// Streaming state types
 
 export interface SubagentState {
   id: string;

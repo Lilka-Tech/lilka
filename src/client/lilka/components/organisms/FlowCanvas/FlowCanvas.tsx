@@ -1,0 +1,342 @@
+import { type CSSProperties, useMemo, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import { Button } from '../../atoms/Button';
+import { Icon } from '../../atoms/Icon';
+import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '../../molecules/AgentNode';
+import { EdgePath } from '../../molecules/EdgePath';
+import { ParallelContainer } from '../../molecules/ParallelContainer';
+import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '../../molecules/TerminalNode';
+import { getNodeBox, layoutBounds, pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from './FlowCanvas.helpers';
+import { useFlowLayout } from './useFlowLayout';
+
+export interface FlowCanvasProps {
+  agencyId: string;
+  selectedNodeId: string | null;
+  onSelectNode: (id: string | null) => void;
+}
+
+/** Toolbar buttons broadcast a custom event so the consumer can react. */
+export type FlowCanvasToolbarAction = 'agent' | 'parallel' | 'condition' | 'subagency' | 'add';
+
+export const FLOW_CANVAS_TOOLBAR_EVENT = 'lilka:flow-canvas:toolbar';
+
+export interface FlowCanvasToolbarEventDetail {
+  agencyId: string;
+  action: FlowCanvasToolbarAction;
+}
+
+const TOOLBAR_BUTTONS: Array<{ action: FlowCanvasToolbarAction; icon: 'Agents' | 'Split' | 'Branch' | 'Layers' | 'Plus'; label?: string }> = [
+  { action: 'agent', icon: 'Agents', label: 'Agente' },
+  { action: 'parallel', icon: 'Split', label: 'Paralelo' },
+  { action: 'condition', icon: 'Branch', label: 'Condição' },
+  { action: 'subagency', icon: 'Layers', label: 'Subagência' },
+  { action: 'add', icon: 'Plus' },
+];
+
+const ZOOM_STEPS = [50, 75, 100, 125, 150];
+
+function shortModelLabel(modelLabel: string | undefined): string {
+  if (!modelLabel) return 'Modelo';
+  return modelLabel.replace('Claude ', '').replace('GPT-', 'GPT ');
+}
+
+export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanvasProps) {
+  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: !!agencyId });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+
+  const steps: StepResponse[] = (stepsQuery.data ?? []) as StepResponse[];
+  const agents: AgentResponse[] = (agentsQuery.data ?? []) as AgentResponse[];
+  const layout = useFlowLayout(steps);
+  const bounds = useMemo(() => layoutBounds(layout), [layout]);
+
+  const [zoomIdx, setZoomIdx] = useState(2);
+  const zoomPct = ZOOM_STEPS[zoomIdx];
+
+  const agentMap = useMemo(() => {
+    const map = new Map<string, AgentResponse>();
+    for (const a of agents) map.set(a.id, a);
+    return map;
+  }, [agents]);
+
+  const handleToolbar = (action: FlowCanvasToolbarAction) => {
+    if (typeof window === 'undefined') return;
+    const detail: FlowCanvasToolbarEventDetail = { agencyId, action };
+    window.dispatchEvent(new CustomEvent<FlowCanvasToolbarEventDetail>(FLOW_CANVAS_TOOLBAR_EVENT, { detail }));
+  };
+
+  const canvasStyle: CSSProperties = {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+    background: 'var(--lk-bg-2)',
+    backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.85 0.005 300) 1px, transparent 0)',
+    backgroundSize: '20px 20px',
+  };
+
+  const startSelected = selectedNodeId === SYNTHETIC_START_ID;
+  const endSelected = selectedNodeId === SYNTHETIC_END_ID;
+
+  return (
+    <div style={canvasStyle}>
+      <div style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
+        <div
+          style={{
+            position: 'relative',
+            width: bounds.w,
+            height: bounds.h,
+            transform: `scale(${zoomPct / 100})`,
+            transformOrigin: '0 0',
+          }}
+        >
+          {/* Edges */}
+          <svg
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+            role="img"
+            aria-label="Conexões do flow da agência"
+          >
+            <title>Conexões do flow da agência</title>
+            {layout.edges.map((edge) => {
+              const fromPos = edge.from === SYNTHETIC_START_ID ? layout.syntheticStart : layout.positions[edge.from];
+              const toPos = edge.to === SYNTHETIC_END_ID ? layout.syntheticEnd : layout.positions[edge.to];
+              if (!fromPos || !toPos) return null;
+              const fromBox = getNodeBox(edge.from);
+              const toBox = getNodeBox(edge.to);
+              return <EdgePath key={`${edge.from}::${edge.to}`} from={fromPos} to={toPos} fromBox={fromBox} toBox={toBox} />;
+            })}
+          </svg>
+
+          {/* Parallel containers */}
+          {layout.parallelGroups.map((group) => (
+            <ParallelContainer
+              key={group.parentId}
+              x={group.bbox.x}
+              y={group.bbox.y}
+              width={group.bbox.w}
+              height={group.bbox.h}
+              branches={group.childIds.length}
+              joinKind="all"
+            />
+          ))}
+
+          {/* Synthetic START */}
+          <TerminalNode
+            x={layout.syntheticStart.x}
+            y={layout.syntheticStart.y}
+            kind="trigger"
+            label="Trigger"
+            subtitle={agencyQuery.data?.triggerFolder ?? 'Manual'}
+            selected={startSelected}
+            onClick={() => onSelectNode(SYNTHETIC_START_ID)}
+          />
+
+          {/* Agent nodes */}
+          {steps.map((step) => {
+            const pos = layout.positions[step.id];
+            if (!pos) return null;
+            const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
+            const name = agent?.name ?? step.name ?? 'Step';
+            const role = agent?.description ?? step.description ?? '';
+            const modelLabel = shortModelLabel(agent?.model?.name);
+            return (
+              <AgentNode
+                key={step.id}
+                x={pos.x}
+                y={pos.y}
+                agentName={name}
+                agentRole={role}
+                agentColor={pickAgentColor(step.agentId ?? step.id)}
+                agentAvatar={pickAgentAvatar(name)}
+                modelLabel={modelLabel}
+                skillsCount={agent?.skills?.length ?? 0}
+                toolsCount={agent?.toolPermissions?.length ?? 0}
+                selected={selectedNodeId === step.id}
+                onClick={() => onSelectNode(step.id)}
+              />
+            );
+          })}
+
+          {/* Synthetic END */}
+          <TerminalNode
+            x={layout.syntheticEnd.x}
+            y={layout.syntheticEnd.y}
+            kind="output"
+            label="Saída"
+            subtitle={agencyQuery.data?.outputPath ?? 'output'}
+            selected={endSelected}
+            onClick={() => onSelectNode(SYNTHETIC_END_ID)}
+          />
+        </div>
+      </div>
+
+      {/* Bottom-center toolbar */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 16,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          display: 'flex',
+          gap: 2,
+          background: 'var(--lk-panel)',
+          padding: 4,
+          zIndex: 5,
+          borderRadius: 'var(--lk-r-md)',
+          border: '1px solid var(--lk-border)',
+          boxShadow: 'var(--lk-sh-3)',
+        }}
+      >
+        {TOOLBAR_BUTTONS.map((btn) => (
+          <Button
+            key={btn.action}
+            variant="ghost"
+            size="sm"
+            iconOnly={!btn.label}
+            leftIcon={<Icon name={btn.icon} size="sm" />}
+            onClick={() => handleToolbar(btn.action)}
+            data-tip={btn.label}
+          >
+            {btn.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* Zoom controls */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 16,
+          right: 16,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+          background: 'var(--lk-panel)',
+          padding: 4,
+          borderRadius: 'var(--lk-r-md)',
+          border: '1px solid var(--lk-border)',
+          boxShadow: 'var(--lk-sh-2)',
+          zIndex: 5,
+        }}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          leftIcon={<Icon name="Plus" size="sm" />}
+          onClick={() => setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
+          aria-label="Zoom in"
+        />
+        <div
+          style={{
+            textAlign: 'center',
+            fontSize: 10.5,
+            color: 'var(--lk-fg-3)',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {zoomPct}%
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          leftIcon={<Icon name="Minus" size="sm" />}
+          onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
+          aria-label="Zoom out"
+        />
+      </div>
+
+      {/* Minimap */}
+      <FlowMinimap bounds={bounds} steps={steps} layout={layout} agentMap={agentMap} />
+    </div>
+  );
+}
+
+interface FlowMinimapProps {
+  bounds: { w: number; h: number };
+  steps: StepResponse[];
+  layout: ReturnType<typeof useFlowLayout>;
+  agentMap: Map<string, AgentResponse>;
+}
+
+function FlowMinimap({ bounds, steps, layout, agentMap }: FlowMinimapProps) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: 16,
+        right: 16,
+        width: 140,
+        height: 80,
+        background: 'var(--lk-panel)',
+        borderRadius: 'var(--lk-r-sm)',
+        border: '1px solid var(--lk-border)',
+        boxShadow: 'var(--lk-sh-2)',
+        padding: 6,
+        overflow: 'hidden',
+        zIndex: 5,
+      }}
+    >
+      <svg viewBox={`0 0 ${bounds.w} ${bounds.h}`} width="100%" height="100%" role="img" aria-label="Minimap da agência">
+        <title>Minimap da agência</title>
+        {layout.edges.map((edge) => {
+          const fromPos = edge.from === SYNTHETIC_START_ID ? layout.syntheticStart : layout.positions[edge.from];
+          const toPos = edge.to === SYNTHETIC_END_ID ? layout.syntheticEnd : layout.positions[edge.to];
+          if (!fromPos || !toPos) return null;
+          const fromBox = getNodeBox(edge.from);
+          const toBox = getNodeBox(edge.to);
+          return (
+            <line
+              key={`mini-${edge.from}::${edge.to}`}
+              x1={fromPos.x + fromBox.w}
+              y1={fromPos.y + fromBox.h / 2}
+              x2={toPos.x}
+              y2={toPos.y + toBox.h / 2}
+              stroke="var(--lk-border-strong)"
+              strokeWidth={3}
+            />
+          );
+        })}
+        <rect
+          x={layout.syntheticStart.x}
+          y={layout.syntheticStart.y}
+          width={TERMINAL_NODE_W}
+          height={TERMINAL_NODE_H}
+          rx={4}
+          fill="var(--lk-fg-4)"
+          opacity={0.6}
+        />
+        <rect x={layout.syntheticEnd.x} y={layout.syntheticEnd.y} width={TERMINAL_NODE_W} height={TERMINAL_NODE_H} rx={4} fill="var(--lk-fg-4)" opacity={0.6} />
+        {steps.map((step) => {
+          const pos = layout.positions[step.id];
+          if (!pos) return null;
+          const color = step.agentId ? pickAgentColor(step.agentId) : 'var(--lk-fg-4)';
+          // Validate fill (agent has matching agent in map) — keeps minimap honest.
+          const hasAgent = step.agentId ? agentMap.has(step.agentId) : false;
+          return (
+            <rect
+              key={`mini-${step.id}`}
+              x={pos.x}
+              y={pos.y}
+              width={AGENT_NODE_W}
+              height={AGENT_NODE_H}
+              rx={4}
+              fill={hasAgent ? color : 'var(--lk-fg-4)'}
+              opacity={0.85}
+            />
+          );
+        })}
+        <rect x={0} y={0} width={bounds.w} height={bounds.h} fill="none" stroke="var(--lk-accent)" strokeWidth={6} strokeDasharray="12 8" />
+      </svg>
+    </div>
+  );
+}

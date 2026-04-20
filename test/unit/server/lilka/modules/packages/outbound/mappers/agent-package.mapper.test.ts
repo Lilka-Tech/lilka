@@ -29,13 +29,11 @@ describe('AgentPackageMapper', () => {
         {
           agentId: 'agent-1',
           toolId: 'tool-1',
-          needsApproval: false,
           tool: { id: 'tool-1', name: 'read_file' },
         },
         {
           agentId: 'agent-1',
           toolId: 'tool-2',
-          needsApproval: true,
           tool: { id: 'tool-2', name: 'git_commit' },
         },
       ],
@@ -60,10 +58,7 @@ describe('AgentPackageMapper', () => {
       providerName: 'openai',
       modelName: 'gpt-4o',
     });
-    expect(result.toolRefs).toEqual([
-      { toolName: 'read_file', needsApproval: false },
-      { toolName: 'git_commit', needsApproval: true },
-    ]);
+    expect(result.toolRefs).toEqual([{ toolName: 'read_file' }, { toolName: 'git_commit' }]);
     expect(result.skillRefs).toEqual(['Coding']);
     expect(result).not.toHaveProperty('id');
     expect(result).not.toHaveProperty('model');

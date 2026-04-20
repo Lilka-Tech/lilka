@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const BOTTOM_THRESHOLD = 80;
 
@@ -12,25 +12,39 @@ export function useAutoScroll(deps: unknown[]) {
   const userScrolledUp = useRef(false);
   const lastScrollTop = useRef(0);
   const programmaticScroll = useRef(false);
+  const [isUserAtTop, setIsUserAtTop] = useState(false);
 
-  // Detect user scroll direction
+  const scrollToBottom = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    programmaticScroll.current = true;
+    el.scrollTop = el.scrollHeight;
+
+    requestAnimationFrame(() => {
+      programmaticScroll.current = false;
+      lastScrollTop.current = el.scrollTop;
+      userScrolledUp.current = false;
+      setIsUserAtTop(false);
+    });
+  }, []);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const handleScroll = () => {
-      // Ignore scroll events caused by our own scrollTop assignment
       if (programmaticScroll.current) return;
 
       const { scrollTop, scrollHeight, clientHeight } = el;
       const atBottom = scrollHeight - scrollTop - clientHeight < BOTTOM_THRESHOLD;
 
       if (scrollTop < lastScrollTop.current && !atBottom) {
-        // User scrolled UP
         userScrolledUp.current = true;
+        setIsUserAtTop(true);
       } else if (atBottom) {
-        // User scrolled back to bottom
         userScrolledUp.current = false;
+        setIsUserAtTop(false);
       }
 
       lastScrollTop.current = scrollTop;
@@ -40,8 +54,6 @@ export function useAutoScroll(deps: unknown[]) {
     return () => el.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Auto-scroll on content changes, unless user scrolled up.
-  // Biome requires an array literal for deps, so we spread the caller-provided deps here.
   useEffect(() => {
     const el = containerRef.current;
     if (!el || userScrolledUp.current) return;
@@ -49,12 +61,11 @@ export function useAutoScroll(deps: unknown[]) {
     programmaticScroll.current = true;
     el.scrollTop = el.scrollHeight;
 
-    // Allow a frame for the scroll to settle before re-enabling detection
     requestAnimationFrame(() => {
       programmaticScroll.current = false;
       lastScrollTop.current = el.scrollTop;
     });
   }, [...deps]);
 
-  return { containerRef, endRef };
+  return { containerRef, endRef, isUserAtTop, scrollToBottom };
 }

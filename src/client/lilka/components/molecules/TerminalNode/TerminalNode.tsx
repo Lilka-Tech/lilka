@@ -1,0 +1,78 @@
+import type { CSSProperties } from 'react';
+import { Icon } from '../../atoms/Icon';
+
+export type TerminalKind = 'trigger' | 'output';
+
+export interface TerminalNodeProps {
+  x: number;
+  y: number;
+  kind: TerminalKind;
+  label: string;
+  subtitle: string;
+  selected?: boolean;
+  onClick?: () => void;
+}
+
+/** Width / height contract — kept in sync with `useFlowLayout` and `FlowCanvas`. */
+export const TERMINAL_NODE_W = 140;
+export const TERMINAL_NODE_H = 56;
+
+/**
+ * TerminalNode — synthetic START / END node on the flow canvas.
+ * Mirrors mock `TerminalNode` (flow-editor.jsx:53-74).
+ */
+export function TerminalNode({ x, y, kind, label, subtitle, selected = false, onClick }: TerminalNodeProps) {
+  const isStart = kind === 'trigger';
+  const containerStyle: CSSProperties = {
+    position: 'absolute',
+    left: x,
+    top: y,
+    width: TERMINAL_NODE_W,
+    background: 'var(--lk-panel)',
+    border: `1px dashed ${selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
+    borderRadius: 'var(--lk-r-md)',
+    padding: 10,
+    cursor: 'pointer',
+    zIndex: 2,
+    boxSizing: 'border-box',
+    textAlign: 'left',
+    font: 'inherit',
+    color: 'inherit',
+  };
+
+  return (
+    <button type="button" style={containerStyle} onClick={onClick} aria-pressed={selected} data-selected={selected ? '' : undefined}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {isStart ? <Icon name="Flag" style={{ color: 'var(--lk-fg-3)' }} /> : <Icon name="Check" style={{ color: 'var(--lk-ok)' }} />}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600, fontSize: 12 }}>{label}</div>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'var(--lk-fg-3)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {subtitle}
+          </div>
+        </div>
+      </div>
+      {/* Single port — start exposes right, output exposes left. */}
+      <div
+        style={{
+          position: 'absolute',
+          [isStart ? 'right' : 'left']: -5,
+          top: '50%',
+          width: 10,
+          height: 10,
+          borderRadius: 10,
+          background: 'var(--lk-bg)',
+          border: '1.5px solid var(--lk-border-strong)',
+          transform: 'translateY(-50%)',
+        }}
+      />
+    </button>
+  );
+}

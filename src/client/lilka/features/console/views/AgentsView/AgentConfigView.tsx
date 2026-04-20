@@ -1,0 +1,149 @@
+import type { CSSProperties } from 'react';
+import { useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Stat } from '@/client/lilka/components/molecules/Stat';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/components/organisms/FlowCanvas';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import { ConfigTab } from './tabs/ConfigTab';
+import { PlaygroundTab } from './tabs/PlaygroundTab';
+import { PromptTab } from './tabs/PromptTab';
+import { RunsTab } from './tabs/RunsTab';
+import { SkillsTab } from './tabs/SkillsTab';
+
+type TabId = 'config' | 'prompt' | 'skills' | 'playground' | 'runs';
+
+export interface AgentConfigViewProps {
+  agent: AgentResponse;
+}
+
+const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
+  { id: 'config', label: 'Configuração', icon: 'Settings' },
+  { id: 'prompt', label: 'System Prompt', icon: 'Prompt' },
+  { id: 'skills', label: 'Skills & Tools', icon: 'Tool' },
+  { id: 'playground', label: 'Playground', icon: 'Play' },
+  { id: 'runs', label: 'Runs', icon: 'List' },
+];
+
+const headerStyle: CSSProperties = {
+  padding: '16px 24px',
+  borderBottom: '1px solid var(--lk-border)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 14,
+  background: 'var(--lk-bg)',
+};
+
+const tabsBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-end',
+  padding: '0 16px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  gap: 0,
+};
+
+const tabBtnBase: CSSProperties = {
+  height: 40,
+  padding: '0 14px',
+  background: 'transparent',
+  border: 0,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+};
+
+/**
+ * AgentConfigView — header (avatar, name, stats) + 5-tab interior.
+ * Mirrors mock `AgentConfigView` (agent-config.jsx:3-69).
+ */
+export function AgentConfigView({ agent }: AgentConfigViewProps) {
+  const [tab, setTab] = useState<TabId>('config');
+  const color = pickAgentColor(agent.id);
+  const avatar = pickAgentAvatar(agent.name);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <div style={headerStyle}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 10,
+            background: color,
+            color: '#fff',
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: 24,
+            fontFamily: 'var(--lk-ff-mono)',
+          }}
+        >
+          {avatar}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 18, fontWeight: 600 }}>{agent.name}</div>
+            <Chip>v1</Chip>
+          </div>
+          <div
+            style={{
+              fontSize: 12.5,
+              color: 'var(--lk-fg-3)',
+              marginTop: 2,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {agent.description}
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'var(--lk-ff-mono)' }}>
+          <Stat label="skills" value={(agent.skills ?? []).length} />
+          <Stat label="tools" value={(agent.toolPermissions ?? []).length} />
+          <Stat label="modelo" value={agent.model?.name ?? '—'} />
+        </div>
+        <div style={{ width: 1, height: 28, background: 'var(--lk-divider)' }} />
+        <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />}>
+          Duplicar
+        </Button>
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />}>
+          Salvar
+        </Button>
+      </div>
+
+      <div style={tabsBarStyle}>
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              style={{
+                ...tabBtnBase,
+                borderBottom: `2px solid ${active ? 'var(--lk-fg)' : 'transparent'}`,
+                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                fontSize: 12.5,
+                fontWeight: active ? 600 : 500,
+              }}
+            >
+              <Icon name={t.icon} size="sm" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ flex: 1, overflow: 'hidden', background: 'var(--lk-bg-2)' }}>
+        {tab === 'config' && <ConfigTab agent={agent} />}
+        {tab === 'prompt' && <PromptTab agent={agent} />}
+        {tab === 'skills' && <SkillsTab agent={agent} />}
+        {tab === 'playground' && <PlaygroundTab agent={agent} />}
+        {tab === 'runs' && <RunsTab agent={agent} />}
+      </div>
+    </div>
+  );
+}

@@ -12,13 +12,13 @@ describe('agent-detail.helpers', () => {
   });
 
   it('maps permission records to state', () => {
-    expect(getToolPermissionState([{ toolId: 'tool-1', needsApproval: false }], 'tool-1')).toBe('allowed');
-    expect(getToolPermissionState([{ toolId: 'tool-1', needsApproval: true }], 'tool-1')).toBe('ask');
+    expect(getToolPermissionState([{ toolId: 'tool-1' }], 'tool-1')).toBe('allowed');
+    expect(getToolPermissionState([{ toolId: 'tool-2' }], 'tool-1')).toBe('denied');
   });
 
   it('builds updated tool permissions when toggling state', () => {
-    expect(buildUpdatedToolPermissions([], 'tool-1', 'allowed')).toEqual([{ toolId: 'tool-1', needsApproval: false }]);
-    expect(buildUpdatedToolPermissions([{ toolId: 'tool-1', needsApproval: false }], 'tool-1', 'denied')).toEqual([]);
+    expect(buildUpdatedToolPermissions([], 'tool-1', 'allowed')).toEqual([{ toolId: 'tool-1' }]);
+    expect(buildUpdatedToolPermissions([{ toolId: 'tool-1' }], 'tool-1', 'denied')).toEqual([]);
   });
 
   it('builds updated skill ids when toggling skill state', () => {

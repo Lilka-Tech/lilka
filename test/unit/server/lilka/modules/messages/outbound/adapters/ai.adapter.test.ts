@@ -7,15 +7,9 @@ describe('AiAdapter', () => {
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
       { getModelInstance: () => ({}) } as any,
-      { extractApprovalRequired: () => new Set<string>(), extractPermittedNames: () => [] } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      {
-        requestApproval: () => Promise.resolve(false),
-        respondToApproval: () => {},
-        cancelAll: () => {},
-      } as any,
-      {} as any,
+      { createMap: () => new Map() } as any,
       { toCallSettings: () => ({}), toModelMessages: () => [] } as any,
     );
 

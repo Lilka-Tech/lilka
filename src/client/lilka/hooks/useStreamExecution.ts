@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { StreamInput } from '@/server/lilka/messages/domain/types/stream-input.type';
+import type { StreamInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
 import { type ErrorCallback, executeStream, type StreamCallback } from '../utils/stream';
 
 interface UseStreamExecutionOptions {
