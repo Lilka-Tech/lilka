@@ -1,6 +1,6 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useAgencyChat } from '@client/lilka/features/code/hooks/useAgencyChat';
-import { type CSSProperties, type KeyboardEvent, useCallback, useMemo, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { deriveAvatar, deriveColor } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -8,6 +8,8 @@ import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { trpc } from '@/client/lilka/service';
 import { SpecDrivenFlow, type SpecStep } from './SpecDrivenFlow';
+
+export const FOCUS_CHAT_EVENT = 'lilka:code:focusChat';
 
 const asideStyle: CSSProperties = {
   width: 400,
@@ -74,6 +76,13 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
   const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages } = useAgencyChat();
   const [input, setInput] = useState('');
   const [mode, setMode] = useState<ComposerMode>('agent');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const handler = () => textareaRef.current?.focus();
+    window.addEventListener(FOCUS_CHAT_EVENT, handler);
+    return () => window.removeEventListener(FOCUS_CHAT_EVENT, handler);
+  }, []);
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
@@ -146,10 +155,8 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
       <SpecDrivenFlow steps={DEFAULT_STEPS} />
 
       <div style={messagesStyle}>
-        {messages.length === 0 && !isStreaming && (
-          <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {hasSelection ? `Converse com ${selection?.name}` : 'Selecione um agente ou agência para começar.'}
-          </div>
+        {messages.length === 0 && !isStreaming && hasSelection && (
+          <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Converse com {selection?.name}</div>
         )}
 
         {messages.map((msg, i) => {
@@ -230,10 +237,11 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
           )}
 
           <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={hasSelection ? 'Diga pra agência o que fazer…  ⌘↵' : 'Selecione um agente ou agência.'}
+            placeholder={hasSelection ? 'Diga pra agência o que fazer…  ⌘↵' : 'Escolha no seletor acima para começar.'}
             disabled={!hasSelection || isStreaming}
             rows={2}
             style={{
