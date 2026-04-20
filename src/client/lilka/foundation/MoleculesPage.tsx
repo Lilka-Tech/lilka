@@ -245,8 +245,8 @@ export function MoleculesPage() {
       </section>
 
       <footer style={{ padding: '16px 28px', color: 'var(--lk-fg-3)', fontSize: 11 }}>
-        Phase 2 · molecules. 12 base molecules ready. Atoms (FE-A) wired in via shared CSS classes for now and will be swapped for React components when
-        published.
+        Fase 2 · moléculas. 12 moléculas-base prontas. Atoms (FE-A) integrados via classes CSS compartilhadas por enquanto e serão substituídos por componentes
+        React quando forem publicados.
       </footer>
     </div>
   );
