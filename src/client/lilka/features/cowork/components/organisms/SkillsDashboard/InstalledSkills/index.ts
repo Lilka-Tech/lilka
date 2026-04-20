@@ -1,1 +1,0 @@
-export { InstalledSkills } from './InstalledSkills';
