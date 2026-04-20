@@ -47,21 +47,16 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
     terminal.loadAddon(new WebLinksAddon());
     terminal.open(containerRef.current);
 
-    // Initial fit after mount so xterm reports accurate cols/rows to the PTY.
     requestAnimationFrame(() => {
       try {
         fitAddon.fit();
-      } catch {
-        // Terminal may be disposed mid-frame on fast remounts
-      }
-      // Grab focus immediately so the user can start typing without an extra click.
+      } catch {}
       terminal.focus();
     });
 
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
 
-    // --- Output: subscribe to PTY data stream via tRPC SSE subscription ---
     const currentSessionId = sessionId;
     const subscription = trpcClient.terminalRouter.subscribe.subscribe(
       { sessionId: currentSessionId },
@@ -77,20 +72,14 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
       },
     );
 
-    // --- Input: pipe keypresses to the PTY via tRPC mutation ---
     terminal.onData((data) => {
-      trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch(() => {
-        // Swallow transient errors; the subscription will surface fatal ones.
-      });
+      trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch(() => {});
     });
 
     terminal.onResize(({ cols, rows }) => {
       resizeMutation.mutate({ sessionId: currentSessionId, cols, rows });
     });
 
-    // Keep xterm's hidden textarea focused whenever the user clicks the pane.
-    // Without this, clicks on sibling editors (Monaco) steal focus and
-    // subsequent keypresses never reach the terminal.
     const container = containerRef.current;
     const focusTerminal = () => terminal.focus();
     container?.addEventListener('mousedown', focusTerminal);
@@ -98,9 +87,7 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
     const resizeObserver = new ResizeObserver(() => {
       try {
         fitAddon.fit();
-      } catch {
-        // Terminal may be disposed during resize
-      }
+      } catch {}
     });
     resizeObserver.observe(containerRef.current);
 

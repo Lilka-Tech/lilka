@@ -1,0 +1,165 @@
+import { useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
+import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
+import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { trpcClient } from '@/client/lilka/service';
+
+const containerStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+  background: 'var(--lk-bg)',
+};
+
+const tabsBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'stretch',
+  background: 'var(--lk-bg-2)',
+  borderBottom: '1px solid var(--lk-border)',
+  minHeight: 34,
+};
+
+function isAiSpecPath(path: string): boolean {
+  return path.includes('/.specs/') && /\.(md|mdx)$/i.test(path);
+}
+
+function basename(path: string): string {
+  const idx = path.lastIndexOf('/');
+  return idx >= 0 ? path.slice(idx + 1) : path;
+}
+
+interface CodeEditorAreaProps {
+  /** Cursor-position reporter — wired to the Status bar `Ln X, Col Y` cell. */
+  onCursorChange?: (line: number, col: number) => void;
+}
+
+/**
+ * CodeEditorArea — re-skin of tabs + Monaco. Reuses `useEditorTabs`
+ * (EditorContext) and `useMonacoEditor` from v0 so Monaco behaviour stays
+ * intact; only the tabs bar is restyled to the mock (34px, accent
+ * top-border on active, Sparkles on AI spec files).
+ */
+export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
+  const { openFiles, activeFilePath, setActiveFile, closeFile, markDirty } = useEditorTabs();
+
+  const onContentChange = useCallback(
+    (path: string) => {
+      markDirty(path, true);
+    },
+    [markDirty],
+  );
+
+  const {
+    containerRef,
+    openFile: monacoOpen,
+    closeFile: monacoClose,
+    getContent,
+  } = useMonacoEditor({
+    onCursorChange,
+    onContentChange,
+  });
+
+  useEffect(() => {
+    if (!activeFilePath) return;
+    const file = openFiles.find((f) => f.path === activeFilePath);
+    if (!file) return;
+
+    const existing = getContent(activeFilePath);
+    if (existing !== null) {
+      monacoOpen(activeFilePath, existing, file.language);
+      return;
+    }
+
+    trpcClient.filesystemRouter.readFile.query({ path: activeFilePath }).then((content) => {
+      monacoOpen(activeFilePath, content ?? '', file.language);
+    });
+  }, [activeFilePath, getContent, monacoOpen, openFiles]);
+
+  const handleCloseTab = useCallback(
+    (e: MouseEvent, path: string) => {
+      e.stopPropagation();
+      monacoClose(path);
+      closeFile(path);
+    },
+    [closeFile, monacoClose],
+  );
+
+  return (
+    <div style={containerStyle}>
+      <div style={tabsBarStyle}>
+        {openFiles.map((tab) => {
+          const active = tab.path === activeFilePath;
+          const ai = isAiSpecPath(tab.path);
+          return (
+            <button
+              key={tab.path}
+              type="button"
+              onClick={() => setActiveFile(tab.path)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '0 12px',
+                background: active ? 'var(--lk-bg)' : 'transparent',
+                border: 0,
+                borderRight: '1px solid var(--lk-border)',
+                borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
+                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                fontSize: 11.5,
+                fontFamily: 'var(--lk-ff-mono)',
+                cursor: 'pointer',
+              }}
+            >
+              <Icon name="File" size="sm" style={{ color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+              <span>{basename(tab.path)}</span>
+              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)' }} />}
+              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10 }} />}
+              <button
+                type="button"
+                aria-label={`Close ${basename(tab.path)}`}
+                onClick={(e) => handleCloseTab(e, tab.path)}
+                style={{
+                  marginLeft: 2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 14,
+                  height: 14,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-4)',
+                  cursor: 'pointer',
+                  borderRadius: 3,
+                }}
+              >
+                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+              </button>
+            </button>
+          );
+        })}
+        <div style={{ flex: 1 }} />
+      </div>
+      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        <div ref={containerRef} style={{ flex: 1, minHeight: 0 }} />
+        {openFiles.length === 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              fontSize: 12.5,
+              color: 'var(--lk-fg-3)',
+            }}
+          >
+            <span>Open a file from the explorer to start editing</span>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-4)' }}>Ctrl+P to quick open</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -16,6 +16,45 @@ self.MonacoEnvironment = {
   },
 };
 
+const compilerOptions: monaco.typescript.CompilerOptions = {
+  target: monaco.typescript.ScriptTarget.ESNext,
+  module: monaco.typescript.ModuleKind.ESNext,
+  moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
+  jsx: monaco.typescript.JsxEmit.ReactJSX,
+  baseUrl: '/',
+  paths: {
+    '@/*': ['/src/*'],
+    '@client/*': ['/src/client/*'],
+    '@server/*': ['/src/server/*'],
+  },
+  allowNonTsExtensions: true,
+  allowJs: true,
+  esModuleInterop: true,
+  allowSyntheticDefaultImports: true,
+  skipLibCheck: true,
+  strict: true,
+  experimentalDecorators: true,
+  emitDecoratorMetadata: true,
+};
+
+const diagnosticsOptions: monaco.typescript.DiagnosticsOptions = {
+  noSemanticValidation: false,
+  noSyntaxValidation: false,
+  diagnosticCodesToIgnore: [2307, 2792],
+};
+
+monaco.typescript.typescriptDefaults.setCompilerOptions(compilerOptions);
+monaco.typescript.javascriptDefaults.setCompilerOptions(compilerOptions);
+monaco.typescript.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+monaco.typescript.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
+
+function toVirtualUri(path: string): monaco.Uri {
+  const srcIndex = path.indexOf('/src/');
+  if (srcIndex >= 0) return monaco.Uri.file(path.slice(srcIndex));
+  if (path.startsWith('~/')) return monaco.Uri.file(path.slice(1));
+  return monaco.Uri.file(path);
+}
+
 interface UseMonacoEditorOptions {
   onCursorChange?: (line: number, col: number) => void;
   onContentChange?: (path: string, content: string) => void;
@@ -66,7 +105,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
 
       let model = modelsRef.current.get(path);
       if (!model) {
-        const uri = monaco.Uri.file(path);
+        const uri = toVirtualUri(path);
         model = monaco.editor.createModel(content, language, uri);
         model.onDidChangeContent(() => {
           options.onContentChange?.(path, model?.getValue() ?? '');
