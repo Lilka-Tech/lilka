@@ -1,8 +1,9 @@
-import { rm, stat } from 'node:fs/promises';
+import { realpath, rm, stat } from 'node:fs/promises';
+import { relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
-import { FileValidationService } from '../services/file-validation.service';
+import { ALLOWED_BASE_PATHS, FileValidationService } from '../services/file-validation.service';
 
 @Injectable()
 export class DeleteFileUseCase {
@@ -21,6 +22,20 @@ export class DeleteFileUseCase {
         this.logger.error(`error=Cannot delete directories with deleteFile. Use a dedicated endpoint.`);
         throw new Error('Cannot delete directories with deleteFile. Use a dedicated endpoint.');
       }
+
+      const resolvedReal = await realpath(validatedPath);
+      const withinAllowed = ALLOWED_BASE_PATHS.some((base) => {
+        try {
+          const rel = relative(base, resolvedReal);
+          return !rel.startsWith('..');
+        } catch {
+          return false;
+        }
+      });
+      if (!withinAllowed) {
+        throw new Error(`Refusing to delete file whose target resolves outside allowed bases: "${resolvedReal}"`);
+      }
+
       await rm(validatedPath);
       this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
       this.logger.info(`completed`);

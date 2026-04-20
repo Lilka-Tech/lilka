@@ -28,6 +28,8 @@ export class FilesystemResponseDto {
 
   static WriteFileResponse = z.object({ success: z.boolean() });
   static DeleteFileResponse = z.object({ success: z.boolean() });
+  static DeleteDirectoryResponse = z.object({ success: z.boolean() });
+  static CreateDirectoryResponse = z.object({ success: z.boolean() });
   static MoveFileResponse = z.object({ success: z.boolean() });
 
   static SearchResultResponse = z.object({

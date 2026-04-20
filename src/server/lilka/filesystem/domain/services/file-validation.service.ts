@@ -1,10 +1,12 @@
+import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
-const ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
+export const ALLOWED_BASE_PATHS: readonly string[] = [process.cwd(), homedir()];
 const MAX_PATH_LENGTH = 4096;
+const DENYLISTED_SEGMENTS: readonly string[] = ['.ssh', '.aws', '.gnupg', '.gitconfig'];
 
 @Injectable()
 export class FileValidationService {
@@ -17,10 +19,19 @@ export class FileValidationService {
     }
 
     const expandedPath = userPath.startsWith('~') ? userPath.replace('~', homedir()) : userPath;
-    const resolved = resolve(expandedPath);
+    const lexicallyResolved = resolve(expandedPath);
+    // realpathSync follows symlinks; if the target doesn't exist yet, fall back
+    // to the lexically-resolved path (still validated against the allow-list).
+    let resolved: string;
+    try {
+      resolved = realpathSync(lexicallyResolved);
+    } catch {
+      resolved = lexicallyResolved;
+    }
     const isAllowed = ALLOWED_BASE_PATHS.some((basePath) => {
       try {
-        return relative(basePath, resolved).startsWith('..') === false;
+        const rel = relative(basePath, resolved);
+        return rel === '' || (!rel.startsWith('..') && !resolve(rel).startsWith('..'));
       } catch {
         return false;
       }
@@ -28,6 +39,11 @@ export class FileValidationService {
 
     if (!isAllowed) {
       throw new Error(`Access to path "${userPath}" is not allowed`);
+    }
+
+    const segments = resolved.split('/').filter(Boolean);
+    if (segments.some((s) => DENYLISTED_SEGMENTS.includes(s))) {
+      throw new Error(`Access to path "${userPath}" is denied (sensitive directory)`);
     }
 
     return resolved;
