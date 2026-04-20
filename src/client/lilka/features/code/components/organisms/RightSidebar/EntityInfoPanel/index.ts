@@ -1,1 +1,0 @@
-export { EntityInfoPanel } from './EntityInfoPanel';

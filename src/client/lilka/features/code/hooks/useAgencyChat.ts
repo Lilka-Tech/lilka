@@ -2,8 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
-import { executeStream } from '@/client/lilka/utils/stream';
-import type { EntitySelection } from '../components/organisms/RightSidebar/EntityPicker';
+import { executeStream, type StreamController } from '@/client/lilka/utils/stream';
+import type { EntitySelection } from '../types';
 
 function formatErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
@@ -32,13 +32,21 @@ function buildMessageFromState(s: StreamTrackingState, prevTimestamp: Date | und
   };
 }
 
+interface AgencyStepContext {
+  stepKey: string;
+  agentName: string;
+  agentInput: string;
+}
+
 export function useAgencyChat() {
   const [messages, setMessages] = useState<ChatMessageWithChunks[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [selection, setSelection] = useState<EntitySelection | null>(null);
   const taskIdRef = useRef<string | null>(null);
+  const stepContextRef = useRef<AgencyStepContext | null>(null);
 
   const createTask = trpc.tasksRouter.createTask.useMutation();
+  const streamControllerRef = useRef<StreamController | null>(null);
 
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
     { id: selection?.id ?? '' },
@@ -47,10 +55,19 @@ export function useAgencyChat() {
     },
   );
 
-  // Stream handler for single-agent mode
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
     setMessages((prev) => {
       const lastMsg = prev[prev.length - 1];
+      const stepCtx = stepContextRef.current;
+
+      if (stepCtx) {
+        if (lastMsg?.role === 'assistant' && !lastMsg.isError && lastMsg.stepKey === stepCtx.stepKey) {
+          const msgData = buildMessageFromState(s, lastMsg.timestamp);
+          return [...prev.slice(0, -1), { ...msgData, agentName: stepCtx.agentName, agentInput: stepCtx.agentInput, stepKey: stepCtx.stepKey }];
+        }
+        return prev;
+      }
+
       const prevTimestamp = lastMsg?.role === 'assistant' && !lastMsg.isError ? lastMsg.timestamp : undefined;
       const msgData = buildMessageFromState(s, prevTimestamp);
       if (lastMsg?.role === 'assistant' && !lastMsg.isError) {
@@ -78,7 +95,6 @@ export function useAgencyChat() {
 
       try {
         if (selection.type === 'agent') {
-          // Single agent streaming with full event handling
           if (!taskIdRef.current) {
             const task = await createTask.mutateAsync({ type: 'raw' });
             if (!task) throw new Error('Task creation failed');
@@ -86,7 +102,7 @@ export function useAgencyChat() {
           }
 
           streamHandler.reset();
-          await executeStream({
+          streamControllerRef.current = executeStream({
             input: {
               taskId: taskIdRef.current,
               userPrompt: prompt,
@@ -98,8 +114,11 @@ export function useAgencyChat() {
             onSubagentEvent: streamHandler.handleSubagentEvent,
             onError: (err) => addErrorMessage(err),
           });
+
+          if (streamControllerRef.current?.promise) {
+            await streamControllerRef.current.promise;
+          }
         } else {
-          // Agency mode: run steps sequentially
           const agency = agencyQuery.data;
           if (!agency) {
             addErrorMessage(new Error('Agency data not loaded yet.'));
@@ -124,42 +143,56 @@ export function useAgencyChat() {
             const agent = step.agent;
             if (!agent) continue;
             const agentName = agent.name || step.name || 'Agent';
+            const stepKey = crypto.randomUUID();
+            const stepInput = currentInput;
 
-            let fullResponse = '';
-            await executeStream({
+            streamHandler.reset();
+            stepContextRef.current = { stepKey, agentName, agentInput: stepInput };
+
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: 'assistant' as const,
+                content: '',
+                timestamp: new Date(),
+                agentName,
+                agentInput: stepInput,
+                stepKey,
+                parts: [],
+              },
+            ]);
+
+            streamControllerRef.current = executeStream({
               input: {
                 taskId: task.id,
-                userPrompt: currentInput,
+                userPrompt: stepInput,
                 agentId: agent.id,
                 ...(activeFilePath ? { context: { currentPath: activeFilePath } } : {}),
               },
-              onChunk: (chunk) => {
-                fullResponse += chunk;
-                setMessages((prev) => {
-                  const lastMsg = prev[prev.length - 1];
-                  if (lastMsg?.role === 'assistant' && !lastMsg.isError && lastMsg.agentName === agentName) {
-                    return [...prev.slice(0, -1), { ...lastMsg, content: fullResponse }];
-                  }
-                  return [
-                    ...prev,
-                    {
-                      role: 'assistant' as const,
-                      content: fullResponse,
-                      timestamp: new Date(),
-                      agentName,
-                    },
-                  ];
-                });
-              },
+              onChunk: streamHandler.handleChunk,
+              onStreamEvent: streamHandler.handleStreamEvent,
+              onSubagentEvent: streamHandler.handleSubagentEvent,
               onError: (err) => addErrorMessage(err),
             });
 
-            currentInput = fullResponse;
+            if (streamControllerRef.current?.promise) {
+              await streamControllerRef.current.promise;
+            }
+
+            const trimmed = streamHandler.stateRef.current.fullResponse.trim();
+            if (!trimmed) {
+              addErrorMessage(new Error(`O step "${agentName}" não produziu texto de saída — os steps seguintes foram pulados.`));
+              break;
+            }
+            currentInput = trimmed;
           }
+          stepContextRef.current = null;
         }
       } catch (err) {
         addErrorMessage(err);
       } finally {
+        stepContextRef.current = null;
+        streamControllerRef.current = null;
         setIsStreaming(false);
       }
     },
@@ -171,6 +204,10 @@ export function useAgencyChat() {
     taskIdRef.current = null;
   }, []);
 
+  const stopGeneration = useCallback(() => {
+    streamControllerRef.current?.cancel();
+  }, []);
+
   return {
     messages,
     isStreaming,
@@ -178,5 +215,6 @@ export function useAgencyChat() {
     setSelection,
     sendMessage,
     clearMessages,
+    stopGeneration,
   };
 }

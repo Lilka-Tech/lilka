@@ -1,5 +1,5 @@
 import { trpc } from '@/client/lilka/service';
-import type { EntitySelection } from '../components/organisms/RightSidebar/EntityPicker';
+import type { EntitySelection } from '../types';
 
 export const useEntityInfoData = (selection: EntitySelection | null) => {
   const { data: agent } = trpc.agentRouter.queryAgentById.useQuery(
