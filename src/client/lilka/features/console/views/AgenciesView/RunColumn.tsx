@@ -7,7 +7,7 @@ import { StepCard, type StepCardData } from './StepCard';
 export interface RunColumnData {
   taskId: string;
   label: string;
-  status: 'running' | 'done' | 'error' | 'queued';
+  status: 'running' | 'done' | 'error' | 'queued' | 'cancelled';
   /** Short display id (e.g. `r_4891`). */
   shortId: string;
   /** When this run started — human-formatted. */
@@ -19,6 +19,12 @@ export interface RunColumnData {
 export interface RunColumnProps {
   data: RunColumnData;
   onOpenStep?: (step: StepCardData) => void;
+  /** Re-runs the task when status is `error` or `cancelled`. */
+  onRetry?: () => void;
+  /** Cancels the task when status is `running` or `queued`. */
+  onCancel?: () => void;
+  /** Disables the retry/cancel buttons while a mutation is in flight. */
+  isActionPending?: boolean;
 }
 
 const STATUS_MAP: Record<RunColumnData['status'], { label: string; dot: DotStatus; color: string }> = {
@@ -26,6 +32,7 @@ const STATUS_MAP: Record<RunColumnData['status'], { label: string; dot: DotStatu
   done: { label: 'Concluído', dot: 'ok', color: 'var(--lk-ok)' },
   error: { label: 'Erro', dot: 'err', color: 'var(--lk-err)' },
   queued: { label: 'Fila', dot: 'idle', color: 'var(--lk-fg-3)' },
+  cancelled: { label: 'Cancelado', dot: 'idle', color: 'var(--lk-fg-3)' },
 };
 
 const columnStyle: CSSProperties = {
@@ -57,9 +64,11 @@ const bodyStyle: CSSProperties = {
  * agency steps, overlaid with this task's status. Mirrors mock `RunColumn`
  * (execution.jsx:63-114) with the real-data caveats in ExecutionTab.
  */
-export function RunColumn({ data, onOpenStep }: RunColumnProps) {
+export function RunColumn({ data, onOpenStep, onRetry, onCancel, isActionPending }: RunColumnProps) {
   const status = STATUS_MAP[data.status];
   const doneCount = data.steps.filter((s) => s.status === 'done').length;
+  const canCancel = data.status === 'running' || data.status === 'queued';
+  const canRetry = data.status === 'error' || data.status === 'cancelled';
 
   return (
     <div style={columnStyle}>
@@ -76,11 +85,35 @@ export function RunColumn({ data, onOpenStep }: RunColumnProps) {
         <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', display: 'flex', gap: 8, alignItems: 'center' }}>
           <span>{data.startedLabel}</span>
         </div>
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
           <span>
             {doneCount}/{data.steps.length} steps
           </span>
           <div style={{ flex: 1 }} />
+          {canCancel && onCancel && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<Icon name="X" size="sm" />}
+              onClick={onCancel}
+              disabled={isActionPending}
+              aria-label="Cancelar execução"
+            >
+              Cancelar
+            </Button>
+          )}
+          {canRetry && onRetry && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<Icon name="Refresh" size="sm" />}
+              onClick={onRetry}
+              disabled={isActionPending}
+              aria-label="Re-rodar execução"
+            >
+              Re-rodar
+            </Button>
+          )}
           <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Dots2" size="sm" />} aria-label="Mais opções" />
         </div>
       </div>

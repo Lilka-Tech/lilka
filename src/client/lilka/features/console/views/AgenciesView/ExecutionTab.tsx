@@ -18,7 +18,7 @@ import { StreamDrawer } from './StreamDrawer';
  */
 interface TaskLike {
   id: string;
-  status: 'pending' | 'running' | 'completed' | 'failed';
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
   input: string | null;
   output?: string | null;
   agencyId?: string | null;
@@ -70,11 +70,13 @@ interface OpenStepContext {
  * - running   → running
  * - completed → done
  * - failed    → error
+ * - cancelled → skipped (StatusKind has no dedicated cancelled chip yet)
  */
 function mapTaskStatus(status: TaskLike['status']): StatusKind {
   if (status === 'pending') return 'queued';
   if (status === 'running') return 'running';
   if (status === 'completed') return 'done';
+  if (status === 'cancelled') return 'skipped';
   return 'error';
 }
 
@@ -103,7 +105,7 @@ function buildStepCards(task: TaskLike, steps: StepResponse[], agentMap: Map<str
       status = mappedStatus;
     } else if (task.status === 'completed') {
       status = 'done';
-    } else if (task.status === 'failed') {
+    } else if (task.status === 'failed' || task.status === 'cancelled') {
       status = 'skipped';
     } else {
       status = 'queued';
@@ -141,6 +143,7 @@ function toRunStatus(status: TaskLike['status']): RunColumnData['status'] {
   if (status === 'completed') return 'done';
   if (status === 'running') return 'running';
   if (status === 'failed') return 'error';
+  if (status === 'cancelled') return 'cancelled';
   return 'queued';
 }
 
@@ -154,6 +157,13 @@ export function ExecutionTab({ agency }: ExecutionTabProps) {
   const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId: agency.id });
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agency.id);
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+
+  const retryMutation = trpc.tasksRouter.retryTask.useMutation({
+    onSuccess: () => utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId: agency.id }),
+  });
+  const cancelMutation = trpc.tasksRouter.cancelTask.useMutation({
+    onSuccess: () => utils.tasksRouter.queryTasksByAgency.invalidate({ agencyId: agency.id }),
+  });
 
   // Live task updates — invalidate the list query so counts stay in sync.
   trpc.tasksRouter.subscribeToTasks.useSubscription(
@@ -219,7 +229,14 @@ export function ExecutionTab({ agency }: ExecutionTabProps) {
           <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Nenhuma execução recente. Dispare "Nova execução" pra começar.</div>
         )}
         {runs.map((run) => (
-          <RunColumn key={run.taskId} data={run} onOpenStep={(step) => setOpen({ taskId: run.taskId, step })} />
+          <RunColumn
+            key={run.taskId}
+            data={run}
+            onOpenStep={(step) => setOpen({ taskId: run.taskId, step })}
+            onRetry={() => retryMutation.mutate({ id: run.taskId })}
+            onCancel={() => cancelMutation.mutate({ id: run.taskId })}
+            isActionPending={retryMutation.isPending || cancelMutation.isPending}
+          />
         ))}
       </div>
       {open && openStatus && (
