@@ -1,6 +1,6 @@
 import { useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
-import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react';
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, useCallback, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpcClient } from '@/client/lilka/service';
 
@@ -85,30 +85,44 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
     [closeFile, monacoClose],
   );
 
+  const handleTabKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>, path: string) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setActiveFile(path);
+      }
+    },
+    [setActiveFile],
+  );
+
   return (
     <div style={containerStyle}>
-      <div style={tabsBarStyle}>
+      <div style={tabsBarStyle} role="tablist" aria-label="Open files">
         {openFiles.map((tab) => {
           const active = tab.path === activeFilePath;
           const ai = isAiSpecPath(tab.path);
           return (
-            <button
+            <div
               key={tab.path}
-              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={0}
               onClick={() => setActiveFile(tab.path)}
+              onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '0 12px',
                 background: active ? 'var(--lk-bg)' : 'transparent',
-                border: 0,
                 borderRight: '1px solid var(--lk-border)',
                 borderTop: `2px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
                 color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                 fontSize: 11.5,
                 fontFamily: 'var(--lk-ff-mono)',
                 cursor: 'pointer',
+                userSelect: 'none',
+                outline: 'none',
               }}
             >
               <Icon name="File" size="sm" style={{ color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
@@ -134,7 +148,7 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
               >
                 <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
               </button>
-            </button>
+            </div>
           );
         })}
         <div style={{ flex: 1 }} />
