@@ -1,0 +1,65 @@
+import { z } from 'zod';
+
+export namespace ConversationDto {
+  export const Kind = z.enum(['agent', 'agency']);
+
+  export const ToolCall = z.object({
+    name: z.string().max(200),
+    input: z.string().max(100_000),
+    output: z.string().max(200_000).optional(),
+  });
+
+  export const Message = z.object({
+    role: z.enum(['user', 'assistant', 'system', 'tool']),
+    content: z.string().max(100_000),
+    toolCalls: z.array(ToolCall).max(50).optional(),
+    handoff: z.string().max(500).optional(),
+    cost: z.string().max(50).optional(),
+    tokens: z.string().max(50).optional(),
+    durationMs: z.number().optional(),
+    createdAt: z.string(),
+  });
+
+  export const CreateInput = z.object({
+    title: z.string().min(1).max(200),
+    kind: Kind,
+    targetId: z.uuid(),
+  });
+
+  export const UpdateInput = z.object({
+    id: z.uuid(),
+    title: z.string().min(1).max(200).optional(),
+    pinned: z.boolean().optional(),
+  });
+
+  export const AppendMessageInput = z.object({
+    conversationId: z.uuid(),
+    message: Message,
+  });
+
+  export const GetByIdInput = z.object({ id: z.uuid() });
+  export const DeleteInput = z.object({ id: z.uuid() });
+
+  export const MutationCreateConversationInput = CreateInput;
+  export const MutationUpdateConversationInput = UpdateInput;
+  export const MutationDeleteConversationInput = DeleteInput;
+  export const MutationAppendMessageInput = AppendMessageInput;
+  export const QueryConversationByIdInput = GetByIdInput;
+}
+
+export type CreateConversationInput = z.infer<typeof ConversationDto.CreateInput>;
+export type UpdateConversationInput = z.infer<typeof ConversationDto.UpdateInput>;
+export type AppendMessageInput = z.infer<typeof ConversationDto.AppendMessageInput>;
+export type ConversationKindInput = z.infer<typeof ConversationDto.Kind>;
+export type ConversationMessageInput = z.infer<typeof ConversationDto.Message>;
+
+export const ConversationKindSchema = ConversationDto.Kind;
+export const ConversationMessageSchema = ConversationDto.Message;
+export const CreateConversationSchema = ConversationDto.CreateInput;
+export const UpdateConversationSchema = ConversationDto.UpdateInput;
+export const AppendMessageSchema = ConversationDto.AppendMessageInput;
+export const MutationCreateConversationInput = ConversationDto.MutationCreateConversationInput;
+export const MutationUpdateConversationInput = ConversationDto.MutationUpdateConversationInput;
+export const MutationDeleteConversationInput = ConversationDto.MutationDeleteConversationInput;
+export const MutationAppendMessageInput = ConversationDto.MutationAppendMessageInput;
+export const QueryConversationByIdInput = ConversationDto.QueryConversationByIdInput;

@@ -1,0 +1,58 @@
+import { Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { ConversationEntity } from '../entities/conversation.entity';
+import { ConversationRepository } from '../repositories/conversation.repository';
+import type { ConversationAppendMessageData } from '../types/conversation.type';
+import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
+
+export type { ConversationAppendMessageData };
+
+const MAX_MESSAGES_PER_CONVERSATION = 2000;
+
+@Injectable()
+export class AppendMessageUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly conversationRepository: ConversationRepository,
+    private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
+  ) {
+    this.logger.setContext(AppendMessageUseCase.name);
+  }
+
+  async execute(data: ConversationAppendMessageData): Promise<ConversationEntity> {
+    this.logger.info(`input=${JSON.stringify({ conversationId: data.conversationId, role: data.message.role })}`);
+    try {
+      const conversation = await this.conversationRepository.findById(data.conversationId);
+      if (!conversation) {
+        this.logger.error(`error=Conversation ${data.conversationId} not found`);
+        throw new NotFoundException(`Conversation ${data.conversationId} not found`);
+      }
+
+      const existing = conversation.messages ?? [];
+      if (existing.length >= MAX_MESSAGES_PER_CONVERSATION) {
+        this.logger.error(`error=Conversation ${data.conversationId} reached message cap`);
+        throw new PayloadTooLargeException(
+          `Conversation has reached the maximum of ${MAX_MESSAGES_PER_CONVERSATION} messages`,
+        );
+      }
+      const nextMessages = [...existing, data.message];
+
+      await this.conversationRepository.update(data.conversationId, {
+        messages: nextMessages,
+        updatedAt: new Date(),
+      });
+
+      const updated = await this.queryConversationByIdUseCase.execute(data.conversationId);
+      if (!updated) {
+        this.logger.error(`error=Conversation ${data.conversationId} not found after append`);
+        throw new NotFoundException(`Conversation ${data.conversationId} not found`);
+      }
+
+      this.logger.info(`completed messageCount=${nextMessages.length}`);
+      return updated;
+    } catch (error) {
+      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+  }
+}
