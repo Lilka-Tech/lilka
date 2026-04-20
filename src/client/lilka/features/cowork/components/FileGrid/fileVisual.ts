@@ -10,7 +10,7 @@
  * Mirrors the mock palette in `cowork-mode.jsx:184-193`.
  */
 
-export type FileVisualKind = 'pdf' | 'doc' | 'sheet' | 'img' | 'video' | 'archive' | 'md' | 'design' | 'folder' | 'other';
+export type FileVisualKind = 'pdf' | 'doc' | 'sheet' | 'img' | 'video' | 'archive' | 'code' | 'design' | 'folder' | 'other';
 
 export interface FileVisual {
   kind: FileVisualKind;
@@ -19,31 +19,43 @@ export interface FileVisual {
 }
 
 // Palette — color per kind follows a simple rule documented by the helper
-// `getFileColor` below. Spreadsheets=green, PDFs=red, images=orange,
-// archives=purple, folders=blue-grey, everything else=neutral grey.
+// `getFileColor` below.
+// Spreadsheets=green, PDFs=red, images=orange, archives=purple,
+// editable docs (incl. markdown)=blue, code/data=yellow, folders=blue-grey,
+// everything else=neutral grey.
 const VISUAL_TABLE: Record<FileVisualKind, { bg: string; ext: string }> = {
   pdf: { bg: 'oklch(0.58 0.2 25)', ext: 'PDF' },
-  doc: { bg: 'oklch(0.5 0.02 300)', ext: 'DOC' },
+  doc: { bg: 'oklch(0.58 0.16 255)', ext: 'DOC' },
   sheet: { bg: 'oklch(0.58 0.14 150)', ext: 'XLS' },
   img: { bg: 'oklch(0.65 0.17 55)', ext: 'IMG' },
   video: { bg: 'oklch(0.65 0.17 55)', ext: 'MP4' },
   archive: { bg: 'oklch(0.55 0.17 300)', ext: 'ZIP' },
-  md: { bg: 'oklch(0.5 0.02 300)', ext: 'MD' },
+  code: { bg: 'oklch(0.78 0.14 90)', ext: 'COD' },
   design: { bg: 'oklch(0.5 0.02 300)', ext: 'SKT' },
   folder: { bg: 'oklch(0.58 0.06 260)', ext: 'DIR' },
   other: { bg: 'oklch(0.5 0.02 300)', ext: 'FILE' },
 };
 
 const EXT_TO_KIND: Record<string, FileVisualKind> = {
+  // documentos PDF (vermelho)
   pdf: 'pdf',
+  // documentos editáveis (azul) — inclui markdown por ser texto editável
   doc: 'doc',
   docx: 'doc',
   rtf: 'doc',
   txt: 'doc',
+  odt: 'doc',
+  pages: 'doc',
+  md: 'doc',
+  mdx: 'doc',
+  markdown: 'doc',
+  // planilhas (verde)
   xls: 'sheet',
   xlsx: 'sheet',
   csv: 'sheet',
   numbers: 'sheet',
+  ods: 'sheet',
+  // imagens (laranja)
   png: 'img',
   jpg: 'img',
   jpeg: 'img',
@@ -51,20 +63,37 @@ const EXT_TO_KIND: Record<string, FileVisualKind> = {
   webp: 'img',
   heic: 'img',
   svg: 'img',
+  bmp: 'img',
+  // vídeo/áudio (laranja também, mantém label MP4)
   mp4: 'video',
   mov: 'video',
   avi: 'video',
   mkv: 'video',
   webm: 'video',
+  // compactados (roxo)
   zip: 'archive',
   tar: 'archive',
   gz: 'archive',
   tgz: 'archive',
   rar: 'archive',
   '7z': 'archive',
-  md: 'md',
-  mdx: 'md',
-  markdown: 'md',
+  dmg: 'archive',
+  iso: 'archive',
+  // código/dados (amarelo)
+  json: 'code',
+  yaml: 'code',
+  yml: 'code',
+  xml: 'code',
+  ts: 'code',
+  tsx: 'code',
+  js: 'code',
+  jsx: 'code',
+  py: 'code',
+  go: 'code',
+  rs: 'code',
+  html: 'code',
+  css: 'code',
+  // design (cinza, mantém comportamento anterior)
   sketch: 'design',
   fig: 'design',
   ai: 'design',
@@ -82,7 +111,9 @@ function kindFromMimeHint(mime: string | undefined): FileVisualKind | null {
   if (m.includes('zip') || m.includes('compressed') || m.includes('archive') || m.includes('gzip') || m.includes('tar')) return 'archive';
   if (m.includes('spreadsheet') || m.includes('excel') || m === 'text/csv') return 'sheet';
   if (m.includes('msword') || m.includes('wordprocessingml') || m === 'application/rtf') return 'doc';
-  if (m === 'text/markdown') return 'md';
+  if (m === 'text/markdown') return 'doc';
+  if (m === 'application/json' || m === 'application/xml' || m === 'text/xml' || m === 'text/yaml' || m === 'application/x-yaml') return 'code';
+  if (m === 'text/html' || m === 'text/css' || m === 'application/javascript' || m === 'text/javascript' || m === 'application/typescript') return 'code';
   return null;
 }
 
