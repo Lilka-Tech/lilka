@@ -31,6 +31,7 @@ import {
   LayoutGrid,
   List,
   Mail,
+  Menu,
   MessageSquare,
   MessageSquareText,
   Minus,
@@ -130,8 +131,10 @@ export const iconMap = {
   Dollar: DollarSign,
   Dots: Ellipsis,
   Dots2: EllipsisVertical,
+  Menu,
   Hash,
   Square,
+  Terminal,
 } as const;
 
 export type IconName = keyof typeof iconMap;
