@@ -33,9 +33,7 @@ export class SkillFilesystemAdapter extends SkillFilesystemContract {
     const skillDir = path.join(this.skillsDir, skillName);
     try {
       await fs.promises.rm(skillDir, { recursive: true, force: true });
-    } catch {
-      // Directory may not exist
-    }
+    } catch {}
     this.logger.info(`completed`);
   }
 

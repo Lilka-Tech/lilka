@@ -40,7 +40,6 @@ export type CreateAgencyInput = z.infer<typeof AgencyDto.CreateInput>;
 export type UpdateAgencyInput = z.infer<typeof AgencyDto.UpdateInput>;
 export type WriteAgencyOutputInput = z.infer<typeof AgencyDto.WriteOutputInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const OutputFormatEnum = AgencyDto.OutputFormatEnum;
 export const CreateAgencySchema = AgencyDto.CreateInput;
 export const UpdateAgencySchema = AgencyDto.UpdateInput;
@@ -51,7 +50,6 @@ export const MutationDeleteAgencyInput = AgencyDto.MutationDeleteAgencyInput;
 export const MutationWriteAgencyOutputInput = AgencyDto.MutationWriteAgencyOutputInput;
 export const QueryAgencyByIdInput = AgencyDto.QueryAgencyByIdInput;
 
-// Backward-compat re-exports from response DTOs
 export { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
 
 import { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';

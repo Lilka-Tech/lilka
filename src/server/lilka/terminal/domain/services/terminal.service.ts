@@ -113,9 +113,7 @@ export class TerminalService {
     if (!session) return;
     try {
       session.process.kill();
-    } catch {
-      // already dead
-    }
+    } catch {}
     for (const d of session.disposables) {
       d.dispose();
     }

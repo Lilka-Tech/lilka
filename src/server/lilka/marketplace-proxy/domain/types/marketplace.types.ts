@@ -1,13 +1,6 @@
 import { z } from 'zod';
 import { LilkaPackageSchema } from '@/server/shared/domain/schemas/package-schemas';
 
-/**
- * Zod schemas and types for the marketplace proxy layer. Mirror the shapes
- * exposed by the standalone marketplace server (see
- * `src/server/marketplace/listings/domain/dtos/listing.dto.ts`) so the
- * lilka AppRouter can type-check calls without importing across boundaries.
- */
-
 export const ListingTypeSchema = z.enum(['agency', 'agent', 'skill']);
 export const ListingStatusSchema = z.enum(['draft', 'published', 'unlisted']);
 

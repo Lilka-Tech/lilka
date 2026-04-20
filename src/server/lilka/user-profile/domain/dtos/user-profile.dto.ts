@@ -17,7 +17,6 @@ export const MutationLinkProfileInput = UserProfileDtoHelper.MutationLinkProfile
 
 export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> & DomainLinkProfileInput;
 
-// Backward-compat re-exports from response DTOs
 import { UserProfileResponseDto } from '../../inbound/response-dtos/user-profile.response-dto';
 export const QueryProfileOutput = UserProfileResponseDto.QueryProfileResponse;
 export const MutationLinkProfileOutput = UserProfileResponseDto.MutationLinkProfileResponse;

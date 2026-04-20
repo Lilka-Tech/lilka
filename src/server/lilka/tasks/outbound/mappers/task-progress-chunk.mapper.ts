@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { AppStreamToolApprovalRequest, SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
+import type { SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
 import { TaskProgressMapperContract } from '../../domain/contracts/task-progress-mapper.contract';
 import type { TaskProgressChunk } from '../../domain/types/task-progress-chunk.type';
 
-export type TaskStreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent | AppStreamToolApprovalRequest;
+export type TaskStreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent;
 
 @Injectable()
 export class TaskProgressChunkMapper extends TaskProgressMapperContract {

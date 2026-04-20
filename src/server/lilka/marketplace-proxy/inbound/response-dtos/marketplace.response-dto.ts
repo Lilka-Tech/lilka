@@ -9,11 +9,6 @@ import {
   SearchListingsInputSchema,
 } from '../../domain/types/marketplace.types';
 
-/**
- * Static schema aggregator for the marketplace proxy router. Keeps the
- * zod schemas referenced by `nestjs-trpc` decorators side-by-side (the
- * generator requires top-level imports of schema identifiers).
- */
 export class MarketplaceResponseDto {
   static BrowseListingsInput = BrowseListingsInputSchema;
   static BrowseListingsOutput = BrowseListingsOutputSchema;

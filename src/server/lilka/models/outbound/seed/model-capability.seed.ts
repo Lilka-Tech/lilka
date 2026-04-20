@@ -96,7 +96,6 @@ export class ModelCapabilitySeed {
   }
 
   private findMatch(providerName: string, modelName: string, lookup: Map<string, OpenRouterModel>): OpenRouterModel | null {
-    // 1. Direct lookup: model name is already a full OpenRouter ID (e.g. openrouter provider stores "xiaomi/mimo-v2-omni")
     const direct = lookup.get(modelName);
     if (direct) {
       return direct;
@@ -108,7 +107,6 @@ export class ModelCapabilitySeed {
       if (exact) return exact;
     }
 
-    // 3. Fuzzy: match by model name suffix across all OpenRouter entries
     for (const [id, model] of lookup) {
       const suffix = id.split('/').slice(1).join('/');
       if (suffix === modelName) {

@@ -5,11 +5,6 @@ import { MarketplaceContract } from '../../domain/contracts/marketplace.contract
 import type { BrowseListingsInput, InstallPackageInput, PublishListingInput, SearchListingsInput } from '../../domain/types/marketplace.types';
 import { MarketplaceResponseDto } from '../response-dtos/marketplace.response-dto';
 
-/**
- * tRPC router exposing the marketplace proxy to lilka's AppRouter.
- * All procedures delegate to `MarketplaceContract`, which is implemented
- * by `MarketplaceHttpAdapter` (HTTP calls to the standalone marketplace).
- */
 @Router({ alias: 'marketplaceRouter' })
 export class MarketplaceRouter {
   constructor(

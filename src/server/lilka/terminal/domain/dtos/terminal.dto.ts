@@ -28,14 +28,12 @@ export type TerminalResizeInput = z.infer<typeof TerminalDtoHelper.TerminalResiz
 export type TerminalDestroyInput = z.infer<typeof TerminalDtoHelper.TerminalDestroyInput>;
 export type TerminalSubscribeInput = z.infer<typeof TerminalDtoHelper.TerminalSubscribeInput>;
 
-// tRPC re-exports
 export const CreateTerminalInput = TerminalDtoHelper.CreateTerminalInput;
 export const TerminalDestroyInput = TerminalDtoHelper.TerminalDestroyInput;
 export const TerminalResizeInput = TerminalDtoHelper.TerminalResizeInput;
 export const TerminalSubscribeInput = TerminalDtoHelper.TerminalSubscribeInput;
 export const TerminalWriteInput = TerminalDtoHelper.TerminalWriteInput;
 
-// Backward-compat re-exports from response DTOs
 import { TerminalResponseDto } from '../../inbound/response-dtos/terminal.response-dto';
 export const TerminalSessionOutput = TerminalResponseDto.TerminalSessionResponse;
 export const TerminalDataOutput = TerminalResponseDto.TerminalDataResponse;

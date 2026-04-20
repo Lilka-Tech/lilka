@@ -19,7 +19,6 @@ export const PackageModelRefSchema = z.object({
 
 export const PackageToolRefSchema = z.object({
   toolName: z.string().min(1),
-  needsApproval: z.boolean(),
 });
 
 export const PackageAgentSchema = z.object({
@@ -127,7 +126,6 @@ export const MutationImportPackageInput = LilkaPackageSchema;
 export const MutationValidatePackageInput = LilkaPackageSchema;
 export const QueryExportInput = z.string();
 
-// Output schemas (formerly from response DTOs)
 export const MutationImportPackageOutput = z.object({
   createdIds: z.record(z.string(), z.array(z.string())),
   warnings: z.array(z.string()),

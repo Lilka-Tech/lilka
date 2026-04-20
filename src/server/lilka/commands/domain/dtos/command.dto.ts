@@ -26,7 +26,6 @@ export namespace CommandDto {
 export type CreateCommandInput = z.infer<typeof CommandDto.CreateInput>;
 export type UpdateCommandInput = z.infer<typeof CommandDto.UpdateInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateCommandSchema = CommandDto.CreateInput;
 export const UpdateCommandSchema = CommandDto.UpdateInput;
 export const MutationCreateCommandInput = CommandDto.MutationCreateCommandInput;
@@ -35,7 +34,6 @@ export const MutationDeleteCommandInput = CommandDto.MutationDeleteCommandInput;
 export const QueryCommandByIdInput = CommandDto.QueryCommandByIdInput;
 export const QueryCommandsByAgentInput = CommandDto.QueryCommandsByAgentInput;
 
-// Backward-compat re-exports from response DTOs
 import { CommandResponseDto } from '../../inbound/response-dtos/command.response-dto';
 export const MutationCreateCommandOutput = CommandResponseDto.MutationCreateCommandOutput;
 export const MutationUpdateCommandOutput = CommandResponseDto.MutationUpdateCommandOutput;

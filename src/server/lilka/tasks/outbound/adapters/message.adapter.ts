@@ -1,23 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { MessageService } from '@/server/lilka/messages/domain/services/message.service';
-import type { StreamInput } from '@/server/lilka/messages/domain/types/stream-input.type';
+import type { StreamInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
+import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
 import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { MessageContract } from '../../domain/contracts/message.contract';
 
 @Injectable()
-export class MessageAdapter extends MessageContract {
+export class MessageAdapter implements MessageContract {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly messageService: MessageService,
-  ) {
-    super();
-  }
+    private readonly generateStreamUseCase: GenerateStreamUseCase,
+  ) {}
 
   async *generateStream(input: StreamInput): AsyncGenerator<DomainStreamChunk, string, unknown> {
     this.logger.info(`taskId=${input.taskId} agentId=${input.agentId}`);
     try {
-      const result = yield* this.messageService.generateStream(input);
+      const result = yield* this.generateStreamUseCase.execute(input);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

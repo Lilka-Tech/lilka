@@ -110,8 +110,6 @@ export class ExecuteTaskUseCase {
         this.forwardChunk(taskId, value);
       }
     } finally {
-      // Ensure the underlying stream generator is closed if we throw mid-iteration.
-      // Passing the current input as TReturn satisfies the generator contract.
       await iterator.return?.(nextInput);
     }
     return nextInput;

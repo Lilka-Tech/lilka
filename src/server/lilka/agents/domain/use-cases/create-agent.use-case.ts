@@ -47,7 +47,6 @@ export class CreateAgentUseCase {
           data.toolPermissions.map((tp) => ({
             agentId: saved.id,
             toolId: tp.toolId,
-            needsApproval: tp.needsApproval,
           })),
         );
       }

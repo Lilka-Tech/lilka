@@ -53,7 +53,6 @@ export type CreateTaskInput = z.infer<typeof TaskDto.CreateInput>;
 export type UpdateTaskInput = z.infer<typeof TaskDto.UpdateInput>;
 export type QueryTasksInput = z.infer<typeof TaskDto.QueryTasksInput>;
 
-// tRPC re-exports: expose namespace members as top-level consts
 export const CreateTaskSchema = TaskDto.CreateInput;
 export const UpdateTaskSchema = TaskDto.UpdateInput;
 export const TaskTypeEnum = TaskDto.TaskTypeEnum;
@@ -70,7 +69,6 @@ export const SubscriptionTasksUpdatedInput = TaskDto.SubscriptionTasksUpdatedInp
 export const SubscriptionTaskProgressInput = TaskDto.SubscriptionTaskProgressInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 
-// Response schemas - defined first to avoid TDZ
 const TaskResponse = z.object({
   id: z.string(),
   type: TaskDto.TaskTypeEnum,
@@ -105,7 +103,6 @@ export const TaskProgressResponse = z.object({
   returnToStepId: z.string().optional(),
 });
 
-// Output schemas (formerly from response DTOs)
 export const MutationCreateTaskOutput = TaskResponse.nullable();
 export const MutationCreateTasksOutput = TaskListResponse;
 export const MutationUpdateTaskOutput = TaskResponse;

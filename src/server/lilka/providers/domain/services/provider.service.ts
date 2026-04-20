@@ -11,7 +11,6 @@ import { QueryProvidersUseCase } from '../use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from '../use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from '../use-cases/update-provider.use-case';
 
-// Re-export data types for backward compatibility (adapter/contract import from here).
 export type { ProviderCreateData } from '../types/provider-create-data.type';
 export type { ProviderUpdateData } from '../types/provider-update-data.type';
 export type { SyncAllModelsResult } from '../types/sync-all-models-result.type';

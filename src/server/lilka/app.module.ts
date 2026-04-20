@@ -9,8 +9,11 @@ import { HttpModule } from '@/server/shared/common/http.module';
 import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 import { EnvModule } from '@/server/shared/infrastructure/env/env.module';
 import { AgencyModule } from './agencies/agencies.module';
+import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { CommandsModule } from './commands/commands.module';
+import { ConversationsModule } from './conversations/conversations.module';
+import { CoworkModule } from './cowork/cowork.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { MarketplaceProxyModule } from './marketplace-proxy/marketplace-proxy.module';
 import { McpModule } from './mcp/mcp.module';
@@ -32,7 +35,7 @@ const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
   database: path.join(os.homedir(), '.lilka', 'lilka.db'),
   entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
-  synchronize: false,
+  synchronize: true,
   autoLoadEntities: true,
   logging: false,
 });
@@ -50,8 +53,11 @@ const LogModule = LoggerModule.forRoot({
 
 const DomainModules = [
   AgencyModule,
+  AgencyVersionsModule,
   AgentsModule,
   CommandsModule,
+  ConversationsModule,
+  CoworkModule,
   FilesystemModule,
   MarketplaceProxyModule,
   McpModule,

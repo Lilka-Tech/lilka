@@ -25,9 +25,7 @@ export function registerTerminalWebSocket(fastify: FastifyInstance, terminalServ
       try {
         const text = typeof message === 'string' ? message : message.toString('utf-8');
         terminalService.write(sessionId, text);
-      } catch {
-        // Session may have been destroyed
-      }
+      } catch {}
     });
 
     socket.on('close', () => {
