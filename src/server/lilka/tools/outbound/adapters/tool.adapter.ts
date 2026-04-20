@@ -69,10 +69,6 @@ export class ToolAdapter extends ToolServiceContract {
             }
           },
         });
-
-        if (permission.needsApproval) {
-          result[singleTool.name].needsApproval = true;
-        }
       } catch (err) {
         this.logger.warn(`Failed to build tool ${singleTool?.name}`, err);
       }

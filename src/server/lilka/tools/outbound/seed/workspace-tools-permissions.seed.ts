@@ -6,8 +6,7 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 
-const DEFAULT_AGENT_NAME = 'Assistente Geral';
-const DESTRUCTIVE_TOOLS = ['delete_agency', 'delete_agent', 'delete_step'];
+const DEFAULT_AGENT_NAME = 'General Assistant';
 
 @Injectable()
 export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
@@ -43,7 +42,6 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
       await agentsRepository.saveToolPermission({
         agentId: defaultAgent.id,
         toolId: toolEntity.id,
-        needsApproval: DESTRUCTIVE_TOOLS.includes(toolName),
       });
     }
   }

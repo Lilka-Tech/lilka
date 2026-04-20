@@ -35,9 +35,7 @@ export class FileReadToolsProvider {
             size: stats.size,
             mtime: stats.mtime,
           });
-        } catch {
-          // Intentional: skip entries we can't stat (permission denied, ephemeral files, etc.)
-        }
+        } catch {}
       }
       await dir.close();
       return entries.map((entry) => this.fileValidator.formatDirEntry(entry)).join('\n');
@@ -185,9 +183,6 @@ export class FileReadToolsProvider {
         },
       },
 
-      // file_list and dir_list are kept as separate tools because existing agents
-      // (and tests) reference both names. They share a single implementation via
-      // listDirectoryFormatted to avoid duplication.
       file_list: {
         name: 'file_list',
         description: 'List files in directory',

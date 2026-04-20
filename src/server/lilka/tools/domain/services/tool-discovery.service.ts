@@ -26,7 +26,6 @@ export class ToolDiscoveryService {
     const allTools = this.getAllPermittedTools(permSet);
 
     let result: SearchResult[];
-    // Empty query returns all permitted tools
     if (terms.length === 0) {
       result = allTools.map((tool) => {
         const r: SearchResult = { name: tool.name, description: tool.description };
@@ -53,32 +52,25 @@ export class ToolDiscoveryService {
     return result;
   }
 
-  // Return is a heterogeneous union: the raw tool output (shape-dependent on
-  // the invoked tool) or the structured error envelope below. `unknown` keeps
-  // callers honest; they narrow at the call site.
   async execute(name: string, args: Record<string, unknown>, permissions: string[]): Promise<unknown> {
     this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permissions=${permissions.length}`);
-    // 1. Resolve tool first (so unknown tool takes priority over permission denied)
     const tool = this.resolve(name);
     if (!tool) {
       this.logger.info(`completed`);
       return { error: `Tool "${name}" not found` };
     }
 
-    // 2. Permission check
     if (!permissions.includes(name)) {
       this.logger.info(`completed`);
       return { error: `Permission denied for tool "${name}"` };
     }
 
-    // 3. Validate args
     const validation = this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
       this.logger.info(`completed`);
       return { error: `Validation error: ${validation.message}` };
     }
 
-    // 4. Execute
     try {
       let result: unknown;
       if (this.workspaceDispatcher.has(name)) {
