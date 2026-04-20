@@ -1,74 +1,114 @@
-import { type AppMode, useAppMode } from '@client/lilka/contexts/AppModeContext';
-import { useCallback, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { cn } from '@/client/lilka/lib/utils';
+import type { CSSProperties, KeyboardEvent } from 'react';
+import { useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { APP_MODES, type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 
-const ITEM_BASE =
-  "relative flex h-full min-h-9 cursor-pointer items-center gap-[5px] border-none bg-transparent px-3 font-sans text-[12px] font-normal whitespace-nowrap text-[var(--on-surface-variant)] transition-[opacity,transform,color] duration-120 ease-out after:absolute after:bottom-0 after:left-3 after:right-3 after:h-[1.5px] after:rounded-t-[1px] after:bg-transparent after:transition-[background,transform] after:duration-120 after:ease-out after:content-[''] focus-visible:outline-none motion-reduce:transition-none motion-reduce:after:transition-none";
+interface ModeDescriptor {
+  id: AppMode;
+  label: string;
+  icon: IconName;
+}
 
-const ITEM_ACTIVE = 'font-medium text-[var(--on-surface)] after:bg-[var(--on-surface)]';
+const MODES: readonly ModeDescriptor[] = [
+  { id: 'console', label: 'Console', icon: 'Console' },
+  { id: 'chat', label: 'Chat', icon: 'Chat' },
+  { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
+  { id: 'code', label: 'Code', icon: 'CodeM' },
+];
 
-const ITEM_INACTIVE = 'hover:text-[var(--on-surface)] hover:after:bg-[var(--outline)]';
+const containerStyle: CSSProperties = {
+  position: 'fixed',
+  bottom: 16,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: 50,
+  display: 'flex',
+  gap: 3,
+  padding: 4,
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 12,
+  boxShadow: 'var(--lk-sh-pop)',
+  backdropFilter: 'blur(8px)',
+};
+
+const baseButtonStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  height: 32,
+  padding: '0 12px',
+  border: 'none',
+  borderRadius: 8,
+  fontSize: 12.5,
+  fontWeight: 500,
+  fontFamily: 'var(--lk-ff)',
+  cursor: 'pointer',
+  transition: 'background 0.12s, color 0.12s',
+};
+
+const activeButtonStyle: CSSProperties = {
+  background: 'var(--lk-accent)',
+  color: '#fff',
+};
+
+const inactiveButtonStyle: CSSProperties = {
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+};
 
 export function ModeSwitcher() {
-  const { activeMode, setActiveMode, availableModes } = useAppMode();
+  const { mode, setMode } = useAppMode();
   const navigate = useNavigate();
-  const location = useLocation();
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  useEffect(() => {
-    const currentPath = location.pathname.split('/')[1];
-    if (currentPath && availableModes.find((m) => m.id === currentPath)) {
-      setActiveMode(currentPath as AppMode);
-    }
-  }, [location.pathname, setActiveMode, availableModes]);
-
-  const handleSelectMode = useCallback(
-    (mode: AppMode) => {
-      setActiveMode(mode);
-      navigate(`/${mode}`);
+  const goTo = useCallback(
+    (next: AppMode) => {
+      setMode(next);
+      navigate(`/${next}`);
     },
-    [setActiveMode, navigate],
+    [navigate, setMode],
   );
 
   const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const modes = availableModes.map((m) => m.id);
-      const currentIndex = modes.indexOf(activeMode);
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        const next = modes[(currentIndex + 1) % modes.length];
-        setActiveMode(next);
-        navigate(`/${next}`);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const prev = modes[(currentIndex - 1 + modes.length) % modes.length];
-        setActiveMode(prev);
-        navigate(`/${prev}`);
-      }
+    (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      const total = APP_MODES.length;
+      const nextIndex = (currentIndex + delta + total) % total;
+      const nextMode = MODES[nextIndex]?.id;
+      if (!nextMode) return;
+      goTo(nextMode);
+      buttonRefs.current[nextIndex]?.focus();
     },
-    [activeMode, availableModes, setActiveMode, navigate],
+    [goTo],
   );
 
   return (
-    <div className="flex h-full items-center gap-0" role="tablist" aria-label="Application mode" onKeyDown={handleKeyDown}>
-      {availableModes.map((mode) => {
-        const isActive = mode.id === activeMode;
+    <div role="tablist" aria-label="Modos do aplicativo" style={containerStyle}>
+      {MODES.map((entry, index) => {
+        const isActive = entry.id === mode;
         return (
           <button
-            key={mode.id}
+            ref={(el) => {
+              buttonRefs.current[index] = el;
+            }}
+            key={entry.id}
             type="button"
-            className={cn(ITEM_BASE, isActive ? ITEM_ACTIVE : ITEM_INACTIVE)}
             role="tab"
             aria-selected={isActive}
-            tabIndex={0}
-            onClick={() => handleSelectMode(mode.id)}
+            tabIndex={isActive ? 0 : -1}
+            onClick={() => goTo(entry.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            style={{
+              ...baseButtonStyle,
+              ...(isActive ? activeButtonStyle : inactiveButtonStyle),
+            }}
           >
-            <span className={cn('flex items-center leading-none', isActive ? 'opacity-80' : 'opacity-60')}>
-              <Icon name={mode.icon} size={14} />
-            </span>
-            {mode.label}
+            <Icon name={entry.icon} size="sm" />
+            <span>{entry.label}</span>
           </button>
         );
       })}
