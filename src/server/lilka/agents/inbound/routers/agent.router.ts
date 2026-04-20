@@ -5,7 +5,6 @@ import { z } from 'zod';
 import {
   type CreateAgentInput,
   MutationCreateAgentInput,
-  MutationDeleteAgentInput,
   MutationUpdateAgentInput,
   QueryAgentByIdInput,
   type UpdateAgentInput,

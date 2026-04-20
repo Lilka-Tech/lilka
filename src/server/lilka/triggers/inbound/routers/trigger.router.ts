@@ -5,7 +5,6 @@ import { z } from 'zod';
 import {
   type CreateTriggerInput,
   MutationCreateTriggerInput,
-  MutationDeleteTriggerInput,
   MutationUpdateTriggerInput,
   QueryTriggerByIdInput,
   QueryValidateCronInput,
