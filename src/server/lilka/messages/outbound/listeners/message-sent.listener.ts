@@ -15,11 +15,6 @@ export type MessageAssistantSentPayload = {
   content: string;
 };
 
-/**
- * Persists messages produced by the send flow. Bridging the framework-level
- * `@nestjs/event-emitter` binding lives in the outbound layer so the domain
- * services and use-cases remain decoupled from persistence side effects.
- */
 @Injectable()
 export class MessageSentListener {
   constructor(

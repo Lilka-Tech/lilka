@@ -11,19 +11,6 @@ export type SubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
-export type AppStreamToolApprovalRequest = {
-  type: 'tool-approval-request';
-  requestId: string;
-  taskId: string;
-  toolName: string;
-  args: Record<string, unknown>;
-};
-
-export type ToolApprovalResponse = {
-  requestId: string;
-  approved: boolean;
-};
-
 export type QualityGateResultEvent = {
   type: 'quality-gate-result';
   stepId: string;

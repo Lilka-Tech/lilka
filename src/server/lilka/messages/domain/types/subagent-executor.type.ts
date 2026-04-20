@@ -5,7 +5,7 @@ export interface ExecuteSubagentParams {
   parentAgent: AgentEntity;
   model: ModelEntity;
   prompt: string;
-  systemPrompt?: string;
+  systemPrompt: string;
   depth: number;
 }
 
@@ -14,7 +14,7 @@ export interface ExecuteTeamParams {
   model: ModelEntity;
   objective: string;
   suggestedTasks: string[];
-  leaderSystemPrompt?: string;
+  leaderSystemPrompt: string;
   depth: number;
 }
 

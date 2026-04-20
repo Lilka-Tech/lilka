@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { QueryTaskByIdUseCase } from '@/server/lilka/tasks/domain/use-cases/query-task-by-id.use-case';
@@ -7,13 +7,11 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { TaskContract } from '../../domain/contracts/task.contract';
 
 @Injectable()
-export class TaskAdapter extends TaskContract {
+export class TaskAdapter implements TaskContract {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(QueryTaskByIdUseCase) private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
-  ) {
-    super();
-  }
+    private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
+  ) {}
 
   async findById(id: string): Promise<Result<TaskEntity>> {
     this.logger.info(`id=${id}`);

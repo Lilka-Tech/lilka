@@ -35,7 +35,7 @@ export class SubagentToolHandler implements ChunkHandler {
         parentAgent: this.agent,
         model: this.model,
         prompt: args.prompt ?? '',
-        systemPrompt: args.systemPrompt,
+        systemPrompt: args.systemPrompt ?? '',
         depth: 1,
       });
       let subResult = '';
@@ -50,7 +50,7 @@ export class SubagentToolHandler implements ChunkHandler {
         model: this.model,
         objective: args.objective ?? '',
         suggestedTasks: args.suggestedTasks ?? [],
-        leaderSystemPrompt: args.leaderSystemPrompt,
+        leaderSystemPrompt: args.leaderSystemPrompt ?? '',
         depth: 1,
       });
       let teamResult = '';

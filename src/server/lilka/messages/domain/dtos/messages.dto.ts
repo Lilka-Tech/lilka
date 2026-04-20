@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
 export namespace MessagesDto {
-  export const GenerateMessageStreamOptions = z.object({
-    userPrompt: z.string().min(1, 'User prompt must not be empty'),
-    conversationId: z.uuid(),
+  export const WorkspaceContext = z.object({
+    currentPath: z.string().optional(),
   });
 
-  export const RespondToToolApprovalInput = z.object({
-    requestId: z.string(),
-    approved: z.boolean(),
-    taskId: z.string(),
+  export const StreamInput = z.object({
+    taskId: z.uuid(),
+    userPrompt: z.string().min(1, 'User prompt must not be empty'),
+    agentId: z.uuid(),
+    context: WorkspaceContext.optional(),
   });
 
   export const UpdateMessageInput = z.object({
@@ -17,13 +17,11 @@ export namespace MessagesDto {
     content: z.string(),
   });
 
-  export const MutationRespondToToolApprovalInput = RespondToToolApprovalInput;
+  export const SubscriptionStreamInput = StreamInput;
 }
 
-export type GenerateMessageStreamOptions = z.infer<typeof MessagesDto.GenerateMessageStreamOptions>;
-export type RespondToToolApprovalInput = z.infer<typeof MessagesDto.RespondToToolApprovalInput>;
+export type StreamInput = z.infer<typeof MessagesDto.StreamInput>;
 export type UpdateMessageInput = z.infer<typeof MessagesDto.UpdateMessageInput>;
+export type WorkspaceContext = z.infer<typeof MessagesDto.WorkspaceContext>;
 
-// tRPC re-exports: expose namespace members as top-level consts
-export const GenerateMessageStreamOptionsSchema = MessagesDto.GenerateMessageStreamOptions;
-export const MutationRespondToToolApprovalInput = MessagesDto.MutationRespondToToolApprovalInput;
+export const SubscriptionStreamInput = MessagesDto.SubscriptionStreamInput;
