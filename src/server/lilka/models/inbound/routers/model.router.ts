@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   type CreateModelInput,
   MutationCreateModelInput,
-  MutationDeleteModelInput,
   MutationUpdateModelInput,
   QueryModelByIdInput,
   QueryModelsByProviderInput,
