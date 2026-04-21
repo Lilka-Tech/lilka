@@ -90,9 +90,16 @@ export const PackageAgencySchema: z.ZodType<PackageAgencyType> = z.lazy(() =>
   }),
 );
 
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
 export const LilkaPackageSchema = z
   .object({
-    version: z.literal('1.0'),
+    manifestVersion: z.literal('1.0').default('1.0'),
+    semver: z.string().regex(SEMVER_PATTERN, 'Deve seguir semver (ex. 1.0.0)'),
+    entrypoint: z.object({
+      kind: z.enum(['flow', 'agent', 'skill']),
+      name: z.string().min(1),
+    }),
     type: z.enum(['agency', 'agent', 'skill']),
     exportedAt: z.union([z.date(), z.string().datetime()]).transform((val) => (val instanceof Date ? val : new Date(val))),
     agency: PackageAgencySchema.optional(),
@@ -110,6 +117,15 @@ export const LilkaPackageSchema = z
       return false;
     },
     { message: 'Root entity must be present for the specified type' },
+  )
+  .refine(
+    (data) => {
+      if (data.type === 'agency') return data.entrypoint.kind === 'flow' && data.entrypoint.name === data.agency?.name;
+      if (data.type === 'agent') return data.entrypoint.kind === 'agent' && data.entrypoint.name === data.agent?.name;
+      if (data.type === 'skill') return data.entrypoint.kind === 'skill' && data.entrypoint.name === data.skill?.name;
+      return false;
+    },
+    { message: 'entrypoint.name deve corresponder ao nome do artefato-raiz' },
   );
 
 export type PackageSkillFile = z.infer<typeof PackageSkillFileSchema>;
@@ -124,7 +140,15 @@ export type LilkaPackage = z.infer<typeof LilkaPackageSchema>;
 
 export const MutationImportPackageInput = LilkaPackageSchema;
 export const MutationValidatePackageInput = LilkaPackageSchema;
-export const QueryExportInput = z.string();
+
+/**
+ * Export input accepts either a bare id (legacy) OR a struct carrying the
+ * semver that should stamp the resulting package.
+ */
+export const QueryExportInput = z.union([
+  z.string(),
+  z.object({ id: z.string(), semver: z.string().optional() }),
+]);
 
 export const MutationImportPackageOutput = z.object({
   createdIds: z.record(z.string(), z.array(z.string())),

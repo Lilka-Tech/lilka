@@ -49,7 +49,12 @@ export const PublishListingInputSchema = z.object({
   tags: z.array(z.string()).max(10).default([]),
   price: z.number().int().min(0).default(0),
   currency: z.string().default('usd'),
-  packageJson: z.record(z.string(), z.any()),
+  /**
+   * Tier-0: snapshot imutável conforme LilkaPackageSchema. O cliente chama
+   * `packageRouter.exportAgency/Agent/Skill` para materializar antes de
+   * publicar; o marketplace armazena o blob congelado.
+   */
+  packageJson: LilkaPackageSchema,
 });
 
 export const PublishListingOutputSchema = ListingDetailSchema;

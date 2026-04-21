@@ -13,8 +13,8 @@ export class ExportSkillUseCase {
     private readonly skillPackageMapper: SkillPackageMapperContract,
   ) {}
 
-  async execute(id: string): Promise<LilkaPackage> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
       const skill = await this.packagesRepository.findSkillForExport(id);
 
@@ -23,11 +23,14 @@ export class ExportSkillUseCase {
         throw new Error(`Skill '${id}' not found`);
       }
 
+      const packageSkill = this.skillPackageMapper.toPackageSkill(skill);
       const result = {
-        version: '1.0' as const,
+        manifestVersion: '1.0' as const,
+        semver,
+        entrypoint: { kind: 'skill' as const, name: packageSkill.name },
         type: 'skill' as const,
         exportedAt: new Date(),
-        skill: this.skillPackageMapper.toPackageSkill(skill),
+        skill: packageSkill,
         agents: [] as never[],
         skills: [] as never[],
         commands: [] as never[],

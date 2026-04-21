@@ -12,6 +12,8 @@ export interface MarketplacePublishDialogProps {
 
 type ListingType = 'agency' | 'agent' | 'skill';
 
+const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
 const backdropStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -62,19 +64,24 @@ const typeTabsStyle: CSSProperties = {
 };
 
 /**
- * MarketplacePublishDialog — form backing `marketplaceRouter.publishListing`.
- * `packageJson` is a free-form record required by the DTO; we send a minimal
- * stub (`{ title, description }`) and leave a TODO for the full package
- * shape (version, entrypoint, etc) once the backend contract is finalized.
+ * MarketplacePublishDialog — materializa um snapshot via
+ * `packageRouter.exportAgency/Agent/Skill` (com semver) e publica o
+ * pacote completo em `marketplaceRouter.publishListing`. Tier-0
+ * 2026-04-21: package é artefato fechado, imutável, versionado com
+ * semver, entrypoint é fluxo nomeado.
  */
 export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
   const utils = trpc.useUtils();
+  const trpcClient = trpc.useUtils().client;
   const [type, setType] = useState<ListingType>('agent');
+  const [entityId, setEntityId] = useState('');
+  const [semver, setSemver] = useState('1.0.0');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tagsRaw, setTagsRaw] = useState('');
   const [price, setPrice] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPackaging, setIsPackaging] = useState(false);
 
   const publishListing = trpc.marketplaceRouter.publishListing.useMutation({
     onSuccess: (listing) => {
@@ -89,11 +96,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !publishListing.isPending) onClose();
+      if (e.key === 'Escape' && !publishListing.isPending && !isPackaging) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, publishListing.isPending]);
+  }, [onClose, publishListing.isPending, isPackaging]);
 
   const tags = useMemo(
     () =>
@@ -105,34 +112,39 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     [tagsRaw],
   );
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setErrorMessage(null);
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
-    if (!trimmedTitle) {
-      setErrorMessage('Título é obrigatório.');
-      return;
-    }
-    if (!trimmedDescription) {
-      setErrorMessage('Descrição é obrigatória.');
-      return;
-    }
-    publishListing.mutate({
-      type,
-      title: trimmedTitle,
-      description: trimmedDescription,
-      tags,
-      price,
-      currency: 'usd',
-      // TODO(round-4): plug real LilkaPackage snapshot once publish flow emits
-      // it (agency manifest, version, entrypoint). Server accepts z.record(any),
-      // so a minimal stub unblocks the UI for now.
-      packageJson: {
+    const trimmedEntityId = entityId.trim();
+    const trimmedSemver = semver.trim();
+    if (!trimmedTitle) return setErrorMessage('Título é obrigatório.');
+    if (!trimmedDescription) return setErrorMessage('Descrição é obrigatória.');
+    if (!trimmedEntityId) return setErrorMessage(`ID do ${type} a empacotar é obrigatório.`);
+    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Semver inválido (ex.: 1.0.0 ou 1.2.0-beta).');
+
+    setIsPackaging(true);
+    try {
+      const packageJson =
+        type === 'agency'
+          ? await trpcClient.packageRouter.exportAgency.query({ id: trimmedEntityId, semver: trimmedSemver })
+          : type === 'agent'
+            ? await trpcClient.packageRouter.exportAgent.query({ id: trimmedEntityId, semver: trimmedSemver })
+            : await trpcClient.packageRouter.exportSkill.query({ id: trimmedEntityId, semver: trimmedSemver });
+      publishListing.mutate({
+        type,
         title: trimmedTitle,
         description: trimmedDescription,
-        type,
-      },
-    });
+        tags,
+        price,
+        currency: 'usd',
+        packageJson,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao gerar snapshot do pacote.');
+    } finally {
+      setIsPackaging(false);
+    }
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
@@ -141,13 +153,16 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     { id: 'skill', label: 'Skill' },
   ];
 
+  const busy = publishListing.isPending || isPackaging;
+  const busyLabel = isPackaging ? 'Empacotando…' : 'Publicando…';
+
   return (
     <div style={backdropStyle}>
       <button
         type="button"
         aria-label="Fechar diálogo de publicação no marketplace"
-        onClick={() => !publishListing.isPending && onClose()}
-        disabled={publishListing.isPending}
+        onClick={() => !busy && onClose()}
+        disabled={busy}
         style={backdropButtonStyle}
       />
       <div style={modalStyle} role="dialog" aria-modal="true" aria-label="Publicar no marketplace">
@@ -185,6 +200,27 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 );
               })}
             </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+              <span style={labelStyle}>ID do {type}</span>
+              <input
+                value={entityId}
+                onChange={(e) => setEntityId(e.target.value)}
+                placeholder="cole o uuid aqui"
+                style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 130 }}>
+              <span style={labelStyle}>Semver</span>
+              <input
+                value={semver}
+                onChange={(e) => setSemver(e.target.value)}
+                placeholder="1.0.0"
+                style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
+              />
+            </label>
           </div>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -225,11 +261,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         </div>
 
         <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button size="sm" onClick={onClose} disabled={publishListing.isPending}>
+          <Button size="sm" onClick={onClose} disabled={busy}>
             Cancelar
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSubmit} disabled={publishListing.isPending}>
-            {publishListing.isPending ? 'Publicando…' : 'Publicar'}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={() => void handleSubmit()} disabled={busy}>
+            {busy ? busyLabel : 'Publicar'}
           </Button>
         </div>
       </div>

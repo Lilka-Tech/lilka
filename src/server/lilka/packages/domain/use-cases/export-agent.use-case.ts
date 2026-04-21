@@ -16,8 +16,8 @@ export class ExportAgentUseCase {
     private readonly skillPackageMapper: SkillPackageMapperContract,
   ) {}
 
-  async execute(id: string): Promise<LilkaPackage> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
       const agent = await this.packagesRepository.findAgentForExport(id);
 
@@ -31,7 +31,9 @@ export class ExportAgentUseCase {
       const commands = await this.collectCommands([agent.name]);
 
       const result = {
-        version: '1.0' as const,
+        manifestVersion: '1.0' as const,
+        semver,
+        entrypoint: { kind: 'agent' as const, name: packageAgent.name },
         type: 'agent' as const,
         exportedAt: new Date(),
         agent: packageAgent,

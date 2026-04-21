@@ -90,9 +90,23 @@ export const PackageAgencySchema: z.ZodType<PackageAgencyType> = z.lazy(() =>
   }),
 );
 
+export const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
 export const LilkaPackageSchema = z
   .object({
-    version: z.literal('1.0'),
+    /** Package manifest layout version. Always '1.0' for this schema version. */
+    manifestVersion: z.literal('1.0').default('1.0'),
+    /** Content semver for THIS package. Required (Tier-0 2026-04-21). */
+    semver: z.string().regex(SEMVER_PATTERN, 'Deve seguir semver (ex. 1.0.0 ou 1.2.3-beta)'),
+    /**
+     * Named entrypoint. For `type === 'agency'` this is the flow name
+     * (= root agency.name); for agent/skill packages it's the agent/skill
+     * name. NÃO é um id: consumers resolve by name after import.
+     */
+    entrypoint: z.object({
+      kind: z.enum(['flow', 'agent', 'skill']),
+      name: z.string().min(1),
+    }),
     type: z.enum(['agency', 'agent', 'skill']),
     exportedAt: z.union([z.date(), z.string().datetime()]).transform((val) => (val instanceof Date ? val : new Date(val))),
     agency: PackageAgencySchema.optional(),
@@ -110,6 +124,15 @@ export const LilkaPackageSchema = z
       return false;
     },
     { message: 'Root entity must be present for the specified type' },
+  )
+  .refine(
+    (data) => {
+      if (data.type === 'agency') return data.entrypoint.kind === 'flow' && data.entrypoint.name === data.agency?.name;
+      if (data.type === 'agent') return data.entrypoint.kind === 'agent' && data.entrypoint.name === data.agent?.name;
+      if (data.type === 'skill') return data.entrypoint.kind === 'skill' && data.entrypoint.name === data.skill?.name;
+      return false;
+    },
+    { message: 'entrypoint.name deve corresponder ao nome do artefato-raiz' },
   );
 
 export type PackageSkillFile = z.infer<typeof PackageSkillFileSchema>;

@@ -23,8 +23,8 @@ export class ExportAgencyUseCase {
     private readonly skillPackageMapper: SkillPackageMapperContract,
   ) {}
 
-  async execute(id: string): Promise<LilkaPackage> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
       const agency = await this.packagesRepository.findAgencyForExport(id);
 
@@ -42,11 +42,14 @@ export class ExportAgencyUseCase {
       const agentNames = [...agents.keys()];
       const commands = await this.collectCommands(agentNames);
 
+      const packageAgency = this.agencyPackageMapper.toPackageAgency(agency);
       const result = {
-        version: '1.0' as const,
+        manifestVersion: '1.0' as const,
+        semver,
+        entrypoint: { kind: 'flow' as const, name: packageAgency.name },
         type: 'agency' as const,
         exportedAt: new Date(),
-        agency: this.agencyPackageMapper.toPackageAgency(agency),
+        agency: packageAgency,
         agents: [...agents.values()],
         skills: [...skills.values()],
         commands,
