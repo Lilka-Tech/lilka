@@ -42,9 +42,13 @@ export class AppendMessageUseCase {
         updatedAt: new Date(),
       });
 
-      // Auto-invalidate any active share link for this conversation (Tier-0
-      // decision: shares are immutable snapshots, edits revoke them).
-      await this.conversationShareRepository.revokeAllForConversation(data.conversationId);
+      // Tier-0: shares are immutable snapshots; user edits revoke them.
+      // Scoped to user-originated writes (not assistant replies during
+      // streaming) so a share created mid-thread isn't torn down before
+      // the creator can copy the URL.
+      if (data.message.role === 'user') {
+        await this.conversationShareRepository.revokeAllForConversation(data.conversationId);
+      }
 
       const updated = await this.queryConversationByIdUseCase.execute(data.conversationId);
       if (!updated) {
