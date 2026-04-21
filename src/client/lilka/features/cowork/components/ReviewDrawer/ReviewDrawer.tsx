@@ -34,6 +34,17 @@ const drawerStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 const headerStyle: CSSProperties = {
@@ -104,14 +115,16 @@ export function ReviewDrawer({ candidates, onClose, onApply, isApplying = false 
   }, [isApplying, onClose]);
 
   return (
-    <div
-      style={overlayStyle}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isApplying) onClose();
-      }}
-      onKeyDown={undefined}
-      role="presentation"
-    >
+    <div style={overlayStyle}>
+      <button
+        type="button"
+        aria-label="Fechar revisão de sugestões"
+        onClick={() => {
+          if (!isApplying) onClose();
+        }}
+        disabled={isApplying}
+        style={backdropButtonStyle}
+      />
       <aside style={drawerStyle} aria-label="Revisar sugestões do Scout" role="dialog">
         <div style={headerStyle}>
           <div style={{ flex: 1 }}>

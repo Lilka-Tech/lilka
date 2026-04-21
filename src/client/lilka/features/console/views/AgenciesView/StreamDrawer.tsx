@@ -41,6 +41,17 @@ const drawerBaseStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   boxShadow: 'var(--lk-sh-pop)',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 /**
@@ -102,15 +113,9 @@ export function StreamDrawer({ taskId, stepName, agentName, agentId, status, onC
   };
 
   return (
-    <div
-      style={backdropStyle}
-      onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      role="button"
-      tabIndex={-1}
-      aria-label="Fechar painel de stream"
-    >
-      <div onClick={(e) => e.stopPropagation()} style={drawerStyle} role="dialog" aria-modal="true" aria-label="Stream da execução">
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar painel de stream" onClick={onClose} style={backdropButtonStyle} />
+      <div style={drawerStyle} role="dialog" aria-modal="true" aria-label="Stream da execução">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <div
             style={{

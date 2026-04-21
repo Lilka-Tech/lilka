@@ -36,12 +36,16 @@ export function SettingsOverlay({ onClose }: SettingsOverlayProps) {
     };
   }, []);
 
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Configurações"
-      onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
@@ -52,8 +56,23 @@ export function SettingsOverlay({ onClose }: SettingsOverlayProps) {
         zIndex: 100,
       }}
     >
+      <button
+        type="button"
+        aria-label="Fechar configurações"
+        onClick={onClose}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          border: 0,
+          background: 'transparent',
+          cursor: 'default',
+          padding: 0,
+        }}
+      />
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Configurações"
         style={{
           width: 'min(880px, 92vw)',
           height: 'min(560px, 80vh)',
@@ -66,6 +85,8 @@ export function SettingsOverlay({ onClose }: SettingsOverlayProps) {
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          position: 'relative',
+          zIndex: 1,
         }}
       >
         <header

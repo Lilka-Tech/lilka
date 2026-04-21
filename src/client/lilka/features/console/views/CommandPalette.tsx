@@ -37,6 +37,17 @@ const dialogStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 const itemStyle: CSSProperties = {
@@ -82,15 +93,9 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
   const agencies = agenciesQuery.data ?? [];
 
   return (
-    <div
-      style={backdropStyle}
-      onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      role="button"
-      tabIndex={-1}
-      aria-label="Fechar command palette"
-    >
-      <div onClick={(e) => e.stopPropagation()} style={dialogStyle} role="dialog" aria-modal="true" aria-label="Command palette do Console">
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar command palette" onClick={onClose} style={backdropButtonStyle} />
+      <div style={dialogStyle} role="dialog" aria-modal="true" aria-label="Command palette do Console">
         <Command label="Buscar no Console" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--lk-border)' }}>
             <Icon name="Search" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
