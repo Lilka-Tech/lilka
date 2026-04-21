@@ -3,6 +3,7 @@ import { useProject } from '@client/lilka/features/code/contexts/ProjectContext'
 import { type FileNode, useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
 import { type CSSProperties, type MouseEvent, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { trpc } from '@/client/lilka/service';
 
 const asideStyle: CSSProperties = {
   width: 220,
@@ -152,6 +153,11 @@ export function CodeExplorer() {
   const { projectRoot, projectName } = useProject();
   const { openFile, activeFilePath } = useEditor();
   const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot);
+  const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
+  const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
+  const branchLabel = branchQuery.data?.branch ?? '—';
+  const changedCount = statusQuery.data?.entries.filter((e) => e.unstaged).length ?? 0;
+  const stagedCount = statusQuery.data?.entries.filter((e) => e.staged).length ?? 0;
 
   useEffect(() => {
     loadRoot();
@@ -184,9 +190,11 @@ export function CodeExplorer() {
       <div style={gitFooterStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
           <Icon name="Git" size="sm" />
-          <b style={{ color: 'var(--lk-fg-2)' }}>feat/spec-driven</b>
+          <b style={{ color: 'var(--lk-fg-2)' }}>{branchLabel}</b>
         </div>
-        <div style={{ fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5 }}>3 changed · 2 staged</div>
+        <div style={{ fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5 }}>
+          {changedCount} changed · {stagedCount} staged
+        </div>
       </div>
     </aside>
   );
