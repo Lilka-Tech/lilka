@@ -48,6 +48,7 @@ import {
   Star,
   Store,
   Terminal,
+  Trash2,
   Users,
   Wrench,
   X,
@@ -96,6 +97,7 @@ export const iconMap = {
   Filter: Funnel, // lucide-react 1.x renamed Filter -> Funnel
   Check,
   Minus,
+  Trash: Trash2,
 
   // Domain entities
   Tool: Wrench,

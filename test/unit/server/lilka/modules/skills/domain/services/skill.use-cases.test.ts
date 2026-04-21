@@ -1,20 +1,49 @@
 import { describe, expect, it } from 'bun:test';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
+const makeValidator = () => new SkillValidatorService();
 
 describe('QuerySkillsUseCase', () => {
-  it('delegates execute to repository', async () => {
-    const skills = [{ id: '1', name: 'Test' }] as any[];
+  it('delegates execute to repository and filters invalid skills by default', async () => {
+    const skills = [
+      { id: '1', name: 'ValidSkill', description: 'A legitimate skill description' },
+      { id: '2', name: 'resssss', description: 'junk' },
+      { id: '3', name: 'sk-ralph-loop=>', description: '>' },
+    ] as any[];
 
-    const useCase = new QuerySkillsUseCase(makeLogger(), {
-      findAll: async () => skills,
-    } as any);
+    const useCase = new QuerySkillsUseCase(
+      makeLogger(),
+      {
+        findAll: async () => skills,
+      } as any,
+      makeValidator(),
+    );
 
     const result = await useCase.execute();
-    expect(result).toEqual(skills);
+    expect(result).toHaveLength(1);
+    expect(result[0].name).toBe('ValidSkill');
+  });
+
+  it('returns all rows when includeInvalid is true', async () => {
+    const skills = [
+      { id: '1', name: 'ValidSkill', description: 'A legitimate skill description' },
+      { id: '2', name: 'resssss', description: 'junk' },
+    ] as any[];
+
+    const useCase = new QuerySkillsUseCase(
+      makeLogger(),
+      {
+        findAll: async () => skills,
+      } as any,
+      makeValidator(),
+    );
+
+    const result = await useCase.execute({ includeInvalid: true });
+    expect(result).toHaveLength(2);
   });
 });
 

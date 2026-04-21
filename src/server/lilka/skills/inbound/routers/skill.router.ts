@@ -13,6 +13,7 @@ import {
   MutationUpdateSkillInput,
   QuerySkillByIdInput,
   QuerySkillFilesInput,
+  QuerySkillsInput,
   type UpdateSkillFileInput,
   UpdateSkillFileSchema,
   type UpdateSkillInput,
@@ -52,12 +53,13 @@ export class SkillRouter {
   ) {}
 
   @Query({
+    input: QuerySkillsInput,
     output: SkillResponseDto.QuerySkillsOutput,
   })
-  async querySkills() {
-    this.logger.info(`input={}`);
+  async querySkills(@Input() input?: { includeInvalid?: boolean }) {
+    this.logger.info(`input=${JSON.stringify(input ?? {})}`);
     try {
-      const skills = await this.querySkillsUseCase.execute();
+      const skills = await this.querySkillsUseCase.execute({ includeInvalid: input?.includeInvalid });
       const result = this.skillFormatter.toSkillListResponse(skills);
       this.logger.info(`completed`);
       return result;

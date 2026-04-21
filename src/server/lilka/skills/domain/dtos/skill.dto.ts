@@ -1,18 +1,45 @@
 import { z } from 'zod';
 
 export namespace SkillDto {
+  /**
+   * Reject names consistently used for test/junk data (`resssss`, `sk-*-loop`,
+   * stray single-char entries). Keeps legitimate names like "TestSkill" or
+   * "E2ESkill" working because we only block exact matches of the junk patterns.
+   */
+  const InvalidSkillNamePatterns: RegExp[] = [/^re+s+$/i, /^sk-.+-loop[^\w]*$/i];
+
+  const SkillName = z
+    .string()
+    .min(3, 'Nome precisa ter pelo menos 3 caracteres')
+    .refine((name) => !InvalidSkillNamePatterns.some((re) => re.test(name.trim())), {
+      message: 'Nome de skill inválido (use algo mais descritivo)',
+    });
+
+  const SkillDescription = z
+    .string()
+    .min(5, 'Descrição precisa ter pelo menos 5 caracteres')
+    .refine((desc) => desc.trim() !== '>' && desc.trim() !== '=>', {
+      message: 'Descrição inválida',
+    });
+
   export const CreateInput = z.object({
-    name: z.string().min(1),
-    description: z.string().min(1),
+    name: SkillName,
+    description: SkillDescription,
     groupId: z.uuid().optional(),
   });
 
   export const UpdateInput = z.object({
     id: z.string().uuid(),
-    name: z.string().min(1).optional(),
-    description: z.string().min(1).optional(),
+    name: SkillName.optional(),
+    description: SkillDescription.optional(),
     groupId: z.uuid().nullable().optional(),
   });
+
+  export const QuerySkillsInput = z
+    .object({
+      includeInvalid: z.boolean().optional(),
+    })
+    .optional();
 
   export const CreateSkillFileInput = z.object({
     skillId: z.uuid(),
@@ -57,6 +84,8 @@ export type InstallSkillMutationInput = z.infer<typeof SkillDto.InstallSkillInpu
 export type DeleteSkillFileMutationInput = z.infer<typeof SkillDto.DeleteSkillFileInput>;
 
 export const CreateSkillSchema = SkillDto.CreateInput;
+export const QuerySkillsInput = SkillDto.QuerySkillsInput;
+export type QuerySkillsInput = z.infer<typeof SkillDto.QuerySkillsInput>;
 export const UpdateSkillSchema = SkillDto.UpdateInput;
 export const CreateSkillFileSchema = SkillDto.CreateSkillFileInput;
 export const UpdateSkillFileSchema = SkillDto.UpdateSkillFileInput;

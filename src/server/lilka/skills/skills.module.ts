@@ -15,6 +15,7 @@ import { SkillCliService } from './domain/services/skill-cli.service';
 import { SkillFileSyncService } from './domain/services/skill-file-sync.service';
 import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
+import { SkillValidatorService } from './domain/services/skill-validator.service';
 import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from './domain/use-cases/create-skill-file.use-case';
 import { DeleteSkillUseCase } from './domain/use-cases/delete-skill.use-case';
@@ -56,6 +57,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillFilesystemAdapter,
     SkillFileSyncService,
     SkillScriptService,
+    SkillValidatorService,
     SkillFrontmatterParser,
     SkillDirectoryScanner,
     SkillsRegistry,
