@@ -25,7 +25,7 @@ afterAll(async () => {
 
 describe('Skills E2E', () => {
   it('creates, queries, and deletes a skill', async () => {
-    const skill = await createSkill.execute({ name: 'E2ESkill', description: 'test' });
+    const skill = await createSkill.execute({ name: 'E2ESkill', description: 'e2e test skill' });
     if (!skill) {
       throw new Error('Expected skill to be created');
     }

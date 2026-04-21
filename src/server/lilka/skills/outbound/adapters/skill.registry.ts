@@ -66,7 +66,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
    * Safe to remove once all skills have been migrated to SkillFileEntity.
    */
   private async migrateExistingSkills() {
-    const allSkills = await this.querySkillsUseCase.execute();
+    const allSkills = await this.querySkillsUseCase.execute({ includeInvalid: true });
     let migrated = 0;
     for (const skill of allSkills) {
       if (!skill.files || skill.files.length === 0) {

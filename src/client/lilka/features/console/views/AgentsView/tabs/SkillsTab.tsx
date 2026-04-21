@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
@@ -22,12 +23,33 @@ const rootStyle: CSSProperties = {
 
 /**
  * SkillsTab — two-column Card grid toggling Skills + Tools for an agent.
- * Mutations are not wired (round-4); Toggle state derives from the agent's
- * current `skills` / `toolPermissions` arrays.
+ *
+ * Round-5 changes:
+ * - wires `skillRouter.deleteSkill` so users can remove junk/test skills
+ *   (e.g. `resssss`, `sk-ralph-loop=>`) that bypassed the old DTO validation.
+ * - adds a "Mostrar inválidas" toggle that surfaces skills flagged by the
+ *   server as invalid so they can be inspected/deleted before they stay
+ *   hidden again.
  */
 export function SkillsTab({ agent }: SkillsTabProps) {
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery();
+  const [showInvalid, setShowInvalid] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
+  const utils = trpc.useUtils();
+
+  const deleteMutation = trpc.skillRouter.deleteSkill.useMutation({
+    onSuccess: () => {
+      setPendingDelete(null);
+      setDeleteError(null);
+      utils.skillRouter.querySkills.invalidate();
+    },
+    onError: (err) => {
+      setDeleteError(err.message || 'Falha ao remover skill');
+    },
+  });
 
   const activeSkillIds = useMemo(() => new Set<string>((agent.skills ?? []).map((s) => s.id)), [agent.skills]);
   const activeToolIds = useMemo(() => new Set<string>((agent.toolPermissions ?? []).map((t) => t.toolId)), [agent.toolPermissions]);
@@ -38,9 +60,15 @@ export function SkillsTab({ agent }: SkillsTabProps) {
         title="Skills"
         subtitle="Habilidades pré-definidas que o agente pode invocar"
         right={
-          <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />}>
-            Adicionar
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)' }}>
+              <input type="checkbox" checked={showInvalid} onChange={(e) => setShowInvalid(e.target.checked)} style={{ cursor: 'pointer' }} />
+              Mostrar inválidas
+            </label>
+            <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />}>
+              Adicionar
+            </Button>
+          </div>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -88,6 +116,17 @@ export function SkillsTab({ agent }: SkillsTabProps) {
                   </div>
                 </div>
                 <Toggle on={on} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  iconOnly
+                  aria-label={`Remover skill ${s.name}`}
+                  leftIcon={<Icon name="Trash" size="sm" />}
+                  onClick={() => {
+                    setDeleteError(null);
+                    setPendingDelete({ id: s.id, name: s.name });
+                  }}
+                />
               </div>
             );
           })}
@@ -144,6 +183,24 @@ export function SkillsTab({ agent }: SkillsTabProps) {
           {toolsQuery.data?.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Nenhuma tool cadastrada.</div>}
         </div>
       </Card>
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title="Remover skill"
+        message={pendingDelete ? `Tem certeza que deseja remover a skill "${pendingDelete.name}"? Esta ação não pode ser desfeita.` : ''}
+        confirmLabel="Remover"
+        variant="danger"
+        isPending={deleteMutation.isPending}
+        errorMessage={deleteError}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          deleteMutation.mutate({ id: pendingDelete.id });
+        }}
+        onCancel={() => {
+          setPendingDelete(null);
+          setDeleteError(null);
+        }}
+      />
     </div>
   );
 }

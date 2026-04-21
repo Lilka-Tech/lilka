@@ -43,8 +43,8 @@ import { ProviderResponseDto } from "../../server/lilka/providers/inbound/router
 import { QueryProviderByIdInput, MutationCreateProviderInput, MutationUpdateProviderInput, MutationDeleteProviderInput } from "@/server/lilka/providers/domain/dtos/provider.dto";
 import { SkillGroupResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill-group.response-dto";
 import { CreateSkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput } from "@/server/lilka/skills/domain/dtos/skill-group.dto";
+import { QuerySkillsInput, QuerySkillByIdInput, FindOnlineSkillsQueryInput, MutationCreateSkillInput, MutationUpdateSkillInput, MutationDeleteSkillInput, InstallSkillMutationInput, DeleteSkillFileMutationInput, QuerySkillFilesInput, CreateSkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
 import { SkillResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill.response-dto";
-import { QuerySkillByIdInput, FindOnlineSkillsQueryInput, MutationCreateSkillInput, MutationUpdateSkillInput, MutationDeleteSkillInput, InstallSkillMutationInput, DeleteSkillFileMutationInput, QuerySkillFilesInput, CreateSkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
 import { StepResponseDto } from "@/server/lilka/steps/inbound/response-dtos/step.response-dto";
 import { QueryStepByIdInput, QueryStepsByAgencyInput, MutationCreateStepInput, MutationUpdateStepInput, MutationDeleteStepInput } from "@/server/lilka/steps/domain/dtos/step.dto";
 import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
@@ -418,6 +418,7 @@ const appRouter = t.router({
     }),
   skillRouter: t.router({
     querySkills: publicProcedure
+      .input(QuerySkillsInput)
       .output(SkillResponseDto.QuerySkillsOutput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     querySkillById: publicProcedure

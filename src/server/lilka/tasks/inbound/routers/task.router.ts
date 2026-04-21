@@ -19,6 +19,7 @@ import {
 import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
 import type { QueryTasksFilter } from '../../domain/types/query-tasks-filter.type';
+import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
@@ -26,7 +27,6 @@ import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.us
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by-status.use-case';
-import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 import { TaskFormatter } from '../formatters/task.formatter';
