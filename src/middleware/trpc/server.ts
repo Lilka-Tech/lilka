@@ -633,6 +633,9 @@ const appRouter = t.router({
       .input(MutationLinkProfileInput)
       .output(UserProfileResponseDto.MutationLinkProfileResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryPlanQuota: publicProcedure
+      .output(UserProfileResponseDto.QueryPlanQuotaResponse)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     unlinkProfile: publicProcedure
       .output(UserProfileResponseDto.MutationUnlinkProfileResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)

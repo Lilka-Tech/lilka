@@ -7,9 +7,19 @@ import { AiPort } from '@/server/shared/ports/ai.port';
 import { ScoutClassifierContract } from '../../domain/contracts/scout-classifier.contract';
 import type { ClassificationResult, FileMeta } from '../../domain/types/cowork.types';
 
-// WTF: env-driven Scout config — sem dependência do banco. Para usar em prod
-// defina SCOUT_PROVIDER (ex: openai), SCOUT_MODEL_NAME (ex: gpt-4o-mini),
-// SCOUT_API_KEY e (opcional) SCOUT_BASE_URL. Sem env, retorna fallback heurístico.
+/**
+ * Tier-0 pipeline (2026-04-21): deterministic rules FIRST (regex/keyword),
+ * LLM fallback only when the rule-based confidence falls below the floor.
+ * Keeps the happy path free of API calls and non-determinism; the LLM is
+ * reserved for genuinely ambiguous files. Env-driven config for the LLM
+ * side; without SCOUT_* env vars, the adapter degrades to rules-only.
+ *
+ * Not yet implemented (documented follow-up):
+ *  - Background scheduler (tier-0 says "background por padrão, on-demand
+ *    apenas para debug") — needs BullMQ or node-cron
+ *  - Per-workspace last_seen_cursor for "arquivos novos" detection
+ */
+
 const SCOUT_SYSTEM_PROMPT = `Você é o Scout, classificador de arquivos para um Finder com IA.
 Para cada arquivo, sugira uma pasta destino curta (ex.: "Finanças / 2026", "Fotos / abril",
 "Trabalho / Contratos", "Reuniões / abril", "Screenshots · arquivar", "Duplicado · remover",
@@ -29,6 +39,86 @@ const ClassificationResponseSchema = z.object({
   ),
 });
 
+const CONFIDENCE_FLOOR = 0.6;
+
+// Regex/keyword table — order matters; more specific first.
+const RULES: Array<{
+  test: (file: FileMeta) => boolean;
+  suggested: string;
+  kind: string;
+  confidence: number;
+  reason: string;
+}> = [
+  {
+    test: (f) => /\brecibo[s]?\b|\breceipt[s]?\b|\bnota[\s-]?fiscal/i.test(f.name),
+    suggested: 'Finanças / Recibos',
+    kind: 'Recibos',
+    confidence: 0.95,
+    reason: 'keyword recibo/receipt/nota fiscal no nome',
+  },
+  {
+    test: (f) => /\bcontrato[s]?\b|\bcontract[s]?\b|\bMSA\b|\bNDA\b/i.test(f.name),
+    suggested: 'Trabalho / Contratos',
+    kind: 'Contratos',
+    confidence: 0.9,
+    reason: 'keyword contrato/contract/MSA/NDA no nome',
+  },
+  {
+    test: (f) => /\bfatura[s]?\b|\binvoice[s]?\b/i.test(f.name),
+    suggested: 'Finanças / Faturas',
+    kind: 'Faturas',
+    confidence: 0.9,
+    reason: 'keyword fatura/invoice no nome',
+  },
+  {
+    test: (f) => /screenshot|screen[\s-]shot|captura[\s-]de[\s-]tela/i.test(f.name),
+    suggested: 'Screenshots · arquivar',
+    kind: 'Screenshots',
+    confidence: 0.9,
+    reason: 'padrão de nome de screenshot',
+  },
+  {
+    test: (f) => /^IMG_\d+|^DSC\d+|^DCIM/i.test(f.name) || hasExt(f, ['heic']),
+    suggested: 'Fotos / Biblioteca',
+    kind: 'Fotos',
+    confidence: 0.8,
+    reason: 'padrão de nome/extensão de foto de câmera',
+  },
+  {
+    test: (f) => hasExt(f, ['mp4', 'mov', 'mkv', 'webm']),
+    suggested: 'Vídeos',
+    kind: 'Vídeos',
+    confidence: 0.7,
+    reason: 'extensão de vídeo',
+  },
+  {
+    test: (f) => hasExt(f, ['mp3', 'wav', 'ogg', 'flac', 'm4a']),
+    suggested: 'Áudio',
+    kind: 'Áudio',
+    confidence: 0.7,
+    reason: 'extensão de áudio',
+  },
+  {
+    test: (f) => hasExt(f, ['csv', 'parquet', 'xlsx', 'xls']),
+    suggested: 'Trabalho / Dados',
+    kind: 'Dados',
+    confidence: 0.75,
+    reason: 'extensão de planilha/dataset',
+  },
+  {
+    test: (f) => hasExt(f, ['ts', 'tsx', 'js', 'jsx', 'py', 'go', 'rs', 'java']),
+    suggested: 'Código',
+    kind: 'Código',
+    confidence: 0.7,
+    reason: 'extensão de código',
+  },
+];
+
+function hasExt(file: FileMeta, exts: string[]): boolean {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  return exts.includes(ext);
+}
+
 @Injectable()
 export class ScoutClassifierAdapter extends ScoutClassifierContract {
   constructor(
@@ -42,43 +132,99 @@ export class ScoutClassifierAdapter extends ScoutClassifierContract {
   async classify(files: FileMeta[]): Promise<ClassificationResult[]> {
     if (files.length === 0) return [];
 
+    // Pass 1: deterministic rules. Anything above CONFIDENCE_FLOOR is kept.
+    const ruleResults = files.map((file) => this.applyRules(file));
+    const ambiguous = ruleResults
+      .map((result, idx) => ({ result, file: files[idx] }))
+      .filter(({ result }) => result.classification.confidence < CONFIDENCE_FLOOR)
+      .map(({ file }) => file);
+
+    if (ambiguous.length === 0) {
+      this.logger.info(`completed via_rules_only count=${files.length}`);
+      return ruleResults;
+    }
+
+    // Pass 2: LLM fallback for low-confidence entries only.
     const config = this.readConfig();
     if (!config) {
-      this.logger.warn('Scout env not configured, returning heuristic classification fallback');
-      return files.map((file) => this.heuristicFallback(file));
+      this.logger.warn(`Scout LLM env missing; ${ambiguous.length} file(s) stay on rule fallback`);
+      return ruleResults;
     }
 
     try {
-      const model = this.aiPort.getModelInstance({
-        name: config.modelName,
-        provider: { name: config.providerName, apiKey: config.apiKey, baseUrl: config.baseUrl },
+      const llmResults = await this.classifyWithLlm(ambiguous, config);
+      const byPath = new Map(llmResults.map((entry) => [entry.path, entry]));
+      const merged = ruleResults.map(({ path, classification }) => {
+        const override = byPath.get(path);
+        if (!override) return { path, classification };
+        // Only take the LLM answer when it's more confident than the rule.
+        if (override.classification.confidence > classification.confidence) return override;
+        return { path, classification };
       });
+      this.logger.info(`completed rules=${files.length - ambiguous.length} llm=${ambiguous.length}`);
+      return merged;
+    } catch (error) {
+      this.logger.error(`Scout LLM fallback failed, keeping rule results: ${error instanceof Error ? error.message : String(error)}`);
+      return ruleResults;
+    }
+  }
 
-      const { object } = await generateObject({
-        model,
-        system: SCOUT_SYSTEM_PROMPT,
-        schema: ClassificationResponseSchema,
-        prompt: this.buildUserPrompt(files),
-      });
-
-      const byPath = new Map(object.results.map((entry) => [entry.path, entry]));
-      return files.map((file) => {
-        const match = byPath.get(file.path);
-        if (!match) return this.heuristicFallback(file);
+  private applyRules(file: FileMeta): ClassificationResult {
+    for (const rule of RULES) {
+      if (rule.test(file)) {
         return {
           path: file.path,
           classification: {
-            suggested: match.suggested,
-            confidence: match.confidence,
-            kind: match.kind,
-            reason: match.reason,
+            suggested: rule.suggested,
+            confidence: rule.confidence,
+            kind: rule.kind,
+            reason: rule.reason,
           },
         };
-      });
-    } catch (error) {
-      this.logger.error(`Scout classification failed, falling back: ${error instanceof Error ? error.message : String(error)}`);
-      return files.map((file) => this.heuristicFallback(file));
+      }
     }
+    // No rule matched — low confidence defaulting, LLM will be consulted.
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    return {
+      path: file.path,
+      classification: {
+        suggested: 'Extrair ou remover',
+        confidence: 0.3,
+        kind: ext || 'other',
+        reason: 'nenhuma regra combinou',
+      },
+    };
+  }
+
+  private async classifyWithLlm(files: FileMeta[], config: { providerName: string; modelName: string; apiKey: string; baseUrl: string }): Promise<ClassificationResult[]> {
+    const model = this.aiPort.getModelInstance({
+      name: config.modelName,
+      provider: { name: config.providerName, apiKey: config.apiKey, baseUrl: config.baseUrl },
+    });
+
+    const { object } = await generateObject({
+      model,
+      system: SCOUT_SYSTEM_PROMPT,
+      schema: ClassificationResponseSchema,
+      prompt: this.buildUserPrompt(files),
+    });
+
+    const byPath = new Map(object.results.map((entry) => [entry.path, entry]));
+    return files.map((file) => {
+      const match = byPath.get(file.path);
+      if (!match) {
+        return this.applyRules(file);
+      }
+      return {
+        path: file.path,
+        classification: {
+          suggested: match.suggested,
+          confidence: match.confidence,
+          kind: match.kind,
+          reason: match.reason,
+        },
+      };
+    });
   }
 
   private readConfig(): { providerName: string; modelName: string; apiKey: string; baseUrl: string } | null {
@@ -95,40 +241,5 @@ export class ScoutClassifierAdapter extends ScoutClassifierContract {
       .map((file, idx) => `${idx + 1}. path=${file.path} name=${file.name} mime=${file.mimeHint ?? 'unknown'} size=${file.size ?? 0}`)
       .join('\n');
     return `Classifique cada arquivo abaixo. Retorne UM resultado por arquivo, no mesmo path:\n${list}`;
-  }
-
-  private heuristicFallback(file: FileMeta): ClassificationResult {
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const kind = this.kindFromExt(ext);
-    const suggested = this.suggestedFromKind(kind, file.name);
-    return {
-      path: file.path,
-      classification: { suggested, confidence: 0.4, kind, reason: 'fallback heurístico' },
-    };
-  }
-
-  private kindFromExt(ext: string): string {
-    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].includes(ext)) return 'img';
-    if (['pdf'].includes(ext)) return 'pdf';
-    if (['doc', 'docx', 'odt', 'rtf', 'md', 'txt'].includes(ext)) return 'doc';
-    if (['mp3', 'wav', 'ogg', 'flac', 'm4a'].includes(ext)) return 'audio';
-    if (['mp4', 'mov', 'mkv', 'webm'].includes(ext)) return 'video';
-    if (['csv', 'json', 'xlsx', 'xls', 'parquet'].includes(ext)) return 'data';
-    if (['ts', 'tsx', 'js', 'jsx', 'py', 'go', 'rs', 'java'].includes(ext)) return 'code';
-    return 'other';
-  }
-
-  private suggestedFromKind(kind: string, name: string): string {
-    const lower = name.toLowerCase();
-    if (lower.includes('screenshot') || lower.startsWith('screen ')) return 'Screenshots · arquivar';
-    if (lower.includes('recibo') || lower.includes('receipt') || lower.includes('nota fiscal')) return 'Finanças / 2026';
-    if (kind === 'img') return 'Fotos / abril';
-    if (kind === 'pdf') return 'Docs pessoais';
-    if (kind === 'doc') return 'Notas / abril';
-    if (kind === 'audio') return 'Reuniões / abril';
-    if (kind === 'video') return 'Reuniões / abril';
-    if (kind === 'data') return 'Trabalho / Dados';
-    if (kind === 'code') return 'Trabalho / Contratos';
-    return 'Extrair ou remover';
   }
 }

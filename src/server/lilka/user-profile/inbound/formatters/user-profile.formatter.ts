@@ -11,6 +11,7 @@ export class UserProfileFormatter {
       name: entity.name,
       avatarUrl: entity.avatarUrl,
       isLinked: entity.isLinked,
+      plan: entity.plan ?? 'free',
     };
   }
 

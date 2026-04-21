@@ -1,5 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
+export type UserPlan = 'free' | 'pro' | 'team';
+
 @Entity()
 export class UserProfileEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -19,6 +21,9 @@ export class UserProfileEntity {
 
   @Column({ default: false })
   isLinked!: boolean;
+
+  @Column({ type: 'varchar', default: 'free' })
+  plan!: UserPlan;
 
   @CreateDateColumn()
   createdAt!: Date;
