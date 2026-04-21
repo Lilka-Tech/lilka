@@ -82,7 +82,33 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
           if (msg.role === 'user') {
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
-              <UserMsg key={`u-${i}`} text={msg.content} />
+              <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <UserMsg text={msg.content} />
+                {msg.attachments && msg.attachments.length > 0 && (
+                  <div style={{ marginLeft: 38, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {msg.attachments.map((att) => (
+                      <span
+                        key={att.id}
+                        title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '2px 8px',
+                          background: 'var(--lk-bg-2)',
+                          border: '1px solid var(--lk-border)',
+                          borderRadius: 999,
+                          fontSize: 10.5,
+                          color: 'var(--lk-fg-2)',
+                          fontFamily: 'var(--lk-ff-mono)',
+                        }}
+                      >
+                        📎 {att.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             );
           }
           if (msg.role === 'assistant') {

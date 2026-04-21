@@ -19,6 +19,8 @@ import { AgencyVersionDto } from "@/server/lilka/agency-versions/domain/dtos/age
 import { AgencyVersionResponseDto } from "@/server/lilka/agency-versions/inbound/response-dtos/agency-version.response-dto";
 import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/agent.response-dto";
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
+import { MutationUploadAttachmentInput } from "../../server/lilka/attachments/inbound/routers/../../domain/dtos/attachment.dto";
+import { AttachmentResponseDto } from "../../server/lilka/attachments/inbound/routers/../response-dtos/attachment.response-dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
@@ -128,6 +130,12 @@ const appRouter = t.router({
     deleteAgent: publicProcedure
       .input(z.object({ id: z.string() }))
       .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  attachmentRouter: t.router({
+    uploadAttachment: publicProcedure
+      .input(MutationUploadAttachmentInput)
+      .output(AttachmentResponseDto.MutationUploadAttachmentOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({

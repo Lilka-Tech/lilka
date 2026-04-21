@@ -13,6 +13,7 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { uploadAttachments } from './uploadAttachments';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -319,12 +320,16 @@ function ActiveChatPane({
       )}
 
       <ChatComposer
-        onSend={(text, attachments) => {
-          if (attachments.length > 0) {
-            // TODO(attachments): once backend accepts uploads, forward the files.
-            onToastInfo(`${attachments.length} anexo(s) pendentes de upload`);
+        onSend={async (text, attachments) => {
+          const uploaded = await uploadAttachments(attachments, onToastError);
+          if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
+            // Every upload failed AND there's no text — nothing to send.
+            return;
           }
-          return send(text);
+          if (uploaded.length < attachments.length) {
+            onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
+          }
+          await send(text, uploaded.length > 0 ? uploaded : undefined);
         }}
         disabled={isLoading || streaming !== null}
       />

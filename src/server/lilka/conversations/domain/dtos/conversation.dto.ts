@@ -9,10 +9,18 @@ export namespace ConversationDto {
     output: z.string().max(200_000).optional(),
   });
 
+  export const AttachmentRef = z.object({
+    id: z.uuid(),
+    name: z.string().max(260),
+    mimeType: z.string().max(200),
+    size: z.number().int().nonnegative(),
+  });
+
   export const Message = z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
     content: z.string().max(100_000),
     toolCalls: z.array(ToolCall).max(50).optional(),
+    attachments: z.array(AttachmentRef).max(10).optional(),
     handoff: z.string().max(500).optional(),
     cost: z.string().max(50).optional(),
     tokens: z.string().max(50).optional(),
@@ -40,6 +48,7 @@ export namespace ConversationDto {
   export const StreamAssistantReplyInput = z.object({
     conversationId: z.uuid(),
     userPrompt: z.string().min(1).max(100_000),
+    attachments: z.array(AttachmentRef).max(10).optional(),
   });
 
   export const GetByIdInput = z.object({ id: z.uuid() });
