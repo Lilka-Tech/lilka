@@ -48,6 +48,18 @@ export namespace TaskDto {
   export const SubscriptionTasksUpdatedInput = z.object({
     agencyId: z.uuid().optional(),
   });
+
+  export const QueryAgentUsageInput = z.object({
+    agentId: z.uuid(),
+    days: z.number().int().positive().max(90).default(7),
+  });
+
+  export const QueryAgentUsageOutput = z.object({
+    executions: z.number(),
+    tokensTotal: z.number(),
+    costUsdTotal: z.number(),
+    durationMsAvg: z.number().nullable(),
+  });
 }
 
 export type CreateTaskInput = z.infer<typeof TaskDto.CreateInput>;
@@ -70,6 +82,8 @@ export const QueryTasksByStatusInput = TaskDto.QueryTasksByStatusInput;
 export const SubscriptionTasksUpdatedInput = TaskDto.SubscriptionTasksUpdatedInput;
 export const SubscriptionTaskProgressInput = TaskDto.SubscriptionTaskProgressInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
+export const QueryAgentUsageInput = TaskDto.QueryAgentUsageInput;
+export const QueryAgentUsageOutput = TaskDto.QueryAgentUsageOutput;
 
 const TaskResponse = z.object({
   id: z.string(),

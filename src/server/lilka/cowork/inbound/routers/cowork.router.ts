@@ -1,6 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { ClassifyBatchInput, DiffFilesInput, ListFolderEnrichedInput } from '../../domain/dtos/cowork.dto';
+import { ApplySuggestionsInput, ApplySuggestionsResponse, ClassifyBatchInput, DiffFilesInput, ListFolderEnrichedInput } from '../../domain/dtos/cowork.dto';
+import { ApplySuggestionsUseCase } from '../../domain/use-cases/apply-suggestions.use-case';
 import { ClassifyBatchUseCase } from '../../domain/use-cases/classify-batch.use-case';
 import { DiffFilesUseCase } from '../../domain/use-cases/diff-files.use-case';
 import { ListFolderEnrichedUseCase } from '../../domain/use-cases/list-folder-enriched.use-case';
@@ -16,6 +17,7 @@ export class CoworkRouter {
     private readonly classifyBatchUseCase: ClassifyBatchUseCase,
     private readonly diffFilesUseCase: DiffFilesUseCase,
     private readonly querySmartFoldersUseCase: QuerySmartFoldersUseCase,
+    private readonly applySuggestionsUseCase: ApplySuggestionsUseCase,
     private readonly formatter: CoworkFormatter,
   ) {}
 
@@ -64,6 +66,22 @@ export class CoworkRouter {
       const response = this.formatter.toDiffFilesResponse(result);
       this.logger.info(`completed`);
       return response;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: ApplySuggestionsInput,
+    output: ApplySuggestionsResponse,
+  })
+  async applySuggestions(@Input() input: { picks: Array<{ path: string; kind: string }> }) {
+    this.logger.info(`input=${JSON.stringify({ count: input.picks.length })}`);
+    try {
+      const result = await this.applySuggestionsUseCase.execute(input);
+      this.logger.info(`completed`);
+      return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

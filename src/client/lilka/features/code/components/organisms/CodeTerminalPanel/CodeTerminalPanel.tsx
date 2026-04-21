@@ -3,6 +3,7 @@ import { useBottomPanelTerminal } from '@client/lilka/features/code/hooks/useBot
 import { useTerminal } from '@client/lilka/features/code/hooks/useTerminal';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 
 const shellStyle: CSSProperties = {
   height: 240,
@@ -42,7 +43,8 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
   const { createSessionMutation, destroySessionMutation } = useBottomPanelTerminal();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const startedRef = useRef(false);
-  const { containerRef } = useTerminal({ sessionId });
+  const { toast, showError, hideToast } = useToast();
+  const { containerRef } = useTerminal({ sessionId, onError: showError });
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -51,14 +53,30 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
     createSessionMutation
       .mutateAsync({ cols: 100, rows: 24, cwd })
       .then((res) => {
-        if (res?.id) setSessionId(res.id);
+        if (res?.id) {
+          setSessionId(res.id);
+        } else {
+          showError('Terminal não foi iniciado: resposta sem id de sessão.');
+          startedRef.current = false;
+        }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        showError(`Falha ao abrir terminal: ${message}`);
         startedRef.current = false;
       });
     return () => {
       const id = sessionId;
-      if (id) destroySessionMutation.mutate({ sessionId: id });
+      if (id) {
+        destroySessionMutation.mutate(
+          { sessionId: id },
+          {
+            onError: (err) => {
+              console.warn(`[terminal] failed to destroy session ${id}: ${err.message}`);
+            },
+          },
+        );
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, sessionId]);
@@ -81,6 +99,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
         </button>
       </div>
       <div ref={containerRef} style={{ flex: 1, minHeight: 0, padding: 4 }} />
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </section>
   );
 }

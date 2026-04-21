@@ -8,6 +8,8 @@ import {
   MutationDeleteTaskInput,
   MutationRetryTaskInput,
   MutationUpdateTaskInput,
+  QueryAgentUsageInput,
+  QueryAgentUsageOutput,
   QueryTaskByIdInput,
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
@@ -23,6 +25,7 @@ import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
+import { QueryAgentUsageUseCase } from '../../domain/use-cases/query-agent-usage.use-case';
 import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.use-case';
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
@@ -45,6 +48,7 @@ export class TaskRouter {
     private readonly deleteTaskUseCase: DeleteTaskUseCase,
     private readonly retryTaskUseCase: RetryTaskUseCase,
     private readonly cancelTaskUseCase: CancelTaskUseCase,
+    private readonly queryAgentUsageUseCase: QueryAgentUsageUseCase,
     private readonly stream: TaskStreamService,
     private readonly taskFormatter: TaskFormatter,
   ) {}
@@ -213,6 +217,22 @@ export class TaskRouter {
     try {
       const task = await this.cancelTaskUseCase.execute(data.id);
       const result = task ? this.taskFormatter.toTaskResponse(task) : null;
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Query({
+    input: QueryAgentUsageInput,
+    output: QueryAgentUsageOutput,
+  })
+  async queryAgentUsage(@Input() data: { agentId: string; days?: number }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.queryAgentUsageUseCase.execute(data.agentId, data.days ?? 7);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

@@ -9,6 +9,7 @@ import { CodeAIHint } from './components/organisms/CodeAIHint';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import { CodeEditorArea } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
+import { CodeSearchPanel } from './components/organisms/CodeSearchPanel';
 import { CodeSourceControl } from './components/organisms/CodeSourceControl';
 import { CodeStatusBar } from './components/organisms/CodeStatusBar';
 import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
@@ -139,21 +140,7 @@ function CodePageInner() {
     <div style={shellStyle}>
       <CodeActivityBar activePanel={activePanel} onPanelChange={setActivePanel} />
       {activePanel === 'files' && <CodeExplorer />}
-      {activePanel === 'search' && (
-        <aside
-          style={{
-            width: 220,
-            flexShrink: 0,
-            background: 'var(--lk-bg-2)',
-            borderRight: '1px solid var(--lk-border)',
-            padding: 12,
-            fontSize: 12,
-            color: 'var(--lk-fg-3)',
-          }}
-        >
-          Search — em breve
-        </aside>
-      )}
+      {activePanel === 'search' && <CodeSearchPanel />}
       {activePanel === 'git' && <CodeSourceControl />}
       {activePanel === 'ai' && <CodeAIHint />}
       <div style={editorColumnStyle}>

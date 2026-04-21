@@ -1,17 +1,8 @@
 import { Fragment } from 'react';
+import { Icon } from '@/client/lilka/components/atoms';
 
 export interface BreadcrumbProps {
   items: string[];
-}
-
-// TODO(FE-A): replace inline SVG with `<Icon name="ChevR" size="sm" />` once
-// the atoms barrel from `@/client/lilka/components/atoms` lands.
-function ChevRight() {
-  return (
-    <svg className="lk-i lk-i-sm" viewBox="0 0 24 24" style={{ color: 'var(--lk-fg-4)' }} aria-hidden="true">
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  );
 }
 
 /**
@@ -35,7 +26,7 @@ export function Breadcrumb({ items }: BreadcrumbProps) {
         const key = items.slice(0, i + 1).join('/');
         return (
           <Fragment key={key}>
-            {i > 0 && <ChevRight />}
+            {i > 0 && <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-4)' }} aria-hidden="true" />}
             <span
               style={{
                 fontWeight: last ? 600 : 400,

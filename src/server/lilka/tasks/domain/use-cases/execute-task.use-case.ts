@@ -37,11 +37,18 @@ export class ExecuteTaskUseCase {
     }
 
     await this.updateStatus(task, 'running');
+    const startedAt = Date.now();
+    const usage = { tokensIn: 0, tokensOut: 0 };
 
     try {
-      const output = await this.runExecution(task);
+      const output = await this.runExecution(task, usage);
 
       await this.updateStatus(task, 'completed', output);
+      await this.repo.updateExecutionMetrics(task.id, {
+        tokensIn: usage.tokensIn || null,
+        tokensOut: usage.tokensOut || null,
+        durationMs: Date.now() - startedAt,
+      });
 
       this.eventPublisher.publish('task.completed', {
         taskId: task.id,
@@ -93,7 +100,7 @@ export class ExecuteTaskUseCase {
     this.logger.info(`completed`);
   }
 
-  private async runExecution(task: TaskEntity): Promise<string> {
+  private async runExecution(task: TaskEntity, usage: { tokensIn: number; tokensOut: number }): Promise<string> {
     if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
 
     const [agency, agencyErr] = await this.agencyService.queryAgencyById(task.agencyId);
@@ -112,13 +119,13 @@ export class ExecuteTaskUseCase {
         this.logger.info(`task ${task.id} cancelled mid-run, stopping`);
         throw new TaskCancelledError();
       }
-      currentInput = await this.executeStep(task.id, currentInput, step.agent.id);
+      currentInput = await this.executeStep(task.id, currentInput, step.agent.id, usage);
     }
 
     return currentInput;
   }
 
-  private async executeStep(taskId: string, input: string, agentId: string): Promise<string> {
+  private async executeStep(taskId: string, input: string, agentId: string, usage: { tokensIn: number; tokensOut: number }): Promise<string> {
     const stream = this.messageService.generateStream({
       taskId,
       userPrompt: input,
@@ -135,6 +142,7 @@ export class ExecuteTaskUseCase {
           break;
         }
         this.forwardChunk(taskId, value);
+        this.accumulateUsage(value, usage);
       }
     } finally {
       await iterator.return?.(nextInput);
@@ -149,5 +157,15 @@ export class ExecuteTaskUseCase {
     if (progressChunk) {
       this.stream.publishChunk(progressChunk);
     }
+  }
+
+  private accumulateUsage(chunk: unknown, usage: { tokensIn: number; tokensOut: number }) {
+    if (!chunk || typeof chunk !== 'object' || !('type' in chunk)) return;
+    const c = chunk as { type: string; usage?: { inputTokens?: number; outputTokens?: number; promptTokens?: number; completionTokens?: number } };
+    if (c.type !== 'finish' || !c.usage) return;
+    const tokensIn = c.usage.inputTokens ?? c.usage.promptTokens ?? 0;
+    const tokensOut = c.usage.outputTokens ?? c.usage.completionTokens ?? 0;
+    usage.tokensIn += tokensIn;
+    usage.tokensOut += tokensOut;
   }
 }

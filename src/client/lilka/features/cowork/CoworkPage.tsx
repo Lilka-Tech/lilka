@@ -4,6 +4,7 @@ import { CoworkChatPanel } from './components/CoworkChatPanel';
 import { type CoworkFilterState, CoworkHeader, type CoworkViewMode, DEFAULT_FILTER, isFilterActive } from './components/CoworkHeader';
 import { DiffPreview } from './components/DiffPreview';
 import { FileGrid, type FileGridBucket } from './components/FileGrid';
+import { FileList } from './components/FileList/FileList';
 import { PlacesRail } from './components/PlacesRail';
 import { ReviewDrawer } from './components/ReviewDrawer';
 import { ScoutBanner } from './components/ScoutBanner';
@@ -115,7 +116,7 @@ export function CoworkPage() {
   const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
-  const [banner, setBanner] = useState<{ tone: 'ok' | 'info'; message: string } | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'ok' | 'info' | 'warn' | 'err'; message: string } | null>(null);
 
   const fullPath = pathSegments.join('/');
 
@@ -218,25 +219,36 @@ export function CoworkPage() {
   };
 
   // `Aplicar tudo` — batch apply every Scout suggestion in the current
-  // folder. There is no dedicated backend endpoint today, so we stub the
-  // mutation with a short-lived delay and surface a result banner. The real
-  // call should go through `coworkRouter.applySuggestions` (TODO).
+  // folder. Dispatches through `coworkRouter.applySuggestions`, which moves
+  // each picked file into a sibling folder named after its classification
+  // `kind`. Partial failures are surfaced in the banner.
+  const applySuggestionsMutation = trpc.coworkRouter.applySuggestions.useMutation();
   const handleApplyAll = async (picks: EnrichedFile[] = scoutCandidates) => {
     if (picks.length === 0) return;
     setIsApplying(true);
     setBanner(null);
     try {
-      // TODO: swap the timeout for `coworkRouter.applySuggestions.mutateAsync`
-      // once that endpoint exists. The accepted subset arrives as `picks`.
-      await new Promise((resolve) => setTimeout(resolve, 450));
-      const isSingular = picks.length === 1;
-      const noun = isSingular ? 'sugestão' : 'sugestões';
-      const adj = isSingular ? 'marcada' : 'marcadas';
+      const payload = picks
+        .filter((p) => !p.isDirectory && p.classification?.kind)
+        .map((p) => ({ path: p.path, kind: p.classification!.kind! }));
+      if (payload.length === 0) {
+        setBanner({ tone: 'warn', message: 'Nenhuma sugestão aplicável (faltam classificações com kind).' });
+        return;
+      }
+      const result = await applySuggestionsMutation.mutateAsync({ picks: payload });
+      void enriched.refetch();
+      const appliedCount = result.applied.length;
+      const failedCount = result.failed.length;
+      const tone = failedCount === 0 ? 'ok' : appliedCount === 0 ? 'err' : 'warn';
+      const suffix = failedCount === 0 ? '' : ` · ${failedCount} com falha`;
       setBanner({
-        tone: 'ok',
-        message: `${picks.length} ${noun} ${adj} (stub — backend pendente).`,
+        tone,
+        message: `${appliedCount} ${appliedCount === 1 ? 'sugestão aplicada' : 'sugestões aplicadas'}${suffix}.`,
       });
       setReviewOpen(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setBanner({ tone: 'err', message: `Falha ao aplicar sugestões: ${message}` });
     } finally {
       setIsApplying(false);
     }
@@ -358,7 +370,19 @@ export function CoworkPage() {
             activeSmartFolderKind={activeSmartFolder}
           />
 
-          <div style={gridColumnStyle}>{viewMode === 'grid' ? filesColumn : null}</div>
+          <div style={gridColumnStyle}>
+            {viewMode === 'grid' && filesColumn}
+            {viewMode === 'list' && (
+              <FileList
+                files={filteredFiles}
+                selectedPath={selectedPath}
+                onSelect={(file) => setSelectedPath(file.path)}
+                onOpenDirectory={(file) => {
+                  if (file.isDirectory) navigate([...pathSegments, file.name]);
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
 

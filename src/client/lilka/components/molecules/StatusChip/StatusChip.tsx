@@ -1,3 +1,5 @@
+import { Chip, Dot } from '@/client/lilka/components/atoms';
+
 export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped';
 
 export interface StatusChipProps {
@@ -18,20 +20,17 @@ const STATUS_MAP: Record<StatusKind, StatusMeta> = {
   skipped: { chip: '', dot: 'lk-idle', label: 'skipped' },
 };
 
-// TODO(FE-A): swap raw `lk-chip` / `lk-dot` classes for the React `Chip` and
-// `Dot` atoms once `@/client/lilka/components/atoms` is published.
-
 /**
  * StatusChip — status pill with leading dot.
  * Mirrors mock `StatusChip` (execution.jsx:3-12).
  */
 export function StatusChip({ status }: StatusChipProps) {
   const m = STATUS_MAP[status];
-  const chipClass = m.chip ? `lk-chip ${m.chip}` : 'lk-chip';
+  const chipTone = m.chip === 'lk-ok' ? 'ok' : m.chip === 'lk-run' ? 'run' : m.chip === 'lk-err' ? 'err' : 'default';
+  const dotStatus = m.dot === 'lk-ok' ? 'ok' : m.dot === 'lk-run' ? 'run' : m.dot === 'lk-err' ? 'err' : m.dot === 'lk-idle' ? 'idle' : 'default';
   return (
-    <span className={chipClass}>
-      <span className={`lk-dot ${m.dot}`} />
+    <Chip tone={chipTone} leftIcon={<Dot status={dotStatus} />}>
       {m.label}
-    </span>
+    </Chip>
   );
 }

@@ -1,8 +1,10 @@
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { CreateDirectoryUseCase } from '@/server/lilka/filesystem/domain/use-cases/create-directory.use-case';
 import { GetFileStatUseCase } from '@/server/lilka/filesystem/domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from '@/server/lilka/filesystem/domain/use-cases/list-directory.use-case';
+import { MoveFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/move-file.use-case';
 import { ReadFileBinaryUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file-binary.use-case';
 import { FilesystemContract } from '../../domain/contracts/filesystem.contract';
 import type { FileMeta } from '../../domain/types/cowork.types';
@@ -14,6 +16,8 @@ export class FilesystemAdapter extends FilesystemContract {
     private readonly listDirectoryUseCase: ListDirectoryUseCase,
     private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
     private readonly getFileStatUseCase: GetFileStatUseCase,
+    private readonly createDirectoryUseCase: CreateDirectoryUseCase,
+    private readonly moveFileUseCase: MoveFileUseCase,
   ) {
     super();
   }
@@ -40,5 +44,21 @@ export class FilesystemAdapter extends FilesystemContract {
     this.logger.info({ filePath }, 'cowork.stat');
     const stat = await this.getFileStatUseCase.execute(filePath);
     return { size: stat.size, mtime: stat.modified, isDirectory: stat.isDirectory };
+  }
+
+  async ensureDirectory(dirPath: string): Promise<void> {
+    this.logger.info({ dirPath }, 'cowork.ensureDirectory');
+    try {
+      const stat = await this.getFileStatUseCase.execute(dirPath);
+      if (stat.isDirectory) return;
+    } catch {
+      // does not exist yet — fall through to create
+    }
+    await this.createDirectoryUseCase.execute(dirPath);
+  }
+
+  async moveFile(source: string, destination: string): Promise<void> {
+    this.logger.info({ source, destination }, 'cowork.moveFile');
+    await this.moveFileUseCase.execute(source, destination);
   }
 }

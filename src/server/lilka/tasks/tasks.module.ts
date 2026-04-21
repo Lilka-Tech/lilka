@@ -16,6 +16,7 @@ import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from './domain/use-cases/delete-task.use-case';
 import { ExecuteTaskUseCase } from './domain/use-cases/execute-task.use-case';
+import { QueryAgentUsageUseCase } from './domain/use-cases/query-agent-usage.use-case';
 import { QueryTaskByIdUseCase } from './domain/use-cases/query-task-by-id.use-case';
 import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from './domain/use-cases/query-tasks-by-agency.use-case';
@@ -45,6 +46,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     QueryTaskByIdUseCase,
     QueryTasksByAgencyUseCase,
     QueryTasksByStatusUseCase,
+    QueryAgentUsageUseCase,
     CreateTaskUseCase,
     CreateTasksUseCase,
     UpdateTaskUseCase,
@@ -85,6 +87,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     QueryTaskByIdUseCase,
     QueryTasksByAgencyUseCase,
     QueryTasksByStatusUseCase,
+    QueryAgentUsageUseCase,
     CreateTaskUseCase,
     CreateTasksUseCase,
     UpdateTaskUseCase,

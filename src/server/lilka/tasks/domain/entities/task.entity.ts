@@ -53,6 +53,21 @@ export class TaskEntity {
   @Column('simple-array', { nullable: true })
   completedStepIds?: string[];
 
+  @Column('integer', { nullable: true })
+  tokensIn?: number | null;
+
+  @Column('integer', { nullable: true })
+  tokensOut?: number | null;
+
+  @Column('real', { nullable: true })
+  costUsd?: number | null;
+
+  @Column('integer', { nullable: true })
+  durationMs?: number | null;
+
+  @Column({ nullable: true })
+  agentId?: string | null;
+
   @OneToMany(
     () => MessageEntity,
     (msg) => msg.task,
