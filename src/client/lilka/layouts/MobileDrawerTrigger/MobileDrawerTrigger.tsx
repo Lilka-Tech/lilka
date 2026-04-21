@@ -80,22 +80,7 @@ export function MobileDrawerTrigger() {
   }, [open]);
 
   const backdrop = open
-    ? createPortal(
-        <div
-          role="button"
-          tabIndex={-1}
-          aria-label="Fechar menu lateral"
-          className="lk-mobile-backdrop"
-          onClick={close}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              close();
-            }
-          }}
-        />,
-        document.body,
-      )
+    ? createPortal(<button type="button" aria-label="Fechar menu lateral" className="lk-mobile-backdrop" onClick={close} />, document.body)
     : null;
 
   return (

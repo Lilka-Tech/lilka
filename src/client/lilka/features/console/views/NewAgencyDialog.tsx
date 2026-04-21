@@ -28,6 +28,17 @@ const modalStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-pop)',
   display: 'flex',
   flexDirection: 'column',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 /**
@@ -80,15 +91,15 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
   };
 
   return (
-    <div
-      style={backdropStyle}
-      onClick={() => !createAgency.isPending && onClose()}
-      onKeyDown={(e) => e.key === 'Escape' && !createAgency.isPending && onClose()}
-      role="button"
-      tabIndex={-1}
-      aria-label="Fechar diálogo"
-    >
-      <div onClick={(e) => e.stopPropagation()} style={modalStyle} role="dialog" aria-modal="true" aria-label="Nova agência">
+    <div style={backdropStyle}>
+      <button
+        type="button"
+        aria-label="Fechar diálogo"
+        onClick={() => !createAgency.isPending && onClose()}
+        disabled={createAgency.isPending}
+        style={backdropButtonStyle}
+      />
+      <div style={modalStyle} role="dialog" aria-modal="true" aria-label="Nova agência">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <Icon name="Agency" size="sm" />
           <div style={{ fontWeight: 600, fontSize: 13 }}>Nova agência</div>

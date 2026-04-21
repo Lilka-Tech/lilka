@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -172,6 +172,17 @@ const diffPanelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   boxShadow: 'var(--lk-sh-pop)',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const diffBackdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 /**
@@ -183,9 +194,18 @@ function DiffDrawer({ fromVersionId, toVersionId, onClose }: DiffDrawerProps) {
   const diffQuery = trpc.agencyVersionRouter.diffVersions.useQuery({ fromVersionId, toVersionId });
   const diff = diffQuery.data;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div style={diffBackdropStyle} onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()} role="button" tabIndex={-1} aria-label="Fechar diff">
-      <div onClick={(e) => e.stopPropagation()} style={diffPanelStyle} role="dialog" aria-modal="true" aria-label="Comparação de versões">
+    <div style={diffBackdropStyle}>
+      <button type="button" aria-label="Fechar diff" onClick={onClose} style={diffBackdropButtonStyle} />
+      <div style={diffPanelStyle} role="dialog" aria-modal="true" aria-label="Comparação de versões">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <div style={{ fontWeight: 600, fontSize: 13 }}>Diff de versões</div>
           <div style={{ flex: 1 }} />

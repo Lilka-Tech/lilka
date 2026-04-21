@@ -33,6 +33,17 @@ const modalStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-pop)',
   display: 'flex',
   flexDirection: 'column',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 /**
@@ -86,15 +97,15 @@ export function PublishDialog({ agencyId, agencyName, currentVersionLabel, nextV
     : `Publicar a primeira versão (${nextVersionLabel}) desta agência?`;
 
   return (
-    <div
-      style={backdropStyle}
-      onClick={() => !createVersion.isPending && onClose()}
-      onKeyDown={(e) => e.key === 'Escape' && !createVersion.isPending && onClose()}
-      role="button"
-      tabIndex={-1}
-      aria-label="Fechar diálogo de publicação"
-    >
-      <div onClick={(e) => e.stopPropagation()} style={modalStyle} role="dialog" aria-modal="true" aria-label="Publicar versão da agência">
+    <div style={backdropStyle}>
+      <button
+        type="button"
+        aria-label="Fechar diálogo de publicação"
+        onClick={() => !createVersion.isPending && onClose()}
+        disabled={createVersion.isPending}
+        style={backdropButtonStyle}
+      />
+      <div style={modalStyle} role="dialog" aria-modal="true" aria-label="Publicar versão da agência">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <Icon name="Check" size="sm" />
           <div style={{ fontWeight: 600, fontSize: 13 }}>{prompt}</div>

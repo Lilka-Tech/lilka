@@ -27,6 +27,17 @@ const panelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   boxShadow: 'var(--lk-sh-pop)',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
 };
 
 /**
@@ -68,15 +79,9 @@ export function JsonDrawer({ agencyId, onClose }: JsonDrawerProps) {
   };
 
   return (
-    <div
-      style={backdropStyle}
-      onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      role="button"
-      tabIndex={-1}
-      aria-label="Fechar snapshot JSON"
-    >
-      <div onClick={(e) => e.stopPropagation()} style={panelStyle} role="dialog" aria-modal="true" aria-label="Snapshot JSON da agência">
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar snapshot JSON" onClick={onClose} style={backdropButtonStyle} />
+      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Snapshot JSON da agência">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <Icon name="Code" size="sm" />
           <div style={{ fontWeight: 600, fontSize: 13 }}>Snapshot JSON</div>

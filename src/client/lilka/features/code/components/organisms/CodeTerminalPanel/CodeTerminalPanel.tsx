@@ -64,7 +64,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
   }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, sessionId]);
 
   return (
-    <div style={shellStyle} role="region" aria-label="Terminal">
+    <section style={shellStyle} aria-label="Terminal">
       <div style={headerStyle}>
         <Icon name="Terminal" size="sm" />
         <span>TERMINAL</span>
@@ -81,6 +81,6 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
         </button>
       </div>
       <div ref={containerRef} style={{ flex: 1, minHeight: 0, padding: 4 }} />
-    </div>
+    </section>
   );
 }
