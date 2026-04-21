@@ -7,6 +7,7 @@ import { trpc, trpcClient } from '@/client/lilka/service';
 
 interface UseTerminalOptions {
   sessionId: string | null;
+  onError?: (message: string) => void;
 }
 
 /**
@@ -19,12 +20,16 @@ interface UseTerminalOptions {
  * container also takes focus on click so keyboard events reach xterm's
  * hidden textarea when Monaco (or any sibling editor) is on the page.
  */
-export function useTerminal({ sessionId }: UseTerminalOptions) {
+export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
 
-  const resizeMutation = trpc.terminalRouter.resize.useMutation();
+  const resizeMutation = trpc.terminalRouter.resize.useMutation({
+    onError: (err) => {
+      console.warn(`[terminal] resize failed: ${err.message}`);
+    },
+  });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: resizeMutation.mutate is stable across renders
   useEffect(() => {
@@ -66,14 +71,18 @@ export function useTerminal({ sessionId }: UseTerminalOptions) {
           const data = (payload as { data?: unknown }).data;
           if (typeof data === 'string') terminal.write(data);
         },
-        onError: () => {
+        onError: (err) => {
           terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');
+          if (onError) onError(`Conexão do terminal caiu: ${err?.message ?? 'unknown'}`);
         },
       },
     );
 
     terminal.onData((data) => {
-      trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch(() => {});
+      trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(`[terminal] write failed: ${message}`);
+      });
     });
 
     terminal.onResize(({ cols, rows }) => {

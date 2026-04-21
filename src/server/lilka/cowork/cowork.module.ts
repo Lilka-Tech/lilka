@@ -4,6 +4,7 @@ import { FileHasherContract } from './domain/contracts/file-hasher.contract';
 import { FilesystemContract } from './domain/contracts/filesystem.contract';
 import { ScoutClassifierContract } from './domain/contracts/scout-classifier.contract';
 import { SmartHintService } from './domain/services/smart-hint.service';
+import { ApplySuggestionsUseCase } from './domain/use-cases/apply-suggestions.use-case';
 import { ClassifyBatchUseCase } from './domain/use-cases/classify-batch.use-case';
 import { DiffFilesUseCase } from './domain/use-cases/diff-files.use-case';
 import { ListFolderEnrichedUseCase } from './domain/use-cases/list-folder-enriched.use-case';
@@ -24,6 +25,7 @@ import { ScoutClassifierAdapter } from './outbound/adapters/scout-classifier.ada
     ClassifyBatchUseCase,
     DiffFilesUseCase,
     QuerySmartFoldersUseCase,
+    ApplySuggestionsUseCase,
     FilesystemAdapter,
     ScoutClassifierAdapter,
     FileHasherAdapter,

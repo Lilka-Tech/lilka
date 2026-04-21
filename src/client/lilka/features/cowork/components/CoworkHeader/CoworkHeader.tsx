@@ -86,12 +86,6 @@ export function CoworkHeader({
 
       <div style={{ flex: 1 }} />
 
-      {/*
-        Only the grid toggle is exposed for now — list mode is still stubbed.
-        Hiding the affordance beats showing a placeholder after clicking.
-        TODO: re-introduce the `Lista` button once `ListModeStub` is replaced
-        by a real table view.
-      */}
       <div style={toggleGroupStyle}>
         <button
           type="button"
@@ -102,6 +96,16 @@ export function CoworkHeader({
           aria-label="Grade"
         >
           <Icon name="Grid" size="sm" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onViewModeChange('list')}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
+          aria-pressed={viewMode === 'list'}
+          aria-label="Lista"
+        >
+          <Icon name="Menu" size="sm" />
         </button>
       </div>
 

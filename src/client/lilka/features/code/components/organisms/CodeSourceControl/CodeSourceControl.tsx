@@ -1,6 +1,7 @@
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type CSSProperties, useCallback, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { trpc } from '@/client/lilka/service';
 
 const asideStyle: CSSProperties = {
@@ -64,10 +65,15 @@ function sectionTitle(_text: string): CSSProperties {
 
 export function CodeSourceControl() {
   const { projectRoot } = useProject();
+  const { toast, showError, hideToast } = useToast();
 
   const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 5000 });
-  const stageMutation = trpc.gitRouter.stageFile.useMutation();
-  const unstageMutation = trpc.gitRouter.unstageFile.useMutation();
+  const stageMutation = trpc.gitRouter.stageFile.useMutation({
+    onError: (err) => showError(`Falha ao stagear: ${err.message}`),
+  });
+  const unstageMutation = trpc.gitRouter.unstageFile.useMutation({
+    onError: (err) => showError(`Falha ao unstagear: ${err.message}`),
+  });
   const utils = trpc.useUtils();
 
   const entries = statusQuery.data?.entries ?? [];
@@ -200,6 +206,7 @@ export function CodeSourceControl() {
           </>
         )}
       </div>
+      <ToastRenderer toast={toast} hideToast={hideToast} />
     </aside>
   );
 }

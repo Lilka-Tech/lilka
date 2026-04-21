@@ -23,7 +23,7 @@ import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dto
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
 import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
-import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput } from "../../server/lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
+import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput, ApplySuggestionsInput, ApplySuggestionsResponse } from "../../server/lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
 import { CoworkResponseDto } from "../../server/lilka/cowork/inbound/routers/../response-dtos/cowork.response-dto";
 import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
 import { FilesystemResponseDto } from "../../server/lilka/filesystem/inbound/routers/../response-dtos/filesystem.response-dto";
@@ -47,7 +47,7 @@ import { QuerySkillsInput, QuerySkillByIdInput, FindOnlineSkillsQueryInput, Muta
 import { SkillResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill.response-dto";
 import { StepResponseDto } from "@/server/lilka/steps/inbound/response-dtos/step.response-dto";
 import { QueryStepByIdInput, QueryStepsByAgencyInput, MutationCreateStepInput, MutationUpdateStepInput, MutationDeleteStepInput } from "@/server/lilka/steps/domain/dtos/step.dto";
-import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
+import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
 import { TaskResponseDto } from "@/server/lilka/tasks/inbound/response-dtos/task.response-dto";
 import { TerminalResponseDto } from "../../server/lilka/terminal/inbound/routers/../response-dtos/terminal.response-dto";
 import { CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput } from "../../server/lilka/terminal/inbound/routers/../../domain/dtos/terminal.dto";
@@ -196,6 +196,10 @@ const appRouter = t.router({
       .input(DiffFilesInput)
       .output(CoworkResponseDto.DiffFilesResponse)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applySuggestions: publicProcedure
+      .input(ApplySuggestionsInput)
+      .output(ApplySuggestionsResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     smartFolders: publicProcedure
       .output(CoworkResponseDto.SmartFoldersResponse)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
@@ -531,6 +535,10 @@ const appRouter = t.router({
       .input(MutationCancelTaskInput)
       .output(TaskResponseDto.MutationCancelTaskOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAgentUsage: publicProcedure
+      .input(QueryAgentUsageInput)
+      .output(QueryAgentUsageOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeToTasks: publicProcedure
       .input(SubscriptionTasksUpdatedInput)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

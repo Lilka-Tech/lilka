@@ -145,4 +145,44 @@ export class TaskRepository {
     });
     this.logger.info('completed');
   }
+
+  async updateExecutionMetrics(id: string, metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null }) {
+    this.logger.info(`input=${JSON.stringify({ id, metrics })}`);
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(metrics)) {
+      if (v !== undefined) clean[k] = v;
+    }
+    if (Object.keys(clean).length > 0) {
+      await this.repo.update(id as string, clean);
+    }
+    this.logger.info('completed');
+  }
+
+  async findUsageForAgent(agentId: string, sinceDate: Date): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
+    this.logger.info(`input=${JSON.stringify({ agentId, sinceDate })}`);
+    const rows = await this.repo
+      .createQueryBuilder('task')
+      .leftJoin('step_entity', 's', 's.id = task.stepId')
+      .where('task.createdAt >= :since', { since: sinceDate })
+      .andWhere('(task.agentId = :agentId OR s.agentId = :agentId)', { agentId })
+      .getMany();
+
+    let tokensTotal = 0;
+    let costUsdTotal = 0;
+    const durations: number[] = [];
+    for (const t of rows) {
+      tokensTotal += (t.tokensIn ?? 0) + (t.tokensOut ?? 0);
+      costUsdTotal += t.costUsd ?? 0;
+      if (t.durationMs != null) durations.push(t.durationMs);
+    }
+    const durationMsAvg = durations.length > 0 ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
+    const result = {
+      executions: rows.length,
+      tokensTotal,
+      costUsdTotal,
+      durationMsAvg,
+    };
+    this.logger.info('completed');
+    return result;
+  }
 }

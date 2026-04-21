@@ -5,4 +5,5 @@ export class CoworkResponseDto {
   static readonly ClassifyBatchResponse = CoworkDto.ClassifyBatchResponse;
   static readonly DiffFilesResponse = CoworkDto.DiffFilesResponse;
   static readonly SmartFoldersResponse = CoworkDto.SmartFoldersResponse;
+  static readonly ApplySuggestionsResponse = CoworkDto.ApplySuggestionsResponse;
 }

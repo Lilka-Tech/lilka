@@ -74,6 +74,15 @@ export namespace CoworkDto {
   export const SmartFoldersResponse = z.object({
     folders: z.array(SmartFolder),
   });
+
+  export const ApplySuggestionsInput = z.object({
+    picks: z.array(z.object({ path: z.string().min(1), kind: z.string().min(1) })).min(1).max(500),
+  });
+
+  export const ApplySuggestionsResponse = z.object({
+    applied: z.array(z.object({ path: z.string(), movedTo: z.string() })),
+    failed: z.array(z.object({ path: z.string(), error: z.string() })),
+  });
 }
 
 export type ListFolderEnrichedInputType = z.infer<typeof CoworkDto.ListFolderEnrichedInput>;
@@ -87,3 +96,5 @@ export const ListFolderEnrichedResponse = CoworkDto.ListFolderEnrichedResponse;
 export const ClassifyBatchResponse = CoworkDto.ClassifyBatchResponse;
 export const DiffFilesResponse = CoworkDto.DiffFilesResponse;
 export const SmartFoldersResponse = CoworkDto.SmartFoldersResponse;
+export const ApplySuggestionsInput = CoworkDto.ApplySuggestionsInput;
+export const ApplySuggestionsResponse = CoworkDto.ApplySuggestionsResponse;

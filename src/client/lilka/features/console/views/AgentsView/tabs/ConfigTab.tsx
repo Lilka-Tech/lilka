@@ -1,11 +1,15 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
+import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import { AgentUsageCard } from './AgentUsageCard';
+import { AgentUsedByCard } from './AgentUsedByCard';
+import { SaveStatusLabel } from './SaveStatusLabel';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
@@ -23,32 +27,66 @@ const rootStyle: CSSProperties = {
 const AVATAR_GLYPHS = ['◐', '◑', '◒', '◓', '◢', '◣', '◤', '◥', '◉', '◎', '◧', '◨'];
 
 /**
- * ConfigTab — identity, model, and parameters for an agent. Writes go through
- * `agentRouter.updateAgent` but the current mock is read-only visual fidelity
- * (TODO round-4: wire onBlur to debounced mutations).
+ * ConfigTab — identity, model, and parameters for an agent. Fields are
+ * controlled and persist through `agentRouter.updateAgent` via
+ * `useDebouncedAgentUpdate`. "Limites & Orçamento" fields are NOT in the
+ * agent schema yet; they are displayed disabled with an "em definição" tag
+ * to avoid faking persistence.
  */
 export function ConfigTab({ agent }: ConfigTabProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = modelsQuery.data ?? [];
 
-  const temperature = agent.temperature ?? 0.7;
-  const topP = agent.topP ?? 0.95;
-  const maxTokens = agent.maxTokens ?? 4096;
-  const selectedModelId = agent.model?.id;
-  const avatarGlyph = (agent.name ?? '◐').trim()[0] ?? '◐';
+  const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
+
+  const [name, setName] = useState(agent.name ?? '');
+  const [description, setDescription] = useState(agent.description ?? '');
+  const [modelId, setModelId] = useState(agent.model?.id);
+  const [temperature, setTemperature] = useState(agent.temperature ?? 0.7);
+  const [topP, setTopP] = useState(agent.topP ?? 0.95);
+  const [maxTokens, setMaxTokens] = useState(agent.maxTokens ?? 4096);
+  const [frequencyPenalty, setFrequencyPenalty] = useState(agent.frequencyPenalty ?? 0);
+
+  // Resync local state if the agent id changes (swapping agents in the panel)
+  useEffect(() => {
+    setName(agent.name ?? '');
+    setDescription(agent.description ?? '');
+    setModelId(agent.model?.id);
+    setTemperature(agent.temperature ?? 0.7);
+    setTopP(agent.topP ?? 0.95);
+    setMaxTokens(agent.maxTokens ?? 4096);
+    setFrequencyPenalty(agent.frequencyPenalty ?? 0);
+  }, [agent.id, agent.name, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
+
+  const avatarGlyph = (name ?? '◐').trim()[0] ?? '◐';
 
   return (
     <div style={rootStyle}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Card title="Identidade" subtitle="Como o agente aparece para outras agências e no marketplace">
+        <Card
+          title="Identidade"
+          subtitle="Como o agente aparece para outras agências e no marketplace"
+          right={<SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />}
+        >
           <Row label="Nome">
-            <input defaultValue={agent.name} style={inputStyle} />
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (e.target.value.trim().length > 0) updateField('name', e.target.value);
+              }}
+              style={inputStyle}
+            />
           </Row>
           <Row label="Descrição">
             <textarea
               rows={2}
               style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, height: 'auto', padding: '8px 10px' }}
-              defaultValue={agent.description}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (e.target.value.trim().length > 0) updateField('description', e.target.value);
+              }}
             />
           </Row>
           <Row label="Avatar">
@@ -59,6 +97,8 @@ export function ConfigTab({ agent }: ConfigTabProps) {
                   <button
                     key={s}
                     type="button"
+                    disabled
+                    title="Avatar deriva do nome hoje"
                     style={{
                       width: 30,
                       height: 30,
@@ -66,9 +106,10 @@ export function ConfigTab({ agent }: ConfigTabProps) {
                       background: selected ? 'var(--lk-accent)' : 'var(--lk-bg-2)',
                       color: selected ? '#fff' : 'var(--lk-fg-2)',
                       border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                      cursor: 'pointer',
+                      cursor: 'not-allowed',
                       fontSize: 15,
                       fontFamily: 'var(--lk-ff-mono)',
+                      opacity: 0.7,
                     }}
                   >
                     {s}
@@ -82,7 +123,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
         <Card title="Modelo" subtitle="A família e variante do LLM que este agente usa">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {models.slice(0, 4).map((m) => {
-              const selected = m.id === selectedModelId;
+              const selected = m.id === modelId;
               return (
                 <label
                   key={m.id}
@@ -97,7 +138,16 @@ export function ConfigTab({ agent }: ConfigTabProps) {
                     cursor: 'pointer',
                   }}
                 >
-                  <input type="radio" name="model" defaultChecked={selected} style={{ accentColor: 'var(--lk-accent)' }} />
+                  <input
+                    type="radio"
+                    name="model"
+                    checked={selected}
+                    onChange={() => {
+                      setModelId(m.id);
+                      updateField('modelId', m.id);
+                    }}
+                    style={{ accentColor: 'var(--lk-accent)' }}
+                  />
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontWeight: 600, fontSize: 13 }}>{m.name}</span>
@@ -112,58 +162,77 @@ export function ConfigTab({ agent }: ConfigTabProps) {
         </Card>
 
         <Card title="Parâmetros" subtitle="Controles finos de geração">
-          <Slider label="Temperatura" value={temperature} max={1} step={0.05} help="Mais alto = mais criativo." />
-          <Slider label="Top P" value={topP} max={1} step={0.01} help="Nucleus sampling." />
-          <Slider label="Max tokens (output)" value={maxTokens} max={16_000} step={500} format={(v) => v.toLocaleString()} />
-          <Slider label="Penalidade de repetição" value={agent.frequencyPenalty ?? 0} min={-2} max={2} step={0.05} />
+          <Slider
+            label="Temperatura"
+            value={temperature}
+            max={1}
+            step={0.05}
+            help="Mais alto = mais criativo."
+            onChange={(v) => {
+              setTemperature(v);
+              updateField('temperature', v);
+            }}
+          />
+          <Slider
+            label="Top P"
+            value={topP}
+            max={1}
+            step={0.01}
+            help="Nucleus sampling."
+            onChange={(v) => {
+              setTopP(v);
+              updateField('topP', v);
+            }}
+          />
+          <Slider
+            label="Max tokens (output)"
+            value={maxTokens}
+            max={16_000}
+            step={500}
+            format={(v) => v.toLocaleString()}
+            onChange={(v) => {
+              setMaxTokens(Math.round(v));
+              updateField('maxTokens', Math.round(v));
+            }}
+          />
+          <Slider
+            label="Penalidade de repetição"
+            value={frequencyPenalty}
+            min={-2}
+            max={2}
+            step={0.05}
+            onChange={(v) => {
+              setFrequencyPenalty(v);
+              updateField('frequencyPenalty', v);
+            }}
+          />
         </Card>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Card title="Limites & Orçamento" subtitle="Guardrails de custo">
+        <Card
+          title="Limites & Orçamento"
+          subtitle="Guardrails de custo"
+          right={<Chip style={{ fontSize: 10 }}>em definição</Chip>}
+        >
           <Row label="Custo máx / execução">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span className="lk-mono" style={{ color: 'var(--lk-fg-4)' }}>
                 $
               </span>
-              <input defaultValue="1.00" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)' }} />
+              <input disabled defaultValue="1.00" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
             </div>
           </Row>
           <Row label="Tokens máx / execução">
-            <input defaultValue="50000" style={{ ...inputStyle, width: 120, fontFamily: 'var(--lk-ff-mono)' }} />
+            <input disabled defaultValue="50000" style={{ ...inputStyle, width: 120, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
           </Row>
           <Row label="Timeout (s)">
-            <input defaultValue="120" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)' }} />
+            <input disabled defaultValue="120" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
           </Row>
         </Card>
 
-        <Card title="Uso (últimos 7 dias)" pad={false}>
-          <div style={{ padding: '14px 16px 10px' }}>
-            <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: -0.5 }}>—</div>
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>execuções · dados em breve</div>
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 16px 16px',
-              height: 60,
-              fontSize: 11,
-              color: 'var(--lk-fg-4)',
-              fontStyle: 'italic',
-            }}
-          >
-            Gráfico de uso disponível quando o endpoint de analytics estiver ativo.
-          </div>
-        </Card>
-
-        <Card title="Usado por" subtitle="Agências que invocam este agente">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {/* TODO(round-4): query agencyRouter.queryAgencies and filter by step.agentId to populate. */}
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, padding: '6px 8px' }}>Lista de agências que usam este agente será calculada em breve.</div>
-          </div>
-        </Card>
+        <AgentUsageCard agentId={agent.id} />
+        <AgentUsedByCard agentId={agent.id} />
       </div>
     </div>
   );
