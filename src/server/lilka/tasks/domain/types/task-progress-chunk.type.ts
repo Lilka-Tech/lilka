@@ -8,7 +8,7 @@ export interface TaskProgressChunk {
   taskId: string;
   stepId?: string;
   stepName?: string;
-  type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error';
+  type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error' | 'done';
   text?: string;
   toolName?: string;
   args?: unknown;

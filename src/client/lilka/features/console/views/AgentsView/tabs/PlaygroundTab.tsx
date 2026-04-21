@@ -1,8 +1,12 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { Kv } from '@/client/lilka/components/molecules/Kv';
+import { ChatComposer } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
+import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
+import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 
 export interface PlaygroundTabProps {
@@ -17,16 +21,65 @@ const rootStyle: CSSProperties = {
 };
 
 /**
- * PlaygroundTab — micro-chat for testing an agent in isolation.
+ * PlaygroundTab — micro-chat for testing an agent in isolation. Creates (or
+ * reuses) a `Playground: <agent name>` conversation bound to this agent,
+ * then borrows the same ChatComposer + MessagesList + useConversationStream
+ * trio used on the main /chat page.
  *
- * NOTE (gap): wiring a live stream requires a pre-existing `taskId`
- * (`useConversationStream` contract). Creating a transient task in the
- * client isn't cheap — it needs a conversation aggregate + task row + agent
- * stream attachment. Round-3 ships the layout and delegates the actual chat
- * to the existing `/chat` surface (there's already a CTA to jump there).
- * A focused round-4 task will own the transient-session setup.
+ * Reset hits `deleteConversation` and creates a fresh one, which is simpler
+ * than purging messages server-side and clearly signals "the slate is
+ * clean" to the user.
  */
 export function PlaygroundTab({ agent }: PlaygroundTabProps) {
+  const utils = trpc.useUtils();
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [ensureError, setEnsureError] = useState<string | null>(null);
+
+  const createConversationMutation = trpc.conversationRouter.createConversation.useMutation({
+    onError: (err) => setEnsureError(err.message || 'Falha ao criar conversa'),
+  });
+  const deleteConversationMutation = trpc.conversationRouter.deleteConversation.useMutation();
+
+  useEffect(() => {
+    let cancelled = false;
+    const ensure = async () => {
+      try {
+        const created = await createConversationMutation.mutateAsync({
+          title: `Playground: ${agent.name}`,
+          kind: 'agent',
+          targetId: agent.id,
+        });
+        if (!cancelled) setConversationId(created.id);
+      } catch (err) {
+        if (!cancelled) setEnsureError(err instanceof Error ? err.message : String(err));
+      }
+    };
+    void ensure();
+    return () => {
+      cancelled = true;
+    };
+    // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable across renders
+  }, [agent.id]);
+
+  const reset = async () => {
+    if (conversationId) {
+      await deleteConversationMutation.mutateAsync({ id: conversationId }).catch(() => {});
+    }
+    setConversationId(null);
+    setEnsureError(null);
+    try {
+      const created = await createConversationMutation.mutateAsync({
+        title: `Playground: ${agent.name}`,
+        kind: 'agent',
+        targetId: agent.id,
+      });
+      setConversationId(created.id);
+    } catch (err) {
+      setEnsureError(err instanceof Error ? err.message : String(err));
+    }
+    void utils.conversationRouter.queryConversations.invalidate();
+  };
+
   return (
     <div style={rootStyle}>
       <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, padding: 20 }}>
@@ -35,38 +88,13 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
           title="Playground"
           subtitle="Teste o agente em isolamento — mesmas configs que uma agência real usaria"
           right={
-            <Button variant="ghost" size="sm" leftIcon={<Icon name="Refresh" size="sm" />}>
+            <Button variant="ghost" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={reset} disabled={!conversationId}>
               Resetar
             </Button>
           }
         >
-          <div
-            style={{
-              padding: 40,
-              minHeight: 360,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              color: 'var(--lk-fg-3)',
-              fontSize: 12.5,
-              textAlign: 'center',
-            }}
-          >
-            <Icon name="Chat" size="lg" />
-            <div>Playground inline está em construção.</div>
-            <div style={{ fontSize: 11 }}>Use o modo Chat pra conversar com {agent.name} enquanto a página nova não chega.</div>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Icon name="Send" size="sm" />}
-              onClick={() => {
-                window.location.href = '/chat';
-              }}
-            >
-              Ir pro Chat
-            </Button>
+          <div style={{ display: 'flex', flexDirection: 'column', minHeight: 360, maxHeight: 'calc(100vh - 260px)' }}>
+            {conversationId ? <PlaygroundChat conversationId={conversationId} agentId={agent.id} /> : <PlaygroundPlaceholder error={ensureError} />}
           </div>
         </Card>
       </div>
@@ -81,12 +109,65 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
           </div>
         </Card>
         <Card title="Eval" subtitle="Rodar testes regressivos">
-          <Button style={{ width: '100%', justifyContent: 'center' }} leftIcon={<Icon name="Play" size="sm" />}>
+          <Button style={{ width: '100%', justifyContent: 'center' }} leftIcon={<Icon name="Play" size="sm" />} disabled title="Suite de eval — depende do módulo de eval-runner">
             Rodar suite
           </Button>
           <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 8, textAlign: 'center' }}>último resultado: indisponível</div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function PlaygroundChat({ conversationId, agentId }: { conversationId: string; agentId: string }) {
+  const conversationQuery = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId });
+  const { streaming, send, error } = useConversationStream({ conversationId, agentId });
+
+  return (
+    <>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        {conversationQuery.data && <MessagesList conversation={conversationQuery.data} streaming={streaming} />}
+        {!conversationQuery.data && conversationQuery.isLoading && (
+          <div style={{ padding: 24, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Carregando conversa…</div>
+        )}
+      </div>
+      {error && (
+        <div role="alert" style={{ padding: '6px 16px', fontSize: 11.5, color: 'var(--lk-err)', background: 'var(--lk-bg-2)', borderTop: '1px solid var(--lk-border)' }}>
+          {error.message}
+        </div>
+      )}
+      <div style={{ borderTop: '1px solid var(--lk-border)' }}>
+        <ChatComposer
+          onSend={async (text) => {
+            if (!text.trim()) return;
+            await send(text);
+          }}
+          disabled={streaming !== null}
+          placeholder={`Mensagem para este agente…`}
+        />
+      </div>
+    </>
+  );
+}
+
+function PlaygroundPlaceholder({ error }: { error: string | null }) {
+  return (
+    <div
+      style={{
+        padding: 40,
+        minHeight: 360,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        color: 'var(--lk-fg-3)',
+        fontSize: 12.5,
+        textAlign: 'center',
+      }}
+    >
+      <Icon name="Chat" size="lg" />
+      {error ? <div style={{ color: 'var(--lk-err)' }}>Não foi possível iniciar o playground: {error}</div> : <div>Preparando sessão…</div>}
     </div>
   );
 }

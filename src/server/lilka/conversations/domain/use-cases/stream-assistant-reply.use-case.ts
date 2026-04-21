@@ -1,9 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { type ModelMessage, streamText, type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
+import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { AiPort } from '@/server/shared/ports/ai.port';
+import type { ConversationEntity } from '../entities/conversation.entity';
 import type { ConversationMessageInput as ConversationMessage, StreamAssistantReplyInput } from '../dtos/conversation.dto';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { AppendMessageUseCase } from './append-message.use-case';
@@ -17,6 +20,8 @@ export class StreamAssistantReplyUseCase {
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
     private readonly aiPort: AiPort,
+    private readonly createTaskUseCase: CreateTaskUseCase,
+    private readonly taskStream: TaskStreamService,
   ) {
     this.logger.setContext(StreamAssistantReplyUseCase.name);
   }
@@ -29,36 +34,38 @@ export class StreamAssistantReplyUseCase {
       throw new NotFoundException(`Conversation ${input.conversationId} not found`);
     }
 
-    // Agency-kind conversations are not wired to the streaming pipeline yet.
-    // Fail loudly so the UI can show a real error instead of hanging.
-    if (conversation.kind !== 'agent') {
-      throw new BadRequestException(`Streaming is only supported for agent conversations (got kind=${conversation.kind})`);
+    if (conversation.kind === 'agent') {
+      yield* this.streamForAgent(conversation, input.userPrompt);
+      return;
     }
 
+    if (conversation.kind === 'agency') {
+      yield* this.streamForAgency(conversation, input.userPrompt);
+      return;
+    }
+
+    throw new NotFoundException(`Unsupported conversation kind: ${conversation.kind}`);
+  }
+
+  /**
+   * Direct single-agent streaming: creates the task-less streaming path that
+   * talks straight to the model via `AiPort`. Used for `kind === 'agent'`.
+   */
+  private async *streamForAgent(conversation: ConversationEntity, userPrompt: string): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
     const agent = await this.queryAgentByIdUseCase.execute(conversation.targetId);
-    if (!agent) {
-      throw new NotFoundException(`Agent ${conversation.targetId} not found`);
-    }
+    if (!agent) throw new NotFoundException(`Agent ${conversation.targetId} not found`);
     const model = agent.model;
-    if (!model) {
-      throw new NotFoundException(`Agent ${agent.id} has no model configured`);
-    }
+    if (!model) throw new NotFoundException(`Agent ${agent.id} has no model configured`);
 
     const userSettings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
 
     const now = new Date().toISOString();
-    const userMessage: ConversationMessage = {
-      role: 'user',
-      content: input.userPrompt,
-      createdAt: now,
-    };
     const afterUser = await this.appendMessageUseCase.execute({
       conversationId: conversation.id,
-      message: userMessage,
+      message: { role: 'user', content: userPrompt, createdAt: now },
     });
 
     const history = this.toModelMessages(afterUser.messages ?? []);
-
     const startedAt = Date.now();
     const result = streamText({
       model: this.aiPort.getModelInstance(model),
@@ -75,18 +82,12 @@ export class StreamAssistantReplyUseCase {
     let accumulated = '';
     for await (const part of result.fullStream) {
       if (part.type === 'text-delta') {
-        const text =
-          (part as unknown as { text?: string; textDelta?: string; delta?: string }).text ??
-          (part as unknown as { textDelta?: string }).textDelta ??
-          (part as unknown as { delta?: string }).delta ??
-          '';
+        const text = this.extractDeltaText(part);
         if (text) accumulated += text;
       }
       yield part as TextStreamPart<ToolSet>;
     }
 
-    // `streamText` may buffer the full text on `.text` while never emitting
-    // a `text-delta` (e.g. some providers only expose the final message).
     if (!accumulated) {
       try {
         const final = await result.text;
@@ -99,21 +100,78 @@ export class StreamAssistantReplyUseCase {
       }
     }
 
-    if (accumulated) {
-      await this.appendMessageUseCase.execute({
-        conversationId: conversation.id,
-        message: {
-          role: 'assistant',
-          content: accumulated,
-          durationMs: Date.now() - startedAt,
-          createdAt: new Date().toISOString(),
-        },
-      });
-    } else {
-      this.logger.warn(`[stream:empty] conversation=${conversation.id} agent="${agent.name}" returned empty response`);
+    await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
+  }
+
+  /**
+   * Agency streaming: creates a task of type='agency' (which fires
+   * ExecuteTaskUseCase fire-and-forget via CreateTaskUseCase) and subscribes
+   * to its progress stream, forwarding text-delta chunks as TextStreamPart
+   * for client parity with the single-agent path. The 'done' sentinel chunk
+   * emitted in ExecuteTaskUseCase's finally block signals end-of-stream.
+   */
+  private async *streamForAgency(conversation: ConversationEntity, userPrompt: string): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
+    const now = new Date().toISOString();
+    await this.appendMessageUseCase.execute({
+      conversationId: conversation.id,
+      message: { role: 'user', content: userPrompt, createdAt: now },
+    });
+
+    const task = await this.createTaskUseCase.execute({
+      type: 'agency',
+      input: userPrompt,
+      agencyId: conversation.targetId,
+    });
+    if (!task) throw new NotFoundException(`Failed to create task for agency ${conversation.targetId}`);
+
+    const startedAt = Date.now();
+    let accumulated = '';
+    let erroredWith: string | null = null;
+
+    for await (const chunk of this.taskStream.subscribeToProgress(task.id)) {
+      if (chunk.type === 'done') break;
+      if (chunk.type === 'error') {
+        erroredWith = chunk.text ?? 'Agency execution failed';
+        break;
+      }
+      if (chunk.type === 'text-delta' && chunk.text) {
+        accumulated += chunk.text;
+        yield { type: 'text-delta', text: chunk.text, textDelta: chunk.text } as unknown as TextStreamPart<ToolSet>;
+      }
     }
 
-    this.logger.info(`completed accumulated_len=${accumulated.length}`);
+    if (erroredWith) {
+      // Persist whatever partial text we captured so the transcript isn't empty.
+      if (accumulated) await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
+      throw new Error(erroredWith);
+    }
+
+    await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
+  }
+
+  private async persistAssistantMessage(conversationId: string, accumulated: string, durationMs: number): Promise<void> {
+    if (!accumulated) {
+      this.logger.warn(`[stream:empty] conversation=${conversationId} returned empty response`);
+      return;
+    }
+    await this.appendMessageUseCase.execute({
+      conversationId,
+      message: {
+        role: 'assistant',
+        content: accumulated,
+        durationMs,
+        createdAt: new Date().toISOString(),
+      },
+    });
+  }
+
+  private extractDeltaText(part: unknown): string {
+    return (
+      (part as { text?: string }).text ??
+      (part as { textDelta?: string }).textDelta ??
+      (part as { delta?: string }).delta ??
+      ''
+    );
   }
 
   private toModelMessages(history: ConversationMessage[]): ModelMessage[] {

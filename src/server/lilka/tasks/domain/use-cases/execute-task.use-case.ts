@@ -7,7 +7,8 @@ import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressMapperContract } from '../contracts/task-progress-mapper.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import { type TaskProgressChunk, TaskStreamService } from '../services/task-stream.service';
+import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
+import { TaskStreamService } from '../services/task-stream.service';
 
 class TaskCancelledError extends Error {
   constructor() {
@@ -39,6 +40,7 @@ export class ExecuteTaskUseCase {
     await this.updateStatus(task, 'running');
     const startedAt = Date.now();
     const usage = { tokensIn: 0, tokensOut: 0 };
+    let terminalChunk: TaskProgressChunk = { taskId: task.id, type: 'done' };
 
     try {
       const output = await this.runExecution(task, usage);
@@ -64,22 +66,32 @@ export class ExecuteTaskUseCase {
           this.stream.publish(refreshed);
         }
         this.logger.info(`Task ${task.id} cancelled`);
-        return;
+        terminalChunk = { taskId: task.id, type: 'done' };
+      } else {
+        const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
+
+        try {
+          await this.updateStatus(task, 'failed');
+        } catch (updateErr) {
+          this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
+        }
+
+        this.eventPublisher.publish('task.failed', {
+          taskId: task.id,
+          error: String(err),
+        });
+        terminalChunk = {
+          taskId: task.id,
+          type: 'error',
+          text: err instanceof Error ? err.message : String(err),
+        };
       }
-
-      const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
-      this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
-
-      try {
-        await this.updateStatus(task, 'failed');
-      } catch (updateErr) {
-        this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
-      }
-
-      this.eventPublisher.publish('task.failed', {
-        taskId: task.id,
-        error: String(err),
-      });
+    } finally {
+      // Signals end-of-stream to consumers of `subscribeToProgress(taskId)`.
+      // Emitted for both success (type: 'done') and failure (type: 'error')
+      // so callers can break out of their async-iterator loop.
+      this.stream.publishChunk(terminalChunk);
     }
     this.logger.info(`completed`);
   }
