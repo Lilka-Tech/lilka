@@ -37,12 +37,12 @@ export class StreamAssistantReplyUseCase {
     }
 
     if (conversation.kind === 'agent') {
-      yield* this.streamForAgent(conversation, input.userPrompt);
+      yield* this.streamForAgent(conversation, input.userPrompt, input.attachments);
       return;
     }
 
     if (conversation.kind === 'agency') {
-      yield* this.streamForAgency(conversation, input.userPrompt);
+      yield* this.streamForAgency(conversation, input.userPrompt, input.attachments);
       return;
     }
 
@@ -53,7 +53,11 @@ export class StreamAssistantReplyUseCase {
    * Direct single-agent streaming: creates the task-less streaming path that
    * talks straight to the model via `AiPort`. Used for `kind === 'agent'`.
    */
-  private async *streamForAgent(conversation: ConversationEntity, userPrompt: string): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
+  private async *streamForAgent(
+    conversation: ConversationEntity,
+    userPrompt: string,
+    attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>,
+  ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
     const agent = await this.queryAgentByIdUseCase.execute(conversation.targetId);
     if (!agent) throw new NotFoundException(`Agent ${conversation.targetId} not found`);
     const model = agent.model;
@@ -64,7 +68,7 @@ export class StreamAssistantReplyUseCase {
     const now = new Date().toISOString();
     const afterUser = await this.appendMessageUseCase.execute({
       conversationId: conversation.id,
-      message: { role: 'user', content: userPrompt, createdAt: now },
+      message: { role: 'user', content: userPrompt, attachments, createdAt: now },
     });
 
     const history = this.toModelMessages(afterUser.messages ?? []);
@@ -115,11 +119,15 @@ export class StreamAssistantReplyUseCase {
    * The `done`/`error` terminal chunk from ExecuteTaskUseCase's finally
    * block signals end-of-stream.
    */
-  private async *streamForAgency(conversation: ConversationEntity, userPrompt: string): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
+  private async *streamForAgency(
+    conversation: ConversationEntity,
+    userPrompt: string,
+    attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>,
+  ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
     const now = new Date().toISOString();
     await this.appendMessageUseCase.execute({
       conversationId: conversation.id,
-      message: { role: 'user', content: userPrompt, createdAt: now },
+      message: { role: 'user', content: userPrompt, attachments, createdAt: now },
     });
 
     // Persist the task row without firing execution (CreateTaskUseCase would

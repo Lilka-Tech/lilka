@@ -38,8 +38,8 @@ export interface UseConversationStreamReturn {
   error: Error | null;
   /** Whether the conversation query is loading. */
   isLoading: boolean;
-  /** Send a user prompt: backend persists user/assistant msgs and streams chunks. */
-  send: (userPrompt: string) => Promise<void>;
+  /** Send a user prompt with optional persisted attachments (uploaded beforehand). */
+  send: (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => Promise<void>;
   /** Cancel the in-flight stream (no-op if nothing is streaming). */
   cancel: () => void;
 }
@@ -76,7 +76,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
   }, []);
 
   const send = useCallback(
-    (userPrompt: string) => {
+    (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => {
       const trimmed = userPrompt.trim();
       if (!trimmed) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
@@ -100,7 +100,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
         };
 
         const sub = trpcClient.conversationRouter.streamAssistantReply.subscribe(
-          { conversationId, userPrompt: trimmed },
+          { conversationId, userPrompt: trimmed, attachments },
           {
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
