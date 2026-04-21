@@ -10,6 +10,11 @@ import { ImportPackageUseCase } from '../../domain/use-cases/import-package.use-
 import { PackageFormatter } from '../formatters/package.formatter';
 import { PackageResponseDto } from '../response-dtos/package.response-dto';
 
+function normalizeExportInput(input: string | { id: string; semver?: string }): { id: string; semver: string | undefined } {
+  if (typeof input === 'string') return { id: input, semver: undefined };
+  return { id: input.id, semver: input.semver };
+}
+
 @Router({ alias: 'packageRouter' })
 export class PackageRouter {
   constructor(
@@ -23,10 +28,11 @@ export class PackageRouter {
   ) {}
 
   @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportAgency(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async exportAgency(@Input() input: string | { id: string; semver?: string }) {
+    const { id, semver } = normalizeExportInput(input);
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
-      const pkg = await this.exportAgencyUseCase.execute(id);
+      const pkg = await this.exportAgencyUseCase.execute(id, semver);
       const result = this.packageFormatter.toPackageExportResponse(pkg);
       this.logger.info(`completed`);
       return result;
@@ -37,10 +43,11 @@ export class PackageRouter {
   }
 
   @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportAgent(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async exportAgent(@Input() input: string | { id: string; semver?: string }) {
+    const { id, semver } = normalizeExportInput(input);
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
-      const pkg = await this.exportAgentUseCase.execute(id);
+      const pkg = await this.exportAgentUseCase.execute(id, semver);
       const result = this.packageFormatter.toPackageExportResponse(pkg);
       this.logger.info(`completed`);
       return result;
@@ -51,10 +58,11 @@ export class PackageRouter {
   }
 
   @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportSkill(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
+  async exportSkill(@Input() input: string | { id: string; semver?: string }) {
+    const { id, semver } = normalizeExportInput(input);
+    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
-      const pkg = await this.exportSkillUseCase.execute(id);
+      const pkg = await this.exportSkillUseCase.execute(id, semver);
       const result = this.packageFormatter.toPackageExportResponse(pkg);
       this.logger.info(`completed`);
       return result;
