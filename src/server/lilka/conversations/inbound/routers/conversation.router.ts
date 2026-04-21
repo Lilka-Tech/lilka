@@ -6,9 +6,12 @@ import {
   type CreateConversationInput,
   MutationAppendMessageInput,
   MutationCreateConversationInput,
+  MutationCreateShareLinkInput,
   MutationDeleteConversationInput,
+  MutationForkFromShareInput,
   MutationUpdateConversationInput,
   QueryConversationByIdInput,
+  QueryResolveShareLinkInput,
   type StreamAssistantReplyInput,
   SubscriptionStreamAssistantReplyInput,
   type UpdateConversationInput,
@@ -17,9 +20,12 @@ import { ConversationResponseDto } from '@/server/lilka/conversations/inbound/re
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { AppendMessageUseCase } from '../../domain/use-cases/append-message.use-case';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
+import { CreateShareLinkUseCase } from '../../domain/use-cases/create-share-link.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
+import { ForkFromShareUseCase } from '../../domain/use-cases/fork-from-share.use-case';
 import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
+import { ResolveShareLinkUseCase } from '../../domain/use-cases/resolve-share-link.use-case';
 import { StreamAssistantReplyUseCase } from '../../domain/use-cases/stream-assistant-reply.use-case';
 import { UpdateConversationUseCase } from '../../domain/use-cases/update-conversation.use-case';
 import { ConversationFormatter } from '../formatters/conversation.formatter';
@@ -35,6 +41,9 @@ export class ConversationRouter {
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
     private readonly appendMessageUseCase: AppendMessageUseCase,
     private readonly streamAssistantReplyUseCase: StreamAssistantReplyUseCase,
+    private readonly createShareLinkUseCase: CreateShareLinkUseCase,
+    private readonly resolveShareLinkUseCase: ResolveShareLinkUseCase,
+    private readonly forkFromShareUseCase: ForkFromShareUseCase,
     private readonly conversationFormatter: ConversationFormatter,
     @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
   ) {
@@ -137,6 +146,61 @@ export class ConversationRouter {
       const conversation = await this.domainErrorMapper.runMapped(() => this.appendMessageUseCase.execute(data));
       const result = this.conversationFormatter.toItemResponse(conversation);
       this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: MutationCreateShareLinkInput,
+    output: ConversationResponseDto.MutationCreateShareLinkOutput,
+  })
+  async createShareLink(@Input() data: { conversationId: string; ttlDays?: number }) {
+    this.logger.info(`input=${JSON.stringify({ conversationId: data.conversationId })}`);
+    try {
+      const result = await this.domainErrorMapper.runMapped(() => this.createShareLinkUseCase.execute(data));
+      this.logger.info('completed');
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Query({
+    input: QueryResolveShareLinkInput,
+    output: ConversationResponseDto.QueryResolveShareLinkOutput,
+  })
+  async resolveShareLink(@Input() data: { token: string }) {
+    this.logger.info('input=<token>');
+    try {
+      const share = await this.resolveShareLinkUseCase.execute(data.token);
+      const result = {
+        title: share.title,
+        kind: share.kind,
+        targetId: share.targetId,
+        messages: share.messagesSnapshot,
+        expiresAt: share.expiresAt,
+      };
+      this.logger.info('completed');
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: MutationForkFromShareInput,
+    output: ConversationResponseDto.MutationForkFromShareOutput,
+  })
+  async forkFromShare(@Input() data: { token: string }) {
+    this.logger.info('input=<token>');
+    try {
+      const result = await this.forkFromShareUseCase.execute(data.token);
+      this.logger.info('completed');
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

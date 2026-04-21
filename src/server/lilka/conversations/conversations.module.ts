@@ -5,22 +5,28 @@ import { AgentsModule } from '../agents/agents.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ConversationEntity } from './domain/entities/conversation.entity';
+import { ConversationShareEntity } from './domain/entities/conversation-share.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
+import { ConversationShareRepository } from './domain/repositories/conversation-share.repository';
 import { AppendMessageUseCase } from './domain/use-cases/append-message.use-case';
 import { CreateConversationUseCase } from './domain/use-cases/create-conversation.use-case';
+import { CreateShareLinkUseCase } from './domain/use-cases/create-share-link.use-case';
 import { DeleteConversationUseCase } from './domain/use-cases/delete-conversation.use-case';
+import { ForkFromShareUseCase } from './domain/use-cases/fork-from-share.use-case';
 import { QueryConversationByIdUseCase } from './domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from './domain/use-cases/query-conversations.use-case';
+import { ResolveShareLinkUseCase } from './domain/use-cases/resolve-share-link.use-case';
 import { StreamAssistantReplyUseCase } from './domain/use-cases/stream-assistant-reply.use-case';
 import { UpdateConversationUseCase } from './domain/use-cases/update-conversation.use-case';
 import { ConversationFormatter } from './inbound/formatters/conversation.formatter';
 import { ConversationRouter } from './inbound/routers/conversation.router';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConversationEntity]), AgentsModule, UserSettingsModule, TasksModule],
+  imports: [TypeOrmModule.forFeature([ConversationEntity, ConversationShareEntity]), AgentsModule, UserSettingsModule, TasksModule],
   providers: [
     ConversationRouter,
     ConversationRepository,
+    ConversationShareRepository,
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,
@@ -28,6 +34,9 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
     DeleteConversationUseCase,
     AppendMessageUseCase,
     StreamAssistantReplyUseCase,
+    CreateShareLinkUseCase,
+    ResolveShareLinkUseCase,
+    ForkFromShareUseCase,
     ConversationFormatter,
     DomainErrorMapper,
   ],
