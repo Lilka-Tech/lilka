@@ -87,12 +87,19 @@ export function ChatComposer({ onSend, disabled = false, placeholder = 'Pergunte
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSubmit = async () => {
     const trimmed = text.trim();
-    if ((!trimmed && attachments.length === 0) || disabled) return;
+    if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
+    setIsSubmitting(true);
     setText('');
     setAttachments([]);
-    await onSend(trimmed, attachments);
+    try {
+      await onSend(trimmed, attachments);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -124,7 +131,7 @@ export function ChatComposer({ onSend, disabled = false, placeholder = 'Pergunte
   };
 
   const costHint = estimateCost(text);
-  const canSend = !disabled && (text.trim().length > 0 || attachments.length > 0);
+  const canSend = !disabled && !isSubmitting && (text.trim().length > 0 || attachments.length > 0);
 
   const skills = skillsQuery.data ?? [];
   const commands = commandsQuery.data ?? [];
