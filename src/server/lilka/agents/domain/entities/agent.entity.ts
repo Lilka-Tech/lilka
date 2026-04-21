@@ -27,7 +27,11 @@ export class AgentEntity {
   toolPermissions!: Relation<AgentToolPermissionEntity>[];
 
   @ManyToMany(() => SkillEntity)
-  @JoinTable()
+  @JoinTable({
+    name: 'agent_skills',
+    joinColumn: { name: 'agentId', referencedColumnName: 'id', foreignKeyConstraintName: 'FK_agent_skills_agent' },
+    inverseJoinColumn: { name: 'skillId', referencedColumnName: 'id', foreignKeyConstraintName: 'FK_agent_skills_skill' },
+  })
   skills!: Relation<SkillEntity>[];
 
   @Column({ type: 'float', nullable: true })
