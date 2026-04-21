@@ -2,8 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { type ModelMessage, streamText, type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
-import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
+import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
+import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import type { ConversationEntity } from '../entities/conversation.entity';
@@ -20,7 +21,8 @@ export class StreamAssistantReplyUseCase {
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
     private readonly aiPort: AiPort,
-    private readonly createTaskUseCase: CreateTaskUseCase,
+    private readonly taskRepository: TaskRepository,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly taskStream: TaskStreamService,
   ) {
     this.logger.setContext(StreamAssistantReplyUseCase.name);
@@ -104,11 +106,14 @@ export class StreamAssistantReplyUseCase {
   }
 
   /**
-   * Agency streaming: creates a task of type='agency' (which fires
-   * ExecuteTaskUseCase fire-and-forget via CreateTaskUseCase) and subscribes
-   * to its progress stream, forwarding text-delta chunks as TextStreamPart
-   * for client parity with the single-agent path. The 'done' sentinel chunk
-   * emitted in ExecuteTaskUseCase's finally block signals end-of-stream.
+   * Agency streaming: persists the task (without triggering execution),
+   * arms the progress subscriber BEFORE dispatching execution, then calls
+   * `executeTaskUseCase.execute()` fire-and-forget. The subscribe-before-
+   * dispatch order avoids the race where fast steps emit their first
+   * text-delta before the consumer is listening — `events.on()` only
+   * buffers events emitted after the listener is attached.
+   * The `done`/`error` terminal chunk from ExecuteTaskUseCase's finally
+   * block signals end-of-stream.
    */
   private async *streamForAgency(conversation: ConversationEntity, userPrompt: string): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
     const now = new Date().toISOString();
@@ -117,18 +122,28 @@ export class StreamAssistantReplyUseCase {
       message: { role: 'user', content: userPrompt, createdAt: now },
     });
 
-    const task = await this.createTaskUseCase.execute({
+    // Persist the task row without firing execution (CreateTaskUseCase would
+    // auto-execute; we need to subscribe first).
+    const task = await this.taskRepository.create({
       type: 'agency',
       input: userPrompt,
       agencyId: conversation.targetId,
     });
     if (!task) throw new NotFoundException(`Failed to create task for agency ${conversation.targetId}`);
 
+    // 1) Arm the listener (events.on registers the handler synchronously)
+    const progress = this.taskStream.subscribeToProgress(task.id);
+    // 2) Kick execution (fire-and-forget; errors surface as 'error' chunk
+    //    through the progress stream's finally block)
+    this.executeTaskUseCase.execute(task.id).catch((err) => {
+      this.logger.error(`executeTaskUseCase.execute failed for ${task.id}: ${err instanceof Error ? err.message : String(err)}`);
+    });
+
     const startedAt = Date.now();
     let accumulated = '';
     let erroredWith: string | null = null;
 
-    for await (const chunk of this.taskStream.subscribeToProgress(task.id)) {
+    for await (const chunk of progress) {
       if (chunk.type === 'done') break;
       if (chunk.type === 'error') {
         erroredWith = chunk.text ?? 'Agency execution failed';

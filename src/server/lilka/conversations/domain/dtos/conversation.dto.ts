@@ -47,7 +47,7 @@ export namespace ConversationDto {
 
   export const CreateShareLinkInput = z.object({
     conversationId: z.uuid(),
-    ttlDays: z.number().int().positive().max(30).optional(),
+    ttlDays: z.number().int().min(1).max(30).default(7),
   });
 
   export const ResolveShareLinkInput = z.object({

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
@@ -34,6 +34,9 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
   const utils = trpc.useUtils();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [ensureError, setEnsureError] = useState<string | null>(null);
+  // Gate the createConversation call against StrictMode double-mount. The
+  // ref survives the remount so the second effect run is a no-op.
+  const startedRef = useRef<string | null>(null);
 
   const createConversationMutation = trpc.conversationRouter.createConversation.useMutation({
     onError: (err) => setEnsureError(err.message || 'Falha ao criar conversa'),
@@ -41,6 +44,8 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
   const deleteConversationMutation = trpc.conversationRouter.deleteConversation.useMutation();
 
   useEffect(() => {
+    if (startedRef.current === agent.id) return;
+    startedRef.current = agent.id;
     let cancelled = false;
     const ensure = async () => {
       try {
@@ -51,7 +56,11 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
         });
         if (!cancelled) setConversationId(created.id);
       } catch (err) {
-        if (!cancelled) setEnsureError(err instanceof Error ? err.message : String(err));
+        if (!cancelled) {
+          setEnsureError(err instanceof Error ? err.message : String(err));
+          // Allow retry by clearing the gate
+          startedRef.current = null;
+        }
       }
     };
     void ensure();
