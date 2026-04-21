@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { AgentsModule } from '../agents/agents.module';
+import { TasksModule } from '../tasks/tasks.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
@@ -16,7 +17,7 @@ import { ConversationFormatter } from './inbound/formatters/conversation.formatt
 import { ConversationRouter } from './inbound/routers/conversation.router';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConversationEntity]), AgentsModule, UserSettingsModule],
+  imports: [TypeOrmModule.forFeature([ConversationEntity]), AgentsModule, UserSettingsModule, TasksModule],
   providers: [
     ConversationRouter,
     ConversationRepository,

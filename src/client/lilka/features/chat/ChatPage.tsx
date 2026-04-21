@@ -164,15 +164,11 @@ interface ActiveChatPaneProps {
 
 /**
  * ActiveChatPane — header (with AgentAgencyPicker + Compartilhar + kebab) +
- * MessagesList + ChatComposer. Owns the per-conversation `taskId` synthesis
- * and the conversation-level stream hook.
- *
- * `useConversationStream` is task-based (see the hook's header comment:
- * "Round 3 will own creation"). Until a backend-owned task-for-conversation
- * path exists, we synthesize a stable uuid per conversationId and pass the
- * conversation's `targetId` as the `agentId`. For `kind === 'agency'`, this
- * is incorrect at the backend — agency streaming is not yet wired — but it
- * lets the UI compile and render the first turn. Flagged in the report.
+ * MessagesList + ChatComposer. Delegates streaming to
+ * `useConversationStream`, which calls `conversationRouter.streamAssistantReply`.
+ * That use case now branches on `conversation.kind`: for `agent` it streams
+ * directly via AiPort; for `agency` it creates a task of type='agency' and
+ * proxies progress chunks.
  */
 function ActiveChatPane({
   conversation,

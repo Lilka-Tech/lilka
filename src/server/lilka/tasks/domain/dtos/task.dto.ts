@@ -107,7 +107,7 @@ export const TaskProgressResponse = z.object({
   taskId: z.string(),
   stepId: z.string().optional(),
   stepName: z.string().optional(),
-  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error']),
+  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
   text: z.string().optional(),
   toolName: z.string().optional(),
   args: z.any().optional(),
