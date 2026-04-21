@@ -8,6 +8,9 @@ import { SettingsOverlayProvider } from '@/client/lilka/overlays/SettingsOverlay
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/index.js').then((m) => ({ default: m.ConsolePage })));
 const ChatPage = lazy(() => import('@/client/lilka/features/chat/index.js').then((m) => ({ default: m.ChatPage })));
+const SharedConversationPage = lazy(() =>
+  import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
+);
 const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').then((m) => ({ default: m.CoworkPage })));
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
 const FoundationPage = lazy(() => import('@/client/lilka/foundation/FoundationPage.js').then((m) => ({ default: m.FoundationPage })));
@@ -78,6 +81,14 @@ export function AppShell() {
                 element={
                   <Suspense fallback={<RouteFallback />}>
                     <ChatPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/share/:token"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <SharedConversationPage />
                   </Suspense>
                 }
               />

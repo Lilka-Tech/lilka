@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { trpc } from '@/client/lilka/service';
 
 export interface ShareDialogProps {
   isOpen: boolean;
@@ -32,29 +33,34 @@ const dialogStyle: CSSProperties = {
 };
 
 /**
- * ShareDialog — generates a pseudo share URL for the conversation and copies
- * it to clipboard. Backend share endpoint does not exist yet, so the link is
- * a deterministic pseudo id (not resolvable by the server).
- * TODO(share): replace the pseudo token with a server-issued share token once
- * `conversationRouter.createShareLink` exists.
+ * ShareDialog — generates a real share link via `conversationRouter.createShareLink`.
+ * Backend issues an opaque token, snapshots the conversation, and returns a
+ * TTL. The link is auto-revoked if the original conversation is edited
+ * (see AppendMessageUseCase).
  */
 export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareDialogProps) {
-  // Pseudo share id is stable per opening of the dialog.
-  const shareId = useMemo(() => {
-    if (!isOpen) return '';
-    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-      return crypto.randomUUID();
-    }
-    return `share-${conversationId}-${Date.now()}`;
-  }, [isOpen, conversationId]);
-
-  const shareUrl = useMemo(() => {
-    if (!shareId) return '';
-    if (typeof window === 'undefined') return `/chat/shared/${shareId}`;
-    return `${window.location.origin}/chat/shared/${shareId}`;
-  }, [shareId]);
-
+  const createShareLinkMutation = trpc.conversationRouter.createShareLink.useMutation();
+  const [shareState, setShareState] = useState<{ token: string; expiresAt: Date } | null>(null);
   const [copying, setCopying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShareState(null);
+      setError(null);
+      return;
+    }
+    setError(null);
+    createShareLinkMutation
+      .mutateAsync({ conversationId })
+      .then((result) => {
+        setShareState({ token: result.token, expiresAt: new Date(result.expiresAt) });
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : String(err));
+      });
+    // biome-ignore lint/correctness/useExhaustiveDependencies: re-create only on open/conversation change
+  }, [isOpen, conversationId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,7 +73,12 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
 
   if (!isOpen) return null;
 
+  const shareUrl = shareState
+    ? (typeof window === 'undefined' ? `/share/${shareState.token}` : `${window.location.origin}/share/${shareState.token}`)
+    : '';
+
   const handleCopy = async () => {
+    if (!shareUrl) return;
     setCopying(true);
     try {
       if (navigator.clipboard?.writeText) {
@@ -91,6 +102,8 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
     }
   };
 
+  const loading = createShareLinkMutation.isPending;
+
   return (
     <div style={overlayStyle} role="dialog" aria-modal="true" aria-labelledby="share-dialog-title">
       <button
@@ -104,29 +117,35 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
           Compartilhar conversa
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)' }}>
-          O link abaixo pode ser compartilhado. Ainda é um link provisório — a publicação real depende do backend.
+          {shareState
+            ? `Link válido até ${shareState.expiresAt.toLocaleDateString()}. Qualquer edição futura na conversa revoga este link automaticamente.`
+            : 'Gerando um snapshot da conversa…'}
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <input
-            readOnly
-            value={shareUrl}
-            aria-label="URL para compartilhar"
-            style={{
-              flex: 1,
-              padding: '6px 10px',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 8,
-              background: 'var(--lk-bg-2)',
-              color: 'var(--lk-fg)',
-              fontFamily: 'var(--lk-ff-mono)',
-              fontSize: 12,
-            }}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <Button variant="primary" size="sm" onClick={() => void handleCopy()} disabled={copying}>
-            <Icon name="Copy" size="sm" /> {copying ? 'Copiando…' : 'Copiar'}
-          </Button>
-        </div>
+        {error && <div style={{ fontSize: 12, color: 'var(--lk-err)' }}>{error}</div>}
+        {shareState && (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input
+              readOnly
+              value={shareUrl}
+              aria-label="URL para compartilhar"
+              style={{
+                flex: 1,
+                padding: '6px 10px',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 8,
+                background: 'var(--lk-bg-2)',
+                color: 'var(--lk-fg)',
+                fontFamily: 'var(--lk-ff-mono)',
+                fontSize: 12,
+              }}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <Button variant="primary" size="sm" onClick={() => void handleCopy()} disabled={copying}>
+              <Icon name="Copy" size="sm" /> {copying ? 'Copiando…' : 'Copiar'}
+            </Button>
+          </div>
+        )}
+        {loading && <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Gerando link…</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
           <Button variant="ghost" size="sm" onClick={onClose}>
             Fechar

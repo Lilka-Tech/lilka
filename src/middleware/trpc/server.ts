@@ -22,7 +22,7 @@ import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
-import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
+import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, MutationCreateShareLinkInput, QueryResolveShareLinkInput, MutationForkFromShareInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
 import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput, ApplySuggestionsInput, ApplySuggestionsResponse } from "../../server/lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
 import { CoworkResponseDto } from "../../server/lilka/cowork/inbound/routers/../response-dtos/cowork.response-dto";
 import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, SearchFilesInput } from "../../server/lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
@@ -178,6 +178,18 @@ const appRouter = t.router({
     appendMessage: publicProcedure
       .input(MutationAppendMessageInput)
       .output(ConversationResponseDto.MutationAppendMessageOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createShareLink: publicProcedure
+      .input(MutationCreateShareLinkInput)
+      .output(ConversationResponseDto.MutationCreateShareLinkOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveShareLink: publicProcedure
+      .input(QueryResolveShareLinkInput)
+      .output(ConversationResponseDto.QueryResolveShareLinkOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    forkFromShare: publicProcedure
+      .input(MutationForkFromShareInput)
+      .output(ConversationResponseDto.MutationForkFromShareOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     streamAssistantReply: publicProcedure
       .input(SubscriptionStreamAssistantReplyInput)

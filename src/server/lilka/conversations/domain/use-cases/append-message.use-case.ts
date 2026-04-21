@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
+import { ConversationShareRepository } from '../repositories/conversation-share.repository';
 import type { ConversationAppendMessageData } from '../types/conversation.type';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
@@ -15,6 +16,7 @@ export class AppendMessageUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
+    private readonly conversationShareRepository: ConversationShareRepository,
   ) {
     this.logger.setContext(AppendMessageUseCase.name);
   }
@@ -39,6 +41,10 @@ export class AppendMessageUseCase {
         messages: nextMessages,
         updatedAt: new Date(),
       });
+
+      // Auto-invalidate any active share link for this conversation (Tier-0
+      // decision: shares are immutable snapshots, edits revoke them).
+      await this.conversationShareRepository.revokeAllForConversation(data.conversationId);
 
       const updated = await this.queryConversationByIdUseCase.execute(data.conversationId);
       if (!updated) {

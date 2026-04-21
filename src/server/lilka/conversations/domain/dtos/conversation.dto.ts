@@ -45,11 +45,27 @@ export namespace ConversationDto {
   export const GetByIdInput = z.object({ id: z.uuid() });
   export const DeleteInput = z.object({ id: z.uuid() });
 
+  export const CreateShareLinkInput = z.object({
+    conversationId: z.uuid(),
+    ttlDays: z.number().int().positive().max(30).optional(),
+  });
+
+  export const ResolveShareLinkInput = z.object({
+    token: z.string().min(16).max(128),
+  });
+
+  export const ForkFromShareInput = z.object({
+    token: z.string().min(16).max(128),
+  });
+
   export const MutationCreateConversationInput = CreateInput;
   export const MutationUpdateConversationInput = UpdateInput;
   export const MutationDeleteConversationInput = DeleteInput;
   export const MutationAppendMessageInput = AppendMessageInput;
+  export const MutationCreateShareLinkInput = CreateShareLinkInput;
+  export const MutationForkFromShareInput = ForkFromShareInput;
   export const QueryConversationByIdInput = GetByIdInput;
+  export const QueryResolveShareLinkInput = ResolveShareLinkInput;
   export const SubscriptionStreamAssistantReplyInput = StreamAssistantReplyInput;
 }
 
@@ -69,5 +85,8 @@ export const MutationCreateConversationInput = ConversationDto.MutationCreateCon
 export const MutationUpdateConversationInput = ConversationDto.MutationUpdateConversationInput;
 export const MutationDeleteConversationInput = ConversationDto.MutationDeleteConversationInput;
 export const MutationAppendMessageInput = ConversationDto.MutationAppendMessageInput;
+export const MutationCreateShareLinkInput = ConversationDto.MutationCreateShareLinkInput;
+export const MutationForkFromShareInput = ConversationDto.MutationForkFromShareInput;
 export const QueryConversationByIdInput = ConversationDto.QueryConversationByIdInput;
+export const QueryResolveShareLinkInput = ConversationDto.QueryResolveShareLinkInput;
 export const SubscriptionStreamAssistantReplyInput = ConversationDto.SubscriptionStreamAssistantReplyInput;

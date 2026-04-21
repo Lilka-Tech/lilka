@@ -19,12 +19,32 @@ export namespace ConversationResponseDto {
 
   export const ConversationListResponse = z.array(ConversationListItemResponse);
 
+  export const ShareLinkResponse = z.object({
+    token: z.string(),
+    expiresAt: z.coerce.date(),
+  });
+
+  export const ResolvedShareResponse = z.object({
+    title: z.string(),
+    kind: ConversationDto.Kind,
+    targetId: z.string(),
+    messages: z.array(ConversationDto.Message),
+    expiresAt: z.coerce.date(),
+  });
+
+  export const ForkFromShareResponse = z.object({
+    id: z.string(),
+  });
+
   export const QueryConversationsOutput = ConversationListResponse;
   export const QueryConversationByIdOutput = ConversationResponse.nullable();
+  export const QueryResolveShareLinkOutput = ResolvedShareResponse;
   export const MutationCreateConversationOutput = ConversationResponse;
   export const MutationUpdateConversationOutput = ConversationResponse.nullable();
   export const MutationDeleteConversationOutput = z.object({ success: z.boolean() });
   export const MutationAppendMessageOutput = ConversationResponse;
+  export const MutationCreateShareLinkOutput = ShareLinkResponse;
+  export const MutationForkFromShareOutput = ForkFromShareResponse;
 }
 
 export type ConversationResponse = z.infer<typeof ConversationResponseDto.ConversationResponse>;
