@@ -180,6 +180,10 @@ const dispatchCustomEvent = (name: string): void => {
   window.dispatchEvent(new CustomEvent(name));
 };
 
+function capitalize(s: string): string {
+  return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
+}
+
 export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgency }: ConsoleSidebarProps = {}) {
   const [internalNav, setInternalNav] = useState<ConsoleNavId>(readStoredConsoleNav);
   const activeNav = value ?? internalNav;
@@ -189,6 +193,7 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
 
   const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
   const { data: profile } = trpc.userProfileRouter.queryProfile.useQuery();
+  const { data: planQuota } = trpc.userProfileRouter.queryPlanQuota.useQuery(undefined, { refetchInterval: 60_000 });
 
   const handleSelectNav = useCallback(
     (id: ConsoleNavId) => {
@@ -325,9 +330,8 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
           >
             {displayName}
           </div>
-          {/* TODO(round-3): substituir por dado real de plano/quota. */}
-          <div className="lk-muted" style={{ fontSize: 11 }}>
-            Pro · 48% do quota
+          <div className="lk-muted" style={{ fontSize: 11 }} title={planQuota ? `execuções: ${planQuota.usage.executions}/${planQuota.limits.executionsPerMonth}\ntokens: ${planQuota.usage.tokensTotal.toLocaleString()}/${planQuota.limits.tokensPerMonth.toLocaleString()}\ncusto: $${planQuota.usage.costUsdTotal.toFixed(2)}/$${planQuota.limits.costUsdPerMonth}` : undefined}>
+            {planQuota ? `${capitalize(planQuota.plan)} · ${Math.max(planQuota.percentages.executions, planQuota.percentages.tokens, planQuota.percentages.costUsd)}% do quota` : '—'}
           </div>
         </div>
         <button type="button" className={cn('lk-btn', 'lk-icon', 'lk-sm', 'lk-ghost')} aria-label="Abrir configurações" onClick={handleOpenSettings}>
