@@ -19,14 +19,37 @@ export class SkillFrontmatterParser {
     const frontmatter = match[1];
     const body = match[2].trim();
 
-    const nameMatch = frontmatter.match(/^name:\s*(.+)$/im);
-    const descMatch = frontmatter.match(/^description:\s*(.+)$/im);
-
     return {
       body,
-      name: nameMatch?.[1].trim().replace(/^["'](.*)["']$/, '$1'),
-      description: descMatch?.[1].trim().replace(/^["'](.*)["']$/, '$1'),
+      name: this.extractField(frontmatter, 'name'),
+      description: this.extractField(frontmatter, 'description'),
     };
+  }
+
+  private extractField(frontmatter: string, field: string): string | undefined {
+    const lines = frontmatter.split('\n');
+    const headerRe = new RegExp(`^${field}:\\s*(.*)$`, 'i');
+    const headerIdx = lines.findIndex((line) => headerRe.test(line));
+    if (headerIdx === -1) return undefined;
+
+    const header = (lines[headerIdx].match(headerRe)?.[1] ?? '').trim();
+    const blockMarker = header === '>' || header === '|' ? header : null;
+
+    if (!blockMarker) {
+      return header.replace(/^["'](.*)["']$/, '$1') || undefined;
+    }
+
+    const collected: string[] = [];
+    for (let i = headerIdx + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (line === '' || /^\s/.test(line)) {
+        collected.push(line.trim());
+      } else {
+        break;
+      }
+    }
+    const joined = blockMarker === '>' ? collected.filter(Boolean).join(' ') : collected.join('\n');
+    return joined.trim() || undefined;
   }
 
   stripFrontmatter(raw: string): string {
