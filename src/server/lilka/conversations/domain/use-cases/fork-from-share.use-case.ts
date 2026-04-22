@@ -4,15 +4,6 @@ import { ConversationRepository } from '../repositories/conversation.repository'
 import { ConversationShareRepository } from '../repositories/conversation-share.repository';
 import { ResolveShareLinkUseCase } from './resolve-share-link.use-case';
 
-/**
- * Creates a new conversation seeded with the shared snapshot so the viewer
- * can continue as if they had started it. Keeps the original intact.
- *
- * Rate-limit: each share carries a `maxForks` cap (default 10). Exceeding
- * it throws ForbiddenException — the share stays valid for reading but
- * stops minting new conversations, preventing token-spam via infinite
- * forks.
- */
 @Injectable()
 export class ForkFromShareUseCase {
   constructor(

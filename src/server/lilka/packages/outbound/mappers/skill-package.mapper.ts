@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { SkillPackageMapperContract } from '../../domain/contracts/skill-package-mapper.contract';
 import type { SkillExportView } from '../../domain/types/export-views';
 import type { PackageSkill } from '../../domain/types/package.types';
 
 @Injectable()
-export class SkillPackageMapper extends SkillPackageMapperContract {
+export class SkillPackageMapper {
   toPackageSkill(skill: SkillExportView): PackageSkill {
     return {
       name: skill.name,

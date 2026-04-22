@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { AgentLookupContract } from '../../domain/contracts/agent-lookup.contract';
 import type { AgentDetails } from '../../domain/types/agent-details.type';
@@ -6,7 +6,7 @@ import type { AgentDetails } from '../../domain/types/agent-details.type';
 @Injectable()
 export class AgentLookupAdapter extends AgentLookupContract {
   constructor(
-    @Inject(QueryAgentByIdUseCase) private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
   ) {
     super();
   }

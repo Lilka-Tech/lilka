@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -17,7 +16,7 @@ import { ProviderResponseDto } from '../response-dtos/provider.response-dto';
 export class ProviderRouter {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(ProviderService) private readonly providerService: ProviderService,
+    private readonly providerService: ProviderService,
     private readonly providerFormatter: ProviderFormatter,
   ) {}
 

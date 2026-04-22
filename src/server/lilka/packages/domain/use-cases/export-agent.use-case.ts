@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentPackageMapperContract } from '../contracts/agent-package-mapper.contract';
-import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
+import { AgentPackageMapper } from '../../outbound/mappers/agent-package.mapper';
+import { SkillPackageMapper } from '../../outbound/mappers/skill-package.mapper';
 import { PackageRepository } from '../repositories/package.repository';
 import type { LilkaPackage, PackageCommand } from '../types/package.types';
 
@@ -10,10 +10,8 @@ export class ExportAgentUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly packagesRepository: PackageRepository,
-    @Inject(AgentPackageMapperContract)
-    private readonly agentPackageMapper: AgentPackageMapperContract,
-    @Inject(SkillPackageMapperContract)
-    private readonly skillPackageMapper: SkillPackageMapperContract,
+    private readonly agentPackageMapper: AgentPackageMapper,
+    private readonly skillPackageMapper: SkillPackageMapper,
   ) {}
 
   async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {

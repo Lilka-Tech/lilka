@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { type LilkaPackage, MutationImportPackageInput, MutationValidatePackageInput, QueryExportInput } from '../../domain/dtos/package.dto';
@@ -23,7 +22,7 @@ export class PackageRouter {
     private readonly exportAgentUseCase: ExportAgentUseCase,
     private readonly exportSkillUseCase: ExportSkillUseCase,
     private readonly importPackageUseCase: ImportPackageUseCase,
-    @Inject(PackageValidatorService) private readonly validatorService: PackageValidatorService,
+    private readonly validatorService: PackageValidatorService,
     private readonly packageFormatter: PackageFormatter,
   ) {}
 

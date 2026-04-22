@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
@@ -15,17 +14,11 @@ import { TerminalResponseDto } from '../response-dtos/terminal.response-dto';
 export class TerminalRouter {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(CreateTerminalSessionUseCase)
     private readonly createTerminalSessionUseCase: CreateTerminalSessionUseCase,
-    @Inject(WriteTerminalInputUseCase)
     private readonly writeTerminalInputUseCase: WriteTerminalInputUseCase,
-    @Inject(ResizeTerminalUseCase)
     private readonly resizeTerminalUseCase: ResizeTerminalUseCase,
-    @Inject(DestroyTerminalSessionUseCase)
     private readonly destroyTerminalSessionUseCase: DestroyTerminalSessionUseCase,
-    @Inject(ListTerminalSessionsUseCase)
     private readonly listTerminalSessionsUseCase: ListTerminalSessionsUseCase,
-    @Inject(SubscribeTerminalOutputUseCase)
     private readonly subscribeTerminalOutputUseCase: SubscribeTerminalOutputUseCase,
   ) {}
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { HttpFetchContract } from '@server/lilka/tools/domain/contracts/http-fetch.contract';
 import { HttpValidationService } from '@server/lilka/tools/domain/services/http-validation.service';
 import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
@@ -15,7 +15,6 @@ const HTTP_REQUEST_TIMEOUT_MS = 30_000;
 @Injectable()
 export class HttpToolsProvider {
   constructor(
-    @Inject(HttpFetchContract)
     private readonly httpFetch: HttpFetchContract,
     private readonly httpValidator: HttpValidationService,
   ) {}

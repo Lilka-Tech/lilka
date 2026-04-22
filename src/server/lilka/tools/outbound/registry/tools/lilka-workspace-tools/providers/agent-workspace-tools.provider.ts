@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -10,7 +10,7 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class AgentWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    @Inject(AgentServiceContract) private readonly agentService: AgentServiceContract,
+    private readonly agentService: AgentServiceContract,
     private readonly workspaceMappers: WorkspaceToolsMappers,
   ) {
     super(toolRegistry);

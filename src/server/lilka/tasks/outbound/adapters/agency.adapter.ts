@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import type { SharedAgency } from '@/server/shared/domain/types/agency.type';
@@ -10,7 +10,7 @@ import { AgencyContract } from '../../domain/contracts/agency.contract';
 export class AgencyAdapter extends AgencyContract {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(QueryAgencyByIdUseCase) private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
+    private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {
     super();
   }

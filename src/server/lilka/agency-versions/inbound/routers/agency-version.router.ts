@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -28,7 +27,7 @@ export class AgencyVersionRouter {
     private readonly revertToVersionUseCase: RevertToVersionUseCase,
     private readonly diffVersionsUseCase: DiffVersionsUseCase,
     private readonly formatter: AgencyVersionFormatter,
-    @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
+    private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
 
   @Query({

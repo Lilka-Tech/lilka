@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
 import { SkillRepository } from '../repositories/skill.repository';
@@ -20,7 +20,7 @@ export class SkillScriptService {
     private readonly repo: SkillRepository,
     private readonly fileRepo: SkillFileRepository,
     private readonly fileSyncService: SkillFileSyncService,
-    @Inject(SkillExecutionContract) private readonly executor: SkillExecutionContract,
+    private readonly executor: SkillExecutionContract,
   ) {}
 
   async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
