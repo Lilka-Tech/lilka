@@ -1,20 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { DataSource, type EntityManager } from 'typeorm';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
-import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
-import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { PackageImportMapperContract } from '../contracts/package-import-mapper.contract';
+import { DataSource } from 'typeorm';
+import { AgencyImporterContract } from '../contracts/agency-importer.contract';
+import { AgentImporterContract } from '../contracts/agent-importer.contract';
+import { CommandImporterContract } from '../contracts/command-importer.contract';
+import { SkillImporterContract } from '../contracts/skill-importer.contract';
+import { StepImporterContract } from '../contracts/step-importer.contract';
+import type { TransactionContext } from '../contracts/transaction-context.type';
 import { PackageRepository } from '../repositories/package.repository';
-import { NameResolverService } from '../services/name-resolver.service';
 import { PackageValidatorService } from '../services/package-validator.service';
-import type { LilkaPackage, PackageAgency, PackageAgent, PackageCommand, PackageImportResult, PackageSkill, PackageStep } from '../types/package.types';
+import type { LilkaPackage, PackageAgency, PackageImportResult, PackageStep } from '../types/package.types';
 
+/**
+ * Imports a LilkaPackage atomically. The use case only orchestrates —
+ * every write to an upstream module's table goes through one of the
+ * importer contracts (skill/agent/command/agency/step). This file
+ * therefore has ZERO cross-module `*Entity` imports. See
+ * `packages/outbound/adapters/*-importer.adapter.ts` for the concrete
+ * persistence code (adapters are outbound and MAY import foreign
+ * entities per the module-isolation spec).
+ *
+ * Transaction boundary: `DataSource.transaction()` opens the scope; the
+ * resulting `EntityManager` (typed as `TransactionContext` in the
+ * contracts) is threaded to each adapter so all rows land in one commit.
+ * A throw at any step triggers automatic rollback.
+ */
 @Injectable()
 export class ImportPackageUseCase {
   constructor(
@@ -22,8 +32,11 @@ export class ImportPackageUseCase {
     private readonly dataSource: DataSource,
     private readonly validator: PackageValidatorService,
     private readonly packagesRepository: PackageRepository,
-    private readonly packageImportMapper: PackageImportMapperContract,
-    private readonly nameResolver: NameResolverService,
+    private readonly skillImporter: SkillImporterContract,
+    private readonly agentImporter: AgentImporterContract,
+    private readonly commandImporter: CommandImporterContract,
+    private readonly agencyImporter: AgencyImporterContract,
+    private readonly stepImporter: StepImporterContract,
   ) {}
 
   async execute(pkg: LilkaPackage): Promise<PackageImportResult> {
@@ -44,6 +57,7 @@ export class ImportPackageUseCase {
       };
 
       await this.dataSource.transaction(async (manager) => {
+        const ctx: TransactionContext = manager;
         const skillIdMap = new Map<string, string>();
         const agentIdMap = new Map<string, string>();
 
@@ -51,7 +65,7 @@ export class ImportPackageUseCase {
         if (pkg.type === 'skill' && pkg.skill) allSkills.push(pkg.skill);
 
         for (const skill of allSkills) {
-          const id = await this.importSkill(skill, manager);
+          const { id } = await this.skillImporter.importSkill(skill, ctx);
           skillIdMap.set(skill.name, id);
           createdIds.skills.push(id);
         }
@@ -60,18 +74,22 @@ export class ImportPackageUseCase {
         if (pkg.type === 'agent' && pkg.agent) allAgents.push(pkg.agent);
 
         for (const agent of allAgents) {
-          const id = await this.importAgent(agent, skillIdMap, manager);
+          const modelId = await this.resolveModelId(agent.modelRef);
+          const skillIds = agent.skillRefs.map((ref) => skillIdMap.get(ref)).filter((id): id is string => id !== undefined);
+          const { id } = await this.agentImporter.importAgent(agent, ctx, { modelId, skillIds });
           agentIdMap.set(agent.name, id);
           createdIds.agents.push(id);
         }
 
         for (const command of pkg.commands) {
-          const id = await this.importCommand(command, agentIdMap, manager);
+          const agentId = agentIdMap.get(command.agentRef);
+          if (!agentId) throw new Error(`Agent '${command.agentRef}' not found in import map`);
+          const { id } = await this.commandImporter.importCommand(command, ctx, { agentId });
           createdIds.commands.push(id);
         }
 
         if (pkg.type === 'agency' && pkg.agency) {
-          const id = await this.importAgency(pkg.agency, agentIdMap, manager);
+          const id = await this.importAgencyTree(pkg.agency, agentIdMap, ctx);
           createdIds.agencies.push(id);
         }
       });
@@ -85,136 +103,57 @@ export class ImportPackageUseCase {
     }
   }
 
-  private async importSkill(skill: PackageSkill, manager: EntityManager): Promise<string> {
-    const skillRepo = manager.getRepository(SkillEntity);
-    const skillFileRepo = manager.getRepository(SkillFileEntity);
-    const skillGroupRepo = manager.getRepository(SkillGroupEntity);
-
-    const name = await this.nameResolver.resolveUniqueName(skill.name, skillRepo);
-
-    let groupId: string | null = null;
-    if (skill.groupName) {
-      let group = await skillGroupRepo.findOne({ where: { name: skill.groupName } });
-      if (!group) {
-        group = skillGroupRepo.create({ name: skill.groupName });
-        group = await skillGroupRepo.save(group);
-      }
-      groupId = group.id;
-    }
-
-    const entity = skillRepo.create(this.packageImportMapper.toSkillCreatePayload(skill, { name, groupId }));
-    const saved = await skillRepo.save(entity);
-
-    for (const file of skill.files) {
-      const fileEntity = skillFileRepo.create(this.packageImportMapper.toSkillFileCreatePayload(file, saved.id));
-      await skillFileRepo.save(fileEntity);
-    }
-
-    return saved.id;
+  private async resolveModelId(modelRef: { providerName: string; modelName: string } | null | undefined): Promise<string | null> {
+    if (!modelRef) return null;
+    const model = await this.packagesRepository.findModelByNameWithProvider(modelRef.modelName);
+    if (model && model.provider.name === modelRef.providerName) return model.id;
+    return null;
   }
 
-  private async importAgent(agent: PackageAgent, skillIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
-    const agentRepo = manager.getRepository(AgentEntity);
-    const permissionRepo = manager.getRepository(AgentToolPermissionEntity);
-
-    const name = await this.nameResolver.resolveUniqueName(agent.name, agentRepo);
-
-    let modelId: string | null = null;
-    if (agent.modelRef) {
-      const model = await this.packagesRepository.findModelByNameWithProvider(agent.modelRef.modelName);
-      if (model && model.provider.name === agent.modelRef.providerName) {
-        modelId = model.id;
-      }
-    }
-
-    const skillIds = agent.skillRefs.map((ref) => skillIdMap.get(ref)).filter((id): id is string => id !== undefined);
-
-    const entity = agentRepo.create(this.packageImportMapper.toAgentCreatePayload(agent, { name, modelId, skillIds }));
-    const saved = await agentRepo.save(entity);
-
-    for (const toolRef of agent.toolRefs) {
-      const tool = await this.packagesRepository.findToolByName(toolRef.toolName);
-      if (tool) {
-        const permission = permissionRepo.create({
-          agentId: saved.id,
-          toolId: tool.id,
-        });
-        await permissionRepo.save(permission);
-      }
-    }
-
-    return saved.id;
-  }
-
-  private async importCommand(command: PackageCommand, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
-    const commandRepo = manager.getRepository(CommandEntity);
-
-    const agentId = agentIdMap.get(command.agentRef);
-    if (!agentId) throw new Error(`Agent '${command.agentRef}' not found in import map`);
-
-    const entity = commandRepo.create(this.packageImportMapper.toCommandCreatePayload(command, agentId));
-    const saved = await commandRepo.save(entity);
-    return saved.id;
-  }
-
-  private async importAgency(agency: PackageAgency, agentIdMap: Map<string, string>, manager: EntityManager): Promise<string> {
-    const agencyRepo = manager.getRepository(AgencyEntity);
-    const stepRepo = manager.getRepository(StepEntity);
-
-    const entity = agencyRepo.create(this.packageImportMapper.toAgencyCreatePayload(agency));
-    const savedAgency = await agencyRepo.save(entity);
-
+  private async importAgencyTree(agency: PackageAgency, agentIdMap: Map<string, string>, ctx: TransactionContext): Promise<string> {
+    const { id: agencyId } = await this.agencyImporter.importAgency(agency, ctx);
     const stepIdMap = new Map<string, string>();
 
     for (const step of agency.steps) {
-      await this.importStep(step, savedAgency.id, agentIdMap, stepIdMap, manager);
+      await this.importStepRecursive(step, agencyId, agentIdMap, stepIdMap, ctx);
     }
 
+    // Second pass: link returnToStep once all rows exist.
     for (const step of agency.steps) {
-      if (step.returnToStepRef) {
-        const stepId = stepIdMap.get(step.name);
-        const returnToId = stepIdMap.get(step.returnToStepRef);
-        if (stepId && returnToId) {
-          await stepRepo.update(stepId, { returnToStepId: returnToId });
-        }
+      const stepId = stepIdMap.get(step.name);
+      const returnToRef = step.returnToStepRef;
+      if (stepId && returnToRef) {
+        const returnToId = stepIdMap.get(returnToRef);
+        if (returnToId) await this.stepImporter.linkReturnToStep(stepId, returnToId, ctx);
       }
     }
 
-    return savedAgency.id;
+    return agencyId;
   }
 
-  private async importStep(
+  private async importStepRecursive(
     step: PackageStep,
     agencyId: string,
     agentIdMap: Map<string, string>,
     stepIdMap: Map<string, string>,
-    manager: EntityManager,
+    ctx: TransactionContext,
     parentId?: string,
   ): Promise<string> {
-    const stepRepo = manager.getRepository(StepEntity);
-
-    let subAgencyId: string | null = null;
-    if (step.subAgency) {
-      subAgencyId = await this.importAgency(step.subAgency, agentIdMap, manager);
-    }
-
+    const subAgencyId = step.subAgency ? await this.importAgencyTree(step.subAgency, agentIdMap, ctx) : null;
     const agentId = step.agentRef ? (agentIdMap.get(step.agentRef) ?? null) : null;
 
-    const entity = stepRepo.create(
-      this.packageImportMapper.toStepCreatePayload(step, {
-        agencyId,
-        agentId,
-        subAgencyId,
-        parentId: parentId ?? null,
-      }),
-    );
-    const saved = await stepRepo.save(entity);
-    stepIdMap.set(step.name, saved.id);
+    const { id } = await this.stepImporter.importStep(step, ctx, {
+      agencyId,
+      agentId,
+      subAgencyId,
+      parentId: parentId ?? null,
+    });
+    stepIdMap.set(step.name, id);
 
     for (const child of step.parallelChildren) {
-      await this.importStep(child, agencyId, agentIdMap, stepIdMap, manager, saved.id);
+      await this.importStepRecursive(child, agencyId, agentIdMap, stepIdMap, ctx, id);
     }
 
-    return saved.id;
+    return id;
   }
 }
