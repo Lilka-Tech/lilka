@@ -203,15 +203,10 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-              <span style={labelStyle}>ID do {type}</span>
-              <input
-                value={entityId}
-                onChange={(e) => setEntityId(e.target.value)}
-                placeholder="cole o uuid aqui"
-                style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
-              />
-            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+              <span style={labelStyle}>{type === 'agency' ? 'Agência' : type === 'agent' ? 'Agente' : 'Skill'} a empacotar</span>
+              <EntityPicker type={type} value={entityId} onChange={setEntityId} />
+            </div>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 130 }}>
               <span style={labelStyle}>Semver</span>
               <input
@@ -270,5 +265,42 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * EntityPicker — native select powered por queries agnostic do tipo. Evita
+ * pedir o UUID raw do usuário; para skills (ainda não suportadas no
+ * AgentAgencyPicker canônico) usa `skillRouter.querySkills` direto.
+ */
+function EntityPicker({ type, value, onChange }: { type: ListingType; value: string; onChange: (id: string) => void }) {
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: type === 'agent' });
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: type === 'agency' });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: type === 'skill' });
+
+  const options = (() => {
+    if (type === 'agent') return (agentsQuery.data ?? []).map((a) => ({ id: a.id, label: a.name }));
+    if (type === 'agency') return (agenciesQuery.data ?? []).map((a) => ({ id: a.id, label: a.name }));
+    return (skillsQuery.data ?? []).map((s) => ({ id: s.id, label: s.name }));
+  })();
+
+  const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
+
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={isLoading}
+      style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
+    >
+      <option value="" disabled>
+        {isLoading ? 'Carregando…' : options.length === 0 ? `Nenhum ${type} disponível` : `Selecione um ${type}…`}
+      </option>
+      {options.map((opt) => (
+        <option key={opt.id} value={opt.id}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
   );
 }

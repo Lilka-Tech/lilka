@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Between, Repository } from 'typeorm';
+import { Between, IsNull, Repository } from 'typeorm';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import type { UserPlan } from '../entities/user-profile.entity';
 import { PLAN_LIMITS } from '../types/plan-limits.type';
@@ -19,7 +19,10 @@ export interface PlanQuotaResult {
 /**
  * Aggregates this month's usage from TaskEntity (populated by
  * ExecuteTaskUseCase.updateExecutionMetrics) and compares against the
- * plan's limits. Metering is derivative — no separate counter table yet.
+ * plan's limits. Filtra por TaskEntity.userProfileId do perfil corrente;
+ * rows com userProfileId=null (legacy pré-scoping ou atalhos que não
+ * passam pelo router) contam como do perfil corrente para manter
+ * single-user local funcional. Multi-tenant futuro vai requerer backfill.
  */
 @Injectable()
 export class QueryPlanQuotaUseCase {
@@ -41,7 +44,10 @@ export class QueryPlanQuotaUseCase {
     const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
 
     const tasks = await this.taskRepo.find({
-      where: { createdAt: Between(periodStart, periodEnd) },
+      where: [
+        { createdAt: Between(periodStart, periodEnd), userProfileId: profile.id },
+        { createdAt: Between(periodStart, periodEnd), userProfileId: IsNull() },
+      ],
       select: ['id', 'tokensIn', 'tokensOut', 'costUsd', 'status'],
     });
     const completed = tasks.filter((t) => t.status === 'completed');

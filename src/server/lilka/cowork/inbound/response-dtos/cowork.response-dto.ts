@@ -6,4 +6,5 @@ export class CoworkResponseDto {
   static readonly DiffFilesResponse = CoworkDto.DiffFilesResponse;
   static readonly SmartFoldersResponse = CoworkDto.SmartFoldersResponse;
   static readonly ApplySuggestionsResponse = CoworkDto.ApplySuggestionsResponse;
+  static readonly MarkPathSeenResponse = CoworkDto.MarkPathSeenResponse;
 }

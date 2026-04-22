@@ -9,6 +9,10 @@ export interface TaskCreatePayload {
   commandId?: string;
   targetStepId?: string;
   dependsOnTaskId?: string;
+  /** UserProfile.id that owns this task (for quota aggregation). */
+  userProfileId?: string;
+  /** Direct agent reference for subagent/agent-kind tasks. */
+  agentId?: string;
 }
 
 /** Persistence payload used by TaskRepository to update a task row. */

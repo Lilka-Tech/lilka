@@ -122,6 +122,20 @@ export function CoworkPage() {
 
   const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath, classify: true }, { retry: false, enabled: pathSegments.length > 0 });
   const smartFolders = trpc.coworkRouter.smartFolders.useQuery();
+  const markPathSeenMutation = trpc.coworkRouter.markPathSeen.useMutation();
+
+  // Bump o cursor do Scout 2s depois que o usuário entra numa pasta — dá
+  // tempo de listFolderEnriched retornar e o usuário de fato "ver". Sem
+  // esse delay, qualquer breadcrumb navigation zeraria o destaque antes
+  // de o usuário perceber.
+  useEffect(() => {
+    if (!fullPath || enriched.isError || enriched.isLoading) return;
+    const timer = setTimeout(() => {
+      markPathSeenMutation.mutate({ path: fullPath });
+    }, 2000);
+    return () => clearTimeout(timer);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable
+  }, [fullPath, enriched.isError, enriched.isLoading]);
 
   // Boot fallback: if the default `~/Downloads` errors (missing on this
   // machine), reroute to `~` once. The flag prevents a retry storm if `~`

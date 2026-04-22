@@ -30,6 +30,6 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
       useClass: UserProfileAdapter,
     },
   ],
-  exports: [UserProfileService, UserProfileServiceContract],
+  exports: [UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase],
 })
 export class UserProfileModule {}

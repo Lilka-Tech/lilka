@@ -25,6 +25,7 @@ export namespace CoworkDto {
     mtime: z.string().optional(),
     mimeHint: z.string().optional(),
     classification: Classification.nullable(),
+    isNew: z.boolean().nullable().optional(),
   });
 
   export const ListFolderEnrichedInput = z.object({
@@ -83,6 +84,12 @@ export namespace CoworkDto {
     applied: z.array(z.object({ path: z.string(), movedTo: z.string() })),
     failed: z.array(z.object({ path: z.string(), error: z.string() })),
   });
+
+  export const MarkPathSeenInput = z.object({ path: z.string().min(1) });
+  export const MarkPathSeenResponse = z.object({
+    path: z.string(),
+    lastSeenAt: z.coerce.date(),
+  });
 }
 
 export type ListFolderEnrichedInputType = z.infer<typeof CoworkDto.ListFolderEnrichedInput>;
@@ -98,3 +105,5 @@ export const DiffFilesResponse = CoworkDto.DiffFilesResponse;
 export const SmartFoldersResponse = CoworkDto.SmartFoldersResponse;
 export const ApplySuggestionsInput = CoworkDto.ApplySuggestionsInput;
 export const ApplySuggestionsResponse = CoworkDto.ApplySuggestionsResponse;
+export const MarkPathSeenInput = CoworkDto.MarkPathSeenInput;
+export const MarkPathSeenResponse = CoworkDto.MarkPathSeenResponse;

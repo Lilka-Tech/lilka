@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
 import type { CreateTaskInput } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -10,13 +11,15 @@ export class CreateTaskUseCase {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase,
     private readonly logger: PinoLogger,
   ) {}
 
   async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
     this.logger.info(`input=${JSON.stringify({ type: data.type })}`);
     try {
-      const task = await this.taskRepository.create(data);
+      const userProfile = await this.getOrCreateUserProfileUseCase.execute();
+      const task = await this.taskRepository.create({ ...data, userProfileId: userProfile.id });
       if (!task) {
         this.logger.warn(`error=Failed to create task`);
         this.logger.info(`completed`);

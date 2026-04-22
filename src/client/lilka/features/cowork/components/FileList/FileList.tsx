@@ -113,6 +113,21 @@ export function FileList({ files, selectedPath, onSelect, onOpenDirectory }: Fil
                 <td style={{ ...cellStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Icon name={file.isDirectory ? 'Folder' : 'File'} size="sm" style={{ color: file.isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</span>
+                  {file.isNew === true && (
+                    <span
+                      title="Arquivo novo desde a última visita"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: 'var(--lk-accent)',
+                        background: 'var(--lk-accent-soft)',
+                        padding: '1px 6px',
+                        borderRadius: 3,
+                      }}
+                    >
+                      novo
+                    </span>
+                  )}
                 </td>
                 <td style={cellStyle}>
                   {file.classification?.suggested ? (

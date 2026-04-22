@@ -5,6 +5,7 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
+import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import type { ConversationEntity } from '../entities/conversation.entity';
@@ -24,6 +25,7 @@ export class StreamAssistantReplyUseCase {
     private readonly taskRepository: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly taskStream: TaskStreamService,
+    private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase,
   ) {
     this.logger.setContext(StreamAssistantReplyUseCase.name);
   }
@@ -132,10 +134,12 @@ export class StreamAssistantReplyUseCase {
 
     // Persist the task row without firing execution (CreateTaskUseCase would
     // auto-execute; we need to subscribe first).
+    const userProfile = await this.getOrCreateUserProfileUseCase.execute();
     const task = await this.taskRepository.create({
       type: 'agency',
       input: userPrompt,
       agencyId: conversation.targetId,
+      userProfileId: userProfile.id,
     });
     if (!task) throw new NotFoundException(`Failed to create task for agency ${conversation.targetId}`);
 
