@@ -1,40 +1,42 @@
 import { homedir } from 'node:os';
 import { relative, resolve } from 'node:path';
 
-const ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
-const MAX_PATH_LENGTH = 4096;
+export class FileUtil {
+  private static readonly ALLOWED_BASE_PATHS = [process.cwd(), homedir()];
+  private static readonly MAX_PATH_LENGTH = 4096;
 
-export function validatePath(userPath: string): string {
-  if (!userPath || userPath.length > MAX_PATH_LENGTH) {
-    throw new Error('Invalid path');
-  }
-
-  const expandedPath = userPath.startsWith('~') ? userPath.replace('~', homedir()) : userPath;
-  const resolved = resolve(expandedPath);
-  const isAllowed = ALLOWED_BASE_PATHS.some((basePath) => {
-    try {
-      return relative(basePath, resolved).startsWith('..') === false;
-    } catch {
-      return false;
+  static validatePath(userPath: string): string {
+    if (!userPath || userPath.length > FileUtil.MAX_PATH_LENGTH) {
+      throw new Error('Invalid path');
     }
-  });
 
-  if (!isAllowed) {
-    throw new Error(`Access to path "${userPath}" is not allowed`);
+    const expandedPath = userPath.startsWith('~') ? userPath.replace('~', homedir()) : userPath;
+    const resolved = resolve(expandedPath);
+    const isAllowed = FileUtil.ALLOWED_BASE_PATHS.some((basePath) => {
+      try {
+        return relative(basePath, resolved).startsWith('..') === false;
+      } catch {
+        return false;
+      }
+    });
+
+    if (!isAllowed) {
+      throw new Error(`Access to path "${userPath}" is not allowed`);
+    }
+
+    return resolved;
   }
 
-  return resolved;
-}
+  static formatDirEntry(entry: { name: string; isDirectory: boolean; size?: number; mtime?: Date }): string {
+    const type = entry.isDirectory ? 'd' : '-';
+    const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
+    const size = entry.size?.toString().padStart(10) || '0'.repeat(10);
+    const date = entry.mtime?.toISOString().split('T')[0] || new Date().toISOString().split('T')[0];
+    return `${type}${permissions} 1 user group ${size} ${date} ${entry.name}`;
+  }
 
-export function formatDirEntry(entry: { name: string; isDirectory: boolean; size?: number; mtime?: Date }): string {
-  const type = entry.isDirectory ? 'd' : '-';
-  const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
-  const size = entry.size?.toString().padStart(10) || '0'.repeat(10);
-  const date = entry.mtime?.toISOString().split('T')[0] || new Date().toISOString().split('T')[0];
-  return `${type}${permissions} 1 user group ${size} ${date} ${entry.name}`;
-}
-
-export function handleFileError(error: unknown): never {
-  const message = error instanceof Error ? error.message : 'Unknown error';
-  throw new Error(message);
+  static handleFileError(error: unknown): never {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    throw new Error(message);
+  }
 }

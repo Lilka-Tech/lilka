@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { AgencyPackageMapperContract } from '../contracts/agency-package-mapper.contract';
 import { AgentPackageMapperContract } from '../contracts/agent-package-mapper.contract';
 import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
 import { PackageRepository } from '../repositories/package.repository';
+import type { AgencyExportView, StepExportView } from '../types/export-views';
 import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '../types/package.types';
 
 const MAX_SUBAGENCY_DEPTH = 5;
@@ -63,7 +62,7 @@ export class ExportAgencyUseCase {
   }
 
   private collectDependencies(
-    agency: AgencyEntity,
+    agency: AgencyExportView,
     agents: Map<string, PackageAgent>,
     skills: Map<string, PackageSkill>,
     visitedAgencies: Set<string>,
@@ -78,7 +77,7 @@ export class ExportAgencyUseCase {
   }
 
   private collectStepDependencies(
-    step: StepEntity,
+    step: StepExportView,
     agents: Map<string, PackageAgent>,
     skills: Map<string, PackageSkill>,
     visitedAgencies: Set<string>,

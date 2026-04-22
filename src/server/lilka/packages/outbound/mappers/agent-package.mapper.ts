@@ -1,25 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentPackageMapperContract } from '../../domain/contracts/agent-package-mapper.contract';
+import type { AgentExportView } from '../../domain/types/export-views';
 import type { PackageAgent } from '../../domain/types/package.types';
 
 @Injectable()
 export class AgentPackageMapper extends AgentPackageMapperContract {
-  toPackageAgent(entity: AgentEntity): PackageAgent {
+  toPackageAgent(agent: AgentExportView): PackageAgent {
     return {
-      name: entity.name,
-      description: entity.description,
-      systemPrompt: entity.systemPrompt,
-      temperature: entity.temperature ?? null,
-      maxTokens: entity.maxTokens ?? null,
-      topP: entity.topP ?? null,
-      presencePenalty: entity.presencePenalty ?? null,
-      frequencyPenalty: entity.frequencyPenalty ?? null,
-      modelRef: entity.model ? { providerName: entity.model.provider.name, modelName: entity.model.name } : null,
-      toolRefs: (entity.toolPermissions ?? []).map((tp) => ({
+      name: agent.name,
+      description: agent.description,
+      systemPrompt: agent.systemPrompt,
+      temperature: agent.temperature ?? null,
+      maxTokens: agent.maxTokens ?? null,
+      topP: agent.topP ?? null,
+      presencePenalty: agent.presencePenalty ?? null,
+      frequencyPenalty: agent.frequencyPenalty ?? null,
+      modelRef: agent.model ? { providerName: agent.model.provider.name, modelName: agent.model.name } : null,
+      toolRefs: (agent.toolPermissions ?? []).map((tp) => ({
         toolName: tp.tool.name,
       })),
-      skillRefs: (entity.skills ?? []).map((s) => s.name),
+      skillRefs: (agent.skills ?? []).map((s) => s.name),
     };
   }
 }

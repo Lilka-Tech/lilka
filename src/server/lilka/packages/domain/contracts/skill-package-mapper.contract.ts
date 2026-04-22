@@ -1,6 +1,6 @@
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import type { SkillExportView } from '../types/export-views';
 import type { PackageSkill } from '../types/package.types';
 
 export abstract class SkillPackageMapperContract {
-  abstract toPackageSkill(skill: SkillEntity): PackageSkill;
+  abstract toPackageSkill(skill: SkillExportView): PackageSkill;
 }
