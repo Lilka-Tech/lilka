@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/components/organisms/FlowCanvas';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
 
 export interface StepCardData {
   /** Unique id per rendered card — usually `taskId+stepId`. */

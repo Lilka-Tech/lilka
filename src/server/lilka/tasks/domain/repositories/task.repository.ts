@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { type FindOptionsWhere, Repository } from 'typeorm';
+import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { TaskEntity, type TaskType } from '../entities/task.entity';
 import type { TaskCreatePayload as TaskCreateData, TaskUpdatePayload as TaskUpdateData } from '../types/task-persistence.type';
 
@@ -150,7 +150,10 @@ export class TaskRepository {
     this.logger.info('completed');
   }
 
-  async updateExecutionMetrics(id: string, metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null }) {
+  async updateExecutionMetrics(
+    id: string,
+    metrics: { tokensIn?: number | null; tokensOut?: number | null; costUsd?: number | null; durationMs?: number | null },
+  ) {
     this.logger.info(`input=${JSON.stringify({ id, metrics })}`);
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(metrics)) {
@@ -162,7 +165,32 @@ export class TaskRepository {
     this.logger.info('completed');
   }
 
-  async findUsageForAgent(agentId: string, sinceDate: Date): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
+  async findUsageInPeriodForProfile(
+    userProfileId: string,
+    periodStart: Date,
+    periodEnd: Date,
+  ): Promise<Array<{ tokensIn: number | null; tokensOut: number | null; costUsd: number | null; status: TaskEntity['status'] }>> {
+    this.logger.info(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);
+    const rows = await this.repo.find({
+      where: [
+        { createdAt: Between(periodStart, periodEnd), userProfileId },
+        { createdAt: Between(periodStart, periodEnd), userProfileId: IsNull() },
+      ],
+      select: ['tokensIn', 'tokensOut', 'costUsd', 'status'],
+    });
+    this.logger.info(`completed rows=${rows.length}`);
+    return rows.map((r) => ({
+      tokensIn: r.tokensIn ?? null,
+      tokensOut: r.tokensOut ?? null,
+      costUsd: r.costUsd ?? null,
+      status: r.status as TaskEntity['status'],
+    }));
+  }
+
+  async findUsageForAgent(
+    agentId: string,
+    sinceDate: Date,
+  ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
     this.logger.info(`input=${JSON.stringify({ agentId, sinceDate })}`);
     const rows = await this.repo
       .createQueryBuilder('task')

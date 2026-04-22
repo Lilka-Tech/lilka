@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { BlinkDots } from '@/client/lilka/components/molecules/BlinkDots';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/components/organisms/FlowCanvas';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
 import { trpc } from '@/client/lilka/service';
 
 type ProgressKind = 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error';

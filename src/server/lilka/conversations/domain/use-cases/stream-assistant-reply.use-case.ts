@@ -1,13 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { type ModelMessage, streamText, type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
-import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
-import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
-import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
-import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { AiPort } from '@/server/shared/ports/ai.port';
+import { AgentLookupContract } from '../contracts/agent-lookup.contract';
+import { TaskOrchestratorContract } from '../contracts/task-orchestrator.contract';
+import { UserProfileLookupContract } from '../contracts/user-profile-lookup.contract';
+import { UserSettingsLookupContract } from '../contracts/user-settings-lookup.contract';
 import type { ConversationEntity } from '../entities/conversation.entity';
 import type { ConversationMessageInput as ConversationMessage, StreamAssistantReplyInput } from '../dtos/conversation.dto';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -19,13 +17,11 @@ export class StreamAssistantReplyUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly appendMessageUseCase: AppendMessageUseCase,
-    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
-    private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
+    @Inject(AgentLookupContract) private readonly agentLookup: AgentLookupContract,
+    @Inject(UserSettingsLookupContract) private readonly userSettingsLookup: UserSettingsLookupContract,
     private readonly aiPort: AiPort,
-    private readonly taskRepository: TaskRepository,
-    private readonly executeTaskUseCase: ExecuteTaskUseCase,
-    private readonly taskStream: TaskStreamService,
-    private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase,
+    @Inject(TaskOrchestratorContract) private readonly taskOrchestrator: TaskOrchestratorContract,
+    @Inject(UserProfileLookupContract) private readonly userProfileLookup: UserProfileLookupContract,
   ) {
     this.logger.setContext(StreamAssistantReplyUseCase.name);
   }
@@ -60,12 +56,12 @@ export class StreamAssistantReplyUseCase {
     userPrompt: string,
     attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>,
   ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
-    const agent = await this.queryAgentByIdUseCase.execute(conversation.targetId);
+    const agent = await this.agentLookup.queryAgentById(conversation.targetId);
     if (!agent) throw new NotFoundException(`Agent ${conversation.targetId} not found`);
     const model = agent.model;
     if (!model) throw new NotFoundException(`Agent ${agent.id} has no model configured`);
 
-    const userSettings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
+    const userSettings = await this.userSettingsLookup.getOrCreateDefault();
 
     const now = new Date().toISOString();
     const afterUser = await this.appendMessageUseCase.execute({
@@ -114,11 +110,11 @@ export class StreamAssistantReplyUseCase {
   /**
    * Agency streaming: persists the task (without triggering execution),
    * arms the progress subscriber BEFORE dispatching execution, then calls
-   * `executeTaskUseCase.execute()` fire-and-forget. The subscribe-before-
+   * the orchestrator's `executeTask` fire-and-forget. The subscribe-before-
    * dispatch order avoids the race where fast steps emit their first
    * text-delta before the consumer is listening — `events.on()` only
    * buffers events emitted after the listener is attached.
-   * The `done`/`error` terminal chunk from ExecuteTaskUseCase's finally
+   * The `done`/`error` terminal chunk from the orchestrator's finally
    * block signals end-of-stream.
    */
   private async *streamForAgency(
@@ -134,21 +130,20 @@ export class StreamAssistantReplyUseCase {
 
     // Persist the task row without firing execution (CreateTaskUseCase would
     // auto-execute; we need to subscribe first).
-    const userProfile = await this.getOrCreateUserProfileUseCase.execute();
-    const task = await this.taskRepository.create({
-      type: 'agency',
-      input: userPrompt,
+    const userProfile = await this.userProfileLookup.getOrCreate();
+    const task = await this.taskOrchestrator.createAgencyTask({
+      userPrompt,
       agencyId: conversation.targetId,
       userProfileId: userProfile.id,
     });
     if (!task) throw new NotFoundException(`Failed to create task for agency ${conversation.targetId}`);
 
     // 1) Arm the listener (events.on registers the handler synchronously)
-    const progress = this.taskStream.subscribeToProgress(task.id);
+    const progress = this.taskOrchestrator.subscribeProgress(task.id);
     // 2) Kick execution (fire-and-forget; errors surface as 'error' chunk
     //    through the progress stream's finally block)
-    this.executeTaskUseCase.execute(task.id).catch((err) => {
-      this.logger.error(`executeTaskUseCase.execute failed for ${task.id}: ${err instanceof Error ? err.message : String(err)}`);
+    this.taskOrchestrator.executeTask(task.id).catch((err) => {
+      this.logger.error(`taskOrchestrator.executeTask failed for ${task.id}: ${err instanceof Error ? err.message : String(err)}`);
     });
 
     const startedAt = Date.now();

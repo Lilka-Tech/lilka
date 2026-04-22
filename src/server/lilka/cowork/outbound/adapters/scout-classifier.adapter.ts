@@ -42,6 +42,18 @@ const ClassificationResponseSchema = z.object({
 const CONFIDENCE_FLOOR = 0.6;
 
 /**
+ * Stateless helper for extension matching inside the rule table. Kept as a
+ * class (instead of a loose function) to satisfy the "everything is an
+ * object" backend convention.
+ */
+class ScoutFileExtensions {
+  static has(file: FileMeta, exts: string[]): boolean {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    return exts.includes(ext);
+  }
+}
+
+/**
  * Regex/keyword table — first-match wins, so order matters.
  *
  * Precedence policy:
@@ -90,46 +102,41 @@ const RULES: Array<{
     reason: 'padrão de nome de screenshot',
   },
   {
-    test: (f) => /^IMG_\d+|^DSC\d+|^DCIM/i.test(f.name) || hasExt(f, ['heic']),
+    test: (f) => /^IMG_\d+|^DSC\d+|^DCIM/i.test(f.name) || ScoutFileExtensions.has(f, ['heic']),
     suggested: 'Fotos / Biblioteca',
     kind: 'Fotos',
     confidence: 0.8,
     reason: 'padrão de nome/extensão de foto de câmera',
   },
   {
-    test: (f) => hasExt(f, ['mp4', 'mov', 'mkv', 'webm']),
+    test: (f) => ScoutFileExtensions.has(f, ['mp4', 'mov', 'mkv', 'webm']),
     suggested: 'Vídeos',
     kind: 'Vídeos',
     confidence: 0.7,
     reason: 'extensão de vídeo',
   },
   {
-    test: (f) => hasExt(f, ['mp3', 'wav', 'ogg', 'flac', 'm4a']),
+    test: (f) => ScoutFileExtensions.has(f, ['mp3', 'wav', 'ogg', 'flac', 'm4a']),
     suggested: 'Áudio',
     kind: 'Áudio',
     confidence: 0.7,
     reason: 'extensão de áudio',
   },
   {
-    test: (f) => hasExt(f, ['csv', 'parquet', 'xlsx', 'xls']),
+    test: (f) => ScoutFileExtensions.has(f, ['csv', 'parquet', 'xlsx', 'xls']),
     suggested: 'Trabalho / Dados',
     kind: 'Dados',
     confidence: 0.75,
     reason: 'extensão de planilha/dataset',
   },
   {
-    test: (f) => hasExt(f, ['ts', 'tsx', 'js', 'jsx', 'py', 'go', 'rs', 'java']),
+    test: (f) => ScoutFileExtensions.has(f, ['ts', 'tsx', 'js', 'jsx', 'py', 'go', 'rs', 'java']),
     suggested: 'Código',
     kind: 'Código',
     confidence: 0.7,
     reason: 'extensão de código',
   },
 ];
-
-function hasExt(file: FileMeta, exts: string[]): boolean {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  return exts.includes(ext);
-}
 
 @Injectable()
 export class ScoutClassifierAdapter extends ScoutClassifierContract {

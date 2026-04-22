@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Between, IsNull, Repository } from 'typeorm';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TaskUsageQueryContract } from '../contracts/task-usage-query.contract';
 import type { UserPlan } from '../entities/user-profile.entity';
 import { PLAN_LIMITS } from '../types/plan-limits.type';
 import { GetOrCreateUserProfileUseCase } from './get-or-create-user-profile.use-case';
@@ -29,8 +27,7 @@ export class QueryPlanQuotaUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase,
-    @InjectRepository(TaskEntity)
-    private readonly taskRepo: Repository<TaskEntity>,
+    private readonly taskUsageQuery: TaskUsageQueryContract,
   ) {}
 
   async execute(): Promise<PlanQuotaResult> {
@@ -43,13 +40,7 @@ export class QueryPlanQuotaUseCase {
     const periodStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
     const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
 
-    const tasks = await this.taskRepo.find({
-      where: [
-        { createdAt: Between(periodStart, periodEnd), userProfileId: profile.id },
-        { createdAt: Between(periodStart, periodEnd), userProfileId: IsNull() },
-      ],
-      select: ['id', 'tokensIn', 'tokensOut', 'costUsd', 'status'],
-    });
+    const tasks = await this.taskUsageQuery.findUsageInPeriod(profile.id, periodStart, periodEnd);
     const completed = tasks.filter((t) => t.status === 'completed');
     const tokensTotal = completed.reduce((sum, t) => sum + (t.tokensIn ?? 0) + (t.tokensOut ?? 0), 0);
     const costUsdTotal = completed.reduce((sum, t) => sum + (t.costUsd ?? 0), 0);

@@ -5,6 +5,10 @@ import { AgentsModule } from '../agents/agents.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { UserProfileModule } from '../user-profile/user-profile.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
+import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
+import { TaskOrchestratorContract } from './domain/contracts/task-orchestrator.contract';
+import { UserProfileLookupContract } from './domain/contracts/user-profile-lookup.contract';
+import { UserSettingsLookupContract } from './domain/contracts/user-settings-lookup.contract';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationShareEntity } from './domain/entities/conversation-share.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
@@ -21,6 +25,10 @@ import { StreamAssistantReplyUseCase } from './domain/use-cases/stream-assistant
 import { UpdateConversationUseCase } from './domain/use-cases/update-conversation.use-case';
 import { ConversationFormatter } from './inbound/formatters/conversation.formatter';
 import { ConversationRouter } from './inbound/routers/conversation.router';
+import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
+import { TaskOrchestratorAdapter } from './outbound/adapters/task-orchestrator.adapter';
+import { UserProfileLookupAdapter } from './outbound/adapters/user-profile-lookup.adapter';
+import { UserSettingsLookupAdapter } from './outbound/adapters/user-settings-lookup.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ConversationEntity, ConversationShareEntity]), AgentsModule, UserSettingsModule, TasksModule, UserProfileModule],
@@ -40,6 +48,10 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
     ForkFromShareUseCase,
     ConversationFormatter,
     DomainErrorMapper,
+    { provide: AgentLookupContract, useClass: AgentLookupAdapter },
+    { provide: UserSettingsLookupContract, useClass: UserSettingsLookupAdapter },
+    { provide: UserProfileLookupContract, useClass: UserProfileLookupAdapter },
+    { provide: TaskOrchestratorContract, useClass: TaskOrchestratorAdapter },
   ],
   exports: [
     QueryConversationsUseCase,

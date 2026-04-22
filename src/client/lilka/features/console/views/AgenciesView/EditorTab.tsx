@@ -7,8 +7,8 @@ import {
   FlowCanvas,
   type FlowCanvasToolbarAction,
   type FlowCanvasToolbarEventDetail,
-} from '@/client/lilka/components/organisms/FlowCanvas';
-import { InspectorPanel } from '@/client/lilka/components/organisms/InspectorPanel';
+} from '@/client/lilka/features/console/components/FlowCanvas';
+import { InspectorPanel } from '@/client/lilka/features/console/components/InspectorPanel';
 import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = {

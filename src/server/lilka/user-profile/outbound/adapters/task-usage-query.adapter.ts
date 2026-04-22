@@ -1,0 +1,26 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskUsageQueryContract, type TaskUsageRow } from '../../domain/contracts/task-usage-query.contract';
+
+@Injectable()
+export class TaskUsageQueryAdapter extends TaskUsageQueryContract {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly taskRepository: TaskRepository,
+  ) {
+    super();
+  }
+
+  async findUsageInPeriod(userProfileId: string, periodStart: Date, periodEnd: Date): Promise<TaskUsageRow[]> {
+    this.logger.info(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);
+    const rows = await this.taskRepository.findUsageInPeriodForProfile(userProfileId, periodStart, periodEnd);
+    this.logger.info(`completed rows=${rows.length}`);
+    return rows.map((r) => ({
+      tokensIn: r.tokensIn,
+      tokensOut: r.tokensOut,
+      costUsd: r.costUsd,
+      status: r.status,
+    }));
+  }
+}
