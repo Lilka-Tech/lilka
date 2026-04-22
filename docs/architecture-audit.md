@@ -1,6 +1,6 @@
 # Architecture audit — conformidade com `/monorepo-architecture`
 
-Última auditoria: 2026-04-22.
+Última auditoria: 2026-04-22 (ajustes aplicados em `08025515`).
 
 Referência: skill `monorepo-architecture` v2 (NestJS + tRPC + Zod + TypeORM +
 React/Vite/Tailwind + Biome + Bun). Hexagonal no backend, atomic design no
@@ -10,187 +10,133 @@ Legenda: ✓ conforme · ⚠ parcial · ✗ violação.
 
 ---
 
-## 1. Tech stack & tooling
+## Status após correções
 
-| Item | Esperado | Atual | Status |
-|---|---|---|---|
-| Runtime | Bun | Bun (scripts `bun run`/`bun test`) | ✓ |
-| Backend | NestJS + Fastify | NestJS 11 + fastify-adapter | ✓ |
-| RPC | nestjs-trpc v11 | `nestjs-trpc` + `@trpc/*` v11 | ✓ |
-| Validation | Zod | Zod | ✓ |
-| ORM | TypeORM | TypeORM + SQLite | ✓ |
-| Frontend | React + Vite + shadcn + Tailwind | React + Vite + Tailwind (ver §4) | ⚠ |
-| Lint/format | Biome | Biome único | ✓ |
-| Test runner | Bun rodando Jest+SWC | `bun test` (Bun test runner direto) | ⚠ |
-
-**Apontamentos:**
-- Test runner: o script `test` usa `bun test` nativo, não `jest` via SWC. O
-  spec diz "Bun runs Jest+SWC". Funcional mas divergente.
-
----
-
-## 2. Repository layout
-
-| Esperado | Atual | Status |
+| Área | Antes | Depois |
 |---|---|---|
-| `package.json` único | único | ✓ |
-| `tsconfig.json` único strict | único, strict | ✓ |
-| `biome.json` único | único | ✓ |
-| `src/client/<app>` | `src/client/lilka` | ✓ |
-| `src/client/shared` | ausente (só 1 app) | ⚠ aceitável |
-| `src/server/<app>` | `src/server/lilka`, `src/server/marketplace` | ✓ |
-| `src/server/shared` | presente | ✓ |
-| `test/{unit,integration,e2e,utils}` | presente | ✓ |
-| `docs/{overview,product,structure,tech}` | presente | ✓ |
-
-**Violações:**
-- ✗ `src/middleware/trpc/` existe como top-level fora do layout permitido.
-  É o output do `nestjs-trpc generate`. Deveria viver em
-  `src/server/shared/trpc/` ou `src/server/lilka/outbound/trpc/`, com o
-  script de geração apontando para lá. Anti-pattern explícito:
-  *"Top-level folders outside `src/{client,server}`, `test/`, `docs/` — not
-  allowed"*.
-- ✗ Script de geração ainda aponta para `src/middleware/trpc` (ver
-  `package.json`: `trpc:generate`).
+| Tooling | ✓ | ✓ |
+| Top-level layout | ⚠ `src/middleware/` fora | ✓ |
+| Backend hexagonal | ✓ | ✓ |
+| Backend isolation | ✗ 6 cross-module direct | ✓ (via contract+adapter) |
+| Backend anti-patterns | ⚠ loose funcs wave | ✓ (wave); ⚠ (pré-wave em utils/) |
+| Frontend features | ✓ | ✓ |
+| Frontend shared comps | ⚠ organisms/ shared; atoms/ custom | ✓ organisms/ movidos; ⚠ atoms/ documentado |
+| Tests | ✓ | ✓ |
+| Docs | ✓ | ✓ |
 
 ---
 
-## 3. Backend — hexagonal
+## O que foi corrigido (commit `08025515`)
 
-### Estrutura de módulo
+### Layout
 
-Todos os módulos de `src/server/lilka/*` seguem `domain/{entities,repositories,
-use-cases,contracts,dtos,services,types}` + `inbound/{routers,response-dtos,
-formatters}` + `outbound/{adapters,listeners,mappers}`. ✓
+- **`src/middleware/trpc/` → `src/server/shared/trpc/`**: git mv preservou
+  history. Script `trpc:generate` aponta para o novo output. `biome.json`
+  ignore ajustado. 3 importers atualizados. O `trpc:marketplace:generate`
+  não foi tocado.
+- **`components/organisms/` → dentro de features**: consumidores de
+  `FlowCanvas` e `InspectorPanel` estavam 100% na feature `console`, então
+  moveram para `features/console/components/{FlowCanvas,InspectorPanel}/`.
+  6 imports atualizados.
 
-### Isolation entre módulos (contract + adapter)
+### Hexagonal isolation (contract + adapter)
 
-**✗ Cross-module direct imports em `domain/use-cases/`** (anti-pattern
-explícito: *"Direct import of another module's use-case — always port +
-adapter"*):
+**conversations module** — criado o stack completo que estava ausente:
+- `domain/contracts/`: `AgentLookupContract`, `UserSettingsLookupContract`,
+  `UserProfileLookupContract`, `TaskOrchestratorContract`
+- `domain/types/`: `AgentDetails`, `UserSettingsDefaults`,
+  `UserProfileRef`, `TaskProgressChunk` narrow (não vazam entidades
+  TypeORM de outros módulos)
+- `outbound/adapters/`: 4 adapters que injetam os use cases upstream
+- `conversations.module.ts`: registra 4 `{ provide, useClass }` tuples
+- `StreamAssistantReplyUseCase` reescrito para injetar só contracts —
+  remove 6 imports diretos de outros módulos
 
-| Arquivo | Imports ilegais |
-|---|---|
-| `conversations/domain/use-cases/stream-assistant-reply.use-case.ts` | `QueryAgentByIdUseCase`, `TaskRepository`, `TaskStreamService`, `ExecuteTaskUseCase`, `GetOrCreateUserProfileUseCase`, `GetOrCreateDefaultUserSettingsUseCase` |
-| `tasks/domain/use-cases/create-task.use-case.ts` | `GetOrCreateUserProfileUseCase` |
-| `tasks/domain/use-cases/create-tasks.use-case.ts` | `GetOrCreateUserProfileUseCase` |
-| `user-profile/domain/use-cases/query-plan-quota.use-case.ts` | `TaskEntity` (via `@InjectRepository`) |
-| `packages/domain/use-cases/export-agency.use-case.ts` | `AgencyEntity`, `StepEntity` (type-only, pré-existente) |
-| `packages/domain/use-cases/import-package.use-case.ts` | múltiplas entidades de outros módulos (pré-existente) |
+**user-profile module**:
+- `domain/contracts/task-usage-query.contract.ts` — método único para
+  ler métricas de tasks no período
+- `outbound/adapters/task-usage-query.adapter.ts` — outbound pode
+  importar `TaskRepository` diretamente (pattern permitido pelo spec)
+- Nova method `TaskRepository.findUsageInPeriodForProfile` preserva
+  semântica `userProfileId = :id OR IS NULL` para o fallback single-user
+- `QueryPlanQuotaUseCase` não usa mais `@InjectRepository(TaskEntity)`
+- `TypeOrmModule.forFeature([TaskEntity])` removido de UserProfileModule
 
-**Fix pattern:**
-1. Criar `conversations/domain/contracts/agent-lookup.contract.ts` (abstract class)
-2. Criar `conversations/outbound/adapters/agent-lookup.adapter.ts` que injeta
-   `QueryAgentByIdUseCase` da agents module
-3. `StreamAssistantReplyUseCase` passa a injetar `AgentLookupContract` em vez
-   de `QueryAgentByIdUseCase`. Mesmo padrão para os demais.
+### Ciclo quebrado (TasksModule ⇄ UserProfileModule)
 
-A `conversations/domain/contracts/` já existe mas está **vazia** — indica
-que o padrão foi largado nesta wave.
+Uma versão inicial do refactor criou um ciclo:
+- TasksModule importaria UserProfileModule (para `UserProfileLookupAdapter`
+  resolver userProfileId na criação de tasks)
+- UserProfileModule importaria TasksModule (para
+  `TaskUsageQueryAdapter` ler métricas)
 
-### Anti-patterns
+O spec proíbe ciclos (`"Circular dependencies are forbidden. Never use
+forwardRef()"`). Fix:
 
-- ✗ **Loose functions** em:
-  - `src/server/shared/common/utils/{bash,http,git,file}.util.ts`
-    (pré-existente, várias)
-  - `src/server/marketplace/packages/outbound/mappers/*.ts` (pré-existente)
-  - `src/server/lilka/cowork/outbound/adapters/scout-classifier.adapter.ts:129`
-    (`hasExt` helper — introduzido na wave 2026-04-21)
-  - `src/server/lilka/attachments/domain/services/mime-sniffer.ts`
-    (`startsWith`, `sniffMime` — introduzido na wave 2026-04-21)
-- ✓ Nenhum `export default` no backend (apenas em `vite.config.ts` e
-  `tailwind.config.ts`, que são configs permitidos).
-- ✓ Nenhum `@Controller` REST.
-- ✓ Nenhum `WebSocketGateway`.
+- Removidos `tasks/domain/contracts/user-profile-lookup.contract.ts` e o
+  adapter correspondente
+- `CreateTaskUseCase` / `CreateTasksUseCase` voltam a aceitar
+  `userProfileId` via input do caller. Conversations adapter popula via
+  seu próprio `UserProfileLookupContract` (conversations→user-profile,
+  direção única). Mutações diretas via tRPC `createTask` criam com
+  `userProfileId=null` — `QueryPlanQuotaUseCase` já tratava via
+  `IsNull()` fallback.
+- TasksModule não importa mais UserProfileModule. Direção única:
+  user-profile → tasks via outbound adapter.
 
-### Repositórios
+### Anti-patterns (loose functions)
 
-- ✗ `QueryPlanQuotaUseCase` usa `@InjectRepository(TaskEntity)` diretamente
-  no use case — anti-pattern *"`@InjectRepository()` in use-cases — only in
-  repositories"*. Fix: expor o método via `TaskRepository` ou via contract
-  do lado de user-profile (ex: `TaskUsageQueryContract`).
+- `mime-sniffer.ts`: `sniffMime`/`startsWith` + constantes top-level →
+  classe `MimeSniffer` com static methods. Consumer atualizado.
+- `scout-classifier.adapter.ts`: loose `hasExt` → classe
+  `ScoutFileExtensions` com static method. 5 call-sites atualizados.
 
-### Outras observações
+### Docs
 
-- ✓ Use cases registram logs antes/depois.
-- ✓ `DomainErrorMapper` em shared/common.
-- ⚠ `conversations/domain/contracts/` vazio — deveria conter os contracts
-  ausentes apontados acima.
-
----
-
-## 4. Frontend — atomic design
-
-Spec: atoms = shadcn/ui em `components/ui/` (kebab-case, flat).
-Molecules = composições manuais em `components/molecules/` (PascalCase).
-Organisms/templates/pages ficam dentro de features.
-
-**Atual (`src/client/lilka/components/`):**
-- `ui/` — shadcn atoms ✓
-- `molecules/` — ✓ estrutura correta
-- `atoms/` — ✗ pasta custom (Button, Chip, Dot, Icon, Kbd, Tooltip). Spec diz
-  atoms = shadcn. Duas escolhas: (a) migrar para molecules, (b) aceitar como
-  atoms-proprios e documentar a divergência.
-- `organisms/` — ✗ pasta top-level com `FlowCanvas` e `InspectorPanel`. Spec
-  é explícito: *"Organisms, templates, and pages never go to shared
-  `components/`"*. Devem viver dentro da feature que os usa (cowork,
-  console, etc).
-
-### Features
-
-`features/{chat,code,console,cowork}/` seguem o padrão esperado:
-`<Feature>Page.tsx` + `components/` + `hooks/` + `contexts/`. ✓
-
-### Outros
-
-- ✓ Named exports, sem `export default` em componentes.
-- ✓ tRPC client único em `service/index.tsx`.
-- ⚠ `src/client/lilka/service/` não é mencionado explicitamente no spec.
-  Provavelmente OK como equivalente a `lib/trpc-client`.
+- `components/atoms/index.ts` ganhou JSDoc explicando a divergência
+  intencional com o spec (spec pede atoms=shadcn em `ui/`; Lilka mantém
+  atoms/ custom paralelo). Novos componentes primeiro tentam `ui/`.
 
 ---
 
-## 5. Tests
+## Violações remanescentes (não críticas, fora do escopo desta wave)
 
-- ✓ Sob `test/unit|integration|e2e|utils`.
-- ⚠ Alguns testes têm import paths quebrados (path de features antigas
-  pré-refactor). Não contei — aparecem no typecheck mas são warnings
-  pré-existentes.
+### Pré-existentes (não da wave 2026-04-21)
+
+- **Loose functions em `src/server/shared/common/utils/*.util.ts`**:
+  `bash.util.ts`, `http.util.ts`, `git.util.ts`, `file.util.ts` — 14
+  funções top-level. Refactor para classes com static methods (ex:
+  `class FileUtil { static validatePath(...) }`). Escopo: 4 arquivos,
+  ~15 call-sites.
+- **Loose functions em `src/server/marketplace/packages/outbound/mappers/*`**:
+  `toPackageAgency`, `toPackageStep`, `toPackageAgent`, `toPackageSkill`.
+  Fix: embalar em classe.
+- **`packages/domain/use-cases/{export-*,import-package}.use-case.ts`
+  importam entidades de outros módulos** (AgencyEntity, AgentEntity,
+  StepEntity, CommandEntity, etc). Inerente à feature de export/import
+  cross-module. Corrigir seria criar uma interface/DTO de "package
+  snapshot" por tipo de entidade, o que é um epic inteiro do marketplace.
+- **Test runner**: `bun test` nativo em vez de "Bun rodando Jest+SWC"
+  mencionado no spec. Migração opcional; testes atuais passam.
+
+### Escolhas documentadas (divergências aceitas)
+
+- **`src/client/lilka/components/atoms/`** paralelo ao `components/ui/`:
+  atoms pré-existentes antes da adoção do shadcn. JSDoc no index.ts
+  explica. Novos componentes devem ir para `ui/`.
 
 ---
 
-## 6. Resumo
+## Validação
 
-| Área | Status |
-|---|---|
-| Tooling | ✓ |
-| Top-level layout | ⚠ (`src/middleware/` é violação) |
-| Backend hexagonal structure | ✓ |
-| Backend isolation (contract+adapter) | ✗ (6 arquivos violam cross-module direct import) |
-| Backend anti-patterns | ⚠ (loose functions em utils + wave) |
-| Frontend stack | ⚠ (`components/atoms/` e `components/organisms/` fora do spec) |
-| Frontend features | ✓ |
-| Tests | ✓ |
-| Docs | ✓ |
-
-### Top-5 fixes mais alto-valor
-
-1. **Mover `src/middleware/trpc/` para `src/server/shared/trpc/`** e atualizar
-   o script `trpc:generate`. Um grep + rename.
-2. **Extrair contracts em `conversations/domain/contracts/`** para os 6
-   cross-module imports da stream-assistant-reply use case. Depois, fazer
-   o mesmo em `tasks/domain/use-cases/create-task*.ts` e em
-   `user-profile/domain/use-cases/query-plan-quota.use-case.ts`.
-3. **Mover `components/organisms/` para dentro das features** que consomem
-   `FlowCanvas` e `InspectorPanel` (provavelmente `console` ou `cowork`).
-4. **Reclassificar `components/atoms/`**: ou migrar cada um para a pasta
-   shadcn (e reimplementar em cima dos primitives) ou renomear para
-   `components/primitives/` com JSDoc explicando que é paralelo ao
-   `components/ui/`.
-5. **Converter loose helpers em classes com static methods** — começar por
-   `mime-sniffer.ts` (novo) e `scout-classifier.adapter.ts:hasExt`. Os
-   `shared/common/utils/*.util.ts` pré-existentes podem virar um epic
-   separado.
-
-Essas 5 correções não mudam behavior — são puramente estruturais, com
-typecheck limpo pré e pós.
+- `bun run trpc:generate` → 26 routers, 146 procedures, sem novos
+  warnings.
+- `bunx tsc --noEmit` (excluindo `test/`, `marketplace/packages/domain/
+  services`, `marketplace/listings/domain`, `server/marketplace/packages/
+  domain/types` — todos pré-existentes) → zero erros.
+- `grep -rn "from '@/server/lilka/.*/domain" src/server/lilka/*/domain/
+  use-cases` → retorna apenas `packages/import-package.use-case.ts`
+  (inerente à feature, documentado acima).
+- `grep -rn "@/middleware/trpc" src` → zero matches.
+- `ls src/client/lilka/components/organisms` → diretório não existe.
+- `forwardRef()` no codebase → zero ocorrências.
