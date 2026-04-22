@@ -7,7 +7,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AttachmentDto, type UploadAttachmentInput } from '../dtos/attachment.dto';
 import type { AttachmentEntity } from '../entities/attachment.entity';
 import { AttachmentRepository } from '../repositories/attachment.repository';
-import { sniffMime } from '../services/mime-sniffer';
+import { MimeSniffer } from '../services/mime-sniffer';
 
 const BASE_DIR = join(homedir(), '.lilka', 'attachments');
 
@@ -35,7 +35,7 @@ export class UploadAttachmentUseCase {
 
     // Magic-bytes sniff — rejeita quando os primeiros bytes contradizem o
     // mimeType declarado. Formatos sem assinatura conhecida passam livres.
-    const sniff = sniffMime(buffer, input.mimeType);
+    const sniff = MimeSniffer.sniff(buffer, input.mimeType);
     if (!sniff.ok) {
       this.logger.warn(`mime-sniff rejected name="${input.name}" declared="${input.mimeType}" detected="${sniff.detected}"`);
       throw new BadRequestException(sniff.reason);

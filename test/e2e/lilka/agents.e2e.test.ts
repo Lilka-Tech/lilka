@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { createTRPCClient, httpLink } from '@trpc/client';
-import type { AppRouter } from '@/middleware/trpc/server';
+import type { AppRouter } from '@/server/shared/trpc/server';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;

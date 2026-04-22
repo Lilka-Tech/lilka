@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Stat } from '@/client/lilka/components/molecules/Stat';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/components/organisms/FlowCanvas';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PlaygroundTab } from './tabs/PlaygroundTab';

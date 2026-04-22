@@ -55,7 +55,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!dist", "!node_modules", "!.claude", "!src/client/lilka/globals.css", "!src/client/lilka/service", "!src/middleware/trpc"]
+    "includes": ["**", "!dist", "!node_modules", "!.claude", "!src/client/lilka/globals.css", "!src/client/lilka/service", "!src/server/shared/trpc"]
   },
   "overrides": [
     {

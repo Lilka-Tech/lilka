@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { TaskUsageQueryContract } from './domain/contracts/task-usage-query.contract';
 import { UserProfileServiceContract } from './domain/contracts/user-profile-service.contract';
 import { UserProfileEntity } from './domain/entities/user-profile.entity';
 import { UserProfileRepository } from './domain/repositories/user-profile.repository';
@@ -11,10 +12,11 @@ import { QueryPlanQuotaUseCase } from './domain/use-cases/query-plan-quota.use-c
 import { UnlinkUserProfileUseCase } from './domain/use-cases/unlink-user-profile.use-case';
 import { UserProfileFormatter } from './inbound/formatters/user-profile.formatter';
 import { UserProfileRouter } from './inbound/routers/user-profile.router';
+import { TaskUsageQueryAdapter } from './outbound/adapters/task-usage-query.adapter';
 import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserProfileEntity, TaskEntity])],
+  imports: [TypeOrmModule.forFeature([UserProfileEntity]), TasksModule],
   providers: [
     UserProfileRepository,
     UserProfileRouter,
@@ -25,9 +27,14 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
     UserProfileService,
     UserProfileAdapter,
     UserProfileFormatter,
+    TaskUsageQueryAdapter,
     {
       provide: UserProfileServiceContract,
       useClass: UserProfileAdapter,
+    },
+    {
+      provide: TaskUsageQueryContract,
+      useClass: TaskUsageQueryAdapter,
     },
   ],
   exports: [UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase],

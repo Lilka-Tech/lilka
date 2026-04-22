@@ -5,7 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/components/organisms/FlowCanvas';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
 import { trpc } from '@/client/lilka/service';
 import { AgentConfigView } from './AgentConfigView';
 

@@ -10,7 +10,7 @@
     "build:client": "vite build --config src/client/lilka/vite.config.ts",
     "start:marketplace:dev": "PORT=3001 bun run --watch src/server/marketplace/main.ts",
     "start:all:dev": "concurrently \"bun run start:server:dev\" \"bun run start:client:dev\" \"bun run start:marketplace:dev\"",
-    "trpc:generate": "nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/middleware/trpc",
+    "trpc:generate": "nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/server/shared/trpc",
     "trpc:marketplace:generate": "nestjs-trpc generate --entrypoint src/server/marketplace/app.module.ts --output src/server/lilka/marketplace-proxy/outbound/trpc/marketplace-server.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

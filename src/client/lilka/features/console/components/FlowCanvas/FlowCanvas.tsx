@@ -2,12 +2,12 @@ import { type CSSProperties, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
-import { Button } from '../../atoms/Button';
-import { Icon } from '../../atoms/Icon';
-import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '../../molecules/AgentNode';
-import { EdgePath } from '../../molecules/EdgePath';
-import { ParallelContainer } from '../../molecules/ParallelContainer';
-import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '../../molecules/TerminalNode';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components/molecules/AgentNode';
+import { EdgePath } from '@/client/lilka/components/molecules/EdgePath';
+import { ParallelContainer } from '@/client/lilka/components/molecules/ParallelContainer';
+import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '@/client/lilka/components/molecules/TerminalNode';
 import { getNodeBox, layoutBounds, pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from './FlowCanvas.helpers';
 import { useFlowLayout } from './useFlowLayout';
 
