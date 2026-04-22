@@ -7,6 +7,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AttachmentDto, type UploadAttachmentInput } from '../dtos/attachment.dto';
 import type { AttachmentEntity } from '../entities/attachment.entity';
 import { AttachmentRepository } from '../repositories/attachment.repository';
+import { sniffMime } from '../services/mime-sniffer';
 
 const BASE_DIR = join(homedir(), '.lilka', 'attachments');
 
@@ -30,6 +31,14 @@ export class UploadAttachmentUseCase {
     if (buffer.length === 0) throw new BadRequestException('Base64 inválido ou vazio');
     if (buffer.length > AttachmentDto.MAX_UPLOAD_SIZE_BYTES) {
       throw new BadRequestException(`Upload excede o limite de ${AttachmentDto.MAX_UPLOAD_SIZE_BYTES} bytes`);
+    }
+
+    // Magic-bytes sniff — rejeita quando os primeiros bytes contradizem o
+    // mimeType declarado. Formatos sem assinatura conhecida passam livres.
+    const sniff = sniffMime(buffer, input.mimeType);
+    if (!sniff.ok) {
+      this.logger.warn(`mime-sniff rejected name="${input.name}" declared="${input.mimeType}" detected="${sniff.detected}"`);
+      throw new BadRequestException(sniff.reason);
     }
 
     const id = randomUUID();

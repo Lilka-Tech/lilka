@@ -43,4 +43,21 @@ export class ConversationShareRepository {
     await this.repo.update({ conversationId, revokedAt: IsNull() }, { revokedAt: new Date() });
     this.logger.info('completed');
   }
+
+  /**
+   * Atomically increments forkCount if still under maxForks. Returns true
+   * when the caller is allowed to proceed, false when the cap is reached.
+   */
+  async incrementForkCountIfAllowed(id: string): Promise<boolean> {
+    this.logger.info(`input=${id}`);
+    const share = await this.repo.findOne({ where: { id } });
+    if (!share) return false;
+    if (share.forkCount >= share.maxForks) {
+      this.logger.warn(`forkCount cap reached id=${id} count=${share.forkCount}/${share.maxForks}`);
+      return false;
+    }
+    await this.repo.update(id, { forkCount: share.forkCount + 1 });
+    this.logger.info('completed');
+    return true;
+  }
 }

@@ -24,20 +24,31 @@ export class TaskStreamService {
 
   async *subscribe(): AsyncIterable<TaskEntity> {
     this.logger.info(`subscribing to task stream`);
-    const iterator = on(this.emitter, 'task.stream');
+    const iterator = on(this.emitter, 'task.stream') as AsyncIterableIterator<[TaskEntity]>;
 
-    for await (const [task] of iterator) {
-      yield task as TaskEntity;
+    try {
+      for await (const [task] of iterator) {
+        yield task as TaskEntity;
+      }
+    } finally {
+      // Ensure the Node EventEmitter listener is detached if the consumer
+      // abandons the generator (return/throw). Without this, every aborted
+      // subscribe leaks a listener and eventually hits maxListeners.
+      await iterator.return?.(undefined);
     }
   }
 
   async *subscribeToProgress(taskId: string): AsyncIterable<TaskProgressChunk> {
     this.logger.info(`taskId="${taskId}"`);
     const eventName = `task.progress.${taskId}`;
-    const iterator = on(this.emitter, eventName);
+    const iterator = on(this.emitter, eventName) as AsyncIterableIterator<[TaskProgressChunk]>;
 
-    for await (const [chunk] of iterator) {
-      yield chunk as TaskProgressChunk;
+    try {
+      for await (const [chunk] of iterator) {
+        yield chunk as TaskProgressChunk;
+      }
+    } finally {
+      await iterator.return?.(undefined);
     }
   }
 }

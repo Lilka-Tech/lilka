@@ -116,24 +116,42 @@ export const LilkaPackageSchema = z
     skills: z.array(PackageSkillSchema),
     commands: z.array(PackageCommandSchema),
   })
-  .refine(
-    (data) => {
-      if (data.type === 'agency') return data.agency !== undefined;
-      if (data.type === 'agent') return data.agent !== undefined;
-      if (data.type === 'skill') return data.skill !== undefined;
-      return false;
-    },
-    { message: 'Root entity must be present for the specified type' },
-  )
-  .refine(
-    (data) => {
-      if (data.type === 'agency') return data.entrypoint.kind === 'flow' && data.entrypoint.name === data.agency?.name;
-      if (data.type === 'agent') return data.entrypoint.kind === 'agent' && data.entrypoint.name === data.agent?.name;
-      if (data.type === 'skill') return data.entrypoint.kind === 'skill' && data.entrypoint.name === data.skill?.name;
-      return false;
-    },
-    { message: 'entrypoint.name deve corresponder ao nome do artefato-raiz' },
-  );
+  .superRefine((data, ctx) => {
+    // Stage 1: root entity presence. If the root is missing, the entrypoint
+    // check below would be redundant/noisy — short-circuit.
+    const rootFor = (type: 'agency' | 'agent' | 'skill') => {
+      if (type === 'agency') return data.agency;
+      if (type === 'agent') return data.agent;
+      return data.skill;
+    };
+    const root = rootFor(data.type);
+    if (!root) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [data.type],
+        message: `Root entity '${data.type}' must be present for type='${data.type}'`,
+      });
+      return;
+    }
+
+    // Stage 2: entrypoint must match the root entity name + kind.
+    const expectedKind = data.type === 'agency' ? 'flow' : data.type;
+    const rootName = (root as { name: string }).name;
+    if (data.entrypoint.kind !== expectedKind) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['entrypoint', 'kind'],
+        message: `entrypoint.kind deve ser '${expectedKind}' para type='${data.type}'`,
+      });
+    }
+    if (data.entrypoint.name !== rootName) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['entrypoint', 'name'],
+        message: `entrypoint.name ('${data.entrypoint.name}') deve ser igual ao nome do artefato-raiz ('${rootName}')`,
+      });
+    }
+  });
 
 export type PackageSkillFile = z.infer<typeof PackageSkillFileSchema>;
 export type PackageSkill = z.infer<typeof PackageSkillSchema>;

@@ -1,10 +1,11 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { ApplySuggestionsInput, ApplySuggestionsResponse, ClassifyBatchInput, DiffFilesInput, ListFolderEnrichedInput } from '../../domain/dtos/cowork.dto';
+import { ApplySuggestionsInput, ApplySuggestionsResponse, ClassifyBatchInput, DiffFilesInput, ListFolderEnrichedInput, MarkPathSeenInput } from '../../domain/dtos/cowork.dto';
 import { ApplySuggestionsUseCase } from '../../domain/use-cases/apply-suggestions.use-case';
 import { ClassifyBatchUseCase } from '../../domain/use-cases/classify-batch.use-case';
 import { DiffFilesUseCase } from '../../domain/use-cases/diff-files.use-case';
 import { ListFolderEnrichedUseCase } from '../../domain/use-cases/list-folder-enriched.use-case';
+import { MarkPathSeenUseCase } from '../../domain/use-cases/mark-path-seen.use-case';
 import { QuerySmartFoldersUseCase } from '../../domain/use-cases/query-smart-folders.use-case';
 import { CoworkFormatter } from '../formatters/cowork.formatter';
 import { CoworkResponseDto } from '../response-dtos/cowork.response-dto';
@@ -18,6 +19,7 @@ export class CoworkRouter {
     private readonly diffFilesUseCase: DiffFilesUseCase,
     private readonly querySmartFoldersUseCase: QuerySmartFoldersUseCase,
     private readonly applySuggestionsUseCase: ApplySuggestionsUseCase,
+    private readonly markPathSeenUseCase: MarkPathSeenUseCase,
     private readonly formatter: CoworkFormatter,
   ) {}
 
@@ -81,6 +83,22 @@ export class CoworkRouter {
     try {
       const result = await this.applySuggestionsUseCase.execute(input);
       this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Mutation({
+    input: MarkPathSeenInput,
+    output: CoworkResponseDto.MarkPathSeenResponse,
+  })
+  async markPathSeen(@Input() input: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      const result = await this.markPathSeenUseCase.execute(input.path);
+      this.logger.info('completed');
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

@@ -41,7 +41,19 @@ const ClassificationResponseSchema = z.object({
 
 const CONFIDENCE_FLOOR = 0.6;
 
-// Regex/keyword table — order matters; more specific first.
+/**
+ * Regex/keyword table — first-match wins, so order matters.
+ *
+ * Precedence policy:
+ *   1. Name-keyword rules (recibo, contrato, fatura, screenshot) vêm antes
+ *      porque `recibo-screenshot.mp4` deve ir para Recibos, não Vídeo.
+ *      O sinal semântico vence o sinal de formato.
+ *   2. Extension/pattern rules são o fallback.
+ *
+ * Ao adicionar nova regra: coloque no slot que reflete essa política. Não
+ * há tie-break por confidence — o primeiro test positivo vence. Se for
+ * sinal forte, ponha antes das regras por extensão.
+ */
 const RULES: Array<{
   test: (file: FileMeta) => boolean;
   suggested: string;

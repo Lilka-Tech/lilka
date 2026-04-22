@@ -59,6 +59,8 @@ export class TaskRepository {
       commandId: data.commandId as string,
       targetStepId: data.targetStepId as string,
       dependsOnTaskId: data.dependsOnTaskId as string,
+      userProfileId: data.userProfileId,
+      agentId: data.agentId,
       status: 'pending',
     });
     const saved = await this.repo.save(task);
@@ -78,6 +80,8 @@ export class TaskRepository {
         commandId: input.commandId as string,
         targetStepId: input.targetStepId as string,
         dependsOnTaskId: input.dependsOnTaskId as string,
+        userProfileId: input.userProfileId,
+        agentId: input.agentId,
         status: 'pending',
       }),
     );

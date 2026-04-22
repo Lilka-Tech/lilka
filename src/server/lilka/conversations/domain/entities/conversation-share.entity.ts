@@ -39,6 +39,13 @@ export class ConversationShareEntity {
   @Column({ type: 'datetime', nullable: true })
   revokedAt?: Date | null;
 
+  /** Hard cap de forks antes do share virar read-only. Default 10. */
+  @Column('integer', { default: 10 })
+  maxForks!: number;
+
+  @Column('integer', { default: 0 })
+  forkCount!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

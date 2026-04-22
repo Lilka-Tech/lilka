@@ -68,6 +68,16 @@ export class TaskEntity {
   @Column({ nullable: true })
   agentId?: string | null;
 
+  /**
+   * Owner scope — UserProfile.id. Populated by CreateTaskUseCase /
+   * StreamAssistantReplyUseCase via GetOrCreateUserProfile. Nullable
+   * today only to keep existing rows importable; new writes should
+   * always supply it so `queryAgentUsage` / `queryPlanQuota` aggregate
+   * per-owner and not across the whole DB.
+   */
+  @Column({ nullable: true })
+  userProfileId?: string | null;
+
   @OneToMany(
     () => MessageEntity,
     (msg) => msg.task,

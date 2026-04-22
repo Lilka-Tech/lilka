@@ -21,6 +21,11 @@ export interface ClassificationResult {
 
 export interface EnrichedFile extends FileMeta {
   classification: Classification | null;
+  /**
+   * True when `mtime` is newer than the path's Scout cursor (markPathSeen).
+   * Null when the path has no cursor yet (new folder, never observed).
+   */
+  isNew?: boolean | null;
 }
 
 export interface EnrichedFolder {
