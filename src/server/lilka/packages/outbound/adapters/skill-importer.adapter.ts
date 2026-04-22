@@ -1,0 +1,61 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
+import { SkillImporterContract } from '../../domain/contracts/skill-importer.contract';
+import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
+import { NameResolverService } from '../../domain/services/name-resolver.service';
+import type { PackageSkill } from '../../domain/types/package.types';
+
+@Injectable()
+export class SkillImporterAdapter extends SkillImporterContract {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly nameResolver: NameResolverService,
+  ) {
+    super();
+  }
+
+  async importSkill(skill: PackageSkill, ctx: TransactionContext): Promise<{ id: string }> {
+    this.logger.info(`input=${JSON.stringify({ name: skill.name })}`);
+    const skillRepo = ctx.getRepository(SkillEntity);
+    const skillFileRepo = ctx.getRepository(SkillFileEntity);
+    const skillGroupRepo = ctx.getRepository(SkillGroupEntity);
+
+    const name = await this.nameResolver.resolveUniqueName(skill.name, skillRepo);
+    const groupId = await this.ensureGroupId(skill.groupName, skillGroupRepo);
+
+    const saved = await skillRepo.save(
+      skillRepo.create({
+        name,
+        description: skill.description,
+        groupId,
+      }),
+    );
+
+    for (const file of skill.files) {
+      await skillFileRepo.save(
+        skillFileRepo.create({
+          path: file.path,
+          content: file.content,
+          // `{ id } as SkillEntity` is a TypeORM FK stub: references the
+          // row without issuing a SELECT. Same pattern the old mapper used.
+          skill: { id: saved.id } as SkillEntity,
+        }),
+      );
+    }
+
+    this.logger.info(`completed id=${saved.id}`);
+    return { id: saved.id };
+  }
+
+  private async ensureGroupId(groupName: string | null, groupRepo: Repository<SkillGroupEntity>): Promise<string | null> {
+    if (!groupName) return null;
+    const existing = await groupRepo.findOne({ where: { name: groupName } });
+    if (existing) return existing.id;
+    const created = await groupRepo.save(groupRepo.create({ name: groupName }));
+    return created.id;
+  }
+}

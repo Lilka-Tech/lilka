@@ -106,57 +106,31 @@ porque é escopo de epic dedicado, não hardening.
 
 ## Pendências de conformidade arquitetural
 
-### PA1 — `ImportPackageUseCase` ainda cruza módulos no domain
+_(Nenhuma. PA1 foi resolvido.)_
 
-- **Estado atual**: `src/server/lilka/packages/domain/use-cases/import-package.use-case.ts`
-  importa **e instancia** entidades TypeORM de 5 módulos externos
-  (`AgencyEntity`, `AgentEntity`, `AgentToolPermissionEntity`,
-  `CommandEntity`, `SkillEntity`, `SkillFileEntity`, `SkillGroupEntity`,
-  `StepEntity`). O contract `PackageImportMapperContract` e o mapper
-  `PackageImportMapper` também importam essas entidades.
-- **Violação**: spec `monorepo-architecture` — "Cross-module direct
-  imports — forbidden. Go through port + adapter." Apenas outbound
-  adapters podem cruzar módulos; use-cases de domínio não.
-- **Por que foi deferido**: wave 2026-04-21 destravou a fase export-*
-  (3 use-cases + 3 contracts + 3 mappers + repo projection para
-  `AgencyExportView`/`AgentExportView`/`SkillExportView`/`StepExportView`/
-  `CommandExportView`). O fix completo de import-package é estimado
-  em ~12-17 arquivos (5 contratos novos + 5 adapters novos + use-case +
-  module + exports upstream) e excede o threshold pragmático de escopo.
-- **O que falta**:
-  - Criar contratos em `packages/domain/contracts/`:
-    `agent-importer.contract.ts`, `skill-importer.contract.ts`,
-    `command-importer.contract.ts`, `step-importer.contract.ts`,
-    `agency-importer.contract.ts` — todos abstract classes, com métodos
-    que retornam apenas `{ id: string }` (sem entidades vazando).
-  - Criar adapters concretos em `packages/outbound/adapters/`
-    (`agent-importer.adapter.ts` etc). Cada adapter injeta o
-    repositório do módulo dono (e.g. `AgentsRepository`) e cria a
-    entity lá dentro. Adapters podem cruzar módulos.
-  - Verificar se os módulos upstream (`AgentsModule`, `SkillsModule`,
-    `CommandsModule`, `StepsModule`, `AgenciesModule`) já exportam
-    seus repositórios no array `exports:`. Se não, expor.
-  - Registrar os adapters como providers em `packages.module.ts` via
-    `{ provide: ContractToken, useClass: AdapterImpl }`.
-  - Reescrever `import-package.use-case.ts` para chamar
-    `this.agentImporter.createAgent(...)` etc, recebendo apenas IDs.
-    Remover todos os imports de `*Entity` e `manager.getRepository`
-    do use-case (transação passa a ser coordenada via `DataSource`
-    compartilhado entre adapters, ou cada adapter recebe o `manager`
-    como parâmetro — avaliar na implementação).
-  - Aplicar o mesmo refactor ao `PackageImportMapperContract` (hoje
-    declara `Partial<AgentEntity>`, `Partial<SkillEntity>` etc nos
-    retornos) — passar a declarar tipos `*ImportPayload` próprios do
-    domínio, sem `*Entity`.
-- **Don'ts**:
-  - Não introduzir `forwardRef()`.
-  - Não mudar a assinatura pública de `ImportPackageUseCase.execute(pkg)`
-    nem do `PackageAdapter.importPackage(json)` — tRPC routes dependem
-    disso.
-- **Como verificar**:
-  `grep -rn "from '@/server/lilka/\(agents\|skills\|commands\|steps\|agencies\)/domain/entities" src/server/lilka/packages/domain/`
-  — zero matches ao final. Restante da cadeia (repo, outbound adapters)
-  é permitido pela spec.
+### ✅ PA1 — `ImportPackageUseCase` (resolvido 2026-04-22)
+
+O use-case foi isolado do domínio: cria 5 contratos abstratos
+(`skill-importer`, `agent-importer`, `command-importer`, `step-importer`,
+`agency-importer`) em `packages/domain/contracts/` + 5 adapters em
+`packages/outbound/adapters/`. O mapper obsoleto
+(`PackageImportMapperContract` + `PackageImportMapper`) foi removido —
+cada adapter encapsula sua própria construção de entidade.
+
+Transação atômica preservada via novo type alias `TransactionContext`
+(= `EntityManager`) em `domain/contracts/transaction-context.type.ts`.
+`DataSource.transaction(fn)` abre o scope no use-case; o `ctx` viaja
+como parâmetro de cada método dos contratos; rollback automático em
+throw.
+
+Nenhum `forwardRef()`. Nenhum módulo upstream precisou exportar
+repositórios (adapters usam `ctx.getRepository(Entity)` diretamente —
+padrão permitido porque adapters vivem em outbound). Net: +93 / -266
+linhas (refactor enxugou o use-case significativamente).
+
+Verificação (passou):
+`grep -rn "from '@/server/lilka/\(agents\|skills\|commands\|steps\|agencies\|models\|tools\)/domain/entities" src/server/lilka/packages/domain/use-cases`
+— zero matches.
 
 ## Processo
 

@@ -1,0 +1,41 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { StepImporterContract, type StepImporterRefs } from '../../domain/contracts/step-importer.contract';
+import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
+import type { PackageStep } from '../../domain/types/package.types';
+
+@Injectable()
+export class StepImporterAdapter extends StepImporterContract {
+  constructor(private readonly logger: PinoLogger) {
+    super();
+  }
+
+  async importStep(step: PackageStep, ctx: TransactionContext, refs: StepImporterRefs): Promise<{ id: string }> {
+    this.logger.info(`input=${JSON.stringify({ name: step.name, agencyId: refs.agencyId, order: step.order })}`);
+    const stepRepo = ctx.getRepository(StepEntity);
+    const saved = await stepRepo.save(
+      stepRepo.create({
+        name: step.name,
+        description: step.description ?? undefined,
+        order: step.order,
+        isQualityGate: step.isQualityGate,
+        maxRetries: step.maxRetries,
+        numberOfReexecutions: step.numberOfReexecutions ?? undefined,
+        agencyId: refs.agencyId,
+        agentId: refs.agentId ?? undefined,
+        subAgencyId: refs.subAgencyId ?? undefined,
+        parentId: refs.parentId ?? undefined,
+      }),
+    );
+    this.logger.info(`completed id=${saved.id}`);
+    return { id: saved.id };
+  }
+
+  async linkReturnToStep(stepId: string, returnToStepId: string, ctx: TransactionContext): Promise<void> {
+    this.logger.info(`input=${JSON.stringify({ stepId, returnToStepId })}`);
+    const stepRepo = ctx.getRepository(StepEntity);
+    await stepRepo.update(stepId, { returnToStepId });
+    this.logger.info('completed');
+  }
+}
