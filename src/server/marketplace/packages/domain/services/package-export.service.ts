@@ -5,9 +5,9 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { toPackageAgency } from '../../outbound/mappers/agency-package.mapper';
-import { toPackageAgent } from '../../outbound/mappers/agent-package.mapper';
-import { toPackageSkill } from '../../outbound/mappers/skill-package.mapper';
+import { AgencyPackageMapper } from '../../outbound/mappers/agency-package.mapper';
+import { AgentPackageMapper } from '../../outbound/mappers/agent-package.mapper';
+import { SkillPackageMapper } from '../../outbound/mappers/skill-package.mapper';
 import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '../types/package.types';
 
 const MAX_SUBAGENCY_DEPTH = 5;
@@ -70,7 +70,7 @@ export class PackageExportService {
       version: '1.0',
       type: 'agency',
       exportedAt: new Date(),
-      agency: toPackageAgency(agency),
+      agency: AgencyPackageMapper.toPackageAgency(agency),
       agents: [...agents.values()],
       skills: [...skills.values()],
       commands,
@@ -85,8 +85,8 @@ export class PackageExportService {
 
     if (!agent) throw new Error(`Agent '${id}' not found`);
 
-    const packageAgent = toPackageAgent(agent);
-    const skills = (agent.skills ?? []).map(toPackageSkill);
+    const packageAgent = AgentPackageMapper.toPackageAgent(agent);
+    const skills = (agent.skills ?? []).map((skill) => SkillPackageMapper.toPackageSkill(skill));
     const commands = await this.collectCommands([agent.name]);
 
     return {
@@ -112,7 +112,7 @@ export class PackageExportService {
       version: '1.0',
       type: 'skill',
       exportedAt: new Date(),
-      skill: toPackageSkill(skill),
+      skill: SkillPackageMapper.toPackageSkill(skill),
       agents: [],
       skills: [],
       commands: [],
@@ -143,10 +143,10 @@ export class PackageExportService {
     depth: number,
   ): void {
     if (step.agent && !agents.has(step.agent.name)) {
-      agents.set(step.agent.name, toPackageAgent(step.agent));
+      agents.set(step.agent.name, AgentPackageMapper.toPackageAgent(step.agent));
       for (const skill of step.agent.skills ?? []) {
         if (!skills.has(skill.name)) {
-          skills.set(skill.name, toPackageSkill(skill));
+          skills.set(skill.name, SkillPackageMapper.toPackageSkill(skill));
         }
       }
     }

@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillPackageMapperContract } from '../../domain/contracts/skill-package-mapper.contract';
+import type { SkillExportView } from '../../domain/types/export-views';
 import type { PackageSkill } from '../../domain/types/package.types';
 
 @Injectable()
 export class SkillPackageMapper extends SkillPackageMapperContract {
-  toPackageSkill(entity: SkillEntity): PackageSkill {
+  toPackageSkill(skill: SkillExportView): PackageSkill {
     return {
-      name: entity.name,
-      description: entity.description,
-      groupName: entity.group?.name ?? null,
-      files: (entity.files ?? []).map((f) => ({
+      name: skill.name,
+      description: skill.description,
+      groupName: skill.group?.name ?? null,
+      files: (skill.files ?? []).map((f) => ({
         path: f.path,
         content: f.content,
       })),

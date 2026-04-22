@@ -1,3 +1,3 @@
-export { toPackageAgency, toPackageStep } from './mappers/agency-package.mapper';
-export { toPackageAgent } from './mappers/agent-package.mapper';
-export { toPackageSkill } from './mappers/skill-package.mapper';
+export { AgencyPackageMapper } from './mappers/agency-package.mapper';
+export { AgentPackageMapper } from './mappers/agent-package.mapper';
+export { SkillPackageMapper } from './mappers/skill-package.mapper';

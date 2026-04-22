@@ -1,38 +1,40 @@
-const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
-const SAFE_BRANCH_NAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
-const SAFE_COMMIT_MSG_MAX_LENGTH = 1000;
+export class GitUtil {
+  private static readonly SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
+  private static readonly SAFE_BRANCH_NAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
+  private static readonly SAFE_COMMIT_MSG_MAX_LENGTH = 1000;
 
-export function validateFilePaths(files: string[]): void {
-  for (const file of files) {
-    if (!SAFE_FILENAME_REGEX.test(file)) {
-      throw new Error(`Invalid file path: ${file}. Only alphanumeric, underscore, hyphen, dot and forward slash allowed.`);
+  static validateFilePaths(files: string[]): void {
+    for (const file of files) {
+      if (!GitUtil.SAFE_FILENAME_REGEX.test(file)) {
+        throw new Error(`Invalid file path: ${file}. Only alphanumeric, underscore, hyphen, dot and forward slash allowed.`);
+      }
+      if (file.includes('..')) {
+        throw new Error(`Path traversal not allowed: ${file}`);
+      }
     }
-    if (file.includes('..')) {
-      throw new Error(`Path traversal not allowed: ${file}`);
+  }
+
+  static sanitizeBranchName(name: string): string {
+    if (!GitUtil.SAFE_BRANCH_NAME_REGEX.test(name)) {
+      throw new Error(`Invalid branch name: ${name}. Only alphanumeric, underscore, hyphen and dot allowed.`);
     }
+    if (name.length > 100) {
+      throw new Error('Branch name too long (max 100 characters)');
+    }
+    return name;
   }
-}
 
-export function sanitizeBranchName(name: string): string {
-  if (!SAFE_BRANCH_NAME_REGEX.test(name)) {
-    throw new Error(`Invalid branch name: ${name}. Only alphanumeric, underscore, hyphen and dot allowed.`);
+  static sanitizeCommitMessage(message: string): string {
+    if (message.length > GitUtil.SAFE_COMMIT_MSG_MAX_LENGTH) {
+      throw new Error(`Commit message too long (max ${GitUtil.SAFE_COMMIT_MSG_MAX_LENGTH} characters)`);
+    }
+    return message.replace(/[`$]/g, '\\$&').replace(/"/g, '\\"');
   }
-  if (name.length > 100) {
-    throw new Error('Branch name too long (max 100 characters)');
-  }
-  return name;
-}
 
-export function sanitizeCommitMessage(message: string): string {
-  if (message.length > SAFE_COMMIT_MSG_MAX_LENGTH) {
-    throw new Error(`Commit message too long (max ${SAFE_COMMIT_MSG_MAX_LENGTH} characters)`);
+  static sanitizeRemoteName(name: string): string {
+    if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
+      throw new Error(`Invalid remote name: ${name}`);
+    }
+    return name;
   }
-  return message.replace(/[`$]/g, '\\$&').replace(/"/g, '\\"');
-}
-
-export function sanitizeRemoteName(name: string): string {
-  if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
-    throw new Error(`Invalid remote name: ${name}`);
-  }
-  return name;
 }

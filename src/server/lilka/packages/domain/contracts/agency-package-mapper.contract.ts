@@ -1,6 +1,6 @@
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import type { AgencyExportView } from '../types/export-views';
 import type { PackageAgency } from '../types/package.types';
 
 export abstract class AgencyPackageMapperContract {
-  abstract toPackageAgency(agency: AgencyEntity): PackageAgency;
+  abstract toPackageAgency(agency: AgencyExportView): PackageAgency;
 }

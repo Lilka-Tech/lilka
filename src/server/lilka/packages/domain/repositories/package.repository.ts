@@ -7,7 +7,15 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import type {
+  AgencyExportView,
+  AgentExportView,
+  CommandExportView,
+  SkillExportView,
+  StepExportView,
+} from '../types/export-views';
 
 const AGENCY_EXPORT_RELATIONS = [
   'steps',
@@ -59,45 +67,50 @@ export class PackageRepository {
 
   // ----- Export lookups -----
 
-  async findAgencyForExport(id: string): Promise<AgencyEntity | null> {
+  async findAgencyForExport(id: string): Promise<AgencyExportView | null> {
     this.logger.info(`input=${id}`);
-    const result = this.agencyRepo.findOne({
+    const agency = await this.agencyRepo.findOne({
       where: { id },
       relations: [...AGENCY_EXPORT_RELATIONS],
     });
     this.logger.info('completed');
-    return result;
+    return agency ? this.toAgencyExportView(agency) : null;
   }
 
-  async findAgentForExport(id: string): Promise<AgentEntity | null> {
+  async findAgentForExport(id: string): Promise<AgentExportView | null> {
     this.logger.info(`input=${id}`);
-    const result = this.agentRepo.findOne({
+    const agent = await this.agentRepo.findOne({
       where: { id },
       relations: [...AGENT_EXPORT_RELATIONS],
     });
     this.logger.info('completed');
-    return result;
+    return agent ? this.toAgentExportView(agent) : null;
   }
 
-  async findSkillForExport(id: string): Promise<SkillEntity | null> {
+  async findSkillForExport(id: string): Promise<SkillExportView | null> {
     this.logger.info(`input=${id}`);
-    const result = this.skillRepo.findOne({
+    const skill = await this.skillRepo.findOne({
       where: { id },
       relations: [...SKILL_EXPORT_RELATIONS],
     });
     this.logger.info('completed');
-    return result;
+    return skill ? this.toSkillExportView(skill) : null;
   }
 
-  async findCommandsByAgentNames(agentNames: string[]): Promise<CommandEntity[]> {
+  async findCommandsByAgentNames(agentNames: string[]): Promise<CommandExportView[]> {
     this.logger.info(`input=${JSON.stringify(agentNames)}`);
     if (agentNames.length === 0) return [];
-    const result = this.commandRepo.find({
+    const commands = await this.commandRepo.find({
       where: { agent: { name: In(agentNames) } },
       relations: ['agent'],
     });
     this.logger.info('completed');
-    return result;
+    return commands.map((cmd) => ({
+      name: cmd.name,
+      description: cmd.description,
+      inputTemplate: cmd.inputTemplate ?? null,
+      agent: { name: cmd.agent.name },
+    }));
   }
 
   // ----- External ref lookups (used by validator + import) -----
@@ -117,5 +130,60 @@ export class PackageRepository {
     const result = this.toolRepo.findOne({ where: { name } });
     this.logger.info('completed');
     return result;
+  }
+
+  // ----- Entity → export-view projections (keep TypeORM entities out of the domain) -----
+
+  private toSkillExportView(skill: SkillEntity): SkillExportView {
+    return {
+      name: skill.name,
+      description: skill.description,
+      group: skill.group ? { name: skill.group.name } : null,
+      files: (skill.files ?? []).map((f) => ({ path: f.path, content: f.content })),
+    };
+  }
+
+  private toAgentExportView(agent: AgentEntity): AgentExportView {
+    return {
+      name: agent.name,
+      description: agent.description,
+      systemPrompt: agent.systemPrompt,
+      temperature: agent.temperature ?? null,
+      maxTokens: agent.maxTokens ?? null,
+      topP: agent.topP ?? null,
+      presencePenalty: agent.presencePenalty ?? null,
+      frequencyPenalty: agent.frequencyPenalty ?? null,
+      model: agent.model ? { name: agent.model.name, provider: { name: agent.model.provider.name } } : null,
+      toolPermissions: (agent.toolPermissions ?? []).map((tp) => ({ tool: { name: tp.tool.name } })),
+      skills: (agent.skills ?? []).map((s) => this.toSkillExportView(s)),
+    };
+  }
+
+  private toStepExportView(step: StepEntity): StepExportView {
+    return {
+      id: step.id,
+      name: step.name,
+      description: step.description ?? null,
+      order: step.order,
+      isQualityGate: step.isQualityGate,
+      maxRetries: step.maxRetries,
+      numberOfReexecutions: step.numberOfReexecutions ?? null,
+      returnToStep: step.returnToStep ? { name: step.returnToStep.name } : null,
+      parent: step.parent ? { name: step.parent.name } : null,
+      agent: step.agent ? this.toAgentExportView(step.agent) : null,
+      subAgency: step.subAgency ? this.toAgencyExportView(step.subAgency) : null,
+      parallelChildren: (step.parallelChildren ?? []).map((child) => this.toStepExportView(child)),
+    };
+  }
+
+  private toAgencyExportView(agency: AgencyEntity): AgencyExportView {
+    return {
+      id: agency.id,
+      name: agency.name,
+      description: agency.description,
+      outputFormat: agency.outputFormat,
+      enableDirectChat: agency.enableDirectChat,
+      steps: (agency.steps ?? []).map((step) => this.toStepExportView(step)),
+    };
   }
 }
