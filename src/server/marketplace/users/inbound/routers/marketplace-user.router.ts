@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { type UpdateProfileInput, UpdateProfileInputSchema } from '../../domain/dtos/marketplace-user.dto';
@@ -10,7 +10,7 @@ import { MarketplaceUserResponseDto } from '../response-dtos/marketplace-user.re
 @Router({ alias: 'marketplaceUserRouter' })
 export class MarketplaceUserRouter {
   constructor(
-    @Inject(MarketplaceUserService) private readonly userService: MarketplaceUserService,
+    private readonly userService: MarketplaceUserService,
     private readonly marketplaceUserFormatter: MarketplaceUserFormatter,
   ) {}
 

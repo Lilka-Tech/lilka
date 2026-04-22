@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
@@ -12,9 +12,9 @@ import type { TaskProgressChunk } from '../../domain/types/task-progress.type';
 @Injectable()
 export class TaskOrchestratorAdapter extends TaskOrchestratorContract {
   constructor(
-    @Inject(TaskRepository) private readonly taskRepository: TaskRepository,
-    @Inject(ExecuteTaskUseCase) private readonly executeTaskUseCase: ExecuteTaskUseCase,
-    @Inject(TaskStreamService) private readonly taskStream: TaskStreamService,
+    private readonly taskRepository: TaskRepository,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    private readonly taskStream: TaskStreamService,
   ) {
     super();
   }

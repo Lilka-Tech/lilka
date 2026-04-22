@@ -1,8 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgencyPackageMapperContract } from '../contracts/agency-package-mapper.contract';
-import { AgentPackageMapperContract } from '../contracts/agent-package-mapper.contract';
-import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
+import { AgencyPackageMapper } from '../../outbound/mappers/agency-package.mapper';
+import { AgentPackageMapper } from '../../outbound/mappers/agent-package.mapper';
+import { SkillPackageMapper } from '../../outbound/mappers/skill-package.mapper';
 import { PackageRepository } from '../repositories/package.repository';
 import type { AgencyExportView, StepExportView } from '../types/export-views';
 import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '../types/package.types';
@@ -14,12 +14,9 @@ export class ExportAgencyUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly packagesRepository: PackageRepository,
-    @Inject(AgencyPackageMapperContract)
-    private readonly agencyPackageMapper: AgencyPackageMapperContract,
-    @Inject(AgentPackageMapperContract)
-    private readonly agentPackageMapper: AgentPackageMapperContract,
-    @Inject(SkillPackageMapperContract)
-    private readonly skillPackageMapper: SkillPackageMapperContract,
+    private readonly agencyPackageMapper: AgencyPackageMapper,
+    private readonly agentPackageMapper: AgentPackageMapper,
+    private readonly skillPackageMapper: SkillPackageMapper,
   ) {}
 
   async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {

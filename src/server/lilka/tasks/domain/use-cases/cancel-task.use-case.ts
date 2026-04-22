@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -18,7 +18,7 @@ export class CancelTaskUseCase {
   constructor(
     private readonly repo: TaskRepository,
     private readonly stream: TaskStreamService,
-    @Inject(EventPublisherContract) private readonly eventPublisher: EventPublisherContract,
+    private readonly eventPublisher: EventPublisherContract,
     private readonly logger: PinoLogger,
   ) {}
 

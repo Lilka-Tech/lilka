@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
 import { ProviderClassifier } from '../services/provider-classifier.service';
@@ -9,7 +9,7 @@ import { QueryProvidersUseCase } from './query-providers.use-case';
 export class SyncAllModelsUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(ModelSyncContract) private readonly modelSync: ModelSyncContract,
+    private readonly modelSync: ModelSyncContract,
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
   ) {}
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { LanguageServerContract } from '../contracts/language-server.contract';
 import type { LspSession } from '../types/lsp.types';
@@ -11,7 +11,7 @@ export interface StartLspSessionInput {
 @Injectable()
 export class StartLspSessionUseCase {
   constructor(
-    @Inject(LanguageServerContract) private readonly languageServer: LanguageServerContract,
+    private readonly languageServer: LanguageServerContract,
     private readonly logger: PinoLogger,
   ) {}
 

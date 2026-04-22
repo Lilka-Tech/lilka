@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
@@ -28,7 +27,7 @@ export class AgentRouter {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly agentFormatter: AgentFormatter,
-    @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
+    private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
 
   @Query({

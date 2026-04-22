@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelServiceContract } from '@/server/lilka/models/domain/contracts/model-service.contract';
 import { SkillServiceContract } from '@/server/lilka/skills/domain/contracts/skill-service.contract';
@@ -11,8 +11,8 @@ import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
 export class UpdateAgentUseCase {
   constructor(
     private readonly agentsRepository: AgentRepository,
-    @Inject(ModelServiceContract) private readonly modelsContract: ModelServiceContract,
-    @Inject(SkillServiceContract) private readonly skillsContract: SkillServiceContract,
+    private readonly modelsContract: ModelServiceContract,
+    private readonly skillsContract: SkillServiceContract,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly logger: PinoLogger,
   ) {}

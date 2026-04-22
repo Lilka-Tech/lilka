@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
@@ -45,7 +44,7 @@ export class ConversationRouter {
     private readonly resolveShareLinkUseCase: ResolveShareLinkUseCase,
     private readonly forkFromShareUseCase: ForkFromShareUseCase,
     private readonly conversationFormatter: ConversationFormatter,
-    @Inject(DomainErrorMapper) private readonly domainErrorMapper: DomainErrorMapper,
+    private readonly domainErrorMapper: DomainErrorMapper,
   ) {
     this.logger.setContext(ConversationRouter.name);
   }

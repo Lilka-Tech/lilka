@@ -1,4 +1,3 @@
-import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from '@/server/lilka/skills/domain/dtos/skill-group.dto';
@@ -10,7 +9,7 @@ import { SkillFormatter } from '../formatters/skill.formatter';
 export class SkillGroupRouter {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(SkillGroupService) private readonly skillGroupService: SkillGroupService,
+    private readonly skillGroupService: SkillGroupService,
     private readonly skillFormatter: SkillFormatter,
   ) {}
 

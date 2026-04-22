@@ -11,13 +11,10 @@ import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-gr
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { AgencyImporterContract } from './domain/contracts/agency-importer.contract';
-import { AgencyPackageMapperContract } from './domain/contracts/agency-package-mapper.contract';
 import { AgentImporterContract } from './domain/contracts/agent-importer.contract';
-import { AgentPackageMapperContract } from './domain/contracts/agent-package-mapper.contract';
 import { CommandImporterContract } from './domain/contracts/command-importer.contract';
 import { PackageServiceContract } from './domain/contracts/package-service.contract';
 import { SkillImporterContract } from './domain/contracts/skill-importer.contract';
-import { SkillPackageMapperContract } from './domain/contracts/skill-package-mapper.contract';
 import { StepImporterContract } from './domain/contracts/step-importer.contract';
 import { PackageRepository } from './domain/repositories/package.repository';
 import { NameResolverService } from './domain/services/name-resolver.service';
@@ -73,9 +70,6 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     AgencyImporterAdapter,
     StepImporterAdapter,
     { provide: PackageServiceContract, useClass: PackageAdapter },
-    { provide: AgencyPackageMapperContract, useClass: AgencyPackageMapper },
-    { provide: AgentPackageMapperContract, useClass: AgentPackageMapper },
-    { provide: SkillPackageMapperContract, useClass: SkillPackageMapper },
     { provide: SkillImporterContract, useClass: SkillImporterAdapter },
     { provide: AgentImporterContract, useClass: AgentImporterAdapter },
     { provide: CommandImporterContract, useClass: CommandImporterAdapter },

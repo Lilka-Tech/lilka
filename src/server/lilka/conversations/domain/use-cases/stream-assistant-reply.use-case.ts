@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { type ModelMessage, streamText, type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { AiPort } from '@/server/shared/ports/ai.port';
@@ -17,11 +17,11 @@ export class StreamAssistantReplyUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly appendMessageUseCase: AppendMessageUseCase,
-    @Inject(AgentLookupContract) private readonly agentLookup: AgentLookupContract,
-    @Inject(UserSettingsLookupContract) private readonly userSettingsLookup: UserSettingsLookupContract,
+    private readonly agentLookup: AgentLookupContract,
+    private readonly userSettingsLookup: UserSettingsLookupContract,
     private readonly aiPort: AiPort,
-    @Inject(TaskOrchestratorContract) private readonly taskOrchestrator: TaskOrchestratorContract,
-    @Inject(UserProfileLookupContract) private readonly userProfileLookup: UserProfileLookupContract,
+    private readonly taskOrchestrator: TaskOrchestratorContract,
+    private readonly userProfileLookup: UserProfileLookupContract,
   ) {
     this.logger.setContext(StreamAssistantReplyUseCase.name);
   }

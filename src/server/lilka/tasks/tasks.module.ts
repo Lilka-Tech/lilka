@@ -4,7 +4,6 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { MessageContract } from './domain/contracts/message.contract';
-import { TaskProgressMapperContract } from './domain/contracts/task-progress-mapper.contract';
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
@@ -57,10 +56,6 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskAdapter,
     TaskCompletedListener,
     TaskProgressChunkMapper,
-    {
-      provide: TaskProgressMapperContract,
-      useClass: TaskProgressChunkMapper,
-    },
     {
       provide: TaskServiceContract,
       useClass: TaskAdapter,

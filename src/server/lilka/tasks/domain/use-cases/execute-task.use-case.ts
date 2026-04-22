@@ -1,10 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
+import { TaskProgressChunkMapper } from '../../outbound/mappers/task-progress-chunk.mapper';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
-import { TaskProgressMapperContract } from '../contracts/task-progress-mapper.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
@@ -22,11 +22,11 @@ export class ExecuteTaskUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
-    @Inject(MessageContract) private readonly messageService: MessageContract,
-    @Inject(AgencyContract) private readonly agencyService: AgencyContract,
-    @Inject(EventPublisherContract) private readonly eventPublisher: EventPublisherContract,
+    private readonly messageService: MessageContract,
+    private readonly agencyService: AgencyContract,
+    private readonly eventPublisher: EventPublisherContract,
     private readonly stream: TaskStreamService,
-    @Inject(TaskProgressMapperContract) private readonly taskProgressChunkMapper: TaskProgressMapperContract,
+    private readonly taskProgressChunkMapper: TaskProgressChunkMapper,
   ) {}
 
   async execute(taskId: string): Promise<void> {

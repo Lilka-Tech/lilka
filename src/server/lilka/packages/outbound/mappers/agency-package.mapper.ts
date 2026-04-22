@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AgencyPackageMapperContract } from '../../domain/contracts/agency-package-mapper.contract';
 import type { AgencyExportView, StepExportView } from '../../domain/types/export-views';
 import type { PackageAgency, PackageStep } from '../../domain/types/package.types';
 
 @Injectable()
-export class AgencyPackageMapper extends AgencyPackageMapperContract {
+export class AgencyPackageMapper {
   toPackageStep(step: StepExportView): PackageStep {
     return {
       name: step.name,

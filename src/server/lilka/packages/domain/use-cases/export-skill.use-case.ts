@@ -1,6 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { SkillPackageMapperContract } from '../contracts/skill-package-mapper.contract';
+import { SkillPackageMapper } from '../../outbound/mappers/skill-package.mapper';
 import { PackageRepository } from '../repositories/package.repository';
 import type { LilkaPackage } from '../types/package.types';
 
@@ -9,8 +9,7 @@ export class ExportSkillUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly packagesRepository: PackageRepository,
-    @Inject(SkillPackageMapperContract)
-    private readonly skillPackageMapper: SkillPackageMapperContract,
+    private readonly skillPackageMapper: SkillPackageMapper,
   ) {}
 
   async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {

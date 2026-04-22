@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
@@ -18,9 +18,7 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   constructor(
     protected readonly logger: PinoLogger,
     protected readonly queryTriggersUseCase: QueryTriggersUseCase,
-    @Inject(TaskServiceContract)
     protected readonly taskService: TaskServiceContract,
-    @Inject(TaskExecutionContract)
     protected readonly taskExecution: TaskExecutionContract,
   ) {}
 

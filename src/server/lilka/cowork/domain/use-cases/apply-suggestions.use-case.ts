@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FilesystemContract } from '../contracts/filesystem.contract';
 
@@ -26,7 +26,7 @@ export interface ApplySuggestionsResult {
 export class ApplySuggestionsUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    @Inject(FilesystemContract) private readonly fs: FilesystemContract,
+    private readonly fs: FilesystemContract,
   ) {}
 
   async execute(input: ApplySuggestionsInput): Promise<ApplySuggestionsResult> {
