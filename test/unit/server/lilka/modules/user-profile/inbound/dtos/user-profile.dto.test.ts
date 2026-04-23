@@ -52,6 +52,7 @@ describe('UserProfile DTOs', () => {
       name: 'Test User',
       avatarUrl: 'https://example.com/avatar.jpg',
       isLinked: true,
+      plan: 'free',
     });
     expect(result.success).toBe(true);
   });
@@ -64,6 +65,7 @@ describe('UserProfile DTOs', () => {
       name: null,
       avatarUrl: null,
       isLinked: false,
+      plan: 'free',
     });
     expect(result.success).toBe(true);
   });

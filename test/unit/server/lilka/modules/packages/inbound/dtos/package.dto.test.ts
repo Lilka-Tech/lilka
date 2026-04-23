@@ -3,7 +3,9 @@ import { LilkaPackageSchema } from '@/server/lilka/packages/domain/dtos/package.
 
 describe('LilkaPackageSchema', () => {
   const validSkillPackage = {
-    version: '1.0',
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'skill', name: 'Test Skill' },
     type: 'skill',
     exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     skill: {
@@ -18,7 +20,9 @@ describe('LilkaPackageSchema', () => {
   };
 
   const validAgentPackage = {
-    version: '1.0',
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'agent', name: 'Test Agent' },
     type: 'agent',
     exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     agent: {
@@ -47,7 +51,9 @@ describe('LilkaPackageSchema', () => {
   };
 
   const validAgencyPackage = {
-    version: '1.0',
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'flow', name: 'Test Agency' },
     type: 'agency',
     exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     agency: {
@@ -105,9 +111,15 @@ describe('LilkaPackageSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects missing version', () => {
-    const { version, ...noVersion } = validSkillPackage;
-    const result = LilkaPackageSchema.safeParse(noVersion);
+  it('rejects missing semver', () => {
+    const { semver: _semver, ...noSemver } = validSkillPackage;
+    const result = LilkaPackageSchema.safeParse(noSemver);
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects missing entrypoint', () => {
+    const { entrypoint: _entrypoint, ...noEntrypoint } = validSkillPackage;
+    const result = LilkaPackageSchema.safeParse(noEntrypoint);
     expect(result.success).toBe(false);
   });
 

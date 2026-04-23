@@ -34,7 +34,7 @@ describe('ExecuteTaskUseCase', () => {
       } as any,
       { publish: () => {} } as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { mapChunk: () => null } as any,
+      { serialize: () => null } as any,
     );
 
     await useCase.execute('t-1');
@@ -60,6 +60,7 @@ describe('ExecuteTaskUseCase', () => {
           task.output = output ?? null;
           persistedStates.push({ status, output: output ?? null });
         },
+        updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
       {
@@ -79,7 +80,7 @@ describe('ExecuteTaskUseCase', () => {
       } as any,
       { publish: () => {} } as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { mapChunk: () => null } as any,
+      { serialize: () => null } as any,
     );
 
     await useCase.execute(task.id);
@@ -108,6 +109,7 @@ describe('ExecuteTaskUseCase', () => {
           task.status = status as any;
           task.output = output ?? null;
         },
+        updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
       {
@@ -134,7 +136,7 @@ describe('ExecuteTaskUseCase', () => {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
       } as any,
-      { mapChunk: () => null } as any,
+      { serialize: () => null } as any,
     );
 
     await useCase.execute(task.id);
@@ -161,6 +163,7 @@ describe('ExecuteTaskUseCase', () => {
           task.status = status as any;
           task.output = output ?? null;
         },
+        updateExecutionMetrics: async () => {},
       } as any,
       {
         generateStream: async function* () {
@@ -183,7 +186,7 @@ describe('ExecuteTaskUseCase', () => {
         },
       } as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { mapChunk: () => null } as any,
+      { serialize: () => null } as any,
     );
 
     await useCase.execute(task.id);

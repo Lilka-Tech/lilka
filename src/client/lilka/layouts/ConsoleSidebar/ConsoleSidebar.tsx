@@ -330,8 +330,18 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
           >
             {displayName}
           </div>
-          <div className="lk-muted" style={{ fontSize: 11 }} title={planQuota ? `execuções: ${planQuota.usage.executions}/${planQuota.limits.executionsPerMonth}\ntokens: ${planQuota.usage.tokensTotal.toLocaleString()}/${planQuota.limits.tokensPerMonth.toLocaleString()}\ncusto: $${planQuota.usage.costUsdTotal.toFixed(2)}/$${planQuota.limits.costUsdPerMonth}` : undefined}>
-            {planQuota ? `${capitalize(planQuota.plan)} · ${Math.max(planQuota.percentages.executions, planQuota.percentages.tokens, planQuota.percentages.costUsd)}% do quota` : '—'}
+          <div
+            className="lk-muted"
+            style={{ fontSize: 11 }}
+            title={
+              planQuota
+                ? `execuções: ${planQuota.usage.executions}/${planQuota.limits.executionsPerMonth}\ntokens: ${planQuota.usage.tokensTotal.toLocaleString()}/${planQuota.limits.tokensPerMonth.toLocaleString()}\ncusto: $${planQuota.usage.costUsdTotal.toFixed(2)}/$${planQuota.limits.costUsdPerMonth}`
+                : undefined
+            }
+          >
+            {planQuota
+              ? `${capitalize(planQuota.plan)} · ${Math.max(planQuota.percentages.executions, planQuota.percentages.tokens, planQuota.percentages.costUsd)}% do quota`
+              : '—'}
           </div>
         </div>
         <button type="button" className={cn('lk-btn', 'lk-icon', 'lk-sm', 'lk-ghost')} aria-label="Abrir configurações" onClick={handleOpenSettings}>
