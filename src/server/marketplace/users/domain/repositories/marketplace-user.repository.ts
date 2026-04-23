@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
-import type { MarketplaceUserCreatePayload } from '../types/marketplace-user-create-payload.type';
+import type { MarketplaceUserCreatePayload } from '../dtos/marketplace-user.dto';
 
 @Injectable()
 export class MarketplaceUserRepository {

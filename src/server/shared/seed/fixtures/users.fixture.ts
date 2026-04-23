@@ -1,4 +1,4 @@
-import type { LinkProfileInput } from '@/server/lilka/user-profile/domain/types/link-profile-input.type';
+import type { LinkProfileInput } from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
 
 /**
  * Fixture para o Demo Seller — usado pelo `UserSeeder` para transformar o

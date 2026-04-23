@@ -5,7 +5,7 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { UserProfileServiceContract } from '../../domain/contracts/user-profile-service.contract';
 import type { UserProfileEntity } from '../../domain/entities/user-profile.entity';
 import { UserProfileService } from '../../domain/services/user-profile.service';
-import type { LinkProfileInput } from '../../domain/types/link-profile-input.type';
+import type { LinkProfileInput } from '../../domain/dtos/user-profile.dto';
 
 @Injectable()
 export class UserProfileAdapter implements UserProfileServiceContract {

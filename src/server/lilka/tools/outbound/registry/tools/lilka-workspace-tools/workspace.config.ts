@@ -1,5 +1,5 @@
-import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type.js';
-import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool-groups.const';
+import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
 
 export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'>> = {
   list_agencies: {

@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '../types/tool.type';
+import type { ToolDefinition } from '../dtos/tool.dto';
 
 export abstract class ToolRegistryContract {
   abstract get(name: string): ToolDefinition | undefined;

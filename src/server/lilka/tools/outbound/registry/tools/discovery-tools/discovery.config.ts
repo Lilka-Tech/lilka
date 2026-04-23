@@ -1,4 +1,4 @@
-import type { ToolDefinition, ToolParametersSchema } from '@server/lilka/tools/domain/types/tool.type';
+import type { ToolDefinition, ToolParametersSchema } from '@server/lilka/tools/domain/dtos/tool.dto';
 
 export const SEARCH_TOOLS_SCHEMA: ToolParametersSchema = {
   type: 'object',

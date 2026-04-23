@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool-groups.const';
+import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
 import { CreateToolUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool.use-case';
 import { FindToolGroupBySlugUseCase } from '@/server/lilka/tools/domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';

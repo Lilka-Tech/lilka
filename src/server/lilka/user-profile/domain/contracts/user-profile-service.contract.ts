@@ -1,6 +1,6 @@
 import type { Result } from '@/server/shared/types/result-helper.type';
 import type { UserProfileEntity } from '../entities/user-profile.entity';
-import type { LinkProfileInput } from '../types/link-profile-input.type';
+import type { LinkProfileInput } from '../dtos/user-profile.dto';
 
 export abstract class UserProfileServiceContract {
   abstract getOrCreateProfile(): Promise<Result<UserProfileEntity>>;
