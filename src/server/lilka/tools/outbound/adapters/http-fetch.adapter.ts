@@ -3,7 +3,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';
 import type { Result } from '@/server/shared/types/result-helper.type';
-import { HttpFetchContract, type HttpFetchOptions, type HttpFetchResponse } from '../../domain/contracts/http-fetch.contract';
+import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
+import type { HttpFetchOptions, HttpFetchResponse } from '../../domain/dtos/tool.dto';
 
 @Injectable()
 export class HttpFetchAdapter implements HttpFetchContract {

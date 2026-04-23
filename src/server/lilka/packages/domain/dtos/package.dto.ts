@@ -133,3 +133,25 @@ export type CommandExportView = {
   inputTemplate: string | null;
   agent: { name: string };
 };
+
+export type AgentImporterRefs = {
+  modelId: string | null;
+  skillIds: string[];
+};
+
+export type ModelLookupView = {
+  id: string;
+  provider: { name: string };
+};
+
+export type ToolLookupView = {
+  id: string;
+  name: string;
+};
+
+export type StepImporterRefs = {
+  agencyId: string;
+  agentId: string | null;
+  subAgencyId: string | null;
+  parentId: string | null;
+};

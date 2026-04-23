@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { TaskUsageQueryContract, type TaskUsageRow } from '../../domain/contracts/task-usage-query.contract';
+import { TaskUsageQueryContract } from '../../domain/contracts/task-usage-query.contract';
+import type { TaskUsageRow } from '../../domain/dtos/user-profile.dto';
 
 @Injectable()
 export class TaskUsageQueryAdapter implements TaskUsageQueryContract {

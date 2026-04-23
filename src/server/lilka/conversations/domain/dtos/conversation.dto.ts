@@ -145,3 +145,13 @@ export const UserSettingsDefaultsSchema = z.object({
   defaultTimeout: z.number().optional(),
 });
 export type UserSettingsDefaults = z.infer<typeof UserSettingsDefaultsSchema>;
+
+export const CreateAgencyTaskInputSchema = z.object({
+  userPrompt: z.string(),
+  agencyId: z.string(),
+  userProfileId: z.string(),
+});
+export type CreateAgencyTaskInput = z.infer<typeof CreateAgencyTaskInputSchema>;
+
+export const CreatedTaskRefSchema = z.object({ id: z.string() });
+export type CreatedTaskRef = z.infer<typeof CreatedTaskRefSchema>;

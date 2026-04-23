@@ -1,12 +1,4 @@
-export interface AgencyStepView {
-  id: string;
-  agencyId: string;
-  name: string;
-  description?: string;
-  order: number;
-  agent: { id: string; name: string } | null;
-  subAgency: { id: string; name: string } | null;
-}
+import type { AgencyStepView } from '../dtos/agency.dto';
 
 export abstract class StepLookupContract {
   abstract findByAgencyId(agencyId: string, options?: { deep?: boolean }): Promise<AgencyStepView[]>;

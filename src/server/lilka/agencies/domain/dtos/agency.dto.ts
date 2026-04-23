@@ -70,3 +70,14 @@ export type StepCreatePayload = z.infer<typeof StepCreatePayloadSchema>;
 
 export const CreatedStepRefSchema = z.object({ id: z.string() });
 export type CreatedStepRef = z.infer<typeof CreatedStepRefSchema>;
+
+export const AgencyStepViewSchema = z.object({
+  id: z.string(),
+  agencyId: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  order: z.number(),
+  agent: z.object({ id: z.string(), name: z.string() }).nullable(),
+  subAgency: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type AgencyStepView = z.infer<typeof AgencyStepViewSchema>;
