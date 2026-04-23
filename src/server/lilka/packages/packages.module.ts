@@ -1,15 +1,11 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
-import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
-import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { ModelsModule } from '@/server/lilka/models/models.module';
+import { SkillsModule } from '@/server/lilka/skills/skills.module';
+import { StepsModule } from '@/server/lilka/steps/steps.module';
+import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { AgencyImporterContract } from './domain/contracts/agency-importer.contract';
 import { AgentImporterContract } from './domain/contracts/agent-importer.contract';
 import { CommandImporterContract } from './domain/contracts/command-importer.contract';
@@ -39,20 +35,7 @@ import { AgentPackageMapper } from './outbound/mappers/agent-package.mapper';
 import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      AgencyEntity,
-      AgentEntity,
-      AgentToolPermissionEntity,
-      CommandEntity,
-      ModelEntity,
-      SkillEntity,
-      SkillFileEntity,
-      SkillGroupEntity,
-      StepEntity,
-      ToolEntity,
-    ]),
-  ],
+  imports: [AgencyModule, AgentsModule, CommandsModule, ModelsModule, SkillsModule, StepsModule, ToolsModule],
   providers: [
     PackageRouter,
     PackageFormatter,

@@ -110,4 +110,14 @@ export class ModelsRepository {
     this.logger.info('completed');
     return result;
   }
+
+  async findByNameWithProvider(name: string): Promise<ModelEntity | null> {
+    this.logger.info(`input=${name}`);
+    const result = await this.repo.findOne({
+      where: { name },
+      relations: ['provider'],
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
 }

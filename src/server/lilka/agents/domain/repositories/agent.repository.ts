@@ -141,4 +141,24 @@ export class AgentRepository {
     this.logger.info('completed');
     return result;
   }
+
+  async findByIdWithExportRelations(id: string): Promise<AgentEntity | null> {
+    this.logger.info(`input=${id}`);
+    const result = await this.agentRepo.findOne({
+      where: { id },
+      relations: ['model', 'model.provider', 'skills', 'skills.group'],
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  async findToolPermissionsByAgentId(agentId: string): Promise<AgentToolPermissionEntity[]> {
+    this.logger.info(`input=${agentId}`);
+    const result = await this.toolPermissionRepo.find({
+      where: { agentId },
+      relations: ['tool'],
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
 }

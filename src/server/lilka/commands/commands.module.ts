@@ -46,6 +46,7 @@ import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapt
     UpdateCommandUseCase,
     DeleteCommandUseCase,
     CommandServiceContract,
+    CommandRepository,
   ],
 })
 export class CommandsModule {}

@@ -1,49 +1,36 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { In, IsNull, Repository } from 'typeorm';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
-import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import type { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
 import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
-import type { ModelLookupView, ToolLookupView } from '../../domain/dtos/package.dto';
-import type { AgencyExportView, AgentExportView, CommandExportView, SkillExportView, StepExportView } from '../../domain/dtos/package.dto';
-
-const AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group'] as const;
+import type { AgencyExportView, AgentExportView, CommandExportView, ModelLookupView, SkillExportView, StepExportView, ToolLookupView } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class PackageResourceAdapter implements PackageResourceContract {
   constructor(
     private readonly logger: PinoLogger,
-    @InjectRepository(AgencyEntity)
-    private readonly agencyRepo: Repository<AgencyEntity>,
-    @InjectRepository(AgentEntity)
-    private readonly agentRepo: Repository<AgentEntity>,
-    @InjectRepository(AgentToolPermissionEntity)
-    private readonly toolPermissionRepo: Repository<AgentToolPermissionEntity>,
-    @InjectRepository(SkillEntity)
-    private readonly skillRepo: Repository<SkillEntity>,
-    @InjectRepository(SkillFileEntity)
-    private readonly skillFileRepo: Repository<SkillFileEntity>,
-    @InjectRepository(StepEntity)
-    private readonly stepRepo: Repository<StepEntity>,
-    @InjectRepository(CommandEntity)
-    private readonly commandRepo: Repository<CommandEntity>,
-    @InjectRepository(ModelEntity)
-    private readonly modelRepo: Repository<ModelEntity>,
-    @InjectRepository(ToolEntity)
-    private readonly toolRepo: Repository<ToolEntity>,
+    private readonly agencyRepo: AgencyRepository,
+    private readonly agentRepo: AgentRepository,
+    private readonly commandRepo: CommandRepository,
+    private readonly modelRepo: ModelsRepository,
+    private readonly skillRepo: SkillRepository,
+    private readonly stepRepo: StepRepository,
+    private readonly toolRepo: ToolRepository,
   ) {}
 
   async findAgencyForExport(id: string): Promise<AgencyExportView | null> {
     this.logger.info(`input=${id}`);
-    const agency = await this.agencyRepo.findOne({ where: { id } });
+    const agency = await this.agencyRepo.findByIdBare(id);
     if (!agency) {
       this.logger.info('completed');
       return null;
@@ -55,10 +42,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findAgentForExport(id: string): Promise<AgentExportView | null> {
     this.logger.info(`input=${id}`);
-    const agent = await this.agentRepo.findOne({
-      where: { id },
-      relations: [...AGENT_RELATIONS],
-    });
+    const agent = await this.agentRepo.findByIdWithExportRelations(id);
     if (!agent) {
       this.logger.info('completed');
       return null;
@@ -70,23 +54,19 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findSkillForExport(id: string): Promise<SkillExportView | null> {
     this.logger.info(`input=${id}`);
-    const skill = await this.skillRepo.findOne({ where: { id }, relations: ['group'] });
+    const skill = await this.skillRepo.findByIdWithGroup(id);
     if (!skill) {
       this.logger.info('completed');
       return null;
     }
-    const files = await this.skillFileRepo.find({ where: { skill: { id: skill.id } } });
+    const files = await this.skillRepo.findFilesBySkillId(skill.id);
     this.logger.info('completed');
     return this.toSkillExportView(skill, files);
   }
 
   async findCommandsByAgentNames(agentNames: string[]): Promise<CommandExportView[]> {
     this.logger.info(`input=${JSON.stringify(agentNames)}`);
-    if (agentNames.length === 0) return [];
-    const commands = await this.commandRepo.find({
-      where: { agent: { name: In(agentNames) } },
-      relations: ['agent'],
-    });
+    const commands = await this.commandRepo.findByAgentNames(agentNames);
     this.logger.info('completed');
     return commands.map((cmd) => ({
       name: cmd.name,
@@ -98,10 +78,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findModelByNameWithProvider(name: string): Promise<ModelLookupView | null> {
     this.logger.info(`input=${name}`);
-    const model = await this.modelRepo.findOne({
-      where: { name },
-      relations: ['provider'],
-    });
+    const model = await this.modelRepo.findByNameWithProvider(name);
     this.logger.info('completed');
     if (!model) return null;
     return { id: model.id, provider: { name: model.provider.name } };
@@ -109,13 +86,11 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findToolByName(name: string): Promise<ToolLookupView | null> {
     this.logger.info(`input=${name}`);
-    const tool = await this.toolRepo.findOne({ where: { name } });
+    const tool = await this.toolRepo.findOneByName(name);
     this.logger.info('completed');
     if (!tool) return null;
     return { id: tool.id, name: tool.name };
   }
-
-  // ----- Hydration helpers -----
 
   private async buildAgencyExportView(agency: AgencyEntity, visited: Set<string>): Promise<AgencyExportView> {
     if (visited.has(agency.id)) {
@@ -130,11 +105,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
     }
     visited.add(agency.id);
 
-    const rootSteps = await this.stepRepo.find({
-      where: { agencyId: agency.id, parentId: IsNull() },
-      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
-      order: { order: 'ASC' },
-    });
+    const rootSteps = await this.stepRepo.findRootStepsByAgency(agency.id);
     const stepViews = await Promise.all(rootSteps.map((step) => this.buildStepExportView(step, visited)));
     return {
       id: agency.id,
@@ -147,15 +118,9 @@ export class PackageResourceAdapter implements PackageResourceContract {
   }
 
   private async buildStepExportView(step: StepEntity, visited: Set<string>): Promise<StepExportView> {
-    const agent = step.agent
-      ? await this.agentRepo.findOne({ where: { id: step.agent.id }, relations: [...AGENT_RELATIONS] })
-      : null;
+    const agent = step.agent ? await this.agentRepo.findByIdWithExportRelations(step.agent.id) : null;
     const subAgency = step.subAgency ? await this.buildAgencyExportView(step.subAgency, visited) : null;
-    const parallelChildren = await this.stepRepo.find({
-      where: { parentId: step.id },
-      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
-      order: { order: 'ASC' },
-    });
+    const parallelChildren = await this.stepRepo.findChildrenByParentId(step.id);
     const parallelChildrenViews = await Promise.all(parallelChildren.map((child) => this.buildStepExportView(child, visited)));
     return {
       id: step.id,
@@ -174,13 +139,10 @@ export class PackageResourceAdapter implements PackageResourceContract {
   }
 
   private async buildAgentExportView(agent: AgentEntity): Promise<AgentExportView> {
-    const toolPermissions = await this.toolPermissionRepo.find({
-      where: { agentId: agent.id },
-      relations: ['tool'],
-    });
+    const toolPermissions = await this.agentRepo.findToolPermissionsByAgentId(agent.id);
     const skillsWithFiles = await Promise.all(
       (agent.skills ?? []).map(async (skill) => {
-        const files = await this.skillFileRepo.find({ where: { skill: { id: skill.id } } });
+        const files = await this.skillRepo.findFilesBySkillId(skill.id);
         return this.toSkillExportView(skill, files);
       }),
     );

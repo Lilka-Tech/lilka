@@ -88,4 +88,18 @@ export class SkillRepository {
     this.logger.info('completed');
     return result;
   }
+
+  async findByIdWithGroup(id: string): Promise<SkillEntity | null> {
+    this.logger.info(`input=${id}`);
+    const result = await this.repo.findOne({ where: { id }, relations: ['group'] });
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  async findFilesBySkillId(skillId: string): Promise<SkillFileEntity[]> {
+    this.logger.info(`input=${skillId}`);
+    const result = await this.fileRepo.find({ where: { skill: { id: skillId } } });
+    this.logger.info(`completed`);
+    return result;
+  }
 }

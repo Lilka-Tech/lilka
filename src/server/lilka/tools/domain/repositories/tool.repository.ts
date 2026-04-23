@@ -106,4 +106,11 @@ export class ToolRepository {
     this.logger.info('completed');
     return result;
   }
+
+  async findOneByName(name: string): Promise<ToolEntity | null> {
+    this.logger.info(`input=${name}`);
+    const result = await this.toolRepo.findOne({ where: { name } });
+    this.logger.info(`completed`);
+    return result;
+  }
 }

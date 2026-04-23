@@ -30,6 +30,6 @@ import { ListingRouter } from './inbound/routers/listing.router';
     DeleteListingUseCase,
     DownloadPackageUseCase,
   ],
-  exports: [TypeOrmModule, CreateListingUseCase, GetMyListingsUseCase],
+  exports: [TypeOrmModule, CreateListingUseCase, GetMyListingsUseCase, ListingRepository],
 })
 export class ListingsModule {}

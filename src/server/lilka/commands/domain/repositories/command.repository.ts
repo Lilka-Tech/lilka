@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, Repository } from 'typeorm';
+import { type DeepPartial, In, Repository } from 'typeorm';
 import { CommandEntity } from '../entities/command.entity';
 
 @Injectable()
@@ -52,5 +52,16 @@ export class CommandRepository {
     this.logger.info(`input=${id}`);
     await this.repo.delete(id as string);
     this.logger.info('completed');
+  }
+
+  async findByAgentNames(names: string[]): Promise<CommandEntity[]> {
+    this.logger.info(`input=${names.length} names`);
+    if (names.length === 0) return [];
+    const result = await this.repo.find({
+      where: { agent: { name: In(names) } },
+      relations: ['agent'],
+    });
+    this.logger.info(`completed`);
+    return result;
   }
 }

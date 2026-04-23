@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { IsNull, type Repository } from 'typeorm';
+import { In, IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
 import type { StepCreateData, StepUpdateData } from '../dtos/step.dto';
 
@@ -109,6 +109,50 @@ export class StepRepository {
     this.logger.info(`input=${id}`);
     const result = this.repository.delete(id as string);
     this.logger.info('completed');
+    return result;
+  }
+
+  async findByAgencyIdOrdered(agencyId: string, deep: boolean): Promise<StepEntity[]> {
+    this.logger.info(`input=${agencyId} deep=${deep}`);
+    const result = await this.repository.find({
+      where: { agencyId },
+      relations: deep ? ['agent', 'subAgency'] : [],
+      order: { order: 'ASC' },
+    });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findByAgencyIdsOrdered(agencyIds: string[]): Promise<StepEntity[]> {
+    this.logger.info(`input=${agencyIds.length} ids`);
+    if (agencyIds.length === 0) return [];
+    const result = await this.repository.find({
+      where: { agencyId: In(agencyIds) },
+      order: { order: 'ASC' },
+    });
+    this.logger.info('completed');
+    return result;
+  }
+
+  async findRootStepsByAgency(agencyId: string): Promise<StepEntity[]> {
+    this.logger.info(`input=${agencyId}`);
+    const result = await this.repository.find({
+      where: { agencyId, parentId: IsNull() },
+      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
+      order: { order: 'ASC' },
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  async findChildrenByParentId(parentId: string): Promise<StepEntity[]> {
+    this.logger.info(`input=${parentId}`);
+    const result = await this.repository.find({
+      where: { parentId },
+      relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
+      order: { order: 'ASC' },
+    });
+    this.logger.info(`completed`);
     return result;
   }
 }
