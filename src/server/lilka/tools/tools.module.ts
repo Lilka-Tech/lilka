@@ -62,6 +62,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     GitValidationService,
     HttpValidationService,
     BashAdapter,
+    ToolRepository,
     HttpFetchAdapter,
     {
       provide: HttpFetchContract,
@@ -108,6 +109,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     DiscoveryToolSetBuilder,
     ToolServiceContract,
     BashAdapter,
+    ToolRepository,
   ],
 })
 export class ToolsModule {}

@@ -79,6 +79,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     DeleteSkillFileUseCase,
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
+    SkillRepository,
     {
       provide: SkillServiceContract,
       useClass: SkillAdapter,
@@ -116,6 +117,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     DeleteSkillFileUseCase,
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
+    SkillRepository,
   ],
 })
 export class SkillsModule {}

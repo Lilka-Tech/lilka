@@ -53,4 +53,8 @@ export class ListingRepository {
     ]);
     return { listings, total };
   }
+
+  async countPublishedBySeller(sellerId: string): Promise<number> {
+    return this.repo.count({ where: { sellerId, status: 'published' } });
+  }
 }

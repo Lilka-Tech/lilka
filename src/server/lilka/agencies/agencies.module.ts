@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { AgencyOutputWriterContract } from './domain/contracts/agency-output-writer.contract';
@@ -23,7 +22,7 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
 import { StepLookupAdapter } from './outbound/adapters/step-lookup.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgencyEntity, StepEntity]), StepsModule],
+  imports: [TypeOrmModule.forFeature([AgencyEntity]), StepsModule],
   providers: [
     AgencyRouter,
     AgencyRepository,
@@ -35,6 +34,7 @@ import { StepLookupAdapter } from './outbound/adapters/step-lookup.adapter';
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
     WriteAgencyOutputUseCase,
+    AgencyRepository,
     AgencyFormatter,
     DomainErrorMapper,
     AgencyAdapter,
@@ -63,6 +63,7 @@ import { StepLookupAdapter } from './outbound/adapters/step-lookup.adapter';
     UpdateAgencyUseCase,
     DeleteAgencyUseCase,
     WriteAgencyOutputUseCase,
+    AgencyRepository,
   ],
 })
 export class AgencyModule {}

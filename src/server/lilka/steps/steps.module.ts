@@ -39,6 +39,6 @@ import { StepAdapter } from './outbound/adapters/step.adapter';
       useClass: EventPublisherAdapter,
     },
   ],
-  exports: [StepServiceContract, QueryStepsUseCase, QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase],
+  exports: [StepServiceContract, QueryStepsUseCase, QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase, StepRepository],
 })
 export class StepsModule {}

@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
 import { PinoLogger } from 'nestjs-pino';
 import type { ContextOptions, TRPCContext } from 'nestjs-trpc';
-import { QueryFailedError, Repository } from 'typeorm';
-import { MarketplaceUserEntity } from '../../domain/entities/marketplace-user.entity';
+import { QueryFailedError } from 'typeorm';
+import type { MarketplaceUserEntity } from '../../domain/entities/marketplace-user.entity';
+import { MarketplaceUserRepository } from '../../domain/repositories/marketplace-user.repository';
 
 export interface MarketplaceContextData {
   sellerId: string | null;
@@ -39,8 +39,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
 
   constructor(
     private readonly logger: PinoLogger,
-    @InjectRepository(MarketplaceUserEntity)
-    private readonly userRepository: Repository<MarketplaceUserEntity>,
+    private readonly userRepository: MarketplaceUserRepository,
   ) {
     this.auth0Domain = process.env.AUTH0_DOMAIN;
     this.isProduction = process.env.NODE_ENV === 'production';
@@ -116,21 +115,21 @@ export class MarketplaceTrpcContext implements TRPCContext {
   }
 
   private async getOrCreateUser(auth0Id: string, displayName: string, email: string, avatarUrl: string | null): Promise<MarketplaceUserEntity> {
-    const existing = await this.userRepository.findOne({ where: { auth0Id } });
+    const existing = await this.userRepository.findByAuth0Id(auth0Id);
     if (existing) return existing;
 
     try {
-      const user = this.userRepository.create({
+      const draft = this.userRepository.createDraft({
         auth0Id,
         displayName,
         email,
         avatarUrl,
         bio: null,
       });
-      return await this.userRepository.save(user);
+      return await this.userRepository.save(draft);
     } catch (err) {
       if (err instanceof QueryFailedError) {
-        const retry = await this.userRepository.findOne({ where: { auth0Id } });
+        const retry = await this.userRepository.findByAuth0Id(auth0Id);
         if (retry) return retry;
       }
       throw err;

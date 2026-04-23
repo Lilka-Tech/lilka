@@ -55,8 +55,10 @@ Legenda: ✓ conforme · ⚠ parcial · ✗ violação.
 **user-profile module**:
 - `domain/contracts/task-usage-query.contract.ts` — método único para
   ler métricas de tasks no período
-- `outbound/adapters/task-usage-query.adapter.ts` — outbound pode
-  importar `TaskRepository` diretamente (pattern permitido pelo spec)
+- `outbound/adapters/task-usage-query.adapter.ts` — **não** usa
+  `@InjectRepository` (regra estrita da skill: só permitido em
+  `domain/repositories/*.repository.ts`). Injeta a `TaskRepository`
+  exportada pelo TasksModule.
 - Nova method `TaskRepository.findUsageInPeriodForProfile` preserva
   semântica `userProfileId = :id OR IS NULL` para o fallback single-user
 - `QueryPlanQuotaUseCase` não usa mais `@InjectRepository(TaskEntity)`

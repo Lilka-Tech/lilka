@@ -70,4 +70,11 @@ export class AgencyRepository {
     await this.repo.delete(id as string);
     this.logger.info('completed');
   }
+
+  async findByIdBare(id: string): Promise<AgencyEntity | null> {
+    this.logger.info(`input=${id}`);
+    const result = await this.repo.findOne({ where: { id } });
+    this.logger.info(`completed`);
+    return result;
+  }
 }

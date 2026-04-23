@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ListingEntity } from '../listings/domain/entities/listing.entity';
 import { ListingsModule } from '../listings/listings.module';
 import { ListingLookupContract } from './domain/contracts/listing-lookup.contract';
 import { MarketplaceUserEntity } from './domain/entities/marketplace-user.entity';
@@ -14,7 +13,7 @@ import { MarketplaceUserRouter } from './inbound/routers/marketplace-user.router
 import { ListingLookupAdapter } from './outbound/adapters/listing-lookup.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MarketplaceUserEntity, ListingEntity]), ListingsModule],
+  imports: [TypeOrmModule.forFeature([MarketplaceUserEntity]), ListingsModule],
   providers: [
     MarketplaceUserRepository,
     MarketplaceUserRouter,

@@ -34,6 +34,7 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     UpdateCapabilitiesUseCase,
     BulkUpdateCapabilitiesUseCase,
     SyncProviderModelsUseCase,
+    ModelsRepository,
     ModelFormatter,
     ModelsSeed,
     ModelCapabilitySeed,
@@ -57,6 +58,7 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     UpdateCapabilitiesUseCase,
     BulkUpdateCapabilitiesUseCase,
     SyncProviderModelsUseCase,
+    ModelsRepository,
   ],
 })
 export class ModelsModule {}
