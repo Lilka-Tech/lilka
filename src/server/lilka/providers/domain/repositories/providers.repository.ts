@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ProviderEntity } from '../entities/provider.entity';
-import type { ProviderCreatePayload } from '../types/provider-create-payload.type';
-import type { ProviderUpdatePayload } from '../types/provider-update-payload.type';
+import type { ProviderCreatePayload } from '../dtos/provider.dto';
+import type { ProviderUpdatePayload } from '../dtos/provider.dto';
 
 @Injectable()
 export class ProvidersRepository {

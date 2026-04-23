@@ -3,7 +3,7 @@ import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.re
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { type CreateAgencyTaskInput, type CreatedTaskRef, TaskOrchestratorContract } from '../../domain/contracts/task-orchestrator.contract';
-import type { TaskProgressChunk } from '../../domain/types/task-progress.type';
+import type { TaskProgressChunk } from '../../domain/dtos/conversation.dto';
 
 @Injectable()
 export class TaskOrchestratorAdapter implements TaskOrchestratorContract {

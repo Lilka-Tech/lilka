@@ -39,3 +39,56 @@ export const MutationUpdateModelInput = ModelDtoHelper.MutationUpdateModelInput;
 export const MutationDeleteModelInput = ModelDtoHelper.MutationDeleteModelInput;
 export const QueryModelByIdInput = ModelDtoHelper.QueryModelByIdInput;
 export const QueryModelsByProviderInput = ModelDtoHelper.QueryModelsByProviderInput;
+
+export const ModelCapabilityPayloadSchema = z.object({
+  openRouterId: z.string(),
+  inputModalities: z.array(z.string()),
+  outputModalities: z.array(z.string()),
+});
+export type ModelCapabilityPayload = z.infer<typeof ModelCapabilityPayloadSchema>;
+
+export const ModelCreatePayloadSchema = z.object({
+  providerId: z.string(),
+  name: z.string(),
+  supportsTools: z.boolean().optional(),
+  supportsStreaming: z.boolean().optional(),
+  contextWindow: z.number().optional(),
+});
+export type ModelCreatePayload = z.infer<typeof ModelCreatePayloadSchema>;
+
+export type ModelTransactionalRepository = {
+  findByProvider(providerId: string): Promise<import('../entities/model.entity').ModelEntity[]>;
+  createAndSave(data: ModelCreatePayload): Promise<import('../entities/model.entity').ModelEntity>;
+  deleteByIds(ids: string[]): Promise<void>;
+};
+
+export const ModelUpdatePayloadSchema = z.object({
+  name: z.string().optional(),
+  type: z.string().optional(),
+});
+export type ModelUpdatePayload = z.infer<typeof ModelUpdatePayloadSchema>;
+
+export const ModelCreateDataSchema = ModelCreatePayloadSchema.extend({
+  type: z.string().optional(),
+});
+export type ModelCreateData = z.infer<typeof ModelCreateDataSchema>;
+
+export type ModelUpdateData = ModelUpdatePayload;
+
+export const ModelCapabilityDataSchema = ModelCapabilityPayloadSchema;
+export type ModelCapabilityData = z.infer<typeof ModelCapabilityDataSchema>;
+
+export const ModelCapabilityUpdateSchema = ModelCapabilityDataSchema.extend({ id: z.string() });
+export type ModelCapabilityUpdate = z.infer<typeof ModelCapabilityUpdateSchema>;
+
+export const ModelSyncSummarySchema = z.object({
+  created: z.number(),
+  removed: z.number(),
+  deduplicated: z.number(),
+});
+export type ModelSyncSummary = z.infer<typeof ModelSyncSummarySchema>;
+
+export type ProviderModelIndex = {
+  all: import('../entities/model.entity').ModelEntity[];
+  byName: Map<string, import('../entities/model.entity').ModelEntity[]>;
+};

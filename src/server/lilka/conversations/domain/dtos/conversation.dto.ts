@@ -99,3 +99,49 @@ export const MutationForkFromShareInput = ConversationDto.MutationForkFromShareI
 export const QueryConversationByIdInput = ConversationDto.QueryConversationByIdInput;
 export const QueryResolveShareLinkInput = ConversationDto.QueryResolveShareLinkInput;
 export const SubscriptionStreamAssistantReplyInput = ConversationDto.SubscriptionStreamAssistantReplyInput;
+
+export const AgentModelRefSchema = z.object({
+  name: z.string(),
+  provider: z.object({
+    name: z.string().optional(),
+    apiKey: z.string().optional(),
+    baseUrl: z.string().optional(),
+  }).optional(),
+});
+export type AgentModelRef = z.infer<typeof AgentModelRefSchema>;
+
+export const AgentDetailsSchema = z.object({
+  id: z.string(),
+  systemPrompt: z.string().nullable().optional(),
+  model: AgentModelRefSchema.nullable().optional(),
+  temperature: z.number().nullable().optional(),
+  maxTokens: z.number().nullable().optional(),
+  topP: z.number().nullable().optional(),
+  presencePenalty: z.number().nullable().optional(),
+  frequencyPenalty: z.number().nullable().optional(),
+});
+export type AgentDetails = z.infer<typeof AgentDetailsSchema>;
+
+export type ConversationCreateData = z.infer<typeof ConversationDto.CreateInput>;
+export type ConversationUpdateData = z.infer<typeof ConversationDto.UpdateInput>;
+export type ConversationAppendMessageData = z.infer<typeof ConversationDto.AppendMessageInput>;
+export type ConversationMessage = z.infer<typeof ConversationDto.Message>;
+
+export type TaskProgressChunk = {
+  taskId: string;
+  type: 'text-delta' | 'error' | 'done' | (string & {});
+  text?: string;
+};
+
+export const UserProfileRefSchema = z.object({ id: z.string() });
+export type UserProfileRef = z.infer<typeof UserProfileRefSchema>;
+
+export const UserSettingsDefaultsSchema = z.object({
+  defaultTemperature: z.number(),
+  defaultMaxTokens: z.number().optional(),
+  defaultTopP: z.number().optional(),
+  defaultPresencePenalty: z.number().optional(),
+  defaultFrequencyPenalty: z.number().optional(),
+  defaultTimeout: z.number().optional(),
+});
+export type UserSettingsDefaults = z.infer<typeof UserSettingsDefaultsSchema>;

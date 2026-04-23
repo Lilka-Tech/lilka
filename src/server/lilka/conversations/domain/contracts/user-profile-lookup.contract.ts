@@ -1,4 +1,4 @@
-import type { UserProfileRef } from '../types/user-profile-ref.type';
+import type { UserProfileRef } from '../dtos/conversation.dto';
 
 /**
  * Port for obtaining (or lazily creating) the current user profile so the

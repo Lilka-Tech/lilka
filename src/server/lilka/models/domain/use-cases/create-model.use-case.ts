@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository } from '../repositories/models.repository';
-import type { ModelCreateData } from '../types/model.type';
+import type { ModelCreateData } from '../dtos/model.dto';
 
 @Injectable()
 export class CreateModelUseCase {

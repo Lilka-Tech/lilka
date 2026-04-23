@@ -1,4 +1,4 @@
-import type { UserSettingsDefaults } from '../types/user-settings-defaults.type';
+import type { UserSettingsDefaults } from '../dtos/conversation.dto';
 
 /**
  * Port for obtaining the default user settings used as fallbacks when the

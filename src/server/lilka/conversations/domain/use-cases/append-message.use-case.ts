@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationShareRepository } from '../repositories/conversation-share.repository';
-import type { ConversationAppendMessageData } from '../types/conversation.type';
+import type { ConversationAppendMessageData } from '../dtos/conversation.dto';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 export type { ConversationAppendMessageData };
