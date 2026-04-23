@@ -1,112 +1,70 @@
 import { describe, expect, it } from 'bun:test';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { ExportAgencyUseCase } from '@/server/lilka/packages/domain/use-cases/export-agency.use-case';
-import { AgencyPackageMapper } from '@/server/lilka/packages/outbound/mappers/agency-package.mapper';
-import { AgentPackageMapper } from '@/server/lilka/packages/outbound/mappers/agent-package.mapper';
-import { SkillPackageMapper } from '@/server/lilka/packages/outbound/mappers/skill-package.mapper';
 
-const loggerMock = { setContext: () => {}, info: () => {} } as any;
+const loggerMock = { setContext: () => {}, info: () => {}, error: () => {} } as any;
 
-function makeAgency() {
+function makePackage(): LilkaPackage {
   return {
-    id: 'agency-1',
-    name: 'My Agency',
-    description: 'A workflow',
-    outputFormat: 'md',
-    enableDirectChat: false,
-    outputPath: '/local/path',
-    triggerFolder: '/watch/path',
-    steps: [
-      {
-        id: 'step-1',
-        name: 'Step 1',
-        description: 'First',
-        order: 0,
-        isQualityGate: false,
-        maxRetries: 3,
-        numberOfReexecutions: null,
-        agent: {
-          id: 'agent-1',
-          name: 'Agent A',
-          description: 'An agent',
-          systemPrompt: 'You help',
-          temperature: 0.7,
-          maxTokens: null,
-          topP: null,
-          presencePenalty: null,
-          frequencyPenalty: null,
-          model: {
-            id: 'model-1',
-            name: 'gpt-4o',
-            provider: { id: 'p1', name: 'openai' },
-          },
-          toolPermissions: [{ toolId: 't1', tool: { id: 't1', name: 'read_file' } }],
-          skills: [
-            {
-              id: 'skill-1',
-              name: 'Coding',
-              description: 'Code skill',
-              group: { id: 'g1', name: 'Dev' },
-              files: [{ id: 'f1', path: 'SKILL.md', content: '# Coding' }],
-            },
-          ],
-        },
-        subAgency: null,
-        returnToStep: null,
-        parent: null,
-        parallelChildren: [],
-      },
-    ],
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'flow', name: 'My Agency' },
+    type: 'agency',
+    exportedAt: new Date(),
+    agency: {
+      name: 'My Agency',
+      description: 'A workflow',
+      outputFormat: 'md',
+      enableDirectChat: false,
+      steps: [],
+    },
+    agents: [],
+    skills: [],
+    commands: [],
+  } as unknown as LilkaPackage;
+}
+
+function makeBuilder(overrides?: { throwOnId?: string }): any {
+  return {
+    buildAgencyPackage: async (id: string, _semver: string) => {
+      if (overrides?.throwOnId && id === overrides.throwOnId) throw new Error(`Agency '${id}' not found`);
+      return makePackage();
+    },
+    buildAgentPackage: async () => makePackage(),
+    buildSkillPackage: async () => makePackage(),
   };
 }
 
-function makeMockPackageRepository(overrides?: { agency?: any }) {
-  const agency = overrides?.agency ?? makeAgency();
-  return {
-    findAgencyForExport: async (id: string) => (id === 'agency-1' ? agency : null),
-    findCommandsByAgentNames: async (_names: string[]) => [],
-  } as any;
-}
-
-const buildUseCase = (repo: any) => new ExportAgencyUseCase(loggerMock, repo, new AgencyPackageMapper(), new AgentPackageMapper(), new SkillPackageMapper());
-
 describe('ExportAgencyUseCase', () => {
-  it('exports an agency with all dependencies', async () => {
-    const useCase = buildUseCase(makeMockPackageRepository());
+  it('delegates to the package builder', async () => {
+    const useCase = new ExportAgencyUseCase(loggerMock, makeBuilder());
 
     const result = await useCase.execute('agency-1');
 
-    expect(result.version).toBe('1.0');
     expect(result.type).toBe('agency');
-    expect(result.exportedAt).toBeDefined();
     expect(result.agency).toBeDefined();
     expect(result.agency!.name).toBe('My Agency');
-    expect(result.agency!.steps).toHaveLength(1);
-    expect(result.agency!.steps[0].agentRef).toBe('Agent A');
-    expect(result.agents).toHaveLength(1);
-    expect(result.agents[0].name).toBe('Agent A');
-    expect(result.skills).toHaveLength(1);
-    expect(result.skills[0].name).toBe('Coding');
-    expect(result.agency).not.toHaveProperty('outputPath');
-    expect(result.agency).not.toHaveProperty('triggerFolder');
   });
 
-  it('deduplicates agents referenced by multiple steps', async () => {
-    const agency = makeAgency();
-    agency.steps.push({
-      ...agency.steps[0],
-      id: 'step-2',
-      name: 'Step 2',
-      order: 1,
-    });
+  it('forwards the provided semver to the builder', async () => {
+    let capturedSemver: string | undefined;
+    const builder = {
+      buildAgencyPackage: async (_id: string, semver: string) => {
+        capturedSemver = semver;
+        return makePackage();
+      },
+      buildAgentPackage: async () => makePackage(),
+      buildSkillPackage: async () => makePackage(),
+    } as any;
 
-    const useCase = buildUseCase(makeMockPackageRepository({ agency }));
+    const useCase = new ExportAgencyUseCase(loggerMock, builder);
+    await useCase.execute('agency-1', '2.3.4');
 
-    const result = await useCase.execute('agency-1');
-    expect(result.agents).toHaveLength(1);
+    expect(capturedSemver).toBe('2.3.4');
   });
 
-  it('throws on non-existent agency', async () => {
-    const useCase = buildUseCase(makeMockPackageRepository());
+  it('propagates builder errors', async () => {
+    const useCase = new ExportAgencyUseCase(loggerMock, makeBuilder({ throwOnId: 'nonexistent' }));
 
     expect(useCase.execute('nonexistent')).rejects.toThrow();
   });

@@ -4,12 +4,8 @@ import { UserSettingsLookupContract } from '../../domain/contracts/user-settings
 import type { UserSettingsDefaults } from '../../domain/types/user-settings-defaults.type';
 
 @Injectable()
-export class UserSettingsLookupAdapter extends UserSettingsLookupContract {
-  constructor(
-    private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
-  ) {
-    super();
-  }
+export class UserSettingsLookupAdapter implements UserSettingsLookupContract {
+  constructor(private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase) {}
 
   async getOrCreateDefault(): Promise<UserSettingsDefaults> {
     const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();

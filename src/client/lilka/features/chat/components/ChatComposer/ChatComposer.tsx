@@ -210,7 +210,14 @@ export function ChatComposer({ onSend, disabled = false, placeholder = 'Pergunte
                   zIndex: 90,
                 }}
               >
-                <MenuItem label="Inserir contexto" disabled title="Em breve: picker de workspace/arquivos" onClick={() => { /* reserved */ }} />
+                <MenuItem
+                  label="Inserir contexto"
+                  disabled
+                  title="Em breve: picker de workspace/arquivos"
+                  onClick={() => {
+                    /* reserved */
+                  }}
+                />
                 <MenuItem label="Adicionar skill" onClick={() => setSubmenu('skills')} />
                 <MenuItem label="Usar template" onClick={() => setSubmenu('templates')} />
               </div>
@@ -281,7 +288,16 @@ function Popover({ title, onBack, children }: { title: string; onBack: () => voi
         <button
           type="button"
           onClick={onBack}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--lk-fg-2)', fontSize: 12 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            border: 0,
+            background: 'transparent',
+            cursor: 'pointer',
+            color: 'var(--lk-fg-2)',
+            fontSize: 12,
+          }}
           aria-label="Voltar"
         >
           <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} /> Voltar

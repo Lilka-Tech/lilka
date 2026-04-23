@@ -1,30 +1,42 @@
 import { describe, expect, it } from 'bun:test';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { ExportSkillUseCase } from '@/server/lilka/packages/domain/use-cases/export-skill.use-case';
-import { SkillPackageMapper } from '@/server/lilka/packages/outbound/mappers/skill-package.mapper';
 
-const loggerMock = { setContext: () => {}, info: () => {} } as any;
+const loggerMock = { setContext: () => {}, info: () => {}, error: () => {} } as any;
 
-function makeStandaloneSkill() {
+function makePackage(): LilkaPackage {
   return {
-    id: 'skill-1',
-    name: 'Coding',
-    description: 'Code skill',
-    group: null,
-    files: [{ id: 'f1', path: 'SKILL.md', content: '# Coding' }],
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'skill', name: 'Coding' },
+    type: 'skill',
+    exportedAt: new Date(),
+    skill: {
+      name: 'Coding',
+      description: 'Code skill',
+      groupName: null,
+      files: [{ path: 'SKILL.md', content: '# Coding' }],
+    },
+    agents: [],
+    skills: [],
+    commands: [],
+  } as unknown as LilkaPackage;
+}
+
+function makeBuilder(overrides?: { throwOnId?: string }): any {
+  return {
+    buildAgencyPackage: async () => makePackage(),
+    buildAgentPackage: async () => makePackage(),
+    buildSkillPackage: async (id: string, _semver: string) => {
+      if (overrides?.throwOnId && id === overrides.throwOnId) throw new Error(`Skill '${id}' not found`);
+      return makePackage();
+    },
   };
 }
 
-function makeMockPackageRepository() {
-  return {
-    findSkillForExport: async (id: string) => (id === 'skill-1' ? makeStandaloneSkill() : null),
-  } as any;
-}
-
-const buildUseCase = (repo: any) => new ExportSkillUseCase(loggerMock, repo, new SkillPackageMapper());
-
 describe('ExportSkillUseCase', () => {
-  it('exports a standalone skill', async () => {
-    const useCase = buildUseCase(makeMockPackageRepository());
+  it('delegates to the package builder', async () => {
+    const useCase = new ExportSkillUseCase(loggerMock, makeBuilder());
 
     const result = await useCase.execute('skill-1');
 
@@ -34,8 +46,8 @@ describe('ExportSkillUseCase', () => {
     expect(result.skill!.files).toHaveLength(1);
   });
 
-  it('throws on non-existent skill', async () => {
-    const useCase = buildUseCase(makeMockPackageRepository());
+  it('propagates builder errors', async () => {
+    const useCase = new ExportSkillUseCase(loggerMock, makeBuilder({ throwOnId: 'nonexistent' }));
 
     expect(useCase.execute('nonexistent')).rejects.toThrow();
   });

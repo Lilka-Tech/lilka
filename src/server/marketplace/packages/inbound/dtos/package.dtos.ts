@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { LilkaPackageSchema } from '@/server/shared/domain/schemas/package-schemas';
+import { LilkaPackageSchema } from '@/server/shared/schemas/package-schemas';
 
-export type { LilkaPackage } from '@/server/shared/domain/schemas/package-schemas';
+export type { LilkaPackage } from '@/server/shared/schemas/package-schemas';
 
 export const QueryExportInput = z.string();
 export const QueryExportOutput = z.record(z.string(), z.any());

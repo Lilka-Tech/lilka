@@ -6,9 +6,8 @@ import { TaskExecutionContract } from './domain/contracts/task-execution.contrac
 import { TriggerServiceContract } from './domain/contracts/trigger-service.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
-import { ActivateTriggerUseCase } from './domain/use-cases/activate-trigger.use-case';
+import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
-import { DeactivateTriggerUseCase } from './domain/use-cases/deactivate-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
@@ -32,8 +31,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
     CreateTriggerUseCase,
     UpdateTriggerUseCase,
     DeleteTriggerUseCase,
-    ActivateTriggerUseCase,
-    DeactivateTriggerUseCase,
+    ChangeTriggerStatusUseCase,
     TriggerWatcherAdapter,
     TriggerCronAdapter,
     TriggerAdapter,
@@ -57,8 +55,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
     CreateTriggerUseCase,
     UpdateTriggerUseCase,
     DeleteTriggerUseCase,
-    ActivateTriggerUseCase,
-    DeactivateTriggerUseCase,
+    ChangeTriggerStatusUseCase,
     TriggerServiceContract,
   ],
 })

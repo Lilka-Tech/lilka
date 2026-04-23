@@ -14,123 +14,60 @@ export class TerminalAdapter implements TerminalServiceContract {
   ) {}
 
   async create(options: { cols: number; rows: number; cwd: string }): Promise<Result<TerminalSession>> {
-    this.logger.info(`cols=${options.cols} rows=${options.rows}`);
-    try {
-      const result = await this.terminalService.create(options);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(result);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `cols=${options.cols} rows=${options.rows}`, async () => {
+      return this.terminalService.create(options);
+    });
   }
 
   async write(sessionId: string, data: string): Promise<Result<void>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
-      await this.terminalService.write(sessionId, data);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
+      return this.terminalService.write(sessionId, data);
+    });
   }
 
   async resize(sessionId: string, size: TerminalResize): Promise<Result<void>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
-      await this.terminalService.resize(sessionId, size);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
+      return this.terminalService.resize(sessionId, size);
+    });
   }
 
   async onData(sessionId: string, callback: (data: string) => void): Promise<Result<void>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
-      await this.terminalService.onData(sessionId, callback);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
+      return this.terminalService.onData(sessionId, callback);
+    });
   }
 
   async offData(sessionId: string, callback: (data: string) => void): Promise<Result<void>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
-      await this.terminalService.offData(sessionId, callback);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
+      return this.terminalService.offData(sessionId, callback);
+    });
   }
 
   async get(sessionId: string): Promise<Result<TerminalSession>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
       const session = this.terminalService.get(sessionId);
       if (!session) {
-        this.logger.info(`completed (not found)`);
-        return ResultHelper.fail(new Error(`Terminal session ${sessionId} not found`));
+        throw new Error(`Terminal session ${sessionId} not found`);
       }
-      this.logger.info(`completed`);
-      return ResultHelper.ok(session);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+      return session;
+    });
   }
 
   async list(): Promise<Result<TerminalSession[]>> {
-    this.logger.info(`input=`);
-    try {
-      const result = await this.terminalService.list();
-      this.logger.info(`completed`);
-      return ResultHelper.ok(result);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `input=`, async () => {
+      return this.terminalService.list();
+    });
   }
 
   async destroy(sessionId: string): Promise<Result<void>> {
-    this.logger.info(`sessionId=${sessionId}`);
-    try {
-      await this.terminalService.destroy(sessionId);
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
+      return this.terminalService.destroy(sessionId);
+    });
   }
 
   async destroyAll(): Promise<Result<void>> {
-    this.logger.info(`input=`);
-    try {
-      await this.terminalService.destroyAll();
-      this.logger.info(`completed`);
-      return ResultHelper.ok(undefined);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `input=`, async () => {
+      return this.terminalService.destroyAll();
+    });
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ProviderService (facade)', () => {

@@ -11,7 +11,7 @@ import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 
 @Injectable()
-export class AgentAdapter extends AgentServiceContract {
+export class AgentAdapter implements AgentServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
@@ -19,9 +19,7 @@ export class AgentAdapter extends AgentServiceContract {
     private readonly createAgentUseCase: CreateAgentUseCase,
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async findById(id: string): Promise<Result<AgentEntity>> {
     this.logger.info(`id=${id}`);

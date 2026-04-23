@@ -4,13 +4,11 @@ import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.re
 import { TaskUsageQueryContract, type TaskUsageRow } from '../../domain/contracts/task-usage-query.contract';
 
 @Injectable()
-export class TaskUsageQueryAdapter extends TaskUsageQueryContract {
+export class TaskUsageQueryAdapter implements TaskUsageQueryContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly taskRepository: TaskRepository,
-  ) {
-    super();
-  }
+  ) {}
 
   async findUsageInPeriod(userProfileId: string, periodStart: Date, periodEnd: Date): Promise<TaskUsageRow[]> {
     this.logger.info(`input=${JSON.stringify({ userProfileId, periodStart, periodEnd })}`);

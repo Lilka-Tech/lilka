@@ -8,14 +8,12 @@ import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-i
 import { WriteAgencyOutputUseCase } from '../../domain/use-cases/write-agency-output.use-case';
 
 @Injectable()
-export class AgencyAdapter extends AgencyServiceContract {
+export class AgencyAdapter implements AgencyServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
     private readonly writeAgencyOutputUseCase: WriteAgencyOutputUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async findById(id: string): Promise<Result<AgencyEntity>> {
     this.logger.info(`id=${id}`);

@@ -4,6 +4,7 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { MessageContract } from './domain/contracts/message.contract';
+import { TaskProgressSerializerContract } from './domain/contracts/task-progress-serializer.contract';
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
@@ -28,6 +29,7 @@ import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
+import { TaskProgressSerializerAdapter } from './outbound/adapters/task-progress-serializer.adapter';
 import { TaskCompletedListener } from './outbound/listeners/task-completed.listener';
 import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.mapper';
 
@@ -56,6 +58,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskAdapter,
     TaskCompletedListener,
     TaskProgressChunkMapper,
+    TaskProgressSerializerAdapter,
     {
       provide: TaskServiceContract,
       useClass: TaskAdapter,
@@ -71,6 +74,10 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     {
       provide: MessageContract,
       useClass: MessageAdapter,
+    },
+    {
+      provide: TaskProgressSerializerContract,
+      useClass: TaskProgressSerializerAdapter,
     },
   ],
   exports: [

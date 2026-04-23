@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'bun:test';
-import { NameResolverService } from '@/server/lilka/packages/domain/services/name-resolver.service';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
-import { PackageImportMapper } from '@/server/lilka/packages/outbound/mappers/package-import.mapper';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const loggerMock = createPinoLoggerMock() as any;
 
-function makeValidSkillPackage() {
+function makeValidSkillPackage(): LilkaPackage {
   return {
-    version: '1.0' as const,
-    type: 'skill' as const,
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'skill', name: 'Imported Skill' },
+    type: 'skill',
     exportedAt: new Date(),
     skill: {
       name: 'Imported Skill',
@@ -23,10 +24,12 @@ function makeValidSkillPackage() {
   };
 }
 
-function makeValidAgentPackage() {
+function makeValidAgentPackage(): LilkaPackage {
   return {
-    version: '1.0' as const,
-    type: 'agent' as const,
+    manifestVersion: '1.0',
+    semver: '1.0.0',
+    entrypoint: { kind: 'agent', name: 'Imported Agent' },
+    type: 'agent',
     exportedAt: new Date(),
     agent: {
       name: 'Imported Agent',
@@ -47,247 +50,155 @@ function makeValidAgentPackage() {
   };
 }
 
-function makeMockRepos() {
-  const created: Record<string, any[]> = {
-    skills: [],
-    skillFiles: [],
-    skillGroups: [],
-    agents: [],
-    agencies: [],
-    steps: [],
-    commands: [],
-    toolPermissions: [],
-  };
-
+function makeMocks() {
   let idCounter = 0;
   const nextId = () => `id-${++idCounter}`;
 
-  const skillGroupRepo = {
-    findOne: async ({ where }: any) => {
-      return created.skillGroups.find((g) => g.name === where.name) ?? null;
-    },
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.skillGroups.push(data);
-      return data;
+  const imported: {
+    skills: string[];
+    agents: Array<{ name: string; modelId: string | null; skillIds: string[] }>;
+    agencies: string[];
+    steps: string[];
+    commands: Array<{ name: string; agentId: string }>;
+  } = { skills: [], agents: [], agencies: [], steps: [], commands: [] };
+
+  const skillImporter = {
+    importSkill: async (skill: any) => {
+      const id = nextId();
+      imported.skills.push(id);
+      return { id };
     },
   } as any;
 
-  const skillRepo = {
-    findOne: async ({ where }: any) => {
-      return created.skills.find((s) => s.name === where.name) ?? null;
-    },
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.skills.push(data);
-      return data;
+  const agentImporter = {
+    importAgent: async (agent: any, _ctx: any, refs: { modelId: string | null; skillIds: string[] }) => {
+      const id = nextId();
+      imported.agents.push({ name: agent.name, modelId: refs.modelId, skillIds: refs.skillIds });
+      return { id };
     },
   } as any;
 
-  const skillFileRepo = {
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.skillFiles.push(data);
-      return data;
+  const commandImporter = {
+    importCommand: async (cmd: any, _ctx: any, refs: { agentId: string }) => {
+      const id = nextId();
+      imported.commands.push({ name: cmd.name, agentId: refs.agentId });
+      return { id };
     },
   } as any;
 
-  const agentRepo = {
-    findOne: async ({ where }: any) => {
-      return created.agents.find((a) => a.name === where.name) ?? null;
-    },
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.agents.push(data);
-      return data;
+  const agencyImporter = {
+    importAgency: async () => {
+      const id = nextId();
+      imported.agencies.push(id);
+      return { id };
     },
   } as any;
 
-  const agencyRepo = {
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.agencies.push(data);
-      return data;
+  const stepImporter = {
+    importStep: async () => {
+      const id = nextId();
+      imported.steps.push(id);
+      return { id };
     },
+    linkReturnToStep: async () => {},
   } as any;
 
-  const stepRepo = {
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.steps.push(data);
-      return data;
-    },
-    update: async () => {},
-  } as any;
-
-  const commandRepo = {
-    create: (data: any) => ({ ...data, id: nextId() }),
-    save: async (data: any) => {
-      created.commands.push(data);
-      return data;
-    },
-  } as any;
-
-  const toolPermissionRepo = {
-    create: (data: any) => data,
-    save: async (data: any) => {
-      created.toolPermissions.push(data);
-      return data;
-    },
-  } as any;
-
-  const mockPackageRepository = {
+  const packageResource = {
+    findAgencyForExport: async () => null,
+    findAgentForExport: async () => null,
+    findSkillForExport: async () => null,
+    findCommandsByAgentNames: async () => [],
     findModelByNameWithProvider: async (name: string) => {
       if (name === 'gpt-4o') return { id: 'model-1', provider: { name: 'openai' } };
       return null;
     },
-    findToolByName: async (name: string) => {
-      if (name === 'read_file') return { id: 'tool-1' };
-      return null;
-    },
+    findToolByName: async () => null,
   } as any;
 
-  const mockValidator = {
+  const validator = {
     validate: async () => ({ valid: true, compatible: true, errors: [], warnings: [] }),
   } as any;
 
-  const repoMap: Record<string, any> = {
-    SkillGroupEntity: skillGroupRepo,
-    SkillEntity: skillRepo,
-    SkillFileEntity: skillFileRepo,
-    AgentEntity: agentRepo,
-    AgencyEntity: agencyRepo,
-    StepEntity: stepRepo,
-    CommandEntity: commandRepo,
-    AgentToolPermissionEntity: toolPermissionRepo,
-  };
-
-  const mockDataSource = {
-    transaction: async (fn: any) =>
-      fn({
-        getRepository: (entity: any) => {
-          const name = entity.name ?? entity.constructor?.name;
-          return repoMap[name] ?? {};
-        },
-      }),
+  const dataSource = {
+    transaction: async (fn: any) => fn({} as any),
   } as any;
 
-  return { created, mockValidator, mockDataSource, mockPackageRepository };
+  return { imported, validator, dataSource, packageResource, skillImporter, agentImporter, commandImporter, agencyImporter, stepImporter };
+}
+
+function buildUseCase(m: ReturnType<typeof makeMocks>) {
+  return new ImportPackageUseCase(
+    loggerMock,
+    m.dataSource,
+    m.validator,
+    m.packageResource,
+    m.skillImporter,
+    m.agentImporter,
+    m.commandImporter,
+    m.agencyImporter,
+    m.stepImporter,
+  );
 }
 
 describe('ImportPackageUseCase', () => {
   it('imports a skill package', async () => {
-    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
+    const m = makeMocks();
+    const useCase = buildUseCase(m);
 
     const result = await useCase.execute(makeValidSkillPackage());
 
     expect(result.createdIds.skills).toHaveLength(1);
     expect(result.warnings).toHaveLength(0);
-    expect(created.skills[0].name).toBe('Imported Skill');
-    expect(created.skillFiles[0].path).toBe('SKILL.md');
-  });
-
-  it('creates skill group if it does not exist', async () => {
-    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
-
-    await useCase.execute(makeValidSkillPackage());
-
-    expect(created.skillGroups).toHaveLength(1);
-    expect(created.skillGroups[0].name).toBe('Dev');
+    expect(m.imported.skills).toHaveLength(1);
   });
 
   it('imports an agent package with dependencies', async () => {
-    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
+    const m = makeMocks();
+    const useCase = buildUseCase(m);
 
     const result = await useCase.execute(makeValidAgentPackage());
 
     expect(result.createdIds.agents).toHaveLength(1);
     expect(result.createdIds.skills).toHaveLength(1);
     expect(result.createdIds.commands).toHaveLength(1);
-    expect(created.agents[0].name).toBe('Imported Agent');
-    expect(created.commands[0].name).toBe('Run');
+    expect(m.imported.agents[0].name).toBe('Imported Agent');
+    expect(m.imported.agents[0].modelId).toBe('model-1');
+    expect(m.imported.commands[0].name).toBe('Run');
   });
 
-  it('adds warning for unresolved model', async () => {
-    const { mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    mockValidator.validate = async () => ({
+  it('propagates validator warnings', async () => {
+    const m = makeMocks();
+    m.validator.validate = async () => ({
       valid: true,
       compatible: false,
       errors: [],
       warnings: ['Agent uses unknown model'],
     });
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
+    const useCase = buildUseCase(m);
 
     const result = await useCase.execute(makeValidAgentPackage());
     expect(result.warnings).toContain('Agent uses unknown model');
   });
 
   it('rejects invalid package', async () => {
-    const { mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    mockValidator.validate = async () => ({
+    const m = makeMocks();
+    m.validator.validate = async () => ({
       valid: false,
       compatible: false,
       errors: ['Broken ref'],
       warnings: [],
     });
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
+    const useCase = buildUseCase(m);
 
     expect(useCase.execute(makeValidSkillPackage())).rejects.toThrow('Broken ref');
   });
 
-  it('renames on name conflict', async () => {
-    const { created, mockValidator, mockDataSource, mockPackageRepository } = makeMockRepos();
-    created.skills.push({ id: 'existing', name: 'Imported Skill' });
+  it('resolves modelId to null when provider mismatch', async () => {
+    const m = makeMocks();
+    m.packageResource.findModelByNameWithProvider = async () => ({ id: 'model-1', provider: { name: 'anthropic' } });
+    const useCase = buildUseCase(m);
 
-    const useCase = new ImportPackageUseCase(
-      loggerMock,
-      mockDataSource,
-      mockValidator,
-      mockPackageRepository,
-      new PackageImportMapper(),
-      new NameResolverService(loggerMock),
-    );
-    await useCase.execute(makeValidSkillPackage());
-
-    const newSkill = created.skills.find((s) => s.name === 'Imported Skill (imported)');
-    expect(newSkill).toBeDefined();
+    await useCase.execute(makeValidAgentPackage());
+    expect(m.imported.agents[0].modelId).toBeNull();
   });
 });

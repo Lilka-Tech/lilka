@@ -2,10 +2,10 @@ import { Injectable, InternalServerErrorException, ServiceUnavailableException }
 import { createTRPCProxyClient, httpLink } from '@trpc/client';
 import { PinoLogger } from 'nestjs-pino';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
-import type { LilkaPackage } from '@/server/shared/domain/schemas/package-schemas';
-import { LilkaPackageSchema } from '@/server/shared/domain/schemas/package-schemas';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
+import type { LilkaPackage } from '@/server/shared/schemas/package-schemas';
+import { LilkaPackageSchema } from '@/server/shared/schemas/package-schemas';
 import { MarketplaceContract } from '../../domain/contracts/marketplace.contract';
 import type {
   BrowseListingsInput,

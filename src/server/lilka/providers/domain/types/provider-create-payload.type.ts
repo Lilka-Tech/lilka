@@ -1,4 +1,4 @@
-import type { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import type { ProviderName } from '@/server/shared/enums/provider-name.enum';
 
 export type ProviderCreatePayload = {
   name: ProviderName;

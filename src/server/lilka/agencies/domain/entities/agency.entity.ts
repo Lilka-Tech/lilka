@@ -1,4 +1,3 @@
-import { StepEntity } from '@server/lilka/steps/domain/entities/step.entity';
 import { Column, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 
 @Entity()
@@ -33,15 +32,6 @@ export class AgencyEntity {
     (agency) => agency.parentAgency,
   )
   childAgencies!: Relation<AgencyEntity[]>;
-
-  @OneToMany(
-    () => StepEntity,
-    (step) => step.agency,
-    {
-      cascade: true,
-    },
-  )
-  steps!: Relation<StepEntity>[];
 
   @Column({ nullable: true })
   triggerFolder?: string;

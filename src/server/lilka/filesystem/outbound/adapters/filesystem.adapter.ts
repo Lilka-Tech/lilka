@@ -14,7 +14,7 @@ import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
 
 @Injectable()
-export class FilesystemAdapter extends FilesystemServiceContract {
+export class FilesystemAdapter implements FilesystemServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly listDirectoryUseCase: ListDirectoryUseCase,
@@ -25,9 +25,7 @@ export class FilesystemAdapter extends FilesystemServiceContract {
     private readonly deleteFileUseCase: DeleteFileUseCase,
     private readonly moveFileUseCase: MoveFileUseCase,
     private readonly searchFilesUseCase: SearchFilesUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async listDirectory(dirPath: string): Promise<Result<DirectoryEntry[]>> {
     this.logger.info({ dirPath }, 'Listing directory');

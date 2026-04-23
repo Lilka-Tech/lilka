@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { UpdateProfileInput } from '@/server/shared/domain/schemas';
+import type { UpdateProfileInput } from '@/server/shared/schemas';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
 import { MarketplaceUserRepository } from '../repositories/marketplace-user.repository';
 

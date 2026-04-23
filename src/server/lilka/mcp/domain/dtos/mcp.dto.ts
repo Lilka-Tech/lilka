@@ -35,10 +35,3 @@ export const MutationCreateMcpInput = McpDto.MutationCreateMcpInput;
 export const MutationUpdateMcpInput = McpDto.MutationUpdateMcpInput;
 export const MutationDeleteMcpInput = McpDto.MutationDeleteMcpInput;
 export const QueryMcpByIdInput = McpDto.QueryMcpByIdInput;
-
-import { McpResponseDto } from '../../inbound/response-dtos/mcp.response-dto';
-export const MutationCreateMcpOutput = McpResponseDto.MutationCreateMcpOutput;
-export const MutationUpdateMcpOutput = McpResponseDto.MutationUpdateMcpOutput;
-export const MutationDeleteMcpOutput = McpResponseDto.MutationDeleteMcpOutput;
-export const QueryMcpsOutput = McpResponseDto.QueryMcpsOutput;
-export const QueryMcpByIdOutput = McpResponseDto.QueryMcpByIdOutput;

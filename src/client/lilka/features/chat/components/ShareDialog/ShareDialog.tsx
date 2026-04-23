@@ -60,7 +60,7 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
         setError(err instanceof Error ? err.message : String(err));
       });
     // biome-ignore lint/correctness/useExhaustiveDependencies: re-create only on open/conversation change
-  }, [isOpen, conversationId]);
+  }, [isOpen, conversationId, createShareLinkMutation.mutateAsync]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -73,9 +73,7 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
 
   if (!isOpen) return null;
 
-  const shareUrl = shareState
-    ? (typeof window === 'undefined' ? `/share/${shareState.token}` : `${window.location.origin}/share/${shareState.token}`)
-    : '';
+  const shareUrl = shareState ? (typeof window === 'undefined' ? `/share/${shareState.token}` : `${window.location.origin}/share/${shareState.token}`) : '';
 
   const handleCopy = async () => {
     if (!shareUrl) return;

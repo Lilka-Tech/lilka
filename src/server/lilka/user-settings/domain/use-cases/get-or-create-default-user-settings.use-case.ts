@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
+
+type UserSettingsWithPreferences = UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] };
 
 @Injectable()
 export class GetOrCreateDefaultUserSettingsUseCase {
@@ -10,18 +13,20 @@ export class GetOrCreateDefaultUserSettingsUseCase {
     private readonly userSettingsRepository: UserSettingsRepository,
   ) {}
 
-  async execute(): Promise<UserSettingsEntity> {
+  async execute(): Promise<UserSettingsWithPreferences> {
     this.logger.info('Fetching or creating default user settings');
-    let settings = await this.userSettingsRepository.findFirstWithPreferences();
-    if (!settings) {
-      this.logger.info('Default settings not found, creating new draft');
-      settings = this.userSettingsRepository.createSettingsDraft({
-        toolExecutionMode: 'auto',
-        enableStreaming: true,
-      });
-      settings = await this.userSettingsRepository.saveSettings(settings);
+    const existing = await this.userSettingsRepository.findFirstWithPreferences();
+    if (existing) {
+      this.logger.info('Completed fetching or creating default user settings');
+      return existing;
     }
+    this.logger.info('Default settings not found, creating new draft');
+    const draft = this.userSettingsRepository.createSettingsDraft({
+      toolExecutionMode: 'auto',
+      enableStreaming: true,
+    });
+    const saved = await this.userSettingsRepository.saveSettings(draft);
     this.logger.info('Completed fetching or creating default user settings');
-    return settings;
+    return Object.assign(saved, { modelPreferences: [] as ModelPreferenceEntity[] });
   }
 }

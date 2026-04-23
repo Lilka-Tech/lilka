@@ -6,14 +6,12 @@ import { AgencySnapshotterContract } from '../../domain/contracts/agency-snapsho
 import type { SnapshotData, StepSnapshotData } from '../../domain/types/snapshot.type';
 
 @Injectable()
-export class AgencySnapshotterAdapter extends AgencySnapshotterContract {
+export class AgencySnapshotterAdapter implements AgencySnapshotterContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
     private readonly queryStepsByAgencyUseCase: QueryStepsByAgencyUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async takeSnapshot(agencyId: string): Promise<SnapshotData> {
     this.logger.info(`agencyId=${agencyId}`);

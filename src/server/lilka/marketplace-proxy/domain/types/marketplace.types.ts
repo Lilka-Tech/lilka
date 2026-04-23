@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LilkaPackageSchema } from '@/server/shared/domain/schemas/package-schemas';
+import { LilkaPackageSchema } from '@/server/shared/schemas/package-schemas';
 
 export const ListingTypeSchema = z.enum(['agency', 'agent', 'skill']);
 export const ListingStatusSchema = z.enum(['draft', 'published', 'unlisted']);

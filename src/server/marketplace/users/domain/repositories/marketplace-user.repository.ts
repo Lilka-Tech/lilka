@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ListingEntity } from '@server/marketplace/listings/domain/entities/listing.entity';
 import { Repository } from 'typeorm';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
 import type { MarketplaceUserCreatePayload } from '../types/marketplace-user-create-payload.type';
@@ -10,8 +9,6 @@ export class MarketplaceUserRepository {
   constructor(
     @InjectRepository(MarketplaceUserEntity)
     private readonly userRepo: Repository<MarketplaceUserEntity>,
-    @InjectRepository(ListingEntity)
-    private readonly listingRepo: Repository<ListingEntity>,
   ) {}
 
   async findByAuth0Id(auth0Id: string): Promise<MarketplaceUserEntity | null> {
@@ -28,11 +25,5 @@ export class MarketplaceUserRepository {
 
   async save(user: MarketplaceUserEntity): Promise<MarketplaceUserEntity> {
     return this.userRepo.save(user);
-  }
-
-  async countPublishedListingsBySeller(sellerId: string): Promise<number> {
-    return this.listingRepo.count({
-      where: { sellerId, status: 'published' },
-    });
   }
 }

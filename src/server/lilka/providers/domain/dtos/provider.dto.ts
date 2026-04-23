@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 
 export class ProviderDtoHelper {
   static CreateProviderSchema = z.object({
@@ -30,10 +30,3 @@ export const MutationCreateProviderInput = ProviderDtoHelper.MutationCreateProvi
 export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProviderInput;
 export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
 export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
-
-import { ProviderResponseDto } from '../../inbound/response-dtos/provider.response-dto';
-export const MutationCreateProviderOutput = ProviderResponseDto.MutationCreateProviderResponse;
-export const MutationUpdateProviderOutput = ProviderResponseDto.MutationUpdateProviderResponse;
-export const MutationDeleteProviderOutput = ProviderResponseDto.MutationDeleteProviderResponse;
-export const QueryProvidersOutput = ProviderResponseDto.QueryProvidersResponse;
-export const QueryProviderByIdOutput = ProviderResponseDto.QueryProviderByIdResponse;

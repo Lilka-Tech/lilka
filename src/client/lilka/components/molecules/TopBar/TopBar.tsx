@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Chip, Icon, type IconName } from '@/client/lilka/components/atoms';
+
 export type { IconName } from '@/client/lilka/components/atoms';
 
 export interface TopBarTabDef {
@@ -78,9 +79,7 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
               >
                 {t.icon && <Icon name={t.icon} size="sm" aria-hidden="true" />}
                 {t.label}
-                {t.count != null && (
-                  <Chip style={{ height: 16, fontSize: 10 }}>{t.count}</Chip>
-                )}
+                {t.count != null && <Chip style={{ height: 16, fontSize: 10 }}>{t.count}</Chip>}
               </button>
             );
           })}

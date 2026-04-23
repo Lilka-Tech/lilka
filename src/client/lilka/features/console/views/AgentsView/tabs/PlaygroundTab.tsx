@@ -68,7 +68,7 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
       cancelled = true;
     };
     // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable across renders
-  }, [agent.id]);
+  }, [agent.id, agent.name, createConversationMutation.mutateAsync]);
 
   const reset = async () => {
     if (conversationId) {
@@ -118,7 +118,12 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
           </div>
         </Card>
         <Card title="Eval" subtitle="Rodar testes regressivos">
-          <Button style={{ width: '100%', justifyContent: 'center' }} leftIcon={<Icon name="Play" size="sm" />} disabled title="Suite de eval — depende do módulo de eval-runner">
+          <Button
+            style={{ width: '100%', justifyContent: 'center' }}
+            leftIcon={<Icon name="Play" size="sm" />}
+            disabled
+            title="Suite de eval — depende do módulo de eval-runner"
+          >
             Rodar suite
           </Button>
           <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 8, textAlign: 'center' }}>último resultado: indisponível</div>
@@ -141,7 +146,10 @@ function PlaygroundChat({ conversationId, agentId }: { conversationId: string; a
         )}
       </div>
       {error && (
-        <div role="alert" style={{ padding: '6px 16px', fontSize: 11.5, color: 'var(--lk-err)', background: 'var(--lk-bg-2)', borderTop: '1px solid var(--lk-border)' }}>
+        <div
+          role="alert"
+          style={{ padding: '6px 16px', fontSize: 11.5, color: 'var(--lk-err)', background: 'var(--lk-bg-2)', borderTop: '1px solid var(--lk-border)' }}
+        >
           {error.message}
         </div>
       )}

@@ -1,7 +1,6 @@
-import { Column, Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Column, Entity, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { AgentToolPermissionEntity } from './agent-tool-permission.entity';
 
 @Entity()
 export class AgentEntity {
@@ -19,12 +18,6 @@ export class AgentEntity {
 
   @ManyToOne(() => ModelEntity, { nullable: true })
   model?: Relation<ModelEntity>;
-
-  @OneToMany(
-    () => AgentToolPermissionEntity,
-    (permission) => permission.agent,
-  )
-  toolPermissions!: Relation<AgentToolPermissionEntity>[];
 
   @ManyToMany(() => SkillEntity)
   @JoinTable({

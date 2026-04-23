@@ -8,15 +8,13 @@ import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-ca
 import { ImportPackageUseCase } from '../../domain/use-cases/import-package.use-case';
 
 @Injectable()
-export class PackageAdapter extends PackageServiceContract {
+export class PackageAdapter implements PackageServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly exportAgencyUseCase: ExportAgencyUseCase,
     private readonly importPackageUseCase: ImportPackageUseCase,
     private readonly packageValidatorService: PackageValidatorService,
-  ) {
-    super();
-  }
+  ) {}
 
   async exportPackage(agencyId: string): Promise<Result<string>> {
     this.logger.info({ agencyId }, 'Exporting agency package');

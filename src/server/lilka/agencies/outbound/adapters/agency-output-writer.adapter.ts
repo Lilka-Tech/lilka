@@ -10,10 +10,8 @@ const TIMESTAMP_LENGTH = 19;
 const NAME_MAX_LENGTH = 50;
 
 @Injectable()
-export class AgencyOutputWriterAdapter extends AgencyOutputWriterContract {
-  constructor(private readonly logger: PinoLogger) {
-    super();
-  }
+export class AgencyOutputWriterAdapter implements AgencyOutputWriterContract {
+  constructor(private readonly logger: PinoLogger) {}
 
   async writeOutputFile(agency: AgencyEntity, output: string): Promise<void> {
     if (!agency.outputPath) return;

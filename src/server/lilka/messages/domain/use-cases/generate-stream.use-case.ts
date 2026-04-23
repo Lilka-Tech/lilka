@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
+import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { CommandContract } from '../contracts/command.contract';

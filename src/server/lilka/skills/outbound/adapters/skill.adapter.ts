@@ -6,14 +6,12 @@ import { SkillRepository } from '../../domain/repositories/skill.repository';
 import { SkillGroupRepository } from '../../domain/repositories/skill-group.repository';
 
 @Injectable()
-export class SkillAdapter extends SkillServiceContract {
+export class SkillAdapter implements SkillServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly skillRepository: SkillRepository,
     private readonly skillGroupRepository: SkillGroupRepository,
-  ) {
-    super();
-  }
+  ) {}
 
   async findByIds(ids: string[]): Promise<SkillEntity[]> {
     this.logger.info({ count: ids.length }, 'Fetching skills by IDs');

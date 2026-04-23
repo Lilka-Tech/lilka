@@ -1,19 +1,9 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { ModelPreferenceEntity } from './model-preference.entity';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()
 export class UserSettingsEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
-
-  @OneToMany(
-    () => ModelPreferenceEntity,
-    (pref) => pref.userSettings,
-    {
-      cascade: true,
-    },
-  )
-  modelPreferences!: ModelPreferenceEntity[];
 
   @Column({ default: 'auto' })
   toolExecutionMode!: 'auto' | 'manual';

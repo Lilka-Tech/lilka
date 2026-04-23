@@ -136,10 +136,13 @@ describe('Package Roundtrip', () => {
 
     const importedAgency = await agencyRepo.findOne({
       where: { id: result.createdIds.agencies[0] },
-      relations: ['steps', 'steps.agent'],
     });
     expect(importedAgency).not.toBeNull();
-    expect(importedAgency!.steps).toHaveLength(1);
-    expect(importedAgency!.steps[0].agent).toBeDefined();
+    const importedSteps = await stepRepo.find({
+      where: { agencyId: importedAgency!.id },
+      relations: ['agent'],
+    });
+    expect(importedSteps).toHaveLength(1);
+    expect(importedSteps[0].agent).toBeDefined();
   });
 });

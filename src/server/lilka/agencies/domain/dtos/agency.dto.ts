@@ -49,13 +49,3 @@ export const MutationUpdateAgencyInput = AgencyDto.MutationUpdateAgencyInput;
 export const MutationDeleteAgencyInput = AgencyDto.MutationDeleteAgencyInput;
 export const MutationWriteAgencyOutputInput = AgencyDto.MutationWriteAgencyOutputInput;
 export const QueryAgencyByIdInput = AgencyDto.QueryAgencyByIdInput;
-
-export { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
-
-import { AgencyResponseDto } from '../../inbound/response-dtos/agency.response-dto';
-export const MutationCreateAgencyOutput = AgencyResponseDto.MutationCreateAgencyOutput;
-export const MutationUpdateAgencyOutput = AgencyResponseDto.MutationUpdateAgencyOutput;
-export const MutationDeleteAgencyOutput = AgencyResponseDto.MutationDeleteAgencyOutput;
-export const QueryAgenciesOutput = AgencyResponseDto.QueryAgenciesOutput;
-export const QueryAgencyByIdOutput = AgencyResponseDto.QueryAgencyByIdOutput;
-export type AgencyDtoType = z.infer<typeof AgencyResponseDto.AgencyResponse>;

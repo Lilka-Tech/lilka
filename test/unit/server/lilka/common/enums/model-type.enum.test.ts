@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ModelType } from '@/server/shared/domain/enums/model-type.enum';
+import { ModelType } from '@/server/shared/enums/model-type.enum';
 
 describe('ModelType', () => {
   it('has TEXT, IMAGE, and AUDIO values', () => {

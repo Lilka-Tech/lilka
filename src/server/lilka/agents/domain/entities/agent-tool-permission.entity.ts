@@ -11,17 +11,9 @@ export class AgentToolPermissionEntity {
   @PrimaryColumn()
   toolId!: string;
 
-  @ManyToOne(
-    () => AgentEntity,
-    (agent) => agent.toolPermissions,
-    { onDelete: 'CASCADE' },
-  )
+  @ManyToOne(() => AgentEntity, { onDelete: 'CASCADE' })
   agent!: Relation<AgentEntity>;
 
-  @ManyToOne(
-    () => ToolEntity,
-    (tool) => tool.toolPermissions,
-    { onDelete: 'CASCADE' },
-  )
+  @ManyToOne(() => ToolEntity, { onDelete: 'CASCADE' })
   tool!: Relation<ToolEntity>;
 }

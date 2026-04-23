@@ -98,15 +98,3 @@ export const DeleteSkillFileByIdInput = SkillDto.DeleteSkillFileByIdInput;
 export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
-
-import { SkillResponseDto } from '../../inbound/response-dtos/skill.response-dto';
-export const MutationCreateSkillOutput = SkillResponseDto.MutationCreateSkillOutput;
-export const MutationUpdateSkillOutput = SkillResponseDto.MutationUpdateSkillOutput;
-export const MutationDeleteSkillOutput = SkillResponseDto.MutationDeleteSkillOutput;
-export const QuerySkillsOutput = SkillResponseDto.QuerySkillsOutput;
-export const QuerySkillByIdOutput = SkillResponseDto.QuerySkillByIdOutput;
-export const QuerySkillFilesOutput = SkillResponseDto.QuerySkillFilesOutput;
-export const FindOnlineSkillsQueryOutput = SkillResponseDto.FindOnlineSkillsQueryOutput;
-export const InstallSkillMutationOutput = SkillResponseDto.InstallSkillMutationOutput;
-export const DeleteSkillFileMutationOutput = SkillResponseDto.DeleteSkillFileMutationOutput;
-export const SkillFileSchema = SkillResponseDto.SkillFileResponse;

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { PackageRepository } from '../repositories/package.repository';
+import { PackageResourceContract } from '../contracts/package-resource.contract';
 import type { LilkaPackage, PackageAgency, PackageAgent, PackageStep, PackageValidationResult } from '../types/package.types';
 
 @Injectable()
 export class PackageValidatorService {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly packagesRepository: PackageRepository,
+    private readonly packagesResource: PackageResourceContract,
   ) {}
 
   async validate(pkg: LilkaPackage): Promise<PackageValidationResult> {
@@ -89,13 +89,13 @@ export class PackageValidatorService {
   private async resolveExternalRefs(agents: PackageAgent[], warnings: string[]): Promise<void> {
     for (const agent of agents) {
       if (agent.modelRef) {
-        const model = await this.packagesRepository.findModelByNameWithProvider(agent.modelRef.modelName);
+        const model = await this.packagesResource.findModelByNameWithProvider(agent.modelRef.modelName);
         if (!model || model.provider.name !== agent.modelRef.providerName) {
           warnings.push(`Agent '${agent.name}' uses model '${agent.modelRef.modelName}' (${agent.modelRef.providerName}) which is not configured locally`);
         }
       }
       for (const toolRef of agent.toolRefs) {
-        const tool = await this.packagesRepository.findToolByName(toolRef.toolName);
+        const tool = await this.packagesResource.findToolByName(toolRef.toolName);
         if (!tool) {
           warnings.push(`Agent '${agent.name}' references tool '${toolRef.toolName}' which does not exist locally`);
         }

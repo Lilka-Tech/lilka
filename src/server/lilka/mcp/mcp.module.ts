@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { McpServiceContract } from './domain/contracts/mcp-service.contract';
+import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpRegistry } from './domain/services/mcp.registry';
@@ -18,6 +19,7 @@ import { McpRouter } from './inbound/routers/mcp.router';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { McpAdapter } from './outbound/adapters/mcp.adapter';
 import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
+import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([McpEntity]), ToolsModule],
@@ -28,6 +30,7 @@ import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
     McpFormatter,
     McpLifecycleAdapter,
     McpAdapter,
+    ToolRegistryAdapter,
     QueryMcpsUseCase,
     QueryMcpByIdUseCase,
     CreateMcpUseCase,
@@ -42,6 +45,10 @@ import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
     {
       provide: EventPublisherContract,
       useClass: EventPublisherAdapter,
+    },
+    {
+      provide: ToolRegistryContract,
+      useClass: ToolRegistryAdapter,
     },
   ],
   exports: [McpServiceContract, McpRegistry, QueryMcpsUseCase, QueryMcpByIdUseCase, CreateMcpUseCase, UpdateMcpUseCase, DeleteMcpUseCase],

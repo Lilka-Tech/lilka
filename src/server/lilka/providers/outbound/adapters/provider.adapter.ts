@@ -6,13 +6,11 @@ import { ProviderServiceContract } from '../../domain/contracts/provider-service
 import { ProviderService } from '../../domain/services/provider.service';
 
 @Injectable()
-export class ProviderAdapter extends ProviderServiceContract {
+export class ProviderAdapter implements ProviderServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly providerService: ProviderService,
-  ) {
-    super();
-  }
+  ) {}
 
   async syncAllModels(): Promise<Result<{ synced: number; failed: Array<{ provider: string; error: string }> }>> {
     this.logger.info(`input=`);

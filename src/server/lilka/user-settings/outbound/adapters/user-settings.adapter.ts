@@ -7,24 +7,15 @@ import type { UserSettingsEntity } from '../../domain/entities/user-settings.ent
 import { GetOrCreateDefaultUserSettingsUseCase } from '../../domain/use-cases/get-or-create-default-user-settings.use-case';
 
 @Injectable()
-export class UserSettingsAdapter extends UserSettingsServiceContract {
+export class UserSettingsAdapter implements UserSettingsServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async getOrCreateDefault(): Promise<Result<UserSettingsEntity>> {
-    this.logger.info('Getting default user settings');
-    try {
-      const result = await this.getOrCreateDefaultUserSettingsUseCase.execute();
-      this.logger.info('completed');
-      return ResultHelper.ok(result);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, 'Getting default user settings', async () => {
+      return this.getOrCreateDefaultUserSettingsUseCase.execute();
+    });
   }
 }

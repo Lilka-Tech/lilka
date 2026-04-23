@@ -139,14 +139,12 @@ const RULES: Array<{
 ];
 
 @Injectable()
-export class ScoutClassifierAdapter extends ScoutClassifierContract {
+export class ScoutClassifierAdapter implements ScoutClassifierContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
     private readonly env: EnvAdapter,
-  ) {
-    super();
-  }
+  ) {}
 
   async classify(files: FileMeta[]): Promise<ClassificationResult[]> {
     if (files.length === 0) return [];
@@ -215,7 +213,10 @@ export class ScoutClassifierAdapter extends ScoutClassifierContract {
     };
   }
 
-  private async classifyWithLlm(files: FileMeta[], config: { providerName: string; modelName: string; apiKey: string; baseUrl: string }): Promise<ClassificationResult[]> {
+  private async classifyWithLlm(
+    files: FileMeta[],
+    config: { providerName: string; modelName: string; apiKey: string; baseUrl: string },
+  ): Promise<ClassificationResult[]> {
     const model = this.aiPort.getModelInstance({
       name: config.modelName,
       provider: { name: config.providerName, apiKey: config.apiKey, baseUrl: config.baseUrl },

@@ -8,14 +8,12 @@ import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 
 @Injectable()
-export class ModelAdapter extends ModelServiceContract {
+export class ModelAdapter implements ModelServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryModelByIdUseCase: QueryModelByIdUseCase,
     private readonly queryModelsByProviderUseCase: QueryModelsByProviderUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async findById(id: string): Promise<Result<ModelEntity | null>> {
     this.logger.info({ id }, 'Fetching model by id');

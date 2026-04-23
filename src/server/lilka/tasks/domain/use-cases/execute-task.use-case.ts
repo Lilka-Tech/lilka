@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
-import { TaskProgressChunkMapper } from '../../outbound/mappers/task-progress-chunk.mapper';
+import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
+import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
 import { TaskStreamService } from '../services/task-stream.service';
+import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
 
 class TaskCancelledError extends Error {
   constructor() {
@@ -26,7 +26,7 @@ export class ExecuteTaskUseCase {
     private readonly agencyService: AgencyContract,
     private readonly eventPublisher: EventPublisherContract,
     private readonly stream: TaskStreamService,
-    private readonly taskProgressChunkMapper: TaskProgressChunkMapper,
+    private readonly taskProgressSerializer: TaskProgressSerializerContract,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -165,7 +165,7 @@ export class ExecuteTaskUseCase {
   private forwardChunk(taskId: string, chunk: DomainStreamChunk) {
     if (!('type' in chunk)) return;
 
-    const progressChunk: TaskProgressChunk | null = this.taskProgressChunkMapper.mapChunk(taskId, chunk);
+    const progressChunk: TaskProgressChunk | null = this.taskProgressSerializer.serialize(taskId, chunk);
     if (progressChunk) {
       this.stream.publishChunk(progressChunk);
     }

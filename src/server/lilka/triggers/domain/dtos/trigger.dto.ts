@@ -101,12 +101,3 @@ export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
 
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
-
-import { TriggerResponseDto } from '../../inbound/response-dtos/trigger.response-dto';
-export const MutationCreateTriggerOutput = TriggerResponseDto.MutationCreateTriggerResponse;
-export const MutationUpdateTriggerOutput = TriggerResponseDto.MutationUpdateTriggerResponse;
-export const MutationDeleteTriggerOutput = TriggerResponseDto.MutationDeleteTriggerResponse;
-export const QueryTriggersOutput = TriggerResponseDto.QueryTriggersResponse;
-export const QueryTriggerByIdOutput = TriggerResponseDto.QueryTriggerByIdResponse;
-export const QueryValidateCronOutput = TriggerResponseDto.QueryValidateCronResponse;
-export type TriggerDto = z.infer<typeof TriggerResponseDto.TriggerResponse>;

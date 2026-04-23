@@ -5,13 +5,11 @@ import { StepEntity } from '../../domain/entities/step.entity';
 import { QueryStepsByAgencyUseCase } from '../../domain/use-cases/query-steps-by-agency.use-case';
 
 @Injectable()
-export class StepAdapter extends StepServiceContract {
+export class StepAdapter implements StepServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryStepsByAgencyUseCase: QueryStepsByAgencyUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`agencyId=${agencyId}`);

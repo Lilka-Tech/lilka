@@ -18,7 +18,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { createOllama } from 'ollama-ai-provider-v2';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 
 @Injectable()
 export class AiPort {

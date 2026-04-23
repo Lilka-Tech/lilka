@@ -3,7 +3,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
+import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { McpEntity } from '../entities/mcp.entity';
 
 const MCP_CONNECTION_TIMEOUT_MS = 10_000;

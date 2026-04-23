@@ -8,7 +8,7 @@ import {
   QueryModelByIdInput,
   QueryModelsByProviderInput,
 } from '@/server/lilka/models/domain/dtos/model.dto';
-import { ModelType } from '@/server/shared/domain/enums/model-type.enum';
+import { ModelType } from '@/server/shared/enums/model-type.enum';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
 import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.use-case';

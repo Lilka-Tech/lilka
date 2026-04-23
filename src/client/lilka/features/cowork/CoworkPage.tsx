@@ -135,7 +135,7 @@ export function CoworkPage() {
     }, 2000);
     return () => clearTimeout(timer);
     // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable
-  }, [fullPath, enriched.isError, enriched.isLoading]);
+  }, [fullPath, enriched.isError, enriched.isLoading, markPathSeenMutation.mutate]);
 
   // Boot fallback: if the default `~/Downloads` errors (missing on this
   // machine), reroute to `~` once. The flag prevents a retry storm if `~`
@@ -243,8 +243,8 @@ export function CoworkPage() {
     setBanner(null);
     try {
       const payload = picks
-        .filter((p) => !p.isDirectory && p.classification?.kind)
-        .map((p) => ({ path: p.path, kind: p.classification!.kind! }));
+        .filter((p): p is EnrichedFile & { classification: { kind: string } } => !p.isDirectory && !!p.classification?.kind)
+        .map((p) => ({ path: p.path, kind: p.classification.kind }));
       if (payload.length === 0) {
         setBanner({ tone: 'warn', message: 'Nenhuma sugestão aplicável (faltam classificações com kind).' });
         return;

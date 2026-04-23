@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { type AgencyStepView, StepLookupContract } from '../contracts/step-lookup.contract';
 import { AgencyEntity } from '../entities/agency.entity';
+
+export type AgencyWithSteps = AgencyEntity & { steps: AgencyStepView[] };
 
 @Injectable()
 export class AgencyRepository {
@@ -10,21 +13,38 @@ export class AgencyRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(AgencyEntity)
     private readonly repo: Repository<AgencyEntity>,
+    private readonly stepLookup: StepLookupContract,
   ) {}
 
-  async findAll(): Promise<AgencyEntity[]> {
+  private async hydrateSteps(agency: AgencyEntity, options: { deep: boolean }): Promise<AgencyWithSteps> {
+    const steps = await this.stepLookup.findByAgencyId(agency.id, { deep: options.deep });
+    return Object.assign(agency, { steps });
+  }
+
+  async findAll(): Promise<AgencyWithSteps[]> {
     this.logger.info('input={}');
-    const result = this.repo.find({ relations: ['steps', 'parentAgency'] });
+    const agencies = await this.repo.find({ relations: ['parentAgency'] });
+    if (agencies.length === 0) {
+      this.logger.info('completed');
+      return agencies.map((agency) => Object.assign(agency, { steps: [] as AgencyStepView[] }));
+    }
+    const bucket = await this.stepLookup.findByAgencyIds(agencies.map((a) => a.id));
+    const result = agencies.map((agency) => Object.assign(agency, { steps: bucket.get(agency.id) ?? [] }));
     this.logger.info('completed');
     return result;
   }
 
-  async findById(id: string): Promise<AgencyEntity | null> {
+  async findById(id: string): Promise<AgencyWithSteps | null> {
     this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({
+    const agency = await this.repo.findOne({
       where: { id: id as string },
-      relations: ['steps', 'steps.agent', 'steps.subAgency', 'parentAgency', 'childAgencies'],
+      relations: ['parentAgency', 'childAgencies'],
     });
+    if (!agency) {
+      this.logger.info('completed');
+      return null;
+    }
+    const result = await this.hydrateSteps(agency, { deep: true });
     this.logger.info('completed');
     return result;
   }

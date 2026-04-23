@@ -16,7 +16,7 @@ interface ManagedSession {
 }
 
 @Injectable()
-export class LanguageServerAdapter extends LanguageServerContract implements OnApplicationShutdown {
+export class LanguageServerAdapter implements LanguageServerContract, OnApplicationShutdown {
   private sessions = new Map<string, ManagedSession>();
 
   async start(options: { rootPath: string; languageId?: string }): Promise<LspSession> {

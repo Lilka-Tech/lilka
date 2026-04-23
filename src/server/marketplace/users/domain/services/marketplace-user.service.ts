@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UpdateProfileInput } from '@/server/shared/domain/schemas';
+import type { UpdateProfileInput } from '@/server/shared/schemas';
 import { MarketplaceUserEntity } from '../entities/marketplace-user.entity';
 import { GetOrCreateMarketplaceUserUseCase } from '../use-cases/get-or-create-marketplace-user.use-case';
 import { GetSellerProfileUseCase } from '../use-cases/get-seller-profile.use-case';

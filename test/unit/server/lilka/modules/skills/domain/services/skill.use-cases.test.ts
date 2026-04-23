@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
 import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-name.use-case';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
-import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;

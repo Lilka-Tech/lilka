@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { SkillEntity } from '../entities/skill.entity';
-import { SkillRepository } from '../repositories/skill.repository';
+import { SkillRepository, type SkillWithFiles } from '../repositories/skill.repository';
 import { SkillValidatorService } from '../services/skill-validator.service';
 
 export interface QuerySkillsOptions {
@@ -17,7 +16,7 @@ export class QuerySkillsUseCase {
     private readonly validator: SkillValidatorService,
   ) {}
 
-  async execute(options: QuerySkillsOptions = {}): Promise<SkillEntity[]> {
+  async execute(options: QuerySkillsOptions = {}): Promise<SkillWithFiles[]> {
     this.logger.info(`input=${JSON.stringify(options)}`);
     try {
       const skills = await this.skillRepository.findAll();

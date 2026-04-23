@@ -1,3 +1,4 @@
+import type { PinoLogger } from 'nestjs-pino';
 import type { Result } from '../types/result-helper.type';
 
 export class ResultHelper {
@@ -22,6 +23,19 @@ export class ResultHelper {
       return [await promise, null];
     } catch (error) {
       return [null, error instanceof Error ? error : new Error(String(error))];
+    }
+  }
+
+  static async executeWithLogs<T>(logger: PinoLogger, logInput: string, fn: () => T | Promise<T>): Promise<Result<T>> {
+    logger.info(logInput);
+    try {
+      const result = await fn();
+      logger.info('completed');
+      return [result, null];
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      logger.error(`error=${err.message}`);
+      return [null, err];
     }
   }
 }

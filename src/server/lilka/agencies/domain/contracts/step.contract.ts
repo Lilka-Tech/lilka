@@ -1,6 +1,5 @@
-import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import type { StepCreateData } from '@/server/lilka/steps/domain/repositories/step.repository';
+import type { CreatedStepRef, StepCreatePayload } from '../types/step-payload.type';
 
 export abstract class StepContract {
-  abstract createStep(data: StepCreateData): Promise<StepEntity>;
+  abstract createStep(data: StepCreatePayload): Promise<CreatedStepRef>;
 }

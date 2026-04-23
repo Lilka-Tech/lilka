@@ -1,28 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { type CallSettings, type ModelMessage, stepCountIs, streamText, type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import type { DomainStreamChunk } from '@/server/shared/domain/types/stream-chunk.type';
 import { AiPort } from '@/server/shared/ports/ai.port';
+import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { WorkspaceContext } from '../../domain/dtos/messages.dto';
 import { MessageEntity } from '../../domain/entities/message.entity';
+import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
+import type { ModelSnapshot } from '../../domain/types/model-snapshot.type';
 import { ParsedUserPrompt } from '../../domain/types/parsed-user-prompt.type';
 import type { SubagentStreamEvent } from '../../domain/types/stream-events';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
+import type { UserSettingsSnapshot } from '../../domain/types/user-settings-snapshot.type';
 import { AiSdkMapper } from '../mappers/ai-sdk.mapper';
 import { ChunkHandlerMapFactory, type StreamState } from './chunk-handlers';
 
 interface GenerateStreamParams {
-  agent: AgentEntity;
-  userSettings: UserSettingsEntity;
+  agent: AgentSnapshot;
+  userSettings: UserSettingsSnapshot;
   parsedPrompt: ParsedUserPrompt[];
   history: MessageEntity[];
-  model: ModelEntity;
+  model: ModelSnapshot;
   context?: WorkspaceContext;
   taskId: string;
 }
@@ -65,8 +65,8 @@ export class AiAdapter implements AiContract {
   }
 
   private async *processChunkStream(
-    agent: AgentEntity,
-    model: ModelEntity,
+    agent: AgentSnapshot,
+    model: ModelSnapshot,
     result: ReturnType<typeof streamText>,
     state: StreamState,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
@@ -101,10 +101,10 @@ export class AiAdapter implements AiContract {
   }
 
   private buildStreamResult(
-    agent: AgentEntity,
+    agent: AgentSnapshot,
     settings: CallSettings,
     message: ModelMessage[],
-    model: ModelEntity,
+    model: ModelSnapshot,
     tools: ToolSet,
     context?: WorkspaceContext,
   ) {
@@ -134,7 +134,7 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private emitEmptyResponseWarning(agent: AgentEntity, state: StreamState): void {
+  private emitEmptyResponseWarning(agent: AgentSnapshot, state: StreamState): void {
     if (!state.accumulatedText) {
       this.logger.warn(`[stream:empty] agent="${agent.name}" returned empty response — API may have errored`);
     }

@@ -11,26 +11,17 @@ import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { ToolRegistryAdapter } from './tool-registry.adapter';
 
 @Injectable()
-export class ToolAdapter extends ToolServiceContract {
+export class ToolAdapter implements ToolServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryToolsUseCase: QueryToolsUseCase,
     private readonly toolRegistry: ToolRegistryAdapter,
-  ) {
-    super();
-  }
+  ) {}
 
   async findByGroup(groupId: string): Promise<Result<ToolEntity[]>> {
-    this.logger.info(`groupId=${groupId}`);
-    try {
-      const result = await this.queryToolsUseCase.execute({ groupId });
-      this.logger.info(`completed`);
-      return ResultHelper.ok(result);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    return ResultHelper.executeWithLogs(this.logger, `groupId=${groupId}`, async () => {
+      return this.queryToolsUseCase.execute({ groupId });
+    });
   }
 
   buildTools(agent: { toolPermissions?: AgentToolPermissionEntity[] }): ToolSet | undefined {

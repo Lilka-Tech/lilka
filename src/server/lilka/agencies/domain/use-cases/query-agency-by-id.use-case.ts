@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgencyEntity } from '../entities/agency.entity';
-import { AgencyRepository } from '../repositories/agency.repository';
+import { AgencyRepository, type AgencyWithSteps } from '../repositories/agency.repository';
 
 @Injectable()
 export class QueryAgencyByIdUseCase {
@@ -10,7 +9,7 @@ export class QueryAgencyByIdUseCase {
     private readonly agencyRepository: AgencyRepository,
   ) {}
 
-  async execute(id: string): Promise<AgencyEntity | null> {
+  async execute(id: string): Promise<AgencyWithSteps | null> {
     this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
       const agency = await this.agencyRepository.findById(id);

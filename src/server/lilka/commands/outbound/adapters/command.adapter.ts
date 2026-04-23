@@ -5,13 +5,11 @@ import { CommandEntity } from '../../domain/entities/command.entity';
 import { QueryCommandsByAgentUseCase } from '../../domain/use-cases/query-commands-by-agent.use-case';
 
 @Injectable()
-export class CommandAdapter extends CommandServiceContract {
+export class CommandAdapter implements CommandServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryCommandsByAgentUseCase: QueryCommandsByAgentUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async findByAgentId(agentId: string): Promise<CommandEntity[]> {
     this.logger.info(`agentId=${agentId}`);

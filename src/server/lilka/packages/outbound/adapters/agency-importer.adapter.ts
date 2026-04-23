@@ -6,10 +6,8 @@ import type { TransactionContext } from '../../domain/contracts/transaction-cont
 import type { PackageAgency } from '../../domain/types/package.types';
 
 @Injectable()
-export class AgencyImporterAdapter extends AgencyImporterContract {
-  constructor(private readonly logger: PinoLogger) {
-    super();
-  }
+export class AgencyImporterAdapter implements AgencyImporterContract {
+  constructor(private readonly logger: PinoLogger) {}
 
   async importAgency(agency: PackageAgency, ctx: TransactionContext): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: agency.name, steps: agency.steps.length })}`);

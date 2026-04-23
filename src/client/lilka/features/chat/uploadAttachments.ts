@@ -27,10 +27,7 @@ function fileToBase64(file: File): Promise<string> {
  * Failures are toasted per-file; the caller decides whether the partial
  * set is acceptable.
  */
-export async function uploadAttachments(
-  attachments: ChatComposerAttachment[],
-  onError?: (message: string) => void,
-): Promise<UploadedAttachment[]> {
+export async function uploadAttachments(attachments: ChatComposerAttachment[], onError?: (message: string) => void): Promise<UploadedAttachment[]> {
   if (attachments.length === 0) return [];
   const results: UploadedAttachment[] = [];
   for (const attachment of attachments) {

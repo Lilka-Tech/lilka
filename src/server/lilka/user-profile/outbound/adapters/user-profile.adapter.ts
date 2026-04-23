@@ -8,13 +8,11 @@ import { UserProfileService } from '../../domain/services/user-profile.service';
 import type { LinkProfileInput } from '../../domain/types/link-profile-input.type';
 
 @Injectable()
-export class UserProfileAdapter extends UserProfileServiceContract {
+export class UserProfileAdapter implements UserProfileServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly userProfileService: UserProfileService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getOrCreateProfile(): Promise<Result<UserProfileEntity>> {
     this.logger.info('Fetching/creating user profile');

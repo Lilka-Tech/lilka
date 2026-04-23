@@ -10,7 +10,7 @@ import { FilesystemContract } from '../../domain/contracts/filesystem.contract';
 import type { FileMeta } from '../../domain/types/cowork.types';
 
 @Injectable()
-export class FilesystemAdapter extends FilesystemContract {
+export class FilesystemAdapter implements FilesystemContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly listDirectoryUseCase: ListDirectoryUseCase,
@@ -18,9 +18,7 @@ export class FilesystemAdapter extends FilesystemContract {
     private readonly getFileStatUseCase: GetFileStatUseCase,
     private readonly createDirectoryUseCase: CreateDirectoryUseCase,
     private readonly moveFileUseCase: MoveFileUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async listDirectory(dirPath: string): Promise<FileMeta[]> {
     this.logger.info({ dirPath }, 'cowork.listDirectory');

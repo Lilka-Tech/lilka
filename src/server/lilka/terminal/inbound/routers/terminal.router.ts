@@ -1,6 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
+import { RouterHelper } from '@/server/shared/helpers/router.helper';
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSubscribeInput, TerminalWriteInput } from '../../domain/dtos/terminal.dto';
 import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
@@ -24,67 +25,40 @@ export class TerminalRouter {
 
   @Query({ output: TerminalResponseDto.TerminalSessionListResponse })
   async listSessions() {
-    this.logger.info(`input={}`);
-    try {
-      const result = await this.listTerminalSessionsUseCase.execute();
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    return RouterHelper.executeWithLogs(this.logger, {}, async () => {
+      return this.listTerminalSessionsUseCase.execute();
+    });
   }
 
   @Mutation({ input: CreateTerminalInput, output: TerminalResponseDto.TerminalSessionResponse })
   async createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.createTerminalSessionUseCase.execute(data);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    return RouterHelper.executeWithLogs(this.logger, data, async () => {
+      return this.createTerminalSessionUseCase.execute(data);
+    });
   }
 
   @Mutation({ input: TerminalWriteInput, output: z.object({ success: z.boolean() }) })
   async write(@Input() data: { sessionId: string; data: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
+    return RouterHelper.executeWithLogs(this.logger, data, async () => {
       await this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
-      this.logger.info(`completed`);
       return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    });
   }
 
   @Mutation({ input: TerminalResizeInput, output: z.object({ success: z.boolean() }) })
   async resize(@Input() data: { sessionId: string; cols: number; rows: number }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
+    return RouterHelper.executeWithLogs(this.logger, data, async () => {
       await this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
-      this.logger.info(`completed`);
       return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    });
   }
 
   @Mutation({ input: TerminalDestroyInput, output: z.object({ success: z.boolean() }) })
   async destroySession(@Input() data: { sessionId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
+    return RouterHelper.executeWithLogs(this.logger, data, async () => {
       await this.destroyTerminalSessionUseCase.execute(data.sessionId);
-      this.logger.info(`completed`);
       return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    });
   }
 
   @Subscription({ input: TerminalSubscribeInput })

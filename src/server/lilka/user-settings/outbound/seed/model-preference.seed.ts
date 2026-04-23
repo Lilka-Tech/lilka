@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { UserSettingsEntity } from '../../domain/entities/user-settings.entity';
+import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 import { ModelPurpose } from '../../domain/types/model-purpose.enum';
 
@@ -45,21 +45,21 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
     this.logger.info('Successfully seeded model preferences.');
   }
 
-  private async ensureSetting(): Promise<UserSettingsEntity> {
-    let settingsList = await this.userSettingsRepository.findAllWithPreferences();
+  private async ensureSetting() {
+    const settingsList = await this.userSettingsRepository.findAllWithPreferences();
 
-    if (settingsList.length === 0) {
-      this.logger.info('No UserSettings found. Creating a default one for seeding model preferences.');
-
-      const newSettings = this.userSettingsRepository.createSettingsDraft({
-        toolExecutionMode: 'auto',
-        enableStreaming: true,
-      });
-
-      const savedSettings = await this.userSettingsRepository.saveSettings(newSettings);
-      settingsList = [savedSettings];
+    if (settingsList.length > 0) {
+      return settingsList[0];
     }
 
-    return settingsList[0];
+    this.logger.info('No UserSettings found. Creating a default one for seeding model preferences.');
+
+    const newSettings = this.userSettingsRepository.createSettingsDraft({
+      toolExecutionMode: 'auto',
+      enableStreaming: true,
+    });
+
+    const savedSettings = await this.userSettingsRepository.saveSettings(newSettings);
+    return Object.assign(savedSettings, { modelPreferences: [] as ModelPreferenceEntity[] });
   }
 }

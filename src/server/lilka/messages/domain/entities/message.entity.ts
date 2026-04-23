@@ -1,6 +1,14 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import type { MessageContentPart, MessageProviderOptions } from '../types/message-content.type';
+
+/**
+ * Minimal structural reference to a Task required by this module. Avoids a
+ * cross-module domain import of TaskEntity — TypeORM resolves the relation
+ * by entity-name string at runtime.
+ */
+interface TaskRef {
+  id: string;
+}
 
 @Entity()
 export class MessageEntity {
@@ -16,9 +24,9 @@ export class MessageEntity {
   @Column({ type: 'simple-json', nullable: true })
   providerOptions?: MessageProviderOptions | undefined;
 
-  @ManyToOne('TaskEntity', (task: TaskEntity) => task.messages)
+  @ManyToOne('TaskEntity')
   @JoinColumn({ name: 'taskId' })
-  task!: Relation<TaskEntity>;
+  task!: Relation<TaskRef>;
 
   @CreateDateColumn()
   createdAt!: Date;

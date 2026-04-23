@@ -20,6 +20,7 @@ describe('UserProfileRouter', () => {
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
+      { execute: async () => ({ plan: 'free' }) } as any,
       formatter,
     );
     const result = await router.queryProfile();
@@ -40,6 +41,7 @@ describe('UserProfileRouter', () => {
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
+      { execute: async () => ({ plan: 'free' }) } as any,
       formatter,
     );
     const result = await router.linkProfile({
@@ -65,6 +67,7 @@ describe('UserProfileRouter', () => {
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
       { execute: async () => mockProfile } as any,
+      { execute: async () => ({ plan: 'free' }) } as any,
       formatter,
     );
     const result = await router.unlinkProfile();

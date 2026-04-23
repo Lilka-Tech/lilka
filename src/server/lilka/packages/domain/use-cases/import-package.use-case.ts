@@ -4,10 +4,10 @@ import { DataSource } from 'typeorm';
 import { AgencyImporterContract } from '../contracts/agency-importer.contract';
 import { AgentImporterContract } from '../contracts/agent-importer.contract';
 import { CommandImporterContract } from '../contracts/command-importer.contract';
+import { PackageResourceContract } from '../contracts/package-resource.contract';
 import { SkillImporterContract } from '../contracts/skill-importer.contract';
 import { StepImporterContract } from '../contracts/step-importer.contract';
 import type { TransactionContext } from '../contracts/transaction-context.type';
-import { PackageRepository } from '../repositories/package.repository';
 import { PackageValidatorService } from '../services/package-validator.service';
 import type { LilkaPackage, PackageAgency, PackageImportResult, PackageStep } from '../types/package.types';
 
@@ -31,7 +31,7 @@ export class ImportPackageUseCase {
     private readonly logger: PinoLogger,
     private readonly dataSource: DataSource,
     private readonly validator: PackageValidatorService,
-    private readonly packagesRepository: PackageRepository,
+    private readonly packagesResource: PackageResourceContract,
     private readonly skillImporter: SkillImporterContract,
     private readonly agentImporter: AgentImporterContract,
     private readonly commandImporter: CommandImporterContract,
@@ -105,7 +105,7 @@ export class ImportPackageUseCase {
 
   private async resolveModelId(modelRef: { providerName: string; modelName: string } | null | undefined): Promise<string | null> {
     if (!modelRef) return null;
-    const model = await this.packagesRepository.findModelByNameWithProvider(modelRef.modelName);
+    const model = await this.packagesResource.findModelByNameWithProvider(modelRef.modelName);
     if (model && model.provider.name === modelRef.providerName) return model.id;
     return null;
   }

@@ -4,12 +4,8 @@ import { AgentLookupContract } from '../../domain/contracts/agent-lookup.contrac
 import type { AgentDetails } from '../../domain/types/agent-details.type';
 
 @Injectable()
-export class AgentLookupAdapter extends AgentLookupContract {
-  constructor(
-    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
-  ) {
-    super();
-  }
+export class AgentLookupAdapter implements AgentLookupContract {
+  constructor(private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase) {}
 
   async queryAgentById(id: string): Promise<AgentDetails | null> {
     const agent = await this.queryAgentByIdUseCase.execute(id);

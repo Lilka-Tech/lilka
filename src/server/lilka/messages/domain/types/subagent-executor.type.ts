@@ -1,17 +1,17 @@
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import type { AgentSnapshot } from './agent-snapshot.type';
+import type { ModelSnapshot } from './model-snapshot.type';
 
 export interface ExecuteSubagentParams {
-  parentAgent: AgentEntity;
-  model: ModelEntity;
+  parentAgent: AgentSnapshot;
+  model: ModelSnapshot;
   prompt: string;
   systemPrompt: string;
   depth: number;
 }
 
 export interface ExecuteTeamParams {
-  parentAgent: AgentEntity;
-  model: ModelEntity;
+  parentAgent: AgentSnapshot;
+  model: ModelSnapshot;
   objective: string;
   suggestedTasks: string[];
   leaderSystemPrompt: string;
