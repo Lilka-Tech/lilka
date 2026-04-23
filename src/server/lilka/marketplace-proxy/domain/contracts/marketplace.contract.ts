@@ -7,7 +7,7 @@ import type {
   PublishListingInput,
   PublishListingOutput,
   SearchListingsInput,
-} from '../types/marketplace.types';
+} from '../dtos/marketplace.dto';
 
 export abstract class MarketplaceContract {
   abstract listListings(input: BrowseListingsInput): Promise<BrowseListingsOutput>;

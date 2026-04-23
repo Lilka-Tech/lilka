@@ -6,7 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
-import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/types/marketplace.types';
+import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';

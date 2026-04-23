@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { MessageContract } from '../../domain/contracts/message.contract';
-import type { MessageStreamInput } from '../../domain/types/message-stream-input.type';
+import type { MessageStreamInput } from '../../domain/dtos/task.dto';
 
 @Injectable()
 export class MessageAdapter implements MessageContract {

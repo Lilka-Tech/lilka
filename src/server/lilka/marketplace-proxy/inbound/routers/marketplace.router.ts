@@ -2,7 +2,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { MarketplaceContract } from '../../domain/contracts/marketplace.contract';
-import type { BrowseListingsInput, InstallPackageInput, PublishListingInput, SearchListingsInput } from '../../domain/types/marketplace.types';
+import type { BrowseListingsInput, InstallPackageInput, PublishListingInput, SearchListingsInput } from '../../domain/dtos/marketplace.dto';
 import { MarketplaceResponseDto } from '../response-dtos/marketplace.response-dto';
 
 @Router({ alias: 'marketplaceRouter' })

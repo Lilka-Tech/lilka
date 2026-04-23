@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '../types/tool-definition.type';
+import type { ToolDefinition } from '../dtos/mcp.dto';
 
 export abstract class ToolRegistryContract {
   abstract register(name: string, definition: ToolDefinition): void;

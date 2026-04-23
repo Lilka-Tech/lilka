@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRegistry } from '../services/mcp.registry';
-import type { McpConnectResult } from '../types/mcp.types';
+import type { McpConnectResult } from '../dtos/mcp.dto';
 
 @Injectable()
 export class TryConnectMcpUseCase {

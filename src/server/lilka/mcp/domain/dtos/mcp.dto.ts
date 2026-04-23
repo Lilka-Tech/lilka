@@ -35,3 +35,36 @@ export const MutationCreateMcpInput = McpDto.MutationCreateMcpInput;
 export const MutationUpdateMcpInput = McpDto.MutationUpdateMcpInput;
 export const MutationDeleteMcpInput = McpDto.MutationDeleteMcpInput;
 export const QueryMcpByIdInput = McpDto.QueryMcpByIdInput;
+
+export const McpCreateDataSchema = z.object({
+  name: z.string(),
+  transport: z.enum(['sse', 'stdio']),
+  command: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  url: z.string().optional(),
+  envData: z.record(z.string(), z.string()).optional(),
+});
+export type McpCreateData = z.infer<typeof McpCreateDataSchema>;
+
+export const McpUpdateDataSchema = McpCreateDataSchema.partial().extend({ id: z.string() });
+export type McpUpdateData = z.infer<typeof McpUpdateDataSchema>;
+
+export const McpConnectResultSchema = z.object({
+  success: z.boolean(),
+  error: z.string().optional(),
+});
+export type McpConnectResult = z.infer<typeof McpConnectResultSchema>;
+
+export const McpUpdatePayloadSchema = McpCreateDataSchema.partial();
+export type McpUpdatePayload = z.infer<typeof McpUpdatePayloadSchema>;
+
+export type ToolParametersSchema = Record<string, unknown>;
+
+export type ToolDefinition = {
+  name: string;
+  description: string;
+  group: string;
+  parametersSchema: ToolParametersSchema;
+  // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
+  execute?: (args: any) => Promise<unknown>;
+};

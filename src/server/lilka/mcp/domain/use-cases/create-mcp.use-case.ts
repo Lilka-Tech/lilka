@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
-import type { McpConnectResult, McpCreateData } from '../types/mcp.types';
+import type { McpConnectResult, McpCreateData } from '../dtos/mcp.dto';
 import { TryConnectMcpUseCase } from './try-connect-mcp.use-case';
 
 @Injectable()

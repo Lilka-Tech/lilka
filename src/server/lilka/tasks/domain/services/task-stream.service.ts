@@ -2,7 +2,7 @@ import { EventEmitter, on } from 'node:events';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskEntity } from '../entities/task.entity';
-import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
+import type { TaskProgressChunk } from '../dtos/task.dto';
 
 export type { TaskProgressChunk };
 

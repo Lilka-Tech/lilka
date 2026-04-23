@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { TaskProgressSerializerContract } from '../../domain/contracts/task-progress-serializer.contract';
-import type { TaskProgressChunk } from '../../domain/types/task-progress-chunk.type';
+import type { TaskProgressChunk } from '../../domain/dtos/task.dto';
 import { TaskProgressChunkMapper } from '../mappers/task-progress-chunk.mapper';
 
 @Injectable()

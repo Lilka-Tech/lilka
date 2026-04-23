@@ -4,7 +4,7 @@ import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 import { McpRegistry } from '../services/mcp.registry';
-import type { McpConnectResult, McpUpdateData } from '../types/mcp.types';
+import type { McpConnectResult, McpUpdateData } from '../dtos/mcp.dto';
 import { QueryMcpByIdUseCase } from './query-mcp-by-id.use-case';
 import { TryConnectMcpUseCase } from './try-connect-mcp.use-case';
 

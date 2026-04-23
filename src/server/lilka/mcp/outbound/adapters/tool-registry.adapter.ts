@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryContract as ToolsModuleToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
-import type { ToolDefinition } from '../../domain/types/tool-definition.type';
+import type { ToolDefinition } from '../../domain/dtos/mcp.dto';
 
 @Injectable()
 export class ToolRegistryAdapter implements ToolRegistryContract {

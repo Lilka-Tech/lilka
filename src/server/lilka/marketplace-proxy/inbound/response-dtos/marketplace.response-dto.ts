@@ -7,7 +7,7 @@ import {
   PublishListingInputSchema,
   PublishListingOutputSchema,
   SearchListingsInputSchema,
-} from '../../domain/types/marketplace.types';
+} from '../../domain/dtos/marketplace.dto';
 
 export class MarketplaceResponseDto {
   static BrowseListingsInput = BrowseListingsInputSchema;
