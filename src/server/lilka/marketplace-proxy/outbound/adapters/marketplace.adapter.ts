@@ -16,7 +16,7 @@ import type {
   PublishListingInput,
   PublishListingOutput,
   SearchListingsInput,
-} from '../../domain/types/marketplace.types';
+} from '../../domain/dtos/marketplace.dto';
 import type { AppRouter } from '../trpc/marketplace-server';
 
 @Injectable()

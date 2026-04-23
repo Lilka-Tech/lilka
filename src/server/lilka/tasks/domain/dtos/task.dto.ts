@@ -129,3 +129,58 @@ export const QueryTasksOutput = TaskListResponse;
 export const QueryTaskByIdOutput = TaskResponse.nullable();
 export const QueryTasksByAgencyOutput = TaskListResponse;
 export const QueryTasksByStatusOutput = TaskListResponse;
+
+export const MessageStreamInputSchema = z.object({
+  taskId: z.string(),
+  userPrompt: z.string(),
+  agentId: z.string(),
+  context: z.object({ currentPath: z.string().optional() }).optional(),
+});
+export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema>;
+
+// QueryTasksFilter: uses TaskEntity types imported locally in consumers
+export type QueryTasksFilter = {
+  type?: import('../entities/task.entity').TaskType;
+  status?: import('../entities/task.entity').TaskEntity['status'];
+  agencyId?: string;
+};
+
+// TaskCreatePayload and TaskUpdatePayload use TaskEntity types
+export type TaskCreatePayload = {
+  type: import('../entities/task.entity').TaskType;
+  input?: string;
+  agencyId?: string;
+  stepId?: string;
+  commandId?: string;
+  targetStepId?: string;
+  dependsOnTaskId?: string;
+  userProfileId?: string;
+  agentId?: string;
+};
+
+export type TaskUpdatePayload = {
+  id: string;
+  input?: string;
+  output?: string | null;
+  targetStepId?: string;
+  dependsOnTaskId?: string;
+  completedStepIds?: string[];
+  status?: import('../entities/task.entity').TaskEntity['status'];
+};
+
+export const TaskProgressChunkSchema = z.object({
+  taskId: z.string(),
+  stepId: z.string().optional(),
+  stepName: z.string().optional(),
+  type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
+  text: z.string().optional(),
+  toolName: z.string().optional(),
+  args: z.unknown().optional(),
+  result: z.unknown().optional(),
+  passed: z.boolean().optional(),
+  feedback: z.string().optional(),
+  attempt: z.number().optional(),
+  maxRetries: z.number().optional(),
+  returnToStepId: z.string().optional(),
+});
+export type TaskProgressChunk = z.infer<typeof TaskProgressChunkSchema>;

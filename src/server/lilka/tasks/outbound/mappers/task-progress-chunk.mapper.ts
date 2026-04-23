@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
-import type { TaskProgressChunk } from '../../domain/types/task-progress-chunk.type';
+import type { TaskProgressChunk } from '../../domain/dtos/task.dto';
 
 export type TaskStreamChunk = TextStreamPart<ToolSet> | SubagentStreamEvent;
 

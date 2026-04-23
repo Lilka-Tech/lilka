@@ -8,7 +8,7 @@ import { TaskProgressSerializerContract } from '../contracts/task-progress-seria
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskStreamService } from '../services/task-stream.service';
-import type { TaskProgressChunk } from '../types/task-progress-chunk.type';
+import type { TaskProgressChunk } from '../dtos/task.dto';
 
 class TaskCancelledError extends Error {
   constructor() {

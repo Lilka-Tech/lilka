@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { McpEntity } from '../entities/mcp.entity';
-import type { McpCreateData, McpUpdatePayload } from '../types/mcp.types';
+import type { McpCreateData, McpUpdatePayload } from '../dtos/mcp.dto';
 
 export type { McpCreateData, McpUpdatePayload };
 

@@ -49,3 +49,24 @@ export const MutationUpdateAgencyInput = AgencyDto.MutationUpdateAgencyInput;
 export const MutationDeleteAgencyInput = AgencyDto.MutationDeleteAgencyInput;
 export const MutationWriteAgencyOutputInput = AgencyDto.MutationWriteAgencyOutputInput;
 export const QueryAgencyByIdInput = AgencyDto.QueryAgencyByIdInput;
+
+export type AgencyCreateData = z.infer<typeof AgencyDto.CreateInput>;
+export type AgencyUpdateData = z.infer<typeof AgencyDto.UpdateInput>;
+
+export const StepCreatePayloadSchema = z.object({
+  agencyId: z.string(),
+  agentId: z.string().optional(),
+  subAgencyId: z.string().optional(),
+  name: z.string(),
+  description: z.string().optional(),
+  order: z.number().optional(),
+  parentId: z.string().optional(),
+  numberOfReexecutions: z.number().optional(),
+  isQualityGate: z.boolean().optional(),
+  returnToStepId: z.string().optional(),
+  maxRetries: z.number().optional(),
+});
+export type StepCreatePayload = z.infer<typeof StepCreatePayloadSchema>;
+
+export const CreatedStepRefSchema = z.object({ id: z.string() });
+export type CreatedStepRef = z.infer<typeof CreatedStepRefSchema>;

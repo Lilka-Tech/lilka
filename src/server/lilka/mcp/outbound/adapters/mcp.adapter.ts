@@ -4,7 +4,7 @@ import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { McpServiceContract } from '../../domain/contracts/mcp-service.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
-import type { McpConnectResult, McpCreateData, McpUpdateData } from '../../domain/types/mcp.types';
+import type { McpConnectResult, McpCreateData, McpUpdateData } from '../../domain/dtos/mcp.dto';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '../../domain/use-cases/delete-mcp.use-case';
 import { QueryMcpByIdUseCase } from '../../domain/use-cases/query-mcp-by-id.use-case';

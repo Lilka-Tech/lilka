@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { StepContract } from '../../domain/contracts/step.contract';
-import type { CreatedStepRef, StepCreatePayload } from '../../domain/types/step-payload.type';
+import type { CreatedStepRef, StepCreatePayload } from '../../domain/dtos/agency.dto';
 
 @Injectable()
 export class StepAdapter implements StepContract {
