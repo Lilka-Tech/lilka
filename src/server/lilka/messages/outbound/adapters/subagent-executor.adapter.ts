@@ -6,11 +6,11 @@ import { AiPort } from '@/server/shared/ports/ai.port';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
-import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
-import type { ModelSnapshot } from '../../domain/types/model-snapshot.type';
-import type { SubagentStreamEvent } from '../../domain/types/stream-events';
-import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } from '../../domain/types/subagent-executor.type';
-import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
+import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
+import type { ModelSnapshot } from '../../domain/dtos/messages.dto';
+import type { SubagentStreamEvent } from '../../domain/dtos/messages.dto';
+import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } from '../../domain/dtos/messages.dto';
+import { SUBAGENT_TOOL_NAMES } from '../../domain/dtos/messages.dto';
 
 @Injectable()
 export class SubagentExecutorAdapter implements SubagentExecutorContract {

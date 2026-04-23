@@ -1,4 +1,4 @@
-import type { PackageStep } from '../types/package.types';
+import type { PackageStep } from '../dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 export interface StepImporterRefs {

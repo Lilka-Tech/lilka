@@ -1,4 +1,4 @@
-import type { AgencyExportView, AgentExportView, CommandExportView, SkillExportView } from '../types/export-views';
+import type { AgencyExportView, AgentExportView, CommandExportView, SkillExportView } from '../dtos/package.dto';
 
 export interface ModelLookupView {
   id: string;

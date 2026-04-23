@@ -1,4 +1,4 @@
-import type { PackageSkill } from '../types/package.types';
+import type { PackageSkill } from '../dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 /**

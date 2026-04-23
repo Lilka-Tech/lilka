@@ -11,7 +11,7 @@ import type { StreamInput } from '../dtos/messages.dto';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { MessageValidationService } from '../services/message.validation';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
-import type { SubagentStreamEvent } from '../types/stream-events';
+import type { SubagentStreamEvent } from '../dtos/messages.dto';
 
 @Injectable()
 export class GenerateStreamUseCase {

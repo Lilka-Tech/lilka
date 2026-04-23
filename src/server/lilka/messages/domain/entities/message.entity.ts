@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import type { MessageContentPart, MessageProviderOptions } from '../types/message-content.type';
+import type { MessageContentPart, MessageProviderOptions } from '../dtos/messages.dto';
 
 /**
  * Minimal structural reference to a Task required by this module. Avoids a

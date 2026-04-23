@@ -1,4 +1,4 @@
-import type { ToolPermissionInput, ToolSetBuildOptions } from '../types/tool-set-builder.type';
+import type { ToolPermissionInput, ToolSetBuildOptions } from '../dtos/messages.dto';
 
 // biome-ignore lint/suspicious/noExplicitAny: loose signature keeps this SDK-agnostic; adapters narrow to the real tool type at the SDK boundary.
 type DomainToolExecute = (...args: any[]) => unknown | Promise<unknown>;

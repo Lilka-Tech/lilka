@@ -1,4 +1,4 @@
-import type { PackageAgent } from '../types/package.types';
+import type { PackageAgent } from '../dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 export interface AgentImporterRefs {

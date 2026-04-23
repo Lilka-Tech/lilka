@@ -1,4 +1,4 @@
-import type { PackageAgency } from '../types/package.types';
+import type { PackageAgency } from '../dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 /**

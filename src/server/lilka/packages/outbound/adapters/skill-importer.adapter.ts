@@ -7,7 +7,7 @@ import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-gr
 import { SkillImporterContract } from '../../domain/contracts/skill-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
-import type { PackageSkill } from '../../domain/types/package.types';
+import type { PackageSkill } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class SkillImporterAdapter implements SkillImporterContract {

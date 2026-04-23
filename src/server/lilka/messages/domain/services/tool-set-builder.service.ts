@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ToolPermissionInput, ToolSetBuildOptions } from '../types/tool-set-builder.type';
+import type { ToolPermissionInput, ToolSetBuildOptions } from '../dtos/messages.dto';
 
 @Injectable()
 export class ToolSetBuilderService {

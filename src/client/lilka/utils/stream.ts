@@ -1,7 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 import { trpcClient } from '@/client/lilka/service';
 import type { StreamInput } from '@/server/lilka/messages/domain/dtos/messages.dto';
-import type { SubagentStreamEvent } from '@/server/lilka/messages/domain/types/stream-events';
+import type { SubagentStreamEvent } from '@/server/lilka/messages/domain/dtos/messages.dto';
 
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;

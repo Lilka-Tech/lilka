@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import type { TaskSnapshot } from '../../domain/types/task-snapshot.type';
+import type { TaskSnapshot } from '../../domain/dtos/messages.dto';
 
 @Injectable()
 export class TaskSnapshotMapper {

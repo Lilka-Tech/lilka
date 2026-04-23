@@ -1,11 +1,11 @@
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import type { WorkspaceContext } from '../dtos/messages.dto';
 import type { MessageEntity } from '../entities/message.entity';
-import type { AgentSnapshot } from '../types/agent-snapshot.type';
-import type { ModelSnapshot } from '../types/model-snapshot.type';
-import type { ParsedUserPrompt } from '../types/parsed-user-prompt.type';
-import type { SubagentStreamEvent } from '../types/stream-events';
-import type { UserSettingsSnapshot } from '../types/user-settings-snapshot.type';
+import type { AgentSnapshot } from '../dtos/messages.dto';
+import type { ModelSnapshot } from '../dtos/messages.dto';
+import type { ParsedUserPrompt } from '../dtos/messages.dto';
+import type { SubagentStreamEvent } from '../dtos/messages.dto';
+import type { UserSettingsSnapshot } from '../dtos/messages.dto';
 
 export abstract class AiContract {
   abstract generateStream(data: {

@@ -1,5 +1,5 @@
-import { REASONING_CLOSE_TAG, REASONING_OPEN_TAG } from '@server/lilka/messages/domain/types/reasoning-tags.const';
-import { TOOL_CALL_PREFIX_REGEX, UNCLOSED_THINK_REGEX } from '@server/lilka/messages/domain/types/tool-call-tags.const';
+import { REASONING_CLOSE_TAG, REASONING_OPEN_TAG } from '@server/lilka/messages/domain/dtos/messages.dto';
+import { TOOL_CALL_PREFIX_REGEX, UNCLOSED_THINK_REGEX } from '@server/lilka/messages/domain/dtos/messages.dto';
 import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 
 interface TextDeltaChunk extends StreamChunkInput {

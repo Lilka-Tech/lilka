@@ -4,7 +4,7 @@ import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-case
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { CommandContract } from '../../domain/contracts/command.contract';
-import type { CommandSnapshot } from '../../domain/types/command-snapshot.type';
+import type { CommandSnapshot } from '../../domain/dtos/messages.dto';
 import { CommandSnapshotMapper } from '../mappers/command-snapshot.mapper';
 
 @Injectable()

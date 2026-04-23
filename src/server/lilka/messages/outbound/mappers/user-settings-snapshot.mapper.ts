@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import type { UserSettingsSnapshot } from '../../domain/types/user-settings-snapshot.type';
+import type { UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
 
 @Injectable()
 export class UserSettingsSnapshotMapper {

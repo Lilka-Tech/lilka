@@ -7,7 +7,7 @@ import { AgentImporterContract, type AgentImporterRefs } from '../../domain/cont
 import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
-import type { PackageAgent } from '../../domain/types/package.types';
+import type { PackageAgent } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class AgentImporterAdapter implements AgentImporterContract {

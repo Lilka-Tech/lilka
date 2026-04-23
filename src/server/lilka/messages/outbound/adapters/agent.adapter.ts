@@ -4,7 +4,7 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { AgentContract } from '../../domain/contracts/agent.contract';
-import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
+import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
 import { AgentSnapshotMapper } from '../mappers/agent-snapshot.mapper';
 
 @Injectable()

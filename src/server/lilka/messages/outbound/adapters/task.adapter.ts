@@ -4,7 +4,7 @@ import { QueryTaskByIdUseCase } from '@/server/lilka/tasks/domain/use-cases/quer
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TaskContract } from '../../domain/contracts/task.contract';
-import type { TaskSnapshot } from '../../domain/types/task-snapshot.type';
+import type { TaskSnapshot } from '../../domain/dtos/messages.dto';
 import { TaskSnapshotMapper } from '../mappers/task-snapshot.mapper';
 
 @Injectable()

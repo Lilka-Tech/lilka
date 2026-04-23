@@ -1,5 +1,5 @@
-import type { SubagentStreamEvent } from '../types/stream-events';
-import type { ExecuteSubagentParams, ExecuteTeamParams } from '../types/subagent-executor.type';
+import type { SubagentStreamEvent } from '../dtos/messages.dto';
+import type { ExecuteSubagentParams, ExecuteTeamParams } from '../dtos/messages.dto';
 
 export abstract class SubagentExecutorContract {
   abstract executeSubagentStream(params: ExecuteSubagentParams): AsyncGenerator<SubagentStreamEvent, string, unknown>;

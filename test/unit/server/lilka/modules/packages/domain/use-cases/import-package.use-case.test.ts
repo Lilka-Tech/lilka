@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
-import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const loggerMock = createPinoLoggerMock() as any;
