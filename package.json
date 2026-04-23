@@ -19,6 +19,7 @@
     "check:knip:fix": "knip --config test/config/knip.json --fix --allow-remove-files",
     "check:deadcode": "ts-prune",
     "check:depcruise": "depcruise src --config test/config/.dependency-cruiser.cjs",
+    "seed": "bun run src/server/shared/seed/seed.command.ts",
     "test": "bun --config=test/config/bunfig.toml test",
     "test:lilka": "bun --config=test/config/bunfig.toml test test/unit/server/lilka test/unit/client/lilka test/integration/server/lilka test/e2e/lilka",
     "test:lilka:unit": "bun --config=test/config/bunfig.toml test test/unit/server/lilka test/unit/client/lilka",
