@@ -7,3 +7,12 @@ export const UpdateProfileInputSchema = z.object({
 });
 
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
+
+export const MarketplaceUserCreatePayloadSchema = z.object({
+  auth0Id: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+  avatarUrl: z.string().nullable(),
+  bio: z.string().nullable(),
+});
+export type MarketplaceUserCreatePayload = z.infer<typeof MarketplaceUserCreatePayloadSchema>;

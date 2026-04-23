@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { UserProfileEntity } from '../entities/user-profile.entity';
 import { UserProfileRepository } from '../repositories/user-profile.repository';
-import type { LinkProfileInput } from '../types/link-profile-input.type';
+import type { LinkProfileInput } from '../dtos/user-profile.dto';
 import { GetOrCreateUserProfileUseCase } from './get-or-create-user-profile.use-case';
 
 @Injectable()

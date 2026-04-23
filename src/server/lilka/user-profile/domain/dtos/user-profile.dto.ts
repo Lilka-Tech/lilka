@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LinkProfileInput as DomainLinkProfileInput } from '../../domain/types/link-profile-input.type';
+import type { UserPlan } from '../entities/user-profile.entity';
 
 export class UserProfileDtoHelper {
   static LinkProfileInputSchema = z.object({
@@ -15,4 +15,29 @@ export class UserProfileDtoHelper {
 export const LinkProfileInputSchema = UserProfileDtoHelper.LinkProfileInputSchema;
 export const MutationLinkProfileInput = UserProfileDtoHelper.MutationLinkProfileInput;
 
-export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> & DomainLinkProfileInput;
+export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema>;
+
+export const PlanLimitsSchema = z.object({
+  executionsPerMonth: z.number(),
+  tokensPerMonth: z.number(),
+  costUsdPerMonth: z.number(),
+});
+export type PlanLimits = z.infer<typeof PlanLimitsSchema>;
+
+export const PLAN_LIMITS: Record<UserPlan, PlanLimits> = {
+  free: {
+    executionsPerMonth: 50,
+    tokensPerMonth: 100_000,
+    costUsdPerMonth: 5,
+  },
+  pro: {
+    executionsPerMonth: 500,
+    tokensPerMonth: 2_000_000,
+    costUsdPerMonth: 50,
+  },
+  team: {
+    executionsPerMonth: 2000,
+    tokensPerMonth: 10_000_000,
+    costUsdPerMonth: 200,
+  },
+};

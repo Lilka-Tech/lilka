@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskUsageQueryContract } from '../contracts/task-usage-query.contract';
 import type { UserPlan } from '../entities/user-profile.entity';
-import { PLAN_LIMITS } from '../types/plan-limits.type';
+import { PLAN_LIMITS } from '../dtos/user-profile.dto';
 import { GetOrCreateUserProfileUseCase } from './get-or-create-user-profile.use-case';
 
 export interface PlanQuotaResult {

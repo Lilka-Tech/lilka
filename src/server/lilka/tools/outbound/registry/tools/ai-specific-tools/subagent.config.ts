@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
+import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
 
 export const SubagentTools: Record<string, ToolDefinition> = {
   spawn_subagent: {

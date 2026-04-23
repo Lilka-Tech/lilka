@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolRepository } from '../repositories/tool.repository';
-import type { ToolQueryFilter } from '../types/tool-query-filter.type';
+import type { ToolQueryFilter } from '../dtos/tool.dto';
 
 @Injectable()
 export class ToolService {

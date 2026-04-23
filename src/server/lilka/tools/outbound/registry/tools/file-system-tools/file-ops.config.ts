@@ -1,7 +1,7 @@
 import { opendir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
+import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 @Injectable()

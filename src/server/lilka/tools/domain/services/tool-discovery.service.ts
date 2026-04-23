@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import Ajv from 'ajv';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
-import type { ToolDefinition, ToolParametersSchema } from '../types/tool.type';
-import type { ToolSearchResult as SearchResult } from '../types/tool-search-result.type';
+import type { ToolDefinition, ToolParametersSchema } from '../dtos/tool.dto';
+import type { ToolSearchResult as SearchResult } from '../dtos/tool.dto';
 import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
-export type { ToolSearchResult as SearchResult } from '../types/tool-search-result.type';
+export type { ToolSearchResult as SearchResult } from '../dtos/tool.dto';
 
 @Injectable()
 export class ToolDiscoveryService {

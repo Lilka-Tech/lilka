@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.type';
+import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 @Injectable()

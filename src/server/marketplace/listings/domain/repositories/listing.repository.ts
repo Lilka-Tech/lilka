@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { ListingEntity } from '../entities/listing.entity';
-import type { BrowseListingsFilter } from '../types/browse-listings-filter.type';
+import type { BrowseListingsFilter } from '../dtos/listing.dto';
 
 @Injectable()
 export class ListingRepository {

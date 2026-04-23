@@ -54,3 +54,15 @@ export type UpdateListingInput = z.infer<typeof UpdateListingInputSchema>;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 export type ListingOutput = z.infer<typeof ListingOutputSchema>;
+
+export const BrowseListingsFilterSchema = z.object({
+  type: z.enum(['agency', 'agent', 'skill']).optional(),
+  page: z.number(),
+  limit: z.number(),
+});
+export type BrowseListingsFilter = z.infer<typeof BrowseListingsFilterSchema>;
+
+export const MarketplaceContextSchema = z.object({
+  sellerId: z.string().nullable(),
+});
+export type MarketplaceContext = z.infer<typeof MarketplaceContextSchema>;

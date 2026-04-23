@@ -101,3 +101,30 @@ export const FileWatchCreateSchema = TriggerDtoHelper.FileWatchCreateSchema;
 
 export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSchema>;
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
+
+export const TriggerCreateDataSchema = z.object({
+  type: z.enum(['file-watch', 'cron']),
+  folderPath: z.string().optional(),
+  agencyId: z.string(),
+  isActive: z.boolean(),
+  watchForAdditions: z.boolean().optional(),
+  watchForModifications: z.boolean().optional(),
+  filePattern: z.string().optional(),
+  cronExpression: z.string().optional(),
+  timezone: z.string().optional(),
+});
+export type TriggerCreateData = z.infer<typeof TriggerCreateDataSchema>;
+
+export const TriggerUpdateDataSchema = z.object({
+  id: z.string(),
+  type: z.enum(['file-watch', 'cron']).optional(),
+  folderPath: z.string().optional(),
+  agencyId: z.string().optional(),
+  isActive: z.boolean().optional(),
+  watchForAdditions: z.boolean().optional(),
+  watchForModifications: z.boolean().optional(),
+  filePattern: z.string().nullable().optional(),
+  cronExpression: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+});
+export type TriggerUpdateData = z.infer<typeof TriggerUpdateDataSchema>;
