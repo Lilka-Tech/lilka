@@ -4,15 +4,6 @@ import { LinkUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-c
 import { USER_FIXTURES } from '../fixtures/users.fixture';
 import type { Seeder } from '../seed.types';
 
-/**
- * Semente o perfil demo.
- *
- * Modelo atual: `UserProfile` é singleton (um único row via `findFirst`).
- * O seeder não cria "novos" usuários — ele pega o perfil único (criando
- * se necessário) e aplica os dados do Demo Seller via `LinkUserProfileUseCase`.
- *
- * Idempotência: se o perfil já estiver linkado com o email do fixture, skip.
- */
 @Injectable()
 export class UserSeeder implements Seeder {
   readonly name = 'UserSeeder';
@@ -44,7 +35,6 @@ export class UserSeeder implements Seeder {
   }
 
   async clear(): Promise<void> {
-    // Demo-ready seed: clear é best-effort. No-op — use ferramentas de DB.
     const names = USER_FIXTURES.map((f) => f.email).join(', ');
     this.logger.warn(`clear() no-op for UserSeeder (would affect: ${names}). Use DB tools.`);
   }

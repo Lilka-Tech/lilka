@@ -4,12 +4,6 @@ import { QuerySkillByNameUseCase } from '@/server/lilka/skills/domain/use-cases/
 import { SKILL_FIXTURES } from '../fixtures/skills.fixture';
 import type { Seeder } from '../seed.types';
 
-/**
- * Semente skills padrão do seed demo.
- *
- * Idempotência: checa por `name` (único no domínio) via `QuerySkillByNameUseCase`.
- * Se já existir, skip; senão, cria via `CreateSkillUseCase`.
- */
 @Injectable()
 export class SkillSeeder implements Seeder {
   readonly name = 'SkillSeeder';
@@ -38,7 +32,6 @@ export class SkillSeeder implements Seeder {
   }
 
   async clear(): Promise<void> {
-    // Demo-ready seed: clear é best-effort. No-op — use ferramentas de DB.
     const names = SKILL_FIXTURES.map((f) => f.name).join(', ');
     this.logger.warn(`clear() no-op for SkillSeeder (would affect: ${names}). Use DB tools.`);
   }
