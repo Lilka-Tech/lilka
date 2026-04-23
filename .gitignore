@@ -2,6 +2,7 @@ node_modules
 dist
 node_modules/
 .*
+!test/config/.dependency-cruiser.cjs
 docs/superpowers/
 .superpowers/
 qa/
