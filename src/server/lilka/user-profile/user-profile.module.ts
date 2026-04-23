@@ -37,6 +37,6 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
       useClass: TaskUsageQueryAdapter,
     },
   ],
-  exports: [UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase],
+  exports: [UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase, LinkUserProfileUseCase],
 })
 export class UserProfileModule {}
