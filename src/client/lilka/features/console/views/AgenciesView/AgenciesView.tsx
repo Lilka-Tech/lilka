@@ -1,9 +1,11 @@
+import { Network } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import { EditorTab } from './EditorTab';
 import { ExecutionTab } from './ExecutionTab';
@@ -93,8 +95,16 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
     return (
       <>
         <TopBar title={<Breadcrumb items={['Agências']} />} />
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
-          {agenciesQuery.isLoading ? 'Carregando agências…' : 'Nenhuma agência ainda. Crie uma pra começar.'}
+        <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
+          {agenciesQuery.isLoading ? (
+            <span style={{ color: 'var(--lk-fg-3)', fontSize: 13 }}>Carregando agências…</span>
+          ) : (
+            <EmptyState
+              icon={Network}
+              title="Nenhuma agência ainda"
+              description="Agências orquestram agentes em pipelines reutilizáveis. Crie a primeira ou importe do marketplace."
+            />
+          )}
         </div>
       </>
     );
