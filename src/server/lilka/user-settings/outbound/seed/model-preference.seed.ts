@@ -2,7 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
-import { ModelPurpose } from '../../domain/types/model-purpose.enum';
+import { ModelPurpose } from '../../domain/enums/model-purpose.enum';
 
 @Injectable()
 export class ModelPreferenceSeed implements OnApplicationBootstrap {
