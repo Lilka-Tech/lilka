@@ -1,14 +1,4 @@
-import type { AgencyExportView, AgentExportView, CommandExportView, SkillExportView } from '../dtos/package.dto';
-
-export interface ModelLookupView {
-  id: string;
-  provider: { name: string };
-}
-
-export interface ToolLookupView {
-  id: string;
-  name: string;
-}
+import type { AgencyExportView, AgentExportView, CommandExportView, ModelLookupView, SkillExportView, ToolLookupView } from '../dtos/package.dto';
 
 export abstract class PackageResourceContract {
   abstract findAgencyForExport(id: string): Promise<AgencyExportView | null>;

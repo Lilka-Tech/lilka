@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { type AgencyStepView, StepLookupContract } from '../../domain/contracts/step-lookup.contract';
+import { StepLookupContract } from '../../domain/contracts/step-lookup.contract';
+import type { AgencyStepView } from '../../domain/dtos/agency.dto';
 
 @Injectable()
 export class StepLookupAdapter implements StepLookupContract {

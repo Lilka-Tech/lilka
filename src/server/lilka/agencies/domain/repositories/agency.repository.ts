@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import { type AgencyStepView, StepLookupContract } from '../contracts/step-lookup.contract';
+import { StepLookupContract } from '../contracts/step-lookup.contract';
+import type { AgencyStepView } from '../dtos/agency.dto';
 import { AgencyEntity } from '../entities/agency.entity';
 
 export type AgencyWithSteps = AgencyEntity & { steps: AgencyStepView[] };

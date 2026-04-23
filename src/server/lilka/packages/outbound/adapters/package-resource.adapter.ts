@@ -11,7 +11,8 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { type ModelLookupView, PackageResourceContract, type ToolLookupView } from '../../domain/contracts/package-resource.contract';
+import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
+import type { ModelLookupView, ToolLookupView } from '../../domain/dtos/package.dto';
 import type { AgencyExportView, AgentExportView, CommandExportView, SkillExportView, StepExportView } from '../../domain/dtos/package.dto';
 
 const AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group'] as const;

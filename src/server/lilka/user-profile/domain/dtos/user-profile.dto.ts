@@ -41,3 +41,11 @@ export const PLAN_LIMITS: Record<UserPlan, PlanLimits> = {
     costUsdPerMonth: 200,
   },
 };
+
+export const TaskUsageRowSchema = z.object({
+  tokensIn: z.number().nullable(),
+  tokensOut: z.number().nullable(),
+  costUsd: z.number().nullable(),
+  status: z.string(),
+});
+export type TaskUsageRow = z.infer<typeof TaskUsageRowSchema>;
