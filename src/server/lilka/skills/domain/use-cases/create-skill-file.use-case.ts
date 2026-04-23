@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import type { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
-import type { SkillFileCreateData } from '../types/skill.type';
+import type { SkillFileCreateData } from '../dtos/skill.dto';
 
 export type { SkillFileCreateData };
 

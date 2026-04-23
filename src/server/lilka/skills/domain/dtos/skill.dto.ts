@@ -98,3 +98,45 @@ export const DeleteSkillFileByIdInput = SkillDto.DeleteSkillFileByIdInput;
 export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
+
+export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & { promptTemplate?: string };
+export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string };
+export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;
+export type SkillFileUpdateData = z.infer<typeof SkillDto.UpdateSkillFileInput>;
+
+export const SkillRecordSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  promptTemplate: z.string().optional(),
+});
+export type SkillRecord = z.infer<typeof SkillRecordSchema>;
+
+export const ManifestScriptSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  entrypoint: z.string(),
+  arguments: z.array(
+    z.object({
+      name: z.string(),
+      type: z.string(),
+      required: z.boolean(),
+      description: z.string(),
+    }),
+  ),
+});
+export type ManifestScript = z.infer<typeof ManifestScriptSchema>;
+
+export const SkillGroupCreatePayloadSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  icon: z.string().optional(),
+});
+export type SkillGroupCreatePayload = z.infer<typeof SkillGroupCreatePayloadSchema>;
+
+export const SkillGroupUpdatePayloadSchema = z.object({
+  name: z.string().optional(),
+  description: z.string().optional(),
+  icon: z.string().optional(),
+});
+export type SkillGroupUpdatePayload = z.infer<typeof SkillGroupUpdatePayloadSchema>;

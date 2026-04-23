@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SkillEntity } from '../entities/skill.entity';
 import { SkillGroupEntity } from '../entities/skill-group.entity';
-import type { SkillGroupCreatePayload, SkillGroupUpdatePayload } from '../types/skill.type';
+import type { SkillGroupCreatePayload, SkillGroupUpdatePayload } from '../dtos/skill.dto';
 
 export type { SkillGroupCreatePayload, SkillGroupUpdatePayload };
 
