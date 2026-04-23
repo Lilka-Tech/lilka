@@ -26,7 +26,7 @@ export class TaskRepository {
 
   findById(id: string) {
     this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({ where: { id: id as string }, relations: ['agency', 'messages'] });
+    const result = this.repo.findOne({ where: { id: id as string }, relations: ['agency'] });
     this.logger.info('completed');
     return result;
   }

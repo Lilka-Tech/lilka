@@ -10,13 +10,11 @@ import { NameResolverService } from '../../domain/services/name-resolver.service
 import type { PackageSkill } from '../../domain/types/package.types';
 
 @Injectable()
-export class SkillImporterAdapter extends SkillImporterContract {
+export class SkillImporterAdapter implements SkillImporterContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly nameResolver: NameResolverService,
-  ) {
-    super();
-  }
+  ) {}
 
   async importSkill(skill: PackageSkill, ctx: TransactionContext): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: skill.name })}`);

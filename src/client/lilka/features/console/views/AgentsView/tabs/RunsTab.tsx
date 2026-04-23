@@ -130,7 +130,9 @@ export function RunsTab({ agent }: RunsTabProps) {
                   <td style={{ padding: '10px 14px' }}>
                     <StatusChip status={mapTaskStatus(r.status)} />
                   </td>
-                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatTokens(tokensTotal > 0 ? tokensTotal : null)}</td>
+                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
+                    {formatTokens(tokensTotal > 0 ? tokensTotal : null)}
+                  </td>
                   <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatCost(r.costUsd)}</td>
                   <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatDuration(r.durationMs)}</td>
                   <td style={{ padding: '10px 14px' }}>

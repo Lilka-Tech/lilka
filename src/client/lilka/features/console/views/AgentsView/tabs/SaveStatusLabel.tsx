@@ -32,7 +32,11 @@ export function SaveStatusLabel({ status, error, lastSavedAt }: SaveStatusLabelP
     return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>salvando…</span>;
   }
   if (status === 'error') {
-    return <span style={{ fontSize: 11, color: 'var(--lk-err)' }} title={error ?? ''}>erro ao salvar</span>;
+    return (
+      <span style={{ fontSize: 11, color: 'var(--lk-err)' }} title={error ?? ''}>
+        erro ao salvar
+      </span>
+    );
   }
   if (status === 'saved' && lastSavedAt != null) {
     return <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>salvo · {formatRelative(lastSavedAt, now)}</span>;

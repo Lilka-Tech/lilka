@@ -1,5 +1,4 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { SkillEntity } from './skill.entity';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('skill_groups')
 export class SkillGroupEntity {
@@ -14,10 +13,4 @@ export class SkillGroupEntity {
 
   @Column({ nullable: true })
   icon!: string | null;
-
-  @OneToMany(
-    () => SkillEntity,
-    (skill) => skill.group,
-  )
-  skills!: SkillEntity[];
 }

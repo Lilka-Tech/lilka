@@ -5,6 +5,8 @@ import { DeepPartial, Repository } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
 
+export type ToolGroupWithTools = ToolGroupEntity & { tools: ToolEntity[] };
+
 @Injectable()
 export class ToolRepository {
   constructor(
@@ -73,18 +75,29 @@ export class ToolRepository {
 
   // ----- Tool Groups -----
 
-  async findAllGroups(): Promise<ToolGroupEntity[]> {
+  async findAllGroups(): Promise<Array<ToolGroupEntity & { tools: ToolEntity[] }>> {
     this.logger.info('input={}');
-    const result = this.groupRepo.find({ relations: ['tools'], order: { name: 'ASC' } });
+    const groups = await this.groupRepo.find({ order: { name: 'ASC' } });
+    const hydrated = await Promise.all(
+      groups.map(async (group) => {
+        const tools = await this.toolRepo.find({ where: { groupId: group.id } });
+        return Object.assign(group, { tools });
+      }),
+    );
     this.logger.info('completed');
-    return result;
+    return hydrated;
   }
 
-  async findGroupBySlug(slug: string): Promise<ToolGroupEntity | null> {
+  async findGroupBySlug(slug: string): Promise<(ToolGroupEntity & { tools: ToolEntity[] }) | null> {
     this.logger.info(`input=${slug}`);
-    const result = this.groupRepo.findOne({ where: { slug }, relations: ['tools'] });
+    const group = await this.groupRepo.findOne({ where: { slug } });
+    if (!group) {
+      this.logger.info('completed');
+      return null;
+    }
+    const tools = await this.toolRepo.find({ where: { groupId: group.id } });
     this.logger.info('completed');
-    return result;
+    return Object.assign(group, { tools });
   }
 
   async createGroup(data: Partial<ToolGroupEntity>): Promise<ToolGroupEntity> {

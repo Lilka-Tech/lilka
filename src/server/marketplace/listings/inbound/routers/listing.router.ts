@@ -51,7 +51,7 @@ export class ListingRouter {
     try {
       const listing = await this.getListingByIdUseCase.execute(id);
       return this.listingFormatter.toListingResponse(listing);
-    } catch (err) {
+    } catch (_err) {
       return null;
     }
   }

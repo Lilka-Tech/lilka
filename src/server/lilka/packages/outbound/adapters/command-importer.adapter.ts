@@ -7,10 +7,8 @@ import type { TransactionContext } from '../../domain/contracts/transaction-cont
 import type { PackageCommand } from '../../domain/types/package.types';
 
 @Injectable()
-export class CommandImporterAdapter extends CommandImporterContract {
-  constructor(private readonly logger: PinoLogger) {
-    super();
-  }
+export class CommandImporterAdapter implements CommandImporterContract {
+  constructor(private readonly logger: PinoLogger) {}
 
   async importCommand(command: PackageCommand, ctx: TransactionContext, refs: { agentId: string }): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: command.name, agentId: refs.agentId })}`);

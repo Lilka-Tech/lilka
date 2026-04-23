@@ -1,4 +1,4 @@
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 
 export const OPENCODE_CONFIG = {
   name: ProviderName.OPENCODE,

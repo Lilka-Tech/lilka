@@ -1,6 +1,13 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { ApplySuggestionsInput, ApplySuggestionsResponse, ClassifyBatchInput, DiffFilesInput, ListFolderEnrichedInput, MarkPathSeenInput } from '../../domain/dtos/cowork.dto';
+import {
+  ApplySuggestionsInput,
+  ApplySuggestionsResponse,
+  ClassifyBatchInput,
+  DiffFilesInput,
+  ListFolderEnrichedInput,
+  MarkPathSeenInput,
+} from '../../domain/dtos/cowork.dto';
 import { ApplySuggestionsUseCase } from '../../domain/use-cases/apply-suggestions.use-case';
 import { ClassifyBatchUseCase } from '../../domain/use-cases/classify-batch.use-case';
 import { DiffFilesUseCase } from '../../domain/use-cases/diff-files.use-case';

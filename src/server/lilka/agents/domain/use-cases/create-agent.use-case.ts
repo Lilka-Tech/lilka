@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ModelServiceContract } from '@/server/lilka/models/domain/contracts/model-service.contract';
-import { SkillServiceContract } from '@/server/lilka/skills/domain/contracts/skill-service.contract';
-import { AgentEntity } from '../entities/agent.entity';
-import { AgentRepository } from '../repositories/agent.repository';
+import { ModelServiceContract } from '../contracts/model-service.contract';
+import { SkillServiceContract } from '../contracts/skill-service.contract';
+import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
 import type { AgentCreateData } from '../types/agent.type';
 import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
 
@@ -17,7 +16,7 @@ export class CreateAgentUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(data: AgentCreateData): Promise<AgentEntity> {
+  async execute(data: AgentCreateData): Promise<AgentWithToolPermissions> {
     this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
     try {
       const agent = this.agentsRepository.createAgentDraft({

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelSchema } from '@/server/lilka/models/domain/dtos/model.dto';
+import { ModelResponseDto } from '@/server/lilka/models/inbound/response-dtos/model.response-dto';
 
 export namespace AgentResponseDto {
   export const ToolPermissionResponse = z.object({
@@ -23,7 +23,7 @@ export namespace AgentResponseDto {
     topP: z.number().nullable().optional(),
     presencePenalty: z.number().nullable().optional(),
     frequencyPenalty: z.number().nullable().optional(),
-    model: ModelSchema.nullable().optional(),
+    model: ModelResponseDto.ModelResponse.nullable().optional(),
     skills: z.array(SkillRef).optional(),
     toolPermissions: z.array(ToolPermissionResponse).optional(),
     inputModalities: z.array(z.string()).nullable().optional(),

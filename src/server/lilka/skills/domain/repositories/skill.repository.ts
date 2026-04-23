@@ -5,6 +5,9 @@ import { DeleteResult, In, Repository } from 'typeorm';
 import z from 'zod';
 import { SkillDto } from '../dtos/skill.dto';
 import { SkillEntity } from '../entities/skill.entity';
+import { SkillFileEntity } from '../entities/skill-file.entity';
+
+export type SkillWithFiles = SkillEntity & { files: SkillFileEntity[] };
 
 @Injectable()
 export class SkillRepository {
@@ -12,33 +15,48 @@ export class SkillRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(SkillEntity)
     private readonly repo: Repository<SkillEntity>,
+    @InjectRepository(SkillFileEntity)
+    private readonly fileRepo: Repository<SkillFileEntity>,
   ) {}
 
-  findAll() {
+  private async hydrateFiles(skill: SkillEntity): Promise<SkillWithFiles> {
+    const files = await this.fileRepo.find({ where: { skill: { id: skill.id } } });
+    return Object.assign(skill, { files });
+  }
+
+  private hydrateFilesForMany(skills: SkillEntity[]): Promise<SkillWithFiles[]> {
+    return Promise.all(skills.map((skill) => this.hydrateFiles(skill)));
+  }
+
+  async findAll(): Promise<SkillWithFiles[]> {
     this.logger.info('input={}');
-    const result = this.repo.find({ relations: ['files', 'group'] });
+    const skills = await this.repo.find({ relations: ['group'] });
+    const result = await this.hydrateFilesForMany(skills);
     this.logger.info('completed');
     return result;
   }
 
-  findById(id: string) {
+  async findById(id: string): Promise<SkillWithFiles | null> {
     this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({ where: { id }, relations: ['files', 'group'] });
+    const skill = await this.repo.findOne({ where: { id }, relations: ['group'] });
+    const result = skill ? await this.hydrateFiles(skill) : null;
     this.logger.info('completed');
     return result;
   }
 
-  findByIds(ids: string[]) {
+  async findByIds(ids: string[]): Promise<SkillWithFiles[]> {
     this.logger.info(`input=${JSON.stringify(ids)}`);
     if (ids.length === 0) return [];
-    const result = this.repo.find({ where: { id: In(ids) }, relations: ['files', 'group'] });
+    const skills = await this.repo.find({ where: { id: In(ids) }, relations: ['group'] });
+    const result = await this.hydrateFilesForMany(skills);
     this.logger.info('completed');
     return result;
   }
 
-  findByName(name: string) {
+  async findByName(name: string): Promise<SkillWithFiles | null> {
     this.logger.info(`input=${name}`);
-    const result = this.repo.findOne({ where: { name }, relations: ['files', 'group'] });
+    const skill = await this.repo.findOne({ where: { name }, relations: ['group'] });
+    const result = skill ? await this.hydrateFiles(skill) : null;
     this.logger.info('completed');
     return result;
   }

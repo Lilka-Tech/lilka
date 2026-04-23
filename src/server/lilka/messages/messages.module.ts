@@ -33,7 +33,12 @@ import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { MessageSentListener } from './outbound/listeners/message-sent.listener';
+import { AgentSnapshotMapper } from './outbound/mappers/agent-snapshot.mapper';
 import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
+import { CommandSnapshotMapper } from './outbound/mappers/command-snapshot.mapper';
+import { ModelSnapshotMapper } from './outbound/mappers/model-snapshot.mapper';
+import { TaskSnapshotMapper } from './outbound/mappers/task-snapshot.mapper';
+import { UserSettingsSnapshotMapper } from './outbound/mappers/user-settings-snapshot.mapper';
 
 @Global()
 @Module({
@@ -48,6 +53,11 @@ import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
     UserPromptParserService,
     ToolSetBuilderService,
     AiSdkMapper,
+    ModelSnapshotMapper,
+    AgentSnapshotMapper,
+    CommandSnapshotMapper,
+    TaskSnapshotMapper,
+    UserSettingsSnapshotMapper,
     ChunkHandlerMapFactory,
     MessageRouter,
     MessageSentListener,

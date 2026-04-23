@@ -19,6 +19,9 @@ describe('SkillRepository', () => {
         update: async () => {},
         delete: async () => ({ affected: 0 }),
       } as any,
+      {
+        find: async () => [],
+      } as any,
     );
 
     await repo.findAll();
@@ -40,6 +43,9 @@ describe('SkillRepository', () => {
         save: async (data: any) => data,
         update: async () => {},
         delete: async () => ({ affected: 0 }),
+      } as any,
+      {
+        find: async () => [],
       } as any,
     );
 

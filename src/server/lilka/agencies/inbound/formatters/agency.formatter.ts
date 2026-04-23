@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { AgencyEntity } from '../../domain/entities/agency.entity';
+import type { AgencyWithSteps } from '../../domain/repositories/agency.repository';
 import type { AgencyResponse } from '../../inbound/response-dtos/agency.response-dto';
 
 @Injectable()
 export class AgencyFormatter {
-  toAgencyResponse(entity: AgencyEntity): AgencyResponse {
+  toAgencyResponse(entity: AgencyEntity | AgencyWithSteps): AgencyResponse {
+    const steps = 'steps' in entity ? entity.steps : undefined;
     return {
       id: entity.id,
       name: entity.name,
@@ -14,7 +16,7 @@ export class AgencyFormatter {
       parentAgencyId: entity.parentAgencyId ?? null,
       triggerFolder: entity.triggerFolder ?? null,
       enableDirectChat: entity.enableDirectChat,
-      steps: entity.steps?.map((step) => ({
+      steps: steps?.map((step) => ({
         id: step.id,
         name: step.name,
         description: step.description ?? null,
@@ -26,7 +28,7 @@ export class AgencyFormatter {
     };
   }
 
-  toAgencyListResponse(entities: AgencyEntity[]): AgencyResponse[] {
+  toAgencyListResponse(entities: Array<AgencyEntity | AgencyWithSteps>): AgencyResponse[] {
     return entities.map((entity) => this.toAgencyResponse(entity));
   }
 }

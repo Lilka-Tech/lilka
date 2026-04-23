@@ -61,5 +61,8 @@ export class UploadAttachmentUseCase {
 
 function sanitizeFilename(raw: string): string {
   // Strip path separators and any parent-dir tricks. Keeps unicode letters.
-  return raw.replace(/[\\/]+/g, '_').replace(/\.\./g, '_').slice(0, 260);
+  return raw
+    .replace(/[\\/]+/g, '_')
+    .replace(/\.\./g, '_')
+    .slice(0, 260);
 }

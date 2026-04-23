@@ -13,10 +13,11 @@ import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { AgencyImporterContract } from './domain/contracts/agency-importer.contract';
 import { AgentImporterContract } from './domain/contracts/agent-importer.contract';
 import { CommandImporterContract } from './domain/contracts/command-importer.contract';
+import { PackageBuilderContract } from './domain/contracts/package-builder.contract';
+import { PackageResourceContract } from './domain/contracts/package-resource.contract';
 import { PackageServiceContract } from './domain/contracts/package-service.contract';
 import { SkillImporterContract } from './domain/contracts/skill-importer.contract';
 import { StepImporterContract } from './domain/contracts/step-importer.contract';
-import { PackageRepository } from './domain/repositories/package.repository';
 import { NameResolverService } from './domain/services/name-resolver.service';
 import { PackageValidatorService } from './domain/services/package-validator.service';
 import { ExportAgencyUseCase } from './domain/use-cases/export-agency.use-case';
@@ -29,6 +30,8 @@ import { AgencyImporterAdapter } from './outbound/adapters/agency-importer.adapt
 import { AgentImporterAdapter } from './outbound/adapters/agent-importer.adapter';
 import { CommandImporterAdapter } from './outbound/adapters/command-importer.adapter';
 import { PackageAdapter } from './outbound/adapters/package.adapter';
+import { PackageBuilderAdapter } from './outbound/adapters/package-builder.adapter';
+import { PackageResourceAdapter } from './outbound/adapters/package-resource.adapter';
 import { SkillImporterAdapter } from './outbound/adapters/skill-importer.adapter';
 import { StepImporterAdapter } from './outbound/adapters/step-importer.adapter';
 import { AgencyPackageMapper } from './outbound/mappers/agency-package.mapper';
@@ -53,7 +56,7 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
   providers: [
     PackageRouter,
     PackageFormatter,
-    PackageRepository,
+    PackageResourceAdapter,
     ExportAgencyUseCase,
     ExportAgentUseCase,
     ExportSkillUseCase,
@@ -64,12 +67,15 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     AgentPackageMapper,
     SkillPackageMapper,
     PackageAdapter,
+    PackageBuilderAdapter,
     SkillImporterAdapter,
     AgentImporterAdapter,
     CommandImporterAdapter,
     AgencyImporterAdapter,
     StepImporterAdapter,
     { provide: PackageServiceContract, useClass: PackageAdapter },
+    { provide: PackageBuilderContract, useClass: PackageBuilderAdapter },
+    { provide: PackageResourceContract, useClass: PackageResourceAdapter },
     { provide: SkillImporterContract, useClass: SkillImporterAdapter },
     { provide: AgentImporterContract, useClass: AgentImporterAdapter },
     { provide: CommandImporterContract, useClass: CommandImporterAdapter },

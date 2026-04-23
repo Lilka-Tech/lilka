@@ -1,24 +1,38 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { SkillEntity } from '../entities/skill.entity';
 import { SkillGroupEntity } from '../entities/skill-group.entity';
 import type { SkillGroupCreatePayload, SkillGroupUpdatePayload } from '../types/skill.type';
 
 export type { SkillGroupCreatePayload, SkillGroupUpdatePayload };
+
+export type SkillGroupWithSkills = SkillGroupEntity & { skills: SkillEntity[] };
 
 @Injectable()
 export class SkillGroupRepository {
   constructor(
     @InjectRepository(SkillGroupEntity)
     private readonly repo: Repository<SkillGroupEntity>,
+    @InjectRepository(SkillEntity)
+    private readonly skillRepo: Repository<SkillEntity>,
   ) {}
 
-  async findAll(): Promise<SkillGroupEntity[]> {
-    return this.repo.find({ relations: ['skills'], order: { name: 'ASC' } });
+  async findAll(): Promise<Array<SkillGroupEntity & { skills: SkillEntity[] }>> {
+    const groups = await this.repo.find({ order: { name: 'ASC' } });
+    return Promise.all(
+      groups.map(async (group) => {
+        const skills = await this.skillRepo.find({ where: { groupId: group.id } });
+        return Object.assign(group, { skills });
+      }),
+    );
   }
 
-  async findById(id: string): Promise<SkillGroupEntity | null> {
-    return this.repo.findOne({ where: { id: id as string }, relations: ['skills'] });
+  async findById(id: string): Promise<(SkillGroupEntity & { skills: SkillEntity[] }) | null> {
+    const group = await this.repo.findOne({ where: { id: id as string } });
+    if (!group) return null;
+    const skills = await this.skillRepo.find({ where: { groupId: group.id } });
+    return Object.assign(group, { skills });
   }
 
   async findByName(name: string): Promise<SkillGroupEntity | null> {

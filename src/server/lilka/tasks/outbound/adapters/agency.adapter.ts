@@ -1,19 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
-import type { SharedAgency } from '@/server/shared/domain/types/agency.type';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import type { SharedAgency } from '@/server/shared/types/agency.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
 
 @Injectable()
-export class AgencyAdapter extends AgencyContract {
+export class AgencyAdapter implements AgencyContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async queryAgencyById(id: string): Promise<Result<SharedAgency>> {
     this.logger.info(`id=${id}`);

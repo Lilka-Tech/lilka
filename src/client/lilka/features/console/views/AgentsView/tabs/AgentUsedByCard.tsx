@@ -24,7 +24,9 @@ export function AgentUsedByCard({ agentId }: AgentUsedByCardProps) {
     <Card title="Usado por" subtitle="Agências que invocam este agente">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {agenciesQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, padding: '6px 8px' }}>Carregando…</div>}
-        {!agenciesQuery.isLoading && matches.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, padding: '6px 8px' }}>Nenhuma agência usa este agente ainda.</div>}
+        {!agenciesQuery.isLoading && matches.length === 0 && (
+          <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, padding: '6px 8px' }}>Nenhuma agência usa este agente ainda.</div>
+        )}
         {matches.map((agency) => (
           <div
             key={agency.id}

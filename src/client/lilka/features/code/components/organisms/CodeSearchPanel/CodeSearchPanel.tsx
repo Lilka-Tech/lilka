@@ -148,9 +148,7 @@ export function CodeSearchPanel() {
                 <span style={{ color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.content}</span>
               </div>
             ))}
-            {hits.length > 20 && (
-              <div style={{ padding: '2px 12px 6px', fontSize: 10.5, color: 'var(--lk-fg-4)' }}>+ {hits.length - 20} outras</div>
-            )}
+            {hits.length > 20 && <div style={{ padding: '2px 12px 6px', fontSize: 10.5, color: 'var(--lk-fg-4)' }}>+ {hits.length - 20} outras</div>}
           </div>
         ))}
       </div>

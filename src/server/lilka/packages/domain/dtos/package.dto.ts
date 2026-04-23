@@ -10,11 +10,22 @@ import {
   PackageStepSchema,
   PackageToolRefSchema,
   SEMVER_PATTERN,
-} from '@/server/shared/domain/schemas/package-schemas';
+} from '@/server/shared/schemas/package-schemas';
 
+export type {
+  LilkaPackage,
+  PackageAgency,
+  PackageAgent,
+  PackageCommand,
+  PackageModelRef,
+  PackageSkill,
+  PackageSkillFile,
+  PackageStep,
+  PackageToolRef,
+} from '@/server/shared/schemas/package-schemas';
 /**
  * Package DTO facade — everything lives in
- * `@/server/shared/domain/schemas/package-schemas` so the manifest stays
+ * `@/server/shared/schemas/package-schemas` so the manifest stays
  * the single source of truth. This file only re-exports and adds the
  * router-level input/output aliases.
  */
@@ -31,18 +42,6 @@ export {
   SEMVER_PATTERN,
 };
 
-export type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageCommand,
-  PackageModelRef,
-  PackageSkill,
-  PackageSkillFile,
-  PackageStep,
-  PackageToolRef,
-} from '@/server/shared/domain/schemas/package-schemas';
-
 export const MutationImportPackageInput = LilkaPackageSchema;
 export const MutationValidatePackageInput = LilkaPackageSchema;
 
@@ -50,10 +49,7 @@ export const MutationValidatePackageInput = LilkaPackageSchema;
  * Export input accepts either a bare id (legacy) OR a struct carrying the
  * semver that should stamp the resulting package.
  */
-export const QueryExportInput = z.union([
-  z.string(),
-  z.object({ id: z.string(), semver: z.string().optional() }),
-]);
+export const QueryExportInput = z.union([z.string(), z.object({ id: z.string(), semver: z.string().optional() })]);
 
 export const MutationImportPackageOutput = z.object({
   createdIds: z.record(z.string(), z.array(z.string())),

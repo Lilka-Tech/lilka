@@ -29,6 +29,8 @@ describe('TaskRouter', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
       formatter,
     );
 

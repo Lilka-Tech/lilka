@@ -4,13 +4,11 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 
 @Injectable()
-export class TaskExecutionAdapter extends TaskExecutionContract {
+export class TaskExecutionAdapter implements TaskExecutionContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   executeSafely(taskId: string): void {
     this.logger.info({ taskId }, 'Executing task safely');

@@ -7,13 +7,11 @@ import { TaskEntity } from '../../domain/entities/task.entity';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 
 @Injectable()
-export class TaskAdapter extends TaskServiceContract {
+export class TaskAdapter implements TaskServiceContract {
   constructor(
     private readonly createTaskUseCase: CreateTaskUseCase,
     private readonly logger: PinoLogger,
-  ) {
-    super();
-  }
+  ) {}
 
   async create(data: Partial<TaskEntity>): Promise<Result<TaskEntity>> {
     this.logger.info(`input=${JSON.stringify(data).slice(0, 100)}`);

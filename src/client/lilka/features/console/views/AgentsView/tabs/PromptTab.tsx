@@ -30,7 +30,7 @@ export function PromptTab({ agent }: PromptTabProps) {
 
   useEffect(() => {
     setSystemPrompt(agent.systemPrompt ?? '');
-  }, [agent.id, agent.systemPrompt]);
+  }, [agent.systemPrompt]);
 
   const chars = systemPrompt.length;
   const approxTokens = Math.round(chars / 4);
@@ -43,13 +43,7 @@ export function PromptTab({ agent }: PromptTabProps) {
         pad={false}
         right={
           <div style={{ display: 'flex', gap: 6 }}>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<Icon name="Sparkles" size="sm" />}
-              disabled
-              title="Sugestão via IA — em desenvolvimento"
-            >
+            <Button variant="ghost" size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} disabled title="Sugestão via IA — em desenvolvimento">
               Sugerir
             </Button>
             <Button

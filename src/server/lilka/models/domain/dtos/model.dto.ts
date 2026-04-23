@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelType } from '@/server/shared/domain/enums/model-type.enum';
+import { ModelType } from '@/server/shared/enums/model-type.enum';
 
 export class ModelDtoHelper {
   static CreateModelSchema = z.object({
@@ -39,14 +39,3 @@ export const MutationUpdateModelInput = ModelDtoHelper.MutationUpdateModelInput;
 export const MutationDeleteModelInput = ModelDtoHelper.MutationDeleteModelInput;
 export const QueryModelByIdInput = ModelDtoHelper.QueryModelByIdInput;
 export const QueryModelsByProviderInput = ModelDtoHelper.QueryModelsByProviderInput;
-
-export const ModelSchema = ModelResponseDto.ModelResponse;
-
-import { ModelResponseDto } from '../../inbound/response-dtos/model.response-dto';
-export const MutationCreateModelOutput = ModelResponseDto.MutationCreateModelResponse;
-export const MutationUpdateModelOutput = ModelResponseDto.MutationUpdateModelResponse;
-export const MutationDeleteModelOutput = ModelResponseDto.MutationDeleteModelResponse;
-export const QueryModelsOutput = ModelResponseDto.QueryModelsResponse;
-export const QueryModelByIdOutput = ModelResponseDto.QueryModelByIdResponse;
-export const QueryModelsByProviderOutput = ModelResponseDto.QueryModelsByProviderResponse;
-export type ModelDto = z.infer<typeof ModelResponseDto.ModelResponse>;

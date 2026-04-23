@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ModelServiceContract } from '@/server/lilka/models/domain/contracts/model-service.contract';
-import { SkillServiceContract } from '@/server/lilka/skills/domain/contracts/skill-service.contract';
-import { AgentEntity } from '../entities/agent.entity';
-import { AgentRepository } from '../repositories/agent.repository';
+import { ModelServiceContract } from '../contracts/model-service.contract';
+import { SkillServiceContract } from '../contracts/skill-service.contract';
+import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
 import type { AgentUpdateData } from '../types/agent.type';
 import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
 
@@ -17,7 +16,7 @@ export class UpdateAgentUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(data: AgentUpdateData): Promise<AgentEntity | null> {
+  async execute(data: AgentUpdateData): Promise<AgentWithToolPermissions | null> {
     this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const agent = await this.agentsRepository.findById(data.id);

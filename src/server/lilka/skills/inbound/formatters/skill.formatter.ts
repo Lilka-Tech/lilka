@@ -2,15 +2,18 @@ import { Injectable } from '@nestjs/common';
 import type { SkillEntity } from '../../domain/entities/skill.entity';
 import type { SkillFileEntity } from '../../domain/entities/skill-file.entity';
 import type { SkillGroupEntity } from '../../domain/entities/skill-group.entity';
+import type { SkillWithFiles } from '../../domain/repositories/skill.repository';
+import type { SkillGroupWithSkills } from '../../domain/repositories/skill-group.repository';
 
 @Injectable()
 export class SkillFormatter {
-  toSkillResponse(entity: SkillEntity) {
+  toSkillResponse(entity: SkillEntity | SkillWithFiles) {
+    const files = 'files' in entity ? entity.files : undefined;
     return {
       id: entity.id,
       name: entity.name,
       description: entity.description,
-      files: entity.files ? entity.files.map((file) => this.toSkillFileResponse(file)) : undefined,
+      files: files ? files.map((file) => this.toSkillFileResponse(file)) : undefined,
       groupId: entity.groupId ?? null,
       group: entity.group
         ? {
@@ -23,7 +26,7 @@ export class SkillFormatter {
     };
   }
 
-  toSkillListResponse(entities: SkillEntity[]) {
+  toSkillListResponse(entities: Array<SkillEntity | SkillWithFiles>) {
     return entities.map((entity) => this.toSkillResponse(entity));
   }
 
@@ -39,13 +42,14 @@ export class SkillFormatter {
     return entities.map((entity) => this.toSkillFileResponse(entity));
   }
 
-  toSkillGroupResponse(entity: SkillGroupEntity) {
+  toSkillGroupResponse(entity: SkillGroupEntity | SkillGroupWithSkills) {
+    const skills = 'skills' in entity ? entity.skills : [];
     return {
       id: entity.id,
       name: entity.name,
       description: entity.description ?? null,
       icon: entity.icon ?? null,
-      skills: (entity.skills ?? []).map((skill) => ({
+      skills: (skills ?? []).map((skill) => ({
         id: skill.id,
         name: skill.name,
         description: skill.description,
@@ -53,7 +57,7 @@ export class SkillFormatter {
     };
   }
 
-  toSkillGroupListResponse(entities: SkillGroupEntity[]) {
+  toSkillGroupListResponse(entities: Array<SkillGroupEntity | SkillGroupWithSkills>) {
     return entities.map((entity) => this.toSkillGroupResponse(entity));
   }
 }

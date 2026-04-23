@@ -4,12 +4,8 @@ import { UserProfileLookupContract } from '../../domain/contracts/user-profile-l
 import type { UserProfileRef } from '../../domain/types/user-profile-ref.type';
 
 @Injectable()
-export class UserProfileLookupAdapter extends UserProfileLookupContract {
-  constructor(
-    private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase,
-  ) {
-    super();
-  }
+export class UserProfileLookupAdapter implements UserProfileLookupContract {
+  constructor(private readonly getOrCreateUserProfileUseCase: GetOrCreateUserProfileUseCase) {}
 
   async getOrCreate(): Promise<UserProfileRef> {
     const profile = await this.getOrCreateUserProfileUseCase.execute();

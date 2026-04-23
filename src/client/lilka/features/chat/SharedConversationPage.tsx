@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
@@ -34,10 +34,7 @@ export function SharedConversationPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
 
-  const shareQuery = trpc.conversationRouter.resolveShareLink.useQuery(
-    { token: token ?? '' },
-    { enabled: !!token, retry: false },
-  );
+  const shareQuery = trpc.conversationRouter.resolveShareLink.useQuery({ token: token ?? '' }, { enabled: !!token, retry: false });
   const forkMutation = trpc.conversationRouter.forkFromShare.useMutation();
 
   if (!token) {

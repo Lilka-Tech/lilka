@@ -287,12 +287,7 @@ function EntityPicker({ type, value, onChange }: { type: ListingType; value: str
   const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={isLoading}
-      style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
-    >
+    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={isLoading} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}>
       <option value="" disabled>
         {isLoading ? 'Carregando…' : options.length === 0 ? `Nenhum ${type} disponível` : `Selecione um ${type}…`}
       </option>

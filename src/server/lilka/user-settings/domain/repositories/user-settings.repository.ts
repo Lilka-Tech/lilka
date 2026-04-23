@@ -19,33 +19,44 @@ export class UserSettingsRepository {
 
   // ----- Settings -----
 
-  async findFirstWithPreferences(): Promise<UserSettingsEntity | null> {
+  async findFirstWithPreferences(): Promise<(UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }) | null> {
     this.logger.info('input={}');
-    const result = this.settingsRepo.findOne({
-      where: {},
-      relations: ['modelPreferences'],
+    const settings = await this.settingsRepo.findOne({ where: {} });
+    if (!settings) {
+      this.logger.info('completed');
+      return null;
+    }
+    const modelPreferences = await this.preferenceRepo.find({
+      where: { userSettings: { id: settings.id } },
     });
     this.logger.info('completed');
-    return result;
+    return Object.assign(settings, { modelPreferences });
   }
 
-  async findAllWithPreferences(): Promise<UserSettingsEntity[]> {
+  async findAllWithPreferences(): Promise<Array<UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }>> {
     this.logger.info('input={}');
-    const result = this.settingsRepo.find({
-      relations: ['modelPreferences'],
-    });
+    const list = await this.settingsRepo.find();
+    const hydrated = await Promise.all(
+      list.map(async (settings) => {
+        const modelPreferences = await this.preferenceRepo.find({
+          where: { userSettings: { id: settings.id } },
+        });
+        return Object.assign(settings, { modelPreferences });
+      }),
+    );
     this.logger.info('completed');
-    return result;
+    return hydrated;
   }
 
-  async findByIdWithPreferencesOrFail(id: string): Promise<UserSettingsEntity> {
+  async findByIdWithPreferencesOrFail(id: string): Promise<UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }> {
     this.logger.info(`input=${id}`);
-    const result = this.settingsRepo.findOneOrFail({
-      where: { id: id as string },
-      relations: ['modelPreferences', 'modelPreferences.model'],
+    const settings = await this.settingsRepo.findOneOrFail({ where: { id: id as string } });
+    const modelPreferences = await this.preferenceRepo.find({
+      where: { userSettings: { id: settings.id } },
+      relations: ['model'],
     });
     this.logger.info('completed');
-    return result;
+    return Object.assign(settings, { modelPreferences });
   }
 
   createSettingsDraft(data: Partial<UserSettingsEntity>): UserSettingsEntity {

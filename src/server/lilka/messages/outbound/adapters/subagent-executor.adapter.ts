@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { streamText, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
+import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
+import type { ModelSnapshot } from '../../domain/types/model-snapshot.type';
 import type { SubagentStreamEvent } from '../../domain/types/stream-events';
 import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } from '../../domain/types/subagent-executor.type';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
@@ -57,7 +57,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     });
   }
 
-  private buildToolsForDepth(parentAgent: AgentEntity, depth: number): ToolSet {
+  private buildToolsForDepth(parentAgent: AgentSnapshot, depth: number): ToolSet {
     return this.toolSetBuilder.buildToolSet(parentAgent.toolPermissions ?? [], {
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
@@ -65,7 +65,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }) as ToolSet;
   }
 
-  private async startStream(model: ModelEntity, systemPrompt: string, prompt: string, parentAgent: AgentEntity) {
+  private async startStream(model: ModelSnapshot, systemPrompt: string, prompt: string, parentAgent: AgentSnapshot) {
     const tools = this.buildToolsForDepth(parentAgent, 0);
     const [userSettings, settingsErr] = await this.userSettingsService.getOrCreateDefault();
     if (settingsErr || !userSettings) {
@@ -89,8 +89,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     result: ReturnType<typeof streamText>,
     subagentId: string,
     depth: number,
-    parentAgent: AgentEntity,
-    model: ModelEntity,
+    parentAgent: AgentSnapshot,
+    model: ModelSnapshot,
   ): AsyncGenerator<SubagentStreamEvent, string> {
     let accumulatedText = '';
 
@@ -118,8 +118,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   private async *handleSubagentToolCall(
     toolName: string,
     args: unknown,
-    parentAgent: AgentEntity,
-    model: ModelEntity,
+    parentAgent: AgentSnapshot,
+    model: ModelSnapshot,
     currentDepth: number,
   ): AsyncGenerator<SubagentStreamEvent, string, unknown> {
     const typedArgs = args as SubagentToolCallArgs;

@@ -12,7 +12,7 @@ import type { SnapshotData, StepSnapshotData } from '../../domain/types/snapshot
 type OutputFormat = ReturnType<typeof OutputFormatEnum.parse>;
 
 @Injectable()
-export class AgencyRestorerAdapter extends AgencyRestorerContract {
+export class AgencyRestorerAdapter implements AgencyRestorerContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly updateAgencyUseCase: UpdateAgencyUseCase,
@@ -20,9 +20,7 @@ export class AgencyRestorerAdapter extends AgencyRestorerContract {
     private readonly createStepUseCase: CreateStepUseCase,
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async restoreSnapshot(agencyId: string, snapshot: SnapshotData): Promise<void> {
     this.logger.info(`agencyId=${agencyId} steps=${snapshot.steps.length}`);

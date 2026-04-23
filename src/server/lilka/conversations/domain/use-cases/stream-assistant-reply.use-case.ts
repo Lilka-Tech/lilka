@@ -6,8 +6,8 @@ import { AgentLookupContract } from '../contracts/agent-lookup.contract';
 import { TaskOrchestratorContract } from '../contracts/task-orchestrator.contract';
 import { UserProfileLookupContract } from '../contracts/user-profile-lookup.contract';
 import { UserSettingsLookupContract } from '../contracts/user-settings-lookup.contract';
-import type { ConversationEntity } from '../entities/conversation.entity';
 import type { ConversationMessageInput as ConversationMessage, StreamAssistantReplyInput } from '../dtos/conversation.dto';
+import type { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { AppendMessageUseCase } from './append-message.use-case';
 
@@ -188,12 +188,7 @@ export class StreamAssistantReplyUseCase {
   }
 
   private extractDeltaText(part: unknown): string {
-    return (
-      (part as { text?: string }).text ??
-      (part as { textDelta?: string }).textDelta ??
-      (part as { delta?: string }).delta ??
-      ''
-    );
+    return (part as { text?: string }).text ?? (part as { textDelta?: string }).textDelta ?? (part as { delta?: string }).delta ?? '';
   }
 
   private toModelMessages(history: ConversationMessage[]): ModelMessage[] {

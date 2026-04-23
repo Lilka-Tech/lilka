@@ -16,8 +16,3 @@ export const LinkProfileInputSchema = UserProfileDtoHelper.LinkProfileInputSchem
 export const MutationLinkProfileInput = UserProfileDtoHelper.MutationLinkProfileInput;
 
 export type LinkProfileInput = z.infer<typeof UserProfileDtoHelper.LinkProfileInputSchema> & DomainLinkProfileInput;
-
-import { UserProfileResponseDto } from '../../inbound/response-dtos/user-profile.response-dto';
-export const QueryProfileOutput = UserProfileResponseDto.QueryProfileResponse;
-export const MutationLinkProfileOutput = UserProfileResponseDto.MutationLinkProfileResponse;
-export const MutationUnlinkProfileOutput = UserProfileResponseDto.MutationUnlinkProfileResponse;

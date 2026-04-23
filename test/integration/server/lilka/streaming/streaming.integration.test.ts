@@ -9,7 +9,7 @@ import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { collectGeneratorResult } from '../../../../utils/collect-generator-result';
 import { modules } from '../setup';
 

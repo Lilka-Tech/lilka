@@ -4,20 +4,18 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { AgentImporterContract, type AgentImporterRefs } from '../../domain/contracts/agent-importer.contract';
+import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import { PackageRepository } from '../../domain/repositories/package.repository';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
 import type { PackageAgent } from '../../domain/types/package.types';
 
 @Injectable()
-export class AgentImporterAdapter extends AgentImporterContract {
+export class AgentImporterAdapter implements AgentImporterContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly nameResolver: NameResolverService,
-    private readonly packagesRepository: PackageRepository,
-  ) {
-    super();
-  }
+    private readonly packagesResource: PackageResourceContract,
+  ) {}
 
   async importAgent(agent: PackageAgent, ctx: TransactionContext, refs: AgentImporterRefs): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: agent.name, skills: refs.skillIds.length, tools: agent.toolRefs.length })}`);
@@ -43,7 +41,7 @@ export class AgentImporterAdapter extends AgentImporterContract {
     );
 
     for (const toolRef of agent.toolRefs) {
-      const tool = await this.packagesRepository.findToolByName(toolRef.toolName);
+      const tool = await this.packagesResource.findToolByName(toolRef.toolName);
       if (!tool) continue;
       await permissionRepo.save(
         permissionRepo.create({

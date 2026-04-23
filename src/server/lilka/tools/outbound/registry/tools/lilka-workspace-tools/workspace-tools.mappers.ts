@@ -72,13 +72,14 @@ export interface WorkspaceTaskSummary {
 
 @Injectable()
 export class WorkspaceToolsMappers {
-  mapAgencySummary(agency: AgencyEntity): WorkspaceAgencySummary {
+  mapAgencySummary(agency: AgencyEntity | (AgencyEntity & { steps?: unknown[] })): WorkspaceAgencySummary {
+    const steps = 'steps' in agency && Array.isArray((agency as { steps?: unknown[] }).steps) ? (agency as { steps: unknown[] }).steps : undefined;
     return {
       id: agency.id,
       name: agency.name,
       description: agency.description,
       outputPath: agency.outputPath ?? null,
-      stepCount: agency.steps?.length ?? 0,
+      stepCount: steps?.length ?? 0,
     };
   }
 

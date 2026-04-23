@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';

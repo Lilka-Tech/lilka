@@ -24,8 +24,3 @@ export type MutationDeleteSkillGroupInput = z.infer<typeof SkillGroupDto.Mutatio
 export const CreateSkillGroupSchema = SkillGroupDto.CreateInput;
 export const UpdateSkillGroupSchema = SkillGroupDto.UpdateInput;
 export const MutationDeleteSkillGroupInput = SkillGroupDto.MutationDeleteSkillGroupInput;
-
-import { SkillGroupResponseDto } from '../../inbound/response-dtos/skill-group.response-dto';
-export const QuerySkillGroupsOutput = SkillGroupResponseDto.QuerySkillGroupsOutput;
-export const MutationDeleteSkillGroupOutput = SkillGroupResponseDto.MutationDeleteSkillGroupOutput;
-export const SkillGroupSchema = SkillGroupResponseDto.SkillGroupResponse;

@@ -79,7 +79,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, sessionId]);
+  }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, sessionId, showError]);
 
   return (
     <section style={shellStyle} aria-label="Terminal">

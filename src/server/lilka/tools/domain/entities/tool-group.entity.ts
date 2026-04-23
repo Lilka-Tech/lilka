@@ -1,5 +1,4 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { ToolEntity } from './tool.entity';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('tool_groups')
 export class ToolGroupEntity {
@@ -17,10 +16,4 @@ export class ToolGroupEntity {
 
   @Column({ nullable: true })
   icon!: string | null;
-
-  @OneToMany(
-    () => ToolEntity,
-    (tool) => tool.group,
-  )
-  tools!: ToolEntity[];
 }

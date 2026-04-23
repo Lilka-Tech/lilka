@@ -6,13 +6,11 @@ import type { Result } from '@/server/shared/types/result-helper.type';
 import { HttpFetchContract, type HttpFetchOptions, type HttpFetchResponse } from '../../domain/contracts/http-fetch.contract';
 
 @Injectable()
-export class HttpFetchAdapter extends HttpFetchContract {
+export class HttpFetchAdapter implements HttpFetchContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
-  ) {
-    super();
-  }
+  ) {}
 
   async fetch(options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
     const { url, method = 'GET', headers, body, timeoutMs } = options;

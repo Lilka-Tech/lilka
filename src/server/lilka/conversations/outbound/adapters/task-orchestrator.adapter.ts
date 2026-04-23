@@ -2,22 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import {
-  type CreateAgencyTaskInput,
-  type CreatedTaskRef,
-  TaskOrchestratorContract,
-} from '../../domain/contracts/task-orchestrator.contract';
+import { type CreateAgencyTaskInput, type CreatedTaskRef, TaskOrchestratorContract } from '../../domain/contracts/task-orchestrator.contract';
 import type { TaskProgressChunk } from '../../domain/types/task-progress.type';
 
 @Injectable()
-export class TaskOrchestratorAdapter extends TaskOrchestratorContract {
+export class TaskOrchestratorAdapter implements TaskOrchestratorContract {
   constructor(
     private readonly taskRepository: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly taskStream: TaskStreamService,
-  ) {
-    super();
-  }
+  ) {}
 
   async createAgencyTask(input: CreateAgencyTaskInput): Promise<CreatedTaskRef | null> {
     const task = await this.taskRepository.create({

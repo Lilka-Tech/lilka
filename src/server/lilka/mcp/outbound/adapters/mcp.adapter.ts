@@ -13,7 +13,7 @@ import { UpdateMcpUseCase } from '../../domain/use-cases/update-mcp.use-case';
 import { WarmupMcpConnectionsUseCase } from '../../domain/use-cases/warmup-mcp-connections.use-case';
 
 @Injectable()
-export class McpAdapter extends McpServiceContract {
+export class McpAdapter implements McpServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly warmupMcpConnectionsUseCase: WarmupMcpConnectionsUseCase,
@@ -22,9 +22,7 @@ export class McpAdapter extends McpServiceContract {
     private readonly deleteMcpUseCase: DeleteMcpUseCase,
     private readonly queryMcpsUseCase: QueryMcpsUseCase,
     private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
-  ) {
-    super();
-  }
+  ) {}
 
   async warmupConnections(): Promise<Result<void>> {
     this.logger.info(`input=`);

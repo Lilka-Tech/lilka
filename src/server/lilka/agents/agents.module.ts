@@ -5,6 +5,8 @@ import { ModelsModule } from '../models/models.module';
 import { SkillsModule } from '../skills/skills.module';
 import { ToolsModule } from '../tools/tools.module';
 import { AgentServiceContract } from './domain/contracts/agent-service.contract';
+import { ModelServiceContract } from './domain/contracts/model-service.contract';
+import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentToolPermissionEntity } from './domain/entities/agent-tool-permission.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
@@ -18,6 +20,8 @@ import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentFormatter } from './inbound/formatters/agent.formatter';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
+import { ModelServiceAdapter } from './outbound/adapters/model-service.adapter';
+import { SkillServiceAdapter } from './outbound/adapters/skill-service.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
@@ -40,6 +44,14 @@ import { AgentSeed } from './outbound/seed/agents.seed';
     {
       provide: AgentServiceContract,
       useClass: AgentAdapter,
+    },
+    {
+      provide: ModelServiceContract,
+      useClass: ModelServiceAdapter,
+    },
+    {
+      provide: SkillServiceContract,
+      useClass: SkillServiceAdapter,
     },
   ],
   exports: [AgentServiceContract, QueryAgentByIdUseCase, QueryAgentsUseCase],

@@ -1,32 +1,32 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { MediaTypeHelper } from '../helpers/media-type.helper';
+import type { AgentSnapshot } from '../types/agent-snapshot.type';
+import type { ModelSnapshot } from '../types/model-snapshot.type';
 import type { ParsedUserPrompt } from '../types/parsed-user-prompt.type';
+import type { TaskSnapshot } from '../types/task-snapshot.type';
+import type { UserSettingsSnapshot } from '../types/user-settings-snapshot.type';
 
 @Injectable()
 export class MessageValidationService {
-  validateTaskExists(task: TaskEntity | null, taskId: string): asserts task is TaskEntity {
+  validateTaskExists(task: TaskSnapshot | null, taskId: string): asserts task is TaskSnapshot {
     if (!task) {
       throw new NotFoundException(`Task ${taskId} not found`);
     }
   }
 
-  validateAgentExists(agent: AgentEntity | null, agentId: string): asserts agent is AgentEntity {
+  validateAgentExists(agent: AgentSnapshot | null, agentId: string): asserts agent is AgentSnapshot {
     if (!agent) {
       throw new NotFoundException(`Agent ${agentId} not found`);
     }
   }
 
-  validateUserSettingsLoaded(settings: UserSettingsEntity | null, error: Error | null): asserts settings is UserSettingsEntity {
+  validateUserSettingsLoaded(settings: UserSettingsSnapshot | null, error: Error | null): asserts settings is UserSettingsSnapshot {
     if (error || !settings) {
       throw new InternalServerErrorException(error?.message ?? 'Failed to load user settings');
     }
   }
 
-  validateAgentHasModel(agent: AgentEntity): ModelEntity {
+  validateAgentHasModel(agent: AgentSnapshot): ModelSnapshot {
     const model = agent.model;
     if (!model) {
       throw new NotFoundException('Agent model not found');

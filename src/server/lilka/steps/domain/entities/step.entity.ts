@@ -10,11 +10,7 @@ export class StepEntity {
   @Column()
   agencyId!: string;
 
-  @ManyToOne(
-    () => AgencyEntity,
-    (agency) => agency.steps,
-    { onDelete: 'CASCADE' },
-  )
+  @ManyToOne(() => AgencyEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'agencyId' })
   agency!: Relation<AgencyEntity>;
 

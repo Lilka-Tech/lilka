@@ -77,7 +77,10 @@ export namespace CoworkDto {
   });
 
   export const ApplySuggestionsInput = z.object({
-    picks: z.array(z.object({ path: z.string().min(1), kind: z.string().min(1) })).min(1).max(500),
+    picks: z
+      .array(z.object({ path: z.string().min(1), kind: z.string().min(1) }))
+      .min(1)
+      .max(500),
   });
 
   export const ApplySuggestionsResponse = z.object({

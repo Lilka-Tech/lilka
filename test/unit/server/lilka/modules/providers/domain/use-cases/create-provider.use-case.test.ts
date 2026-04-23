@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
-import { ProviderName } from '@/server/shared/domain/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 
 describe('CreateProviderUseCase', () => {
   it('persists the provider via the repository', async () => {

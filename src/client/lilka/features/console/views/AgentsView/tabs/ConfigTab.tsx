@@ -56,7 +56,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
     setTopP(agent.topP ?? 0.95);
     setMaxTokens(agent.maxTokens ?? 4096);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
-  }, [agent.id, agent.name, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
+  }, [agent.name, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
 
   const avatarGlyph = (name ?? '◐').trim()[0] ?? '◐';
 
@@ -210,11 +210,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Card
-          title="Limites & Orçamento"
-          subtitle="Guardrails de custo"
-          right={<Chip style={{ fontSize: 10 }}>em definição</Chip>}
-        >
+        <Card title="Limites & Orçamento" subtitle="Guardrails de custo" right={<Chip style={{ fontSize: 10 }}>em definição</Chip>}>
           <Row label="Custo máx / execução">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span className="lk-mono" style={{ color: 'var(--lk-fg-4)' }}>

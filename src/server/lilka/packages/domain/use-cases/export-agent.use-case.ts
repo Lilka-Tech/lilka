@@ -1,60 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentPackageMapper } from '../../outbound/mappers/agent-package.mapper';
-import { SkillPackageMapper } from '../../outbound/mappers/skill-package.mapper';
-import { PackageRepository } from '../repositories/package.repository';
-import type { LilkaPackage, PackageCommand } from '../types/package.types';
+import { PackageBuilderContract } from '../contracts/package-builder.contract';
+import type { LilkaPackage } from '../types/package.types';
 
 @Injectable()
 export class ExportAgentUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly packagesRepository: PackageRepository,
-    private readonly agentPackageMapper: AgentPackageMapper,
-    private readonly skillPackageMapper: SkillPackageMapper,
+    private readonly packageBuilder: PackageBuilderContract,
   ) {}
 
   async execute(id: string, semver = '1.0.0'): Promise<LilkaPackage> {
     this.logger.info(`input=${JSON.stringify({ id, semver })}`);
     try {
-      const agent = await this.packagesRepository.findAgentForExport(id);
-
-      if (!agent) {
-        this.logger.error(`error=Agent '${id}' not found`);
-        throw new Error(`Agent '${id}' not found`);
-      }
-
-      const packageAgent = this.agentPackageMapper.toPackageAgent(agent);
-      const skills = (agent.skills ?? []).map((skill) => this.skillPackageMapper.toPackageSkill(skill));
-      const commands = await this.collectCommands([agent.name]);
-
-      const result = {
-        manifestVersion: '1.0' as const,
-        semver,
-        entrypoint: { kind: 'agent' as const, name: packageAgent.name },
-        type: 'agent' as const,
-        exportedAt: new Date(),
-        agent: packageAgent,
-        agents: [] as never[],
-        skills,
-        commands,
-      };
+      const result = await this.packageBuilder.buildAgentPackage(id, semver);
       this.logger.info(`completed`);
       return result;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
     }
-  }
-
-  private async collectCommands(agentNames: string[]): Promise<PackageCommand[]> {
-    const commands = await this.packagesRepository.findCommandsByAgentNames(agentNames);
-
-    return commands.map((cmd) => ({
-      name: cmd.name,
-      description: cmd.description,
-      inputTemplate: cmd.inputTemplate ?? null,
-      agentRef: cmd.agent.name,
-    }));
   }
 }

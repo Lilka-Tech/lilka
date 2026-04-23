@@ -44,11 +44,3 @@ export const QueryModelPreferencesInput = UserSettingsDtoHelper.QueryModelPrefer
 export type UpdateUserSettingsInput = z.infer<typeof UserSettingsDtoHelper.UpdateUserSettingsSchema>;
 export type AddModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.AddModelPreferenceSchema>;
 export type RemoveModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema>;
-
-import { UserSettingsResponseDto } from '../../inbound/response-dtos/user-settings.response-dto';
-export const QueryUserSettingsOutput = UserSettingsResponseDto.QueryUserSettingsResponse;
-export const MutationUpdateUserSettingsOutput = UserSettingsResponseDto.MutationUpdateUserSettingsResponse;
-export const MutationAddModelPreferenceOutput = UserSettingsResponseDto.MutationAddModelPreferenceResponse;
-export const MutationRemoveModelPreferenceOutput = UserSettingsResponseDto.MutationRemoveModelPreferenceResponse;
-export const QueryModelPreferencesOutput = UserSettingsResponseDto.QueryModelPreferencesResponse;
-export type UserSettingsDto = z.infer<typeof UserSettingsResponseDto.UserSettingsResponse>;

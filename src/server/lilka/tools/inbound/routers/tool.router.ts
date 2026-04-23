@@ -1,6 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
 import { QueryToolByIdInput } from '@/server/lilka/tools/domain/dtos/tool.dto';
+import { RouterHelper } from '@/server/shared/helpers/router.helper';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { ToolFormatter } from '../formatters/tool.formatter';
@@ -19,16 +20,10 @@ export class ToolRouter {
     output: ToolResponseDto.QueryToolsResponse,
   })
   async queryTools() {
-    this.logger.info(`input={}`);
-    try {
+    return RouterHelper.executeWithLogs(this.logger, {}, async () => {
       const tools = await this.queryToolsUseCase.execute();
-      const result = this.toolFormatter.toToolListResponse(tools);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+      return this.toolFormatter.toToolListResponse(tools);
+    });
   }
 
   @Query({
@@ -36,15 +31,9 @@ export class ToolRouter {
     output: ToolResponseDto.QueryToolByIdResponse,
   })
   async queryToolById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
+    return RouterHelper.executeWithLogs(this.logger, { id }, async () => {
       const tool = await this.queryToolByIdUseCase.execute(id);
-      const result = tool ? this.toolFormatter.toToolResponse(tool) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+      return tool ? this.toolFormatter.toToolResponse(tool) : null;
+    });
   }
 }

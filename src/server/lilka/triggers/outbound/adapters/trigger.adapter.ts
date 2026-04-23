@@ -4,24 +4,20 @@ import { TriggerServiceContract } from '../../domain/contracts/trigger-service.c
 import { TriggerEntity } from '../../domain/entities/trigger.entity';
 import type { TriggerCreateData } from '../../domain/types/trigger-create-data.type';
 import type { TriggerUpdateData } from '../../domain/types/trigger-update-data.type';
-import { ActivateTriggerUseCase } from '../../domain/use-cases/activate-trigger.use-case';
+import { ChangeTriggerStatusUseCase } from '../../domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
-import { DeactivateTriggerUseCase } from '../../domain/use-cases/deactivate-trigger.use-case';
 import { DeleteTriggerUseCase } from '../../domain/use-cases/delete-trigger.use-case';
 import { UpdateTriggerUseCase } from '../../domain/use-cases/update-trigger.use-case';
 
 @Injectable()
-export class TriggerAdapter extends TriggerServiceContract {
+export class TriggerAdapter implements TriggerServiceContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly updateTriggerUseCase: UpdateTriggerUseCase,
     private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
-    private readonly activateTriggerUseCase: ActivateTriggerUseCase,
-    private readonly deactivateTriggerUseCase: DeactivateTriggerUseCase,
-  ) {
-    super();
-  }
+    private readonly changeTriggerStatusUseCase: ChangeTriggerStatusUseCase,
+  ) {}
 
   async create(data: TriggerCreateData): Promise<TriggerEntity> {
     this.logger.info({ type: data.type }, 'Creating trigger');
@@ -48,11 +44,11 @@ export class TriggerAdapter extends TriggerServiceContract {
 
   async activate(id: string): Promise<void> {
     this.logger.info({ id }, 'Activating trigger');
-    await this.activateTriggerUseCase.execute(id);
+    await this.changeTriggerStatusUseCase.execute(id, true);
   }
 
   async deactivate(id: string): Promise<void> {
     this.logger.info({ id }, 'Deactivating trigger');
-    await this.deactivateTriggerUseCase.execute(id);
+    await this.changeTriggerStatusUseCase.execute(id, false);
   }
 }

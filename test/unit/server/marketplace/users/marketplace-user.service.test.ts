@@ -39,9 +39,10 @@ function makeMockRepo(listingsCount = 0) {
 
 function makeService(listingsCount = 0) {
   const repo = makeMockRepo(listingsCount);
+  const listingLookup = { countPublishedBySeller: async () => listingsCount } as any;
   const getOrCreate = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
   const updateProfile = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
-  const getSellerProfile = new GetSellerProfileUseCase(noopLogger, repo);
+  const getSellerProfile = new GetSellerProfileUseCase(noopLogger, repo, listingLookup);
   return new MarketplaceUserService(getOrCreate, updateProfile, getSellerProfile);
 }
 

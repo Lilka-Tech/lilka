@@ -6,10 +6,8 @@ import type { TransactionContext } from '../../domain/contracts/transaction-cont
 import type { PackageStep } from '../../domain/types/package.types';
 
 @Injectable()
-export class StepImporterAdapter extends StepImporterContract {
-  constructor(private readonly logger: PinoLogger) {
-    super();
-  }
+export class StepImporterAdapter implements StepImporterContract {
+  constructor(private readonly logger: PinoLogger) {}
 
   async importStep(step: PackageStep, ctx: TransactionContext, refs: StepImporterRefs): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: step.name, agencyId: refs.agencyId, order: step.order })}`);

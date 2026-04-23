@@ -54,11 +54,3 @@ export const MutationDeleteStepInput = StepDto.MutationDeleteStepInput;
 export const MutationExecuteStepSequenceInput = StepDto.MutationExecuteStepSequenceInput;
 export const QueryStepByIdInput = StepDto.QueryStepByIdInput;
 export const QueryStepsByAgencyInput = StepDto.QueryStepsByAgencyInput;
-
-import { StepResponseDto } from '../../inbound/response-dtos/step.response-dto';
-export const MutationCreateStepOutput = StepResponseDto.MutationCreateStepOutput;
-export const MutationUpdateStepOutput = StepResponseDto.MutationUpdateStepOutput;
-export const MutationDeleteStepOutput = StepResponseDto.MutationDeleteStepOutput;
-export const QueryStepsOutput = StepResponseDto.QueryStepsOutput;
-export const QueryStepByIdOutput = StepResponseDto.QueryStepByIdOutput;
-export const QueryStepsByAgencyOutput = StepResponseDto.QueryStepsByAgencyOutput;

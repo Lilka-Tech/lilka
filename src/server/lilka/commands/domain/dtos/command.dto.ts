@@ -33,11 +33,3 @@ export const MutationUpdateCommandInput = CommandDto.MutationUpdateCommandInput;
 export const MutationDeleteCommandInput = CommandDto.MutationDeleteCommandInput;
 export const QueryCommandByIdInput = CommandDto.QueryCommandByIdInput;
 export const QueryCommandsByAgentInput = CommandDto.QueryCommandsByAgentInput;
-
-import { CommandResponseDto } from '../../inbound/response-dtos/command.response-dto';
-export const MutationCreateCommandOutput = CommandResponseDto.MutationCreateCommandOutput;
-export const MutationUpdateCommandOutput = CommandResponseDto.MutationUpdateCommandOutput;
-export const MutationDeleteCommandOutput = CommandResponseDto.MutationDeleteCommandOutput;
-export const QueryCommandsOutput = CommandResponseDto.QueryCommandsOutput;
-export const QueryCommandByIdOutput = CommandResponseDto.QueryCommandByIdOutput;
-export const QueryCommandsByAgentOutput = CommandResponseDto.QueryCommandsByAgentOutput;

@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
 import type { AgentToolPermissionData } from '../types/agent.type';
 
-const AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'toolPermissions', 'toolPermissions.tool'] as const;
-const AGENT_TOOL_RELATIONS = ['toolPermissions', 'toolPermissions.tool'] as const;
+const AGENT_RELATIONS = ['model', 'model.provider', 'skills'] as const;
+
+export type AgentWithToolPermissions = AgentEntity & { toolPermissions: AgentToolPermissionEntity[] };
 
 export type { AgentToolPermissionData };
 
@@ -21,21 +22,42 @@ export class AgentRepository {
     private readonly toolPermissionRepo: Repository<AgentToolPermissionEntity>,
   ) {}
 
+  private async hydratePermissions(agents: AgentEntity[]): Promise<AgentWithToolPermissions[]> {
+    if (agents.length === 0) return [];
+    const permissions = await this.toolPermissionRepo.find({
+      where: { agentId: In(agents.map((a) => a.id)) },
+      relations: ['tool'],
+    });
+    const bucket = new Map<string, AgentToolPermissionEntity[]>();
+    for (const p of permissions) {
+      const list = bucket.get(p.agentId) ?? [];
+      list.push(p);
+      bucket.set(p.agentId, list);
+    }
+    return agents.map((agent) => Object.assign(agent, { toolPermissions: bucket.get(agent.id) ?? [] }));
+  }
+
   // ----- Agents -----
 
-  async findAll(): Promise<AgentEntity[]> {
+  async findAll(): Promise<AgentWithToolPermissions[]> {
     this.logger.info('input={}');
-    const result = this.agentRepo.find({ relations: [...AGENT_RELATIONS] });
+    const agents = await this.agentRepo.find({ relations: [...AGENT_RELATIONS] });
+    const result = await this.hydratePermissions(agents);
     this.logger.info('completed');
     return result;
   }
 
-  async findById(id: string): Promise<AgentEntity | null> {
+  async findById(id: string): Promise<AgentWithToolPermissions | null> {
     this.logger.info(`input=${id}`);
-    const result = this.agentRepo.findOne({
+    const agent = await this.agentRepo.findOne({
       where: { id: id as string },
       relations: [...AGENT_RELATIONS],
     });
+    if (!agent) {
+      this.logger.info('completed');
+      return null;
+    }
+    const [result] = await this.hydratePermissions([agent]);
     this.logger.info('completed');
     return result;
   }
@@ -47,12 +69,14 @@ export class AgentRepository {
     return result;
   }
 
-  async findByIdWithTools(id: string): Promise<AgentEntity | null> {
+  async findByIdWithTools(id: string): Promise<AgentWithToolPermissions | null> {
     this.logger.info(`input=${id}`);
-    const result = this.agentRepo.findOne({
-      where: { id: id as string },
-      relations: [...AGENT_TOOL_RELATIONS],
-    });
+    const agent = await this.agentRepo.findOne({ where: { id: id as string } });
+    if (!agent) {
+      this.logger.info('completed');
+      return null;
+    }
+    const [result] = await this.hydratePermissions([agent]);
     this.logger.info('completed');
     return result;
   }

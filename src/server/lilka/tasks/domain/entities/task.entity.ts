@@ -1,7 +1,6 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 
 export type TaskType = 'raw' | 'agency' | 'step' | 'command' | 'subagent';
@@ -77,12 +76,6 @@ export class TaskEntity {
    */
   @Column({ nullable: true })
   userProfileId?: string | null;
-
-  @OneToMany(
-    () => MessageEntity,
-    (msg) => msg.task,
-  )
-  messages!: Relation<MessageEntity>[];
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -1,11 +1,11 @@
 import { type CSSProperties, useMemo } from 'react';
-import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
+import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../FlowCanvas/FlowCanvas.helpers';
 
 export interface InspectorPanelProps {

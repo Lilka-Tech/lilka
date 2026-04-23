@@ -73,10 +73,3 @@ export const MutationDeleteAgentInput = AgentDto.MutationDeleteAgentInput;
 export const MutationExecuteAgentInput = AgentDto.MutationExecuteAgentInput;
 export const QueryAgentByIdInput = AgentDto.QueryAgentByIdInput;
 export const SubscriptionOnAgentExecuteInput = AgentDto.SubscriptionOnAgentExecuteInput;
-
-import { AgentResponseDto } from '../../inbound/response-dtos/agent.response-dto';
-export const MutationCreateAgentOutput = AgentResponseDto.MutationCreateAgentOutput;
-export const MutationUpdateAgentOutput = AgentResponseDto.MutationUpdateAgentOutput;
-export const MutationDeleteAgentOutput = AgentResponseDto.MutationDeleteAgentOutput;
-export const QueryAgentsOutput = AgentResponseDto.QueryAgentsOutput;
-export const QueryAgentByIdOutput = AgentResponseDto.QueryAgentByIdOutput;

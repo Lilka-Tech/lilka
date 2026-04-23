@@ -6,12 +6,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 
 @Injectable()
-export class SkillFilesystemAdapter extends SkillFilesystemContract {
+export class SkillFilesystemAdapter implements SkillFilesystemContract {
   private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
 
-  constructor(private readonly logger: PinoLogger) {
-    super();
-  }
+  constructor(private readonly logger: PinoLogger) {}
 
   async syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[]): Promise<void> {
     this.logger.info(`input=skillName="${skillName}", files.length=${files.length}`);

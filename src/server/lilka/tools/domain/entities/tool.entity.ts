@@ -1,5 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ToolGroupEntity } from './tool-group.entity';
 
 @Entity('tools')
@@ -22,17 +21,7 @@ export class ToolEntity {
   @Column({ nullable: true })
   groupId!: string | null;
 
-  @ManyToOne(
-    () => ToolGroupEntity,
-    (group) => group.tools,
-    { nullable: true },
-  )
+  @ManyToOne(() => ToolGroupEntity, { nullable: true })
   @JoinColumn({ name: 'groupId' })
   group!: ToolGroupEntity | null;
-
-  @OneToMany(
-    () => AgentToolPermissionEntity,
-    (permission) => permission.tool,
-  )
-  toolPermissions!: AgentToolPermissionEntity[];
 }
