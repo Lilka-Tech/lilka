@@ -4,7 +4,7 @@ import type { DeepPartial } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
-import type { CommandCreateData } from '../types/command.type';
+import type { CommandCreateData } from '../dtos/command.dto';
 
 export type { CommandCreateData };
 

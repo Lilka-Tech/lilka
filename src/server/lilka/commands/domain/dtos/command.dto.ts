@@ -33,3 +33,5 @@ export const MutationUpdateCommandInput = CommandDto.MutationUpdateCommandInput;
 export const MutationDeleteCommandInput = CommandDto.MutationDeleteCommandInput;
 export const QueryCommandByIdInput = CommandDto.QueryCommandByIdInput;
 export const QueryCommandsByAgentInput = CommandDto.QueryCommandsByAgentInput;
+export type CommandCreateData = z.infer<typeof CommandDto.CreateInput>;
+export type CommandUpdateData = z.infer<typeof CommandDto.UpdateInput>;
