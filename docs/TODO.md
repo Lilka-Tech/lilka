@@ -1,11 +1,35 @@
 # TODO — trabalho pendente da wave de destrave de backend
 
-Última atualização: 2026-04-22.
+Última atualização: 2026-04-23.
 
 Origem: wave de 2026-04-21 que destravou as 18 features pendentes de backend
 (commits `a63aafbc` → `00981653` na branch `dev`). 18/18 entregues + 8 review
 findings aplicados. O que segue é o que **conscientemente** ficou de fora
 porque é escopo de epic dedicado, não hardening.
+
+## Resolvido na wave 2026-04-23 (polish + seed + ADR)
+
+Spec: `docs/specs/2026-04-23-lilka-100-polish-design.md`.
+Plan: `docs/plans/2026-04-23-lilka-100-polish.md`.
+
+- **Fase 0** — WIP de monorepo-architecture commitado em 3 commits
+  lógicos (isolation / cleanup / tooling) nos hashes `81d9959a`,
+  `5f1ba275`, `caea26f8`. Inclui fix de 45 testes órfãos/desatualizados.
+- **Fase 1** — Seed script demo-ready (`bun run seed`) em `fbbd84d2`.
+  1 seller, 4 skills, 5 agents, 2 agencies, 6 listings. Idempotente.
+- **Fase 2** — Sidebar Cowork (`PlacesRail`) com identidade visual
+  Lilka em `b4539d1e`. `EmptyState` canônico em `components/ui/` +
+  aplicações em Marketplace e Agências em `2555a6e7`.
+- **Fase 3** — ADR-0001 formalizando a separação Cowork vs Code em
+  `docs/adr/0001-cowork-vs-code-separados.md`.
+
+Limitações conhecidas documentadas no seed commit (`fbbd84d2`):
+UserProfile é singleton no domain atual, `plan` não é mutável via
+use-case existente (demo default é `free`), e skills seedam só
+metadados (conteúdo via SkillFileSync service).
+
+Fora desta wave (mantido neste backlog): E1 Scout scheduler, E2
+Attachments multimodal, E3 Stripe checkout. Seguem abaixo.
 
 ## Epics maiores (precisam de roadmap próprio)
 
