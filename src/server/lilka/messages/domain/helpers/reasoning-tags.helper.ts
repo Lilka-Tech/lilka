@@ -1,4 +1,4 @@
-import { REASONING_TAG_REGEX } from '../types/reasoning-tags.const';
+import { REASONING_TAG_REGEX } from '../dtos/messages.dto';
 
 export class ReasoningTagsHelper {
   static strip(text: string): string {

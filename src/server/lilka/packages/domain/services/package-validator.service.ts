@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { PackageResourceContract } from '../contracts/package-resource.contract';
-import type { LilkaPackage, PackageAgency, PackageAgent, PackageStep, PackageValidationResult } from '../types/package.types';
+import type { LilkaPackage, PackageAgency, PackageAgent, PackageStep, PackageValidationResult } from '../dtos/package.dto';
 
 @Injectable()
 export class PackageValidatorService {

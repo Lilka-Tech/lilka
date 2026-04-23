@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyImporterContract } from '../../domain/contracts/agency-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { PackageAgency } from '../../domain/types/package.types';
+import type { PackageAgency } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class AgencyImporterAdapter implements AgencyImporterContract {

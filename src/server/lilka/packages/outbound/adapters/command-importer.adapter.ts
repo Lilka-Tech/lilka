@@ -4,7 +4,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { CommandImporterContract } from '../../domain/contracts/command-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { PackageCommand } from '../../domain/types/package.types';
+import type { PackageCommand } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class CommandImporterAdapter implements CommandImporterContract {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { AgentExportView } from '../../domain/types/export-views';
-import type { PackageAgent } from '../../domain/types/package.types';
+import type { AgentExportView } from '../../domain/dtos/package.dto';
+import type { PackageAgent } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class AgentPackageMapper {

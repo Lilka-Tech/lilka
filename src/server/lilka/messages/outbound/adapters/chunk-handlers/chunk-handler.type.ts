@@ -1,5 +1,5 @@
 import type { TextStreamPart, ToolSet } from 'ai';
-import type { SubagentStreamEvent } from '../../../domain/types/stream-events';
+import type { SubagentStreamEvent } from '../../../domain/dtos/messages.dto';
 
 export type StreamYield = TextStreamPart<ToolSet> | SubagentStreamEvent;
 

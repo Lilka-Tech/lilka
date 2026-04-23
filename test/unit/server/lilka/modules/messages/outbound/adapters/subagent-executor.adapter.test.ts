@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SUBAGENT_TOOL_NAMES } from '@/server/lilka/messages/domain/types/subagent-tools.const';
+import { SUBAGENT_TOOL_NAMES } from '@/server/lilka/messages/domain/dtos/messages.dto';
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 

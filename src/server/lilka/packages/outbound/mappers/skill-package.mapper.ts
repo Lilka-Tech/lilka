@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { SkillExportView } from '../../domain/types/export-views';
-import type { PackageSkill } from '../../domain/types/package.types';
+import type { SkillExportView } from '../../domain/dtos/package.dto';
+import type { PackageSkill } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class SkillPackageMapper {

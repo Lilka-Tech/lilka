@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
+import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
 import { ModelSnapshotMapper } from './model-snapshot.mapper';
 
 /**

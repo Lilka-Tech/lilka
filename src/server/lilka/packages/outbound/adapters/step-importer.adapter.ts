@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { StepImporterContract, type StepImporterRefs } from '../../domain/contracts/step-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { PackageStep } from '../../domain/types/package.types';
+import type { PackageStep } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class StepImporterAdapter implements StepImporterContract {

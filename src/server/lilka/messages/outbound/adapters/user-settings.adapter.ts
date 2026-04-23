@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { UserSettingsServiceContract } from '@/server/lilka/user-settings/domain/contracts/user-settings-service.contract';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
-import type { UserSettingsSnapshot } from '../../domain/types/user-settings-snapshot.type';
+import type { UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
 import { UserSettingsSnapshotMapper } from '../mappers/user-settings-snapshot.mapper';
 
 @Injectable()

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { SubagentExecutorContract } from '@server/lilka/messages/domain/contracts/subagent-executor.contract';
-import type { AgentSnapshot } from '@server/lilka/messages/domain/types/agent-snapshot.type';
-import type { ModelSnapshot } from '@server/lilka/messages/domain/types/model-snapshot.type';
+import type { AgentSnapshot } from '@server/lilka/messages/domain/dtos/messages.dto';
+import type { ModelSnapshot } from '@server/lilka/messages/domain/dtos/messages.dto';
 import type { ChunkHandler } from './chunk-handler.type';
 import { ErrorChunkHandler } from './error.handler';
 import { PassthroughHandler } from './passthrough.handler';

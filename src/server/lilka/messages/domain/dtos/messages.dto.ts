@@ -25,3 +25,123 @@ export type UpdateMessageInput = z.infer<typeof MessagesDto.UpdateMessageInput>;
 export type WorkspaceContext = z.infer<typeof MessagesDto.WorkspaceContext>;
 
 export const SubscriptionStreamInput = MessagesDto.SubscriptionStreamInput;
+
+// --- Snapshots (local projections of upstream entities) ---
+export type ModelSnapshot = {
+  id: string;
+  name: string;
+  inputModalities?: string[];
+  provider?: {
+    name?: string;
+    apiKey?: string;
+    baseUrl?: string;
+  };
+};
+
+export type ToolPermissionInput = {
+  tool?: { name: string } | null;
+};
+
+export type ToolSetBuildOptions = {
+  currentDepth?: number;
+  maxDepth?: number;
+  subagentToolNames?: string[];
+};
+
+export type AgentSnapshot = {
+  id: string;
+  name: string;
+  systemPrompt: string;
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  presencePenalty?: number;
+  frequencyPenalty?: number;
+  toolPermissions?: ToolPermissionInput[];
+  model?: ModelSnapshot;
+};
+
+export type CommandSnapshot = {
+  id: string;
+  inputTemplate?: string | null;
+};
+
+export type TaskSnapshot = {
+  id: string;
+  commandId?: string | null;
+};
+
+export type UserSettingsSnapshot = {
+  id: string;
+  defaultTemperature: number;
+  defaultMaxTokens?: number;
+  defaultTopP?: number;
+  defaultPresencePenalty?: number;
+  defaultFrequencyPenalty?: number;
+  defaultTimeout: number;
+};
+
+// --- Message content and parsing ---
+export type MessageContentPart = { type: string } & Record<string, unknown>;
+export type MessageProviderOptions = Record<string, unknown>;
+
+export type ParsedUserPrompt = { type: 'text'; text: string } | { type: 'file'; mediaType: string; url: string };
+
+// --- Subagent execution ---
+export type ExecuteSubagentParams = {
+  parentAgent: AgentSnapshot;
+  model: ModelSnapshot;
+  prompt: string;
+  systemPrompt: string;
+  depth: number;
+};
+
+export type ExecuteTeamParams = {
+  parentAgent: AgentSnapshot;
+  model: ModelSnapshot;
+  objective: string;
+  suggestedTasks: string[];
+  leaderSystemPrompt: string;
+  depth: number;
+};
+
+export type SubagentToolCallArgs = {
+  prompt?: string;
+  systemPrompt?: string;
+  objective?: string;
+  suggestedTasks?: string[];
+  leaderSystemPrompt?: string;
+};
+
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team'] as const;
+export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
+
+// --- Stream events ---
+export type SubagentStreamEvent =
+  | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
+  | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
+  | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
+  | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
+
+export type QualityGateResultEvent = {
+  type: 'quality-gate-result';
+  stepId: string;
+  passed: boolean;
+  feedback: string;
+  attempt: number;
+  maxRetries: number;
+  returnToStepId?: string;
+};
+
+// --- Reasoning tags (module-level constants used by chunk handlers) ---
+export const REASONING_OPEN_TAG = '<think>';
+export const REASONING_CLOSE_TAG = '</think>';
+export const REASONING_TAG_REGEX = new RegExp(`${REASONING_OPEN_TAG}[\\s\\S]*?${REASONING_CLOSE_TAG}`, 'g');
+
+// --- Tool-call tags (heuristics for split-text-vs-toolcall in adapters) ---
+export const TOOL_CALL_PREFIXES = ['TOOLCALL>', 'TOOL_CALL>', 'tool_call>', 'TOOL>', 'FUNCTIONCALL>', 'FUNCTION_CALL>', 'FC>', '【', '['] as const;
+export const UNCLOSED_THINK_TAG = '<think';
+const escapedPrefixes = TOOL_CALL_PREFIXES.map((p) => p.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')).join('|');
+export const TOOL_CALL_PREFIX_REGEX = new RegExp(`^(${escapedPrefixes})`);
+export const UNCLOSED_THINK_REGEX = /<think[\s\S]*?$/;

@@ -8,12 +8,12 @@ import { SubagentExecutorContract } from '../../domain/contracts/subagent-execut
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { WorkspaceContext } from '../../domain/dtos/messages.dto';
 import { MessageEntity } from '../../domain/entities/message.entity';
-import type { AgentSnapshot } from '../../domain/types/agent-snapshot.type';
-import type { ModelSnapshot } from '../../domain/types/model-snapshot.type';
-import { ParsedUserPrompt } from '../../domain/types/parsed-user-prompt.type';
-import type { SubagentStreamEvent } from '../../domain/types/stream-events';
-import { SUBAGENT_TOOL_NAMES } from '../../domain/types/subagent-tools.const';
-import type { UserSettingsSnapshot } from '../../domain/types/user-settings-snapshot.type';
+import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
+import type { ModelSnapshot } from '../../domain/dtos/messages.dto';
+import { ParsedUserPrompt } from '../../domain/dtos/messages.dto';
+import type { SubagentStreamEvent } from '../../domain/dtos/messages.dto';
+import { SUBAGENT_TOOL_NAMES } from '../../domain/dtos/messages.dto';
+import type { UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
 import { AiSdkMapper } from '../mappers/ai-sdk.mapper';
 import { ChunkHandlerMapFactory, type StreamState } from './chunk-handlers';
 

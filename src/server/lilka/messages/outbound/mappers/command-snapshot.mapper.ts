@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import type { CommandSnapshot } from '../../domain/types/command-snapshot.type';
+import type { CommandSnapshot } from '../../domain/dtos/messages.dto';
 
 @Injectable()
 export class CommandSnapshotMapper {
