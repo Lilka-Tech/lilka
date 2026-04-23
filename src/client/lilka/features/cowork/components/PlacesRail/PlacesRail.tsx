@@ -31,21 +31,24 @@ export interface PlacesRailProps {
 }
 
 const asideStyle: CSSProperties = {
-  width: 180,
+  width: 196,
   flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderRight: '1px solid var(--lk-border)',
-  padding: 10,
+  background: 'color-mix(in oklab, var(--lk-bg-2) 82%, transparent)',
+  backdropFilter: 'blur(12px) saturate(140%)',
+  WebkitBackdropFilter: 'blur(12px) saturate(140%)',
+  borderRight: '1px solid color-mix(in oklab, var(--lk-border) 70%, transparent)',
+  padding: 12,
   overflowY: 'auto',
+  transition: 'background 180ms ease, border-color 180ms ease',
 };
 
 const groupHeaderStyle: CSSProperties = {
   fontSize: 10,
   textTransform: 'uppercase',
-  letterSpacing: 0.6,
+  letterSpacing: '0.08em',
   color: 'var(--lk-fg-4)',
-  fontWeight: 600,
-  padding: '4px 6px',
+  fontWeight: 700,
+  padding: '8px 6px 4px',
   marginBottom: 2,
 };
 
@@ -177,20 +180,40 @@ function PlaceButton({ item }: { item: PlaceItem }) {
         display: 'flex',
         alignItems: 'center',
         gap: 8,
-        padding: '5px 8px',
-        borderRadius: 5,
+        padding: '6px 8px',
+        paddingLeft: item.active ? 6 : 8,
+        borderRadius: 6,
         border: 0,
-        background: item.active ? 'var(--lk-panel)' : 'transparent',
-        boxShadow: item.active ? 'var(--lk-sh-1, 0 1px 1px rgba(0,0,0,.05))' : 'none',
+        borderLeft: item.active ? '2px solid var(--lk-accent)' : '2px solid transparent',
+        background: item.active ? 'color-mix(in oklab, var(--lk-accent) 10%, transparent)' : 'transparent',
         color,
         cursor: item.onSelect ? 'pointer' : 'default',
         textAlign: 'left',
         fontSize: 12,
         fontWeight: item.active ? 600 : 400,
+        transition: 'background 140ms ease, color 140ms ease, transform 80ms ease, border-color 140ms ease',
+      }}
+      onMouseEnter={(e) => {
+        if (item.onSelect && !item.active) {
+          e.currentTarget.style.background = 'color-mix(in oklab, var(--lk-fg) 5%, transparent)';
+          e.currentTarget.style.color = 'var(--lk-fg)';
+        }
+      }}
+      onMouseLeave={(e) => {
+        if (!item.active) {
+          e.currentTarget.style.background = 'transparent';
+          e.currentTarget.style.color = color;
+        }
+      }}
+      onMouseDown={(e) => {
+        if (item.onSelect) e.currentTarget.style.transform = 'scale(0.97)';
+      }}
+      onMouseUp={(e) => {
+        e.currentTarget.style.transform = 'scale(1)';
       }}
       aria-current={item.active ? 'page' : undefined}
     >
-      <Icon name={item.icon} size="sm" style={{ color: item.accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+      <Icon name={item.icon} size="sm" style={{ color: item.accent ? 'var(--lk-accent)' : item.active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
       <span style={{ flex: 1 }}>{item.name}</span>
       {item.count != null && <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)' }}>{item.count}</span>}
     </button>
