@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
-// Note: the class is `AgencyModule` (singular) but the path/feature dir is `agencies/`.
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { UserProfileModule } from '@/server/lilka/user-profile/user-profile.module';
