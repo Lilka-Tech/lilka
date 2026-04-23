@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import type { ConversationMessage } from '../types/conversation.type';
+import type { ConversationMessage } from '../dtos/conversation.dto';
 
 @Entity()
 export class ConversationShareEntity {

@@ -1,4 +1,4 @@
-import type { TaskProgressChunk } from '../types/task-progress.type';
+import type { TaskProgressChunk } from '../dtos/conversation.dto';
 
 export interface CreateAgencyTaskInput {
   userPrompt: string;

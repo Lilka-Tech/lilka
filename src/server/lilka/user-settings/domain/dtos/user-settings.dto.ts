@@ -44,3 +44,36 @@ export const QueryModelPreferencesInput = UserSettingsDtoHelper.QueryModelPrefer
 export type UpdateUserSettingsInput = z.infer<typeof UserSettingsDtoHelper.UpdateUserSettingsSchema>;
 export type AddModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.AddModelPreferenceSchema>;
 export type RemoveModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.RemoveModelPreferenceSchema>;
+
+export const AddModelPreferenceDataSchema = z.object({
+  settingsId: z.string(),
+  purpose: z.string(),
+  modelId: z.string(),
+});
+export type AddModelPreferenceData = z.infer<typeof AddModelPreferenceDataSchema>;
+
+export const ModelPreferenceCreatePayloadSchema = AddModelPreferenceDataSchema;
+export type ModelPreferenceCreatePayload = z.infer<typeof ModelPreferenceCreatePayloadSchema>;
+
+export const RemoveModelPreferenceDataSchema = z.object({
+  preferenceId: z.string(),
+  settingsId: z.string(),
+});
+export type RemoveModelPreferenceData = z.infer<typeof RemoveModelPreferenceDataSchema>;
+
+export const UserSettingsUpdatePayloadSchema = z.object({
+  toolExecutionMode: z.enum(['auto', 'manual']).optional(),
+  enableStreaming: z.boolean().optional(),
+  defaultTemperature: z.number().optional(),
+  defaultMaxTokens: z.number().optional(),
+  defaultTopP: z.number().optional(),
+  defaultPresencePenalty: z.number().optional(),
+  defaultFrequencyPenalty: z.number().optional(),
+  defaultTimeout: z.number().optional(),
+});
+export type UserSettingsUpdatePayload = z.infer<typeof UserSettingsUpdatePayloadSchema>;
+
+export const UserSettingsUpdateDataSchema = UserSettingsUpdatePayloadSchema.extend({
+  id: z.string(),
+});
+export type UserSettingsUpdateData = z.infer<typeof UserSettingsUpdateDataSchema>;

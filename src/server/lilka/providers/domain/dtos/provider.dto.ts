@@ -30,3 +30,25 @@ export const MutationCreateProviderInput = ProviderDtoHelper.MutationCreateProvi
 export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProviderInput;
 export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
 export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
+
+
+export const ProviderCreateDataSchema = z.object({
+  name: z.custom<ProviderName>(),
+  baseUrl: z.string(),
+  apiKey: z.string().optional(),
+});
+export type ProviderCreateData = {
+  name: ProviderName;
+  baseUrl: string;
+  apiKey?: string;
+};
+export type ProviderCreatePayload = ProviderCreateData;
+
+export type ProviderUpdateData = Partial<ProviderCreateData> & { id: string };
+export type ProviderUpdatePayload = Partial<ProviderCreateData>;
+
+export const SyncAllModelsResultSchema = z.object({
+  synced: z.number(),
+  failed: z.array(z.object({ provider: z.string(), error: z.string() })),
+});
+export type SyncAllModelsResult = z.infer<typeof SyncAllModelsResultSchema>;

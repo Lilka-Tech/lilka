@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
 import { ProviderClassifier } from '../services/provider-classifier.service';
-import type { SyncAllModelsResult } from '../types/sync-all-models-result.type';
+import type { SyncAllModelsResult } from '../dtos/provider.dto';
 import { QueryProvidersUseCase } from './query-providers.use-case';
 
 @Injectable()

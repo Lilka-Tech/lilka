@@ -4,8 +4,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
-import type { ModelPreferenceCreatePayload } from '../types/model-preference-create-payload.type';
-import type { UserSettingsUpdatePayload } from '../types/user-settings-update-payload.type';
+import type { ModelPreferenceCreatePayload } from '../dtos/user-settings.dto';
+import type { UserSettingsUpdatePayload } from '../dtos/user-settings.dto';
 
 @Injectable()
 export class UserSettingsRepository {

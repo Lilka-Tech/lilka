@@ -1,4 +1,4 @@
-import type { AgentDetails } from '../types/agent-details.type';
+import type { AgentDetails } from '../dtos/conversation.dto';
 
 /**
  * Port for resolving an agent by id without coupling the conversations

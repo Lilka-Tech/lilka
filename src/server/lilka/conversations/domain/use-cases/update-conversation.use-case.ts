@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
-import type { ConversationUpdateData } from '../types/conversation.type';
+import type { ConversationUpdateData } from '../dtos/conversation.dto';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 export type { ConversationUpdateData };

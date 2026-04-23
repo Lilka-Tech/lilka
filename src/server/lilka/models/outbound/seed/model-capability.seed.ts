@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { HttpPort } from '@/server/shared/ports/http.port';
-import type { ModelCapabilityUpdate } from '../../domain/types/model.type';
+import type { ModelCapabilityUpdate } from '../../domain/dtos/model.dto';
 import { BulkUpdateCapabilitiesUseCase } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { OpenRouterProviderMap } from './openrouter-provider-map.config';

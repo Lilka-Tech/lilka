@@ -4,7 +4,7 @@ import { ModelSyncContract } from '../contracts/model-sync.contract';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
-import type { ProviderUpdateData } from '../types/provider-update-data.type';
+import type { ProviderUpdateData } from '../dtos/provider.dto';
 import { QueryProviderByIdUseCase } from './query-provider-by-id.use-case';
 
 @Injectable()

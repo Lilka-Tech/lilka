@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { ConversationMessage } from '../types/conversation.type';
+import type { ConversationMessage } from '../dtos/conversation.dto';
 
 export type ConversationKind = 'agent' | 'agency';
 

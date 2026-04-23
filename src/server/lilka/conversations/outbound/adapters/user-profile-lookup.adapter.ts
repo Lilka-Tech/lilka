@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
 import { UserProfileLookupContract } from '../../domain/contracts/user-profile-lookup.contract';
-import type { UserProfileRef } from '../../domain/types/user-profile-ref.type';
+import type { UserProfileRef } from '../../domain/dtos/conversation.dto';
 
 @Injectable()
 export class UserProfileLookupAdapter implements UserProfileLookupContract {

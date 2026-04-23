@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelsRepository } from '../repositories/models.repository';
-import type { ModelCapabilityUpdate } from '../types/model.type';
+import type { ModelCapabilityUpdate } from '../dtos/model.dto';
 
 @Injectable()
 export class BulkUpdateCapabilitiesUseCase {
