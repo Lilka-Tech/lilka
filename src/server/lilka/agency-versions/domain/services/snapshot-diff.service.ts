@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DiffAgencyVersionsResponse } from '../dtos/agency-version.dto';
-import type { SnapshotData, StepSnapshotData } from '../types/snapshot.type';
+import type { SnapshotData, StepSnapshotData } from '../dtos/agency-version.dto';
 
 @Injectable()
 export class SnapshotDiffService {

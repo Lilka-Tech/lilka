@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LspSession } from '../../domain/types/lsp.types';
+import type { LspSession } from '../../domain/dtos/lsp.dto';
 
 @Injectable()
 export class LspFormatter {

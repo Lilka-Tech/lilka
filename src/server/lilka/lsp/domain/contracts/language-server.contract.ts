@@ -1,4 +1,4 @@
-import type { LspMessage, LspSession } from '../types/lsp.types';
+import type { LspMessage, LspSession } from '../dtos/lsp.dto';
 
 export abstract class LanguageServerContract {
   abstract start(options: { rootPath: string; languageId?: string }): Promise<LspSession>;

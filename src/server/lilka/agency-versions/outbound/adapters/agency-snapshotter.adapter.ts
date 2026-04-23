@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
 import { AgencySnapshotterContract } from '../../domain/contracts/agency-snapshotter.contract';
-import type { SnapshotData, StepSnapshotData } from '../../domain/types/snapshot.type';
+import type { SnapshotData, StepSnapshotData } from '../../domain/dtos/agency-version.dto';
 
 @Injectable()
 export class AgencySnapshotterAdapter implements AgencySnapshotterContract {

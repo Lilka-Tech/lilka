@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { LanguageServerContract } from '../../domain/contracts/language-server.contract';
-import type { LspMessage, LspSession } from '../../domain/types/lsp.types';
+import type { LspMessage, LspSession } from '../../domain/dtos/lsp.dto';
 
 interface ManagedSession {
   meta: LspSession;

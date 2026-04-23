@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ScoutClassifierContract } from '../contracts/scout-classifier.contract';
-import type { ClassificationResult, FileMeta } from '../types/cowork.types';
+import type { ClassificationResult, FileMeta } from '../dtos/cowork.dto';
 
 @Injectable()
 export class ClassifyBatchUseCase {

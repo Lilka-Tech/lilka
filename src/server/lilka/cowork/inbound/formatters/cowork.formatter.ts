@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ClassificationResult, DiffFilesResult, EnrichedFolder, SmartFolder } from '../../domain/types/cowork.types';
+import type { ClassificationResult, DiffFilesResult, EnrichedFolder, SmartFolder } from '../../domain/dtos/cowork.dto';
 
 @Injectable()
 export class CoworkFormatter {

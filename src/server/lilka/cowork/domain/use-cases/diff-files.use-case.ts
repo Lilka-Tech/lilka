@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FileHasherContract } from '../contracts/file-hasher.contract';
 import { FilesystemContract } from '../contracts/filesystem.contract';
-import type { DiffFilesResult } from '../types/cowork.types';
+import type { DiffFilesResult } from '../dtos/cowork.dto';
 
 @Injectable()
 export class DiffFilesUseCase {

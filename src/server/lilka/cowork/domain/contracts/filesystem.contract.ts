@@ -1,4 +1,4 @@
-import type { FileMeta } from '../types/cowork.types';
+import type { FileMeta } from '../dtos/cowork.dto';
 
 export abstract class FilesystemContract {
   abstract listDirectory(dirPath: string): Promise<FileMeta[]>;

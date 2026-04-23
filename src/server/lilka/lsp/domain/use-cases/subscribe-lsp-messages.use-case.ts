@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { LanguageServerContract } from '../contracts/language-server.contract';
-import type { LspMessage } from '../types/lsp.types';
+import type { LspMessage } from '../dtos/lsp.dto';
 
 @Injectable()
 export class SubscribeLspMessagesUseCase {

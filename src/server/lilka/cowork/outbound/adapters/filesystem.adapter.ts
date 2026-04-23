@@ -7,7 +7,7 @@ import { ListDirectoryUseCase } from '@/server/lilka/filesystem/domain/use-cases
 import { MoveFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/move-file.use-case';
 import { ReadFileBinaryUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file-binary.use-case';
 import { FilesystemContract } from '../../domain/contracts/filesystem.contract';
-import type { FileMeta } from '../../domain/types/cowork.types';
+import type { FileMeta } from '../../domain/dtos/cowork.dto';
 
 @Injectable()
 export class FilesystemAdapter implements FilesystemContract {

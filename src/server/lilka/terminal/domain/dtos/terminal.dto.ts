@@ -33,3 +33,25 @@ export const TerminalDestroyInput = TerminalDtoHelper.TerminalDestroyInput;
 export const TerminalResizeInput = TerminalDtoHelper.TerminalResizeInput;
 export const TerminalSubscribeInput = TerminalDtoHelper.TerminalSubscribeInput;
 export const TerminalWriteInput = TerminalDtoHelper.TerminalWriteInput;
+
+export const TerminalSessionSchema = z.object({
+  id: z.string(),
+  pid: z.number(),
+  cols: z.number(),
+  rows: z.number(),
+  cwd: z.string(),
+  createdAt: z.date(),
+});
+export type TerminalSession = z.infer<typeof TerminalSessionSchema>;
+
+export const TerminalOutputSchema = z.object({
+  sessionId: z.string(),
+  data: z.string(),
+});
+export type TerminalOutput = z.infer<typeof TerminalOutputSchema>;
+
+export const TerminalResizeSchema = z.object({
+  cols: z.number(),
+  rows: z.number(),
+});
+export type TerminalResize = z.infer<typeof TerminalResizeSchema>;

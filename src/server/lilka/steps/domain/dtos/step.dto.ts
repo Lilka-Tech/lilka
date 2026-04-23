@@ -54,3 +54,32 @@ export const MutationDeleteStepInput = StepDto.MutationDeleteStepInput;
 export const MutationExecuteStepSequenceInput = StepDto.MutationExecuteStepSequenceInput;
 export const QueryStepByIdInput = StepDto.QueryStepByIdInput;
 export const QueryStepsByAgencyInput = StepDto.QueryStepsByAgencyInput;
+
+export const StepCreateDataSchema = z.object({
+  agencyId: z.string(),
+  agentId: z.string().optional(),
+  subAgencyId: z.string().optional(),
+  name: z.string(),
+  description: z.string().optional(),
+  order: z.number().optional(),
+  parentId: z.string().optional(),
+  numberOfReexecutions: z.number().optional(),
+  isQualityGate: z.boolean().optional(),
+  returnToStepId: z.string().optional(),
+  maxRetries: z.number().optional(),
+});
+export type StepCreateData = z.infer<typeof StepCreateDataSchema>;
+
+export const StepUpdateDataSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
+  order: z.number().optional(),
+  agentId: z.string().optional(),
+  subAgencyId: z.string().nullable().optional(),
+  numberOfReexecutions: z.number().optional(),
+  isQualityGate: z.boolean().optional(),
+  returnToStepId: z.string().nullable().optional(),
+  maxRetries: z.number().optional(),
+});
+export type StepUpdateData = z.infer<typeof StepUpdateDataSchema>;

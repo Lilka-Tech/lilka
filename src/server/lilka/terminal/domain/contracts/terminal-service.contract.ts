@@ -1,5 +1,5 @@
 import type { Result } from '@/server/shared/types/result-helper.type';
-import type { TerminalResize, TerminalSession } from '../types/terminal.types';
+import type { TerminalResize, TerminalSession } from '../dtos/terminal.dto';
 
 export abstract class TerminalServiceContract {
   abstract create(options: { cols: number; rows: number; cwd: string }): Promise<Result<TerminalSession>>;

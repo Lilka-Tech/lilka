@@ -47,3 +47,28 @@ export const ReadFileBinaryInput = FilesystemDtoHelper.ReadFileBinaryInput;
 export const ReadFileInput = FilesystemDtoHelper.ReadFileInput;
 export const SearchFilesInput = FilesystemDtoHelper.SearchFilesInput;
 export const WriteFileInput = FilesystemDtoHelper.WriteFileInput;
+
+export const DirectoryEntrySchema = z.object({
+  name: z.string(),
+  isDirectory: z.boolean(),
+  size: z.number(),
+  mtime: z.string(),
+});
+export type DirectoryEntry = z.infer<typeof DirectoryEntrySchema>;
+
+export const SearchResultSchema = z.object({
+  filePath: z.string(),
+  line: z.number(),
+  content: z.string(),
+});
+export type SearchResult = z.infer<typeof SearchResultSchema>;
+
+export const FileStatSchema = z.object({
+  size: z.number(),
+  created: z.string(),
+  modified: z.string(),
+  accessed: z.string(),
+  isDirectory: z.boolean(),
+  isFile: z.boolean(),
+});
+export type FileStat = z.infer<typeof FileStatSchema>;

@@ -76,3 +76,27 @@ export type DiffAgencyVersionsInput = z.infer<typeof AgencyVersionDto.DiffInput>
 export type ListAgencyVersionsInput = z.infer<typeof AgencyVersionDto.ListByAgencyInput>;
 export type GetAgencyVersionByIdInput = z.infer<typeof AgencyVersionDto.GetByIdInput>;
 export type DiffAgencyVersionsResponse = z.infer<typeof AgencyVersionDto.DiffResponse>;
+
+export const StepSnapshotDataSchema = z.object({
+  name: z.string(),
+  description: z.string().nullable(),
+  order: z.number(),
+  agentId: z.string().nullable(),
+  subAgencyId: z.string().nullable(),
+  parentStepName: z.string().nullable(),
+  returnToStepName: z.string().nullable(),
+  isQualityGate: z.boolean(),
+  maxRetries: z.number(),
+  numberOfReexecutions: z.number().nullable(),
+});
+export type StepSnapshotData = z.infer<typeof StepSnapshotDataSchema>;
+
+export const SnapshotDataSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  outputPath: z.string().nullable(),
+  outputFormat: z.string(),
+  enableDirectChat: z.boolean(),
+  steps: z.array(StepSnapshotDataSchema),
+});
+export type SnapshotData = z.infer<typeof SnapshotDataSchema>;

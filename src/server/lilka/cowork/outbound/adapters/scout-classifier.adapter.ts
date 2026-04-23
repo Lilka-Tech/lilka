@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { ScoutClassifierContract } from '../../domain/contracts/scout-classifier.contract';
-import type { ClassificationResult, FileMeta } from '../../domain/types/cowork.types';
+import type { ClassificationResult, FileMeta } from '../../domain/dtos/cowork.dto';
 
 /**
  * Tier-0 pipeline (2026-04-21): deterministic rules FIRST (regex/keyword),
