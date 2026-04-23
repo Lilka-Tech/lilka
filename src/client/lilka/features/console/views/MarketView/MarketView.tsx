@@ -1,8 +1,10 @@
+import { Store } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/types/marketplace.types';
 import { FeatureCard } from './FeatureCard';
@@ -171,7 +173,11 @@ export function MarketView() {
 
         <div style={{ ...sectionLabelStyle, marginBottom: 12 }}>Todos ({items.length})</div>
         {items.length === 0 && !listingsQuery.isLoading && (
-          <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>Nenhum listing encontrado.</div>
+          <EmptyState
+            icon={Store}
+            title="Marketplace vazio"
+            description="Nenhum listing encontrado. Ajuste os filtros, ou rode `bun run seed` em dev para popular com conteúdo de exemplo."
+          />
         )}
         <div style={gridStyle}>
           {rest.map((it) => (
