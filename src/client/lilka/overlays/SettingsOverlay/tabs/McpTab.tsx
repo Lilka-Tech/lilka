@@ -167,9 +167,7 @@ export function McpTab() {
               style={{ ...inputStyle, height: 'auto', padding: '8px 10px', resize: 'vertical', fontFamily: 'var(--lk-ff-mono)' }}
             />
           </label>
-          {createError && (
-            <div style={{ fontSize: 11.5, color: 'var(--lk-err)' }}>{createError}</div>
-          )}
+          {createError && <div style={{ fontSize: 11.5, color: 'var(--lk-err)' }}>{createError}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <Button variant="ghost" size="sm" onClick={cancel}>
               Cancelar
