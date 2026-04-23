@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { FilesystemServiceContract } from '../../domain/contracts/filesystem-service.contract';
-import type { DirectoryEntry, FileStat, SearchResult } from '../../domain/types/filesystem.types';
+import type { DirectoryEntry, FileStat, SearchResult } from '../../domain/dtos/filesystem.dto';
 import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
 import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from '../../domain/use-cases/list-directory.use-case';

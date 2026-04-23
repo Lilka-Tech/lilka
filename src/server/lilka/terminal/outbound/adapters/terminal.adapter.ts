@@ -4,7 +4,7 @@ import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TerminalServiceContract } from '../../domain/contracts/terminal-service.contract';
 import { TerminalService } from '../../domain/services/terminal.service';
-import type { TerminalResize, TerminalSession } from '../../domain/types/terminal.types';
+import type { TerminalResize, TerminalSession } from '../../domain/dtos/terminal.dto';
 
 @Injectable()
 export class TerminalAdapter implements TerminalServiceContract {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type IDisposable, type IExitEvent, type IPty, spawn } from 'bun-pty';
 import { PinoLogger } from 'nestjs-pino';
-import type { TerminalResize, TerminalSession } from '../types/terminal.types';
+import type { TerminalResize, TerminalSession } from '../dtos/terminal.dto';
 
 type ManagedSession = {
   meta: TerminalSession;

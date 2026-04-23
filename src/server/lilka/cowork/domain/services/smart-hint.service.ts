@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EnrichedFile } from '../types/cowork.types';
+import type { EnrichedFile } from '../dtos/cowork.dto';
 
 @Injectable()
 export class SmartHintService {

@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FileValidationService } from '../services/file-validation.service';
-import type { FileStat } from '../types/filesystem.types';
+import type { FileStat } from '../dtos/filesystem.dto';
 
 @Injectable()
 export class GetFileStatUseCase {

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
-import type { StepCreateData, StepUpdateData } from '../types/step-persistence.type';
+import type { StepCreateData, StepUpdateData } from '../dtos/step.dto';
 
 export type { StepCreateData, StepUpdateData };
 

@@ -110,3 +110,23 @@ export const ApplySuggestionsInput = CoworkDto.ApplySuggestionsInput;
 export const ApplySuggestionsResponse = CoworkDto.ApplySuggestionsResponse;
 export const MarkPathSeenInput = CoworkDto.MarkPathSeenInput;
 export const MarkPathSeenResponse = CoworkDto.MarkPathSeenResponse;
+
+export type FileMeta = z.infer<typeof CoworkDto.FileMeta>;
+export type Classification = z.infer<typeof CoworkDto.Classification>;
+export type EnrichedFile = z.infer<typeof CoworkDto.EnrichedFile>;
+export type DiffFilesResult = z.infer<typeof CoworkDto.DiffFilesResponse>;
+export type SmartFolderKind = 'to-organize' | 'duplicates' | 'screenshots' | 'receipts';
+export type SmartFolder = z.infer<typeof CoworkDto.SmartFolder>;
+
+export const ClassificationResultSchema = z.object({
+  path: z.string(),
+  classification: CoworkDto.Classification,
+});
+export type ClassificationResult = z.infer<typeof ClassificationResultSchema>;
+
+export const EnrichedFolderSchema = z.object({
+  path: z.string(),
+  files: z.array(CoworkDto.EnrichedFile),
+  smartHint: z.string().optional(),
+});
+export type EnrichedFolder = z.infer<typeof EnrichedFolderSchema>;

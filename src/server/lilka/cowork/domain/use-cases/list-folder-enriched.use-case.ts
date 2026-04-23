@@ -4,7 +4,7 @@ import { FilesystemContract } from '../contracts/filesystem.contract';
 import { ScoutClassifierContract } from '../contracts/scout-classifier.contract';
 import { ScoutCursorRepository } from '../repositories/scout-cursor.repository';
 import { SmartHintService } from '../services/smart-hint.service';
-import type { EnrichedFile, EnrichedFolder, FileMeta } from '../types/cowork.types';
+import type { EnrichedFile, EnrichedFolder, FileMeta } from '../dtos/cowork.dto';
 
 const MAX_CLASSIFY_BATCH = 50;
 

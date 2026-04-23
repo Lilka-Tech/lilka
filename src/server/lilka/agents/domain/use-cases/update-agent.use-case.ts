@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ModelServiceContract } from '../contracts/model-service.contract';
 import { SkillServiceContract } from '../contracts/skill-service.contract';
 import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
-import type { AgentUpdateData } from '../types/agent.type';
+import type { AgentUpdateData } from '../dtos/agent.dto';
 import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
 
 @Injectable()

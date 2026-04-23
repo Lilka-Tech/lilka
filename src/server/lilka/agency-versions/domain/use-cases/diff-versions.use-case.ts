@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import type { DiffAgencyVersionsResponse } from '../dtos/agency-version.dto';
 import { AgencyVersionRepository } from '../repositories/agency-version.repository';
 import { SnapshotDiffService } from '../services/snapshot-diff.service';
-import type { SnapshotData } from '../types/snapshot.type';
+import type { SnapshotData } from '../dtos/agency-version.dto';
 
 @Injectable()
 export class DiffVersionsUseCase {

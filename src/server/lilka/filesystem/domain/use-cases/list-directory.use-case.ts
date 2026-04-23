@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FileValidationService } from '../services/file-validation.service';
-import type { DirectoryEntry } from '../types/filesystem.types';
+import type { DirectoryEntry } from '../dtos/filesystem.dto';
 
 type NodeErrnoLike = {
   code?: string | number;

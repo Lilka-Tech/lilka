@@ -7,7 +7,7 @@ import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-
 import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { AgencyRestorerContract } from '../../domain/contracts/agency-restorer.contract';
-import type { SnapshotData, StepSnapshotData } from '../../domain/types/snapshot.type';
+import type { SnapshotData, StepSnapshotData } from '../../domain/dtos/agency-version.dto';
 
 type OutputFormat = ReturnType<typeof OutputFormatEnum.parse>;
 

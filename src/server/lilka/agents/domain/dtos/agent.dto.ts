@@ -73,3 +73,45 @@ export const MutationDeleteAgentInput = AgentDto.MutationDeleteAgentInput;
 export const MutationExecuteAgentInput = AgentDto.MutationExecuteAgentInput;
 export const QueryAgentByIdInput = AgentDto.QueryAgentByIdInput;
 export const SubscriptionOnAgentExecuteInput = AgentDto.SubscriptionOnAgentExecuteInput;
+
+export const AgentToolPermissionInputSchema = z.object({
+  toolId: z.string(),
+});
+export type AgentToolPermissionInput = z.infer<typeof AgentToolPermissionInputSchema>;
+
+export const AgentToolPermissionDataSchema = z.object({
+  agentId: z.string(),
+  toolId: z.string(),
+});
+export type AgentToolPermissionData = z.infer<typeof AgentToolPermissionDataSchema>;
+
+export const AgentCreateDataSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  systemPrompt: z.string(),
+  modelId: z.string().optional(),
+  toolPermissions: z.array(AgentToolPermissionInputSchema).optional(),
+  skillIds: z.array(z.string()).optional(),
+  temperature: z.number().optional(),
+  maxTokens: z.number().optional(),
+  topP: z.number().optional(),
+  presencePenalty: z.number().optional(),
+  frequencyPenalty: z.number().optional(),
+});
+export type AgentCreateData = z.infer<typeof AgentCreateDataSchema>;
+
+export const AgentUpdateDataSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
+  systemPrompt: z.string().optional(),
+  modelId: z.string().nullable().optional(),
+  toolPermissions: z.array(AgentToolPermissionInputSchema).optional(),
+  skillIds: z.array(z.string()).optional(),
+  temperature: z.number().optional(),
+  maxTokens: z.number().optional(),
+  topP: z.number().optional(),
+  presencePenalty: z.number().optional(),
+  frequencyPenalty: z.number().optional(),
+});
+export type AgentUpdateData = z.infer<typeof AgentUpdateDataSchema>;

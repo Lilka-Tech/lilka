@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { SmartFolder } from '../types/cowork.types';
+import type { SmartFolder } from '../dtos/cowork.dto';
 
 @Injectable()
 export class QuerySmartFoldersUseCase {
