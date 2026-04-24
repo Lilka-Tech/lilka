@@ -42,7 +42,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
       buildEntry({
         id: a.id,
         name: a.name,
-        role: `${a.steps?.length ?? 0} agentes`,
+        role: `${a.steps?.length ?? 0} steps`,
         kind: 'agency',
       }),
     );

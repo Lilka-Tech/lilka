@@ -22,8 +22,7 @@ export const AGENT_FIXTURES: AgentFixture[] = [
   {
     name: 'Web Research',
     description: 'Pesquisa online, cita fontes, responde perguntas factuais.',
-    systemPrompt:
-      'Você é um pesquisador. Use webSearch quando precisar de informação atual. Sempre cite fontes com URL.',
+    systemPrompt: 'Você é um pesquisador. Use webSearch quando precisar de informação atual. Sempre cite fontes com URL.',
     temperature: 0.3,
     modelName: 'claude-sonnet-4-6',
     toolNames: ['webSearch'],
@@ -31,8 +30,7 @@ export const AGENT_FIXTURES: AgentFixture[] = [
   {
     name: 'Code Reviewer',
     description: 'Revisa código e aponta bugs, style, security.',
-    systemPrompt:
-      'Você é um revisor de código sênior. Analise diffs. Report: bugs > security > style. Seja direto.',
+    systemPrompt: 'Você é um revisor de código sênior. Analise diffs. Report: bugs > security > style. Seja direto.',
     temperature: 0.2,
     modelName: 'claude-opus-4-7',
     toolNames: ['readFile', 'grep'],
@@ -40,8 +38,7 @@ export const AGENT_FIXTURES: AgentFixture[] = [
   {
     name: 'Email Writer',
     description: 'Redige emails profissionais a partir de bullets.',
-    systemPrompt:
-      'Você é um redator profissional. Receba bullets, produza email conciso, cordial, objetivo.',
+    systemPrompt: 'Você é um redator profissional. Receba bullets, produza email conciso, cordial, objetivo.',
     temperature: 0.5,
     modelName: 'claude-haiku-4-5',
     toolNames: [],
@@ -49,8 +46,7 @@ export const AGENT_FIXTURES: AgentFixture[] = [
   {
     name: 'Data Analyst',
     description: 'Analisa arquivos CSV/JSON, produz insights.',
-    systemPrompt:
-      'Você é analista. Leia dados, identifique padrões, sumarize em numbers + bullets.',
+    systemPrompt: 'Você é analista. Leia dados, identifique padrões, sumarize em numbers + bullets.',
     temperature: 0.3,
     modelName: 'claude-opus-4-7',
     toolNames: ['readFile'],
@@ -58,8 +54,7 @@ export const AGENT_FIXTURES: AgentFixture[] = [
   {
     name: 'Creative Writer',
     description: 'Escreve conteúdo criativo — posts, taglines, narrativas curtas.',
-    systemPrompt:
-      'Você é um escritor criativo. Tom envolvente, metáforas, ritmo. Brevidade sobre palavras bonitas.',
+    systemPrompt: 'Você é um escritor criativo. Tom envolvente, metáforas, ritmo. Brevidade sobre palavras bonitas.',
     temperature: 0.8,
     modelName: 'claude-sonnet-4-6',
     toolNames: [],

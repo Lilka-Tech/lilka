@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ConversationCreateData } from '../dtos/conversation.dto';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
-import type { ConversationCreateData } from '../dtos/conversation.dto';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 export type { ConversationCreateData };
@@ -18,11 +18,12 @@ export class CreateConversationUseCase {
   }
 
   async execute(data: ConversationCreateData): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, targetId: data.targetId })}`);
+    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface ?? 'chat', targetId: data.targetId })}`);
     try {
       const saved = await this.conversationRepository.create({
         title: data.title,
         kind: data.kind,
+        surface: data.surface ?? 'chat',
         targetId: data.targetId,
         messages: [],
         pinned: false,

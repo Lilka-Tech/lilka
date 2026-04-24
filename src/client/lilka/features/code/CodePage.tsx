@@ -27,6 +27,8 @@ const editorColumnStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
+  minHeight: 0,
+  overflow: 'hidden',
   background: 'var(--lk-bg)',
 };
 
@@ -41,6 +43,36 @@ const landingStyle: CSSProperties = {
   padding: 32,
   background: 'var(--lk-bg)',
 };
+
+const CODE_ACTIVE_PANEL_KEY = 'lilka:code:activePanel';
+const CODE_TERMINAL_OPEN_KEY = 'lilka:code:terminalOpen';
+
+function readStoredPanel(): CodeActivityPanel {
+  try {
+    const stored = localStorage.getItem(CODE_ACTIVE_PANEL_KEY);
+    if (stored === 'files' || stored === 'search' || stored === 'git' || stored === 'ai') return stored;
+  } catch {
+    /* ignore */
+  }
+  return 'files';
+}
+
+function readStoredTerminalOpen(): boolean {
+  try {
+    return localStorage.getItem(CODE_TERMINAL_OPEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeCodeWorkspaceState(activePanel: CodeActivityPanel, terminalOpen: boolean): void {
+  try {
+    localStorage.setItem(CODE_ACTIVE_PANEL_KEY, activePanel);
+    localStorage.setItem(CODE_TERMINAL_OPEN_KEY, String(terminalOpen));
+  } catch {
+    /* ignore */
+  }
+}
 
 function Landing() {
   const { setProjectRoot } = useProject();
@@ -104,22 +136,26 @@ function Landing() {
 
 function CodePageInner() {
   const { projectRoot } = useProject();
-  const [activePanel, setActivePanel] = useState<CodeActivityPanel>('files');
+  const [activePanel, setActivePanel] = useState<CodeActivityPanel>(readStoredPanel);
   const [cursor, setCursor] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
-  const [activeAgencyName, setActiveAgencyName] = useState<string | null>(null);
-  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [activeTargetName, setActiveTargetName] = useState<string | null>(null);
+  const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
 
   const handleCursorChange = useCallback((line: number, col: number) => {
     setCursor({ line, col });
   }, []);
 
-  const handleActiveAgencyChange = useCallback((name: string | null) => {
-    setActiveAgencyName(name);
+  const handleActiveTargetChange = useCallback((name: string | null) => {
+    setActiveTargetName(name);
   }, []);
 
   const toggleTerminal = useCallback(() => {
     setTerminalOpen((v) => !v);
   }, []);
+
+  useEffect(() => {
+    writeCodeWorkspaceState(activePanel, terminalOpen);
+  }, [activePanel, terminalOpen]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -149,12 +185,12 @@ function CodePageInner() {
         <CodeStatusBar
           line={cursor.line}
           column={cursor.col}
-          activeAgencyName={activeAgencyName ?? 'Spec-Driven Dev'}
+          activeTargetName={activeTargetName ?? 'Nenhum assistente'}
           onToggleTerminal={toggleTerminal}
           terminalOpen={terminalOpen}
         />
       </div>
-      <CodeChatPanel onActiveAgencyChange={handleActiveAgencyChange} />
+      <CodeChatPanel onActiveTargetChange={handleActiveTargetChange} />
     </div>
   );
 }

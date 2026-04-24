@@ -1,4 +1,18 @@
+import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
+import type { ConversationSurfaceInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
+import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+
+const CODE_CONVERSATION_TITLE = 'Code workspace';
+const COWORK_CONVERSATION_TITLES = new Set(['Organizar pasta', 'Organizar Downloads']);
+
+type ConversationSurfaceFilter = ConversationSurfaceInput | 'all';
+
+function inferConversationSurface(conversation: ConversationListItemResponse): ConversationSurfaceInput {
+  if (conversation.title === CODE_CONVERSATION_TITLE) return 'code';
+  if (COWORK_CONVERSATION_TITLES.has(conversation.title)) return 'cowork';
+  return conversation.surface ?? 'chat';
+}
 
 /**
  * useConversations — bridge hook around `conversationRouter` (created by BE-A,
@@ -6,9 +20,10 @@ import { trpc } from '@/client/lilka/service';
  * mutations with auto-invalidation, so consumers don't have to wire
  * `utils.conversationRouter.queryConversations.invalidate()` themselves.
  */
-export function useConversations() {
+export function useConversations(options: { surface?: ConversationSurfaceFilter } = {}) {
   const utils = trpc.useUtils();
   const list = trpc.conversationRouter.queryConversations.useQuery();
+  const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();
 
@@ -22,8 +37,14 @@ export function useConversations() {
     onSuccess: invalidate,
   });
 
+  const conversations = useMemo(() => {
+    const data = list.data ?? [];
+    if (surface === 'all') return data;
+    return data.filter((conversation) => inferConversationSurface(conversation) === surface);
+  }, [list.data, surface]);
+
   return {
-    conversations: list.data ?? [],
+    conversations,
     isLoading: list.isLoading,
     isError: list.isError,
     error: list.error,

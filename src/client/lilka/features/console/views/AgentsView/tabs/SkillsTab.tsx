@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
@@ -35,10 +35,21 @@ export function SkillsTab({ agent }: SkillsTabProps) {
   const [showInvalid, setShowInvalid] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(() => (agent.skills ?? []).map((s) => s.id));
+  const [selectedToolIds, setSelectedToolIds] = useState<string[]>(() => (agent.toolPermissions ?? []).map((t) => t.toolId));
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
   const utils = trpc.useUtils();
+
+  const updateAgentMutation = trpc.agentRouter.updateAgent.useMutation({
+    onSuccess: () => {
+      setToggleError(null);
+      void utils.agentRouter.queryAgents.invalidate();
+      void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+    },
+  });
 
   const deleteMutation = trpc.skillRouter.deleteSkill.useMutation({
     onSuccess: () => {
@@ -51,8 +62,45 @@ export function SkillsTab({ agent }: SkillsTabProps) {
     },
   });
 
-  const activeSkillIds = useMemo(() => new Set<string>((agent.skills ?? []).map((s) => s.id)), [agent.skills]);
-  const activeToolIds = useMemo(() => new Set<string>((agent.toolPermissions ?? []).map((t) => t.toolId)), [agent.toolPermissions]);
+  useEffect(() => {
+    setSelectedSkillIds((agent.skills ?? []).map((s) => s.id));
+    setSelectedToolIds((agent.toolPermissions ?? []).map((t) => t.toolId));
+  }, [agent.skills, agent.toolPermissions]);
+
+  const activeSkillIds = useMemo(() => new Set<string>(selectedSkillIds), [selectedSkillIds]);
+  const activeToolIds = useMemo(() => new Set<string>(selectedToolIds), [selectedToolIds]);
+
+  const toggleSkill = (skillId: string, next: boolean) => {
+    const previous = selectedSkillIds;
+    const nextSkillIds = next ? Array.from(new Set([...previous, skillId])) : previous.filter((id) => id !== skillId);
+    setToggleError(null);
+    setSelectedSkillIds(nextSkillIds);
+    updateAgentMutation.mutate(
+      { id: agent.id, skillIds: nextSkillIds },
+      {
+        onError: (err) => {
+          setSelectedSkillIds(previous);
+          setToggleError(err.message || 'Falha ao atualizar skills do agente.');
+        },
+      },
+    );
+  };
+
+  const toggleTool = (toolId: string, next: boolean) => {
+    const previous = selectedToolIds;
+    const nextToolIds = next ? Array.from(new Set([...previous, toolId])) : previous.filter((id) => id !== toolId);
+    setToggleError(null);
+    setSelectedToolIds(nextToolIds);
+    updateAgentMutation.mutate(
+      { id: agent.id, toolPermissions: nextToolIds.map((id) => ({ toolId: id })) },
+      {
+        onError: (err) => {
+          setSelectedToolIds(previous);
+          setToggleError(err.message || 'Falha ao atualizar tools do agente.');
+        },
+      },
+    );
+  };
 
   return (
     <div style={rootStyle}>
@@ -65,13 +113,14 @@ export function SkillsTab({ agent }: SkillsTabProps) {
               <input type="checkbox" checked={showInvalid} onChange={(e) => setShowInvalid(e.target.checked)} style={{ cursor: 'pointer' }} />
               Mostrar inválidas
             </label>
-            <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />}>
-              Adicionar
+            <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled title="Criação de skills fica no editor de skills">
+              Adicionar skill
             </Button>
           </div>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {toggleError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{toggleError}</div>}
           {(skillsQuery.data ?? []).map((s) => {
             const on = activeSkillIds.has(s.id);
             return (
@@ -115,7 +164,7 @@ export function SkillsTab({ agent }: SkillsTabProps) {
                     {s.description}
                   </div>
                 </div>
-                <Toggle on={on} />
+                <Toggle on={on} disabled={updateAgentMutation.isPending} onChange={(next) => toggleSkill(s.id, next)} />
                 <Button
                   size="sm"
                   variant="ghost"
@@ -138,12 +187,13 @@ export function SkillsTab({ agent }: SkillsTabProps) {
         title="Tools (function calls)"
         subtitle="Handlers customizados e integrações"
         right={
-          <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />}>
-            Nova tool
+          <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled title="Cadastro de tools ainda não está disponível nesta tela">
+            Nova tool indisponível
           </Button>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {toggleError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{toggleError}</div>}
           {(toolsQuery.data ?? []).map((t) => {
             const on = activeToolIds.has(t.id);
             return (
@@ -161,7 +211,7 @@ export function SkillsTab({ agent }: SkillsTabProps) {
                   <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600, flex: 1 }}>
                     {t.name}
                   </div>
-                  <Toggle on={on} />
+                  <Toggle on={on} disabled={updateAgentMutation.isPending} onChange={(next) => toggleTool(t.id, next)} />
                 </div>
                 <div
                   className="lk-mono"

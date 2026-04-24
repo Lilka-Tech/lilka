@@ -12,9 +12,9 @@ export class TaskProgressChunkMapper {
     const narrowed = chunk as TaskStreamChunk;
     switch (narrowed.type) {
       case 'text-delta':
-        return { taskId, type: 'text-delta', text: narrowed.text };
+        return { taskId, type: 'text-delta', text: this.extractText(narrowed) };
       case 'reasoning-delta':
-        return { taskId, type: 'reasoning', text: narrowed.text };
+        return { taskId, type: 'reasoning', text: this.extractText(narrowed) };
       case 'tool-call':
         return {
           taskId,
@@ -38,5 +38,10 @@ export class TaskProgressChunkMapper {
       default:
         return null;
     }
+  }
+
+  private extractText(chunk: unknown): string {
+    const c = chunk as { text?: string; textDelta?: string; delta?: string };
+    return c.text ?? c.textDelta ?? c.delta ?? '';
   }
 }

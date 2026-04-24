@@ -6,13 +6,17 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 
 const shellStyle: CSSProperties = {
-  height: 240,
+  height: 'clamp(180px, 30vh, 320px)',
   flexShrink: 0,
   background: '#11111b',
   borderTop: '1px solid var(--lk-border)',
   display: 'flex',
   flexDirection: 'column',
-  minHeight: 0,
+  minHeight: 180,
+  maxHeight: '45vh',
+  position: 'relative',
+  zIndex: 1,
+  boxSizing: 'border-box',
 };
 
 const headerStyle: CSSProperties = {
@@ -43,8 +47,19 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
   const { createSessionMutation, destroySessionMutation } = useBottomPanelTerminal();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const startedRef = useRef(false);
+  const sessionIdRef = useRef<string | null>(null);
   const { toast, showError, hideToast } = useToast();
-  const { containerRef } = useTerminal({ sessionId, onError: showError });
+  const { containerRef, fit } = useTerminal({ sessionId, onError: showError });
+
+  useEffect(() => {
+    if (!sessionId) return;
+    const frame = requestAnimationFrame(() => fit());
+    const timeout = window.setTimeout(() => fit(), 80);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+    };
+  }, [fit, sessionId]);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -54,6 +69,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
       .mutateAsync({ cols: 100, rows: 24, cwd })
       .then((res) => {
         if (res?.id) {
+          sessionIdRef.current = res.id;
           setSessionId(res.id);
         } else {
           showError('Terminal não foi iniciado: resposta sem id de sessão.');
@@ -66,7 +82,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
         startedRef.current = false;
       });
     return () => {
-      const id = sessionId;
+      const id = sessionIdRef.current;
       if (id) {
         destroySessionMutation.mutate(
           { sessionId: id },
@@ -79,7 +95,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, sessionId, showError]);
+  }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, showError]);
 
   return (
     <section style={shellStyle} aria-label="Terminal">
@@ -98,7 +114,7 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
           <Icon name="X" size="sm" />
         </button>
       </div>
-      <div ref={containerRef} style={{ flex: 1, minHeight: 0, padding: 4 }} />
+      <div ref={containerRef} style={{ flex: 1, minHeight: 120, padding: 4, overflow: 'hidden' }} />
       <ToastRenderer toast={toast} hideToast={hideToast} />
     </section>
   );

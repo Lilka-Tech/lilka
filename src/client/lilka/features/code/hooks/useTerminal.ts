@@ -1,7 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
 import { trpc, trpcClient } from '@/client/lilka/service';
 
@@ -31,6 +31,12 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     },
   });
 
+  const fit = useCallback(() => {
+    try {
+      fitAddonRef.current?.fit();
+    } catch {}
+  }, []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: resizeMutation.mutate is stable across renders
   useEffect(() => {
     if (!containerRef.current || !sessionId) return;
@@ -53,9 +59,7 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     terminal.open(containerRef.current);
 
     requestAnimationFrame(() => {
-      try {
-        fitAddon.fit();
-      } catch {}
+      fit();
       terminal.focus();
     });
 
@@ -94,9 +98,7 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     container?.addEventListener('mousedown', focusTerminal);
 
     const resizeObserver = new ResizeObserver(() => {
-      try {
-        fitAddon.fit();
-      } catch {}
+      fit();
     });
     resizeObserver.observe(containerRef.current);
 
@@ -108,7 +110,7 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
       fitAddonRef.current = null;
       terminal.dispose();
     };
-  }, [sessionId]);
+  }, [sessionId, fit]);
 
-  return { containerRef };
+  return { containerRef, fit };
 }

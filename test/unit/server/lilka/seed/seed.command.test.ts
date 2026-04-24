@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { parseSeedArgs } from '@/server/shared/seed/seed.command';
+import { parseSeedArgs } from '@/server/lilka/seed/seed.command';
 
 describe('parseSeedArgs', () => {
   it('returns all scopes by default', () => {

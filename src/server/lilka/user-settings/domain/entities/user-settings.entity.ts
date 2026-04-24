@@ -26,6 +26,6 @@ export class UserSettingsEntity {
   @Column({ type: 'float', nullable: true })
   defaultFrequencyPenalty?: number;
 
-  @Column({ default: 600000 })
+  @Column({ default: 120000 })
   defaultTimeout!: number;
 }

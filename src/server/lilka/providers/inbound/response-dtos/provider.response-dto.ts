@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
 export class ProviderResponseDto {
+  static ProviderAuthFieldResponse = z.object({
+    target: z.enum(['header', 'query', 'body']),
+    name: z.string(),
+    prefix: z.string().nullable().optional(),
+    configured: z.boolean(),
+  });
+
   static ProviderResponse = z.object({
     id: z.uuid(),
     name: z.string(),
     baseUrl: z.string(),
-    apiKey: z.string().nullable().optional(),
+    hasApiKey: z.boolean(),
+    authFields: z.array(ProviderResponseDto.ProviderAuthFieldResponse).nullable().optional(),
   });
 
   static ProviderListResponse = z.array(ProviderResponseDto.ProviderResponse);
@@ -15,7 +23,7 @@ export class ProviderResponseDto {
   static MutationDeleteProviderResponse = z.any();
 
   static QueryProvidersResponse = ProviderResponseDto.ProviderListResponse;
-  static QueryProviderByIdResponse = ProviderResponseDto.ProviderResponse;
+  static QueryProviderByIdResponse = ProviderResponseDto.ProviderResponse.nullable();
 
   static MutationSyncAllModelsResponse = z.object({
     synced: z.number(),

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
+import { TaskAbortRegistryService } from '@/server/lilka/tasks/domain/services/task-abort-registry.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+const abortRegistry = {
+  register: () => new AbortController(),
+  abort: () => {},
+  unregister: () => {},
+};
 
 describe('ExecuteTaskUseCase', () => {
   it('does not execute non-pending tasks', async () => {
@@ -33,6 +40,7 @@ describe('ExecuteTaskUseCase', () => {
         ],
       } as any,
       { publish: () => {} } as any,
+      abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
       { serialize: () => null } as any,
     );
@@ -60,6 +68,7 @@ describe('ExecuteTaskUseCase', () => {
           task.output = output ?? null;
           persistedStates.push({ status, output: output ?? null });
         },
+        update: async () => {},
         updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
@@ -79,6 +88,7 @@ describe('ExecuteTaskUseCase', () => {
         ],
       } as any,
       { publish: () => {} } as any,
+      abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
       { serialize: () => null } as any,
     );
@@ -109,6 +119,7 @@ describe('ExecuteTaskUseCase', () => {
           task.status = status as any;
           task.output = output ?? null;
         },
+        update: async () => {},
         updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
@@ -132,6 +143,7 @@ describe('ExecuteTaskUseCase', () => {
         ],
       } as any,
       { publish: () => {} } as any,
+      abortRegistry as any,
       {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
@@ -151,6 +163,101 @@ describe('ExecuteTaskUseCase', () => {
     expect(task.output).toBe('output-from-agent-2');
   });
 
+  it('returns to the configured step when a quality gate fails', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'initial input',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+    } as any;
+
+    const streamCalls: any[] = [];
+    const publishedChunks: any[] = [];
+    let reviewAttempts = 0;
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamCalls.push(input);
+          if (input.agentId === 'review-agent') {
+            reviewAttempts += 1;
+            const verdict = reviewAttempts === 1 ? 'REVIEW_STATUS: FAIL\nVolte para o plan.' : 'REVIEW_STATUS: PASS\nAprovado.';
+            yield { type: 'text-delta', textDelta: verdict } as any;
+            return verdict;
+          }
+          const output = `${input.agentId}:${streamCalls.length}`;
+          yield { type: 'text-delta', textDelta: output } as any;
+          return output;
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [
+              { id: 'spec', name: 'Spec', order: 0, agent: { id: 'spec-agent' } },
+              { id: 'plan', name: 'Plan', order: 1, agent: { id: 'plan-agent' } },
+              { id: 'impl', name: 'Implement', order: 2, agent: { id: 'impl-agent' } },
+              { id: 'test', name: 'Test', order: 3, agent: { id: 'test-agent' } },
+              {
+                id: 'review',
+                name: 'Review',
+                order: 4,
+                agent: { id: 'review-agent' },
+                isQualityGate: true,
+                returnToStepId: 'plan',
+                maxRetries: 2,
+              },
+            ],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      abortRegistry as any,
+      {
+        publish: () => {},
+        publishChunk: (chunk: any) => publishedChunks.push(chunk),
+      } as any,
+      {
+        serialize: (taskId: string, chunk: any) => (chunk.type === 'text-delta' ? { taskId, type: 'text-delta', text: chunk.textDelta } : null),
+      } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(streamCalls.map((call) => call.agentId)).toEqual([
+      'spec-agent',
+      'plan-agent',
+      'impl-agent',
+      'test-agent',
+      'review-agent',
+      'plan-agent',
+      'impl-agent',
+      'test-agent',
+      'review-agent',
+    ]);
+    expect(streamCalls[5].userPrompt).toContain('Volte para o plan.');
+    expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === 'plan')).toBe(true);
+    expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
+    expect(task.output).toContain('REVIEW_STATUS: PASS');
+  });
+
   it('emits task.updated event when status changes during execution', async () => {
     const task = { id: 't-1', status: 'pending', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
     const emittedEvents: string[] = [];
@@ -163,6 +270,7 @@ describe('ExecuteTaskUseCase', () => {
           task.status = status as any;
           task.output = output ?? null;
         },
+        update: async () => {},
         updateExecutionMetrics: async () => {},
       } as any,
       {
@@ -185,6 +293,7 @@ describe('ExecuteTaskUseCase', () => {
           emittedEvents.push(event);
         },
       } as any,
+      abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
       { serialize: () => null } as any,
     );
@@ -192,5 +301,54 @@ describe('ExecuteTaskUseCase', () => {
     await useCase.execute(task.id);
     expect(emittedEvents).toContain('task.updated');
     expect(emittedEvents).toContain('task.completed');
+  });
+
+  it('fails the task when the hard execution timeout aborts a stuck stream', async () => {
+    const task = { id: 't-1', status: 'pending', input: 'initial input', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
+    const registry = new TaskAbortRegistryService(createPinoLoggerMock() as any);
+    const shortTimeoutRegistry = {
+      register: (taskId: string) => registry.register(taskId, 5),
+      abort: (taskId: string) => registry.abort(taskId),
+      unregister: (taskId: string) => registry.unregister(taskId),
+      isTimedOut: (taskId: string) => registry.isTimedOut(taskId),
+    };
+    const terminalChunks: any[] = [];
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        update: async () => {},
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* () {
+          await new Promise(() => {});
+          return '';
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      shortTimeoutRegistry as any,
+      { publish: () => {}, publishChunk: (chunk: any) => terminalChunks.push(chunk) } as any,
+      { serialize: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(task.status).toBe('failed');
+    expect(terminalChunks).toContainEqual({ taskId: task.id, type: 'error', text: 'Task execution timed out' });
   });
 });

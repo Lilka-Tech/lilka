@@ -4,15 +4,31 @@ import { AiPort } from '@/server/shared/ports/ai.port';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 describe('AiPort', () => {
-  it('throws for unsupported provider', () => {
+  it('throws for unsupported provider without base URL', () => {
     const port = new AiPort(createPinoLoggerMock() as any);
 
     expect(() =>
       port.getModelInstance({
         name: 'test-model',
-        provider: { name: 'unknown', baseUrl: 'http://test', apiKey: '' },
+        provider: { name: 'unknown', apiKey: '' },
       } as any),
     ).toThrow('not supported');
+  });
+
+  it('creates custom OpenAI-compatible models for unknown providers with base URL', () => {
+    const port = new AiPort(createPinoLoggerMock() as any);
+
+    const model = port.getModelInstance({
+      name: 'test-model',
+      provider: {
+        name: 'unknown',
+        baseUrl: 'http://test',
+        authFields: [{ target: 'header', name: 'x-api-key', value: 'key' }],
+      },
+    });
+
+    expect(model).toBeDefined();
+    expect((model as { modelId: string }).modelId).toBe('test-model');
   });
 
   it('has a factory entry for every ProviderName enum value', () => {

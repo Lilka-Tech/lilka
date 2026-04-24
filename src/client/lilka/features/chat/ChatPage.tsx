@@ -67,6 +67,7 @@ function exportConversationAsJson(conversation: ConversationResponse) {
     id: conversation.id,
     title: conversation.title,
     kind: conversation.kind,
+    surface: conversation.surface,
     targetId: conversation.targetId,
     targetName: conversation.targetName ?? null,
     createdAt: conversation.createdAt,
@@ -99,7 +100,7 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 export function ChatPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const { conversations, create } = useConversations();
+  const { conversations, create } = useConversations({ surface: 'chat' });
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
 
   // Auto-select most recent conversation on first load.
@@ -119,7 +120,7 @@ export function ChatPage() {
   const active = conversations.find((c) => c.id === activeConversationId) ?? null;
 
   const handleNewChat = async ({ kind, targetId, title }: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => {
-    const next = await create.mutateAsync({ kind, targetId, title: title ?? 'Nova conversa' });
+    const next = await create.mutateAsync({ kind, surface: 'chat', targetId, title: title ?? 'Nova conversa' });
     setActiveConversationId(next.id);
   };
 
@@ -140,6 +141,7 @@ export function ChatPage() {
             isSidebarCollapsed={collapsed}
             onExpandSidebar={() => setCollapsed(false)}
             onConversationDeleted={() => setActiveConversationId(null)}
+            onNewChat={handleNewChat}
             onToastInfo={showInfo}
             onToastError={showError}
             onToastSuccess={showSuccess}
@@ -158,6 +160,7 @@ interface ActiveChatPaneProps {
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onConversationDeleted: () => void;
+  onNewChat: (args: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => void | Promise<void>;
   onToastInfo: (message: string) => void;
   onToastError: (message: string) => void;
   onToastSuccess: (message: string) => void;
@@ -176,6 +179,7 @@ function ActiveChatPane({
   isSidebarCollapsed,
   onExpandSidebar,
   onConversationDeleted,
+  onNewChat,
   onToastInfo,
   onToastError,
   onToastSuccess,
@@ -213,15 +217,13 @@ function ActiveChatPane({
     return data.steps.map((s) => s.agent?.name ?? s.name);
   }, [conversation.kind, agencyQuery.data]);
 
-  // Picker value is read from the conversation; changing it is intentionally
-  // not supported (would require re-routing a thread across agents/agencies).
   const pickerValue: AgentAgencyPickerValue = { kind: conversation.kind, id: conversation.targetId };
 
   const [shareOpen, setShareOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
-  const { update, remove } = useConversations();
+  const { update, remove } = useConversations({ surface: 'chat' });
 
   const handleMenuAction = (action: 'rename' | 'delete' | 'export-json' | 'export-md') => {
     if (action === 'rename') {
@@ -248,6 +250,7 @@ function ActiveChatPane({
         id: conversation.id,
         title: conversation.title,
         kind: conversation.kind,
+        surface: conversation.surface,
         targetId: conversation.targetId,
         targetName: conversation.targetName,
         pinned: conversation.pinned,
@@ -285,8 +288,13 @@ function ActiveChatPane({
         )}
         <AgentAgencyPicker
           value={pickerValue}
-          onChange={() => {
-            /* no-op: changing target mid-conversation is not supported yet */
+          onChange={(next) => {
+            if (next.kind === conversation.kind && next.id === conversation.targetId) return;
+            void Promise.resolve()
+              .then(() => onNewChat({ kind: next.kind, targetId: next.id, title: 'Nova conversa' }))
+              .catch((err: unknown) => {
+                onToastError(err instanceof Error ? err.message : 'Erro ao criar conversa');
+              });
           }}
           compact
         />
@@ -302,6 +310,7 @@ function ActiveChatPane({
           id: conversation.id,
           title: conversation.title,
           kind: conversation.kind,
+          surface: conversation.surface,
           targetId: conversation.targetId,
           targetName: resolvedAgentName,
           pinned: conversation.pinned,

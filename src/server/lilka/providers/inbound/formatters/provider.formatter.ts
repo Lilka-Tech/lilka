@@ -8,7 +8,14 @@ export class ProviderFormatter {
       id: entity.id,
       name: entity.name,
       baseUrl: entity.baseUrl,
-      apiKey: entity.apiKey ?? null,
+      hasApiKey: Boolean(entity.apiKey),
+      authFields:
+        entity.authFields?.map((field) => ({
+          target: field.target,
+          name: field.name,
+          prefix: field.prefix ?? null,
+          configured: Boolean(field.value),
+        })) ?? null,
     };
   }
 

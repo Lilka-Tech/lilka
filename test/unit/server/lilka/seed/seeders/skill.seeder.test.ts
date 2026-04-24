@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { SKILL_FIXTURES } from '@/server/lilka/seed/fixtures/skills.fixture';
+import { SkillSeeder } from '@/server/lilka/seed/seeders/skill.seeder';
 import { SkillDto } from '@/server/lilka/skills/domain/dtos/skill.dto';
-import { SKILL_FIXTURES } from '@/server/shared/seed/fixtures/skills.fixture';
-import { SkillSeeder } from '@/server/shared/seed/seeders/skill.seeder';
 
 type StoredSkill = { id: string; name: string; description: string };
 

@@ -8,6 +8,7 @@ import { TaskProgressSerializerContract } from './domain/contracts/task-progress
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
+import { TaskAbortRegistryService } from './domain/services/task-abort-registry.service';
 import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
@@ -39,6 +40,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
   providers: [
     TaskRouter,
     TaskFormatter,
+    TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
     TaskRepository,
@@ -82,6 +84,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
   ],
   exports: [
     TaskStreamService,
+    TaskAbortRegistryService,
     TaskRepository,
     ExecuteTaskUseCase,
     TaskServiceContract,

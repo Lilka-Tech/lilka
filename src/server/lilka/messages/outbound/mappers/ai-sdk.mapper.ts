@@ -1,21 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import type { CallSettings, ModelMessage } from 'ai';
-import { MessageEntity } from '../../domain/entities/message.entity';
-import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
+import type { AgentSnapshot, UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
 import { ParsedUserPrompt } from '../../domain/dtos/messages.dto';
-import type { UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
+import { MessageEntity } from '../../domain/entities/message.entity';
 
 @Injectable()
 export class AiSdkMapper {
-  toCallSettings(agent: AgentSnapshot | undefined, userSettings: UserSettingsSnapshot): CallSettings {
+  toCallSettings(agent: AgentSnapshot | undefined, userSettings: UserSettingsSnapshot, abortSignal?: AbortSignal): CallSettings {
     return {
       temperature: agent?.temperature ?? userSettings?.defaultTemperature,
       maxOutputTokens: agent?.maxTokens ?? userSettings?.defaultMaxTokens,
       topP: agent?.topP ?? userSettings?.defaultTopP,
       presencePenalty: agent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
       frequencyPenalty: agent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
-      abortSignal: AbortSignal.timeout(userSettings?.defaultTimeout),
+      abortSignal: this.buildAbortSignal(userSettings?.defaultTimeout, abortSignal),
     };
+  }
+
+  private buildAbortSignal(timeoutMs?: number, abortSignal?: AbortSignal): AbortSignal | undefined {
+    const signals: AbortSignal[] = [];
+    if (timeoutMs && timeoutMs > 0) signals.push(AbortSignal.timeout(timeoutMs));
+    if (abortSignal) signals.push(abortSignal);
+    if (signals.length === 0) return undefined;
+    if (signals.length === 1) return signals[0];
+    return AbortSignal.any(signals);
   }
 
   toModelMessages(currentPrompt: ParsedUserPrompt[], history: MessageEntity[]): ModelMessage[] {

@@ -79,5 +79,8 @@ export const AgencyStepViewSchema = z.object({
   order: z.number(),
   agent: z.object({ id: z.string(), name: z.string() }).nullable(),
   subAgency: z.object({ id: z.string(), name: z.string() }).nullable(),
+  isQualityGate: z.boolean().optional(),
+  returnToStepId: z.string().nullable().optional(),
+  maxRetries: z.number().optional(),
 });
 export type AgencyStepView = z.infer<typeof AgencyStepViewSchema>;

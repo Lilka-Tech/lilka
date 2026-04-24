@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { AgentsModule } from '../agents/agents.module';
+import { MessagesModule } from '../messages/messages.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { UserProfileModule } from '../user-profile/user-profile.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { AgentLookupContract } from './domain/contracts/agent-lookup.contract';
+import { MessageStreamerContract } from './domain/contracts/message-streamer.contract';
 import { TaskOrchestratorContract } from './domain/contracts/task-orchestrator.contract';
 import { UserProfileLookupContract } from './domain/contracts/user-profile-lookup.contract';
 import { UserSettingsLookupContract } from './domain/contracts/user-settings-lookup.contract';
@@ -26,12 +28,20 @@ import { UpdateConversationUseCase } from './domain/use-cases/update-conversatio
 import { ConversationFormatter } from './inbound/formatters/conversation.formatter';
 import { ConversationRouter } from './inbound/routers/conversation.router';
 import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
+import { MessageStreamerAdapter } from './outbound/adapters/message-streamer.adapter';
 import { TaskOrchestratorAdapter } from './outbound/adapters/task-orchestrator.adapter';
 import { UserProfileLookupAdapter } from './outbound/adapters/user-profile-lookup.adapter';
 import { UserSettingsLookupAdapter } from './outbound/adapters/user-settings-lookup.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConversationEntity, ConversationShareEntity]), AgentsModule, UserSettingsModule, TasksModule, UserProfileModule],
+  imports: [
+    TypeOrmModule.forFeature([ConversationEntity, ConversationShareEntity]),
+    AgentsModule,
+    UserSettingsModule,
+    TasksModule,
+    UserProfileModule,
+    MessagesModule,
+  ],
   providers: [
     ConversationRouter,
     ConversationRepository,
@@ -49,6 +59,7 @@ import { UserSettingsLookupAdapter } from './outbound/adapters/user-settings-loo
     ConversationFormatter,
     DomainErrorMapper,
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
+    { provide: MessageStreamerContract, useClass: MessageStreamerAdapter },
     { provide: UserSettingsLookupContract, useClass: UserSettingsLookupAdapter },
     { provide: UserProfileLookupContract, useClass: UserProfileLookupAdapter },
     { provide: TaskOrchestratorContract, useClass: TaskOrchestratorAdapter },

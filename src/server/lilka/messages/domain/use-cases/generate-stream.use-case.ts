@@ -7,11 +7,10 @@ import { CommandContract } from '../contracts/command.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { TaskContract } from '../contracts/task.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
-import type { StreamInput } from '../dtos/messages.dto';
+import type { StreamInput, SubagentStreamEvent } from '../dtos/messages.dto';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { MessageValidationService } from '../services/message.validation';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
-import type { SubagentStreamEvent } from '../dtos/messages.dto';
 
 @Injectable()
 export class GenerateStreamUseCase {
@@ -58,6 +57,7 @@ export class GenerateStreamUseCase {
         model,
         context: input.context,
         taskId: input.taskId,
+        abortSignal: input.abortSignal,
       });
 
       const accumulatedText = yield* resultStream;

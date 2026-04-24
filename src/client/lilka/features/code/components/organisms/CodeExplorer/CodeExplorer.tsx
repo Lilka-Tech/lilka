@@ -1,9 +1,10 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type FileNode, useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
-import { type CSSProperties, type MouseEvent, useEffect } from 'react';
+import { type CSSProperties, type MouseEvent, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
+import { FolderBrowser } from '../FolderBrowser/FolderBrowser';
 
 const asideStyle: CSSProperties = {
   width: 220,
@@ -150,9 +151,10 @@ function FileRow({ node, depth, activePath, onOpen, onToggle }: FileRowProps) {
 }
 
 export function CodeExplorer() {
-  const { projectRoot, projectName } = useProject();
+  const { projectRoot, projectName, setProjectRoot } = useProject();
   const { openFile, activeFilePath } = useEditor();
   const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot);
+  const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const branchLabel = branchQuery.data?.branch ?? '—';
@@ -167,13 +169,25 @@ export function CodeExplorer() {
     void toggleDirectory(path);
   };
 
+  const handleSelectProject = (path: string) => {
+    setProjectRoot(path);
+    setFolderBrowserOpen(false);
+  };
+
   return (
     <aside style={asideStyle} aria-label="Project explorer">
+      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
       <div style={headerStyle}>
         <div style={headerLabelStyle}>Explorer</div>
         <div style={{ flex: 1 }} />
-        <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" title="Novo" aria-label="Novo">
-          <Icon name="Plus" size="sm" />
+        <button
+          type="button"
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          title="Trocar pasta"
+          aria-label="Trocar pasta"
+          onClick={() => setFolderBrowserOpen(true)}
+        >
+          <Icon name="Folder" size="sm" />
         </button>
         <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" title="Refresh" aria-label="Refresh" onClick={() => void loadRoot()}>
           <Icon name="Refresh" size="sm" />

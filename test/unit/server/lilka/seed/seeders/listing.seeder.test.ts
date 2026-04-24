@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { LISTING_FIXTURES } from '@/server/shared/seed/fixtures/listings.fixture';
-import { ListingSeeder } from '@/server/shared/seed/seeders/listing.seeder';
+import { LISTING_FIXTURES } from '@/server/lilka/seed/fixtures/listings.fixture';
+import { ListingSeeder } from '@/server/lilka/seed/seeders/listing.seeder';
 
 class FakeCreateListingUseCase {
   calls: Array<{ sellerId: string; data: { title: string; type: string; packageJson: Record<string, unknown> } }> = [];
@@ -61,17 +61,11 @@ describe('ListingSeeder', () => {
     query = new FakeGetMyListingsUseCase();
     seller = new FakeGetOrCreateSeller();
     seeder = new ListingSeeder(
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       seller as any,
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       query as any,
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       { execute: async () => makeAllAgents() } as any,
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       { execute: async () => makeAllAgencies() } as any,
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       create as any,
-      // biome-ignore lint/suspicious/noExplicitAny: fake for unit test
       noopLogger as any,
     );
   });

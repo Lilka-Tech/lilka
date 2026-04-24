@@ -1,12 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { type ModelMessage, streamText, type TextStreamPart, type ToolSet } from 'ai';
+import { type TextStreamPart, type ToolSet } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
-import { AiPort } from '@/server/shared/ports/ai.port';
 import { AgentLookupContract } from '../contracts/agent-lookup.contract';
+import { MessageStreamerContract } from '../contracts/message-streamer.contract';
 import { TaskOrchestratorContract } from '../contracts/task-orchestrator.contract';
 import { UserProfileLookupContract } from '../contracts/user-profile-lookup.contract';
-import { UserSettingsLookupContract } from '../contracts/user-settings-lookup.contract';
-import type { ConversationMessageInput as ConversationMessage, StreamAssistantReplyInput } from '../dtos/conversation.dto';
+import type { ConversationMessageInput as ConversationMessage, StreamAssistantReplyInput, TaskProgressChunk } from '../dtos/conversation.dto';
 import type { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { AppendMessageUseCase } from './append-message.use-case';
@@ -18,8 +17,7 @@ export class StreamAssistantReplyUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly appendMessageUseCase: AppendMessageUseCase,
     private readonly agentLookup: AgentLookupContract,
-    private readonly userSettingsLookup: UserSettingsLookupContract,
-    private readonly aiPort: AiPort,
+    private readonly messageStreamer: MessageStreamerContract,
     private readonly taskOrchestrator: TaskOrchestratorContract,
     private readonly userProfileLookup: UserProfileLookupContract,
   ) {
@@ -47,10 +45,6 @@ export class StreamAssistantReplyUseCase {
     throw new NotFoundException(`Unsupported conversation kind: ${conversation.kind}`);
   }
 
-  /**
-   * Direct single-agent streaming: creates the task-less streaming path that
-   * talks straight to the model via `AiPort`. Used for `kind === 'agent'`.
-   */
   private async *streamForAgent(
     conversation: ConversationEntity,
     userPrompt: string,
@@ -58,53 +52,35 @@ export class StreamAssistantReplyUseCase {
   ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
     const agent = await this.agentLookup.queryAgentById(conversation.targetId);
     if (!agent) throw new NotFoundException(`Agent ${conversation.targetId} not found`);
-    const model = agent.model;
-    if (!model) throw new NotFoundException(`Agent ${agent.id} has no model configured`);
-
-    const userSettings = await this.userSettingsLookup.getOrCreateDefault();
-
     const now = new Date().toISOString();
-    const afterUser = await this.appendMessageUseCase.execute({
+    await this.appendMessageUseCase.execute({
       conversationId: conversation.id,
       message: { role: 'user', content: userPrompt, attachments, createdAt: now },
     });
 
-    const history = this.toModelMessages(afterUser.messages ?? []);
-    const startedAt = Date.now();
-    const result = streamText({
-      model: this.aiPort.getModelInstance(model),
-      ...(agent.systemPrompt ? { system: agent.systemPrompt } : {}),
-      messages: history,
-      temperature: agent.temperature ?? userSettings.defaultTemperature,
-      maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
-      topP: agent.topP ?? userSettings.defaultTopP,
-      presencePenalty: agent.presencePenalty ?? userSettings.defaultPresencePenalty,
-      frequencyPenalty: agent.frequencyPenalty ?? userSettings.defaultFrequencyPenalty,
-      abortSignal: AbortSignal.timeout(userSettings.defaultTimeout ?? 120_000),
+    const userProfile = await this.userProfileLookup.getOrCreate();
+    const task = await this.taskOrchestrator.createRawTask({
+      userPrompt,
+      userProfileId: userProfile.id,
     });
+    if (!task) throw new NotFoundException(`Failed to create task for agent ${conversation.targetId}`);
 
-    let accumulated = '';
-    for await (const part of result.fullStream) {
-      if (part.type === 'text-delta') {
-        const text = this.extractDeltaText(part);
-        if (text) accumulated += text;
-      }
-      yield part as TextStreamPart<ToolSet>;
+    const startedAt = Date.now();
+    await this.taskOrchestrator.updateTaskExecutionState(task.id, 'running');
+    try {
+      const stream = this.messageStreamer.generateStream({
+        taskId: task.id,
+        userPrompt,
+        agentId: agent.id,
+      });
+      const result = yield* this.forwardStream(stream);
+
+      await this.persistAssistantMessage(conversation.id, result.accumulated, Date.now() - startedAt, result.toolCalls);
+      await this.taskOrchestrator.updateTaskExecutionState(task.id, 'completed', result.accumulated);
+    } catch (err) {
+      await this.taskOrchestrator.updateTaskExecutionState(task.id, 'failed');
+      throw err;
     }
-
-    if (!accumulated) {
-      try {
-        const final = await result.text;
-        if (final) {
-          accumulated = final;
-          yield { type: 'text-delta', text: final, textDelta: final } as unknown as TextStreamPart<ToolSet>;
-        }
-      } catch (err) {
-        this.logger.warn(`fallback text retrieval failed: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-
-    await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
   }
 
   /**
@@ -147,8 +123,8 @@ export class StreamAssistantReplyUseCase {
     });
 
     const startedAt = Date.now();
-    let accumulated = '';
     let erroredWith: string | null = null;
+    const state = this.createForwardState();
 
     for await (const chunk of progress) {
       if (chunk.type === 'done') break;
@@ -156,22 +132,24 @@ export class StreamAssistantReplyUseCase {
         erroredWith = chunk.text ?? 'Agency execution failed';
         break;
       }
-      if (chunk.type === 'text-delta' && chunk.text) {
-        accumulated += chunk.text;
-        yield { type: 'text-delta', text: chunk.text, textDelta: chunk.text } as unknown as TextStreamPart<ToolSet>;
-      }
+      const part = this.forwardTaskProgressChunk(chunk, state);
+      if (part) yield part;
     }
 
     if (erroredWith) {
-      // Persist whatever partial text we captured so the transcript isn't empty.
-      if (accumulated) await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
+      if (state.accumulated) await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls);
       throw new Error(erroredWith);
     }
 
-    await this.persistAssistantMessage(conversation.id, accumulated, Date.now() - startedAt);
+    await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls);
   }
 
-  private async persistAssistantMessage(conversationId: string, accumulated: string, durationMs: number): Promise<void> {
+  private async persistAssistantMessage(
+    conversationId: string,
+    accumulated: string,
+    durationMs: number,
+    toolCalls?: ConversationMessage['toolCalls'],
+  ): Promise<void> {
     if (!accumulated) {
       this.logger.warn(`[stream:empty] conversation=${conversationId} returned empty response`);
       return;
@@ -181,25 +159,103 @@ export class StreamAssistantReplyUseCase {
       message: {
         role: 'assistant',
         content: accumulated,
+        ...(toolCalls?.length ? { toolCalls } : {}),
         durationMs,
         createdAt: new Date().toISOString(),
       },
     });
   }
 
-  private extractDeltaText(part: unknown): string {
-    return (part as { text?: string }).text ?? (part as { textDelta?: string }).textDelta ?? (part as { delta?: string }).delta ?? '';
+  private async *forwardStream(
+    stream: AsyncGenerator<unknown, string, unknown>,
+  ): AsyncGenerator<TextStreamPart<ToolSet>, { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']> }, unknown> {
+    const state = this.createForwardState();
+    const iterator = stream[Symbol.asyncIterator]();
+    while (true) {
+      const { value, done } = await iterator.next();
+      if (done) {
+        if (!state.accumulated && value) {
+          state.accumulated = value;
+          yield { type: 'text-delta', text: value, textDelta: value } as unknown as TextStreamPart<ToolSet>;
+        }
+        return state;
+      }
+      const part = this.forwardStreamPart(value, state);
+      if (part) yield part;
+    }
   }
 
-  private toModelMessages(history: ConversationMessage[]): ModelMessage[] {
-    return history
-      .filter((m) => m.role === 'user' || m.role === 'assistant' || m.role === 'system')
-      .map(
-        (m) =>
-          ({
-            role: m.role === 'tool' ? 'assistant' : m.role,
-            content: m.content,
-          }) as ModelMessage,
-      );
+  private createForwardState(): { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']> } {
+    return { accumulated: '', toolCalls: [] };
+  }
+
+  private forwardTaskProgressChunk(
+    chunk: TaskProgressChunk,
+    state: { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']> },
+  ): TextStreamPart<ToolSet> | null {
+    if (chunk.type === 'text-delta') {
+      const text = chunk.text ?? '';
+      if (text) state.accumulated += text;
+      return { type: 'text-delta', text, textDelta: text } as unknown as TextStreamPart<ToolSet>;
+    }
+    if (chunk.type === 'reasoning') {
+      return { type: 'reasoning-delta', text: chunk.text, textDelta: chunk.text } as unknown as TextStreamPart<ToolSet>;
+    }
+    if (chunk.type === 'tool-call') {
+      this.captureToolCall(state.toolCalls, chunk);
+      return { type: 'tool-call', toolName: chunk.toolName, input: chunk.args, args: chunk.args } as unknown as TextStreamPart<ToolSet>;
+    }
+    if (chunk.type === 'tool-result') {
+      this.captureToolResult(state.toolCalls, chunk);
+      return { type: 'tool-result', toolName: chunk.toolName, output: chunk.result, result: chunk.result } as unknown as TextStreamPart<ToolSet>;
+    }
+    return chunk as unknown as TextStreamPart<ToolSet>;
+  }
+
+  private forwardStreamPart(
+    part: unknown,
+    state: { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']> },
+  ): TextStreamPart<ToolSet> | null {
+    if (!part || typeof part !== 'object' || !('type' in part)) return null;
+    const typed = part as { type?: string } & Record<string, unknown>;
+    if (typed.type === 'text-delta') {
+      const text = this.extractDeltaText(part);
+      if (text) state.accumulated += text;
+    } else if (typed.type === 'tool-call') {
+      this.captureToolCall(state.toolCalls, typed);
+    } else if (typed.type === 'tool-result') {
+      this.captureToolResult(state.toolCalls, typed);
+    }
+    return part as TextStreamPart<ToolSet>;
+  }
+
+  private captureToolCall(toolCalls: NonNullable<ConversationMessage['toolCalls']>, part: Record<string, unknown>): void {
+    const name = typeof part.toolName === 'string' ? part.toolName : typeof part.name === 'string' ? part.name : 'tool';
+    const input = this.stringifyToolPayload(part.input ?? part.args ?? {});
+    toolCalls.push({ name, input });
+  }
+
+  private captureToolResult(toolCalls: NonNullable<ConversationMessage['toolCalls']>, part: Record<string, unknown>): void {
+    const name = typeof part.toolName === 'string' ? part.toolName : typeof part.name === 'string' ? part.name : 'tool';
+    const output = this.stringifyToolPayload(part.output ?? part.result ?? '');
+    const match = [...toolCalls].reverse().find((toolCall) => toolCall.name === name && !toolCall.output);
+    if (match) {
+      match.output = output;
+      return;
+    }
+    toolCalls.push({ name, input: '', output });
+  }
+
+  private stringifyToolPayload(value: unknown): string {
+    if (typeof value === 'string') return value;
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+
+  private extractDeltaText(part: unknown): string {
+    return (part as { text?: string }).text ?? (part as { textDelta?: string }).textDelta ?? (part as { delta?: string }).delta ?? '';
   }
 }

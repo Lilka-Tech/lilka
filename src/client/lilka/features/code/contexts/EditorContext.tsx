@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 export interface OpenFile {
   path: string;
@@ -16,6 +16,12 @@ interface EditorContextValue {
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
+const CODE_EDITOR_STATE_KEY = 'lilka:code:editor';
+
+interface StoredEditorState {
+  openFiles: OpenFile[];
+  activeFilePath: string | null;
+}
 
 function detectLanguage(path: string): string {
   const ext = path.split('.').pop()?.toLowerCase() || '';
@@ -40,9 +46,45 @@ function detectLanguage(path: string): string {
   return map[ext] || 'plaintext';
 }
 
+function readStoredEditorState(): StoredEditorState {
+  try {
+    const raw = localStorage.getItem(CODE_EDITOR_STATE_KEY);
+    if (!raw) return { openFiles: [], activeFilePath: null };
+    const parsed = JSON.parse(raw) as StoredEditorState;
+    const openFiles = Array.isArray(parsed.openFiles)
+      ? parsed.openFiles
+          .filter((file) => typeof file.path === 'string')
+          .map((file) => ({ ...file, language: file.language || detectLanguage(file.path), isDirty: false }))
+      : [];
+    const activeFilePath =
+      typeof parsed.activeFilePath === 'string' && openFiles.some((file) => file.path === parsed.activeFilePath) ? parsed.activeFilePath : null;
+    return { openFiles, activeFilePath };
+  } catch {
+    return { openFiles: [], activeFilePath: null };
+  }
+}
+
+function writeStoredEditorState(state: StoredEditorState): void {
+  try {
+    localStorage.setItem(
+      CODE_EDITOR_STATE_KEY,
+      JSON.stringify({
+        openFiles: state.openFiles.map((file) => ({ path: file.path, language: file.language, isDirty: false })),
+        activeFilePath: state.activeFilePath,
+      }),
+    );
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
 export function EditorProvider({ children }: { children: ReactNode }) {
-  const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
-  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [openFiles, setOpenFiles] = useState<OpenFile[]>(() => readStoredEditorState().openFiles);
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(() => readStoredEditorState().activeFilePath);
+
+  useEffect(() => {
+    writeStoredEditorState({ openFiles, activeFilePath });
+  }, [activeFilePath, openFiles]);
 
   const openFile = useCallback((path: string) => {
     setOpenFiles((prev) => {

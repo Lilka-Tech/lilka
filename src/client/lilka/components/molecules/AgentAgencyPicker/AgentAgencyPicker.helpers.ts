@@ -4,7 +4,7 @@ export interface PickerEntry {
   kind: PickerKind;
   id: string;
   name: string;
-  /** Single-line description (e.g. "Pesquisador" or "4 agentes"). */
+  /** Single-line description (e.g. "Pesquisador" or "4 steps"). */
   role: string;
   /** OKLCH avatar tile colour (deterministic per id). */
   color: string;

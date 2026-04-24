@@ -3,21 +3,22 @@ import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskStreamService } from '../services/task-stream.service';
 
 /**
  * Soft-cancels a task. For `pending` tasks this is effectively authoritative —
  * no executor has started yet. For `running` tasks this is cooperative: the
- * flip-flop in the DB is visible to subscribers, but the in-flight
- * `executeStep` loop does NOT receive an AbortSignal today (TODO), so the
- * current step may still finish before the next status poll. A future refactor
- * should thread an AbortController through `ExecuteTaskUseCase.runExecution`.
+ * status change is visible to subscribers and the in-flight executor receives
+ * an AbortSignal, so well-behaved providers stop without waiting for the next
+ * step boundary.
  */
 @Injectable()
 export class CancelTaskUseCase {
   constructor(
     private readonly repo: TaskRepository,
     private readonly stream: TaskStreamService,
+    private readonly abortRegistry: TaskAbortRegistryService,
     private readonly eventPublisher: EventPublisherContract,
     private readonly logger: PinoLogger,
   ) {}
@@ -37,6 +38,7 @@ export class CancelTaskUseCase {
       }
 
       await this.repo.updateExecutionState(task.id, 'cancelled', task.output ?? 'Cancelada pelo usuário');
+      this.abortRegistry.abort(task.id);
       const refreshed = await this.repo.findById(task.id);
       if (refreshed) {
         this.stream.publish(refreshed);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
 import type { AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
@@ -10,6 +11,19 @@ export interface ConversationStreamingState {
   text: string;
   /** Tool calls emitted so far, normalized to chat-display shape. */
   toolCalls: AgentMsgToolCall[];
+  /** Runtime agency step progress emitted by the task executor. */
+  agencySteps: ConversationAgencyStep[];
+}
+
+export interface ConversationAgencyStep {
+  id: string;
+  name: string;
+  status: 'queued' | 'run' | 'done' | 'error';
+  attempt?: number;
+  maxRetries?: number;
+  passed?: boolean;
+  feedback?: string;
+  returnToStepId?: string;
 }
 
 export interface UseConversationStreamOptions {
@@ -54,8 +68,8 @@ export interface UseConversationStreamReturn {
  * `appendMessage` itself — double-writes caused the previous duplicate bubbles
  * noted in the QA report.
  *
- * Tool-call / subagent events are NOT propagated by the new subscription;
- * `messageRouter.stream` remains the task-based entry point for those flows.
+ * Tool-call events are displayed in-flight and persisted by the backend on the
+ * final assistant message.
  */
 export function useConversationStream({ conversationId }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
@@ -84,7 +98,8 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
       }
 
       setError(null);
-      const accumulator: ConversationStreamingState = { text: '', toolCalls: [] };
+      const accumulator: ConversationStreamingState = { text: '', toolCalls: [], agencySteps: [] };
+      let rawText = '';
       setStreaming({ ...accumulator });
 
       return new Promise<void>((resolve) => {
@@ -105,11 +120,32 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
               const p = part as { type?: string } & Record<string, unknown>;
-              if (p.type !== 'text-delta') return;
-              const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
-              if (!text) return;
-              accumulator.text += text;
-              setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls] });
+              if (p.type === 'text-delta') {
+                const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
+                if (!text) return;
+                rawText += text;
+                accumulator.text = stripInlineReasoningTags(rawText);
+              } else if (p.type === 'tool-call') {
+                accumulator.toolCalls.push({
+                  name: typeof p.toolName === 'string' ? p.toolName : typeof p.name === 'string' ? p.name : 'tool',
+                  input: serializePayload(p.input ?? p.args ?? {}),
+                });
+              } else if (p.type === 'tool-result') {
+                const name = typeof p.toolName === 'string' ? p.toolName : typeof p.name === 'string' ? p.name : 'tool';
+                const output = serializePayload(p.output ?? p.result ?? '');
+                const match = [...accumulator.toolCalls].reverse().find((toolCall) => toolCall.name === name && !toolCall.out);
+                if (match) match.out = output;
+                else accumulator.toolCalls.push({ name, input: '', out: output });
+              } else if (p.type === 'step-start') {
+                upsertAgencyStep(accumulator, p, 'run');
+              } else if (p.type === 'step-done') {
+                upsertAgencyStep(accumulator, p, 'done');
+              } else if (p.type === 'quality-gate-result') {
+                upsertAgencyStep(accumulator, p, p.passed === false ? 'error' : 'done');
+              } else {
+                return;
+              }
+              setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls], agencySteps: [...accumulator.agencySteps] });
             },
             onError: (err: unknown) => {
               setError(new Error(extractStreamErrorMessage(err)));
@@ -134,6 +170,43 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
     send,
     cancel,
   };
+}
+
+function upsertAgencyStep(accumulator: ConversationStreamingState, part: Record<string, unknown>, status: ConversationAgencyStep['status']): void {
+  const id = typeof part.stepId === 'string' ? part.stepId : typeof part.stepName === 'string' ? part.stepName : 'step';
+  const name = typeof part.stepName === 'string' ? part.stepName : id;
+  const existing = accumulator.agencySteps.find((step) => step.id === id);
+  const next: ConversationAgencyStep = {
+    id,
+    name,
+    status,
+    attempt: typeof part.attempt === 'number' ? part.attempt : existing?.attempt,
+    maxRetries: typeof part.maxRetries === 'number' ? part.maxRetries : existing?.maxRetries,
+    passed: typeof part.passed === 'boolean' ? part.passed : existing?.passed,
+    feedback: typeof part.feedback === 'string' ? part.feedback : existing?.feedback,
+    returnToStepId: typeof part.returnToStepId === 'string' ? part.returnToStepId : existing?.returnToStepId,
+  };
+
+  for (const step of accumulator.agencySteps) {
+    if (status === 'run' && step.status === 'run' && step.id !== id) {
+      step.status = 'done';
+    }
+  }
+
+  if (existing) {
+    Object.assign(existing, next);
+    return;
+  }
+  accumulator.agencySteps.push(next);
+}
+
+function serializePayload(value: unknown): string {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function extractStreamErrorMessage(err: unknown): string {

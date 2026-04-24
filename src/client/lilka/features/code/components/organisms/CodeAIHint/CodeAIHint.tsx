@@ -37,7 +37,7 @@ export function CodeAIHint() {
 
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <p style={{ fontSize: 12, color: 'var(--lk-fg-3)', margin: 0, lineHeight: 1.45 }}>
-          O chat com agências está no painel direito. Selecione um agente e converse sobre o arquivo aberto.
+          O chat com assistentes está no painel direito. Selecione um agente ou uma agência e converse sobre o arquivo aberto.
         </p>
         <button type="button" className="lk-btn lk-accent lk-sm" style={{ gap: 6, height: 30 }} onClick={focusChat}>
           <Icon name="Sparkles" size="sm" />

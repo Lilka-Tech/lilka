@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 
-export type SpecStepStatus = 'done' | 'run' | 'queued';
+export type SpecStepStatus = 'done' | 'run' | 'queued' | 'error';
 
 export interface SpecStep {
   name: string;
@@ -16,6 +16,7 @@ const COLORS = {
   done: { bg: 'var(--lk-ok-soft)', fg: 'var(--lk-ok)' },
   run: { bg: 'var(--lk-run-soft)', fg: 'var(--lk-run)' },
   queued: { bg: 'var(--lk-bg-3)', fg: 'var(--lk-fg-3)' },
+  error: { bg: 'color-mix(in oklab, var(--lk-err) 14%, transparent)', fg: 'var(--lk-err)' },
 } as const;
 
 /**
@@ -64,6 +65,8 @@ export function SpecDrivenFlow({ steps }: SpecDrivenFlowProps) {
                       animation: 'lk-pulse 1s ease-in-out infinite',
                     }}
                   />
+                ) : step.status === 'error' ? (
+                  <Icon name="X" size="sm" style={{ width: 9, height: 9 }} />
                 ) : (
                   <span style={{ width: 5, height: 5, borderRadius: 999, background: 'var(--lk-fg-4)' }} />
                 )}
@@ -74,7 +77,7 @@ export function SpecDrivenFlow({ steps }: SpecDrivenFlowProps) {
                   style={{
                     width: 8,
                     height: 1,
-                    background: step.status === 'done' ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
+                    background: step.status === 'done' ? 'var(--lk-ok)' : step.status === 'error' ? 'var(--lk-err)' : 'var(--lk-border-strong)',
                   }}
                 />
               )}

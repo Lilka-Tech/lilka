@@ -7,6 +7,7 @@ import { HttpPort } from '@/server/shared/ports/http.port';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
+type ProviderAuthFieldTarget = 'header' | 'query' | 'body';
 
 @Injectable()
 export class ModelsSeed {
@@ -20,8 +21,8 @@ export class ModelsSeed {
     try {
       this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
-      const headers = this.buildProviderHeaders(providerConfig.name, apiKey);
-      const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, headers, apiKey);
+      const authConfig = this.buildProviderAuth(providerConfig, apiKey);
+      const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
       if (discoveredModelNames === null) {
         return;
       }
@@ -38,28 +39,57 @@ export class ModelsSeed {
     }
   }
 
-  private buildProviderHeaders(providerName: ProviderName, apiKey?: string): Record<string, string> {
-    if (!apiKey) return {};
+  private buildProviderAuth(providerConfig: ProviderConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {
+    const customAuth = this.buildCustomAuth(providerConfig.authFields);
+    if (Object.keys(customAuth.headers).length || customAuth.query) return customAuth;
 
-    if (providerName === ProviderName.ANTHROPIC) {
+    if (!apiKey) return { headers: {} };
+
+    if (providerConfig.name === ProviderName.ANTHROPIC) {
       return {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
       };
     }
 
     // biome-ignore lint/style/useNamingConvention: HTTP header name contract
-    return { Authorization: `Bearer ${apiKey}` };
+    return { headers: { Authorization: `Bearer ${apiKey}` } };
   }
 
-  private async fetchProviderModelNames(providerConfig: ProviderConfig, headers: Record<string, string>, apiKey?: string): Promise<string[] | null> {
+  private buildCustomAuth(authFields?: ProviderAuthField[]): { headers: Record<string, string>; query?: Record<string, string> } {
+    const headers: Record<string, string> = {};
+    const query: Record<string, string> = {};
+
+    for (const field of authFields ?? []) {
+      const value = `${field.prefix ?? ''}${field.value}`;
+      if (field.target === 'header') headers[field.name] = value;
+      if (field.target === 'query') query[field.name] = value;
+    }
+
+    return {
+      headers,
+      query: Object.keys(query).length ? query : undefined,
+    };
+  }
+
+  private async fetchProviderModelNames(
+    providerConfig: ProviderConfig,
+    headers: Record<string, string>,
+    queryAuth?: Record<string, string>,
+    apiKey?: string,
+  ): Promise<string[] | null> {
     if (providerConfig.name === ProviderName.REPLICATE) {
       return this.fetchReplicateModelNames(providerConfig, headers);
     }
 
-    const query = providerConfig.name === ProviderName.GOOGLE && apiKey ? { key: apiKey } : undefined;
+    const query = {
+      ...(providerConfig.name === ProviderName.GOOGLE && apiKey ? { key: apiKey } : {}),
+      ...(queryAuth ?? {}),
+    };
     const url = `${providerConfig.baseUrl}/models`;
-    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, query);
+    const response = await this.requestProviderEndpoint(providerConfig.name, url, headers, Object.keys(query).length ? query : undefined);
     if (!response) return null;
 
     return this.extractProviderModelNames(providerConfig.name, response);
@@ -86,7 +116,7 @@ export class ModelsSeed {
   }
 
   private async requestProviderEndpoint<T = unknown>(
-    providerName: ProviderName,
+    providerName: string,
     url: string,
     headers: Record<string, string>,
     query?: Record<string, string>,
@@ -129,11 +159,11 @@ export class ModelsSeed {
     return normalized ? normalized : null;
   }
 
-  private extractProviderModelNames(providerName: ProviderName, body: unknown): string[] {
+  private extractProviderModelNames(providerName: string, body: unknown): string[] {
     const payload = this.asRecord(body);
     if (!payload) return [];
 
-    const extractor = this.modelExtractors[providerName] ?? this.defaultExtractor;
+    const extractor = this.modelExtractors[providerName as ProviderName] ?? this.defaultExtractor;
     return extractor(payload);
   }
 
@@ -179,9 +209,17 @@ export class ModelsSeed {
 }
 
 interface ProviderConfig {
-  name: ProviderName;
+  name: ProviderName | string;
   baseUrl: string;
+  authFields?: ProviderAuthField[];
 }
+
+type ProviderAuthField = {
+  target: ProviderAuthFieldTarget;
+  name: string;
+  value: string;
+  prefix?: string;
+};
 
 interface ReplicateModelsResponse {
   next?: string | null;

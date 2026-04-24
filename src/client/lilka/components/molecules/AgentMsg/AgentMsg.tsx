@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
@@ -38,6 +39,7 @@ export interface AgentMsgProps {
 export function AgentMsg({ agentName, agentColor, agentAvatar, body, tools = [], handoff, cost, tokens, duration, compact = false }: AgentMsgProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
   const markdownComponents = buildMarkdownComponents(compact);
+  const displayBody = stripInlineReasoningTags(body);
 
   return (
     <div style={{ display: 'flex', gap: 12 }}>
@@ -104,7 +106,7 @@ export function AgentMsg({ agentName, agentColor, agentAvatar, body, tools = [],
 
         <div style={{ fontSize: compact ? 12 : 13.5, lineHeight: 1.65 }}>
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-            {body}
+            {displayBody}
           </ReactMarkdown>
         </div>
 

@@ -31,7 +31,7 @@ export class ConversationRepository {
   }
 
   async create(data: Partial<ConversationEntity>): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, targetId: data.targetId })}`);
+    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface, targetId: data.targetId })}`);
     const entity = this.repo.create(data);
     const result = await this.repo.save(entity);
     this.logger.info('completed');

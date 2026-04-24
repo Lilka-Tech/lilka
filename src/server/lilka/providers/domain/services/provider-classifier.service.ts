@@ -15,6 +15,10 @@ export class ProviderClassifier {
     return LOCAL_PROVIDERS.has(name as ProviderName);
   }
 
+  static isKnown(name: string): boolean {
+    return Object.values(ProviderName).includes(name as ProviderName);
+  }
+
   static isUnauthenticated(name: string): boolean {
     return UNAUTHENTICATED_PROVIDERS.has(name as ProviderName);
   }

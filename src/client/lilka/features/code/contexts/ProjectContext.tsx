@@ -1,5 +1,7 @@
 import { createContext, type ReactNode, useContext, useState } from 'react';
 
+const CODE_PROJECT_ROOT_KEY = 'lilka:code:projectRoot';
+
 interface ProjectContextValue {
   projectRoot: string;
   setProjectRoot: (path: string) => void;
@@ -8,8 +10,30 @@ interface ProjectContextValue {
 
 const ProjectContext = createContext<ProjectContextValue | null>(null);
 
+function readStoredProjectRoot(): string {
+  try {
+    return localStorage.getItem(CODE_PROJECT_ROOT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredProjectRoot(path: string): void {
+  try {
+    if (path) localStorage.setItem(CODE_PROJECT_ROOT_KEY, path);
+    else localStorage.removeItem(CODE_PROJECT_ROOT_KEY);
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [projectRoot, setProjectRoot] = useState('');
+  const [projectRootState, setProjectRootState] = useState(readStoredProjectRoot);
+  const setProjectRoot = (path: string) => {
+    setProjectRootState(path);
+    writeStoredProjectRoot(path);
+  };
+  const projectRoot = projectRootState;
   const projectName = projectRoot ? projectRoot.split('/').pop() || '' : '';
   return <ProjectContext.Provider value={{ projectRoot, setProjectRoot, projectName }}>{children}</ProjectContext.Provider>;
 }

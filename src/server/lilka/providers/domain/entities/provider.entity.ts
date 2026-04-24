@@ -7,11 +7,23 @@ export class ProviderEntity {
   id!: string;
 
   @Column({ type: 'varchar' })
-  name!: ProviderName;
+  name!: ProviderName | string;
 
   @Column()
   baseUrl!: string;
 
   @Column({ nullable: true })
   apiKey?: string;
+
+  @Column({ type: 'simple-json', nullable: true })
+  authFields?: ProviderAuthField[];
 }
+
+export type ProviderAuthFieldTarget = 'header' | 'query' | 'body';
+
+export type ProviderAuthField = {
+  target: ProviderAuthFieldTarget;
+  name: string;
+  value: string;
+  prefix?: string;
+};

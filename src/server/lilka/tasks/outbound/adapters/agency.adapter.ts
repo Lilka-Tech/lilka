@@ -33,8 +33,12 @@ export class AgencyAdapter implements AgencyContract {
         steps: (result.steps ?? []).map((s) => ({
           id: s.id,
           name: s.name,
+          description: s.description,
           order: s.order,
           agent: s.agent ? { id: s.agent.id } : null,
+          isQualityGate: s.isQualityGate,
+          returnToStepId: s.returnToStepId ?? null,
+          maxRetries: s.maxRetries,
         })),
       };
       this.logger.info(`completed`);
