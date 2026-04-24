@@ -21,7 +21,7 @@ import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/ag
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
 import { MutationUploadAttachmentInput } from "../../lilka/attachments/inbound/routers/../../domain/dtos/attachment.dto";
 import { AttachmentResponseDto } from "../../lilka/attachments/inbound/routers/../response-dtos/attachment.response-dto";
-import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "@/server/lilka/billing/domain/dtos/billing.dto";
+import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "../../lilka/billing/inbound/routers/../../domain/dtos/billing.dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";

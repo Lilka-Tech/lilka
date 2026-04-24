@@ -1,6 +1,5 @@
 import type { SubagentExecutorContract } from '@server/lilka/messages/domain/contracts/subagent-executor.contract';
-import type { AgentSnapshot } from '@server/lilka/messages/domain/dtos/messages.dto';
-import type { ModelSnapshot } from '@server/lilka/messages/domain/dtos/messages.dto';
+import type { AgentSnapshot, ModelSnapshot } from '@server/lilka/messages/domain/dtos/messages.dto';
 import { SUBAGENT_TOOL_NAMES } from '@server/lilka/messages/domain/dtos/messages.dto';
 import type { ChunkHandler, StreamChunkInput, StreamState, StreamYield } from './chunk-handler.type';
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
+import { CoworkUserProfileContract } from '../contracts/cowork-user-profile.contract';
 import { FilesystemContract } from '../contracts/filesystem.contract';
 import { ScoutClassifierContract } from '../contracts/scout-classifier.contract';
 import type { EnrichedFile, EnrichedFolder, FileMeta } from '../dtos/cowork.dto';
@@ -19,16 +19,16 @@ export class ListFolderEnrichedUseCase {
     private readonly smartHint: SmartHintService,
     private readonly cursorRepo: ScoutCursorRepository,
     private readonly jobRepo: ScoutJobRepository,
-    private readonly getOrCreateUserProfile: GetOrCreateUserProfileUseCase,
+    private readonly userProfile: CoworkUserProfileContract,
   ) {}
 
   async execute(input: { path: string; classify: boolean }): Promise<EnrichedFolder> {
     this.logger.info(`input=${JSON.stringify(input)}`);
     try {
-      const profile = await this.getOrCreateUserProfile.execute();
-      const [files, cursor] = await Promise.all([this.filesystem.listDirectory(input.path), this.cursorRepo.findByPath(input.path, profile.id)]);
+      const userProfileId = await this.userProfile.getCurrentUserProfileId();
+      const [files, cursor] = await Promise.all([this.filesystem.listDirectory(input.path), this.cursorRepo.findByPath(input.path, userProfileId)]);
       const cursorTime = cursor?.lastSeenAt ?? null;
-      const enriched = input.classify ? await this.enrichWithClassification(input.path, files, profile.id) : files.map((file) => this.toUnclassified(file));
+      const enriched = input.classify ? await this.enrichWithClassification(input.path, files, userProfileId) : files.map((file) => this.toUnclassified(file));
       const withFreshness = enriched.map((file) => this.markFreshness(file, cursorTime));
       const smartHint = this.smartHint.build(withFreshness);
 

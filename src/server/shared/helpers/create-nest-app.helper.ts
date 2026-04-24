@@ -1,7 +1,7 @@
-import rawBody from '@fastify/raw-body';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import rawBody from 'fastify-raw-body';
 import { Logger } from 'nestjs-pino';
 import { CreateNestAppOptions } from '../types/nest-options.type';
 

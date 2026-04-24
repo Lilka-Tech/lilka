@@ -2,8 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelServiceContract } from '../contracts/model-service.contract';
 import { SkillServiceContract } from '../contracts/skill-service.contract';
-import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
 import type { AgentCreateData } from '../dtos/agent.dto';
+import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
 import { QueryAgentByIdUseCase } from './query-agent-by-id.use-case';
 
 @Injectable()

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import Stripe from 'stripe';
-import type { UserPlan } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
 import { BillingProviderContract } from '../../domain/contracts/billing-provider.contract';
+import type { BillingPlan } from '../../domain/dtos/billing.dto';
 
 @Injectable()
 export class StripeBillingAdapter implements BillingProviderContract {
@@ -13,7 +13,7 @@ export class StripeBillingAdapter implements BillingProviderContract {
   }
 
   async createCheckoutSession(input: {
-    plan: Exclude<UserPlan, 'free'>;
+    plan: BillingPlan;
     customerId?: string | null;
     email?: string | null;
     userProfileId: string;
@@ -44,7 +44,7 @@ export class StripeBillingAdapter implements BillingProviderContract {
     return this.stripe.webhooks.constructEvent(payload, signature, this.env.stripeWebhookSecret);
   }
 
-  private priceForPlan(plan: Exclude<UserPlan, 'free'>): string {
+  private priceForPlan(plan: BillingPlan): string {
     if (plan === 'pro') return this.env.get('STRIPE_PRICE_PRO');
     return this.env.get('STRIPE_PRICE_TEAM');
   }

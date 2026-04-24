@@ -47,7 +47,7 @@
     "@ai-sdk/xai": "^3.0.82",
     "@auth0/auth0-spa-js": "^2.18.3",
     "@fastify/static": "^9.0.0",
-    "@fastify/raw-body": "^5.0.0",
+    "fastify-raw-body": "^5.0.0",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@nestjs/common": "^11.1.17",
     "@nestjs/core": "^11.1.17",

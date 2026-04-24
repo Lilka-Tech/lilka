@@ -1,9 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import type { BrowseListingsInput, CreateListingInput, UpdateListingInput } from '../../domain/dtos/listing.dto';
+import type { BrowseListingsInput, CreateListingInput, MarketplaceContext, UpdateListingInput } from '../../domain/dtos/listing.dto';
 import { BrowseListingsInputSchema, CreateListingInputSchema, UpdateListingInputSchema } from '../../domain/dtos/listing.dto';
-import type { MarketplaceContext } from '../../domain/dtos/listing.dto';
 import { BrowseListingsUseCase } from '../../domain/use-cases/browse-listings.use-case';
 import { CreateListingUseCase } from '../../domain/use-cases/create-listing.use-case';
 import { DeleteListingUseCase } from '../../domain/use-cases/delete-listing.use-case';

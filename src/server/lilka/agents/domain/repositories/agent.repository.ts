@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
+import type { AgentToolPermissionData } from '../dtos/agent.dto';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
-import type { AgentToolPermissionData } from '../dtos/agent.dto';
 
 const AGENT_RELATIONS = ['model', 'model.provider', 'skills'] as const;
 

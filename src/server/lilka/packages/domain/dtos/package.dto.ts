@@ -65,7 +65,6 @@ export const MutationValidatePackageOutput = z.object({
 
 export const QueryExportOutput = LilkaPackageSchema;
 
-
 export const PackageValidationResultSchema = z.object({
   valid: z.boolean(),
   compatible: z.boolean(),

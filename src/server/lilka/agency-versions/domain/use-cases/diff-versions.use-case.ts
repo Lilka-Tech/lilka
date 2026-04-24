@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { DiffAgencyVersionsResponse } from '../dtos/agency-version.dto';
+import type { DiffAgencyVersionsResponse, SnapshotData } from '../dtos/agency-version.dto';
 import { AgencyVersionRepository } from '../repositories/agency-version.repository';
 import { SnapshotDiffService } from '../services/snapshot-diff.service';
-import type { SnapshotData } from '../dtos/agency-version.dto';
 
 @Injectable()
 export class DiffVersionsUseCase {

@@ -5,13 +5,13 @@
 | Feature | Purpose |
 |---------|---------|
 | console | Agency editor (flow canvas), executions kanban, versions timeline, agents library, marketplace |
-| chat | Persisted conversations with 1-on-1 agents or agencies; streaming + tool calls |
+| chat | Persisted multimodal conversations with 1-on-1 agents or agencies; streaming + tool calls + share snapshots |
 | cowork | Finder-style file browser with AI-driven classification, smart folders, duplicate diff |
 | code | Monaco IDE + terminal + LSP with a spec-driven agency chat panel |
 
 ## Shared Components
 - **atoms** (`components/atoms/`): `Button`, `Chip`, `Dot`, `Kbd`, `Tooltip`, `Icon` (with `iconMap` of ~50 lucide+custom glyphs)
-- **molecules** (`components/molecules/`): `Card`, `Field`, `Slider`, `Toggle`, `Row`, `Stat`, `Kv`, `Breadcrumb`, `TopBar`, `StatusChip`, `BlinkDots`, `UserMsg`, `AgentMsg`, `AgencyFlowInline`, `ConvItem`, `AgentAgencyPicker`, `AgentNode`, `TerminalNode`, `ParallelContainer`, `EdgePath`, `MiniFlowPreview`, plus legacy `ChatMessage`, `ChatInput`, `ConfirmDialog`, `EmptyState`, `FormField`, `Toast`, `SearchableSelect`, `FileAttachmentChip`
+- **molecules** (`components/molecules/`): `Card`, `Field`, `Slider`, `Toggle`, `Row`, `Stat`, `Kv`, `Breadcrumb`, `TopBar`, `StatusChip`, `BlinkDots`, `UserMsg`, `AgentMsg`, `MessageContent`, `AgencyFlowInline`, `ConvItem`, `AgentAgencyPicker`, `AgentNode`, `TerminalNode`, `ParallelContainer`, `EdgePath`, `MiniFlowPreview`, plus legacy `ChatMessage`, `ChatInput`, `ConfirmDialog`, `EmptyState`, `FormField`, `Toast`, `SearchableSelect`, `FileAttachmentChip`
 - **organisms** (`components/organisms/`): `FlowCanvas` (with `useFlowLayout`), `InspectorPanel`
 - **ui** (`components/ui/`): shadcn primitives (`dialog`, `popover`, `command`, `select`, `switch`, `collapsible`, `skeleton`, `typography`, etc.)
 
@@ -25,7 +25,7 @@
 - `layouts/AppShell` — root router + `ModeSwitcher` + `SettingsOverlay`
 - `layouts/ModeSwitcher` — floating bottom-center pill, syncs `/<mode>` URL with context
 - `layouts/ConsoleSidebar` — left rail for the Console mode (nav + agencies list + user footer)
-- `overlays/SettingsOverlay` — modal with Models / Providers / MCP / About tabs
+- `overlays/SettingsOverlay` — modal with Models / Providers / MCP / Billing / About tabs
 
 ## Provider Stack
 

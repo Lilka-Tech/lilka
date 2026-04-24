@@ -9,7 +9,7 @@
 (nenhuma específica)
 
 ## External Integrations
-(metadados apenas)
+Metadados de providers e OpenRouter sync quando disponível. Pricing é local/opcional.
 
 ## Ports Used
 (nenhum)

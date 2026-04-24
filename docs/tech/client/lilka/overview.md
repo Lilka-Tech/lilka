@@ -13,6 +13,7 @@
 - **Radix UI** — underlying shadcn primitives
 - **lucide-react** — icon library (mapped through `components/atoms/Icon/iconMap.ts`)
 - **react-markdown + remark-gfm** — safe markdown rendering in `AgentMsg`
+- **Browser File APIs** — chat attachment upload flow
 - **Monaco Editor** — code editor in Code mode
 - **xterm / @xterm/addon-fit / @xterm/addon-web-links** — terminal in Code mode
 - **@dnd-kit** — drag-drop (Kanban)
@@ -42,5 +43,6 @@
 ## Routing
 - `/` → redirect to `/console`
 - `/console/*`, `/chat/*`, `/cowork/*`, `/code/*` — one per mode (each lazy-loaded)
+- `/share/:token` — read-only shared conversation snapshot with fork action
 - `/foundation`, `/molecules` — visual QA pages for design system
 - Fallback → redirect to `/console`

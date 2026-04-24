@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { McpEntity } from '../../domain/entities/mcp.entity';
 import type { McpConnectResult } from '../../domain/dtos/mcp.dto';
+import type { McpEntity } from '../../domain/entities/mcp.entity';
 
 @Injectable()
 export class McpFormatter {

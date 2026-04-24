@@ -1,13 +1,17 @@
 # conversations
 
 ## Stack
-Standard lilka stack (NestJS + TypeORM + Zod + nestjs-trpc). No module-specific libraries.
+Standard lilka stack (NestJS + TypeORM + Zod + nestjs-trpc). Conversation content uses Zod discriminated unions for text, image, and file parts.
 
 ## Environment Variables
-None.
+- `MULTIMODAL_ATTACHMENTS_ENABLED` is read by the attachments adapter used by this module; when false, attachments are persisted and displayed but not sent as model-native parts.
 
 ## External Integrations
-None.
+- `messages` module streaming use-case
+- `attachments` module reader service
 
 ## Ports Used
-None. Storage is local SQLite via TypeORM.
+- `AttachmentReaderContract`
+- `MessageStreamerContract`
+- `TaskOrchestratorContract`
+- `UserProfileLookupContract`

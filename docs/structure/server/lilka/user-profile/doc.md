@@ -1,13 +1,20 @@
 # user-profile
 
 ## Dependencies
-(nenhuma)
+- `tasks` — quota mensal agrega usage de tasks
+- TypeORM `DataSource` — backfill opcional de ownership em entidades existentes
 
 ## Dependents
+- `attachments`
+- `billing`
+- `conversations`
+- `cowork`
 - `packages` (author metadata)
+- `tasks`
 
 ## Contracts Exposed
-TBD
+- `UserProfileServiceContract`
+- `GetOrCreateUserProfileUseCase`
 
 ## Contracts Consumed
 TBD
@@ -32,9 +39,12 @@ Services:
 
 ```mermaid
 graph LR
-  M["user-profile"] --> Domain[domain]
-  Domain --> Entities[entities]
-  Domain --> Services[services]
-  Inbound[inbound] --> Domain
-  Domain --> Outbound[outbound]
+  UserProfileRouter --> GetOrCreateUserProfileUseCase
+  UserProfileRouter --> QueryPlanQuotaUseCase
+  QueryPlanQuotaUseCase --> TaskUsageQueryContract
+  UserProfileScopeBackfillService --> UserProfileEntity
+  UserProfileScopeBackfillService --> TaskEntity
+  UserProfileScopeBackfillService --> AttachmentEntity
+  UserProfileScopeBackfillService --> ScoutCursorEntity
+  Billing --> UserProfileRepository
 ```

@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TriggerServiceContract } from '../../domain/contracts/trigger-service.contract';
+import type { TriggerCreateData, TriggerUpdateData } from '../../domain/dtos/trigger.dto';
 import { TriggerEntity } from '../../domain/entities/trigger.entity';
-import type { TriggerCreateData } from '../../domain/dtos/trigger.dto';
-import type { TriggerUpdateData } from '../../domain/dtos/trigger.dto';
 import { ChangeTriggerStatusUseCase } from '../../domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '../../domain/use-cases/delete-trigger.use-case';
