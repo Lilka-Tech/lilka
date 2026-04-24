@@ -2,6 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { readStoredConsoleNav } from '@/client/lilka/layouts/ConsoleSidebar';
+
+type DrawerTarget = 'console' | 'agents' | 'chat' | 'code' | 'cowork' | null;
+
+function getDrawerTarget(pathname: string): DrawerTarget {
+  if (pathname.startsWith('/chat')) return 'chat';
+  if (pathname.startsWith('/code')) return 'code';
+  if (pathname.startsWith('/cowork')) return 'cowork';
+  if (pathname.startsWith('/console')) return readStoredConsoleNav() === 'agents' ? 'agents' : 'console';
+  return null;
+}
 
 /**
  * MobileDrawerTrigger — Wave 3 · Agent K.
@@ -18,10 +29,16 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
  */
 export function MobileDrawerTrigger() {
   const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<DrawerTarget>(null);
   const { pathname } = useLocation();
 
   const close = useCallback(() => setOpen(false), []);
-  const toggle = useCallback(() => setOpen((prev) => !prev), []);
+  const toggle = useCallback(() => {
+    const nextTarget = getDrawerTarget(pathname);
+    if (!nextTarget) return;
+    setTarget(nextTarget);
+    setOpen((prev) => !prev);
+  }, [pathname]);
 
   // Mirror state onto <body> so pure CSS selectors can restore the sidebar
   // without needing to reach into feature trees.
@@ -29,18 +46,21 @@ export function MobileDrawerTrigger() {
     const { body } = document;
     if (open) {
       body.dataset.drawerOpen = 'true';
+      if (target) body.dataset.drawerTarget = target;
     } else {
       delete body.dataset.drawerOpen;
+      delete body.dataset.drawerTarget;
     }
     return () => {
       delete body.dataset.drawerOpen;
+      delete body.dataset.drawerTarget;
     };
-  }, [open]);
+  }, [open, target]);
 
   // Close on route change (covers "clicar em um item que navega").
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, setOpen is stable.
   useEffect(() => {
     setOpen(false);
+    setTarget(getDrawerTarget(pathname));
   }, [pathname]);
 
   // Escape closes.
@@ -79,6 +99,8 @@ export function MobileDrawerTrigger() {
     return () => document.removeEventListener('click', handler);
   }, [open]);
 
+  const activeTarget = target ?? getDrawerTarget(pathname);
+
   const backdrop = open
     ? createPortal(<button type="button" aria-label="Fechar menu lateral" className="lk-mobile-backdrop" onClick={close} />, document.body)
     : null;
@@ -90,7 +112,9 @@ export function MobileDrawerTrigger() {
         className="lk-mobile-trigger"
         aria-label={open ? 'Fechar menu lateral' : 'Abrir menu lateral'}
         aria-expanded={open}
+        disabled={!activeTarget}
         onClick={toggle}
+        style={activeTarget ? undefined : { display: 'none' }}
       >
         <Icon name="Menu" size="lg" />
       </button>

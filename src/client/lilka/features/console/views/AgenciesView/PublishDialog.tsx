@@ -46,6 +46,41 @@ const backdropButtonStyle: CSSProperties = {
   padding: 0,
 };
 
+const fieldLabels: Record<string, string> = {
+  agencyId: 'agência',
+  versionLabel: 'versão',
+  message: 'mensagem',
+  authorName: 'autor',
+};
+
+function formatField(path: unknown): string | null {
+  if (!Array.isArray(path) || path.length === 0) return null;
+  const key = String(path[0]);
+  return fieldLabels[key] ?? key;
+}
+
+function sanitizePublishError(error: unknown): string {
+  const fallback = 'Não foi possível publicar a versão. Revise os campos e tente novamente.';
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : null;
+  if (!raw) return fallback;
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const first = parsed[0] as { message?: unknown; path?: unknown };
+      const message = typeof first.message === 'string' && first.message.trim() ? first.message.trim() : null;
+      const field = formatField(first.path);
+      if (field && message) return `Revise o campo ${field}: ${message}.`;
+      if (message) return `Revise os dados da publicação: ${message}.`;
+    }
+  } catch {
+    /* not a serialized Zod issue list */
+  }
+
+  if (/invalid input|zod|validation|too_small|too_big|invalid_type/i.test(raw)) return fallback;
+  return raw;
+}
+
 /**
  * PublishDialog — confirmation modal for `agencyVersionRouter.createVersion`.
  * Requires a `message` (1..500) per the DTO; `authorName` is pulled from the
@@ -65,7 +100,7 @@ export function PublishDialog({ agencyId, agencyName, currentVersionLabel, nextV
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err.message ?? 'Erro ao publicar versão.');
+      setErrorMessage(sanitizePublishError(err));
     },
   });
 
@@ -88,7 +123,7 @@ export function PublishDialog({ agencyId, agencyName, currentVersionLabel, nextV
       agencyId,
       versionLabel: nextVersionLabel,
       message: trimmed,
-      authorName,
+      authorName: authorName.trim() || 'Você',
     });
   };
 

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
+import type { ProviderUpdateData } from '../dtos/provider.dto';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
-import type { ProviderUpdateData } from '../dtos/provider.dto';
 import { QueryProviderByIdUseCase } from './query-provider-by-id.use-case';
 
 @Injectable()
@@ -22,9 +22,11 @@ export class UpdateProviderUseCase {
     if (!existingProvider) return null;
 
     const apiKeyChanged = data.apiKey && data.apiKey !== existingProvider.apiKey;
+    const authFieldsChanged = data.authFields && JSON.stringify(data.authFields) !== JSON.stringify(existingProvider.authFields ?? []);
     const baseUrlChanged = data.baseUrl && data.baseUrl !== existingProvider.baseUrl;
     const isLocal = ProviderClassifier.isLocal(existingProvider.name);
-    const shouldSeedModels = apiKeyChanged || (isLocal && baseUrlChanged);
+    const isKnown = ProviderClassifier.isKnown(existingProvider.name);
+    const shouldSeedModels = isKnown && (apiKeyChanged || authFieldsChanged || (isLocal && baseUrlChanged));
 
     const { id, ...payload } = data;
     await this.providersRepository.update(id, payload);
@@ -36,6 +38,7 @@ export class UpdateProviderUseCase {
         {
           name: updatedProvider.name,
           baseUrl: updatedProvider.baseUrl,
+          authFields: updatedProvider.authFields,
         },
         updatedProvider.apiKey,
       );

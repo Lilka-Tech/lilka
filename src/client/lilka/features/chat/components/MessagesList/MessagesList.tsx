@@ -64,17 +64,21 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
     el.scrollTop = el.scrollHeight;
   }, [streaming?.text, streaming?.toolCalls.length, conversation.messages.length]);
 
-  const showAgencyFlow = conversation.kind === 'agency' && agencySteps && agencySteps.length > 0;
-  const activeIdx = showAgencyFlow ? Math.min(assistantCount, (agencySteps?.length ?? 1) - 1) : 0;
+  const liveAgencySteps = streaming?.agencySteps.length ? streaming.agencySteps.map((step) => step.name) : (agencySteps ?? []);
+  const liveActiveIdx = streaming?.agencySteps.length
+    ? streaming.agencySteps.findIndex((step) => step.status === 'run')
+    : Math.min(assistantCount, Math.max(liveAgencySteps.length - 1, 0));
+  const showAgencyFlow = conversation.kind === 'agency' && liveAgencySteps.length > 0;
+  const activeIdx = liveActiveIdx >= 0 ? liveActiveIdx : liveAgencySteps.filter((stepName) => Boolean(stepName)).length;
 
   return (
     <div ref={scrollerRef} style={scrollerStyle}>
       <div style={listStyle}>
-        {showAgencyFlow && agencySteps && (
+        {showAgencyFlow && (
           <AgencyFlowInline
             agencyName={conversation.targetName ?? 'Agência'}
-            agents={agencySteps}
-            activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, agencySteps.length)}
+            agents={liveAgencySteps}
+            activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
           />
         )}
 

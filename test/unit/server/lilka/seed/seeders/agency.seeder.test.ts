@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { AGENCY_FIXTURES } from '@/server/shared/seed/fixtures/agencies.fixture';
-import { AGENT_FIXTURES } from '@/server/shared/seed/fixtures/agents.fixture';
-import { AgencySeeder } from '@/server/shared/seed/seeders/agency.seeder';
+import { AGENCY_FIXTURES } from '@/server/lilka/seed/fixtures/agencies.fixture';
+import { AGENT_FIXTURES } from '@/server/lilka/seed/fixtures/agents.fixture';
+import { AgencySeeder } from '@/server/lilka/seed/seeders/agency.seeder';
 
 type StoredAgency = { id: string; name: string };
 type StoredAgent = { id: string; name: string };
@@ -74,9 +74,7 @@ describe('AgencySeeder', () => {
     queryAgencies.existing.push({ id: 'existing', name: AGENCY_FIXTURES[0].name });
     await seeder.run();
     expect(createAgency.created).toHaveLength(AGENCY_FIXTURES.length - 1);
-    expect(
-      createAgency.created.find((a) => a.name === AGENCY_FIXTURES[0].name),
-    ).toBeUndefined();
+    expect(createAgency.created.find((a) => a.name === AGENCY_FIXTURES[0].name)).toBeUndefined();
   });
 
   it('skips all when every fixture already exists', async () => {
@@ -92,11 +90,7 @@ describe('AgencySeeder', () => {
     const missingAgent = AGENCY_FIXTURES[0].agentNames[0];
     const agencyName = AGENCY_FIXTURES[0].name;
 
-    await expect(seeder.run()).rejects.toThrow(
-      new RegExp(
-        `Agency "${agencyName}" references missing agent "${missingAgent}"\\. Run AgentSeeder first\\.`,
-      ),
-    );
+    await expect(seeder.run()).rejects.toThrow(new RegExp(`Agency "${agencyName}" references missing agent "${missingAgent}"\\. Run AgentSeeder first\\.`));
     expect(createAgency.created).toHaveLength(0);
   });
 

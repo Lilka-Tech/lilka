@@ -50,10 +50,10 @@ const composerBoxStyle: CSSProperties = {
   padding: 8,
 };
 
-const DEFAULT_STEPS: SpecStep[] = [
+const DEFAULT_AGENCY_STEPS: SpecStep[] = [
   { name: 'Spec', status: 'done' },
   { name: 'Plan', status: 'done' },
-  { name: 'Impl', status: 'run' },
+  { name: 'Impl', status: 'queued' },
   { name: 'Tests', status: 'queued' },
   { name: 'Review', status: 'queued' },
 ];
@@ -61,8 +61,7 @@ const DEFAULT_STEPS: SpecStep[] = [
 type ComposerMode = 'edit' | 'agent' | 'ask';
 
 export interface CodeChatPanelProps {
-  /** Lifted up so the StatusBar can show the currently active agency. */
-  onActiveAgencyChange?: (name: string | null) => void;
+  onActiveTargetChange?: (name: string | null) => void;
 }
 
 /**
@@ -71,9 +70,9 @@ export interface CodeChatPanelProps {
  * renders messages with the `UserMsg` / `AgentMsg` molecules. Includes
  * the Spec-Driven flow visualiser and a composer with @file chips.
  */
-export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
+export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
   const { activeFilePath, openFiles } = useEditor();
-  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages } = useAgencyChat();
+  const { messages, isStreaming, selection, setSelection, progressSteps, sendMessage, clearMessages, stopGeneration } = useAgencyChat();
   const [input, setInput] = useState('');
   const [mode, setMode] = useState<ComposerMode>('agent');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -87,6 +86,10 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
+  useEffect(() => {
+    onActiveTargetChange?.(selection?.name ?? null);
+  }, [onActiveTargetChange, selection?.name]);
+
   // ── Adapter: AgentAgencyPicker uses `{ kind, id }`, useAgencyChat uses `{ type, id, name }`.
   const pickerValue = useMemo<AgentAgencyPickerValue | null>(() => {
     if (!selection) return null;
@@ -99,10 +102,9 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
       const match = source?.find((e) => e.id === next.id);
       const name = match?.name ?? next.id;
       setSelection({ type: next.kind, id: next.id, name });
-      if (next.kind === 'agency') onActiveAgencyChange?.(name);
-      else onActiveAgencyChange?.(null);
+      onActiveTargetChange?.(name);
     },
-    [agentsQuery.data, agenciesQuery.data, setSelection, onActiveAgencyChange],
+    [agentsQuery.data, agenciesQuery.data, setSelection, onActiveTargetChange],
   );
 
   const handleSend = useCallback(() => {
@@ -111,6 +113,10 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
     void sendMessage(trimmed, activeFilePath);
     setInput('');
   }, [input, selection, sendMessage, activeFilePath]);
+
+  const handleStop = useCallback(() => {
+    stopGeneration();
+  }, [stopGeneration]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -141,9 +147,27 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
   }, [activeFilePath, openFiles]);
 
   const hasSelection = !!selection;
+  const isAgencySelection = selection?.type === 'agency';
+  const composerPlaceholder = !hasSelection
+    ? 'Escolha no seletor acima para começar.'
+    : isAgencySelection
+      ? 'Diga pra agência o que fazer…  ⌘↵'
+      : 'Diga ao agente o que fazer…  ⌘↵';
+  const flowSteps = useMemo<SpecStep[]>(() => {
+    if (isAgencySelection && progressSteps.length > 0) {
+      return progressSteps.map((step) => ({
+        name: step.attempt && step.maxRetries && step.attempt > 1 ? `${step.name} ${step.attempt}/${step.maxRetries}` : step.name,
+        status: step.status,
+      }));
+    }
+    return DEFAULT_AGENCY_STEPS.map((step) => {
+      if (step.name !== 'Impl') return step;
+      return { ...step, status: isStreaming ? 'run' : 'queued' };
+    });
+  }, [isAgencySelection, isStreaming, progressSteps]);
 
   return (
-    <aside style={asideStyle} aria-label="Agency chat">
+    <aside style={asideStyle} aria-label="Chat de assistente">
       <div style={headerStyle}>
         <AgentAgencyPicker value={pickerValue} onChange={handlePickerChange} compact />
         <div style={{ flex: 1 }} />
@@ -152,7 +176,7 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
         </button>
       </div>
 
-      <SpecDrivenFlow steps={DEFAULT_STEPS} />
+      {isAgencySelection && <SpecDrivenFlow steps={flowSteps} />}
 
       <div style={messagesStyle}>
         {messages.length === 0 && !isStreaming && hasSelection && (
@@ -220,6 +244,17 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
               {selection?.name ? `${selection.name} rodando` : 'Rodando'}
             </span>
             <div style={{ flex: 1 }} />
+            <button
+              type="button"
+              onClick={handleStop}
+              className="lk-btn lk-ghost lk-sm"
+              aria-label="Parar geração"
+              title="Parar geração"
+              style={{ height: 22, color: 'var(--lk-err)' }}
+            >
+              <Icon name="Stop" size="sm" />
+              Parar
+            </button>
           </div>
         )}
       </div>
@@ -241,7 +276,7 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={hasSelection ? 'Diga pra agência o que fazer…  ⌘↵' : 'Escolha no seletor acima para começar.'}
+            placeholder={composerPlaceholder}
             disabled={!hasSelection || isStreaming}
             rows={2}
             style={{
@@ -279,17 +314,30 @@ export function CodeChatPanel({ onActiveAgencyChange }: CodeChatPanelProps) {
               );
             })}
             <div style={{ flex: 1 }} />
-            <button
-              type="button"
-              onClick={handleSend}
-              disabled={!input.trim() || !hasSelection || isStreaming}
-              className="lk-btn lk-primary lk-sm lk-icon"
-              aria-label="Send"
-              title="Send (⌘↵)"
-              style={{ width: 28, height: 24 }}
-            >
-              <Icon name="Send" size="sm" />
-            </button>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={handleStop}
+                className="lk-btn lk-ghost lk-sm lk-icon"
+                aria-label="Parar geração"
+                title="Parar geração"
+                style={{ width: 28, height: 24, color: 'var(--lk-err)' }}
+              >
+                <Icon name="Stop" size="sm" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!input.trim() || !hasSelection}
+                className="lk-btn lk-primary lk-sm lk-icon"
+                aria-label="Send"
+                title="Send (⌘↵)"
+                style={{ width: 28, height: 24 }}
+              >
+                <Icon name="Send" size="sm" />
+              </button>
+            )}
           </div>
         </div>
       </div>

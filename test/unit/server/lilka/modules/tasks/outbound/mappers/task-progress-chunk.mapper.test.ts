@@ -18,6 +18,16 @@ describe('TaskProgressChunkMapper', () => {
     });
   });
 
+  it('maps text-delta chunks using textDelta fallback', () => {
+    const mapper = createMapper();
+    const chunk = { type: 'text-delta', id: '1', textDelta: 'hello' } as unknown as TaskStreamChunk;
+    expect(mapper.mapChunk(taskId, chunk)).toEqual({
+      taskId,
+      type: 'text-delta',
+      text: 'hello',
+    });
+  });
+
   it('maps reasoning-delta chunks', () => {
     const mapper = createMapper();
     const chunk = {

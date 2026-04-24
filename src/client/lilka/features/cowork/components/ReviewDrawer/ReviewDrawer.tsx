@@ -86,14 +86,20 @@ const footerStyle: CSSProperties = {
  * thin presenter on top of the already-fetched `EnrichedFile[]`.
  */
 export function ReviewDrawer({ candidates, onClose, onApply, isApplying = false }: ReviewDrawerProps) {
-  const [accepted, setAccepted] = useState<Set<string>>(() => new Set(candidates.map((c) => c.path)));
+  const [accepted, setAccepted] = useState<Set<string>>(() => new Set());
+  const [isConfirming, setIsConfirming] = useState(false);
+  const candidateSignature = useMemo(() => candidates.map((c) => c.path).join('\0'), [candidates]);
 
   useEffect(() => {
-    // When the candidate list changes (e.g. the user navigated), reseed.
-    setAccepted(new Set(candidates.map((c) => c.path)));
-  }, [candidates]);
+    // When the candidate list changes (e.g. the user navigated), reset to
+    // no selection so files are never moved by default.
+    void candidateSignature;
+    setAccepted(new Set());
+    setIsConfirming(false);
+  }, [candidateSignature]);
 
   const toggle = (path: string) => {
+    setIsConfirming(false);
     setAccepted((prev) => {
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
@@ -105,6 +111,14 @@ export function ReviewDrawer({ candidates, onClose, onApply, isApplying = false 
   const acceptedList = useMemo(() => candidates.filter((c) => accepted.has(c.path)), [candidates, accepted]);
   const allSelected = acceptedList.length === candidates.length && candidates.length > 0;
   const noneSelected = acceptedList.length === 0;
+  const handleApplyClick = () => {
+    if (!onApply || noneSelected || isApplying) return;
+    if (!isConfirming) {
+      setIsConfirming(true);
+      return;
+    }
+    onApply(acceptedList);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -142,10 +156,26 @@ export function ReviewDrawer({ candidates, onClose, onApply, isApplying = false 
 
         {candidates.length > 1 && (
           <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--lk-border)', display: 'flex', gap: 6 }}>
-            <Button size="sm" variant="ghost" onClick={() => setAccepted(new Set(candidates.map((c) => c.path)))} disabled={allSelected || isApplying}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAccepted(new Set(candidates.map((c) => c.path)));
+                setIsConfirming(false);
+              }}
+              disabled={allSelected || isApplying}
+            >
               Selecionar todas
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAccepted(new Set())} disabled={noneSelected || isApplying}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAccepted(new Set());
+                setIsConfirming(false);
+              }}
+              disabled={noneSelected || isApplying}
+            >
               Limpar
             </Button>
           </div>
@@ -177,17 +207,22 @@ export function ReviewDrawer({ candidates, onClose, onApply, isApplying = false 
         </div>
 
         <div style={footerStyle}>
+          {isConfirming && (
+            <div style={{ flex: 1, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
+              Confirme para mover {acceptedList.length} arquivo{acceptedList.length === 1 ? '' : 's'}.
+            </div>
+          )}
           <Button size="sm" variant="ghost" onClick={onClose} disabled={isApplying}>
             Cancelar
           </Button>
           <Button
             size="sm"
             variant="accent"
-            onClick={() => onApply?.(acceptedList)}
+            onClick={handleApplyClick}
             disabled={noneSelected || isApplying || !onApply}
             leftIcon={<Icon name="Check" size="sm" />}
           >
-            {isApplying ? 'Aplicando…' : `Aplicar (${acceptedList.length})`}
+            {isApplying ? 'Aplicando…' : isConfirming ? `Confirmar (${acceptedList.length})` : `Aplicar (${acceptedList.length})`}
           </Button>
         </div>
       </aside>

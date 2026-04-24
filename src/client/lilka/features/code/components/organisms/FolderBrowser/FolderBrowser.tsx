@@ -1,15 +1,144 @@
 import { useFolderBrowserData } from '@client/lilka/features/code/hooks/useFolderBrowserData';
-import { useEffect, useState } from 'react';
-import { Icon } from '@/client/lilka/components/ui/icon';
-import { cn } from '@/client/lilka/lib/utils';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 
 interface FolderBrowserProps {
   onSelect: (absolutePath: string) => void;
   onCancel: () => void;
 }
 
+const FAVORITES: Array<{ label: string; path: string; icon: IconName }> = [
+  { label: 'Home', path: '~', icon: 'Folder' },
+  { label: 'Projetos', path: '~/Documents/Work/Projects', icon: 'Code' },
+  { label: 'Documentos', path: '~/Documents', icon: 'File' },
+  { label: 'Downloads', path: '~/Downloads', icon: 'Download' },
+  { label: 'Desktop', path: '~/Desktop', icon: 'Grid' },
+];
+
+const overlayStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 1000,
+  display: 'grid',
+  placeItems: 'center',
+  background: 'oklch(0 0 0 / 0.42)',
+  padding: 24,
+};
+
+const dialogStyle: CSSProperties = {
+  position: 'relative',
+  width: 'min(760px, calc(100vw - 48px))',
+  height: 'min(560px, calc(100vh - 48px))',
+  display: 'grid',
+  gridTemplateRows: 'auto 1fr auto',
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
+  overflow: 'hidden',
+};
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+};
+
+const contentStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '180px 1fr',
+  minHeight: 0,
+};
+
+const railStyle: CSSProperties = {
+  borderRight: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  padding: 10,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minHeight: 0,
+};
+
+const bodyStyle: CSSProperties = {
+  minWidth: 0,
+  minHeight: 0,
+  display: 'grid',
+  gridTemplateRows: 'auto 1fr',
+};
+
+const pathBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: 10,
+  borderBottom: '1px solid var(--lk-border)',
+};
+
+const inputStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  height: 30,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 7,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg)',
+  fontFamily: 'var(--lk-ff-mono)',
+  fontSize: 12,
+  padding: '0 10px',
+  outline: 'none',
+};
+
+const listStyle: CSSProperties = {
+  overflowY: 'auto',
+  padding: 8,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
+
+const footerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '12px 16px',
+  borderTop: '1px solid var(--lk-border)',
+};
+
+function joinChildPath(base: string, name: string): string {
+  if (base === '/') return `/${name}`;
+  if (base === '~') return `~/${name}`;
+  return `${base.replace(/\/$/, '')}/${name}`;
+}
+
+function parentPath(path: string): string {
+  if (path === '~' || path === '/') return path;
+  const trimmed = path.replace(/\/$/, '');
+  if (trimmed.startsWith('~/')) {
+    const parts = trimmed.slice(2).split('/').filter(Boolean);
+    return parts.length <= 1 ? '~' : `~/${parts.slice(0, -1).join('/')}`;
+  }
+  const index = trimmed.lastIndexOf('/');
+  return index <= 0 ? '/' : trimmed.slice(0, index);
+}
+
+function directoryLabel(path: string): string {
+  if (path === '~') return 'Home';
+  const last = path.split('/').filter(Boolean).pop();
+  return last || path;
+}
+
 export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
   const [currentPath, setCurrentPath] = useState('~');
+  const [pathInput, setPathInput] = useState('~');
+  const { entries, isLoading, error } = useFolderBrowserData(currentPath);
+
+  useEffect(() => {
+    setPathInput(currentPath);
+  }, [currentPath]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -19,125 +148,181 @@ export function FolderBrowser({ onSelect, onCancel }: FolderBrowserProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [onCancel]);
 
-  const { entries, isLoading, error } = useFolderBrowserData(currentPath);
+  const directories = useMemo(
+    () => (entries ?? []).filter((entry) => entry.isDirectory && !entry.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name)),
+    [entries],
+  );
 
-  const directories = (entries ?? []).filter((e) => e.isDirectory && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
-
-  const breadcrumbSegments: { label: string; path: string }[] = [{ label: '~', path: '~' }];
-  if (currentPath !== '~' && currentPath.startsWith('~/')) {
-    const parts = currentPath.slice(2).split('/').filter(Boolean);
-    for (let i = 0; i < parts.length; i++) {
-      breadcrumbSegments.push({
-        label: parts[i],
-        path: `~/${parts.slice(0, i + 1).join('/')}`,
-      });
-    }
-  }
-
-  const isHome = currentPath === '~';
-
-  const goUp = () => {
-    if (isHome) return;
-    const parent = currentPath.replace(/\/[^/]+$/, '') || '~';
-    setCurrentPath(parent);
-  };
-
-  const navigateInto = (name: string) => {
-    const next = currentPath === '~' ? `~/${name}` : `${currentPath}/${name}`;
-    setCurrentPath(next);
+  const isHome = currentPath === '~' || currentPath === '/';
+  const goToPathInput = () => {
+    const next = pathInput.trim();
+    if (next) setCurrentPath(next);
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50">
-      <button type="button" aria-label="Fechar seletor de pasta" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={onCancel} />
-      <section className="relative flex max-h-[520px] w-[480px] flex-col overflow-hidden rounded-lg border border-[color:var(--outline-variant)] bg-[color:var(--surface-container)] shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
-        <div className="flex items-center justify-between border-b border-[color:var(--outline-variant)] px-4 py-3">
-          <span className="text-sm font-medium text-[color:var(--on-surface)]">Select Project Folder</span>
-          <button
-            type="button"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
-            onClick={onCancel}
+    <div style={overlayStyle} role="presentation">
+      <button
+        type="button"
+        aria-label="Fechar seletor de pasta"
+        onClick={onCancel}
+        style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent' }}
+      />
+      <section style={dialogStyle} role="dialog" aria-modal="true" aria-label="Escolher pasta do projeto">
+        <header style={headerStyle}>
+          <div
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              display: 'grid',
+              placeItems: 'center',
+              background: 'var(--lk-accent-soft)',
+              color: 'var(--lk-accent)',
+            }}
           >
-            <Icon name="x" size={14} />
+            <Icon name="Folder" size="md" />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--lk-fg)' }}>Abrir pasta no Code</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Escolha o diretório raiz do workspace.</div>
+          </div>
+          <div style={{ flex: 1 }} />
+          <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" aria-label="Fechar" onClick={onCancel}>
+            <Icon name="X" size="sm" />
           </button>
-        </div>
+        </header>
 
-        <div className="flex items-center gap-[2px] overflow-x-auto border-b border-[color:var(--outline-variant)] px-4 py-2 text-xs">
-          <button
-            type="button"
-            className="mr-1 flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-none bg-transparent text-[color:var(--on-surface-variant)] hover:enabled:bg-[color:var(--surface-container-high)] hover:enabled:text-[color:var(--on-surface)] disabled:cursor-default disabled:opacity-30"
-            onClick={goUp}
-            disabled={isHome}
-            title="Go up"
-          >
-            <Icon name="arrow-left" size={14} />
-          </button>
-          {breadcrumbSegments.map((seg, i) => (
-            <span key={seg.path} className="contents">
-              {i > 0 && <span className="mx-[1px] text-[color:var(--on-surface-variant)] opacity-50">/</span>}
+        <div style={contentStyle}>
+          <nav style={railStyle} aria-label="Locais rápidos">
+            <div style={{ padding: '4px 8px 6px', fontSize: 10.5, fontWeight: 700, color: 'var(--lk-fg-4)', textTransform: 'uppercase' }}>Locais</div>
+            {FAVORITES.map((favorite) => {
+              const active = currentPath === favorite.path;
+              return (
+                <button
+                  key={favorite.path}
+                  type="button"
+                  onClick={() => setCurrentPath(favorite.path)}
+                  style={{
+                    height: 30,
+                    border: 0,
+                    borderRadius: 7,
+                    background: active ? 'var(--lk-accent-soft)' : 'transparent',
+                    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '0 8px',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    textAlign: 'left',
+                  }}
+                >
+                  <Icon name={favorite.icon} size="sm" />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{favorite.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div style={bodyStyle}>
+            <div style={pathBarStyle}>
               <button
                 type="button"
-                className="cursor-pointer rounded-[var(--radius-sm)] border-none bg-transparent px-1 py-[2px] font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
-                onClick={() => setCurrentPath(seg.path)}
+                className="lk-btn lk-ghost lk-sm lk-icon"
+                onClick={() => setCurrentPath(parentPath(currentPath))}
+                disabled={isHome}
+                aria-label="Subir pasta"
               >
-                {seg.label}
+                <Icon name="Arrow" size="sm" style={{ transform: 'rotate(180deg)' }} />
               </button>
-            </span>
-          ))}
-        </div>
-
-        <div className="max-h-[320px] min-h-[200px] flex-1 overflow-y-auto py-1">
-          {isLoading && <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">Loading...</div>}
-          {error && (
-            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--error)]">
-              {error.message.includes('EACCES') ? 'Permission denied' : `Error: ${error.message}`}
-            </div>
-          )}
-          {!isLoading && !error && directories.length === 0 && (
-            <div className="flex h-20 items-center justify-center text-sm text-[color:var(--on-surface-variant)]">No subdirectories</div>
-          )}
-          {directories.map((dir) => (
-            <button
-              key={dir.name}
-              type="button"
-              className={cn(
-                'group flex w-full cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-2 text-left font-[var(--font-family-base)] text-sm text-[color:var(--on-surface)]',
-                '[transition:background_var(--transition-fast)] hover:bg-[color:var(--surface-container-high)]',
-              )}
-              onClick={() => navigateInto(dir.name)}
-            >
-              <Icon name="folder" size={14} />
-              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{dir.name}</span>
-              <Icon
-                name="chevron-right"
-                size={12}
-                className="text-[color:var(--on-surface-variant)] opacity-0 [transition:opacity_var(--transition-fast)] group-hover:opacity-100"
+              <input
+                value={pathInput}
+                onChange={(e) => setPathInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') goToPathInput();
+                }}
+                style={inputStyle}
+                spellCheck={false}
+                aria-label="Caminho da pasta"
               />
-            </button>
-          ))}
-        </div>
+              <button type="button" className="lk-btn lk-sm" onClick={goToPathInput}>
+                Ir
+              </button>
+            </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[color:var(--outline-variant)] px-4 py-3">
-          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-[var(--font-family-mono,monospace)] text-xs text-[color:var(--on-surface-variant)]">
-            {currentPath}
-          </span>
-          <div className="flex flex-shrink-0 gap-2">
-            <button
-              type="button"
-              className="cursor-pointer rounded-md border border-[color:var(--outline)] bg-transparent px-3 py-1 font-[var(--font-family-base)] text-xs text-[color:var(--on-surface-variant)] [transition:background_var(--transition-fast),color_var(--transition-fast)] hover:bg-[color:var(--surface-container-high)] hover:text-[color:var(--on-surface)]"
-              onClick={onCancel}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="cursor-pointer rounded-md border-none bg-primary px-3 py-1 font-[var(--font-family-base)] text-xs font-medium text-[color:var(--on-primary)] [transition:opacity_var(--transition-fast)] hover:opacity-90"
-              onClick={() => onSelect(currentPath)}
-            >
-              Select this folder
-            </button>
+            <div style={listStyle}>
+              {isLoading && <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)' }}>Carregando pastas…</div>}
+              {error && (
+                <div style={{ margin: 'auto', maxWidth: 360, textAlign: 'center', fontSize: 12, color: 'var(--lk-err)' }}>
+                  {error.message.includes('EACCES') ? 'Sem permissão para abrir esta pasta.' : error.message}
+                </div>
+              )}
+              {!isLoading && !error && directories.length === 0 && (
+                <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhuma subpasta visível aqui.</div>
+              )}
+              {directories.map((dir) => {
+                const nextPath = joinChildPath(currentPath, dir.name);
+                return (
+                  <button
+                    key={dir.name}
+                    type="button"
+                    onDoubleClick={() => onSelect(nextPath)}
+                    onClick={() => setCurrentPath(nextPath)}
+                    style={{
+                      height: 34,
+                      border: 0,
+                      borderRadius: 7,
+                      background: 'transparent',
+                      color: 'var(--lk-fg)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '0 10px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      fontSize: 12.5,
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--lk-bg-2)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <Icon name="Folder" size="sm" style={{ color: 'var(--lk-accent)' }} />
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dir.name}</span>
+                    <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-4)' }} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
+
+        <footer style={footerStyle}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>Pasta selecionada</div>
+            <div
+              style={{
+                fontFamily: 'var(--lk-ff-mono)',
+                fontSize: 12,
+                color: 'var(--lk-fg)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {currentPath}
+            </div>
+          </div>
+          <div style={{ flex: 1 }} />
+          <button type="button" className="lk-btn lk-sm" onClick={onCancel}>
+            Cancelar
+          </button>
+          <button type="button" className="lk-btn lk-primary lk-sm" onClick={() => onSelect(currentPath)}>
+            Abrir {directoryLabel(currentPath)}
+          </button>
+        </footer>
       </section>
     </div>
   );

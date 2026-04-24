@@ -25,6 +25,154 @@ const railStyle: CSSProperties = {
   overflowY: 'auto',
 };
 
+const dialogBackdropStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'oklch(0.2 0.01 300 / 0.45)',
+  display: 'grid',
+  placeItems: 'center',
+  zIndex: 75,
+};
+
+const dialogStyle: CSSProperties = {
+  width: 500,
+  maxWidth: '92vw',
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  boxShadow: 'var(--lk-sh-pop)',
+  display: 'flex',
+  flexDirection: 'column',
+  position: 'relative',
+  zIndex: 1,
+};
+
+const backdropButtonStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  border: 0,
+  background: 'transparent',
+  cursor: 'default',
+  padding: 0,
+};
+
+interface NewAgentDialogProps {
+  onClose: () => void;
+  onCreated: (agentId: string) => void;
+}
+
+function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
+  const utils = trpc.useUtils();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const createAgent = trpc.agentRouter.createAgent.useMutation({
+    onSuccess: (agent) => {
+      void utils.agentRouter.queryAgents.invalidate();
+      onCreated(agent.id);
+      onClose();
+    },
+    onError: (err) => {
+      setErrorMessage(err.message || 'Erro ao criar agente.');
+    },
+  });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !createAgent.isPending) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [createAgent.isPending, onClose]);
+
+  const handleSubmit = () => {
+    setErrorMessage(null);
+    const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
+    const trimmedSystemPrompt = systemPrompt.trim();
+
+    if (!trimmedName) {
+      setErrorMessage('Nome é obrigatório.');
+      return;
+    }
+    if (!trimmedDescription) {
+      setErrorMessage('Descrição é obrigatória.');
+      return;
+    }
+    if (!trimmedSystemPrompt) {
+      setErrorMessage('System prompt é obrigatório.');
+      return;
+    }
+
+    createAgent.mutate({
+      name: trimmedName,
+      description: trimmedDescription,
+      systemPrompt: trimmedSystemPrompt,
+      temperature: 0.7,
+      topP: 0.95,
+      maxTokens: 4096,
+      frequencyPenalty: 0,
+    });
+  };
+
+  return (
+    <div style={dialogBackdropStyle}>
+      <button
+        type="button"
+        aria-label="Fechar diálogo"
+        onClick={() => !createAgent.isPending && onClose()}
+        disabled={createAgent.isPending}
+        style={backdropButtonStyle}
+      />
+      <div style={dialogStyle} role="dialog" aria-modal="true" aria-label="Novo agente">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+          <Icon name="Agents" size="sm" />
+          <div style={{ fontWeight: 600, fontSize: 13 }}>Novo agente</div>
+        </div>
+
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Redator técnico" style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="O que este agente faz?"
+              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', resize: 'vertical', fontSize: 12 }}
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>System prompt</span>
+            <textarea
+              rows={4}
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', resize: 'vertical', fontSize: 12, lineHeight: 1.5 }}
+            />
+          </label>
+
+          {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
+        </div>
+
+        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <Button size="sm" onClick={onClose} disabled={createAgent.isPending}>
+            Cancelar
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={handleSubmit} disabled={createAgent.isPending}>
+            {createAgent.isPending ? 'Criando...' : 'Criar agente'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * AgentsView — 232px rail (list of agents) + main `AgentConfigView` pane.
  * Auto-selects the first agent on first render.
@@ -32,6 +180,7 @@ const railStyle: CSSProperties = {
 export function AgentsView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [newAgentOpen, setNewAgentOpen] = useState(false);
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agents = agentsQuery.data ?? [];
 
@@ -53,14 +202,9 @@ export function AgentsView() {
           </div>
         }
         right={
-          <>
-            <Button size="sm" leftIcon={<Icon name="Filter" size="sm" />}>
-              Filtrar
-            </Button>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />}>
-              Novo agente
-            </Button>
-          </>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewAgentOpen(true)}>
+            Novo agente
+          </Button>
         }
       />
 
@@ -149,13 +293,15 @@ export function AgentsView() {
           </div>
         </aside>
         {selected ? (
-          <AgentConfigView agent={selected} />
+          <AgentConfigView agent={selected} onSelectAgent={setSelectedId} />
         ) : (
           <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
             {agentsQuery.isLoading ? 'Carregando agentes…' : 'Selecione um agente.'}
           </div>
         )}
       </div>
+
+      {newAgentOpen && <NewAgentDialog onClose={() => setNewAgentOpen(false)} onCreated={setSelectedId} />}
     </>
   );
 }

@@ -19,8 +19,7 @@ const barStyle: CSSProperties = {
 export interface CodeStatusBarProps {
   line: number;
   column: number;
-  /** Agency name shown on the right with the Sparkles icon. */
-  activeAgencyName?: string;
+  activeTargetName?: string;
   onToggleTerminal?: () => void;
   terminalOpen?: boolean;
 }
@@ -29,7 +28,7 @@ export interface CodeStatusBarProps {
  * CodeStatusBar — 22px accent-lilac strip at the bottom of the editor
  * column. Reads the real git branch via `gitRouter.currentBranch`.
  */
-export function CodeStatusBar({ line, column, activeAgencyName = 'Spec-Driven Dev', onToggleTerminal, terminalOpen }: CodeStatusBarProps) {
+export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assistente', onToggleTerminal, terminalOpen }: CodeStatusBarProps) {
   const { projectRoot } = useProject();
   const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const branch = branchQuery.data?.branch || '—';
@@ -75,7 +74,7 @@ export function CodeStatusBar({ line, column, activeAgencyName = 'Spec-Driven De
       <span>LF</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <Icon name="Sparkles" size="sm" />
-        {activeAgencyName}
+        {activeTargetName}
       </span>
     </div>
   );

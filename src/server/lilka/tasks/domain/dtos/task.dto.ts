@@ -136,7 +136,7 @@ export const MessageStreamInputSchema = z.object({
   agentId: z.string(),
   context: z.object({ currentPath: z.string().optional() }).optional(),
 });
-export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema>;
+export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema> & { abortSignal?: AbortSignal };
 
 // QueryTasksFilter: uses TaskEntity types imported locally in consumers
 export type QueryTasksFilter = {
@@ -162,6 +162,7 @@ export type TaskUpdatePayload = {
   id: string;
   input?: string;
   output?: string | null;
+  stepId?: string | null;
   targetStepId?: string;
   dependsOnTaskId?: string;
   completedStepIds?: string[];

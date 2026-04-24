@@ -3,16 +3,11 @@ import { NotFoundException } from '@nestjs/common';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const makeStepMock = () => ({
-  createStep: async () => ({ id: 'step-id' }),
-});
-
 const makeLogger = () => createPinoLoggerMock() as any;
 
 describe('CreateAgencyUseCase', () => {
-  it('creates agency, creates default steps and returns reloaded entity', async () => {
+  it('creates agency without synthetic default steps and returns reloaded entity', async () => {
     let savedData: any;
-    const createdSteps: any[] = [];
 
     const repo = {
       create: async (data: any) => {
@@ -21,18 +16,11 @@ describe('CreateAgencyUseCase', () => {
       },
     } as any;
 
-    const stepService = {
-      createStep: async (input: any) => {
-        createdSteps.push(input);
-        return { id: 'step' };
-      },
-    } as any;
-
     const queryById = {
-      execute: async (id: string) => ({ id, name: 'Test', steps: createdSteps }),
+      execute: async (id: string) => ({ id, name: 'Test', steps: [] }),
     } as any;
 
-    const useCase = new CreateAgencyUseCase(makeLogger(), repo, stepService, queryById);
+    const useCase = new CreateAgencyUseCase(makeLogger(), repo, queryById);
 
     const result = await useCase.execute({
       name: 'Test',
@@ -43,9 +31,7 @@ describe('CreateAgencyUseCase', () => {
     });
 
     expect(savedData.name).toBe('Test');
-    expect(createdSteps).toHaveLength(2);
-    expect(createdSteps[0].name).toBe('Entrypoint');
-    expect(createdSteps[1].name).toBe('Output');
+    expect((result as any).steps).toHaveLength(0);
     expect(result.id).toBe('new-id');
   });
 
@@ -53,10 +39,9 @@ describe('CreateAgencyUseCase', () => {
     const repo = {
       create: async (data: any) => ({ ...data, id: 'orphan' }),
     } as any;
-    const stepService = makeStepMock() as any;
     const queryById = { execute: async () => null } as any;
 
-    const useCase = new CreateAgencyUseCase(makeLogger(), repo, stepService, queryById);
+    const useCase = new CreateAgencyUseCase(makeLogger(), repo, queryById);
 
     await expect(
       useCase.execute({

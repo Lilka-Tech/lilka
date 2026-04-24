@@ -10,9 +10,9 @@ export class ModelSyncAdapter implements ModelSyncContract {
     private readonly modelsSeed: ModelsSeed,
   ) {}
 
-  async seedModels(providerId: string, providerConfig: { name: string; baseUrl: string }, apiKey?: string): Promise<void> {
+  async seedModels(providerId: string, providerConfig: Parameters<ModelsSeed['seedModels']>[1], apiKey?: string): Promise<void> {
     this.logger.info(`input=providerId="${providerId}", provider="${providerConfig.name}"`);
-    await this.modelsSeed.seedModels(providerId, providerConfig as Parameters<ModelsSeed['seedModels']>[1], apiKey);
+    await this.modelsSeed.seedModels(providerId, providerConfig, apiKey);
     this.logger.info(`completed`);
   }
 }

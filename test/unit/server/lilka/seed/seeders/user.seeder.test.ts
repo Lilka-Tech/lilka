@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { DEMO_SELLER } from '@/server/shared/seed/fixtures/users.fixture';
-import { UserSeeder } from '@/server/shared/seed/seeders/user.seeder';
+import { DEMO_SELLER } from '@/server/lilka/seed/fixtures/users.fixture';
+import { UserSeeder } from '@/server/lilka/seed/seeders/user.seeder';
 
 type LinkedProfile = {
   id: string;

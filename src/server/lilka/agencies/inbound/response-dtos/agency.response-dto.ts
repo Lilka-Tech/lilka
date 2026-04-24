@@ -7,6 +7,10 @@ export namespace AgencyResponseDto {
     description: z.string().nullable().optional(),
     order: z.number().optional(),
     agent: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
+    subAgency: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
+    isQualityGate: z.boolean().optional(),
+    returnToStepId: z.string().nullable().optional(),
+    maxRetries: z.number().optional(),
   });
 
   export const AgencyRef = z.object({ id: z.string(), name: z.string() });

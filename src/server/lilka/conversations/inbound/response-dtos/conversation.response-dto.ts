@@ -6,6 +6,7 @@ export namespace ConversationResponseDto {
     id: z.string(),
     title: z.string(),
     kind: ConversationDto.Kind,
+    surface: ConversationDto.Surface,
     targetId: z.string(),
     targetName: z.string().nullable().optional(),
     pinned: z.boolean(),
@@ -27,6 +28,7 @@ export namespace ConversationResponseDto {
   export const ResolvedShareResponse = z.object({
     title: z.string(),
     kind: ConversationDto.Kind,
+    surface: ConversationDto.Surface.optional(),
     targetId: z.string(),
     messages: z.array(ConversationDto.Message),
     expiresAt: z.coerce.date(),

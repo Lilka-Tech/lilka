@@ -5,9 +5,7 @@ import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components
 import { EdgePath } from '@/client/lilka/components/molecules/EdgePath';
 import { ParallelContainer } from '@/client/lilka/components/molecules/ParallelContainer';
 import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '@/client/lilka/components/molecules/TerminalNode';
-import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import { type FlowCanvasData, useFlowCanvasData } from '../../hooks/useFlowCanvasData';
 import { getNodeBox, layoutBounds, pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from './FlowCanvas.helpers';
 import { useFlowLayout } from './useFlowLayout';
 
@@ -37,18 +35,30 @@ const TOOLBAR_BUTTONS: Array<{ action: FlowCanvasToolbarAction; icon: 'Agents' |
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150];
 
+const statusStyle: CSSProperties = {
+  position: 'absolute',
+  top: 16,
+  left: 16,
+  zIndex: 6,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '7px 10px',
+  borderRadius: 'var(--lk-r-sm)',
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
+  boxShadow: 'var(--lk-sh-2)',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
+};
+
 function shortModelLabel(modelLabel: string | undefined): string {
   if (!modelLabel) return 'Modelo';
   return modelLabel.replace('Claude ', '').replace('GPT-', 'GPT ');
 }
 
 export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanvasProps) {
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { enabled: !!agencyId });
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-
-  const steps: StepResponse[] = (stepsQuery.data ?? []) as StepResponse[];
-  const agents: AgentResponse[] = (agentsQuery.data ?? []) as AgentResponse[];
+  const { agency, agents, steps, isLoading, errorMessage, refetch } = useFlowCanvasData(agencyId);
   const layout = useFlowLayout(steps);
   const bounds = useMemo(() => layoutBounds(layout), [layout]);
 
@@ -56,7 +66,7 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
   const zoomPct = ZOOM_STEPS[zoomIdx];
 
   const agentMap = useMemo(() => {
-    const map = new Map<string, AgentResponse>();
+    const map = new Map<string, FlowCanvasData['agents'][number]>();
     for (const a of agents) map.set(a.id, a);
     return map;
   }, [agents]);
@@ -134,7 +144,7 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             y={layout.syntheticStart.y}
             kind="trigger"
             label="Trigger"
-            subtitle={agencyQuery.data?.triggerFolder ?? 'Manual'}
+            subtitle={agency?.triggerFolder ?? 'Manual'}
             selected={startSelected}
             onClick={() => onSelectNode(SYNTHETIC_START_ID)}
           />
@@ -171,12 +181,29 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             y={layout.syntheticEnd.y}
             kind="output"
             label="Saída"
-            subtitle={agencyQuery.data?.outputPath ?? 'output'}
+            subtitle={agency?.outputPath ?? 'output'}
             selected={endSelected}
             onClick={() => onSelectNode(SYNTHETIC_END_ID)}
           />
         </div>
       </div>
+
+      {isLoading && steps.length === 0 ? <div style={statusStyle}>Carregando flow...</div> : null}
+
+      {errorMessage ? (
+        <div style={statusStyle}>
+          <span>Falha ao carregar flow.</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              void refetch();
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
 
       {/* Bottom-center toolbar */}
       <div
@@ -264,9 +291,9 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
 
 interface FlowMinimapProps {
   bounds: { w: number; h: number };
-  steps: StepResponse[];
+  steps: FlowCanvasData['steps'];
   layout: ReturnType<typeof useFlowLayout>;
-  agentMap: Map<string, AgentResponse>;
+  agentMap: Map<string, FlowCanvasData['agents'][number]>;
 }
 
 function FlowMinimap({ bounds, steps, layout, agentMap }: FlowMinimapProps) {

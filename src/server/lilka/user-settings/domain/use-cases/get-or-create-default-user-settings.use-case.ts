@@ -17,6 +17,10 @@ export class GetOrCreateDefaultUserSettingsUseCase {
     this.logger.info('Fetching or creating default user settings');
     const existing = await this.userSettingsRepository.findFirstWithPreferences();
     if (existing) {
+      if (existing.defaultTimeout === 600000) {
+        existing.defaultTimeout = 120000;
+        await this.userSettingsRepository.saveSettings(existing);
+      }
       this.logger.info('Completed fetching or creating default user settings');
       return existing;
     }

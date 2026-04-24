@@ -14,6 +14,7 @@ export class ModelSnapshotMapper {
             name: entity.provider.name,
             apiKey: entity.provider.apiKey,
             baseUrl: entity.provider.baseUrl,
+            authFields: entity.provider.authFields,
           }
         : undefined,
     };

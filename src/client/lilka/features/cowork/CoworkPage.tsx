@@ -40,9 +40,6 @@ const gridColumnStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 
-const DEFAULT_PATH: string[] = ['~', 'Downloads'];
-const FALLBACK_PATH: string[] = ['~'];
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -98,20 +95,18 @@ function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
  *   │ │             │ │ Hoje / Ontem…  │ │      │ │
  *   └─┴─────────────┴─┴────────────────┴─┴──────┴─┘
  *
- * Boot: tries `~/Downloads`. If that errors (e.g. the folder doesn't exist
- * on this machine), falls back to `~` so the user always lands on a valid
- * listing. See the `useEffect` below.
+ * Boot: starts without opening a folder. The user explicitly picks a place
+ * from the rail before Cowork asks the backend to list files.
  */
 export function CoworkPage() {
-  const [pathSegments, setPathSegments] = useState<string[]>(DEFAULT_PATH);
-  const [history, setHistory] = useState<string[][]>([DEFAULT_PATH]);
-  const [historyIdx, setHistoryIdx] = useState(0);
+  const [pathSegments, setPathSegments] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[][]>([]);
+  const [historyIdx, setHistoryIdx] = useState(-1);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<CoworkViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [chatOpen, setChatOpen] = useState(true);
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
-  const [didBootFallback, setDidBootFallback] = useState(false);
   const [filter, setFilter] = useState<CoworkFilterState>(DEFAULT_FILTER);
   const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -134,20 +129,7 @@ export function CoworkPage() {
       markPathSeenMutation.mutate({ path: fullPath });
     }, 2000);
     return () => clearTimeout(timer);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable
   }, [fullPath, enriched.isError, enriched.isLoading, markPathSeenMutation.mutate]);
-
-  // Boot fallback: if the default `~/Downloads` errors (missing on this
-  // machine), reroute to `~` once. The flag prevents a retry storm if `~`
-  // also fails for some reason.
-  useEffect(() => {
-    if (!didBootFallback && enriched.isError && pathSegments.join('/') === DEFAULT_PATH.join('/')) {
-      setDidBootFallback(true);
-      setPathSegments(FALLBACK_PATH);
-      setHistory([FALLBACK_PATH]);
-      setHistoryIdx(0);
-    }
-  }, [didBootFallback, enriched.isError, pathSegments]);
 
   // History navigation — purely client-side. Pushes segments on navigate.
   const navigate = (next: string[]) => {
@@ -237,8 +219,12 @@ export function CoworkPage() {
   // each picked file into a sibling folder named after its classification
   // `kind`. Partial failures are surfaced in the banner.
   const applySuggestionsMutation = trpc.coworkRouter.applySuggestions.useMutation();
-  const handleApplyAll = async (picks: EnrichedFile[] = scoutCandidates) => {
+  const handleApplyAll = async (picks: EnrichedFile[] = scoutCandidates, confirmed = false) => {
     if (picks.length === 0) return;
+    if (!confirmed) {
+      const ok = window.confirm(`Mover ${picks.length} arquivo${picks.length === 1 ? '' : 's'} conforme as sugestões do Scout?`);
+      if (!ok) return;
+    }
     setIsApplying(true);
     setBanner(null);
     try {
@@ -269,6 +255,9 @@ export function CoworkPage() {
   };
 
   const filesColumn = (() => {
+    if (pathSegments.length === 0) {
+      return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Escolha um lugar na barra lateral para começar.</div>;
+    }
     if (enriched.isLoading) {
       return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>;
     }
@@ -386,7 +375,8 @@ export function CoworkPage() {
 
           <div style={gridColumnStyle}>
             {viewMode === 'grid' && filesColumn}
-            {viewMode === 'list' && (
+            {viewMode === 'list' && pathSegments.length === 0 && filesColumn}
+            {viewMode === 'list' && pathSegments.length > 0 && (
               <FileList
                 files={filteredFiles}
                 selectedPath={selectedPath}
@@ -409,7 +399,7 @@ export function CoworkPage() {
           candidates={scoutCandidates}
           onClose={() => setReviewOpen(false)}
           isApplying={isApplying}
-          onApply={(accepted) => void handleApplyAll(accepted)}
+          onApply={(accepted) => void handleApplyAll(accepted, true)}
         />
       )}
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export namespace ConversationDto {
   export const Kind = z.enum(['agent', 'agency']);
+  export const Surface = z.enum(['chat', 'code', 'cowork', 'playground']);
 
   export const ToolCall = z.object({
     name: z.string().max(200),
@@ -31,6 +32,7 @@ export namespace ConversationDto {
   export const CreateInput = z.object({
     title: z.string().min(1).max(200),
     kind: Kind,
+    surface: Surface.optional(),
     targetId: z.uuid(),
   });
 
@@ -83,9 +85,11 @@ export type UpdateConversationInput = z.infer<typeof ConversationDto.UpdateInput
 export type AppendMessageInput = z.infer<typeof ConversationDto.AppendMessageInput>;
 export type StreamAssistantReplyInput = z.infer<typeof ConversationDto.StreamAssistantReplyInput>;
 export type ConversationKindInput = z.infer<typeof ConversationDto.Kind>;
+export type ConversationSurfaceInput = z.infer<typeof ConversationDto.Surface>;
 export type ConversationMessageInput = z.infer<typeof ConversationDto.Message>;
 
 export const ConversationKindSchema = ConversationDto.Kind;
+export const ConversationSurfaceSchema = ConversationDto.Surface;
 export const ConversationMessageSchema = ConversationDto.Message;
 export const CreateConversationSchema = ConversationDto.CreateInput;
 export const UpdateConversationSchema = ConversationDto.UpdateInput;
@@ -102,11 +106,13 @@ export const SubscriptionStreamAssistantReplyInput = ConversationDto.Subscriptio
 
 export const AgentModelRefSchema = z.object({
   name: z.string(),
-  provider: z.object({
-    name: z.string().optional(),
-    apiKey: z.string().optional(),
-    baseUrl: z.string().optional(),
-  }).optional(),
+  provider: z
+    .object({
+      name: z.string().optional(),
+      apiKey: z.string().optional(),
+      baseUrl: z.string().optional(),
+    })
+    .optional(),
 });
 export type AgentModelRef = z.infer<typeof AgentModelRefSchema>;
 
@@ -129,8 +135,18 @@ export type ConversationMessage = z.infer<typeof ConversationDto.Message>;
 
 export type TaskProgressChunk = {
   taskId: string;
-  type: 'text-delta' | 'error' | 'done' | (string & {});
+  stepId?: string;
+  stepName?: string;
+  type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error' | 'done' | (string & {});
   text?: string;
+  toolName?: string;
+  args?: unknown;
+  result?: unknown;
+  passed?: boolean;
+  feedback?: string;
+  attempt?: number;
+  maxRetries?: number;
+  returnToStepId?: string;
 };
 
 export const UserProfileRefSchema = z.object({ id: z.string() });
@@ -155,3 +171,25 @@ export type CreateAgencyTaskInput = z.infer<typeof CreateAgencyTaskInputSchema>;
 
 export const CreatedTaskRefSchema = z.object({ id: z.string() });
 export type CreatedTaskRef = z.infer<typeof CreatedTaskRefSchema>;
+
+export const MessageStreamContextSchema = z.object({
+  currentPath: z.string().optional(),
+});
+
+export const MessageStreamInputSchema = z.object({
+  taskId: z.uuid(),
+  userPrompt: z.string().min(1),
+  agentId: z.uuid(),
+  context: MessageStreamContextSchema.optional(),
+});
+
+export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema> & {
+  abortSignal?: AbortSignal;
+};
+
+export type MessageStreamEvent =
+  | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
+  | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
+  | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
+  | { type: 'subagent-error'; subagentId: string; depth: number; error: string };

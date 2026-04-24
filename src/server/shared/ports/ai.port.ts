@@ -30,6 +30,7 @@ export class AiPort {
       name?: string;
       apiKey?: string;
       baseUrl?: string;
+      authFields?: ProviderAuthField[];
     };
   }): LanguageModel {
     this.logger.info(`Creating model instance for ${model.name}`);
@@ -37,11 +38,16 @@ export class AiPort {
     const providerName = model.provider?.name?.toLowerCase() ?? '';
     const apiKey = model.provider?.apiKey || '';
     const baseUrl = model.provider?.baseUrl || '';
+    const authFields = model.provider?.authFields ?? [];
 
     const factory = this.factoryMap[providerName];
 
     if (!factory) {
-      throw new Error(`Provider ${providerName} not supported for model ${model.name}.`);
+      if (!baseUrl) {
+        throw new Error(`Provider ${providerName} not supported for model ${model.name}.`);
+      }
+
+      return this.createCustomOpenAICompatibleModel(model.name, providerName, baseUrl, apiKey, authFields);
     }
 
     return factory(model.name, apiKey, baseUrl);
@@ -70,4 +76,55 @@ export class AiPort {
     [ProviderName.OPENROUTER]: (name, apiKey) => createOpenRouter({ apiKey })(name),
     [ProviderName.OPENCODE]: (name, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(name),
   };
+
+  private createCustomOpenAICompatibleModel(
+    name: string,
+    providerName: string,
+    baseUrl: string,
+    apiKey: string,
+    authFields: ProviderAuthField[],
+  ): LanguageModel {
+    const auth = this.buildCustomAuth(authFields, apiKey);
+    return createOpenAICompatible({
+      name: providerName || 'custom',
+      baseURL: baseUrl,
+      apiKey: auth.useDefaultApiKey ? apiKey : undefined,
+      headers: auth.headers,
+      queryParams: auth.queryParams,
+      transformRequestBody: (body) => ({ ...body, ...auth.bodyFields }),
+    }).chatModel(name);
+  }
+
+  private buildCustomAuth(authFields: ProviderAuthField[], apiKey: string): CustomProviderAuth {
+    if (authFields.length === 0) {
+      return { headers: {}, queryParams: {}, bodyFields: {}, useDefaultApiKey: Boolean(apiKey) };
+    }
+
+    const headers: Record<string, string> = {};
+    const queryParams: Record<string, string> = {};
+    const bodyFields: Record<string, string> = {};
+
+    for (const field of authFields) {
+      const value = `${field.prefix ?? ''}${field.value}`;
+      if (field.target === 'header') headers[field.name] = value;
+      if (field.target === 'query') queryParams[field.name] = value;
+      if (field.target === 'body') bodyFields[field.name] = value;
+    }
+
+    return { headers, queryParams, bodyFields, useDefaultApiKey: false };
+  }
 }
+
+type ProviderAuthField = {
+  target: 'header' | 'query' | 'body';
+  name: string;
+  value: string;
+  prefix?: string;
+};
+
+type CustomProviderAuth = {
+  headers: Record<string, string>;
+  queryParams: Record<string, string>;
+  bodyFields: Record<string, string>;
+  useDefaultApiKey: boolean;
+};

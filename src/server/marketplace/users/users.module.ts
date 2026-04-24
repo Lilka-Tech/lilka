@@ -28,6 +28,6 @@ import { ListingLookupAdapter } from './outbound/adapters/listing-lookup.adapter
       useClass: ListingLookupAdapter,
     },
   ],
-  exports: [MarketplaceUserService],
+  exports: [MarketplaceUserService, MarketplaceUserRepository],
 })
 export class UsersModule {}

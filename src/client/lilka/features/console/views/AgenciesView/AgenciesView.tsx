@@ -113,7 +113,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency }: AgenciesViewP
   const versions = versionsQuery.data ?? [];
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const nextVersionLabel = `v${versions.length + 1}`;
-  const authorName = profileQuery.data?.name ?? 'Você';
+  const authorName = profileQuery.data?.name?.trim() || 'Você';
   const headLabel = currentVersion?.versionLabel ?? 'draft';
 
   const rightSlot = (

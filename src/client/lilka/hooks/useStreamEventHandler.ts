@@ -1,11 +1,13 @@
 import { useCallback, useRef } from 'react';
 import type { MessagePart, SubagentState, ToolCallState } from '../types';
+import { stripInlineReasoningTags } from '../utils/reasoningText';
 import type { StreamEvent, SubagentStreamEvent } from '../utils/stream';
 
 export type { MessagePart, SubagentState, ToolCallState };
 
 export interface StreamTrackingState {
   fullResponse: string;
+  rawResponse: string;
   reasoning: string;
   isReasoning: boolean;
   toolCallsList: ToolCallState[];
@@ -23,6 +25,7 @@ interface UseStreamEventHandlerOptions {
 function createInitialState(): StreamTrackingState {
   return {
     fullResponse: '',
+    rawResponse: '',
     reasoning: '',
     isReasoning: false,
     toolCallsList: [],
@@ -44,7 +47,8 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
   const handleChunk = useCallback(
     (chunk: string) => {
       const s = stateRef.current;
-      s.fullResponse += chunk;
+      s.rawResponse += chunk;
+      s.fullResponse = stripInlineReasoningTags(s.rawResponse);
       if (s.currentTextPart) {
         s.currentTextPart.text = s.fullResponse;
       } else {
@@ -96,6 +100,7 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
           s.currentTextPart = null;
           s.currentReasoningPart = null;
           s.fullResponse = '';
+          s.rawResponse = '';
           onUpdate({ ...s });
           break;
         }

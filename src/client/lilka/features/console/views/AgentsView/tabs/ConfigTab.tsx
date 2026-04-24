@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -42,6 +42,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
   const [name, setName] = useState(agent.name ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
   const [modelId, setModelId] = useState(agent.model?.id);
+  const [modelSearch, setModelSearch] = useState('');
   const [temperature, setTemperature] = useState(agent.temperature ?? 0.7);
   const [topP, setTopP] = useState(agent.topP ?? 0.95);
   const [maxTokens, setMaxTokens] = useState(agent.maxTokens ?? 4096);
@@ -59,6 +60,14 @@ export function ConfigTab({ agent }: ConfigTabProps) {
   }, [agent.name, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
 
   const avatarGlyph = (name ?? '◐').trim()[0] ?? '◐';
+  const filteredModels = useMemo(() => {
+    const query = modelSearch.trim().toLowerCase();
+    if (!query) return models;
+    return models.filter((model) => {
+      const providerName = model.provider?.name ?? '';
+      return `${model.name} ${providerName}`.toLowerCase().includes(query);
+    });
+  }, [modelSearch, models]);
 
   return (
     <div style={rootStyle}>
@@ -122,42 +131,60 @@ export function ConfigTab({ agent }: ConfigTabProps) {
 
         <Card title="Modelo" subtitle="A família e variante do LLM que este agente usa">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {models.slice(0, 4).map((m) => {
-              const selected = m.id === modelId;
-              return (
-                <label
-                  key={m.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: 12,
-                    background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                    border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="model"
-                    checked={selected}
-                    onChange={() => {
-                      setModelId(m.id);
-                      updateField('modelId', m.id);
+            <div style={{ position: 'relative' }}>
+              <input
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                placeholder="Buscar por modelo ou provider..."
+                style={{ ...inputStyle, paddingLeft: 10 }}
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
+              {filteredModels.map((m) => {
+                const selected = m.id === modelId;
+                return (
+                  <label
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 12,
+                      background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                      border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                      borderRadius: 8,
+                      cursor: 'pointer',
                     }}
-                    style={{ accentColor: 'var(--lk-accent)' }}
-                  />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{m.name}</span>
-                      {m.provider?.name && <Chip style={{ fontSize: 10 }}>{m.provider.name}</Chip>}
+                  >
+                    <input
+                      type="radio"
+                      name="model"
+                      checked={selected}
+                      onChange={() => {
+                        setModelId(m.id);
+                        updateField('modelId', m.id);
+                      }}
+                      style={{ accentColor: 'var(--lk-accent)' }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontWeight: 600, fontSize: 13 }}>{m.name}</span>
+                        {m.provider?.name && <Chip style={{ fontSize: 10 }}>{m.provider.name}</Chip>}
+                      </div>
+                      <div className="lk-mono" style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                        {m.supportsTools ? 'tools' : 'sem tools'} · {m.supportsStreaming ? 'streaming' : 'sem streaming'}
+                        {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
+                      </div>
                     </div>
-                  </div>
-                </label>
-              );
-            })}
+                  </label>
+                );
+              })}
+            </div>
             {models.length === 0 && modelsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando modelos…</div>}
+            {!modelsQuery.isLoading && models.length > 0 && filteredModels.length === 0 && (
+              <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum modelo encontrado.</div>
+            )}
+            {!modelsQuery.isLoading && models.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum modelo cadastrado.</div>}
           </div>
         </Card>
 

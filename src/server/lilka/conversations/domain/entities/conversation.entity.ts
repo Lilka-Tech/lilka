@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateCol
 import type { ConversationMessage } from '../dtos/conversation.dto';
 
 export type ConversationKind = 'agent' | 'agency';
+export type ConversationSurface = 'chat' | 'code' | 'cowork' | 'playground';
 
 @Entity()
 export class ConversationEntity {
@@ -13,6 +14,9 @@ export class ConversationEntity {
 
   @Column({ type: 'varchar' })
   kind!: ConversationKind;
+
+  @Column({ type: 'varchar', default: 'chat' })
+  surface!: ConversationSurface;
 
   @Column()
   targetId!: string;

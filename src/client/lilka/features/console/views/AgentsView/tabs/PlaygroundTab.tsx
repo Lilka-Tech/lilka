@@ -52,6 +52,7 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
         const created = await createConversationMutation.mutateAsync({
           title: `Playground: ${agent.name}`,
           kind: 'agent',
+          surface: 'playground',
           targetId: agent.id,
         });
         if (!cancelled) setConversationId(created.id);
@@ -67,7 +68,6 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
     return () => {
       cancelled = true;
     };
-    // biome-ignore lint/correctness/useExhaustiveDependencies: mutation ref is stable across renders
   }, [agent.id, agent.name, createConversationMutation.mutateAsync]);
 
   const reset = async () => {
@@ -80,6 +80,7 @@ export function PlaygroundTab({ agent }: PlaygroundTabProps) {
       const created = await createConversationMutation.mutateAsync({
         title: `Playground: ${agent.name}`,
         kind: 'agent',
+        surface: 'playground',
         targetId: agent.id,
       });
       setConversationId(created.id);

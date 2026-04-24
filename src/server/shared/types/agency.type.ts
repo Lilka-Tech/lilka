@@ -1,8 +1,12 @@
 export interface SharedAgencyStep {
   id: string;
   name: string;
+  description?: string | null;
   order: number;
   agent?: { id: string } | null;
+  isQualityGate?: boolean;
+  returnToStepId?: string | null;
+  maxRetries?: number;
 }
 
 export interface SharedAgency {

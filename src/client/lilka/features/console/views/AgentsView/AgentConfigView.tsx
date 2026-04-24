@@ -5,6 +5,8 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Stat } from '@/client/lilka/components/molecules/Stat';
 import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
+import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
+import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PlaygroundTab } from './tabs/PlaygroundTab';
@@ -16,6 +18,7 @@ type TabId = 'config' | 'prompt' | 'skills' | 'playground' | 'runs';
 
 export interface AgentConfigViewProps {
   agent: AgentResponse;
+  onSelectAgent?: (agentId: string) => void;
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
@@ -78,10 +81,19 @@ const tabBtnBase: CSSProperties = {
  * AgentConfigView — header (avatar, name, stats) + 5-tab interior.
  * Mirrors mock `AgentConfigView` (agent-config.jsx:3-69).
  */
-export function AgentConfigView({ agent }: AgentConfigViewProps) {
+export function AgentConfigView({ agent, onSelectAgent }: AgentConfigViewProps) {
   const [tab, setTab] = useState<TabId>('config');
+  const saveController = useAgentSaveController(agent.id);
+  const utils = trpc.useUtils();
+  const duplicateAgent = trpc.agentRouter.createAgent.useMutation({
+    onSuccess: (created) => {
+      void utils.agentRouter.queryAgents.invalidate();
+      if (created?.id) onSelectAgent?.(created.id);
+    },
+  });
   const color = pickAgentColor(agent.id);
   const avatar = pickAgentAvatar(agent.name);
+  const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar';
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -126,11 +138,38 @@ export function AgentConfigView({ agent }: AgentConfigViewProps) {
         </div>
         <div style={headerActionsStyle}>
           <div style={{ width: 1, height: 28, background: 'var(--lk-divider)' }} />
-          <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />}>
-            Duplicar
+          <Button
+            size="sm"
+            leftIcon={<Icon name="Copy" size="sm" />}
+            disabled={duplicateAgent.isPending}
+            title={duplicateAgent.error?.message}
+            onClick={() => {
+              duplicateAgent.mutate({
+                name: `${agent.name} (cópia)`,
+                description: agent.description,
+                systemPrompt: agent.systemPrompt,
+                modelId: agent.model?.id,
+                skillIds: (agent.skills ?? []).map((skill) => skill.id),
+                toolPermissions: (agent.toolPermissions ?? []).map((permission) => ({ toolId: permission.toolId })),
+                temperature: agent.temperature ?? undefined,
+                maxTokens: agent.maxTokens ?? undefined,
+                topP: agent.topP ?? undefined,
+                presencePenalty: agent.presencePenalty ?? undefined,
+                frequencyPenalty: agent.frequencyPenalty ?? undefined,
+              });
+            }}
+          >
+            {duplicateAgent.isPending ? 'Duplicando...' : 'Duplicar'}
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />}>
-            Salvar
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Icon name="Check" size="sm" />}
+            disabled={saveController.status === 'saving'}
+            title={saveController.error ?? 'Salva alterações pendentes desta aba'}
+            onClick={saveController.flush}
+          >
+            {saveLabel}
           </Button>
         </div>
       </div>

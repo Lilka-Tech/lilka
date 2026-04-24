@@ -512,8 +512,8 @@
 /* =========================================================================
    Mobile drawer (Agent K, Wave 3)
    Hamburger trigger is always mounted; CSS hides it on desktop. When
-   body[data-drawer-open="true"] at <=900px, the primary sidebar for the
-   current feature is restored as a fixed left panel on top of the shell.
+   body[data-drawer-open="true"] at <=900px, the primary sidebar matching
+   body[data-drawer-target] is restored as a fixed left panel on top of the shell.
    ========================================================================= */
 
 .lk-mobile-trigger {
@@ -579,12 +579,11 @@
    drawer. Inline `style` props on the <aside> elements set width/height,
    so every positional rule here needs !important to win. */
 @media (max-width: 900px) {
-  body[data-drawer-open="true"] aside[aria-label="Navegação do Console"],
-  body[data-drawer-open="true"] aside[aria-label="Lista de conversas"],
-  body[data-drawer-open="true"] aside[aria-label="Project explorer"],
-  body[data-drawer-open="true"] aside[aria-label="Inspector do flow"],
-  body[data-drawer-open="true"] aside[aria-label="Lista de agentes"],
-  body[data-drawer-open="true"] aside[aria-label="Lugares"] {
+  body[data-drawer-open="true"][data-drawer-target="console"] aside[aria-label="Navegação do Console"],
+  body[data-drawer-open="true"][data-drawer-target="agents"] aside[aria-label="Lista de agentes"],
+  body[data-drawer-open="true"][data-drawer-target="chat"] aside[aria-label="Lista de conversas"],
+  body[data-drawer-open="true"][data-drawer-target="code"] aside[aria-label="Project explorer"],
+  body[data-drawer-open="true"][data-drawer-target="cowork"] aside[aria-label="Lugares"] {
     display: flex !important;
     position: fixed !important;
     left: 0 !important;

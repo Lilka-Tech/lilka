@@ -12,6 +12,7 @@ import { MarketCard } from './MarketCard';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 
 type FilterId = 'all' | 'agent' | 'agency';
+type SortId = 'recent' | 'popular';
 
 const heroStyle: CSSProperties = {
   padding: '28px 32px 24px',
@@ -61,6 +62,7 @@ const sectionLabelStyle: CSSProperties = {
  */
 export function MarketView() {
   const [filter, setFilter] = useState<FilterId>('all');
+  const [sort, setSort] = useState<SortId>('recent');
   const [search, setSearch] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
 
@@ -73,9 +75,19 @@ export function MarketView() {
   const items: ListingSummary[] = useMemo(() => {
     const data = listingsQuery.data?.listings ?? [];
     const q = search.trim().toLowerCase();
-    if (!q) return data;
-    return data.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q));
-  }, [listingsQuery.data, search]);
+    const filtered = q ? data.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : data;
+    const sorted = [...filtered];
+    if (sort === 'popular') {
+      sorted.sort((a, b) => b.downloadCount - a.downloadCount || a.title.localeCompare(b.title));
+    } else {
+      sorted.sort((a, b) => {
+        const bTime = Date.parse(b.publishedAt ?? b.createdAt);
+        const aTime = Date.parse(a.publishedAt ?? a.createdAt);
+        return bTime - aTime;
+      });
+    }
+    return sorted;
+  }, [listingsQuery.data, search, sort]);
 
   const featured = items.slice(0, 3);
   const rest = items.slice(3);
@@ -147,7 +159,13 @@ export function MarketView() {
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
           <input placeholder="Buscar no marketplace…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inputStyle, paddingLeft: 30 }} />
         </div>
-        <Button size="sm" leftIcon={<Icon name="Sliders" size="sm" />}>
+        <Button
+          size="sm"
+          variant={sort === 'popular' ? 'accent' : 'default'}
+          leftIcon={<Icon name="Sliders" size="sm" />}
+          onClick={() => setSort((current) => (current === 'popular' ? 'recent' : 'popular'))}
+          aria-pressed={sort === 'popular'}
+        >
           Populares
         </Button>
       </div>

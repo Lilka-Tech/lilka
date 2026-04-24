@@ -20,13 +20,12 @@ export namespace MessagesDto {
   export const SubscriptionStreamInput = StreamInput;
 }
 
-export type StreamInput = z.infer<typeof MessagesDto.StreamInput>;
+export type StreamInput = z.infer<typeof MessagesDto.StreamInput> & { abortSignal?: AbortSignal };
 export type UpdateMessageInput = z.infer<typeof MessagesDto.UpdateMessageInput>;
 export type WorkspaceContext = z.infer<typeof MessagesDto.WorkspaceContext>;
 
 export const SubscriptionStreamInput = MessagesDto.SubscriptionStreamInput;
 
-// --- Snapshots (local projections of upstream entities) ---
 export type ModelSnapshot = {
   id: string;
   name: string;
@@ -35,6 +34,12 @@ export type ModelSnapshot = {
     name?: string;
     apiKey?: string;
     baseUrl?: string;
+    authFields?: Array<{
+      target: 'header' | 'query' | 'body';
+      name: string;
+      value: string;
+      prefix?: string;
+    }>;
   };
 };
 
