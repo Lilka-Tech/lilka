@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import type { ProviderCreatePayload, ProviderUpdatePayload } from '../dtos/provider.dto';
 import { ProviderEntity } from '../entities/provider.entity';
-import type { ProviderCreatePayload } from '../dtos/provider.dto';
-import type { ProviderUpdatePayload } from '../dtos/provider.dto';
 
 @Injectable()
 export class ProvidersRepository {

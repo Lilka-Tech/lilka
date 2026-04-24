@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
+import type { TriggerCreateData, TriggerUpdateData } from '../dtos/trigger.dto';
 import { TriggerEntity } from '../entities/trigger.entity';
-import type { TriggerCreateData } from '../dtos/trigger.dto';
-import type { TriggerUpdateData } from '../dtos/trigger.dto';
 
 const UPDATABLE_FIELDS = [
   'type',

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PinoLogger } from 'nestjs-pino';
+import type { ParsedUserPrompt } from '../../domain/dtos/messages.dto';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import { MessagesRepository } from '../../domain/repositories/messages.repository';
-import type { ParsedUserPrompt } from '../../domain/dtos/messages.dto';
 
 export type MessageUserSentPayload = {
   taskId: string;

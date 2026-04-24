@@ -15,7 +15,7 @@ declare module 'stripe' {
   }
 }
 
-declare module '@fastify/raw-body' {
+declare module 'fastify-raw-body' {
   import type { FastifyPluginCallback } from 'fastify';
   const plugin: FastifyPluginCallback<{
     field?: string;

@@ -8,16 +8,16 @@ Developers and technical users who build, orchestrate, and operate multi-agent L
 
 ## Key Features
 - Console mode: agency DAG editor, agents library, marketplace, kanban execution, versioning
-- Chat mode: 1-on-1 or agency-driven threads with persisted conversations
+- Chat mode: 1-on-1 or agency-driven threads with persisted multimodal conversations and share links
 - Cowork mode: Finder-style file browser with AI classification and smart folders
 - Code mode: Monaco IDE with file explorer, terminal, LSP, and chat panel driving spec-driven agencies
-- Settings overlay (⌘,): providers, models, MCP, profile — accessible from every mode
+- Settings overlay (⌘,): providers, models, MCP, billing, profile — accessible from every mode
 
 ## Feature Index
 
 | Feature | Purpose |
 |---------|---------|
 | console | Agency editor, kanban executions, versions, agents library, marketplace |
-| chat | Persisted 1-on-1 and agency conversations with streaming replies |
+| chat | Persisted multimodal 1-on-1 and agency conversations with streaming replies |
 | cowork | Finder + AI: file classification, smart folders, duplicate detection |
 | code | IDE shell (Monaco + terminal + LSP) with a spec-driven chat panel |

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { AgencyVersionEntity } from '../../domain/entities/agency-version.entity';
 import type { SnapshotData } from '../../domain/dtos/agency-version.dto';
+import type { AgencyVersionEntity } from '../../domain/entities/agency-version.entity';
 import type { AgencyVersionDetailResponse, AgencyVersionItemResponse } from '../response-dtos/agency-version.response-dto';
 
 @Injectable()

@@ -24,7 +24,11 @@ Developers and technical users who want to orchestrate AI-assisted coding, task 
 |--------|---------|
 | agencies | AI workflow orchestrators with multi-step visual pipelines |
 | agents | AI agent definitions with model, skill, and tool permissions |
+| attachments | Uploaded files used by chat and multimodal prompts |
+| billing | Stripe checkout, cancellation, webhook sync, and plan state |
 | commands | Reusable command definitions for AI workflows |
+| conversations | Persisted chat threads, share links, and multimodal message history |
+| cowork | AI-assisted filesystem classification, smart folders, and duplicate checks |
 | filesystem | File system operations with MIME validation |
 | mcp | Model Context Protocol server management |
 | messages | Core AI message handling, subagent execution, and tool approval |

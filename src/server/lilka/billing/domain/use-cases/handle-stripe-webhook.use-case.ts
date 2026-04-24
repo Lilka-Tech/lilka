@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { UserPlan } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
-import { UserProfileRepository } from '@/server/lilka/user-profile/domain/repositories/user-profile.repository';
+import { BillingProfileContract } from '../contracts/billing-profile.contract';
 import { BillingProviderContract } from '../contracts/billing-provider.contract';
+import type { BillingPlan } from '../dtos/billing.dto';
+
+type PaidOrFreePlan = BillingPlan | 'free';
 
 type StripeLikeEvent = {
   type?: string;
@@ -12,7 +14,7 @@ type StripeLikeEvent = {
 export class HandleStripeWebhookUseCase {
   constructor(
     private readonly billingProvider: BillingProviderContract,
-    private readonly userProfileRepository: UserProfileRepository,
+    private readonly billingProfile: BillingProfileContract,
   ) {}
 
   async execute(payload: string | Buffer, signature: string): Promise<{ received: true }> {
@@ -26,20 +28,20 @@ export class HandleStripeWebhookUseCase {
   private async handleCheckoutSession(session: Record<string, unknown>): Promise<void> {
     const userProfileId = this.stringFrom(session.client_reference_id) ?? this.metadata(session).userProfileId;
     if (!userProfileId) return;
-    const profile = await this.userProfileRepository.findFirst();
-    if (!profile || profile.id !== userProfileId) return;
+    const profile = await this.billingProfile.findById(userProfileId);
+    if (!profile) return;
     profile.stripeCustomerId = this.stringFrom(session.customer) ?? profile.stripeCustomerId;
     profile.stripeSubscriptionId = this.stringFrom(session.subscription) ?? profile.stripeSubscriptionId;
-    await this.userProfileRepository.save(profile);
+    await this.billingProfile.save(profile);
   }
 
   private async handleSubscription(subscription: Record<string, unknown>): Promise<void> {
     const subscriptionId = this.stringFrom(subscription.id);
     const customerId = this.stringFrom(subscription.customer);
     const profile = subscriptionId
-      ? await this.userProfileRepository.findByStripeSubscriptionId(subscriptionId)
+      ? await this.billingProfile.findByStripeSubscriptionId(subscriptionId)
       : customerId
-        ? await this.userProfileRepository.findByStripeCustomerId(customerId)
+        ? await this.billingProfile.findByStripeCustomerId(customerId)
         : null;
     if (!profile) return;
 
@@ -52,10 +54,10 @@ export class HandleStripeWebhookUseCase {
     profile.stripeSubscriptionStatus = status;
     profile.planCurrentPeriodEnd = periodEnd ?? profile.planCurrentPeriodEnd;
     profile.plan = this.planForStatus(status, plan, periodEnd);
-    await this.userProfileRepository.save(profile);
+    await this.billingProfile.save(profile);
   }
 
-  private planForStatus(status: string, paidPlan: UserPlan, periodEnd?: Date | null): UserPlan {
+  private planForStatus(status: string, paidPlan: PaidOrFreePlan, periodEnd?: Date | null): PaidOrFreePlan {
     if (['active', 'trialing', 'past_due'].includes(status)) return paidPlan;
     if (status === 'canceled' || status === 'unpaid') {
       if (periodEnd && periodEnd.getTime() > Date.now()) return paidPlan;

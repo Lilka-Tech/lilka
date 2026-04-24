@@ -22,6 +22,10 @@ export class UserProfileRepository {
     return this.repo.findOne({ where: { stripeSubscriptionId } });
   }
 
+  async findById(id: string): Promise<UserProfileEntity | null> {
+    return this.repo.findOne({ where: { id } });
+  }
+
   createDraft(data: Partial<UserProfileEntity>): UserProfileEntity {
     return this.repo.create(data);
   }

@@ -8,8 +8,8 @@ import { PackageResourceContract } from '../contracts/package-resource.contract'
 import { SkillImporterContract } from '../contracts/skill-importer.contract';
 import { StepImporterContract } from '../contracts/step-importer.contract';
 import type { TransactionContext } from '../contracts/transaction-context.type';
-import { PackageValidatorService } from '../services/package-validator.service';
 import type { LilkaPackage, PackageAgency, PackageImportResult, PackageStep } from '../dtos/package.dto';
+import { PackageValidatorService } from '../services/package-validator.service';
 
 /**
  * Imports a LilkaPackage atomically. The use case only orchestrates —

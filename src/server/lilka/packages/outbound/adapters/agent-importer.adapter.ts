@@ -4,11 +4,10 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { AgentImporterContract } from '../../domain/contracts/agent-importer.contract';
-import type { AgentImporterRefs } from '../../domain/dtos/package.dto';
 import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
+import type { AgentImporterRefs, PackageAgent } from '../../domain/dtos/package.dto';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
-import type { PackageAgent } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class AgentImporterAdapter implements AgentImporterContract {

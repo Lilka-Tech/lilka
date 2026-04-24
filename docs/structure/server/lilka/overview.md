@@ -9,7 +9,11 @@ AI-powered development platform backend. See product overview for business detai
 |--------|---------|
 | agencies | Workflow orchestrators |
 | agents | AI agent definitions |
+| attachments | Upload metadata and local attachment bytes |
+| billing | Stripe-backed subscription lifecycle |
 | commands | Reusable commands |
+| conversations | Conversation persistence, sharing, and streaming orchestration |
+| cowork | Scout file classification and organization helpers |
 | filesystem | File operations |
 | mcp | MCP server management |
 | messages | AI message orchestration |
@@ -34,6 +38,13 @@ graph TD
   Messages --> Agents
   Messages --> Commands
   Messages --> Tasks
+  Conversations --> Attachments
+  Conversations --> Messages
+  Conversations --> Tasks
+  Billing --> UserProfile
+  Cowork --> Filesystem
+  Cowork --> UserProfile
+  Cowork --> AiPort
   Tasks --> Messages
   Tasks --> Agency
   Triggers --> Tasks

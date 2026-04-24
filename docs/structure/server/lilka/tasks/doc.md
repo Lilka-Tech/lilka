@@ -1,16 +1,24 @@
 # tasks
 
 ## Dependencies
-- `agents`, `messages`, `steps`
+- `agencies` — agency task execution graph
+- `messages` — step/direct message streaming
+- `user-profile` — profile-scoped usage aggregation
 
 ## Dependents
-- `triggers`, frontend (cowork/chat)
+- `conversations`
+- `triggers`
+- frontend execution and agent usage panels
 
 ## Contracts Exposed
-TBD
+- `TaskServiceContract`
+- `TaskProgressSerializerContract`
+- `TaskStreamService`
 
 ## Contracts Consumed
-TBD
+- `AgencyContract`
+- `MessageContract`
+- `EventPublisherContract`
 
 ## Layers
 
@@ -34,9 +42,13 @@ Services:
 
 ```mermaid
 graph LR
-  M["tasks"] --> Domain[domain]
-  Domain --> Entities[entities]
-  Domain --> Services[services]
-  Inbound[inbound] --> Domain
-  Domain --> Outbound[outbound]
+  TaskRouter --> QueryAgentUsageUseCase
+  TaskRouter --> ExecuteTaskUseCase
+  ExecuteTaskUseCase --> MessageContract
+  ExecuteTaskUseCase --> AgencyContract
+  ExecuteTaskUseCase --> TaskRepository
+  QueryAgentUsageUseCase --> TaskRepository
+  QueryAgentUsageUseCase --> UserProfileEntity
+  MessageContract -.implemented by.-> MessageAdapter
+  AgencyContract -.implemented by.-> AgencyAdapter
 ```

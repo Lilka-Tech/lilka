@@ -1,8 +1,8 @@
-import type { UserPlan } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
+import type { BillingPlan } from '../dtos/billing.dto';
 
 export abstract class BillingProviderContract {
   abstract createCheckoutSession(input: {
-    plan: Exclude<UserPlan, 'free'>;
+    plan: BillingPlan;
     customerId?: string | null;
     email?: string | null;
     userProfileId: string;

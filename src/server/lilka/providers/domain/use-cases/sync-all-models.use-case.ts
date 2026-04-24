@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
-import { ProviderClassifier } from '../services/provider-classifier.service';
 import type { SyncAllModelsResult } from '../dtos/provider.dto';
+import { ProviderClassifier } from '../services/provider-classifier.service';
 import { QueryProvidersUseCase } from './query-providers.use-case';
 
 @Injectable()

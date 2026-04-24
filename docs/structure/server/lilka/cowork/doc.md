@@ -2,6 +2,7 @@
 
 ## Dependencies
 - `filesystem` — consumed via `FilesystemContract`/`FilesystemAdapter` using exported use-cases (`ListDirectoryUseCase`, `ReadFileBinaryUseCase`, `GetFileStatUseCase`)
+- `user-profile` — current profile id scopes Scout cursor/job state
 - `messages` (global) — provides `AiPort` used by `ScoutClassifierAdapter`
 - `shared/common/env` — provides `EnvAdapter` for SCOUT_* configuration
 
@@ -27,6 +28,12 @@ graph LR
   CoworkRouter --> QuerySmartFoldersUseCase
   ListFolderEnrichedUseCase --> FilesystemContract
   ListFolderEnrichedUseCase --> ScoutClassifierContract
+  ListFolderEnrichedUseCase --> ScoutJobRepository
+  MarkPathSeenUseCase --> ScoutCursorRepository
+  MarkPathSeenUseCase --> ScoutJobRepository
+  ScoutSchedulerService --> ScoutCursorRepository
+  ScoutSchedulerService --> ScoutJobRepository
+  ScoutSchedulerService --> ScoutClassifierContract
   ClassifyBatchUseCase --> ScoutClassifierContract
   DiffFilesUseCase --> FilesystemContract
   DiffFilesUseCase --> FileHasherContract

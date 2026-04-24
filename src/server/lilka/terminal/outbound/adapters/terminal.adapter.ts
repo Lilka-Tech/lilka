@@ -3,8 +3,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TerminalServiceContract } from '../../domain/contracts/terminal-service.contract';
-import { TerminalService } from '../../domain/services/terminal.service';
 import type { TerminalResize, TerminalSession } from '../../domain/dtos/terminal.dto';
+import { TerminalService } from '../../domain/services/terminal.service';
 
 @Injectable()
 export class TerminalAdapter implements TerminalServiceContract {

@@ -9,7 +9,7 @@
 (nenhuma)
 
 ## External Integrations
-(nenhuma)
+- Stripe subscription state is stored here but synchronized by the `billing` module.
 
 ## Ports Used
-(nenhum)
+- `TaskUsageQueryContract` implemented by the `tasks` module adapter
