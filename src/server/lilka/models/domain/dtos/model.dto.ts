@@ -9,12 +9,16 @@ export class ModelDtoHelper {
     supportsTools: z.boolean().optional(),
     supportsStreaming: z.boolean().optional(),
     contextWindow: z.number().optional(),
+    pricePerMTokensIn: z.number().nonnegative().optional(),
+    pricePerMTokensOut: z.number().nonnegative().optional(),
   });
 
   static UpdateModelSchema = z.object({
     id: z.uuid(),
     name: z.string().min(1).optional(),
     type: z.enum(ModelType).optional(),
+    pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
+    pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
   });
 
   static MutationCreateModelInput = ModelDtoHelper.CreateModelSchema;
@@ -53,6 +57,8 @@ export const ModelCreatePayloadSchema = z.object({
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
+  pricePerMTokensIn: z.number().nonnegative().optional(),
+  pricePerMTokensOut: z.number().nonnegative().optional(),
 });
 export type ModelCreatePayload = z.infer<typeof ModelCreatePayloadSchema>;
 
@@ -65,6 +71,8 @@ export type ModelTransactionalRepository = {
 export const ModelUpdatePayloadSchema = z.object({
   name: z.string().optional(),
   type: z.string().optional(),
+  pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
+  pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
 });
 export type ModelUpdatePayload = z.infer<typeof ModelUpdatePayloadSchema>;
 

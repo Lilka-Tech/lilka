@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { stripInlineReasoningTags } from '../../../utils/reasoningText';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
+import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 
 export type { AgentMsgToolCall } from './AgentMsg.helpers';
@@ -16,7 +17,7 @@ export interface AgentMsgProps {
   /** Single glyph rendered inside the avatar tile. */
   agentAvatar: string;
   /** Markdown body — rendered via `react-markdown` + `remark-gfm`. */
-  body: string;
+  body: RenderableMessageContent;
   /** Tool calls to expose under a collapsible toggle. */
   tools?: AgentMsgToolCall[];
   /** Optional handoff banner text (e.g. "Scout passou contexto para Quant"). */
@@ -39,7 +40,7 @@ export interface AgentMsgProps {
 export function AgentMsg({ agentName, agentColor, agentAvatar, body, tools = [], handoff, cost, tokens, duration, compact = false }: AgentMsgProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
   const markdownComponents = buildMarkdownComponents(compact);
-  const displayBody = stripInlineReasoningTags(body);
+  const displayBody = stripInlineReasoningTags(messageContentToText(body));
 
   return (
     <div style={{ display: 'flex', gap: 12 }}>

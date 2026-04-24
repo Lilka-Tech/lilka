@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
+import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
@@ -90,7 +91,7 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
     const label = msg.role === 'user' ? 'Usuário' : msg.role === 'assistant' ? 'Assistente' : msg.role;
     lines.push(`## ${label}`);
     lines.push('');
-    lines.push(msg.content);
+    lines.push(messageContentToText(msg.content));
     lines.push('');
   }
   const filename = `${conversation.title.replace(/[^\w-]+/g, '_') || 'conversa'}.md`;

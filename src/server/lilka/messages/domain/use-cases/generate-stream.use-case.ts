@@ -39,7 +39,7 @@ export class GenerateStreamUseCase {
       const userPrompt = await this.applyCommandTemplate(task.commandId, input.userPrompt);
 
       const userSettings = await this.getUserSettings();
-      const parsedPrompt = this.userPromptParser.parse(userPrompt);
+      const parsedPrompt = input.content ? this.parseContentParts(input.content) : this.userPromptParser.parse(userPrompt);
       const model = this.validationService.validateAgentHasModel(agent);
       this.validationService.validateInputModalities(parsedPrompt, model);
 
@@ -89,5 +89,19 @@ export class GenerateStreamUseCase {
     if (!template) return rawUserPrompt;
 
     return template.includes('{{input}}') ? template.replace('{{input}}', rawUserPrompt) : `${template}\n${rawUserPrompt}`;
+  }
+
+  private parseContentParts(content: NonNullable<StreamInput['content']>) {
+    return content.map((part) => {
+      if (part.type === 'text') return { type: 'text' as const, text: part.text };
+      return {
+        type: 'file' as const,
+        mediaType: part.mimeType,
+        url: part.type === 'image' ? (part.dataUrl ?? '') : `attachment://${part.attachmentId}`,
+        dataUrl: part.type === 'image' ? part.dataUrl : undefined,
+        textPreview: part.type === 'file' ? part.textPreview : undefined,
+        name: part.name,
+      };
+    });
   }
 }

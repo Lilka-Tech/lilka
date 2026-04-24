@@ -25,6 +25,18 @@ export class UserProfileEntity {
   @Column({ type: 'varchar', default: 'free' })
   plan!: UserPlan;
 
+  @Column({ nullable: true })
+  stripeCustomerId?: string | null;
+
+  @Column({ nullable: true })
+  stripeSubscriptionId?: string | null;
+
+  @Column({ nullable: true })
+  stripeSubscriptionStatus?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  planCurrentPeriodEnd?: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

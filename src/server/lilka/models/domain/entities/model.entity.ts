@@ -29,4 +29,10 @@ export class ModelEntity {
 
   @Column({ nullable: true })
   openRouterId?: string;
+
+  @Column('real', { nullable: true })
+  pricePerMTokensIn?: number | null;
+
+  @Column('real', { nullable: true })
+  pricePerMTokensOut?: number | null;
 }

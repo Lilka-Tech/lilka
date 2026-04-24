@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationShareRepository } from '../repositories/conversation-share.repository';
+import { hashToken } from './create-share-link.use-case';
 import { ResolveShareLinkUseCase } from './resolve-share-link.use-case';
 
 @Injectable()
@@ -13,8 +14,10 @@ export class ForkFromShareUseCase {
     private readonly resolveShareLinkUseCase: ResolveShareLinkUseCase,
   ) {}
 
-  async execute(token: string): Promise<{ id: string }> {
+  async execute(token: string, requesterIp = 'local'): Promise<{ id: string }> {
     this.logger.info('input=<token>');
+    const rateAllowed = await this.shareRepo.recordForkAttempt(hashToken(token), requesterIp);
+    if (!rateAllowed) throw new ForbiddenException('Muitas tentativas de fork para este share.');
     const share = await this.resolveShareLinkUseCase.execute(token);
     const allowed = await this.shareRepo.incrementForkCountIfAllowed(share.id);
     if (!allowed) {

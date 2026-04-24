@@ -12,6 +12,8 @@ export class UserProfileFormatter {
       avatarUrl: entity.avatarUrl,
       isLinked: entity.isLinked,
       plan: entity.plan ?? 'free',
+      stripeSubscriptionStatus: entity.stripeSubscriptionStatus ?? null,
+      planCurrentPeriodEnd: entity.planCurrentPeriodEnd ?? null,
     };
   }
 

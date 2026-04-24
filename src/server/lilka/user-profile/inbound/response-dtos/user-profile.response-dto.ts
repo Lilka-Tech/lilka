@@ -10,6 +10,8 @@ const UserProfileResponse = z.object({
   avatarUrl: z.string().nullable(),
   isLinked: z.boolean(),
   plan: PlanEnum,
+  stripeSubscriptionStatus: z.string().nullable().optional(),
+  planCurrentPeriodEnd: z.coerce.date().nullable().optional(),
 });
 
 const PlanQuotaResponse = z.object({

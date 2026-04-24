@@ -18,6 +18,22 @@ export class EnvAdapter {
     return process.env.DATABASE_URL ?? ':memory:';
   }
 
+  get stripeSecretKey(): string {
+    return this.get('STRIPE_SECRET_KEY');
+  }
+
+  get stripeWebhookSecret(): string {
+    return this.get('STRIPE_WEBHOOK_SECRET');
+  }
+
+  get billingSuccessUrl(): string {
+    return this.getOrDefault('BILLING_SUCCESS_URL', 'http://localhost:5173/settings?billing=success');
+  }
+
+  get billingCancelUrl(): string {
+    return this.getOrDefault('BILLING_CANCEL_URL', 'http://localhost:5173/settings?billing=cancelled');
+  }
+
   get<T = string>(key: string): T {
     const v = process.env[key as string] as T | undefined;
     if (v === undefined) {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
+import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { MessageContract } from './domain/contracts/message.contract';
@@ -35,7 +36,7 @@ import { TaskCompletedListener } from './outbound/listeners/task-completed.liste
 import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.mapper';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity]), AgencyModule],
+  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule],
 
   providers: [
     TaskRouter,

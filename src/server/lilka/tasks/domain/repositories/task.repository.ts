@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
-import { TaskEntity, type TaskType } from '../entities/task.entity';
 import type { TaskCreatePayload as TaskCreateData, TaskUpdatePayload as TaskUpdateData } from '../dtos/task.dto';
+import { TaskEntity, type TaskType } from '../entities/task.entity';
 
 @Injectable()
 export class TaskRepository {
@@ -190,14 +190,18 @@ export class TaskRepository {
   async findUsageForAgent(
     agentId: string,
     sinceDate: Date,
+    userProfileId?: string,
   ): Promise<{ executions: number; tokensTotal: number; costUsdTotal: number; durationMsAvg: number | null }> {
-    this.logger.info(`input=${JSON.stringify({ agentId, sinceDate })}`);
-    const rows = await this.repo
+    this.logger.info(`input=${JSON.stringify({ agentId, sinceDate, userProfileId })}`);
+    let query = this.repo
       .createQueryBuilder('task')
       .leftJoin('step_entity', 's', 's.id = task.stepId')
       .where('task.createdAt >= :since', { since: sinceDate })
-      .andWhere('(task.agentId = :agentId OR s.agentId = :agentId)', { agentId })
-      .getMany();
+      .andWhere('(task.agentId = :agentId OR s.agentId = :agentId)', { agentId });
+    if (userProfileId) {
+      query = query.andWhere('(task.userProfileId = :userProfileId OR task.userProfileId IS NULL)', { userProfileId });
+    }
+    const rows = await query.getMany();
 
     let tokensTotal = 0;
     let costUsdTotal = 0;

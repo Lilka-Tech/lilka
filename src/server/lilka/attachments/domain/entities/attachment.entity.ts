@@ -18,6 +18,15 @@ export class AttachmentEntity {
   @Column()
   filePath!: string;
 
+  @Column({ nullable: true })
+  storagePath?: string | null;
+
+  @Column({ nullable: true })
+  sha256?: string | null;
+
+  @Column({ nullable: true })
+  userProfileId?: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

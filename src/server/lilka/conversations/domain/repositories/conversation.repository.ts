@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { ConversationMessageContent, ConversationMessageSchema } from '../dtos/conversation.dto';
 import { ConversationEntity } from '../entities/conversation.entity';
 
 @Injectable()
@@ -19,23 +20,25 @@ export class ConversationRepository {
     const result = await this.repo.find({
       order: { pinned: 'DESC', updatedAt: 'DESC' },
     });
+    const normalized = result.map((entity) => this.normalize(entity));
     this.logger.info('completed');
-    return result;
+    return normalized;
   }
 
   async findById(id: string): Promise<ConversationEntity | null> {
     this.logger.info(`input=${id}`);
     const result = await this.repo.findOne({ where: { id: id as string } });
+    const normalized = result ? this.normalize(result) : null;
     this.logger.info('completed');
-    return result;
+    return normalized;
   }
 
   async create(data: Partial<ConversationEntity>): Promise<ConversationEntity> {
     this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface, targetId: data.targetId })}`);
-    const entity = this.repo.create(data);
+    const entity = this.repo.create({ ...data, messages: data.messages?.map((message) => ConversationMessageSchema.parse(message)) });
     const result = await this.repo.save(entity);
     this.logger.info('completed');
-    return result;
+    return this.normalize(result);
   }
 
   async update(id: string, data: Partial<ConversationEntity>): Promise<void> {
@@ -49,5 +52,13 @@ export class ConversationRepository {
     this.logger.info(`input=${id}`);
     await this.repo.delete(id as string);
     this.logger.info('completed');
+  }
+
+  private normalize(entity: ConversationEntity): ConversationEntity {
+    entity.messages = (entity.messages ?? []).map((message) => ({
+      ...message,
+      content: ConversationMessageContent.normalize(message.content),
+    }));
+    return entity;
   }
 }

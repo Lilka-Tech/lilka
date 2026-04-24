@@ -172,15 +172,20 @@ export class ConversationRouter {
     input: QueryResolveShareLinkInput,
     output: ConversationResponseDto.QueryResolveShareLinkOutput,
   })
-  async resolveShareLink(@Input() data: { token: string }) {
+  async resolveShareLink(@Input() data: { token: string; cursor?: number; limit?: number }) {
     this.logger.info('input=<token>');
     try {
       const share = await this.resolveShareLinkUseCase.execute(data.token);
+      const cursor = data.cursor ?? 0;
+      const limit = data.limit ?? 100;
+      const messages = share.messagesSnapshot.slice(cursor, cursor + limit);
       const result = {
         title: share.title,
         kind: share.kind,
         targetId: share.targetId,
-        messages: share.messagesSnapshot,
+        messages,
+        nextCursor: cursor + limit < share.messagesSnapshot.length ? cursor + limit : null,
+        totalMessages: share.messagesSnapshot.length,
         expiresAt: share.expiresAt,
       };
       this.logger.info('completed');
@@ -195,10 +200,10 @@ export class ConversationRouter {
     input: MutationForkFromShareInput,
     output: ConversationResponseDto.MutationForkFromShareOutput,
   })
-  async forkFromShare(@Input() data: { token: string }) {
+  async forkFromShare(@Input() data: { token: string; requesterIp?: string }) {
     this.logger.info('input=<token>');
     try {
-      const result = await this.forkFromShareUseCase.execute(data.token);
+      const result = await this.forkFromShareUseCase.execute(data.token, data.requesterIp);
       this.logger.info('completed');
       return result;
     } catch (err) {

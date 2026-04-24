@@ -13,6 +13,8 @@ export class ModelFormatter {
       provider: entity.provider ? { id: entity.provider.id, name: entity.provider.name } : null,
       inputModalities: entity.inputModalities ?? null,
       outputModalities: entity.outputModalities ?? null,
+      pricePerMTokensIn: entity.pricePerMTokensIn ?? null,
+      pricePerMTokensOut: entity.pricePerMTokensOut ?? null,
     };
   }
 

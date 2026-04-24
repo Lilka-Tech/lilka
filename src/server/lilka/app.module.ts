@@ -12,6 +12,7 @@ import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AttachmentsModule } from './attachments/attachments.module';
+import { BillingModule } from './billing/billing.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { CoworkModule } from './cowork/cowork.module';
@@ -58,6 +59,7 @@ const DomainModules = [
   AgencyVersionsModule,
   AgentsModule,
   AttachmentsModule,
+  BillingModule,
   CommandsModule,
   ConversationsModule,
   CoworkModule,

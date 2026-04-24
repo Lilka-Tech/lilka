@@ -21,6 +21,7 @@ import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/ag
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
 import { MutationUploadAttachmentInput } from "../../lilka/attachments/inbound/routers/../../domain/dtos/attachment.dto";
 import { AttachmentResponseDto } from "../../lilka/attachments/inbound/routers/../response-dtos/attachment.response-dto";
+import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "@/server/lilka/billing/domain/dtos/billing.dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
@@ -136,6 +137,15 @@ const appRouter = t.router({
     uploadAttachment: publicProcedure
       .input(MutationUploadAttachmentInput)
       .output(AttachmentResponseDto.MutationUploadAttachmentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  billingRouter: t.router({
+    createCheckoutSession: publicProcedure
+      .input(MutationCreateCheckoutSessionInput)
+      .output(CreateCheckoutSessionResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelSubscription: publicProcedure
+      .output(CancelSubscriptionResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({

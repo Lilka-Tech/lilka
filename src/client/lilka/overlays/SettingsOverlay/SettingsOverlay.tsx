@@ -2,22 +2,24 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../components/atoms/Button/index.js';
 import { Icon } from '../../components/atoms/Icon/index.js';
 import { AboutTab } from './tabs/AboutTab.js';
+import { BillingTab } from './tabs/BillingTab.js';
 import { McpTab } from './tabs/McpTab.js';
 import { ModelsTab } from './tabs/ModelsTab.js';
 import { ProvidersTab } from './tabs/ProvidersTab.js';
 
-type TabId = 'models' | 'providers' | 'mcp' | 'about';
+type TabId = 'models' | 'providers' | 'mcp' | 'billing' | 'about';
 
 interface TabDef {
   id: TabId;
   label: string;
-  icon: 'Model' | 'Tool' | 'Web' | 'Settings';
+  icon: 'Model' | 'Tool' | 'Web' | 'Settings' | 'Sparkles';
 }
 
 const TABS: TabDef[] = [
   { id: 'models', label: 'Modelos', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
   { id: 'mcp', label: 'MCP', icon: 'Web' },
+  { id: 'billing', label: 'Billing', icon: 'Sparkles' },
   { id: 'about', label: 'Sobre', icon: 'Settings' },
 ];
 
@@ -154,6 +156,7 @@ export function SettingsOverlay({ onClose }: SettingsOverlayProps) {
             {tab === 'models' ? <ModelsTab /> : null}
             {tab === 'providers' ? <ProvidersTab /> : null}
             {tab === 'mcp' ? <McpTab /> : null}
+            {tab === 'billing' ? <BillingTab /> : null}
             {tab === 'about' ? <AboutTab /> : null}
           </div>
         </div>

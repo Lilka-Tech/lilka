@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
-import { trpc } from '@/client/lilka/service';
+import { trpc, trpcClient } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -35,7 +35,15 @@ export function SharedConversationPage() {
   const navigate = useNavigate();
 
   const shareQuery = trpc.conversationRouter.resolveShareLink.useQuery({ token: token ?? '' }, { enabled: !!token, retry: false });
+  const [messages, setMessages] = useState<NonNullable<typeof shareQuery.data>['messages']>([]);
+  const [nextCursor, setNextCursor] = useState<number | null>(null);
   const forkMutation = trpc.conversationRouter.forkFromShare.useMutation();
+
+  useEffect(() => {
+    if (!shareQuery.data) return;
+    setMessages(shareQuery.data.messages);
+    setNextCursor(shareQuery.data.nextCursor);
+  }, [shareQuery.data]);
 
   if (!token) {
     return <Fallback title="Link inválido" message="Token ausente na URL." />;
@@ -50,7 +58,7 @@ export function SharedConversationPage() {
     return <Fallback title="Link indisponível" message="Nada a exibir." />;
   }
 
-  const { title, messages, expiresAt } = shareQuery.data;
+  const { title, expiresAt } = shareQuery.data;
 
   const handleFork = async () => {
     try {
@@ -60,6 +68,13 @@ export function SharedConversationPage() {
       // TODO: surface via toast — keeping minimal UI for now
       console.error('fork failed', err);
     }
+  };
+
+  const loadMore = async () => {
+    if (nextCursor == null) return;
+    const page = await trpcClient.conversationRouter.resolveShareLink.query({ token, cursor: nextCursor, limit: 100 });
+    setMessages((prev) => [...prev, ...page.messages]);
+    setNextCursor(page.nextCursor);
   };
 
   return (
@@ -82,6 +97,11 @@ export function SharedConversationPage() {
             if (m.role === 'user') return <UserMsg key={key} text={m.content} />;
             return <AgentMsg key={key} agentName={title} agentColor="var(--lk-accent)" agentAvatar={(title[0] ?? '◐').toUpperCase()} body={m.content} />;
           })}
+          {nextCursor != null && (
+            <Button variant="default" size="sm" onClick={() => void loadMore()}>
+              Carregar mais
+            </Button>
+          )}
         </div>
       </div>
     </div>
