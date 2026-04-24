@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
+import { type ConversationMessage, ConversationMessageContent } from '../dtos/conversation.dto';
 import { ConversationShareEntity } from '../entities/conversation-share.entity';
-import type { ConversationMessage } from '../dtos/conversation.dto';
+import { ConversationShareForkAttemptEntity } from '../entities/conversation-share-fork-attempt.entity';
 
 export interface CreateShareData {
   tokenHash: string;
@@ -21,6 +22,8 @@ export class ConversationShareRepository {
     private readonly logger: PinoLogger,
     @InjectRepository(ConversationShareEntity)
     private readonly repo: Repository<ConversationShareEntity>,
+    @InjectRepository(ConversationShareForkAttemptEntity)
+    private readonly attemptRepo: Repository<ConversationShareForkAttemptEntity>,
   ) {}
 
   async create(data: CreateShareData): Promise<ConversationShareEntity> {
@@ -34,6 +37,8 @@ export class ConversationShareRepository {
   async findByTokenHash(tokenHash: string): Promise<ConversationShareEntity | null> {
     this.logger.info(`input=${tokenHash.slice(0, 8)}`);
     const result = await this.repo.findOne({ where: { tokenHash } });
+    if (result)
+      result.messagesSnapshot = result.messagesSnapshot.map((message) => ({ ...message, content: ConversationMessageContent.normalize(message.content) }));
     this.logger.info('completed');
     return result;
   }
@@ -58,6 +63,14 @@ export class ConversationShareRepository {
     }
     await this.repo.update(id, { forkCount: share.forkCount + 1 });
     this.logger.info('completed');
+    return true;
+  }
+
+  async recordForkAttempt(tokenHash: string, requesterIp: string, windowMs = 60 * 60 * 1000, maxAttempts = 20): Promise<boolean> {
+    const since = new Date(Date.now() - windowMs);
+    const count = await this.attemptRepo.count({ where: { tokenHash, requesterIp, createdAt: MoreThan(since) } });
+    if (count >= maxAttempts) return false;
+    await this.attemptRepo.save(this.attemptRepo.create({ tokenHash, requesterIp }));
     return true;
   }
 }

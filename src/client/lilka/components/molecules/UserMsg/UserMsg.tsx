@@ -1,6 +1,8 @@
+import { MessageContent, type RenderableMessageContent } from '../MessageContent';
+
 export interface UserMsgProps {
   /** Message body. Plain text — no markdown rendering for user messages. */
-  text: string;
+  text: RenderableMessageContent;
   /** Two-letter author initials rendered in the right-side avatar circle. */
   authorInitials?: string;
 }
@@ -25,7 +27,7 @@ export function UserMsg({ text, authorInitials = 'YN' }: UserMsgProps) {
           wordBreak: 'break-word',
         }}
       >
-        {text}
+        <MessageContent content={text} />
       </div>
       <div
         style={{

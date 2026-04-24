@@ -31,6 +31,8 @@ export namespace ConversationResponseDto {
     surface: ConversationDto.Surface.optional(),
     targetId: z.string(),
     messages: z.array(ConversationDto.Message),
+    nextCursor: z.number().nullable(),
+    totalMessages: z.number(),
     expiresAt: z.coerce.date(),
   });
 

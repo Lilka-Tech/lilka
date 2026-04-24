@@ -134,6 +134,7 @@ export const MessageStreamInputSchema = z.object({
   taskId: z.string(),
   userPrompt: z.string(),
   agentId: z.string(),
+  content: z.array(z.any()).optional(),
   context: z.object({ currentPath: z.string().optional() }).optional(),
 });
 export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema> & { abortSignal?: AbortSignal };

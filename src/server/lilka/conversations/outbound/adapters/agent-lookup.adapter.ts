@@ -13,6 +13,8 @@ export class AgentLookupAdapter implements AgentLookupContract {
     const model = agent.model
       ? {
           name: agent.model.name,
+          pricePerMTokensIn: agent.model.pricePerMTokensIn ?? null,
+          pricePerMTokensOut: agent.model.pricePerMTokensOut ?? null,
           provider: agent.model.provider
             ? {
                 name: agent.model.provider.name,

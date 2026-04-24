@@ -5,10 +5,24 @@ export namespace MessagesDto {
     currentPath: z.string().optional(),
   });
 
+  export const StreamContentPart = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('text'), text: z.string() }),
+    z.object({ type: z.literal('image'), attachmentId: z.string(), name: z.string(), mimeType: z.string(), size: z.number(), dataUrl: z.string().optional() }),
+    z.object({
+      type: z.literal('file'),
+      attachmentId: z.string(),
+      name: z.string(),
+      mimeType: z.string(),
+      size: z.number(),
+      textPreview: z.string().optional(),
+    }),
+  ]);
+
   export const StreamInput = z.object({
     taskId: z.uuid(),
     userPrompt: z.string().min(1, 'User prompt must not be empty'),
     agentId: z.uuid(),
+    content: z.array(StreamContentPart).optional(),
     context: WorkspaceContext.optional(),
   });
 
@@ -90,7 +104,9 @@ export type UserSettingsSnapshot = {
 export type MessageContentPart = { type: string } & Record<string, unknown>;
 export type MessageProviderOptions = Record<string, unknown>;
 
-export type ParsedUserPrompt = { type: 'text'; text: string } | { type: 'file'; mediaType: string; url: string };
+export type ParsedUserPrompt =
+  | { type: 'text'; text: string }
+  | { type: 'file'; mediaType: string; url: string; dataUrl?: string; textPreview?: string; name?: string };
 
 // --- Subagent execution ---
 export type ExecuteSubagentParams = {

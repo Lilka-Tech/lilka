@@ -14,6 +14,14 @@ export class UserProfileRepository {
     return this.repo.findOne({ where: {} });
   }
 
+  async findByStripeCustomerId(stripeCustomerId: string): Promise<UserProfileEntity | null> {
+    return this.repo.findOne({ where: { stripeCustomerId } });
+  }
+
+  async findByStripeSubscriptionId(stripeSubscriptionId: string): Promise<UserProfileEntity | null> {
+    return this.repo.findOne({ where: { stripeSubscriptionId } });
+  }
+
   createDraft(data: Partial<UserProfileEntity>): UserProfileEntity {
     return this.repo.create(data);
   }

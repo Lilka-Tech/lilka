@@ -1,9 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
+import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AttachmentDto, type UploadAttachmentInput } from '../dtos/attachment.dto';
 import type { AttachmentEntity } from '../entities/attachment.entity';
 import { AttachmentRepository } from '../repositories/attachment.repository';
@@ -23,6 +26,8 @@ export class UploadAttachmentUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: AttachmentRepository,
+    @InjectRepository(UserProfileEntity)
+    private readonly userProfileRepo: Repository<UserProfileEntity>,
   ) {}
 
   async execute(input: UploadAttachmentInput): Promise<AttachmentEntity> {
@@ -42,6 +47,7 @@ export class UploadAttachmentUseCase {
     }
 
     const id = randomUUID();
+    const profile = await this.userProfileRepo.findOne({ where: {} });
     const safeName = sanitizeFilename(input.name);
     const dir = join(BASE_DIR, id);
     await mkdir(dir, { recursive: true });
@@ -53,6 +59,9 @@ export class UploadAttachmentUseCase {
       mimeType: input.mimeType,
       size: buffer.length,
       filePath,
+      storagePath: filePath,
+      sha256: createHash('sha256').update(buffer).digest('hex'),
+      userProfileId: profile?.id,
     });
     this.logger.info(`completed id=${entity.id} size=${entity.size}`);
     return entity;

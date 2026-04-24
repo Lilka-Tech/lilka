@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
 import { FilesystemContract } from '../contracts/filesystem.contract';
 import { ScoutClassifierContract } from '../contracts/scout-classifier.contract';
-import { ScoutCursorRepository } from '../repositories/scout-cursor.repository';
-import { SmartHintService } from '../services/smart-hint.service';
 import type { EnrichedFile, EnrichedFolder, FileMeta } from '../dtos/cowork.dto';
+import { ScoutCursorRepository } from '../repositories/scout-cursor.repository';
+import { ScoutJobRepository } from '../repositories/scout-job.repository';
+import { SmartHintService } from '../services/smart-hint.service';
 
 const MAX_CLASSIFY_BATCH = 50;
 
@@ -16,14 +18,17 @@ export class ListFolderEnrichedUseCase {
     private readonly scout: ScoutClassifierContract,
     private readonly smartHint: SmartHintService,
     private readonly cursorRepo: ScoutCursorRepository,
+    private readonly jobRepo: ScoutJobRepository,
+    private readonly getOrCreateUserProfile: GetOrCreateUserProfileUseCase,
   ) {}
 
   async execute(input: { path: string; classify: boolean }): Promise<EnrichedFolder> {
     this.logger.info(`input=${JSON.stringify(input)}`);
     try {
-      const [files, cursor] = await Promise.all([this.filesystem.listDirectory(input.path), this.cursorRepo.findByPath(input.path)]);
+      const profile = await this.getOrCreateUserProfile.execute();
+      const [files, cursor] = await Promise.all([this.filesystem.listDirectory(input.path), this.cursorRepo.findByPath(input.path, profile.id)]);
       const cursorTime = cursor?.lastSeenAt ?? null;
-      const enriched = input.classify ? await this.enrichWithClassification(files) : files.map((file) => this.toUnclassified(file));
+      const enriched = input.classify ? await this.enrichWithClassification(input.path, files, profile.id) : files.map((file) => this.toUnclassified(file));
       const withFreshness = enriched.map((file) => this.markFreshness(file, cursorTime));
       const smartHint = this.smartHint.build(withFreshness);
 
@@ -35,7 +40,16 @@ export class ListFolderEnrichedUseCase {
     }
   }
 
-  private async enrichWithClassification(files: FileMeta[]): Promise<EnrichedFile[]> {
+  private async enrichWithClassification(path: string, files: FileMeta[], userProfileId: string): Promise<EnrichedFile[]> {
+    const persisted = await this.jobRepo.findCompletedByPath(path, userProfileId);
+    if (persisted?.classificationSnapshot?.length) {
+      const byPath = new Map(persisted.classificationSnapshot.map((entry) => [entry.path, entry.classification]));
+      return files.map((file) => {
+        if (file.isDirectory) return { ...file, classification: null };
+        return { ...file, classification: byPath.get(file.path) ?? null };
+      });
+    }
+
     const classifiable = files.filter((file) => !file.isDirectory).slice(0, MAX_CLASSIFY_BATCH);
     const overflowPaths = new Set(
       files
@@ -45,6 +59,7 @@ export class ListFolderEnrichedUseCase {
     );
 
     const classifications = classifiable.length > 0 ? await this.scout.classify(classifiable) : [];
+    if (classifications.length > 0) await this.jobRepo.markCompleted((await this.jobRepo.enqueue(path, userProfileId, 0)).id, classifications);
     const byPath = new Map(classifications.map((entry) => [entry.path, entry.classification]));
 
     return files.map((file) => {

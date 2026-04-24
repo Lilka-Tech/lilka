@@ -3,7 +3,7 @@ import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.re
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { TaskOrchestratorContract } from '../../domain/contracts/task-orchestrator.contract';
-import type { CreateAgencyTaskInput, CreatedTaskRef, TaskProgressChunk } from '../../domain/dtos/conversation.dto';
+import type { CreateAgencyTaskInput, CreatedTaskRef, TaskExecutionMetrics, TaskProgressChunk } from '../../domain/dtos/conversation.dto';
 
 @Injectable()
 export class TaskOrchestratorAdapter implements TaskOrchestratorContract {
@@ -13,11 +13,12 @@ export class TaskOrchestratorAdapter implements TaskOrchestratorContract {
     private readonly taskStream: TaskStreamService,
   ) {}
 
-  async createRawTask(input: { userPrompt: string; userProfileId: string }): Promise<CreatedTaskRef | null> {
+  async createRawTask(input: { userPrompt: string; userProfileId: string; agentId?: string }): Promise<CreatedTaskRef | null> {
     const task = await this.taskRepository.create({
       type: 'raw',
       input: input.userPrompt,
       userProfileId: input.userProfileId,
+      agentId: input.agentId,
     });
     if (!task) return null;
     return { id: task.id };
@@ -36,6 +37,10 @@ export class TaskOrchestratorAdapter implements TaskOrchestratorContract {
 
   async updateTaskExecutionState(taskId: string, status: 'running' | 'completed' | 'failed' | 'cancelled', output?: string | null): Promise<void> {
     await this.taskRepository.updateExecutionState(taskId, status, output);
+  }
+
+  async updateTaskMetrics(taskId: string, metrics: TaskExecutionMetrics): Promise<void> {
+    await this.taskRepository.updateExecutionMetrics(taskId, metrics);
   }
 
   async executeTask(taskId: string): Promise<void> {

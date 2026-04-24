@@ -16,6 +16,8 @@ export class ModelResponseDto {
       .optional(),
     inputModalities: z.array(z.string()).nullable().optional(),
     outputModalities: z.array(z.string()).nullable().optional(),
+    pricePerMTokensIn: z.number().nullable().optional(),
+    pricePerMTokensOut: z.number().nullable().optional(),
   });
 
   static ModelListResponse = z.array(ModelResponseDto.ModelResponse);

@@ -6,6 +6,7 @@ import { UserProfileServiceContract } from './domain/contracts/user-profile-serv
 import { UserProfileEntity } from './domain/entities/user-profile.entity';
 import { UserProfileRepository } from './domain/repositories/user-profile.repository';
 import { UserProfileService } from './domain/services/user-profile.service';
+import { UserProfileScopeBackfillService } from './domain/services/user-profile-scope-backfill.service';
 import { GetOrCreateUserProfileUseCase } from './domain/use-cases/get-or-create-user-profile.use-case';
 import { LinkUserProfileUseCase } from './domain/use-cases/link-user-profile.use-case';
 import { QueryPlanQuotaUseCase } from './domain/use-cases/query-plan-quota.use-case';
@@ -25,6 +26,7 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
     UnlinkUserProfileUseCase,
     QueryPlanQuotaUseCase,
     UserProfileService,
+    UserProfileScopeBackfillService,
     UserProfileAdapter,
     UserProfileFormatter,
     TaskUsageQueryAdapter,
@@ -37,6 +39,6 @@ import { UserProfileAdapter } from './outbound/adapters/user-profile.adapter';
       useClass: TaskUsageQueryAdapter,
     },
   ],
-  exports: [UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase, LinkUserProfileUseCase],
+  exports: [UserProfileRepository, UserProfileService, UserProfileServiceContract, GetOrCreateUserProfileUseCase, LinkUserProfileUseCase],
 })
 export class UserProfileModule {}

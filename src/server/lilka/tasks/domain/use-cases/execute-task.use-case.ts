@@ -59,7 +59,7 @@ export class ExecuteTaskUseCase {
     await this.updateStatus(task, 'running');
     const abortController = this.abortRegistry.register(task.id);
     const startedAt = Date.now();
-    const usage = { tokensIn: 0, tokensOut: 0 };
+    const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
     let terminalChunk: TaskProgressChunk = { taskId: task.id, type: 'done' };
 
     try {
@@ -69,6 +69,7 @@ export class ExecuteTaskUseCase {
       await this.repo.updateExecutionMetrics(task.id, {
         tokensIn: usage.tokensIn || null,
         tokensOut: usage.tokensOut || null,
+        costUsd: usage.costUsd,
         durationMs: Date.now() - startedAt,
       });
 
@@ -133,7 +134,11 @@ export class ExecuteTaskUseCase {
     this.logger.info(`completed`);
   }
 
-  private async runExecution(task: TaskEntity, usage: { tokensIn: number; tokensOut: number }, abortSignal: AbortSignal): Promise<string> {
+  private async runExecution(
+    task: TaskEntity,
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    abortSignal: AbortSignal,
+  ): Promise<string> {
     if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
 
     const [agency, agencyErr] = await this.agencyService.queryAgencyById(task.agencyId);
@@ -195,7 +200,7 @@ export class ExecuteTaskUseCase {
     taskId: string,
     input: string,
     step: ExecutableAgencyStep,
-    usage: { tokensIn: number; tokensOut: number },
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
   ): Promise<string> {
     const stream = this.messageService.generateStream({
@@ -288,12 +293,22 @@ export class ExecuteTaskUseCase {
     }
   }
 
-  private accumulateUsage(chunk: unknown, usage: { tokensIn: number; tokensOut: number }) {
+  private accumulateUsage(chunk: unknown, usage: { tokensIn: number; tokensOut: number; costUsd: number | null }) {
     if (!chunk || typeof chunk !== 'object' || !('type' in chunk)) return;
-    const c = chunk as { type: string; usage?: { inputTokens?: number; outputTokens?: number; promptTokens?: number; completionTokens?: number } };
+    const c = chunk as {
+      type: string;
+      usage?: {
+        inputTokens?: number;
+        outputTokens?: number;
+        promptTokens?: number;
+        completionTokens?: number;
+        totalInputTokens?: number;
+        totalOutputTokens?: number;
+      };
+    };
     if (c.type !== 'finish' || !c.usage) return;
-    const tokensIn = c.usage.inputTokens ?? c.usage.promptTokens ?? 0;
-    const tokensOut = c.usage.outputTokens ?? c.usage.completionTokens ?? 0;
+    const tokensIn = c.usage.inputTokens ?? c.usage.promptTokens ?? c.usage.totalInputTokens ?? 0;
+    const tokensOut = c.usage.outputTokens ?? c.usage.completionTokens ?? c.usage.totalOutputTokens ?? 0;
     usage.tokensIn += tokensIn;
     usage.tokensOut += tokensOut;
   }

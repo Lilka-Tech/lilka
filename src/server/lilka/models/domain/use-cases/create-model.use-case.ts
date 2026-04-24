@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ModelCreateData } from '../dtos/model.dto';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository } from '../repositories/models.repository';
-import type { ModelCreateData } from '../dtos/model.dto';
 
 @Injectable()
 export class CreateModelUseCase {
@@ -20,6 +20,8 @@ export class CreateModelUseCase {
         supportsTools: data.supportsTools,
         supportsStreaming: data.supportsStreaming,
         contextWindow: data.contextWindow,
+        pricePerMTokensIn: data.pricePerMTokensIn,
+        pricePerMTokensOut: data.pricePerMTokensOut,
       });
       this.logger.info(`completed`);
       return model;

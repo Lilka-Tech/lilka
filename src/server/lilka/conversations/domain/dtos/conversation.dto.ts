@@ -17,9 +17,47 @@ export namespace ConversationDto {
     size: z.number().int().nonnegative(),
   });
 
+  export const TextPart = z.object({
+    type: z.literal('text'),
+    text: z.string().max(100_000),
+  });
+
+  export const ImagePart = z.object({
+    type: z.literal('image'),
+    attachmentId: z.uuid(),
+    name: z.string().max(260),
+    mimeType: z.string().max(200),
+    size: z.number().int().nonnegative(),
+    dataUrl: z.string().max(20_000_000).optional(),
+  });
+
+  export const FilePart = z.object({
+    type: z.literal('file'),
+    attachmentId: z.uuid(),
+    name: z.string().max(260),
+    mimeType: z.string().max(200),
+    size: z.number().int().nonnegative(),
+    textPreview: z.string().max(20_000).optional(),
+  });
+
+  export const MessageContentPart = z.discriminatedUnion('type', [TextPart, ImagePart, FilePart]);
+  export const MessageContent = z
+    .array(MessageContentPart)
+    .max(50)
+    .superRefine((parts, ctx) => {
+      if (parts.length === 0) {
+        ctx.addIssue({ code: 'custom', message: 'Message content must not be empty' });
+        return;
+      }
+      const hasRenderablePart = parts.some((part) => part.type !== 'text' || part.text.trim().length > 0);
+      if (!hasRenderablePart) {
+        ctx.addIssue({ code: 'custom', message: 'Message content must include text or an attachment' });
+      }
+    });
+
   export const Message = z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
-    content: z.string().max(100_000),
+    content: z.union([z.string().max(100_000), MessageContent]).transform((content) => ConversationMessageContent.normalize(content)),
     toolCalls: z.array(ToolCall).max(50).optional(),
     attachments: z.array(AttachmentRef).max(10).optional(),
     handoff: z.string().max(500).optional(),
@@ -63,10 +101,13 @@ export namespace ConversationDto {
 
   export const ResolveShareLinkInput = z.object({
     token: z.string().min(16).max(128),
+    cursor: z.number().int().min(0).optional(),
+    limit: z.number().int().min(1).max(100).default(100),
   });
 
   export const ForkFromShareInput = z.object({
     token: z.string().min(16).max(128),
+    requesterIp: z.string().max(100).optional(),
   });
 
   export const MutationCreateConversationInput = CreateInput;
@@ -87,6 +128,7 @@ export type StreamAssistantReplyInput = z.infer<typeof ConversationDto.StreamAss
 export type ConversationKindInput = z.infer<typeof ConversationDto.Kind>;
 export type ConversationSurfaceInput = z.infer<typeof ConversationDto.Surface>;
 export type ConversationMessageInput = z.infer<typeof ConversationDto.Message>;
+export type ConversationMessageContentPart = z.infer<typeof ConversationDto.MessageContentPart>;
 
 export const ConversationKindSchema = ConversationDto.Kind;
 export const ConversationSurfaceSchema = ConversationDto.Surface;
@@ -106,6 +148,8 @@ export const SubscriptionStreamAssistantReplyInput = ConversationDto.Subscriptio
 
 export const AgentModelRefSchema = z.object({
   name: z.string(),
+  pricePerMTokensIn: z.number().nullable().optional(),
+  pricePerMTokensOut: z.number().nullable().optional(),
   provider: z
     .object({
       name: z.string().optional(),
@@ -132,6 +176,31 @@ export type ConversationCreateData = z.infer<typeof ConversationDto.CreateInput>
 export type ConversationUpdateData = z.infer<typeof ConversationDto.UpdateInput>;
 export type ConversationAppendMessageData = z.infer<typeof ConversationDto.AppendMessageInput>;
 export type ConversationMessage = z.infer<typeof ConversationDto.Message>;
+
+export class ConversationMessageContent {
+  static normalize(content: string | ConversationMessageContentPart[]): ConversationMessageContentPart[] {
+    if (typeof content === 'string') {
+      return content.trim().length > 0 ? [{ type: 'text', text: content }] : [{ type: 'text', text: '' }];
+    }
+    return content;
+  }
+
+  static text(text: string): ConversationMessageContentPart[] {
+    return [{ type: 'text', text }];
+  }
+
+  static toPlainText(content: string | ConversationMessageContentPart[] | null | undefined): string {
+    if (!content) return '';
+    if (typeof content === 'string') return content;
+    return content
+      .map((part) => {
+        if (part.type === 'text') return part.text;
+        return `[arquivo: ${part.name}]`;
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+}
 
 export type TaskProgressChunk = {
   taskId: string;
@@ -172,6 +241,14 @@ export type CreateAgencyTaskInput = z.infer<typeof CreateAgencyTaskInputSchema>;
 export const CreatedTaskRefSchema = z.object({ id: z.string() });
 export type CreatedTaskRef = z.infer<typeof CreatedTaskRefSchema>;
 
+export const TaskExecutionMetricsSchema = z.object({
+  tokensIn: z.number().nullable().optional(),
+  tokensOut: z.number().nullable().optional(),
+  costUsd: z.number().nullable().optional(),
+  durationMs: z.number().nullable().optional(),
+});
+export type TaskExecutionMetrics = z.infer<typeof TaskExecutionMetricsSchema>;
+
 export const MessageStreamContextSchema = z.object({
   currentPath: z.string().optional(),
 });
@@ -180,6 +257,7 @@ export const MessageStreamInputSchema = z.object({
   taskId: z.uuid(),
   userPrompt: z.string().min(1),
   agentId: z.uuid(),
+  content: ConversationDto.MessageContent.optional(),
   context: MessageStreamContextSchema.optional(),
 });
 

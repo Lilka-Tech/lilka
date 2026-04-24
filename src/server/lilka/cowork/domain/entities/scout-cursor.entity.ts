@@ -8,13 +8,16 @@ import { Column, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 
  * actively clicks/opens it, not on background hover).
  */
 @Entity()
+@Index(['userProfileId', 'path'], { unique: true })
 export class ScoutCursorEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Index({ unique: true })
   @Column()
   path!: string;
+
+  @Column({ nullable: true })
+  userProfileId?: string | null;
 
   @Column({ type: 'datetime' })
   lastSeenAt!: Date;

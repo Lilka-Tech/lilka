@@ -41,8 +41,10 @@ export class AiSdkMapper {
       content: currentPrompt.map((part) => {
         if (part.type === 'text') return { type: 'text', text: part.text };
         if (part.type !== 'file') return { type: 'text', text: '' };
-        if (part.mediaType?.startsWith('image/')) return { type: 'image', image: part.url };
-        return { type: 'text', text: part.url };
+        if (part.mediaType?.startsWith('image/') && part.dataUrl) return { type: 'image', image: part.dataUrl };
+        const label = part.name ? `Arquivo: ${part.name}` : 'Arquivo anexado';
+        const preview = part.textPreview ? `\n\n${part.textPreview}` : part.url;
+        return { type: 'text', text: `${label}\nMIME: ${part.mediaType}${preview ? `\n${preview}` : ''}` };
       }),
     } as ModelMessage;
 

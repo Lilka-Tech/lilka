@@ -1,3 +1,4 @@
+import rawBody from '@fastify/raw-body';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -9,6 +10,13 @@ export class CreateNestAppHelper {
     const app = await NestFactory.create<NestFastifyApplication>(module as Parameters<typeof NestFactory.create>[0], new FastifyAdapter(), {
       bufferLogs: options.bufferLogs ?? true,
       logger: options.logLevels ?? ['log', 'error', 'warn', 'debug', 'verbose'],
+    });
+
+    await app.register(rawBody, {
+      field: 'rawBody',
+      global: false,
+      routes: ['/webhook/stripe'],
+      runFirst: true,
     });
 
     app.useLogger(app.get(Logger));
