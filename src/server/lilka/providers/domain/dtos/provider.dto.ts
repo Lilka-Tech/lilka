@@ -31,7 +31,6 @@ export const MutationUpdateProviderInput = ProviderDtoHelper.MutationUpdateProvi
 export const MutationDeleteProviderInput = ProviderDtoHelper.MutationDeleteProviderInput;
 export const QueryProviderByIdInput = ProviderDtoHelper.QueryProviderByIdInput;
 
-
 export const ProviderCreateDataSchema = z.object({
   name: z.custom<ProviderName>(),
   baseUrl: z.string(),

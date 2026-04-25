@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { AGENCY_FIXTURES } from '../fixtures/agencies.fixture';
 import type { Seeder } from '../seed.types';
 
@@ -48,9 +48,7 @@ export class AgencySeeder implements Seeder {
       // Valida que todos os agentes referenciados existem. Não faz wiring.
       for (const agentName of fixture.agentNames) {
         if (!agentByName.has(agentName)) {
-          throw new Error(
-            `Agency "${fixture.name}" references missing agent "${agentName}". Run AgentSeeder first.`,
-          );
+          throw new Error(`Agency "${fixture.name}" references missing agent "${agentName}". Run AgentSeeder first.`);
         }
       }
 
@@ -60,11 +58,7 @@ export class AgencySeeder implements Seeder {
         outputFormat: 'md',
         enableDirectChat: false,
       });
-      this.logger.log(
-        `created agency "${fixture.name}" (agent-to-step wiring deferred; references: ${fixture.agentNames.join(
-          ', ',
-        )})`,
-      );
+      this.logger.log(`created agency "${fixture.name}" (agent-to-step wiring deferred; references: ${fixture.agentNames.join(', ')})`);
     }
   }
 

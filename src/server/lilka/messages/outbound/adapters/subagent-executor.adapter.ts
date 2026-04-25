@@ -6,10 +6,14 @@ import { AiPort } from '@/server/shared/ports/ai.port';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
-import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
-import type { ModelSnapshot } from '../../domain/dtos/messages.dto';
-import type { SubagentStreamEvent } from '../../domain/dtos/messages.dto';
-import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentToolCallArgs } from '../../domain/dtos/messages.dto';
+import type {
+  AgentSnapshot,
+  ExecuteSubagentParams,
+  ExecuteTeamParams,
+  ModelSnapshot,
+  SubagentStreamEvent,
+  SubagentToolCallArgs,
+} from '../../domain/dtos/messages.dto';
 import { SUBAGENT_TOOL_NAMES } from '../../domain/dtos/messages.dto';
 
 @Injectable()

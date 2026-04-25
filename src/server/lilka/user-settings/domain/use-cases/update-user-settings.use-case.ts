@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { UserSettingsUpdateData } from '../dtos/user-settings.dto';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
-import type { UserSettingsUpdateData } from '../dtos/user-settings.dto';
 import { GetUserSettingsByIdUseCase } from './get-user-settings-by-id.use-case';
 
 @Injectable()

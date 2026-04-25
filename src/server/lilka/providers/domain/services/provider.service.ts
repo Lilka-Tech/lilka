@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ProviderCreateData, ProviderUpdateData, SyncAllModelsResult } from '../dtos/provider.dto';
 import type { ProviderEntity } from '../entities/provider.entity';
-import type { ProviderCreateData } from '../dtos/provider.dto';
-import type { ProviderUpdateData } from '../dtos/provider.dto';
-import type { SyncAllModelsResult } from '../dtos/provider.dto';
 import { CreateProviderUseCase } from '../use-cases/create-provider.use-case';
 import { DeleteProviderUseCase } from '../use-cases/delete-provider.use-case';
 import { QueryProviderByIdUseCase } from '../use-cases/query-provider-by-id.use-case';
@@ -11,9 +9,7 @@ import { QueryProvidersUseCase } from '../use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from '../use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from '../use-cases/update-provider.use-case';
 
-export type { ProviderCreateData } from '../dtos/provider.dto';
-export type { ProviderUpdateData } from '../dtos/provider.dto';
-export type { SyncAllModelsResult } from '../dtos/provider.dto';
+export type { ProviderCreateData, ProviderUpdateData, SyncAllModelsResult } from '../dtos/provider.dto';
 
 @Injectable()
 export class ProviderService {

@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { In, IsNull, type Repository } from 'typeorm';
-import { StepEntity } from '../entities/step.entity';
 import type { StepCreateData, StepUpdateData } from '../dtos/step.dto';
+import { StepEntity } from '../entities/step.entity';
 
 export type { StepCreateData, StepUpdateData };
 

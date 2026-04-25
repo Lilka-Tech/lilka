@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ProviderCreateData } from '../dtos/provider.dto';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository } from '../repositories/providers.repository';
-import type { ProviderCreateData } from '../dtos/provider.dto';
 
 @Injectable()
 export class CreateProviderUseCase {

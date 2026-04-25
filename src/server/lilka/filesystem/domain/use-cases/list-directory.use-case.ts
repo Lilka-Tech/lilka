@@ -2,8 +2,8 @@ import { opendir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { FileValidationService } from '../services/file-validation.service';
 import type { DirectoryEntry } from '../dtos/filesystem.dto';
+import { FileValidationService } from '../services/file-validation.service';
 
 type NodeErrnoLike = {
   code?: string | number;

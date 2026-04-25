@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import type { CommandCreateData } from '../dtos/command.dto';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
-import type { CommandCreateData } from '../dtos/command.dto';
 
 export type { CommandCreateData };
 

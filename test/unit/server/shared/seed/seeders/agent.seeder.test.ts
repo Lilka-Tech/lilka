@@ -49,12 +49,7 @@ function buildSeeder() {
   const createAgent = new FakeCreateAgent();
   const queryModels = new FakeQueryModels();
   const queryTools = new FakeQueryTools();
-  const seeder = new AgentSeeder(
-    queryAgents as any,
-    createAgent as any,
-    queryModels as any,
-    queryTools as any,
-  );
+  const seeder = new AgentSeeder(queryAgents as any, createAgent as any, queryModels as any, queryTools as any);
   return { seeder, queryAgents, createAgent, queryModels, queryTools };
 }
 
@@ -123,9 +118,7 @@ describe('AgentSeeder', () => {
     await seeder.run();
     const call = createAgent.created.find((a) => a.name === 'Code Reviewer');
     expect(call).toBeDefined();
-    const expectedIds = ['readFile', 'grep']
-      .map((n) => queryTools.existing.find((t) => t.name === n)?.id)
-      .filter(Boolean) as string[];
+    const expectedIds = ['readFile', 'grep'].map((n) => queryTools.existing.find((t) => t.name === n)?.id).filter(Boolean) as string[];
     expect(call?.toolPermissions?.map((p) => p.toolId).sort()).toEqual([...expectedIds].sort());
   });
 

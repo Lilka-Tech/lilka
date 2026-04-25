@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { StepContract } from '../contracts/step.contract';
+import type { AgencyCreateData } from '../dtos/agency.dto';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
-import type { AgencyCreateData } from '../dtos/agency.dto';
 import { QueryAgencyByIdUseCase } from './query-agency-by-id.use-case';
 
 export type { AgencyCreateData };

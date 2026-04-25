@@ -93,12 +93,7 @@ export function EmptyState({ icon: IconComponent, title, description, actions, c
       {actions && actions.length > 0 && (
         <div style={actionsRowStyle}>
           {actions.map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              onClick={action.onClick}
-              style={action.variant === 'primary' ? primaryButtonStyle : secondaryButtonStyle}
-            >
+            <button key={action.label} type="button" onClick={action.onClick} style={action.variant === 'primary' ? primaryButtonStyle : secondaryButtonStyle}>
               {action.label}
             </button>
           ))}

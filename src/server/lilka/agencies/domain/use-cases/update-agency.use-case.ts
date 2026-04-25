@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { AgencyUpdateData } from '../dtos/agency.dto';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
-import type { AgencyUpdateData } from '../dtos/agency.dto';
 import { QueryAgencyByIdUseCase } from './query-agency-by-id.use-case';
 
 export type { AgencyUpdateData };

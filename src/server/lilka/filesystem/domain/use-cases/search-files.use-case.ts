@@ -3,8 +3,8 @@ import { normalize, relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PinoLogger } from 'nestjs-pino';
-import { FileValidationService } from '../services/file-validation.service';
 import type { SearchResult } from '../dtos/filesystem.dto';
+import { FileValidationService } from '../services/file-validation.service';
 
 const SEARCH_MAX_RESULTS = 100;
 const SEARCH_INCLUDE_EXTENSIONS = [

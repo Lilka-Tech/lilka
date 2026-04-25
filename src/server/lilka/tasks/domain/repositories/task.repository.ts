@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
-import { TaskEntity, type TaskType } from '../entities/task.entity';
 import type { TaskCreatePayload as TaskCreateData, TaskUpdatePayload as TaskUpdateData } from '../dtos/task.dto';
+import { TaskEntity, type TaskType } from '../entities/task.entity';
 
 @Injectable()
 export class TaskRepository {
