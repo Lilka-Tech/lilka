@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
+import type { ModelSyncSummary, ModelTransactionalRepository, ProviderModelIndex } from '../dtos/model.dto';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository } from '../repositories/models.repository';
-import type { ModelSyncSummary } from '../dtos/model.dto';
-import type { ModelTransactionalRepository } from '../dtos/model.dto';
-import type { ProviderModelIndex } from '../dtos/model.dto';
 
 @Injectable()
 export class SyncProviderModelsUseCase {

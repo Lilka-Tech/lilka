@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { TerminalService } from '../services/terminal.service';
 import type { TerminalOutput } from '../dtos/terminal.dto';
+import { TerminalService } from '../services/terminal.service';
 
 @Injectable()
 export class SubscribeTerminalOutputUseCase {

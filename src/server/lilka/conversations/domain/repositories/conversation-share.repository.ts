@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { IsNull, Repository } from 'typeorm';
-import { ConversationShareEntity } from '../entities/conversation-share.entity';
 import type { ConversationMessage } from '../dtos/conversation.dto';
+import { ConversationShareEntity } from '../entities/conversation-share.entity';
 
 export interface CreateShareData {
   tokenHash: string;

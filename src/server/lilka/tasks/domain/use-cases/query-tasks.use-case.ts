@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { QueryTasksFilter } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import type { QueryTasksFilter } from '../dtos/task.dto';
 
 export type { QueryTasksFilter };
 

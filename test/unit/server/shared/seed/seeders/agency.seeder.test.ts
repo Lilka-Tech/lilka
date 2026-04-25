@@ -74,9 +74,7 @@ describe('AgencySeeder', () => {
     queryAgencies.existing.push({ id: 'existing', name: AGENCY_FIXTURES[0].name });
     await seeder.run();
     expect(createAgency.created).toHaveLength(AGENCY_FIXTURES.length - 1);
-    expect(
-      createAgency.created.find((a) => a.name === AGENCY_FIXTURES[0].name),
-    ).toBeUndefined();
+    expect(createAgency.created.find((a) => a.name === AGENCY_FIXTURES[0].name)).toBeUndefined();
   });
 
   it('skips all when every fixture already exists', async () => {
@@ -92,11 +90,7 @@ describe('AgencySeeder', () => {
     const missingAgent = AGENCY_FIXTURES[0].agentNames[0];
     const agencyName = AGENCY_FIXTURES[0].name;
 
-    await expect(seeder.run()).rejects.toThrow(
-      new RegExp(
-        `Agency "${agencyName}" references missing agent "${missingAgent}"\\. Run AgentSeeder first\\.`,
-      ),
-    );
+    await expect(seeder.run()).rejects.toThrow(new RegExp(`Agency "${agencyName}" references missing agent "${missingAgent}"\\. Run AgentSeeder first\\.`));
     expect(createAgency.created).toHaveLength(0);
   });
 

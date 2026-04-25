@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AgencyRestorerContract } from '../contracts/agency-restorer.contract';
+import type { SnapshotData } from '../dtos/agency-version.dto';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
 import { AgencyVersionRepository } from '../repositories/agency-version.repository';
-import type { SnapshotData } from '../dtos/agency-version.dto';
 
 @Injectable()
 export class RevertToVersionUseCase {

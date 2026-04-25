@@ -1,10 +1,6 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import type { AgentSnapshot, ModelSnapshot, ParsedUserPrompt, TaskSnapshot, UserSettingsSnapshot } from '../dtos/messages.dto';
 import { MediaTypeHelper } from '../helpers/media-type.helper';
-import type { AgentSnapshot } from '../dtos/messages.dto';
-import type { ModelSnapshot } from '../dtos/messages.dto';
-import type { ParsedUserPrompt } from '../dtos/messages.dto';
-import type { TaskSnapshot } from '../dtos/messages.dto';
-import type { UserSettingsSnapshot } from '../dtos/messages.dto';
 
 @Injectable()
 export class MessageValidationService {

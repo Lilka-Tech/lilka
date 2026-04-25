@@ -102,11 +102,13 @@ export const SubscriptionStreamAssistantReplyInput = ConversationDto.Subscriptio
 
 export const AgentModelRefSchema = z.object({
   name: z.string(),
-  provider: z.object({
-    name: z.string().optional(),
-    apiKey: z.string().optional(),
-    baseUrl: z.string().optional(),
-  }).optional(),
+  provider: z
+    .object({
+      name: z.string().optional(),
+      apiKey: z.string().optional(),
+      baseUrl: z.string().optional(),
+    })
+    .optional(),
 });
 export type AgentModelRef = z.infer<typeof AgentModelRefSchema>;
 

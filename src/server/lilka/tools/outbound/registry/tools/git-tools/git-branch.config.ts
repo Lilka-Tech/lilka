@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { GitValidationService } from '@server/lilka/tools/domain/services/git-validation.service';
 import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import { GitValidationService } from '@server/lilka/tools/domain/services/git-validation.service';
 import { BashAdapter } from '@server/lilka/tools/outbound/adapters/bash.adapter';
 
 @Injectable()

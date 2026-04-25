@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import type { CommandUpdateData } from '../dtos/command.dto';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
-import type { CommandUpdateData } from '../dtos/command.dto';
 import { QueryCommandByIdUseCase } from './query-command-by-id.use-case';
 
 export type { CommandUpdateData };

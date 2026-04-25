@@ -50,18 +50,14 @@ export class AgentSeeder implements Seeder {
 
       const modelId = modelIdByName.get(fixture.modelName);
       if (fixture.modelName && !modelId) {
-        this.logger.warn(
-          `agent "${fixture.name}" references unknown model "${fixture.modelName}" — creating without model`,
-        );
+        this.logger.warn(`agent "${fixture.name}" references unknown model "${fixture.modelName}" — creating without model`);
       }
 
       const toolPermissions = fixture.toolNames
         .map((toolName) => {
           const toolId = toolIdByName.get(toolName);
           if (!toolId) {
-            this.logger.warn(
-              `agent "${fixture.name}" references unknown tool "${toolName}" — skipping this tool`,
-            );
+            this.logger.warn(`agent "${fixture.name}" references unknown tool "${toolName}" — skipping this tool`);
             return null;
           }
           return { toolId };

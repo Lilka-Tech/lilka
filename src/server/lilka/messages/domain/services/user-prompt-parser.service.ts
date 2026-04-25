@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { DEFAULT_MEDIA_TYPE, FILE_PATH_REGEX, MEDIA_TYPE_MAP, URL_REGEX } from '../helpers/file-content.helper';
 import { ParsedUserPrompt } from '../dtos/messages.dto';
+import { DEFAULT_MEDIA_TYPE, FILE_PATH_REGEX, MEDIA_TYPE_MAP, URL_REGEX } from '../helpers/file-content.helper';
 
 interface AttachmentMatch {
   match: string;

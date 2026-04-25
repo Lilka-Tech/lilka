@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import type { SkillUpdateData } from '../dtos/skill.dto';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepository } from '../repositories/skill.repository';
-import type { SkillUpdateData } from '../dtos/skill.dto';
 
 export type { SkillUpdateData };
 

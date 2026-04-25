@@ -5,10 +5,10 @@ import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
+import type { TaskProgressChunk } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskStreamService } from '../services/task-stream.service';
-import type { TaskProgressChunk } from '../dtos/task.dto';
 
 class TaskCancelledError extends Error {
   constructor() {

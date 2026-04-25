@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CallSettings, ModelMessage } from 'ai';
-import { MessageEntity } from '../../domain/entities/message.entity';
-import type { AgentSnapshot } from '../../domain/dtos/messages.dto';
+import type { AgentSnapshot, UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
 import { ParsedUserPrompt } from '../../domain/dtos/messages.dto';
-import type { UserSettingsSnapshot } from '../../domain/dtos/messages.dto';
+import { MessageEntity } from '../../domain/entities/message.entity';
 
 @Injectable()
 export class AiSdkMapper {

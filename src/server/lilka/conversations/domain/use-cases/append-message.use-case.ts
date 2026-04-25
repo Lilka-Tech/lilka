@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { ConversationAppendMessageData } from '../dtos/conversation.dto';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationShareRepository } from '../repositories/conversation-share.repository';
-import type { ConversationAppendMessageData } from '../dtos/conversation.dto';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 export type { ConversationAppendMessageData };
