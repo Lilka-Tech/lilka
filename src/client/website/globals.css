@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #000000;
+    --surface: #111111;
+    --primary: #ff6b1a;
+    --fg: #ffffff;
+    --fg-muted: #a3a3a3;
+  }
+  body {
+    @apply bg-bg text-fg font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-display tracking-tight;
+  }
+}
