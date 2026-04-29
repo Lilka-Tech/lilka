@@ -9,7 +9,7 @@ import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console
 import { trpc } from '@/client/lilka/service';
 import { AgentConfigView } from './AgentConfigView';
 
-const AGENTS_RAIL_W = 232;
+const AGENTS_RAIL_W = 280;
 
 const splitStyle: CSSProperties = {
   flex: 1,
@@ -35,7 +35,7 @@ const dialogBackdropStyle: CSSProperties = {
 };
 
 const dialogStyle: CSSProperties = {
-  width: 500,
+  width: 640,
   maxWidth: '92vw',
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
@@ -140,20 +140,20 @@ function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
             <textarea
-              rows={2}
+              rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="O que este agente faz?"
-              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', resize: 'vertical', fontSize: 12 }}
+              style={{ ...inputStyle, padding: '10px 12px', minHeight: 86, height: 'auto', resize: 'vertical', fontSize: 12 }}
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>System prompt</span>
             <textarea
-              rows={4}
+              rows={6}
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
-              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', resize: 'vertical', fontSize: 12, lineHeight: 1.5 }}
+              style={{ ...inputStyle, padding: '10px 12px', minHeight: 150, height: 'auto', resize: 'vertical', fontSize: 12, lineHeight: 1.5 }}
             />
           </label>
 
@@ -177,7 +177,7 @@ function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
  * AgentsView — 232px rail (list of agents) + main `AgentConfigView` pane.
  * Auto-selects the first agent on first render.
  */
-export function AgentsView() {
+export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [newAgentOpen, setNewAgentOpen] = useState(false);
@@ -293,7 +293,7 @@ export function AgentsView() {
           </div>
         </aside>
         {selected ? (
-          <AgentConfigView agent={selected} onSelectAgent={setSelectedId} />
+          <AgentConfigView agent={selected} onSelectAgent={setSelectedId} onOpenSkills={onOpenSkills} />
         ) : (
           <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
             {agentsQuery.isLoading ? 'Carregando agentes…' : 'Selecione um agente.'}

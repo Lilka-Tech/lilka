@@ -19,6 +19,7 @@ type TabId = 'config' | 'prompt' | 'skills' | 'playground' | 'runs';
 export interface AgentConfigViewProps {
   agent: AgentResponse;
   onSelectAgent?: (agentId: string) => void;
+  onOpenSkills?: () => void;
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
@@ -81,7 +82,7 @@ const tabBtnBase: CSSProperties = {
  * AgentConfigView — header (avatar, name, stats) + 5-tab interior.
  * Mirrors mock `AgentConfigView` (agent-config.jsx:3-69).
  */
-export function AgentConfigView({ agent, onSelectAgent }: AgentConfigViewProps) {
+export function AgentConfigView({ agent, onSelectAgent, onOpenSkills }: AgentConfigViewProps) {
   const [tab, setTab] = useState<TabId>('config');
   const saveController = useAgentSaveController(agent.id);
   const utils = trpc.useUtils();
@@ -200,7 +201,7 @@ export function AgentConfigView({ agent, onSelectAgent }: AgentConfigViewProps) 
       <div style={{ flex: 1, overflow: 'hidden', background: 'var(--lk-bg-2)' }}>
         {tab === 'config' && <ConfigTab agent={agent} />}
         {tab === 'prompt' && <PromptTab agent={agent} />}
-        {tab === 'skills' && <SkillsTab agent={agent} />}
+        {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
         {tab === 'playground' && <PlaygroundTab agent={agent} />}
         {tab === 'runs' && <RunsTab agent={agent} />}
       </div>

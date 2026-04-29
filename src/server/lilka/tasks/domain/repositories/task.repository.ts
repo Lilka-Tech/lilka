@@ -62,6 +62,8 @@ export class TaskRepository {
       userProfileId: data.userProfileId,
       agentId: data.agentId,
       status: 'pending',
+      completedStepIds: [],
+      stepExecutions: [],
     });
     const saved = await this.repo.save(task);
     const result = await this.findById(saved.id);
@@ -83,6 +85,8 @@ export class TaskRepository {
         userProfileId: input.userProfileId,
         agentId: input.agentId,
         status: 'pending',
+        completedStepIds: [],
+        stepExecutions: [],
       }),
     );
     const saved = await this.repo.save(tasks);
@@ -145,6 +149,7 @@ export class TaskRepository {
     await this.repo.update(id as string, {
       status: 'pending',
       completedStepIds: [],
+      stepExecutions: [],
       output: null,
     });
     this.logger.info('completed');

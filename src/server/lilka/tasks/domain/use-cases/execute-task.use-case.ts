@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AgencyContract } from '../contracts/agency.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
-import type { TaskProgressChunk } from '../dtos/task.dto';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskProgressChunk } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
@@ -27,11 +28,18 @@ class TaskTimedOutError extends Error {
 }
 
 type ExecutableAgencyStep = SharedAgencyStep & {
-  agent: { id: string };
+  agent: { id: string; name?: string | null };
 };
 
 type QualityGateResult = {
   passed: boolean;
+  feedback: string;
+};
+
+type QualityGateBypass = {
+  stepName: string;
+  attempt: number;
+  maxRetries: number;
   feedback: string;
 };
 
@@ -46,6 +54,7 @@ export class ExecuteTaskUseCase {
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly stream: TaskStreamService,
     private readonly taskProgressSerializer: TaskProgressSerializerContract,
+    private readonly queryVersionsByAgencyUseCase?: QueryVersionsByAgencyUseCase,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -145,9 +154,12 @@ export class ExecuteTaskUseCase {
     if (agencyErr || !agency) throw new Error(`Agency ${task.agencyId} not found`);
 
     const steps = [...agency.steps].filter((step): step is ExecutableAgencyStep => Boolean(step.agent?.id)).sort((a, b) => a.order - b.order);
+    await this.persistVersionSnapshot(task.id, agency.id, steps);
     const stepIndexById = new Map(steps.map((step, index) => [step.id, index]));
     const attemptsByQualityGate = new Map<string, number>();
+    const qualityGateBypasses: QualityGateBypass[] = [];
     const completedStepIds = new Set<string>();
+    const stepExecutions = [...(task.stepExecutions ?? [])];
 
     let currentInput = task.input;
     let stepIndex = 0;
@@ -167,9 +179,28 @@ export class ExecuteTaskUseCase {
       if (step.isQualityGate) attemptsByQualityGate.set(step.id, attempt);
 
       this.publishStepStart(task.id, step, attempt);
-      currentInput = await this.executeStep(task.id, currentInput, step, usage, abortSignal);
+      this.upsertStepExecution(stepExecutions, this.toRunningStepExecution(step, currentInput, attempt));
+      await this.repo.update({ id: task.id, stepId: step.id, stepExecutions });
+      try {
+        currentInput = await this.executeStep(task.id, currentInput, step, usage, abortSignal);
+      } catch (error) {
+        this.upsertStepExecution(stepExecutions, {
+          ...this.toRunningStepExecution(step, currentInput, attempt),
+          output: error instanceof Error ? error.message : String(error),
+          status: 'failed',
+          completedAt: new Date().toISOString(),
+        });
+        await this.repo.update({ id: task.id, stepId: step.id, stepExecutions });
+        throw error;
+      }
       completedStepIds.add(step.id);
-      await this.repo.update({ id: task.id, completedStepIds: [...completedStepIds], stepId: step.id });
+      this.upsertStepExecution(stepExecutions, {
+        ...this.toRunningStepExecution(step, stepExecutions.find((record) => record.stepId === step.id)?.input ?? task.input, attempt),
+        output: currentInput,
+        status: 'completed',
+        completedAt: new Date().toISOString(),
+      });
+      await this.repo.update({ id: task.id, completedStepIds: [...completedStepIds], stepId: step.id, stepExecutions });
       this.publishStepDone(task.id, step, attempt);
 
       if (step.isQualityGate) {
@@ -178,7 +209,15 @@ export class ExecuteTaskUseCase {
         if (!gate.passed) {
           const maxRetries = step.maxRetries ?? 3;
           if (attempt >= maxRetries) {
-            throw new Error(`Quality gate "${step.name}" failed after ${maxRetries} attempt(s): ${gate.feedback}`);
+            qualityGateBypasses.push({
+              stepName: step.name,
+              attempt,
+              maxRetries,
+              feedback: gate.feedback,
+            });
+            currentInput = this.buildBypassInput(task.input, gate.feedback, currentInput, step.name, attempt, maxRetries);
+            stepIndex += 1;
+            continue;
           }
           const returnIndex = step.returnToStepId ? stepIndexById.get(step.returnToStepId) : undefined;
           if (returnIndex === undefined) {
@@ -193,7 +232,60 @@ export class ExecuteTaskUseCase {
       stepIndex += 1;
     }
 
-    return currentInput;
+    const finalOutput = this.appendBypassSummary(currentInput, qualityGateBypasses);
+    if (qualityGateBypasses.length > 0) {
+      this.updateLastCompletedStepOutput(stepExecutions, finalOutput);
+      await this.repo.update({ id: task.id, stepExecutions });
+    }
+    return finalOutput;
+  }
+
+  private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
+    const versions = this.queryVersionsByAgencyUseCase ? await this.queryVersionsByAgencyUseCase.execute(agencyId) : [];
+    const current = versions.find((version) => version.isCurrent) ?? versions[0] ?? null;
+    const agentVersions: AgentVersionSnapshot[] = steps.map((step) => ({
+      stepId: step.id,
+      agentId: step.agent?.id ?? null,
+      agentName: step.agent?.name ?? null,
+      agentVersionId: null,
+      agentVersionLabel: 'v1',
+    }));
+    await this.repo.update({
+      id: taskId,
+      agencyVersionId: current?.id ?? null,
+      agencyVersionLabel: current?.versionLabel ?? 'draft',
+      agentVersions,
+    });
+  }
+
+  private toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number): StepExecutionRecord {
+    return {
+      stepId: step.id,
+      stepName: step.name,
+      agentId: step.agent.id,
+      agentName: step.agent.name ?? null,
+      agentVersionId: null,
+      agentVersionLabel: 'v1',
+      input,
+      output: null,
+      status: 'running',
+      attempt,
+      startedAt: new Date().toISOString(),
+      validation: { status: 'pending' },
+    };
+  }
+
+  private upsertStepExecution(records: StepExecutionRecord[], next: StepExecutionRecord): void {
+    const index = records.findIndex((record) => record.stepId === next.stepId);
+    if (index === -1) {
+      records.push(next);
+      return;
+    }
+    records[index] = {
+      ...records[index],
+      ...next,
+      validation: records[index].validation ?? next.validation,
+    };
   }
 
   private async executeStep(
@@ -399,5 +491,50 @@ export class ExecuteTaskUseCase {
       '',
       'Retome a partir deste feedback e produza uma nova versão corrigida.',
     ].join('\n');
+  }
+
+  private buildBypassInput(originalInput: string, feedback: string, failedReviewOutput: string, stepName: string, attempt: number, maxRetries: number): string {
+    return [
+      'A etapa de condição atingiu o limite de retries e foi liberada por bypass.',
+      '',
+      `Step de condição: ${stepName}`,
+      `Tentativas: ${attempt}/${maxRetries}`,
+      '',
+      'Solicitação original:',
+      originalInput,
+      '',
+      'Feedback final da condição:',
+      feedback,
+      '',
+      'Saída completa da condição:',
+      failedReviewOutput,
+      '',
+      'Continue para o próximo passo e mantenha explícito no resultado final que houve bypass da condição.',
+    ].join('\n');
+  }
+
+  private appendBypassSummary(output: string, bypasses: QualityGateBypass[]): string {
+    if (bypasses.length === 0) return output;
+    return [
+      output,
+      '',
+      '---',
+      'Bypass de condição aplicado:',
+      ...bypasses.map(
+        (bypass) =>
+          `- ${bypass.stepName}: falhou ${bypass.attempt}/${bypass.maxRetries} tentativa(s) e foi liberado por bypass. Feedback final: ${bypass.feedback}`,
+      ),
+    ].join('\n');
+  }
+
+  private updateLastCompletedStepOutput(stepExecutions: StepExecutionRecord[], output: string): void {
+    for (let index = stepExecutions.length - 1; index >= 0; index -= 1) {
+      if (stepExecutions[index].status !== 'completed') continue;
+      stepExecutions[index] = {
+        ...stepExecutions[index],
+        output,
+      };
+      return;
+    }
   }
 }

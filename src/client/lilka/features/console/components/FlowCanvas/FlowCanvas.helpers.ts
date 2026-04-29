@@ -105,10 +105,11 @@ export function autoLayout(steps: StepResponse[]): FlowLayout {
 
     const children = sortByOrder(grouped.get(step.id) ?? []);
     if (children.length > 0) {
-      // Stack branches vertically right of the parent.
-      const groupX = cursorX + AGENT_NODE_W + 80;
+      // Stack branches directly below the parent step so the parallel work is
+      // visually attached to the step that fans it out.
+      const groupX = cursorX;
       const totalH = children.length * AGENT_NODE_H + (children.length - 1) * PARALLEL_ROW_GAP;
-      const groupY = ROW_Y - (totalH - AGENT_NODE_H) / 2;
+      const groupY = ROW_Y + AGENT_NODE_H + PARALLEL_ROW_GAP;
       const childIds: string[] = [];
       children.forEach((child, i) => {
         const childPos: NodePosition = {
@@ -129,7 +130,7 @@ export function autoLayout(steps: StepResponse[]): FlowLayout {
           h: totalH + PARALLEL_PAD * 2,
         },
       });
-      cursorX = groupX + AGENT_NODE_W + 80;
+      cursorX += STEP_X_GAP + PARALLEL_PAD * 2;
     } else {
       cursorX += STEP_X_GAP;
     }

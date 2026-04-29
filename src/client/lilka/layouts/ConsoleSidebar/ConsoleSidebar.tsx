@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
-import { Dot } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import { cn } from '@/client/lilka/lib/utils';
@@ -11,12 +10,11 @@ import {
   type ConsoleNavId,
   initialsFromName,
   OPEN_COMMAND_PALETTE_EVENT,
-  OPEN_NEW_AGENCY_EVENT,
   OPEN_SETTINGS_EVENT,
   readStoredConsoleNav,
-  readStoredSelectedAgencyId,
+  readStoredConsoleNavMenuOpen,
   writeStoredConsoleNav,
-  writeStoredSelectedAgencyId,
+  writeStoredConsoleNavMenuOpen,
 } from './ConsoleSidebar.helpers';
 
 export interface ConsoleSidebarProps {
@@ -24,13 +22,7 @@ export interface ConsoleSidebarProps {
   value?: ConsoleNavId;
   /** Called whenever the user picks a nav item — receives the next id. */
   onChange?: (next: ConsoleNavId) => void;
-  /** Controlled selected-agency id (for the "Suas agências" list). */
-  selectedAgencyId?: string | null;
-  /** Called with the agency id when the user clicks an agency row. */
-  onSelectAgency?: (agencyId: string) => void;
 }
-
-const MAX_AGENCIES_VISIBLE = 10;
 
 const sidebarStyle: CSSProperties = {
   width: 224,
@@ -77,6 +69,25 @@ const navListStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 2,
   padding: '4px 8px',
+  flex: 1,
+};
+
+const navToggleStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  width: '100%',
+  height: 28,
+  padding: '0 8px',
+  border: 'none',
+  borderRadius: 8,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 11,
+  fontWeight: 700,
+  cursor: 'pointer',
+  textAlign: 'left',
 };
 
 const navItemBaseStyle: CSSProperties = {
@@ -100,56 +111,6 @@ const navItemBaseStyle: CSSProperties = {
 const navItemActiveStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
-};
-
-const sectionHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: '14px 12px 6px',
-};
-
-const sectionLabelStyle: CSSProperties = {
-  fontSize: 10.5,
-  fontWeight: 600,
-  letterSpacing: 0.6,
-  textTransform: 'uppercase',
-  color: 'var(--lk-fg-4)',
-};
-
-const agencyListStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: 'auto',
-  padding: '0 8px 8px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 1,
-};
-
-const agencyItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  height: 28,
-  padding: '0 8px',
-  borderRadius: 6,
-  background: 'transparent',
-  border: 'none',
-  width: '100%',
-  cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 12,
-  color: 'var(--lk-fg-2)',
-  textAlign: 'left',
-};
-
-const agencyNameStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
 };
 
 const footerStyle: CSSProperties = {
@@ -184,14 +145,11 @@ function capitalize(s: string): string {
   return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
 }
 
-export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgency }: ConsoleSidebarProps = {}) {
+export function ConsoleSidebar({ value, onChange }: ConsoleSidebarProps = {}) {
   const [internalNav, setInternalNav] = useState<ConsoleNavId>(readStoredConsoleNav);
+  const [navMenuOpen, setNavMenuOpen] = useState(readStoredConsoleNavMenuOpen);
   const activeNav = value ?? internalNav;
 
-  const [internalAgencyId, setInternalAgencyId] = useState<string | null>(readStoredSelectedAgencyId);
-  const activeAgencyId = selectedAgencyId !== undefined ? selectedAgencyId : internalAgencyId;
-
-  const { data: agencies } = trpc.agencyRouter.queryAgencies.useQuery();
   const { data: profile } = trpc.userProfileRouter.queryProfile.useQuery();
   const { data: planQuota } = trpc.userProfileRouter.queryPlanQuota.useQuery(undefined, { refetchInterval: 60_000 });
 
@@ -204,22 +162,6 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
     [onChange, value],
   );
 
-  const handleSelectAgency = useCallback(
-    (id: string) => {
-      if (selectedAgencyId === undefined) setInternalAgencyId(id);
-      writeStoredSelectedAgencyId(id);
-      onSelectAgency?.(id);
-      // If the user is on a non-agencies view, pivot to agencies so the click
-      // actually takes them to the agency editor.
-      if (activeNav !== 'agencies') {
-        if (value === undefined) setInternalNav('agencies');
-        writeStoredConsoleNav('agencies');
-        onChange?.('agencies');
-      }
-    },
-    [activeNav, onChange, onSelectAgency, selectedAgencyId, value],
-  );
-
   const handleOpenCommandPalette = useCallback(() => {
     dispatchCustomEvent(OPEN_COMMAND_PALETTE_EVENT);
   }, []);
@@ -228,7 +170,14 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
     dispatchCustomEvent(OPEN_SETTINGS_EVENT);
   }, []);
 
-  const visibleAgencies = (agencies ?? []).slice(0, MAX_AGENCIES_VISIBLE);
+  const handleToggleNavMenu = useCallback(() => {
+    setNavMenuOpen((current) => {
+      const next = !current;
+      writeStoredConsoleNavMenuOpen(next);
+      return next;
+    });
+  }, []);
+
   const profileName = profile?.name ?? null;
   const initials = initialsFromName(profileName);
   const displayName = profileName ?? 'Você';
@@ -254,67 +203,37 @@ export function ConsoleSidebar({ value, onChange, selectedAgencyId, onSelectAgen
       </div>
 
       <nav style={navListStyle} aria-label="Seções principais">
-        {CONSOLE_NAV_ITEMS.map((item) => {
-          const isActive = item.id === activeNav;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelectNav(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              style={{
-                ...navItemBaseStyle,
-                ...(isActive ? navItemActiveStyle : null),
-              }}
-            >
-              <Icon name={item.icon} size="sm" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div style={sectionHeaderStyle}>
-        <span style={sectionLabelStyle}>Suas agências</span>
         <button
           type="button"
-          className={cn('lk-btn', 'lk-icon', 'lk-sm', 'lk-ghost')}
-          aria-label="Nova agência"
-          onClick={() => dispatchCustomEvent(OPEN_NEW_AGENCY_EVENT)}
+          onClick={handleToggleNavMenu}
+          aria-expanded={navMenuOpen}
+          style={navToggleStyle}
+          title={navMenuOpen ? 'Ocultar seções do Console' : 'Mostrar seções do Console'}
         >
-          <Icon name="Plus" size="sm" />
+          <Icon name={navMenuOpen ? 'Chev' : 'ChevR'} size="sm" />
+          <span style={{ flex: 1 }}>Console</span>
         </button>
-      </div>
 
-      <div style={agencyListStyle}>
-        {visibleAgencies.length === 0 && (
-          <div className="lk-muted" style={{ padding: '6px 8px', fontSize: 12 }}>
-            Nenhuma agência ainda.
-          </div>
-        )}
-        {visibleAgencies.map((agency) => {
-          const stepCount = agency.steps?.length ?? 0;
-          const isActive = agency.id === activeAgencyId;
-          return (
-            <button
-              key={agency.id}
-              type="button"
-              onClick={() => handleSelectAgency(agency.id)}
-              aria-current={isActive ? 'page' : undefined}
-              style={{
-                ...agencyItemStyle,
-                ...(isActive ? { background: 'var(--lk-accent-soft)', color: 'var(--lk-accent)' } : null),
-              }}
-            >
-              <Dot status="ok" />
-              <span style={agencyNameStyle} title={agency.name}>
-                {agency.name}
-              </span>
-              <Chip className="lk-mono">{stepCount}</Chip>
-            </button>
-          );
-        })}
-      </div>
+        {navMenuOpen &&
+          CONSOLE_NAV_ITEMS.map((item) => {
+            const isActive = item.id === activeNav;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectNav(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                style={{
+                  ...navItemBaseStyle,
+                  ...(isActive ? navItemActiveStyle : null),
+                }}
+              >
+                <Icon name={item.icon} size="sm" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+      </nav>
 
       <div style={footerStyle}>
         <span style={avatarStyle}>{initials}</span>

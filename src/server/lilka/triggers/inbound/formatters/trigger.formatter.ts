@@ -7,6 +7,7 @@ export class TriggerFormatter {
     return {
       id: entity.id,
       type: entity.type,
+      name: entity.name ?? null,
       folderPath: entity.folderPath ?? null,
       agencyId: entity.agencyId,
       isActive: entity.isActive,
@@ -15,6 +16,9 @@ export class TriggerFormatter {
       filePattern: entity.filePattern ?? null,
       cronExpression: entity.cronExpression ?? null,
       timezone: entity.timezone ?? null,
+      webhookSlug: entity.webhookSlug ?? null,
+      webhookSecret: entity.webhookSecret ?? null,
+      webhookPath: entity.webhookSlug ? `/webhook/triggers/${entity.webhookSlug}` : null,
     };
   }
 

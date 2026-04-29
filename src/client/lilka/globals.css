@@ -273,6 +273,15 @@
   width: 24px;
 }
 
+.lk-agent-node:hover {
+  border-color: var(--lk-border-strong) !important;
+  box-shadow: var(--lk-sh-3) !important;
+  transform: translateY(-1px);
+}
+.lk-agent-node[data-selected] {
+  transform: translateY(-1px);
+}
+
 .lk-kbd {
   display: inline-flex;
   align-items: center;
@@ -490,7 +499,6 @@
   aside[aria-label="Navegação do Console"],
   aside[aria-label="Lista de conversas"],
   aside[aria-label="Project explorer"],
-  aside[aria-label="Inspector do flow"],
   aside[aria-label="Lista de agentes"],
   aside[aria-label="Lugares"] {
     display: none !important;

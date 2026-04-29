@@ -1,6 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 
-export type ConsoleNavId = 'agencies' | 'agents' | 'market';
+export type ConsoleNavId = 'agencies' | 'agents' | 'skills' | 'triggers' | 'market';
 
 export interface ConsoleNavItem {
   id: ConsoleNavId;
@@ -11,17 +11,21 @@ export interface ConsoleNavItem {
 export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   { id: 'agencies', label: 'Agências', icon: 'Agency' },
   { id: 'agents', label: 'Agentes', icon: 'Agents' },
+  { id: 'skills', label: 'Skills', icon: 'Sparkles' },
+  { id: 'triggers', label: 'Triggers', icon: 'Bolt' },
   { id: 'market', label: 'Marketplace', icon: 'Market' },
 ];
 
 export const CONSOLE_NAV_STORAGE_KEY = 'lilka:consoleNav';
+export const CONSOLE_NAV_MENU_OPEN_STORAGE_KEY = 'lilka:consoleNavMenuOpen';
 export const SELECTED_AGENCY_STORAGE_KEY = 'lilka:selectedAgencyId';
 export const DEFAULT_CONSOLE_NAV: ConsoleNavId = 'agencies';
 export const OPEN_COMMAND_PALETTE_EVENT = 'lilka:openCommandPalette';
 export const OPEN_SETTINGS_EVENT = 'lilka:openSettings';
 export const OPEN_NEW_AGENCY_EVENT = 'lilka:openNewAgency';
 
-const isConsoleNavId = (value: unknown): value is ConsoleNavId => value === 'agencies' || value === 'agents' || value === 'market';
+const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
+  value === 'agencies' || value === 'agents' || value === 'skills' || value === 'triggers' || value === 'market';
 
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {
@@ -35,6 +39,22 @@ export const readStoredConsoleNav = (): ConsoleNavId => {
 export const writeStoredConsoleNav = (id: ConsoleNavId): void => {
   try {
     localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, id);
+  } catch {
+    /* ignore */
+  }
+};
+
+export const readStoredConsoleNavMenuOpen = (): boolean => {
+  try {
+    return localStorage.getItem(CONSOLE_NAV_MENU_OPEN_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+};
+
+export const writeStoredConsoleNavMenuOpen = (open: boolean): void => {
+  try {
+    localStorage.setItem(CONSOLE_NAV_MENU_OPEN_STORAGE_KEY, String(open));
   } catch {
     /* ignore */
   }

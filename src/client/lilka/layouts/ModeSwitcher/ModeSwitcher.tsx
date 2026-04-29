@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { APP_MODES, type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 
 interface ModeDescriptor {
   id: AppMode;
@@ -26,7 +27,7 @@ const slotStyle: CSSProperties = {
   height: MODE_SWITCHER_HEIGHT,
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
+  justifyContent: 'space-between',
   padding: '0 16px',
   borderTop: '1px solid var(--lk-border)',
   background: 'var(--lk-bg-2)',
@@ -69,8 +70,20 @@ const inactiveButtonStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
 };
 
+const utilityButtonStyle: CSSProperties = {
+  ...baseButtonStyle,
+  width: 32,
+  padding: 0,
+  justifyContent: 'center',
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg-3)',
+  border: '1px solid var(--lk-border)',
+  boxShadow: 'var(--lk-sh-1)',
+};
+
 export function ModeSwitcher() {
   const { mode, setMode } = useAppMode();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -121,6 +134,15 @@ export function ModeSwitcher() {
 
   return (
     <div style={slotStyle}>
+      <button
+        type="button"
+        aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+        data-tip={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+        onClick={toggleTheme}
+        style={utilityButtonStyle}
+      >
+        <Icon name={theme === 'dark' ? 'Sun' : 'Moon'} size="sm" />
+      </button>
       <div role="tablist" aria-label="Modos do aplicativo" style={containerStyle}>
         {MODES.map((entry, index) => {
           const isActive = entry.id === mode;

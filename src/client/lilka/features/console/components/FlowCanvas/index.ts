@@ -1,9 +1,5 @@
-export type {
-  FlowCanvasProps,
-  FlowCanvasToolbarAction,
-  FlowCanvasToolbarEventDetail,
-} from './FlowCanvas';
-export { FLOW_CANVAS_TOOLBAR_EVENT, FlowCanvas } from './FlowCanvas';
+export type { FlowCanvasProps } from './FlowCanvas';
+export { FlowCanvas } from './FlowCanvas';
 export type {
   FlowEdge,
   FlowLayout,

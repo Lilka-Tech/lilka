@@ -1,10 +1,15 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { useTheme } from '@/client/lilka/contexts/ThemeContext';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import {
   type ConsoleNavId,
   ConsoleSidebar,
   OPEN_COMMAND_PALETTE_EVENT,
   OPEN_NEW_AGENCY_EVENT,
+  OPEN_SETTINGS_EVENT,
   readStoredConsoleNav,
   readStoredSelectedAgencyId,
   writeStoredConsoleNav,
@@ -15,6 +20,8 @@ import { AgentsView } from './views/AgentsView';
 import { CommandPalette } from './views/CommandPalette';
 import { MarketView } from './views/MarketView';
 import { NewAgencyDialog } from './views/NewAgencyDialog';
+import { SkillsView } from './views/SkillsView';
+import { TriggersView } from './views/TriggersView';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -47,6 +54,10 @@ const mainStyle: CSSProperties = {
  *     OR by the palette's "Nova agência" action)
  */
 export function ConsolePage() {
+  const navigate = useNavigate();
+  const { setMode } = useAppMode();
+  const { theme, toggleTheme } = useTheme();
+  const { zenMode, toggleZenMode } = useWorkspaceChrome();
   const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(readStoredConsoleNav);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(readStoredSelectedAgencyId);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -65,6 +76,14 @@ export function ConsolePage() {
     writeStoredConsoleNav('agencies');
   }, []);
 
+  const handleModeChange = useCallback(
+    (next: AppMode) => {
+      setMode(next);
+      navigate(`/${next}`);
+    },
+    [navigate, setMode],
+  );
+
   useEffect(() => {
     const openPalette = () => setPaletteOpen(true);
     const openNewAgency = () => setNewAgencyOpen(true);
@@ -76,23 +95,16 @@ export function ConsolePage() {
     };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-        e.preventDefault();
-        setPaletteOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   return (
     <div style={rootStyle}>
-      <ConsoleSidebar value={consoleNav} onChange={handleNavChange} selectedAgencyId={selectedAgencyId} onSelectAgency={handleSelectAgency} />
+      {!zenMode && <ConsoleSidebar value={consoleNav} onChange={handleNavChange} />}
       <main style={mainStyle} aria-label="Conteúdo do Console">
-        {consoleNav === 'agencies' && <AgenciesView selectedAgencyId={selectedAgencyId} onSelectAgency={handleSelectAgency} />}
-        {consoleNav === 'agents' && <AgentsView />}
+        {consoleNav === 'agencies' && (
+          <AgenciesView selectedAgencyId={selectedAgencyId} onSelectAgency={handleSelectAgency} onNewAgency={() => setNewAgencyOpen(true)} zenMode={zenMode} />
+        )}
+        {consoleNav === 'agents' && <AgentsView onOpenSkills={() => handleNavChange('skills')} />}
+        {consoleNav === 'skills' && <SkillsView />}
+        {consoleNav === 'triggers' && <TriggersView />}
         {consoleNav === 'market' && <MarketView />}
       </main>
 
@@ -110,6 +122,12 @@ export function ConsolePage() {
         onPublish={() => {
           handleNavChange('agencies');
         }}
+        onNavigateMode={handleModeChange}
+        onOpenSettings={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT))}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        zenMode={zenMode}
+        onToggleZenMode={toggleZenMode}
         canAct={!!selectedAgencyId}
       />
       {newAgencyOpen && <NewAgencyDialog onClose={() => setNewAgencyOpen(false)} onCreated={handleSelectAgency} />}

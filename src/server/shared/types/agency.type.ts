@@ -3,7 +3,7 @@ export interface SharedAgencyStep {
   name: string;
   description?: string | null;
   order: number;
-  agent?: { id: string } | null;
+  agent?: { id: string; name?: string | null } | null;
   isQualityGate?: boolean;
   returnToStepId?: string | null;
   maxRetries?: number;

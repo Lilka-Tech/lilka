@@ -42,6 +42,12 @@ const STATUS_TONE: Record<AgentNodeStatus, ReactNode> = {
   ),
 };
 
+const ellipsisStyle: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
 /**
  * AgentNode — single agent step rendered on the flow canvas.
  * Mirrors mock `AgentNode` (flow-editor.jsx:3-51).
@@ -65,6 +71,7 @@ export function AgentNode({
     left: x,
     top: y,
     width: AGENT_NODE_W,
+    height: AGENT_NODE_H,
     background: 'var(--lk-panel)',
     border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
     borderRadius: 'var(--lk-r-md)',
@@ -72,15 +79,16 @@ export function AgentNode({
     boxShadow: selected ? '0 0 0 3px var(--lk-accent-ring), var(--lk-sh-2)' : 'var(--lk-sh-2)',
     cursor: 'pointer',
     zIndex: 2,
-    transition: 'box-shadow .15s, border-color .15s',
+    transition: 'box-shadow .15s, border-color .15s, transform .15s',
     boxSizing: 'border-box',
     textAlign: 'left',
     font: 'inherit',
     color: 'inherit',
+    overflow: 'hidden',
   };
 
   return (
-    <button type="button" style={containerStyle} onClick={onClick} aria-pressed={selected} data-selected={selected ? '' : undefined}>
+    <button type="button" className="lk-agent-node" style={containerStyle} onClick={onClick} aria-pressed={selected} data-selected={selected ? '' : undefined}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div
           style={{
@@ -99,33 +107,38 @@ export function AgentNode({
         >
           {agentAvatar}
         </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 12.5, lineHeight: 1.2 }}>{agentName}</div>
+        <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+          <div style={{ ...ellipsisStyle, fontWeight: 600, fontSize: 12.5, lineHeight: 1.2 }} title={agentName}>
+            {agentName}
+          </div>
           <div
             style={{
+              ...ellipsisStyle,
               fontSize: 10.5,
               color: 'var(--lk-fg-3)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
             }}
+            title={agentRole}
           >
             {agentRole}
           </div>
         </div>
         {STATUS_TONE[status]}
       </div>
-      <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <Chip leftIcon={<Icon name="Model" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18 }}>
-          {modelLabel}
+      <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflow: 'hidden' }}>
+        <Chip
+          leftIcon={<Icon name="Model" size="sm" style={{ opacity: 0.6, flexShrink: 0 }} />}
+          style={{ fontSize: 10, height: 18, minWidth: 0, maxWidth: '100%', overflow: 'hidden', flexShrink: 1 }}
+          title={modelLabel}
+        >
+          <span style={ellipsisStyle}>{modelLabel}</span>
         </Chip>
         {skillsCount > 0 && (
-          <Chip leftIcon={<Icon name="Sparkles" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18 }}>
+          <Chip leftIcon={<Icon name="Sparkles" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18, flexShrink: 0 }}>
             {skillsCount} skills
           </Chip>
         )}
         {toolsCount > 0 && (
-          <Chip leftIcon={<Icon name="Tool" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18 }}>
+          <Chip leftIcon={<Icon name="Tool" size="sm" style={{ opacity: 0.6 }} />} style={{ fontSize: 10, height: 18, flexShrink: 0 }}>
             {toolsCount}
           </Chip>
         )}

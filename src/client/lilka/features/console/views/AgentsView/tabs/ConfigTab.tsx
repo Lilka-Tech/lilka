@@ -21,7 +21,7 @@ const rootStyle: CSSProperties = {
   padding: 20,
   display: 'grid',
   gap: 14,
-  gridTemplateColumns: 'minmax(0, 1fr) 320px',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(280px, 340px)',
 };
 
 const AVATAR_GLYPHS = ['◐', '◑', '◒', '◓', '◢', '◣', '◤', '◥', '◉', '◎', '◧', '◨'];
@@ -90,7 +90,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
           <Row label="Descrição">
             <textarea
               rows={2}
-              style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, height: 'auto', padding: '8px 10px' }}
+              style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, minHeight: 78, height: 'auto', padding: '10px 12px' }}
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);

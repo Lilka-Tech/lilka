@@ -35,7 +35,7 @@ export class AgencyAdapter implements AgencyContract {
           name: s.name,
           description: s.description,
           order: s.order,
-          agent: s.agent ? { id: s.agent.id } : null,
+          agent: s.agent ? { id: s.agent.id, name: s.agent.name } : null,
           isQualityGate: s.isQualityGate,
           returnToStepId: s.returnToStepId ?? null,
           maxRetries: s.maxRetries,

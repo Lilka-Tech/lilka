@@ -1,256 +1,266 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Card } from '@/client/lilka/components/molecules/Card';
-import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
+  onOpenSkills?: () => void;
 }
+
+type ToolItem = {
+  id: string;
+  name: string;
+  description: string;
+  groupId?: string | null;
+  group?: { id: string; name: string; slug: string; icon: string | null } | null;
+};
+
+type Section<T> = {
+  id: string;
+  title: string;
+  items: T[];
+};
 
 const rootStyle: CSSProperties = {
   height: '100%',
+  overflow: 'auto',
   padding: 20,
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
   gap: 14,
-  overflow: 'auto',
 };
 
-/**
- * SkillsTab — two-column Card grid toggling Skills + Tools for an agent.
- *
- * Round-5 changes:
- * - wires `skillRouter.deleteSkill` so users can remove junk/test skills
- *   (e.g. `resssss`, `sk-ralph-loop=>`) that bypassed the old DTO validation.
- * - adds a "Mostrar inválidas" toggle that surfaces skills flagged by the
- *   server as invalid so they can be inspected/deleted before they stay
- *   hidden again.
- */
-export function SkillsTab({ agent }: SkillsTabProps) {
+const panelStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-lg)',
+  boxShadow: 'var(--lk-sh-1)',
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+const panelHeaderStyle: CSSProperties = {
+  padding: '12px 16px',
+  borderBottom: '1px solid var(--lk-divider)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+};
+
+const sectionHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '10px 2px 2px',
+};
+
+const itemStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 10,
+  padding: 12,
+  borderRadius: 8,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+};
+
+export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
+  const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [toggleError, setToggleError] = useState<string | null>(null);
-  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(() => (agent.skills ?? []).map((s) => s.id));
-  const [selectedToolIds, setSelectedToolIds] = useState<string[]>(() => (agent.toolPermissions ?? []).map((t) => t.toolId));
+  const [skillSearch, setSkillSearch] = useState('');
+  const [toolSearch, setToolSearch] = useState('');
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
+  const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
-  const utils = trpc.useUtils();
-
-  const updateAgentMutation = trpc.agentRouter.updateAgent.useMutation({
+  const toolGroupsQuery = trpc.toolGroupRouter.queryToolGroups.useQuery();
+  const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
-      setToggleError(null);
       void utils.agentRouter.queryAgents.invalidate();
       void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
     },
   });
 
-  const deleteMutation = trpc.skillRouter.deleteSkill.useMutation({
-    onSuccess: () => {
-      setPendingDelete(null);
-      setDeleteError(null);
-      utils.skillRouter.querySkills.invalidate();
-    },
-    onError: (err) => {
-      setDeleteError(err.message || 'Falha ao remover skill');
-    },
-  });
+  const selectedSkillIds = useMemo(() => new Set((agent.skills ?? []).map((skill) => skill.id)), [agent.skills]);
+  const selectedToolIds = useMemo(() => new Set((agent.toolPermissions ?? []).map((permission) => permission.toolId)), [agent.toolPermissions]);
+  const skillSections = useMemo(
+    () => groupSkills(skillsQuery.data ?? [], skillGroupsQuery.data ?? [], skillSearch),
+    [skillGroupsQuery.data, skillSearch, skillsQuery.data],
+  );
+  const toolSections = useMemo(
+    () => groupTools((toolsQuery.data ?? []) as ToolItem[], (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
+    [toolGroupsQuery.data, toolSearch, toolsQuery.data],
+  );
 
-  useEffect(() => {
-    setSelectedSkillIds((agent.skills ?? []).map((s) => s.id));
-    setSelectedToolIds((agent.toolPermissions ?? []).map((t) => t.toolId));
-  }, [agent.skills, agent.toolPermissions]);
-
-  const activeSkillIds = useMemo(() => new Set<string>(selectedSkillIds), [selectedSkillIds]);
-  const activeToolIds = useMemo(() => new Set<string>(selectedToolIds), [selectedToolIds]);
-
-  const toggleSkill = (skillId: string, next: boolean) => {
-    const previous = selectedSkillIds;
-    const nextSkillIds = next ? Array.from(new Set([...previous, skillId])) : previous.filter((id) => id !== skillId);
-    setToggleError(null);
-    setSelectedSkillIds(nextSkillIds);
-    updateAgentMutation.mutate(
-      { id: agent.id, skillIds: nextSkillIds },
-      {
-        onError: (err) => {
-          setSelectedSkillIds(previous);
-          setToggleError(err.message || 'Falha ao atualizar skills do agente.');
-        },
-      },
-    );
+  const toggleSkill = (skillId: string, checked: boolean) => {
+    const next = new Set(selectedSkillIds);
+    if (checked) next.add(skillId);
+    else next.delete(skillId);
+    updateAgent.mutate({ id: agent.id, skillIds: [...next] });
   };
 
-  const toggleTool = (toolId: string, next: boolean) => {
-    const previous = selectedToolIds;
-    const nextToolIds = next ? Array.from(new Set([...previous, toolId])) : previous.filter((id) => id !== toolId);
-    setToggleError(null);
-    setSelectedToolIds(nextToolIds);
-    updateAgentMutation.mutate(
-      { id: agent.id, toolPermissions: nextToolIds.map((id) => ({ toolId: id })) },
-      {
-        onError: (err) => {
-          setSelectedToolIds(previous);
-          setToggleError(err.message || 'Falha ao atualizar tools do agente.');
-        },
-      },
-    );
+  const toggleTool = (toolId: string, checked: boolean) => {
+    const next = new Set(selectedToolIds);
+    if (checked) next.add(toolId);
+    else next.delete(toolId);
+    updateAgent.mutate({ id: agent.id, toolPermissions: [...next].map((id) => ({ toolId: id })) });
   };
 
   return (
     <div style={rootStyle}>
-      <Card
-        title="Skills"
-        subtitle="Habilidades pré-definidas que o agente pode invocar"
-        right={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)' }}>
-              <input type="checkbox" checked={showInvalid} onChange={(e) => setShowInvalid(e.target.checked)} style={{ cursor: 'pointer' }} />
-              Mostrar inválidas
-            </label>
-            <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled title="Criação de skills fica no editor de skills">
-              Adicionar skill
-            </Button>
+      <div style={panelStyle}>
+        <div style={panelHeaderStyle}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>Skills</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Agrupadas e vinculadas a este agente</div>
           </div>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {toggleError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{toggleError}</div>}
-          {(skillsQuery.data ?? []).map((s) => {
-            const on = activeSkillIds.has(s.id);
-            return (
-              <div
-                key={s.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: 12,
-                  background: on ? 'var(--lk-bg)' : 'var(--lk-bg-2)',
-                  border: `1px solid ${on ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                  borderRadius: 8,
-                }}
-              >
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 6,
-                    background: on ? 'var(--lk-accent-soft)' : 'var(--lk-bg-3)',
-                    color: on ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                    display: 'grid',
-                    placeItems: 'center',
-                  }}
-                >
-                  <Icon name="Sparkles" />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</div>
-                  <div
-                    style={{
-                      fontSize: 11,
-                      color: 'var(--lk-fg-3)',
-                      marginTop: 1,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {s.description}
-                  </div>
-                </div>
-                <Toggle on={on} disabled={updateAgentMutation.isPending} onChange={(next) => toggleSkill(s.id, next)} />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  iconOnly
-                  aria-label={`Remover skill ${s.name}`}
-                  leftIcon={<Icon name="Trash" size="sm" />}
-                  onClick={() => {
-                    setDeleteError(null);
-                    setPendingDelete({ id: s.id, name: s.name });
-                  }}
-                />
-              </div>
-            );
-          })}
-          {skillsQuery.data?.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Nenhuma skill cadastrada.</div>}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)', whiteSpace: 'nowrap' }}>
+            <input type="checkbox" checked={showInvalid} onChange={(event) => setShowInvalid(event.target.checked)} />
+            Inválidas
+          </label>
+          {onOpenSkills && (
+            <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
+              Catálogo
+            </Button>
+          )}
         </div>
-      </Card>
-
-      <Card
-        title="Tools (function calls)"
-        subtitle="Handlers customizados e integrações"
-        right={
-          <Button size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled title="Cadastro de tools ainda não está disponível nesta tela">
-            Nova tool indisponível
-          </Button>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {toggleError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{toggleError}</div>}
-          {(toolsQuery.data ?? []).map((t) => {
-            const on = activeToolIds.has(t.id);
-            return (
-              <div
-                key={t.id}
-                style={{
-                  padding: 12,
-                  background: on ? 'var(--lk-bg)' : 'var(--lk-bg-2)',
-                  border: `1px solid ${on ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                  borderRadius: 8,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Icon name="Tool" size="sm" style={{ color: on ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                  <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600, flex: 1 }}>
-                    {t.name}
-                  </div>
-                  <Toggle on={on} disabled={updateAgentMutation.isPending} onChange={(next) => toggleTool(t.id, next)} />
-                </div>
-                <div
-                  className="lk-mono"
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--lk-fg-3)',
-                    marginTop: 4,
-                    marginLeft: 22,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {t.description}
-                </div>
-              </div>
-            );
-          })}
-          {toolsQuery.data?.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Nenhuma tool cadastrada.</div>}
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'auto' }}>
+          <input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Buscar skill..." style={inputStyle} />
+          {skillsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando skills...</div>}
+          {skillSections.map((section) => (
+            <SkillSection key={section.id} section={section} selected={selectedSkillIds} disabled={updateAgent.isPending} onToggle={toggleSkill} />
+          ))}
+          {!skillsQuery.isLoading && skillSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill encontrada.</div>}
         </div>
-      </Card>
+      </div>
 
-      <ConfirmDialog
-        isOpen={pendingDelete !== null}
-        title="Remover skill"
-        message={pendingDelete ? `Tem certeza que deseja remover a skill "${pendingDelete.name}"? Esta ação não pode ser desfeita.` : ''}
-        confirmLabel="Remover"
-        variant="danger"
-        isPending={deleteMutation.isPending}
-        errorMessage={deleteError}
-        onConfirm={() => {
-          if (!pendingDelete) return;
-          deleteMutation.mutate({ id: pendingDelete.id });
-        }}
-        onCancel={() => {
-          setPendingDelete(null);
-          setDeleteError(null);
-        }}
-      />
+      <div style={panelStyle}>
+        <div style={panelHeaderStyle}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>Tools</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Function calls liberadas por grupo</div>
+          </div>
+          <Chip className="lk-mono">{selectedToolIds.size}</Chip>
+        </div>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'auto' }}>
+          <input value={toolSearch} onChange={(event) => setToolSearch(event.target.value)} placeholder="Buscar tool..." style={inputStyle} />
+          {toolsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando tools...</div>}
+          {toolSections.map((section) => (
+            <ToolSection key={section.id} section={section} selected={selectedToolIds} disabled={updateAgent.isPending} onToggle={toggleTool} />
+          ))}
+          {!toolsQuery.isLoading && toolSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma tool encontrada.</div>}
+        </div>
+      </div>
     </div>
   );
+}
+
+function SkillSection({
+  section,
+  selected,
+  disabled,
+  onToggle,
+}: {
+  section: Section<SkillResponse>;
+  selected: Set<string>;
+  disabled: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={sectionHeaderStyle}>
+        <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{section.title}</span>
+        <Chip className="lk-mono">{section.items.length}</Chip>
+      </div>
+      {section.items.map((skill) => (
+        <label key={skill.id} style={{ ...itemStyle, borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+          <input
+            type="checkbox"
+            checked={selected.has(skill.id)}
+            disabled={disabled}
+            onChange={(event) => onToggle(skill.id, event.target.checked)}
+            style={{ marginTop: 2 }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600 }}>{skill.name}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{skill.description}</div>
+          </div>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function ToolSection({
+  section,
+  selected,
+  disabled,
+  onToggle,
+}: {
+  section: Section<ToolItem>;
+  selected: Set<string>;
+  disabled: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={sectionHeaderStyle}>
+        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{section.title}</span>
+        <Chip className="lk-mono">{section.items.length}</Chip>
+      </div>
+      {section.items.map((tool) => (
+        <label key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+          <input
+            type="checkbox"
+            checked={selected.has(tool.id)}
+            disabled={disabled}
+            onChange={(event) => onToggle(tool.id, event.target.checked)}
+            style={{ marginTop: 2 }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+              {tool.name}
+            </div>
+            <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>
+              {tool.description}
+            </div>
+          </div>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: string }>, queryRaw: string): Array<Section<SkillResponse>> {
+  const query = queryRaw.trim().toLowerCase();
+  const filtered = skills.filter((skill) => !query || `${skill.name} ${skill.description} ${skill.group?.name ?? ''}`.toLowerCase().includes(query));
+  const sections = groups
+    .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((skill) => skill.groupId === group.id) }))
+    .filter((section) => section.items.length > 0);
+  const ungrouped = filtered.filter((skill) => !skill.groupId);
+  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
+  return sections;
+}
+
+function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string; slug: string }>, queryRaw: string): Array<Section<ToolItem>> {
+  const query = queryRaw.trim().toLowerCase();
+  const filtered = tools.filter(
+    (tool) => !query || `${tool.name} ${tool.description} ${tool.group?.name ?? ''} ${tool.group?.slug ?? ''}`.toLowerCase().includes(query),
+  );
+  const sections = groups
+    .map((group) => ({ id: group.id, title: group.name, items: filtered.filter((tool) => tool.groupId === group.id || tool.group?.id === group.id) }))
+    .filter((section) => section.items.length > 0);
+  const groupedIds = new Set(sections.flatMap((section) => section.items.map((tool) => tool.id)));
+  const ungrouped = filtered.filter((tool) => !groupedIds.has(tool.id));
+  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
+  return sections;
 }

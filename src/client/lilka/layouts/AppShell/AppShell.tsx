@@ -1,7 +1,10 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
+import { useWorkspaceChrome, WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
 import { ModeSwitcher } from '@/client/lilka/layouts/ModeSwitcher';
 import { SettingsOverlayProvider } from '@/client/lilka/overlays/SettingsOverlay';
@@ -62,76 +65,108 @@ function ModeRouteSync() {
 
 export function AppShell() {
   return (
-    <AppModeProvider>
-      <SettingsOverlayProvider>
-        <ModeRouteSync />
-        <div className="lk-shell" style={shellStyle}>
-          <div style={routeContainerStyle}>
-            <Routes>
-              <Route
-                path="/console/*"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <ConsolePage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/chat/*"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <ChatPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/share/:token"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <SharedConversationPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/cowork/*"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <CoworkPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/code/*"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <CodePage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/foundation"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <FoundationPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="/molecules"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <MoleculesPage />
-                  </Suspense>
-                }
-              />
-              <Route path="/" element={<Navigate to="/console" replace />} />
-              <Route path="*" element={<Navigate to="/console" replace />} />
-            </Routes>
-          </div>
-          <ModeSwitcher />
-          <MobileDrawerTrigger />
+    <ThemeProvider>
+      <WorkspaceChromeProvider>
+        <AppModeProvider>
+          <SettingsOverlayProvider>
+            <AppShellRoutes />
+          </SettingsOverlayProvider>
+        </AppModeProvider>
+      </WorkspaceChromeProvider>
+    </ThemeProvider>
+  );
+}
+
+function AppShellRoutes() {
+  const { zenMode } = useWorkspaceChrome();
+  const { mode, setMode } = useAppMode();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (mode !== 'console') {
+        setMode('console');
+        navigate('/console');
+      }
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
+      }, 0);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, navigate, setMode]);
+
+  return (
+    <>
+      <ModeRouteSync />
+      <div className="lk-shell" style={shellStyle}>
+        <div style={routeContainerStyle}>
+          <Routes>
+            <Route
+              path="/console/*"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <ConsolePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/chat/*"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <ChatPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/share/:token"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <SharedConversationPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/cowork/*"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <CoworkPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/code/*"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <CodePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/foundation"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <FoundationPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/molecules"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <MoleculesPage />
+                </Suspense>
+              }
+            />
+            <Route path="/" element={<Navigate to="/console" replace />} />
+            <Route path="*" element={<Navigate to="/console" replace />} />
+          </Routes>
         </div>
-      </SettingsOverlayProvider>
-    </AppModeProvider>
+        {!zenMode && <ModeSwitcher />}
+        {!zenMode && <MobileDrawerTrigger />}
+      </div>
+    </>
   );
 }
