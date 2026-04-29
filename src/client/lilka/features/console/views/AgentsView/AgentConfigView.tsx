@@ -39,6 +39,7 @@ const headerStyle: CSSProperties = {
   background: 'var(--lk-bg)',
   flexWrap: 'wrap',
   minWidth: 0,
+  overflow: 'hidden',
 };
 
 const headerActionsStyle: CSSProperties = {
@@ -46,7 +47,10 @@ const headerActionsStyle: CSSProperties = {
   alignItems: 'center',
   gap: 10,
   marginLeft: 'auto',
-  flexShrink: 0,
+  flexShrink: 1,
+  minWidth: 0,
+  flexWrap: 'wrap',
+  justifyContent: 'flex-end',
 };
 
 const headerStatsStyle: CSSProperties = {
@@ -56,6 +60,8 @@ const headerStatsStyle: CSSProperties = {
   fontFamily: 'var(--lk-ff-mono)',
   flexWrap: 'wrap',
   minWidth: 0,
+  flexShrink: 1,
+  justifyContent: 'flex-end',
 };
 
 const tabsBarStyle: CSSProperties = {
@@ -65,6 +71,9 @@ const tabsBarStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   gap: 0,
+  minWidth: 0,
+  overflowX: 'auto',
+  overflowY: 'hidden',
 };
 
 const tabBtnBase: CSSProperties = {
@@ -76,6 +85,8 @@ const tabBtnBase: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 6,
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
 };
 
 /**
@@ -97,7 +108,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills }: AgentCon
   const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar';
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
       <div style={headerStyle}>
         <div
           style={{
@@ -114,9 +125,9 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills }: AgentCon
         >
           {avatar}
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontSize: 18, fontWeight: 600 }}>{agent.name}</div>
+        <div style={{ flex: '1 1 260px', minWidth: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{agent.name}</div>
             <Chip>v1</Chip>
           </div>
           <div
@@ -198,7 +209,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills }: AgentCon
         })}
       </div>
 
-      <div style={{ flex: 1, overflow: 'hidden', background: 'var(--lk-bg-2)' }}>
+      <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', background: 'var(--lk-bg-2)' }}>
         {tab === 'config' && <ConfigTab agent={agent} />}
         {tab === 'prompt' && <PromptTab agent={agent} />}
         {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}

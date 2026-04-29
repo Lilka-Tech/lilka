@@ -41,7 +41,8 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
           gap: 10,
           padding: '0 16px',
           minWidth: 0,
-          flex: '0 0 auto',
+          flex: '0 1 auto',
+          overflow: 'hidden',
         }}
       >
         {title}
@@ -85,8 +86,8 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
           })}
         </div>
       )}
-      <div style={{ flex: 1 }} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px' }}>{right}</div>
+      <div style={{ flex: 1, minWidth: 12 }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', flexShrink: 0 }}>{right}</div>
     </div>
   );
 }

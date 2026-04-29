@@ -9,7 +9,7 @@ export interface StatProps {
  */
 export function Stat({ label, value }: StatProps) {
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <div
         style={{
           fontSize: 10.5,
@@ -19,7 +19,7 @@ export function Stat({ label, value }: StatProps) {
       >
         {label}
       </div>
-      <div style={{ fontSize: 13, fontWeight: 600 }}>{value}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>{value}</div>
     </div>
   );
 }

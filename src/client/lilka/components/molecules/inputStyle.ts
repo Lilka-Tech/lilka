@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
  */
 export const inputStyle: CSSProperties = {
   width: '100%',
+  boxSizing: 'border-box',
   height: 30,
   padding: '0 10px',
   background: 'var(--lk-bg-2)',

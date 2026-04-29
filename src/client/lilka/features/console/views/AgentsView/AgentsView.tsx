@@ -15,6 +15,8 @@ const splitStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
   minHeight: 0,
+  minWidth: 0,
+  overflow: 'hidden',
 };
 
 const railStyle: CSSProperties = {
@@ -197,7 +199,7 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
     <>
       <TopBar
         title={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, overflow: 'hidden' }}>
             <Breadcrumb items={['Agentes', selected?.name ?? '…']} />
           </div>
         }
@@ -295,7 +297,7 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
         {selected ? (
           <AgentConfigView agent={selected} onSelectAgent={setSelectedId} onOpenSkills={onOpenSkills} />
         ) : (
-          <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
+          <div style={{ flex: 1, minWidth: 0, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
             {agentsQuery.isLoading ? 'Carregando agentes…' : 'Selecione um agente.'}
           </div>
         )}

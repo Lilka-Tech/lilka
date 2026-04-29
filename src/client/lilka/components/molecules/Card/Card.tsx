@@ -20,6 +20,8 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
         border: '1px solid var(--lk-border)',
         borderRadius: 'var(--lk-r-lg)',
         boxShadow: 'var(--lk-sh-1)',
+        minWidth: 0,
+        overflow: 'hidden',
       }}
     >
       {title && (
@@ -30,16 +32,21 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
             display: 'flex',
             alignItems: 'center',
             gap: 10,
+            minWidth: 0,
           }}
         >
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-            {subtitle && <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>{subtitle}</div>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+            {subtitle && (
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {subtitle}
+              </div>
+            )}
           </div>
           {right}
         </div>
       )}
-      <div style={{ padding: pad ? 16 : 0 }}>{children}</div>
+      <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div>
     </div>
   );
 }
