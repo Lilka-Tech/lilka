@@ -9,10 +9,11 @@ import { trpc } from '@/client/lilka/service';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
+import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 
-type FilterId = 'all' | 'agent' | 'agency';
-type SortId = 'recent' | 'popular';
+type FilterId = 'all' | 'agent' | 'agency' | 'skill';
+type SortId = 'recent' | 'trending' | 'famous';
 
 const heroStyle: CSSProperties = {
   padding: '28px 32px 24px',
@@ -27,6 +28,15 @@ const filterBarStyle: CSSProperties = {
   padding: '12px 32px',
   borderBottom: '1px solid var(--lk-border)',
   flexWrap: 'wrap',
+};
+
+const sortSelectStyle: CSSProperties = {
+  ...inputStyle,
+  width: 178,
+  paddingLeft: 30,
+  paddingRight: 28,
+  appearance: 'none',
+  cursor: 'pointer',
 };
 
 const gridStyle: CSSProperties = {
@@ -54,6 +64,12 @@ const sectionLabelStyle: CSSProperties = {
   gap: 6,
 };
 
+const sortOptions: { id: SortId; label: string }[] = [
+  { id: 'recent', label: 'Mais recentes' },
+  { id: 'trending', label: 'Trending' },
+  { id: 'famous', label: 'Mais famosos' },
+];
+
 /**
  * MarketView — marketplace hero + featured row + grid.
  * Consumes `marketplaceRouter.listListings` (page/limit/type filter). Since the
@@ -65,6 +81,10 @@ export function MarketView() {
   const [sort, setSort] = useState<SortId>('recent');
   const [search, setSearch] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
+  const [previewItem, setPreviewItem] = useState<ListingSummary | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+
+  const utils = trpc.useUtils();
 
   const listingsQuery = trpc.marketplaceRouter.listListings.useQuery({
     page: 1,
@@ -72,25 +92,44 @@ export function MarketView() {
     type: filter === 'all' ? undefined : filter,
   });
 
+  const installPackage = trpc.marketplaceRouter.installPackage.useMutation({
+    onSuccess: () => {
+      utils.marketplaceRouter.listListings.invalidate();
+      setInstallError(null);
+      setPreviewItem(null);
+    },
+    onError: (error) => {
+      setInstallError(error.message ?? 'Erro ao instalar pacote pelo marketplace.');
+    },
+  });
+
   const items: ListingSummary[] = useMemo(() => {
     const data = listingsQuery.data?.listings ?? [];
     const q = search.trim().toLowerCase();
-    const filtered = q ? data.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : data;
+    const filtered = q ? data.filter((i) => i.title.toLowerCase().includes(q)) : data;
     const sorted = [...filtered];
-    if (sort === 'popular') {
+    if (sort === 'famous') {
       sorted.sort((a, b) => b.downloadCount - a.downloadCount || a.title.localeCompare(b.title));
+    } else if (sort === 'trending') {
+      sorted.sort((a, b) => getTrendingScore(b) - getTrendingScore(a) || getListingTime(b) - getListingTime(a) || a.title.localeCompare(b.title));
     } else {
-      sorted.sort((a, b) => {
-        const bTime = Date.parse(b.publishedAt ?? b.createdAt);
-        const aTime = Date.parse(a.publishedAt ?? a.createdAt);
-        return bTime - aTime;
-      });
+      sorted.sort((a, b) => getListingTime(b) - getListingTime(a) || a.title.localeCompare(b.title));
     }
     return sorted;
   }, [listingsQuery.data, search, sort]);
 
   const featured = items.slice(0, 3);
   const rest = items.slice(3);
+
+  const handlePreview = (item: ListingSummary) => {
+    setInstallError(null);
+    setPreviewItem(item);
+  };
+
+  const handleInstall = (item: ListingSummary) => {
+    setInstallError(null);
+    installPackage.mutate({ listingId: item.id });
+  };
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
@@ -100,12 +139,13 @@ export function MarketView() {
             <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>
               Marketplace
             </div>
-            <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: -0.4, margin: 0, lineHeight: 1.2 }}>Agentes e agências prontos pra rodar</h1>
+            <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: -0.4, margin: 0, lineHeight: 1.2 }}>Agentes, agências e skills prontos pra rodar</h1>
             <div style={{ fontSize: 13, color: 'var(--lk-fg-3)', marginTop: 6, maxWidth: 520 }}>Instale em um clique. Use direto ou customize.</div>
           </div>
           <div style={{ display: 'flex', gap: 14, fontFamily: 'var(--lk-ff-mono)' }}>
             <MStat n={String(items.filter((i) => i.type === 'agent').length)} l="agentes" />
             <MStat n={String(items.filter((i) => i.type === 'agency').length)} l="agências" />
+            <MStat n={String(items.filter((i) => i.type === 'skill').length)} l="skills" />
             <MStat n={String(items.reduce((s, i) => s + i.downloadCount, 0))} l="instalações" />
           </div>
           <Button variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setPublishOpen(true)}>
@@ -129,6 +169,7 @@ export function MarketView() {
             { id: 'all' as const, l: 'Tudo' },
             { id: 'agent' as const, l: 'Agentes' },
             { id: 'agency' as const, l: 'Agências' },
+            { id: 'skill' as const, l: 'Skills' },
           ].map((t) => {
             const active = filter === t.id;
             return (
@@ -157,17 +198,27 @@ export function MarketView() {
         <div style={{ flex: 1 }} />
         <div style={{ position: 'relative', width: 240 }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-          <input placeholder="Buscar no marketplace…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inputStyle, paddingLeft: 30 }} />
+          <input placeholder="Filtrar por nome…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inputStyle, paddingLeft: 30 }} />
         </div>
-        <Button
-          size="sm"
-          variant={sort === 'popular' ? 'accent' : 'default'}
-          leftIcon={<Icon name="Sliders" size="sm" />}
-          onClick={() => setSort((current) => (current === 'popular' ? 'recent' : 'popular'))}
-          aria-pressed={sort === 'popular'}
-        >
-          Populares
-        </Button>
+        <div style={{ position: 'relative' }}>
+          <Icon
+            name="Sliders"
+            size="sm"
+            style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)', pointerEvents: 'none' }}
+          />
+          <select value={sort} onChange={(event) => setSort(event.target.value as SortId)} style={sortSelectStyle} aria-label="Ordenar marketplace">
+            {sortOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <Icon
+            name="Chev"
+            size="sm"
+            style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)', pointerEvents: 'none' }}
+          />
+        </div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: 24, background: 'var(--lk-bg-2)' }}>
@@ -182,9 +233,9 @@ export function MarketView() {
               <Icon name="Star" size="sm" /> Destaques da semana
             </div>
             <div style={featuredRowStyle}>
-              {featured[0] && <FeatureCard item={featured[0]} />}
-              {featured[1] && <MarketCard item={featured[1]} compact />}
-              {featured[2] && <MarketCard item={featured[2]} compact />}
+              {featured[0] && <FeatureCard item={featured[0]} onOpen={handlePreview} onInstall={handleInstall} />}
+              {featured[1] && <MarketCard item={featured[1]} compact onOpen={handlePreview} />}
+              {featured[2] && <MarketCard item={featured[2]} compact onOpen={handlePreview} />}
             </div>
           </>
         )}
@@ -193,18 +244,55 @@ export function MarketView() {
         {items.length === 0 && !listingsQuery.isLoading && (
           <EmptyState
             icon={Store}
-            title="Marketplace vazio"
-            description="Nenhum listing encontrado. Ajuste os filtros, ou rode `bun run seed` em dev para popular com conteúdo de exemplo."
+            title={search || filter !== 'all' ? 'Nenhum resultado encontrado' : 'Marketplace vazio'}
+            description={
+              search || filter !== 'all'
+                ? 'Os filtros atuais não retornaram pacotes. Limpe a busca para voltar ao catálogo completo.'
+                : 'Publique uma agência, agente ou skill para disponibilizar o primeiro pacote neste ambiente.'
+            }
+            actions={[
+              ...(search || filter !== 'all'
+                ? [
+                    {
+                      label: 'Limpar filtros',
+                      variant: 'secondary' as const,
+                      onClick: () => {
+                        setSearch('');
+                        setFilter('all');
+                      },
+                    },
+                  ]
+                : []),
+              {
+                label: 'Publicar pacote',
+                variant: 'primary',
+                onClick: () => setPublishOpen(true),
+              },
+            ]}
           />
         )}
         <div style={gridStyle}>
           {rest.map((it) => (
-            <MarketCard key={it.id} item={it} />
+            <MarketCard key={it.id} item={it} onOpen={handlePreview} />
           ))}
         </div>
       </div>
 
       {publishOpen && <MarketplacePublishDialog onClose={() => setPublishOpen(false)} />}
+      {previewItem && (
+        <MarketplacePreviewDialog
+          item={previewItem}
+          isInstalling={installPackage.isPending}
+          installError={installError}
+          onClose={() => {
+            if (!installPackage.isPending) {
+              setInstallError(null);
+              setPreviewItem(null);
+            }
+          }}
+          onInstall={handleInstall}
+        />
+      )}
     </div>
   );
 }
@@ -216,4 +304,14 @@ function MStat({ n, l }: { n: string; l: string }) {
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{l}</div>
     </div>
   );
+}
+
+function getListingTime(item: ListingSummary): number {
+  const parsed = Date.parse(item.publishedAt ?? item.createdAt);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function getTrendingScore(item: ListingSummary): number {
+  const ageDays = Math.max(1, (Date.now() - getListingTime(item)) / 86_400_000);
+  return (item.downloadCount + 1) / Math.sqrt(ageDays);
 }

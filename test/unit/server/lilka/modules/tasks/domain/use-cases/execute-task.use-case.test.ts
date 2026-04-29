@@ -258,6 +258,105 @@ describe('ExecuteTaskUseCase', () => {
     expect(task.output).toContain('REVIEW_STATUS: PASS');
   });
 
+  it('bypasses a quality gate after max retries and records the bypass in the final output', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'initial input',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+
+    const streamCalls: any[] = [];
+    const publishedChunks: any[] = [];
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamCalls.push(input);
+          if (input.agentId === 'review-agent') {
+            const verdict = JSON.stringify({ passed: false, feedback: 'Ainda nao atende a condicao.' });
+            yield { type: 'text-delta', textDelta: verdict } as any;
+            return verdict;
+          }
+          if (input.agentId === 'final-agent') {
+            yield { type: 'text-delta', textDelta: 'FINAL OK' } as any;
+            return 'FINAL OK';
+          }
+          const output = `plan:${streamCalls.length}`;
+          yield { type: 'text-delta', textDelta: output } as any;
+          return output;
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [
+              { id: 'plan', name: 'Plan', order: 0, agent: { id: 'plan-agent', name: 'Plan Agent' } },
+              {
+                id: 'review',
+                name: 'Review Gate',
+                order: 1,
+                agent: { id: 'review-agent', name: 'Review Agent' },
+                isQualityGate: true,
+                returnToStepId: 'plan',
+                maxRetries: 3,
+              },
+              { id: 'final', name: 'Final', order: 2, agent: { id: 'final-agent', name: 'Final Agent' } },
+            ],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      abortRegistry as any,
+      {
+        publish: () => {},
+        publishChunk: (chunk: any) => publishedChunks.push(chunk),
+      } as any,
+      {
+        serialize: (taskId: string, chunk: any) => (chunk.type === 'text-delta' ? { taskId, type: 'text-delta', text: chunk.textDelta } : null),
+      } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(task.status).toBe('completed');
+    expect(streamCalls.map((call) => call.agentId)).toEqual([
+      'plan-agent',
+      'review-agent',
+      'plan-agent',
+      'review-agent',
+      'plan-agent',
+      'review-agent',
+      'final-agent',
+    ]);
+    expect(streamCalls[6].userPrompt).toContain('liberada por bypass');
+    expect(task.output).toContain('FINAL OK');
+    expect(task.output).toContain('Bypass de condição aplicado');
+    expect(task.output).toContain('Review Gate: falhou 3/3 tentativa(s)');
+    expect(publishedChunks.filter((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false)).toHaveLength(3);
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'review')?.attempt).toBe(3);
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'final')?.output).toContain('Bypass de condição aplicado');
+  });
+
   it('emits task.updated event when status changes during execution', async () => {
     const task = { id: 't-1', status: 'pending', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
     const emittedEvents: string[] = [];

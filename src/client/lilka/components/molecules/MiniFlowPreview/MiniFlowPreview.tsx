@@ -1,20 +1,36 @@
+import { useId } from 'react';
+
 export interface MiniFlowPreviewProps {
   agentsCount: number;
 }
 
-const VIEW_W = 180;
-const VIEW_H = 40;
-const PAD_X = 12;
+const VIEW_W = 260;
+const VIEW_H = 86;
+
+type PreviewNode = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  tone: 'terminal' | 'agent' | 'review';
+};
+
+type PreviewEdge = {
+  from: string;
+  to: string;
+};
 
 /**
  * MiniFlowPreview — compact SVG decoration of an agency flow for marketplace
  * cards. Mirrors mock `MiniFlowPreview` (marketplace.jsx:114-129).
  */
 export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
-  const safeCount = Math.max(1, agentsCount);
-  const nodes = Array.from({ length: safeCount }, (_, i) => i);
-  const usableW = VIEW_W - PAD_X * 2;
-  const stepX = safeCount === 1 ? 0 : usableW / (safeCount - 1);
+  const markerId = useId();
+  const safeCount = Math.max(1, Math.min(agentsCount, 5));
+  const { nodes, edges } = buildPreview(safeCount);
+  const centerById = new Map(nodes.map((node) => [node.id, { x: node.x + node.w / 2, y: node.y + node.h / 2 }]));
 
   return (
     <svg
@@ -26,21 +42,98 @@ export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
       aria-label={`Preview do flow com ${safeCount} agentes`}
     >
       <title>Preview do flow com {safeCount} agentes</title>
-      {nodes.map((i) => {
-        const isPar = safeCount >= 4 && (i === 1 || i === 2);
-        const x = PAD_X + i * stepX;
-        const y = isPar ? (i === 1 ? 12 : 28) : 20;
-        const prevX = PAD_X + (i - 1) * stepX;
-        const prevY = i === 1 ? 20 : y;
-        const colorL = 0.55 + i * 0.04;
-        const colorH = 230 + i * 30;
+      <defs>
+        <marker id={markerId} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+          <path d="M0,0 L6,3 L0,6 Z" fill="var(--lk-fg-4)" />
+        </marker>
+      </defs>
+      {edges.map((edge) => {
+        const from = centerById.get(edge.from);
+        const to = centerById.get(edge.to);
+        if (!from || !to) return null;
+        const midX = (from.x + to.x) / 2;
         return (
-          <g key={i}>
-            {i > 0 && <line x1={prevX} y1={prevY} x2={x - 5} y2={y} stroke="var(--lk-border-strong)" strokeWidth={1} />}
-            <circle cx={x} cy={y} r={5} fill={`oklch(${colorL} 0.14 ${colorH})`} />
+          <path
+            key={`${edge.from}-${edge.to}`}
+            d={`M ${from.x + 18} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x - 22} ${to.y}`}
+            fill="none"
+            stroke="var(--lk-fg-4)"
+            strokeWidth={1.2}
+            strokeLinecap="round"
+            markerEnd={`url(#${markerId})`}
+          />
+        );
+      })}
+      {nodes.map((node) => {
+        const isTerminal = node.tone === 'terminal';
+        return (
+          <g key={node.id}>
+            <rect
+              x={node.x}
+              y={node.y}
+              width={node.w}
+              height={node.h}
+              rx={isTerminal ? 999 : 6}
+              fill={isTerminal ? 'var(--lk-bg)' : node.tone === 'review' ? 'var(--lk-accent-soft)' : 'var(--lk-panel)'}
+              stroke={node.tone === 'review' ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}
+              strokeWidth={1}
+            />
+            {!isTerminal && <circle cx={node.x + 11} cy={node.y + node.h / 2} r={4} fill="var(--lk-accent)" />}
+            <text
+              x={isTerminal ? node.x + node.w / 2 : node.x + 20}
+              y={node.y + node.h / 2 + 3.8}
+              textAnchor={isTerminal ? 'middle' : 'start'}
+              fill={isTerminal ? 'var(--lk-fg-3)' : 'var(--lk-fg)'}
+              fontSize={8.5}
+              fontWeight={isTerminal ? 600 : 500}
+              fontFamily="var(--lk-ff-mono)"
+            >
+              {node.label}
+            </text>
           </g>
         );
       })}
     </svg>
   );
+}
+
+function buildPreview(count: number): { nodes: PreviewNode[]; edges: PreviewEdge[] } {
+  if (count >= 4) {
+    return {
+      nodes: [
+        { id: 'start', label: 'START', x: 8, y: 33, w: 42, h: 20, tone: 'terminal' },
+        { id: 'brief', label: 'Brief', x: 66, y: 33, w: 54, h: 20, tone: 'agent' },
+        { id: 'research', label: 'Research', x: 136, y: 10, w: 64, h: 22, tone: 'agent' },
+        { id: 'draft', label: 'Draft', x: 136, y: 54, w: 64, h: 22, tone: 'agent' },
+        { id: 'review', label: 'Review', x: 210, y: 33, w: 42, h: 20, tone: 'review' },
+      ],
+      edges: [
+        { from: 'start', to: 'brief' },
+        { from: 'brief', to: 'research' },
+        { from: 'brief', to: 'draft' },
+        { from: 'research', to: 'review' },
+        { from: 'draft', to: 'review' },
+      ],
+    };
+  }
+
+  const labels = ['Brief', 'Agent', 'Review'];
+  const nodes: PreviewNode[] = [{ id: 'start', label: 'START', x: 8, y: 33, w: 42, h: 20, tone: 'terminal' }];
+  for (let i = 0; i < count; i += 1) {
+    const centerX = 82 + i * 50;
+    nodes.push({
+      id: `step-${i}`,
+      label: labels[i] ?? `A${i + 1}`,
+      x: centerX - 22,
+      y: 32,
+      w: 44,
+      h: 22,
+      tone: i === count - 1 && count > 1 ? 'review' : 'agent',
+    });
+  }
+  nodes.push({ id: 'end', label: 'END', x: 218, y: 33, w: 34, h: 20, tone: 'terminal' });
+
+  const ordered = nodes.map((node) => node.id);
+  const edges = ordered.slice(1).map((to, index) => ({ from: ordered[index] ?? 'start', to }));
+  return { nodes, edges };
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
@@ -16,7 +17,7 @@ export class CreateTriggerUseCase {
   async execute(data: TriggerCreateData): Promise<TriggerEntity> {
     this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
     try {
-      const saved = await this.triggerRepository.create(data);
+      const saved = await this.triggerRepository.create(this.normalize(data));
       this.eventPublisher.publish('trigger.created', saved);
       this.logger.info(`completed`);
       return saved;
@@ -25,4 +26,27 @@ export class CreateTriggerUseCase {
       throw error;
     }
   }
+
+  private normalize(data: TriggerCreateData): TriggerCreateData {
+    const name = data.name?.trim() || this.defaultName(data.type);
+    if (data.type !== 'webhook') return { ...data, name };
+    return {
+      ...data,
+      name,
+      webhookSlug: normalizeWebhookSlug(data.webhookSlug),
+      webhookSecret: data.webhookSecret?.trim() || undefined,
+    };
+  }
+
+  private defaultName(type: TriggerCreateData['type']): string {
+    if (type === 'cron') return 'Cron trigger';
+    if (type === 'webhook') return 'Webhook trigger';
+    return 'File trigger';
+  }
+}
+
+function normalizeWebhookSlug(slug: string | undefined): string {
+  const normalized = slug?.trim().toLowerCase();
+  if (normalized) return normalized;
+  return `wh_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 }

@@ -51,13 +51,18 @@ export interface WorkspaceMcpSummary {
 
 export interface WorkspaceTriggerSummary {
   id: string;
-  type: 'file-watch' | 'cron';
+  type: 'file-watch' | 'cron' | 'webhook';
+  name: string | null;
   folderPath: string | null;
   agencyId: string;
   isActive: boolean;
   watchForAdditions: boolean;
   watchForModifications: boolean;
   filePattern: string | null;
+  cronExpression: string | null;
+  timezone: string | null;
+  webhookSlug: string | null;
+  webhookPath: string | null;
 }
 
 export interface WorkspaceTaskSummary {
@@ -129,12 +134,17 @@ export class WorkspaceToolsMappers {
     return {
       id: trigger.id,
       type: trigger.type ?? 'file-watch',
+      name: trigger.name ?? null,
       folderPath: trigger.folderPath,
       agencyId: trigger.agencyId,
       isActive: trigger.isActive,
       watchForAdditions: trigger.watchForAdditions,
       watchForModifications: trigger.watchForModifications,
       filePattern: trigger.filePattern ?? null,
+      cronExpression: trigger.cronExpression ?? null,
+      timezone: trigger.timezone ?? null,
+      webhookSlug: trigger.webhookSlug ?? null,
+      webhookPath: trigger.webhookSlug ? `/webhook/triggers/${trigger.webhookSlug}` : null,
     };
   }
 

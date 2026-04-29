@@ -1,42 +1,56 @@
-import { type CSSProperties, Fragment } from 'react';
+import type { CSSProperties } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Dot, type DotStatus } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { StepCard, type StepCardData } from './StepCard';
+import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
+
+export interface StepExecutionCardData {
+  key: string;
+  taskId: string;
+  stepId: string;
+  stepName: string;
+  taskLabel: string;
+  shortId: string;
+  startedLabel: string;
+  status: StatusKind;
+  input: string | null;
+  output: string | null;
+  error?: string | null;
+  agentName: string | null;
+  agentId: string | null;
+  agencyVersionLabel: string | null;
+  agentVersionLabel: string | null;
+  validationStatus: 'pending' | 'approved' | 'changes_requested';
+}
 
 export interface RunColumnData {
-  taskId: string;
-  label: string;
-  status: 'running' | 'done' | 'error' | 'queued' | 'cancelled';
-  /** Short display id (e.g. `r_4891`). */
-  shortId: string;
-  /** When this run started — human-formatted. */
-  startedLabel: string;
-  /** Steps to render inside the column (in order). */
-  steps: StepCardData[];
+  stepId: string;
+  stepName: string;
+  order: number;
+  agentName: string | null;
+  agentId: string | null;
+  executions: StepExecutionCardData[];
 }
 
 export interface RunColumnProps {
   data: RunColumnData;
-  onOpenStep?: (step: StepCardData) => void;
-  /** Re-runs the task when status is `error` or `cancelled`. */
-  onRetry?: () => void;
-  /** Cancels the task when status is `running` or `queued`. */
-  onCancel?: () => void;
-  /** Disables the retry/cancel buttons while a mutation is in flight. */
+  onOpenExecution?: (execution: StepExecutionCardData) => void;
+  onRetry?: (taskId: string) => void;
+  onCancel?: (taskId: string) => void;
   isActionPending?: boolean;
 }
 
-const STATUS_MAP: Record<RunColumnData['status'], { label: string; dot: DotStatus; color: string }> = {
-  running: { label: 'Em execução', dot: 'run', color: 'var(--lk-run)' },
-  done: { label: 'Concluído', dot: 'ok', color: 'var(--lk-ok)' },
-  error: { label: 'Erro', dot: 'err', color: 'var(--lk-err)' },
-  queued: { label: 'Fila', dot: 'idle', color: 'var(--lk-fg-3)' },
-  cancelled: { label: 'Cancelado', dot: 'idle', color: 'var(--lk-fg-3)' },
+const STATUS_DOT: Record<StatusKind, DotStatus> = {
+  queued: 'idle',
+  running: 'run',
+  done: 'ok',
+  error: 'err',
+  skipped: 'idle',
 };
 
 const columnStyle: CSSProperties = {
-  width: 280,
+  width: 300,
   flexShrink: 0,
   background: 'var(--lk-bg-2)',
   borderRadius: 10,
@@ -47,7 +61,7 @@ const columnStyle: CSSProperties = {
 };
 
 const headerStyle: CSSProperties = {
-  padding: '12px 12px 8px',
+  padding: '12px 12px 10px',
   borderBottom: '1px solid var(--lk-border)',
 };
 
@@ -59,45 +73,130 @@ const bodyStyle: CSSProperties = {
   overflowY: 'auto',
 };
 
-/**
- * RunColumn — kanban column for a single task (one "run"). Cards are the
- * agency steps, overlaid with this task's status. Mirrors mock `RunColumn`
- * (execution.jsx:63-114) with the real-data caveats in ExecutionTab.
- */
-export function RunColumn({ data, onOpenStep, onRetry, onCancel, isActionPending }: RunColumnProps) {
-  const status = STATUS_MAP[data.status];
-  const doneCount = data.steps.filter((s) => s.status === 'done').length;
-  const canCancel = data.status === 'running' || data.status === 'queued';
-  const canRetry = data.status === 'error' || data.status === 'cancelled';
+export function RunColumn({ data, onOpenExecution, onRetry, onCancel, isActionPending }: RunColumnProps) {
+  const color = pickAgentColor(data.agentId ?? data.stepId);
+  const avatar = pickAgentAvatar(data.agentName ?? data.stepName);
 
   return (
     <div style={columnStyle}>
       <div style={headerStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <Dot status={status.dot} />
-          <span style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: status.color, fontWeight: 600 }}>{status.label}</span>
-          <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 6,
+              background: color,
+              color: '#fff',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: 13,
+              fontFamily: 'var(--lk-ff-mono)',
+              flexShrink: 0,
+            }}
+          >
+            {avatar}
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.stepName}</div>
+            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {data.agentName ?? 'Sem agente'}
+            </div>
+          </div>
           <span className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
-            {data.shortId}
+            #{data.order}
           </span>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3, marginBottom: 2 }}>{data.label}</div>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span>{data.startedLabel}</span>
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+          <Icon name="List" size="sm" />
+          <span>{data.executions.length} execuções</span>
         </div>
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-          <span>
-            {doneCount}/{data.steps.length} steps
-          </span>
-          <div style={{ flex: 1 }} />
+      </div>
+      <div style={bodyStyle}>
+        {data.executions.length === 0 ? (
+          <div style={{ padding: '18px 8px', color: 'var(--lk-fg-4)', fontSize: 11.5, textAlign: 'center' }}>Nenhuma execução neste passo.</div>
+        ) : (
+          data.executions.map((execution) => (
+            <ExecutionCard
+              key={execution.key}
+              data={execution}
+              onOpen={onOpenExecution ? () => onOpenExecution(execution) : undefined}
+              onRetry={onRetry}
+              onCancel={onCancel}
+              isActionPending={isActionPending}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ExecutionCardProps {
+  data: StepExecutionCardData;
+  onOpen?: () => void;
+  onRetry?: (taskId: string) => void;
+  onCancel?: (taskId: string) => void;
+  isActionPending?: boolean;
+}
+
+function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
+  const canCancel = data.status === 'running' || data.status === 'queued';
+  const canRetry = data.status === 'error' || data.status === 'skipped';
+  const validationLabel = data.validationStatus === 'approved' ? 'validado' : data.validationStatus === 'changes_requested' ? 'ajustes' : 'pendente';
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      style={{
+        width: '100%',
+        textAlign: 'left',
+        background: 'var(--lk-panel)',
+        border: `1px solid ${data.status === 'error' ? 'var(--lk-err)' : 'var(--lk-border)'}`,
+        borderRadius: 8,
+        padding: 10,
+        cursor: onOpen ? 'pointer' : 'default',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        boxShadow: data.status === 'running' ? '0 0 0 3px var(--lk-run-soft)' : 'var(--lk-sh-1)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Dot status={STATUS_DOT[data.status]} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.taskLabel}</div>
+          <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
+            {data.shortId} · {data.startedLabel}
+          </div>
+        </div>
+        <StatusChip status={data.status} />
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+        <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
+        <span>{validationLabel}</span>
+        <span style={{ color: 'var(--lk-fg-4)' }}>·</span>
+        <span>{data.agencyVersionLabel ?? 'draft'}</span>
+      </div>
+
+      {data.error && (
+        <div style={{ fontSize: 11, color: 'var(--lk-err)', background: 'var(--lk-err-soft)', padding: '4px 6px', borderRadius: 4 }}>{data.error}</div>
+      )}
+
+      {(canCancel || canRetry) && (
+        <div style={{ display: 'flex', gap: 6 }}>
           {canCancel && onCancel && (
             <Button
               variant="ghost"
               size="sm"
               leftIcon={<Icon name="X" size="sm" />}
-              onClick={onCancel}
+              onClick={(event) => {
+                event.stopPropagation();
+                onCancel(data.taskId);
+              }}
               disabled={isActionPending}
-              aria-label="Cancelar execução"
             >
               Cancelar
             </Button>
@@ -107,28 +206,17 @@ export function RunColumn({ data, onOpenStep, onRetry, onCancel, isActionPending
               variant="ghost"
               size="sm"
               leftIcon={<Icon name="Refresh" size="sm" />}
-              onClick={onRetry}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRetry(data.taskId);
+              }}
               disabled={isActionPending}
-              aria-label="Re-rodar execução"
             >
               Re-rodar
             </Button>
           )}
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Dots2" size="sm" />} aria-label="Mais opções" />
         </div>
-      </div>
-      <div style={bodyStyle}>
-        {data.steps.map((step, i) => (
-          <Fragment key={step.key}>
-            <StepCard data={step} onOpen={onOpenStep ? () => onOpenStep(step) : undefined} />
-            {i < data.steps.length - 1 && (
-              <div style={{ height: 12, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-4)' }}>
-                <Icon name="Chev" size="sm" />
-              </div>
-            )}
-          </Fragment>
-        ))}
-      </div>
-    </div>
+      )}
+    </button>
   );
 }

@@ -5,6 +5,7 @@ import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components
 import { EdgePath } from '@/client/lilka/components/molecules/EdgePath';
 import { ParallelContainer } from '@/client/lilka/components/molecules/ParallelContainer';
 import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '@/client/lilka/components/molecules/TerminalNode';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { type FlowCanvasData, useFlowCanvasData } from '../../hooks/useFlowCanvasData';
 import { getNodeBox, layoutBounds, pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from './FlowCanvas.helpers';
 import { useFlowLayout } from './useFlowLayout';
@@ -13,25 +14,8 @@ export interface FlowCanvasProps {
   agencyId: string;
   selectedNodeId: string | null;
   onSelectNode: (id: string | null) => void;
+  zenMode?: boolean;
 }
-
-/** Toolbar buttons broadcast a custom event so the consumer can react. */
-export type FlowCanvasToolbarAction = 'agent' | 'parallel' | 'condition' | 'subagency' | 'add';
-
-export const FLOW_CANVAS_TOOLBAR_EVENT = 'lilka:flow-canvas:toolbar';
-
-export interface FlowCanvasToolbarEventDetail {
-  agencyId: string;
-  action: FlowCanvasToolbarAction;
-}
-
-const TOOLBAR_BUTTONS: Array<{ action: FlowCanvasToolbarAction; icon: 'Agents' | 'Split' | 'Branch' | 'Layers' | 'Plus'; label?: string }> = [
-  { action: 'agent', icon: 'Agents', label: 'Agente' },
-  { action: 'parallel', icon: 'Split', label: 'Paralelo' },
-  { action: 'condition', icon: 'Branch', label: 'Condição' },
-  { action: 'subagency', icon: 'Layers', label: 'Subagência' },
-  { action: 'add', icon: 'Plus' },
-];
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150];
 
@@ -57,7 +41,22 @@ function shortModelLabel(modelLabel: string | undefined): string {
   return modelLabel.replace('Claude ', '').replace('GPT-', 'GPT ');
 }
 
-export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanvasProps) {
+function stepModelLabel(step: FlowCanvasData['steps'][number], agent: FlowCanvasData['agents'][number] | undefined, childCount: number): string {
+  if (childCount > 0) return 'Paralelo';
+  if (step.isQualityGate) return 'Condição';
+  if (step.subAgencyId) return 'Subagência';
+  return shortModelLabel(agent?.model?.name);
+}
+
+function stepRoleLabel(step: FlowCanvasData['steps'][number], agent: FlowCanvasData['agents'][number] | undefined, childCount: number): string {
+  if (childCount > 0) return `${childCount} branch${childCount === 1 ? '' : 'es'} em paralelo`;
+  if (step.isQualityGate) return step.description ? `Avalia: ${step.description}` : 'Avalia condição de retorno';
+  if (step.subAgencyId) return step.description || 'Executa subagência';
+  return step.description ?? agent?.description ?? '';
+}
+
+export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, zenMode = false }: FlowCanvasProps) {
+  const { toggleZenMode } = useWorkspaceChrome();
   const { agency, agents, steps, isLoading, errorMessage, refetch } = useFlowCanvasData(agencyId);
   const layout = useFlowLayout(steps);
   const bounds = useMemo(() => layoutBounds(layout), [layout]);
@@ -71,18 +70,22 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
     return map;
   }, [agents]);
 
-  const handleToolbar = (action: FlowCanvasToolbarAction) => {
-    if (typeof window === 'undefined') return;
-    const detail: FlowCanvasToolbarEventDetail = { agencyId, action };
-    window.dispatchEvent(new CustomEvent<FlowCanvasToolbarEventDetail>(FLOW_CANVAS_TOOLBAR_EVENT, { detail }));
-  };
+  const childCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const step of steps) {
+      if (!step.parentId) continue;
+      map.set(step.parentId, (map.get(step.parentId) ?? 0) + 1);
+    }
+    return map;
+  }, [steps]);
 
   const canvasStyle: CSSProperties = {
     flex: 1,
+    minWidth: 0,
     position: 'relative',
     overflow: 'hidden',
     background: 'var(--lk-bg-2)',
-    backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.85 0.005 300) 1px, transparent 0)',
+    backgroundImage: 'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--lk-fg) 14%, transparent) 1px, transparent 0)',
     backgroundSize: '20px 20px',
   };
 
@@ -121,7 +124,8 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
               if (!fromPos || !toPos) return null;
               const fromBox = getNodeBox(edge.from);
               const toBox = getNodeBox(edge.to);
-              return <EdgePath key={`${edge.from}::${edge.to}`} from={fromPos} to={toPos} fromBox={fromBox} toBox={toBox} />;
+              const accent = !!selectedNodeId && (edge.from === selectedNodeId || edge.to === selectedNodeId);
+              return <EdgePath key={`${edge.from}::${edge.to}`} from={fromPos} to={toPos} fromBox={fromBox} toBox={toBox} accent={accent} />;
             })}
           </svg>
 
@@ -134,7 +138,8 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
               width={group.bbox.w}
               height={group.bbox.h}
               branches={group.childIds.length}
-              joinKind="all"
+              selected={selectedNodeId === group.parentId}
+              onClick={() => onSelectNode(group.parentId)}
             />
           ))}
 
@@ -154,9 +159,10 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             const pos = layout.positions[step.id];
             if (!pos) return null;
             const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
+            const childCount = childCountMap.get(step.id) ?? 0;
             const name = agent?.name ?? step.name ?? 'Step';
-            const role = agent?.description ?? step.description ?? '';
-            const modelLabel = shortModelLabel(agent?.model?.name);
+            const role = stepRoleLabel(step, agent, childCount);
+            const modelLabel = stepModelLabel(step, agent, childCount);
             return (
               <AgentNode
                 key={step.id}
@@ -205,37 +211,23 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
         </div>
       ) : null}
 
-      {/* Bottom-center toolbar */}
       <div
         style={{
           position: 'absolute',
-          bottom: 16,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          display: 'flex',
-          gap: 2,
-          background: 'var(--lk-panel)',
-          padding: 4,
-          zIndex: 5,
-          borderRadius: 'var(--lk-r-md)',
-          border: '1px solid var(--lk-border)',
-          boxShadow: 'var(--lk-sh-3)',
+          top: 16,
+          right: 166,
+          zIndex: 6,
         }}
       >
-        {TOOLBAR_BUTTONS.map((btn) => (
-          <Button
-            key={btn.action}
-            variant="ghost"
-            size="sm"
-            iconOnly={!btn.label}
-            leftIcon={<Icon name={btn.icon} size="sm" aria-hidden="true" focusable={false} />}
-            onClick={() => handleToolbar(btn.action)}
-            data-tip={btn.label ? undefined : 'Adicionar'}
-            aria-label={btn.label ? undefined : 'Adicionar'}
-          >
-            {btn.label}
-          </Button>
-        ))}
+        <Button
+          variant={zenMode ? 'accent' : 'default'}
+          size="sm"
+          iconOnly
+          leftIcon={<Icon name={zenMode ? 'Minimize' : 'Eye'} size="sm" />}
+          onClick={toggleZenMode}
+          aria-label={zenMode ? 'Sair do modo foco' : 'Entrar no modo foco'}
+          data-tip={zenMode ? 'Sair do foco' : 'Modo foco'}
+        />
       </div>
 
       {/* Zoom controls */}
@@ -348,7 +340,7 @@ function FlowMinimap({ bounds, steps, layout, agentMap }: FlowMinimapProps) {
           const pos = layout.positions[step.id];
           if (!pos) return null;
           const color = step.agentId ? pickAgentColor(step.agentId) : 'var(--lk-fg-4)';
-          // Validate fill (agent has matching agent in map) — keeps minimap honest.
+          // Validate fill when the agent still exists so the minimap stays honest.
           const hasAgent = step.agentId ? agentMap.has(step.agentId) : false;
           return (
             <rect

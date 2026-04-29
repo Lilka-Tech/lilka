@@ -41,16 +41,15 @@ const glowStyle: CSSProperties = {
  * rating / reviews / verified — only `downloadCount` is shown.
  */
 export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
+  const kindIcon = item.type === 'agency' ? 'Agency' : item.type === 'agent' ? 'Agents' : 'Sparkles';
+  const kindLabel = item.type === 'agency' ? 'agência' : item.type === 'agent' ? 'agente' : 'skill';
+
   return (
     <div style={cardStyle}>
       <div style={glowStyle} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
-        <Chip
-          tone={item.type === 'agency' ? 'accent' : 'default'}
-          leftIcon={<Icon name={item.type === 'agency' ? 'Agency' : 'Agents'} size="sm" />}
-          style={{ fontSize: 10, height: 18 }}
-        >
-          {item.type === 'agency' ? 'agência' : 'agente'}
+        <Chip tone={item.type === 'agency' ? 'accent' : 'default'} leftIcon={<Icon name={kindIcon} size="sm" />} style={{ fontSize: 10, height: 18 }}>
+          {kindLabel}
         </Chip>
         <Chip style={{ background: '#000', color: '#fff', fontSize: 10, border: 'none' }}>★ featured</Chip>
       </div>

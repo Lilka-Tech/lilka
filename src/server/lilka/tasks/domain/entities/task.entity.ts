@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import type { AgentVersionSnapshot, StepExecutionRecord } from '../dtos/task.dto';
 
 export type TaskType = 'raw' | 'agency' | 'step' | 'command' | 'subagent';
 
@@ -51,6 +52,18 @@ export class TaskEntity {
 
   @Column('simple-array', { nullable: true })
   completedStepIds?: string[];
+
+  @Column('simple-json', { nullable: true })
+  stepExecutions?: StepExecutionRecord[] | null;
+
+  @Column({ nullable: true })
+  agencyVersionId?: string | null;
+
+  @Column({ nullable: true })
+  agencyVersionLabel?: string | null;
+
+  @Column('simple-json', { nullable: true })
+  agentVersions?: AgentVersionSnapshot[] | null;
 
   @Column('integer', { nullable: true })
   tokensIn?: number | null;

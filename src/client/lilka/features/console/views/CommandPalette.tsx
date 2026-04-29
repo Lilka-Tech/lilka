@@ -3,6 +3,8 @@ import type { CSSProperties } from 'react';
 import { useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
+import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
+import type { Theme } from '@/client/lilka/contexts/ThemeContext';
 import type { ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 
@@ -14,6 +16,12 @@ export interface CommandPaletteProps {
   onNewAgency: () => void;
   onNewTest: () => void;
   onPublish: () => void;
+  onNavigateMode: (mode: AppMode) => void;
+  onOpenSettings: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
+  zenMode: boolean;
+  onToggleZenMode: () => void;
   canAct: boolean;
 }
 
@@ -70,13 +78,35 @@ const groupHeadingStyle: CSSProperties = {
   fontWeight: 600,
 };
 
+const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: 'Console' | 'Chat' | 'Cowork' | 'CodeM' }> = [
+  { id: 'console', label: 'Console', icon: 'Console' },
+  { id: 'chat', label: 'Chat', icon: 'Chat' },
+  { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
+  { id: 'code', label: 'Code', icon: 'CodeM' },
+];
+
 /**
  * CommandPalette — the Console's ⌘K launcher. Built on top of `cmdk`
  * (already in deps) to keep keyboard navigation, filtering and selection
  * wired by default. Lists agencies, nav destinations and the handful of
  * editor-only actions the parent controls via props.
  */
-export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNewAgency, onNewTest, onPublish, canAct }: CommandPaletteProps) {
+export function CommandPalette({
+  open,
+  onClose,
+  onNavigate,
+  onSelectAgency,
+  onNewAgency,
+  onNewTest,
+  onPublish,
+  onNavigateMode,
+  onOpenSettings,
+  theme,
+  onToggleTheme,
+  zenMode,
+  onToggleZenMode,
+  canAct,
+}: CommandPaletteProps) {
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: open });
 
   useEffect(() => {
@@ -142,6 +172,26 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
               </Command.Item>
               <Command.Item
                 onSelect={() => {
+                  onNavigate('skills');
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Sparkles" size="sm" />
+                <span>Skills</span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => {
+                  onNavigate('triggers');
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Bolt" size="sm" />
+                <span>Triggers</span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => {
                   onNavigate('market');
                   onClose();
                 }}
@@ -150,6 +200,24 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
                 <Icon name="Market" size="sm" />
                 <span>Marketplace</span>
               </Command.Item>
+            </Command.Group>
+
+            <Command.Group heading="Modos">
+              <div style={groupHeadingStyle}>Modos</div>
+              {APP_MODE_ITEMS.map((item) => (
+                <Command.Item
+                  key={item.id}
+                  value={`modo ${item.label}`}
+                  onSelect={() => {
+                    onNavigateMode(item.id);
+                    onClose();
+                  }}
+                  style={itemStyle}
+                >
+                  <Icon name={item.icon} size="sm" />
+                  <span>{item.label}</span>
+                </Command.Item>
+              ))}
             </Command.Group>
 
             <Command.Group heading="Ações">
@@ -188,6 +256,39 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
                   </Command.Item>
                 </>
               )}
+              <Command.Item
+                value={`tema ${theme === 'dark' ? 'claro light' : 'escuro dark'}`}
+                onSelect={() => {
+                  onToggleTheme();
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name={theme === 'dark' ? 'Sun' : 'Moon'} size="sm" />
+                <span>{theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}</span>
+              </Command.Item>
+              <Command.Item
+                value={`modo foco zen ${zenMode ? 'sair desativar' : 'entrar ativar'}`}
+                onSelect={() => {
+                  onToggleZenMode();
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name={zenMode ? 'Minimize' : 'Eye'} size="sm" />
+                <span>{zenMode ? 'Sair do modo foco' : 'Entrar no modo foco'}</span>
+              </Command.Item>
+              <Command.Item
+                value="configuracoes settings preferencias providers modelos mcp"
+                onSelect={() => {
+                  onOpenSettings();
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Settings" size="sm" />
+                <span>Configurações</span>
+              </Command.Item>
             </Command.Group>
 
             {agencies.length > 0 && (

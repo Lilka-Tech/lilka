@@ -1,35 +1,38 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import {
-  FLOW_CANVAS_TOOLBAR_EVENT,
-  FlowCanvas,
-  type FlowCanvasToolbarAction,
-  type FlowCanvasToolbarEventDetail,
-} from '@/client/lilka/features/console/components/FlowCanvas';
+import { FlowCanvas } from '@/client/lilka/features/console/components/FlowCanvas';
 import { InspectorPanel } from '@/client/lilka/features/console/components/InspectorPanel';
-import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
   minHeight: 0,
   minWidth: 0,
+  width: '100%',
+  position: 'relative',
 };
 
 const ASIDE_OPEN_WIDTH = 308;
 const ASIDE_COLLAPSED_WIDTH = 40;
 
 const asideBaseStyle: CSSProperties = {
-  flexShrink: 0,
+  position: 'fixed',
+  top: 44,
+  right: 0,
+  bottom: 0,
+  height: 'calc(100vh - 44px)',
+  maxWidth: 'calc(100vw - 12px)',
+  zIndex: 30,
   background: 'var(--lk-panel)',
   borderLeft: '1px solid var(--lk-border)',
+  boxShadow: 'var(--lk-sh-3)',
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
   transition: 'width 160ms ease',
-  position: 'relative',
 };
 
 const collapseToggleRow: CSSProperties = {
@@ -49,74 +52,25 @@ const collapsedColStyle: CSSProperties = {
 
 export interface EditorTabProps {
   agencyId: string;
+  zenMode?: boolean;
 }
-
-const STEP_NAME_BY_ACTION: Record<FlowCanvasToolbarAction, string> = {
-  agent: 'Novo agente',
-  parallel: 'Paralelo',
-  condition: 'Condição',
-  subagency: 'Subagência',
-  add: 'Novo passo',
-};
-
-const STEP_DESCRIPTION_BY_ACTION: Record<FlowCanvasToolbarAction, string> = {
-  agent: 'Atribua um agente pelo inspector.',
-  parallel: 'Divide o fluxo em branches paralelos.',
-  condition: 'Ramifica com base em uma condição.',
-  subagency: 'Aninha outra agência como passo.',
-  add: 'Passo genérico.',
-};
 
 /**
  * EditorTab — wires the prebuilt `FlowCanvas` organism with the
  * `InspectorPanel` to the right. The selected-node id is local state
  * here because it's tab-scoped (no need to persist across tab switches).
- *
- * Also listens to `FLOW_CANVAS_TOOLBAR_EVENT` so the palette "click-to-add"
- * creates a step via `stepRouter.createStep` and lands the new node in the
- * editor. Position is auto-layouted by `useFlowLayout`; we pass an order
- * derived from the current step count so the node shows after existing ones.
  */
-export function EditorTab({ agencyId }: EditorTabProps) {
+export function EditorTab({ agencyId, zenMode = false }: EditorTabProps) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
-  const utils = trpc.useUtils();
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { enabled: !!agencyId });
-  const createStep = trpc.stepRouter.createStep.useMutation({
-    onSuccess: (step) => {
-      utils.stepRouter.queryStepsByAgency.invalidate(agencyId);
-      utils.agencyRouter.queryAgencyById.invalidate({ id: agencyId });
-      utils.agencyRouter.queryAgencies.invalidate();
-      if (step?.id) setSelectedNodeId(step.id);
-    },
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handler = (event: Event) => {
-      const customEvent = event as CustomEvent<FlowCanvasToolbarEventDetail>;
-      const detail = customEvent.detail;
-      if (!detail || detail.agencyId !== agencyId) return;
-      const nextOrder = (stepsQuery.data?.length ?? 0) + 1;
-      createStep.mutate({
-        agencyId,
-        name: STEP_NAME_BY_ACTION[detail.action],
-        description: STEP_DESCRIPTION_BY_ACTION[detail.action],
-        order: nextOrder,
-      });
-    };
-    window.addEventListener(FLOW_CANVAS_TOOLBAR_EVENT, handler);
-    return () => window.removeEventListener(FLOW_CANVAS_TOOLBAR_EVENT, handler);
-  }, [agencyId, createStep, stepsQuery.data]);
 
   const asideStyle: CSSProperties = {
     ...asideBaseStyle,
     width: inspectorCollapsed ? ASIDE_COLLAPSED_WIDTH : ASIDE_OPEN_WIDTH,
   };
 
-  return (
-    <div style={rootStyle}>
-      <FlowCanvas agencyId={agencyId} selectedNodeId={selectedNodeId} onSelectNode={setSelectedNodeId} />
+  const inspector =
+    !zenMode && selectedNodeId ? (
       <aside style={asideStyle} aria-label="Inspector do flow">
         {inspectorCollapsed ? (
           <div style={collapsedColStyle}>
@@ -146,11 +100,22 @@ export function EditorTab({ agencyId }: EditorTabProps) {
               />
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <InspectorPanel agencyId={agencyId} selectedStepId={selectedNodeId} />
+              <InspectorPanel
+                agencyId={agencyId}
+                selectedStepId={selectedNodeId}
+                onStepDeleted={() => setSelectedNodeId(null)}
+                onStepCreated={setSelectedNodeId}
+              />
             </div>
           </>
         )}
       </aside>
+    ) : null;
+
+  return (
+    <div style={rootStyle}>
+      <FlowCanvas agencyId={agencyId} selectedNodeId={selectedNodeId} onSelectNode={setSelectedNodeId} zenMode={zenMode} />
+      {inspector && typeof document !== 'undefined' ? createPortal(inspector, document.body) : inspector}
     </div>
   );
 }

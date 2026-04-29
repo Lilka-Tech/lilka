@@ -6,7 +6,10 @@ export class TriggerEntity {
   id!: string;
 
   @Column({ default: 'file-watch' })
-  type!: 'file-watch' | 'cron';
+  type!: 'file-watch' | 'cron' | 'webhook';
+
+  @Column({ nullable: true })
+  name!: string | null;
 
   @Column({ nullable: true })
   folderPath!: string | null;
@@ -31,4 +34,10 @@ export class TriggerEntity {
 
   @Column({ nullable: true })
   timezone!: string | null;
+
+  @Column({ nullable: true, unique: true })
+  webhookSlug!: string | null;
+
+  @Column({ nullable: true })
+  webhookSecret!: string | null;
 }

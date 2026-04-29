@@ -13,9 +13,7 @@ export interface PromptTabProps {
 const rootStyle: CSSProperties = {
   height: '100%',
   padding: 20,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0,1fr) 280px',
-  gap: 14,
+  overflow: 'auto',
 };
 
 /**
@@ -95,24 +93,6 @@ export function PromptTab({ agent }: PromptTabProps) {
             </span>
             <SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />
           </div>
-        </div>
-      </Card>
-
-      <Card title="Variáveis" subtitle="Injetadas no prompt em runtime">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {[
-            { name: '{{input.topic}}', desc: 'Tópico vindo do input' },
-            { name: '{{input.scope}}', desc: 'Escopo da pesquisa' },
-            { name: '{{agency.name}}', desc: 'Nome da agência atual' },
-            { name: '{{now}}', desc: 'Data/hora ISO' },
-          ].map((v) => (
-            <div key={v.name} style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
-              <div className="lk-mono" style={{ fontSize: 11.5, color: 'var(--lk-accent)', fontWeight: 500 }}>
-                {v.name}
-              </div>
-              <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 1 }}>{v.desc}</div>
-            </div>
-          ))}
         </div>
       </Card>
     </div>

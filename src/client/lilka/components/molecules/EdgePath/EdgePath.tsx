@@ -20,18 +20,24 @@ const DEFAULT_BOX: EdgePathBox = { w: 200, h: 60 };
  * Mirrors mock `EdgePath` (flow-editor.jsx:104-118).
  */
 export function EdgePath({ from, to, fromBox = DEFAULT_BOX, toBox = DEFAULT_BOX, accent = false }: EdgePathProps) {
-  const x1 = from.x + (fromBox.w || DEFAULT_BOX.w);
-  const y1 = from.y + (fromBox.h || DEFAULT_BOX.h) / 2;
-  const x2 = to.x;
-  const y2 = to.y + (toBox.h || DEFAULT_BOX.h) / 2;
-  const dx = Math.max(40, (x2 - x1) / 2);
-  const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  const fromW = fromBox.w || DEFAULT_BOX.w;
+  const fromH = fromBox.h || DEFAULT_BOX.h;
+  const toW = toBox.w || DEFAULT_BOX.w;
+  const toH = toBox.h || DEFAULT_BOX.h;
+  const targetBelow = to.y >= from.y + fromH + 16;
+  const x1 = targetBelow ? from.x + fromW / 2 : from.x + fromW;
+  const y1 = targetBelow ? from.y + fromH : from.y + fromH / 2;
+  const x2 = targetBelow ? to.x + toW / 2 : to.x;
+  const y2 = targetBelow ? to.y : to.y + toH / 2;
+  const d = targetBelow
+    ? `M ${x1} ${y1} C ${x1} ${y1 + Math.max(40, (y2 - y1) / 2)}, ${x2} ${y2 - Math.max(40, (y2 - y1) / 2)}, ${x2} ${y2}`
+    : `M ${x1} ${y1} C ${x1 + Math.max(40, (x2 - x1) / 2)} ${y1}, ${x2 - Math.max(40, (x2 - x1) / 2)} ${y2}, ${x2} ${y2}`;
   const stroke = accent ? 'var(--lk-accent)' : 'var(--lk-border-strong)';
-  const width = accent ? 2 : 1.5;
+  const width = accent ? 2.4 : 1.5;
   return (
-    <g>
-      <path d={d} fill="none" stroke={stroke} strokeWidth={width} />
-      <circle cx={x2} cy={y2} r={2.5} fill={stroke} />
+    <g opacity={accent ? 1 : 0.74}>
+      <path d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" />
+      <circle cx={x2} cy={y2} r={accent ? 3.5 : 2.5} fill={stroke} />
     </g>
   );
 }

@@ -3,6 +3,33 @@ import { z } from 'zod';
 export namespace TaskDto {
   export const TaskTypeEnum = z.enum(['raw', 'agency', 'step', 'command', 'subagent']);
   export const TaskStatusEnum = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled']);
+  export const StepExecutionValidation = z.object({
+    status: z.enum(['pending', 'approved', 'changes_requested']).default('pending'),
+    feedback: z.string().optional(),
+    updatedAt: z.string().optional(),
+  });
+  export const StepExecutionRecord = z.object({
+    stepId: z.string(),
+    stepName: z.string(),
+    agentId: z.string().nullable().optional(),
+    agentName: z.string().nullable().optional(),
+    agentVersionId: z.string().nullable().optional(),
+    agentVersionLabel: z.string().nullable().optional(),
+    input: z.string(),
+    output: z.string().nullable().optional(),
+    status: z.enum(['running', 'completed', 'failed', 'skipped']),
+    attempt: z.number().optional(),
+    startedAt: z.string().optional(),
+    completedAt: z.string().optional(),
+    validation: StepExecutionValidation.optional(),
+  });
+  export const AgentVersionSnapshot = z.object({
+    stepId: z.string(),
+    agentId: z.string().nullable(),
+    agentName: z.string().nullable(),
+    agentVersionId: z.string().nullable().optional(),
+    agentVersionLabel: z.string().nullable().optional(),
+  });
 
   export const CreateInput = z.object({
     type: TaskTypeEnum,
@@ -21,6 +48,7 @@ export namespace TaskDto {
     targetStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
     status: TaskStatusEnum.optional(),
+    stepExecutions: z.array(StepExecutionRecord).optional(),
   });
 
   export const QueryTasksInput = z
@@ -97,6 +125,10 @@ const TaskResponse = z.object({
   targetStepId: z.string().nullable().optional(),
   dependsOnTaskId: z.string().nullable().optional(),
   completedStepIds: z.array(z.string()).nullish(),
+  stepExecutions: z.array(TaskDto.StepExecutionRecord).nullish(),
+  agencyVersionId: z.string().nullable().optional(),
+  agencyVersionLabel: z.string().nullable().optional(),
+  agentVersions: z.array(TaskDto.AgentVersionSnapshot).nullish(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date().optional(),
 });
@@ -167,6 +199,10 @@ export type TaskUpdatePayload = {
   targetStepId?: string;
   dependsOnTaskId?: string;
   completedStepIds?: string[];
+  stepExecutions?: StepExecutionRecord[];
+  agencyVersionId?: string | null;
+  agencyVersionLabel?: string | null;
+  agentVersions?: AgentVersionSnapshot[];
   status?: import('../entities/task.entity').TaskEntity['status'];
 };
 
@@ -186,3 +222,6 @@ export const TaskProgressChunkSchema = z.object({
   returnToStepId: z.string().optional(),
 });
 export type TaskProgressChunk = z.infer<typeof TaskProgressChunkSchema>;
+export type StepExecutionValidation = z.infer<typeof TaskDto.StepExecutionValidation>;
+export type StepExecutionRecord = z.infer<typeof TaskDto.StepExecutionRecord>;
+export type AgentVersionSnapshot = z.infer<typeof TaskDto.AgentVersionSnapshot>;

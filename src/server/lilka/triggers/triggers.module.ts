@@ -9,9 +9,11 @@ import { TriggerRepository } from './domain/repositories/trigger.repository';
 import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
+import { FireWebhookTriggerUseCase } from './domain/use-cases/fire-webhook-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
+import { WebhookTriggerController } from './inbound/controllers/webhook-trigger.controller';
 import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
@@ -22,6 +24,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
 
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],
+  controllers: [WebhookTriggerController],
   providers: [
     TriggerRouter,
     TriggerFormatter,
@@ -32,6 +35,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
     UpdateTriggerUseCase,
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
+    FireWebhookTriggerUseCase,
     TriggerWatcherAdapter,
     TriggerCronAdapter,
     TriggerAdapter,
@@ -56,6 +60,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
     UpdateTriggerUseCase,
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
+    FireWebhookTriggerUseCase,
     TriggerServiceContract,
   ],
 })

@@ -1,21 +1,20 @@
 import { Icon } from '../../atoms/Icon';
 
-export type ParallelJoinKind = 'all' | 'first';
-
 export interface ParallelContainerProps {
   x: number;
   y: number;
   width: number;
   height: number;
   branches: number;
-  joinKind?: ParallelJoinKind;
+  selected?: boolean;
+  onClick?: () => void;
 }
 
 /**
  * ParallelContainer — dashed-accent boundary that wraps parallel branches.
  * Mirrors mock `ParallelContainer` (flow-editor.jsx:76-102).
  */
-export function ParallelContainer({ x, y, width, height, branches, joinKind = 'all' }: ParallelContainerProps) {
+export function ParallelContainer({ x, y, width, height, branches, selected = false, onClick }: ParallelContainerProps) {
   return (
     <div
       style={{
@@ -25,18 +24,25 @@ export function ParallelContainer({ x, y, width, height, branches, joinKind = 'a
         width,
         height,
         background: 'repeating-linear-gradient(-45deg, var(--lk-bg-2), var(--lk-bg-2) 6px, var(--lk-bg) 6px, var(--lk-bg) 12px)',
-        border: '1.5px dashed var(--lk-accent)',
+        border: `1.5px dashed ${selected ? 'var(--lk-accent-2)' : 'var(--lk-accent)'}`,
         borderRadius: 'var(--lk-r-lg)',
-        zIndex: 1,
         boxSizing: 'border-box',
-        pointerEvents: 'none',
+        boxShadow: selected ? '0 0 0 3px var(--lk-accent-ring)' : 'none',
+        color: 'inherit',
+        font: 'inherit',
+        textAlign: 'left',
       }}
     >
-      <div
+      <button
+        type="button"
+        aria-label={`Selecionar paralelo com ${branches} branch${branches === 1 ? '' : 'es'}`}
+        aria-pressed={selected}
+        onClick={onClick}
         style={{
           position: 'absolute',
           top: -10,
           left: 10,
+          zIndex: 4,
           background: 'var(--lk-bg)',
           padding: '1px 8px',
           borderRadius: 4,
@@ -47,16 +53,19 @@ export function ParallelContainer({ x, y, width, height, branches, joinKind = 'a
           fontSize: 11,
           fontWeight: 600,
           border: '1px solid var(--lk-accent)',
+          cursor: 'pointer',
+          font: 'inherit',
         }}
       >
         <Icon name="Split" size="sm" />
-        Paralelo · join: {joinKind}
-      </div>
+        Paralelo
+      </button>
       <div
         style={{
           position: 'absolute',
           top: -10,
           right: 10,
+          zIndex: 3,
           background: 'var(--lk-bg)',
           padding: '1px 8px',
           fontSize: 10.5,
