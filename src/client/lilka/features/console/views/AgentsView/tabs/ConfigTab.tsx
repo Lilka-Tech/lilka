@@ -18,10 +18,13 @@ export interface ConfigTabProps {
 const rootStyle: CSSProperties = {
   height: '100%',
   overflowY: 'auto',
+  overflowX: 'hidden',
   padding: 20,
   display: 'grid',
   gap: 14,
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(280px, 340px)',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+  alignItems: 'start',
+  minWidth: 0,
 };
 
 const AVATAR_GLYPHS = ['◐', '◑', '◒', '◓', '◢', '◣', '◤', '◥', '◉', '◎', '◧', '◨'];
@@ -71,7 +74,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
 
   return (
     <div style={rootStyle}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
         <Card
           title="Identidade"
           subtitle="Como o agente aparece para outras agências e no marketplace"
@@ -154,6 +157,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
                       border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
                       borderRadius: 8,
                       cursor: 'pointer',
+                      minWidth: 0,
                     }}
                   >
                     <input
@@ -166,12 +170,17 @@ export function ConfigTab({ agent }: ConfigTabProps) {
                       }}
                       style={{ accentColor: 'var(--lk-accent)' }}
                     />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontWeight: 600, fontSize: 13 }}>{m.name}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <span style={{ fontWeight: 600, fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m.name}
+                        </span>
                         {m.provider?.name && <Chip style={{ fontSize: 10 }}>{m.provider.name}</Chip>}
                       </div>
-                      <div className="lk-mono" style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                      <div
+                        className="lk-mono"
+                        style={{ marginTop: 3, fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
                         {m.supportsTools ? 'tools' : 'sem tools'} · {m.supportsStreaming ? 'streaming' : 'sem streaming'}
                         {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ''}
                       </div>
@@ -236,7 +245,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
         </Card>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
         <Card title="Limites & Orçamento" subtitle="Guardrails de custo" right={<Chip style={{ fontSize: 10 }}>em definição</Chip>}>
           <Row label="Custo máx / execução">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

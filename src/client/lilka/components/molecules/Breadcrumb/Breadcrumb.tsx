@@ -18,6 +18,8 @@ export function Breadcrumb({ items }: BreadcrumbProps) {
         gap: 6,
         fontSize: 13,
         color: 'var(--lk-fg-2)',
+        minWidth: 0,
+        overflow: 'hidden',
       }}
     >
       {items.map((it, i) => {
@@ -31,6 +33,10 @@ export function Breadcrumb({ items }: BreadcrumbProps) {
               style={{
                 fontWeight: last ? 600 : 400,
                 color: last ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
               }}
             >
               {it}

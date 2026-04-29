@@ -14,14 +14,15 @@ export function Row({ label, children }: RowProps) {
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: '140px 1fr',
+        gridTemplateColumns: 'minmax(96px, 140px) minmax(0, 1fr)',
         alignItems: 'center',
         padding: '8px 0',
         gap: 12,
+        minWidth: 0,
       }}
     >
       <div style={{ fontSize: 12, color: 'var(--lk-fg-2)', fontWeight: 500 }}>{label}</div>
-      <div>{children}</div>
+      <div style={{ minWidth: 0 }}>{children}</div>
     </div>
   );
 }
