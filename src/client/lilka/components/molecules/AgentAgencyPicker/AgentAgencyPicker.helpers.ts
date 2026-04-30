@@ -6,15 +6,14 @@ export interface PickerEntry {
   name: string;
   /** Single-line description (e.g. "Pesquisador" or "4 steps"). */
   role: string;
-  /** OKLCH avatar tile colour (deterministic per id). */
+  emoji?: string | null;
   color: string;
-  /** Single glyph rendered inside the avatar tile. */
   avatar: string;
 }
 
-const AGENT_GLYPHS = ['◐', '◑', '◒', '◓', '◢', '◣', '◤', '◥', '◧', '◨', '◩', '◪', '◉'];
+const AGENT_GLYPHS = ['A', 'AI', 'L', 'LM', 'AG'];
 
-/** Stable string hash → 32-bit unsigned int (FNV-1a). */
+/** Stable string hash -> 32-bit unsigned int (FNV-1a). */
 function hash(input: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
@@ -24,35 +23,23 @@ function hash(input: string): number {
   return h >>> 0;
 }
 
-/**
- * Derive a stable OKLCH colour from an entity id. Lightness/chroma are fixed
- * to match the mock palette; only hue rotates so colours stay tasteful.
- */
-export function deriveColor(id: string, kind: PickerKind): string {
-  if (kind === 'agency') {
-    // Match the mock — agencies use the global accent so they read as "groups"
-    return 'var(--lk-accent)';
-  }
-  const hue = hash(id) % 360;
-  return `oklch(0.62 0.15 ${hue})`;
+export function deriveColor(_id: string, kind: PickerKind): string {
+  return kind === 'agency' ? 'oklch(0.9 0.08 185)' : 'oklch(0.9 0.08 285)';
 }
 
-/**
- * Pick a deterministic glyph for an agent. Agencies always use `◫` to read
- * as "container of agents" (matches the mock).
- */
 export function deriveAvatar(id: string, kind: PickerKind): string {
-  if (kind === 'agency') return '◫';
-  return AGENT_GLYPHS[hash(id) % AGENT_GLYPHS.length] ?? '◐';
+  if (kind === 'agency') return 'AG';
+  return AGENT_GLYPHS[hash(id) % AGENT_GLYPHS.length] ?? 'AI';
 }
 
-export function buildEntry(args: { id: string; name: string; role: string; kind: PickerKind }): PickerEntry {
+export function buildEntry(args: { id: string; name: string; role: string; kind: PickerKind; emoji?: string | null }): PickerEntry {
   return {
     kind: args.kind,
     id: args.id,
     name: args.name,
     role: args.role,
+    emoji: args.emoji ?? null,
     color: deriveColor(args.id, args.kind),
-    avatar: deriveAvatar(args.id, args.kind),
+    avatar: args.emoji?.trim() || deriveAvatar(args.id, args.kind),
   };
 }

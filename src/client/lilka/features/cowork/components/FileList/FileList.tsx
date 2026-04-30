@@ -1,13 +1,16 @@
-import { type CSSProperties, useMemo } from 'react';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { type CSSProperties, type MouseEvent, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { EnrichedFile } from '../../types';
+import type { FileGridBucket } from '../FileGrid';
 
 export interface FileListProps {
   files: EnrichedFile[];
+  buckets?: FileGridBucket[];
   selectedPath: string | null;
+  favoritePaths?: ReadonlySet<string>;
   onSelect: (file: EnrichedFile) => void;
   onOpenDirectory?: (file: EnrichedFile) => void;
+  onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
 const tableStyle: CSSProperties = {
@@ -44,6 +47,18 @@ const cellStyle: CSSProperties = {
   textOverflow: 'ellipsis',
 };
 
+const groupRowStyle: CSSProperties = {
+  ...cellStyle,
+  paddingTop: 14,
+  paddingBottom: 6,
+  fontSize: 10.5,
+  textTransform: 'uppercase',
+  letterSpacing: 0.6,
+  color: 'var(--lk-fg-4)',
+  fontWeight: 600,
+  background: 'var(--lk-bg)',
+};
+
 function formatSize(bytes?: number): string {
   if (bytes == null) return '—';
   if (bytes < 1024) return `${bytes} B`;
@@ -64,26 +79,25 @@ function formatMtime(mtime?: string): string {
 
 /**
  * FileList — compact Finder-style list view of enriched files. Renders the
- * same data as FileGrid but in tabular form: icon, name, classification,
- * size, modified. Directory rows trigger `onOpenDirectory`; file rows just
+ * same data as FileGrid but in tabular form: icon, name, size, modified.
+ * Directory rows trigger `onOpenDirectory`; file rows just
  * update `selectedPath`.
  */
-export function FileList({ files, selectedPath, onSelect, onOpenDirectory }: FileListProps) {
-  const rows = useMemo(() => files, [files]);
+export function FileList({ files, buckets, selectedPath, favoritePaths, onSelect, onOpenDirectory, onFolderContextMenu }: FileListProps) {
+  const groups = useMemo(() => (buckets && buckets.length > 0 ? buckets : files.length > 0 ? [{ label: 'Todos', files }] : []), [buckets, files]);
+  const rows = useMemo(() => groups.flatMap((group) => group.files), [groups]);
 
   return (
     <div style={{ height: '100%', overflowY: 'auto' }}>
       <table style={tableStyle}>
         <colgroup>
-          <col style={{ width: '46%' }} />
-          <col style={{ width: '22%' }} />
-          <col style={{ width: '16%' }} />
-          <col style={{ width: '16%' }} />
+          <col style={{ width: '60%' }} />
+          <col style={{ width: '20%' }} />
+          <col style={{ width: '20%' }} />
         </colgroup>
         <thead>
           <tr>
             <th style={headerCellStyle}>Nome</th>
-            <th style={headerCellStyle}>Classificação</th>
             <th style={headerCellStyle}>Tamanho</th>
             <th style={headerCellStyle}>Modificado</th>
           </tr>
@@ -91,58 +105,89 @@ export function FileList({ files, selectedPath, onSelect, onOpenDirectory }: Fil
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={4} style={{ ...cellStyle, textAlign: 'center', padding: 24, color: 'var(--lk-fg-3)' }}>
+              <td colSpan={3} style={{ ...cellStyle, textAlign: 'center', padding: 24, color: 'var(--lk-fg-3)' }}>
                 Pasta vazia.
               </td>
             </tr>
           )}
-          {rows.map((file) => {
-            const selected = selectedPath === file.path;
-            return (
-              <tr
-                key={file.path}
-                onClick={() => onSelect(file)}
-                onDoubleClick={() => {
-                  if (file.isDirectory && onOpenDirectory) onOpenDirectory(file);
-                }}
-                style={{
-                  ...rowStyle,
-                  background: selected ? 'var(--lk-accent-soft)' : 'transparent',
-                }}
-              >
-                <td style={{ ...cellStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Icon name={file.isDirectory ? 'Folder' : 'File'} size="sm" style={{ color: file.isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</span>
-                  {file.isNew === true && (
-                    <span
-                      title="Arquivo novo desde a última visita"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: 'var(--lk-accent)',
-                        background: 'var(--lk-accent-soft)',
-                        padding: '1px 6px',
-                        borderRadius: 3,
-                      }}
-                    >
-                      novo
-                    </span>
-                  )}
-                </td>
-                <td style={cellStyle}>
-                  {file.classification?.suggested ? (
-                    <Chip style={{ fontSize: 10 }}>{file.classification.suggested}</Chip>
-                  ) : (
-                    <span style={{ color: 'var(--lk-fg-4)' }}>—</span>
-                  )}
-                </td>
-                <td style={{ ...cellStyle, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{file.isDirectory ? '—' : formatSize(file.size)}</td>
-                <td style={{ ...cellStyle, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{formatMtime(file.mtime)}</td>
-              </tr>
-            );
-          })}
+          {groups.map((group) => (
+            <GroupRows
+              key={group.label}
+              group={group}
+              selectedPath={selectedPath}
+              favoritePaths={favoritePaths}
+              onSelect={onSelect}
+              onOpenDirectory={onOpenDirectory}
+              onFolderContextMenu={onFolderContextMenu}
+            />
+          ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+interface GroupRowsProps {
+  group: FileGridBucket;
+  selectedPath: string | null;
+  favoritePaths?: ReadonlySet<string>;
+  onSelect: (file: EnrichedFile) => void;
+  onOpenDirectory?: (file: EnrichedFile) => void;
+  onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
+}
+
+function GroupRows({ group, selectedPath, favoritePaths, onSelect, onOpenDirectory, onFolderContextMenu }: GroupRowsProps) {
+  return (
+    <>
+      <tr>
+        <td colSpan={3} style={groupRowStyle}>
+          {group.label}
+        </td>
+      </tr>
+      {group.files.map((file) => {
+        const selected = selectedPath === file.path;
+        return (
+          <tr
+            key={file.path}
+            onClick={() => onSelect(file)}
+            onDoubleClick={() => {
+              if (file.isDirectory && onOpenDirectory) onOpenDirectory(file);
+            }}
+            onContextMenu={(event) => {
+              if (file.isDirectory && onFolderContextMenu) onFolderContextMenu(file, event);
+            }}
+            style={{
+              ...rowStyle,
+              background: selected ? 'var(--lk-accent-soft)' : 'transparent',
+            }}
+          >
+            <td style={{ ...cellStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name={file.isDirectory ? 'Folder' : 'File'} size="sm" style={{ color: file.isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</span>
+              {file.isDirectory && favoritePaths?.has(file.path) && (
+                <Icon name="StarF" size="sm" fill="currentColor" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+              )}
+              {file.isNew === true && (
+                <span
+                  title="Arquivo novo desde a última visita"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: 'var(--lk-accent)',
+                    background: 'var(--lk-accent-soft)',
+                    padding: '1px 6px',
+                    borderRadius: 3,
+                  }}
+                >
+                  novo
+                </span>
+              )}
+            </td>
+            <td style={{ ...cellStyle, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{file.isDirectory ? '—' : formatSize(file.size)}</td>
+            <td style={{ ...cellStyle, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{formatMtime(file.mtime)}</td>
+          </tr>
+        );
+      })}
+    </>
   );
 }

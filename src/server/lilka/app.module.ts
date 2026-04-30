@@ -11,6 +11,7 @@ import { EnvModule } from '@/server/shared/infrastructure/env/env.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
+import { AppearanceModule } from './appearance/appearance.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { BillingModule } from './billing/billing.module';
 import { CommandsModule } from './commands/commands.module';
@@ -58,6 +59,7 @@ const DomainModules = [
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
+  AppearanceModule,
   AttachmentsModule,
   BillingModule,
   CommandsModule,

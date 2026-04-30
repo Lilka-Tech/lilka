@@ -14,7 +14,9 @@ import { UsersModule } from '@server/marketplace/users/users.module';
 import { createTestApp } from './setup';
 
 const validAgentPackage = {
-  version: '1.0' as const,
+  manifestVersion: '1.0' as const,
+  semver: '1.0.0',
+  entrypoint: { kind: 'agent' as const, name: 'Integration Agent' },
   type: 'agent' as const,
   exportedAt: '2026-01-01T00:00:00.000Z',
   agent: {
@@ -124,7 +126,8 @@ describe('Listing lifecycle integration', () => {
     const pkg = await downloadPackage.execute(listingId);
 
     expect(pkg.type).toBe('agent');
-    expect((pkg.agent as { name: string }).name).toBe('Integration Agent');
+    if (pkg.type !== 'agent') throw new Error('Expected agent package');
+    expect(pkg.agent?.name).toBe('Integration Agent');
 
     const listing = await getListingById.execute(listingId);
     expect(listing.downloadCount).toBe(1);

@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { DataSource } from 'typeorm';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
+import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
 import { createTestApp, modules } from '../setup';
@@ -8,6 +11,7 @@ let app: any;
 let agentRouter: AgentRouter;
 let providerId: string;
 let _modelId: string;
+let mcpId: string;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
@@ -23,6 +27,17 @@ beforeAll(async () => {
   providerId = provider.id;
   const model = await createModelUc.execute({ providerId, name: 'test-model' });
   _modelId = model.id;
+
+  const dataSource = app.get(DataSource);
+  const mcp = await dataSource.getRepository(McpEntity).save(
+    dataSource.getRepository(McpEntity).create({
+      name: 'Router MCP',
+      transport: 'stdio',
+      command: 'node',
+      args: ['server.js'],
+    }),
+  );
+  mcpId = mcp.id;
 });
 
 afterAll(async () => {
@@ -59,6 +74,19 @@ describe('AgentRouter integration', () => {
     const updated = await agentRouter.updateAgent({ id: agentId, name: 'UpdatedRouterAgent' });
     expect(updated).not.toBeNull();
     expect(updated!.name).toBe('UpdatedRouterAgent');
+  });
+
+  it('persists MCP permissions through router', async () => {
+    const agent = (await agentRouter.createAgent({
+      name: 'McpRouterAgent',
+      description: 'Created with MCP permissions',
+      systemPrompt: 'You are a helper with MCP access',
+      mcpPermissions: [{ mcpId }],
+    })) as AgentResponse;
+    expect(agent.mcpPermissions?.map((permission) => permission.mcpId)).toContain(mcpId);
+
+    const updated = (await agentRouter.updateAgent({ id: agent.id, mcpPermissions: [] })) as AgentResponse | null;
+    expect(updated?.mcpPermissions ?? []).toHaveLength(0);
   });
 
   it('deletes an agent through router', async () => {

@@ -19,6 +19,8 @@ import { AgencyVersionDto } from "@/server/lilka/agency-versions/domain/dtos/age
 import { AgencyVersionResponseDto } from "@/server/lilka/agency-versions/inbound/response-dtos/agency-version.response-dto";
 import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/agent.response-dto";
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
+import { AppearanceResponseDto } from "../../lilka/appearance/inbound/routers/../response-dtos/appearance.response-dto";
+import { CreateThemeInput, UpdateThemeInput, AppearanceIdInput, CreateIconThemeInput, UpdateIconThemeInput, UpdateWorkspacePreferencesInput, ImportMarketplaceArtifactInput } from "../../lilka/appearance/inbound/routers/../../domain/dtos/appearance.dto";
 import { MutationUploadAttachmentInput } from "../../lilka/attachments/inbound/routers/../../domain/dtos/attachment.dto";
 import { AttachmentResponseDto } from "../../lilka/attachments/inbound/routers/../response-dtos/attachment.response-dto";
 import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "../../lilka/billing/inbound/routers/../../domain/dtos/billing.dto";
@@ -131,6 +133,74 @@ const appRouter = t.router({
     deleteAgent: publicProcedure
       .input(z.object({ id: z.string() }))
       .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  appearanceRouter: t.router({
+    listThemes: publicProcedure
+      .output(AppearanceResponseDto.ThemeList)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listIconThemes: publicProcedure
+      .output(AppearanceResponseDto.IconThemeList)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getActiveAppearance: publicProcedure
+      .output(AppearanceResponseDto.ActiveAppearance)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createTheme: publicProcedure
+      .input(CreateThemeInput)
+      .output(AppearanceResponseDto.Theme)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateTheme: publicProcedure
+      .input(UpdateThemeInput)
+      .output(AppearanceResponseDto.Theme)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createIconTheme: publicProcedure
+      .input(CreateIconThemeInput)
+      .output(AppearanceResponseDto.IconTheme)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateIconTheme: publicProcedure
+      .input(UpdateIconThemeInput)
+      .output(AppearanceResponseDto.IconTheme)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteIconTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(AppearanceResponseDto.Preferences)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resetTheme: publicProcedure
+      .output(AppearanceResponseDto.Preferences)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyIconTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(AppearanceResponseDto.Preferences)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resetIconTheme: publicProcedure
+      .output(AppearanceResponseDto.Preferences)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getWorkspacePreferences: publicProcedure
+      .output(AppearanceResponseDto.Preferences)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateWorkspacePreferences: publicProcedure
+      .input(UpdateWorkspacePreferencesInput)
+      .output(AppearanceResponseDto.Preferences)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    exportTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(AppearanceResponseDto.ThemeArtifact)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    exportIconTheme: publicProcedure
+      .input(AppearanceIdInput)
+      .output(AppearanceResponseDto.IconThemeArtifact)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    importMarketplaceArtifact: publicProcedure
+      .input(ImportMarketplaceArtifactInput)
+      .output(AppearanceResponseDto.ImportMarketplaceArtifact)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   attachmentRouter: t.router({

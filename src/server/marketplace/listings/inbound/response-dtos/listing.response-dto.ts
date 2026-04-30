@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MarketplaceListingTypeSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 
 export class ListingResponseDto {
   static ListingResponse = z.object({
@@ -6,7 +7,7 @@ export class ListingResponseDto {
     sellerId: z.string().nullable(),
     sellerName: z.string(),
     sellerAvatarUrl: z.string().nullable(),
-    type: z.enum(['agency', 'agent', 'skill']),
+    type: MarketplaceListingTypeSchema,
     title: z.string(),
     description: z.string(),
     tags: z.array(z.string()),

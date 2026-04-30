@@ -1,14 +1,17 @@
 import { Network } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import { EditorTab } from './EditorTab';
 import { ExecutionTab } from './ExecutionTab';
 import { JsonDrawer } from './JsonDrawer';
@@ -16,7 +19,7 @@ import { PublishDialog } from './PublishDialog';
 import { TestDrawer } from './TestDrawer';
 import { VersionsTab } from './VersionsTab';
 
-export type AgencyTabId = 'editor' | 'exec' | 'versions';
+export type AgencyTabId = 'config' | 'flow' | 'exec' | 'versions';
 
 const AGENCIES_RAIL_W = 280;
 
@@ -39,7 +42,7 @@ export interface AgenciesViewProps {
   selectedAgencyId: string | null;
   onSelectAgency: (id: string) => void;
   onNewAgency?: () => void;
-  zenMode?: boolean;
+  newExecutionRequestKey?: number;
 }
 
 const AGENCY_TAB_KEY = 'lilka:agencyTab';
@@ -47,11 +50,11 @@ const AGENCY_TAB_KEY = 'lilka:agencyTab';
 function readStoredTab(): AgencyTabId {
   try {
     const v = localStorage.getItem(AGENCY_TAB_KEY);
-    if (v === 'editor' || v === 'exec' || v === 'versions') return v;
+    if (v === 'config' || v === 'flow' || v === 'exec' || v === 'versions') return v;
   } catch {
     /* ignore */
   }
-  return 'editor';
+  return 'config';
 }
 
 function writeStoredTab(t: AgencyTabId): void {
@@ -67,16 +70,35 @@ function writeStoredTab(t: AgencyTabId): void {
  * When no agency is selected yet we auto-pick the first one returned by
  * `queryAgencies`.
  */
-export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, zenMode = false }: AgenciesViewProps) {
+export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, newExecutionRequestKey = 0 }: AgenciesViewProps) {
   const [tab, setTab] = useState<AgencyTabId>(readStoredTab);
   const [jsonOpen, setJsonOpen] = useState(false);
-  const [testOpen, setTestOpen] = useState(false);
+  const [executionOpen, setExecutionOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<AgencyResponse | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const lastHandledExecutionRequestRef = useRef(0);
 
+  const utils = trpc.useUtils();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const agencies = agenciesQuery.data ?? [];
   const profileQuery = trpc.userProfileRouter.queryProfile.useQuery();
+  const deleteAgency = trpc.agencyRouter.deleteAgency.useMutation({
+    onSuccess: async (_, variables) => {
+      await utils.agencyRouter.queryAgencies.invalidate();
+      await agenciesQuery.refetch();
+      const nextAgency = agencies.find((item) => item.id !== variables.id) ?? null;
+      onSelectAgency(nextAgency?.id ?? '');
+      setPendingDelete(null);
+      setDeleteError(null);
+      setStatusMessage('Agência excluída.');
+    },
+    onError: (err) => {
+      setDeleteError(err.message || 'Falha ao excluir agência.');
+    },
+  });
 
   // Auto-select the first agency once the list lands.
   useEffect(() => {
@@ -84,6 +106,12 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
     const first = agencies[0]?.id;
     if (first) onSelectAgency(first);
   }, [agencies, selectedAgencyId, onSelectAgency]);
+
+  useEffect(() => {
+    if (!selectedAgencyId || newExecutionRequestKey <= 0 || newExecutionRequestKey === lastHandledExecutionRequestRef.current) return;
+    lastHandledExecutionRequestRef.current = newExecutionRequestKey;
+    setExecutionOpen(true);
+  }, [newExecutionRequestKey, selectedAgencyId]);
 
   const agency = useMemo(() => {
     if (!selectedAgencyId) return null;
@@ -107,20 +135,22 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
     writeStoredTab(id);
   };
 
-  const handleTestCreated = () => {
+  const handleExecutionCreated = () => {
     setTab('exec');
     writeStoredTab('exec');
   };
 
   const tabs: TopBarTabDef[] = [
-    { id: 'editor', label: 'Editor', icon: 'Agency' },
+    { id: 'config', label: 'Configuração', icon: 'Settings' },
+    { id: 'flow', label: 'Fluxograma', icon: 'Agency' },
     { id: 'exec', label: 'Execução', icon: 'Play', count: runningCount || undefined },
     { id: 'versions', label: 'Versões', icon: 'Git' },
   ];
 
   const agenciesRail = (
     <aside style={railStyle} aria-label="Lista de agências">
-      <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{statusMessage}</div>}
         <div style={{ position: 'relative' }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
           <input placeholder="Buscar agência…" value={search} onChange={(event) => setSearch(event.target.value)} style={{ ...inputStyle, paddingLeft: 28 }} />
@@ -130,7 +160,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
         </Button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', padding: '0 8px 8px', gap: 2 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6 }}>
         {filteredAgencies.length === 0 && !agenciesQuery.isLoading && (
           <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, padding: '6px 8px' }}>
             {agencies.length === 0 ? 'Nenhuma agência ainda.' : 'Nenhuma agência encontrada.'}
@@ -147,11 +177,11 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
               aria-current={active ? 'true' : undefined}
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: 8,
-                borderRadius: 6,
-                border: 0,
+                alignItems: 'flex-start',
+                gap: 12,
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: `1px solid ${active ? 'var(--lk-border)' : 'transparent'}`,
                 background: active ? 'var(--lk-panel)' : 'transparent',
                 boxShadow: active ? 'var(--lk-sh-1)' : 'none',
                 textAlign: 'left',
@@ -159,25 +189,13 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
                 width: '100%',
               }}
             >
-              <div
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 5,
-                  background: 'var(--lk-accent-soft)',
-                  color: 'var(--lk-accent)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="Agency" size="sm" />
-              </div>
+              <EntityIdentityBadge kind="agency" name={item.name} emoji={item.emoji} size="sm" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
                     fontWeight: 500,
-                    fontSize: 12.5,
+                    fontSize: 13,
+                    lineHeight: 1.35,
                     color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -188,7 +206,8 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
                 </div>
                 <div
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 11.5,
+                    lineHeight: 1.35,
                     color: 'var(--lk-fg-3)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -248,18 +267,31 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
       <Button size="sm" leftIcon={<Icon name="Code" size="sm" />} onClick={() => setJsonOpen(true)}>
         JSON
       </Button>
-      <Button size="sm" leftIcon={<Icon name="PlayO" size="sm" />} onClick={() => setTestOpen(true)}>
-        Testar
-      </Button>
-      {tab === 'exec' ? (
-        <Button variant="accent" size="sm" leftIcon={<Icon name="Bolt" size="sm" />} onClick={() => setTestOpen(true)}>
-          Nova execução
+      {tab !== 'config' ? (
+        <Button size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => handleTabChange('config')}>
+          Editar
         </Button>
-      ) : (
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={() => setPublishOpen(true)}>
+      ) : null}
+      <Button
+        size="sm"
+        leftIcon={<Icon name="Trash" size="sm" />}
+        disabled={deleteAgency.isPending}
+        onClick={() => {
+          setStatusMessage(null);
+          setDeleteError(null);
+          setPendingDelete(agency);
+        }}
+      >
+        {deleteAgency.isPending ? 'Excluindo...' : 'Excluir'}
+      </Button>
+      <Button variant="primary" size="sm" leftIcon={<Icon name="Bolt" size="sm" />} onClick={() => setExecutionOpen(true)}>
+        Nova execução
+      </Button>
+      {tab !== 'exec' ? (
+        <Button size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={() => setPublishOpen(true)}>
           Publicar {nextVersionLabel}
         </Button>
-      )}
+      ) : null}
     </>
   );
 
@@ -268,6 +300,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
       <TopBar
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <EntityIdentityBadge kind="agency" name={agency.name} emoji={agency.emoji} size="sm" />
             <Breadcrumb items={['Agências', agency.name]} />
             <Chip>{headLabel}</Chip>
           </div>
@@ -280,14 +313,24 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
       <div style={splitStyle}>
         {agenciesRail}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
-          {tab === 'editor' && <EditorTab key={agency.id} agencyId={agency.id} zenMode={zenMode} />}
+          {tab === 'config' && (
+            <AgencyConfigTab
+              agency={agency}
+              onSaved={async () => {
+                await utils.agencyRouter.queryAgencies.invalidate();
+                await agenciesQuery.refetch();
+                setStatusMessage('Agência atualizada.');
+              }}
+            />
+          )}
+          {tab === 'flow' && <EditorTab key={agency.id} agencyId={agency.id} />}
           {tab === 'exec' && <ExecutionTab agency={agency} />}
           {tab === 'versions' && <VersionsTab agencyId={agency.id} />}
         </div>
       </div>
 
       {jsonOpen && <JsonDrawer agencyId={agency.id} onClose={() => setJsonOpen(false)} />}
-      {testOpen && <TestDrawer agencyId={agency.id} agencyName={agency.name} onCreated={handleTestCreated} onClose={() => setTestOpen(false)} />}
+      {executionOpen && <TestDrawer agencyId={agency.id} agencyName={agency.name} onCreated={handleExecutionCreated} onClose={() => setExecutionOpen(false)} />}
       {publishOpen && (
         <PublishDialog
           agencyId={agency.id}
@@ -298,6 +341,131 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ze
           onClose={() => setPublishOpen(false)}
         />
       )}
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title="Excluir agência?"
+        message={pendingDelete ? `Isso remove "${pendingDelete.name}" e seu fluxo de steps.` : ''}
+        confirmLabel="Excluir"
+        variant="danger"
+        isPending={deleteAgency.isPending}
+        errorMessage={deleteError}
+        onCancel={() => {
+          if (deleteAgency.isPending) return;
+          setPendingDelete(null);
+          setDeleteError(null);
+        }}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          deleteAgency.mutate({ id: pendingDelete.id });
+        }}
+      />
     </>
+  );
+}
+
+function AgencyConfigTab({ agency, onSaved }: { agency: AgencyResponse; onSaved: () => void | Promise<void> }) {
+  const [name, setName] = useState(agency.name);
+  const [emoji, setEmoji] = useState(agency.emoji ?? '');
+  const [description, setDescription] = useState(agency.description);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const updateAgency = trpc.agencyRouter.updateAgency.useMutation({
+    onSuccess: () => {
+      setSavedMessage('Configuração salva.');
+      void onSaved();
+    },
+    onError: (err) => setErrorMessage(err.message || 'Falha ao atualizar agência.'),
+  });
+
+  useEffect(() => {
+    setName(agency.name);
+    setEmoji(agency.emoji ?? '');
+    setDescription(agency.description);
+    setErrorMessage(null);
+    setSavedMessage(null);
+  }, [agency]);
+
+  const handleSubmit = () => {
+    const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
+    if (!trimmedName) {
+      setErrorMessage('Nome é obrigatório.');
+      return;
+    }
+    if (!trimmedDescription) {
+      setErrorMessage('Descrição é obrigatória.');
+      return;
+    }
+    setErrorMessage(null);
+    setSavedMessage(null);
+    updateAgency.mutate({
+      id: agency.id,
+      name: trimmedName,
+      emoji: emoji.trim() || null,
+      description: trimmedDescription,
+    });
+  };
+
+  return (
+    <div style={{ flex: 1, overflow: 'auto', padding: 22 }}>
+      <div
+        style={{
+          maxWidth: 760,
+          background: 'var(--lk-panel)',
+          border: '1px solid var(--lk-border)',
+          borderRadius: 8,
+          boxShadow: 'var(--lk-sh-1)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+          <EntityIdentityBadge kind="agency" name={name} emoji={emoji} size="sm" />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 650, fontSize: 15 }}>Configuração da agência</div>
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nome, emoji e descrição usados no Console, chat e execuções.</div>
+          </div>
+        </div>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
+            <input value={emoji} onChange={(event) => setEmoji(event.target.value)} maxLength={16} style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
+            <textarea
+              rows={4}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
+            />
+          </label>
+          {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
+          {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
+        </div>
+        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <Button
+            size="sm"
+            disabled={updateAgency.isPending}
+            onClick={() => {
+              setName(agency.name);
+              setEmoji(agency.emoji ?? '');
+              setDescription(agency.description);
+              setErrorMessage(null);
+              setSavedMessage(null);
+            }}
+          >
+            Descartar
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSubmit} disabled={updateAgency.isPending}>
+            {updateAgency.isPending ? 'Salvando...' : 'Salvar'}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

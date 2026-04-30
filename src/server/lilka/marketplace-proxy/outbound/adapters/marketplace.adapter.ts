@@ -1,9 +1,12 @@
 import { Injectable, InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
 import { createTRPCProxyClient, httpLink } from '@trpc/client';
 import { PinoLogger } from 'nestjs-pino';
+import { AppearanceService } from '@/server/lilka/appearance/domain/use-cases/appearance.service';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
+import type { MarketplaceArtifact, ParsedMarketplaceArtifact } from '@/server/shared/schemas/marketplace-artifact-schemas';
+import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import type { LilkaPackage } from '@/server/shared/schemas/package-schemas';
 import { LilkaPackageSchema } from '@/server/shared/schemas/package-schemas';
 import { MarketplaceContract } from '../../domain/contracts/marketplace.contract';
@@ -27,6 +30,7 @@ export class MarketplaceHttpAdapter implements MarketplaceContract {
     private readonly envAdapter: EnvAdapter,
     private readonly logger: PinoLogger,
     private readonly importPackageUseCase: ImportPackageUseCase,
+    private readonly appearanceService: AppearanceService,
   ) {
     this.client = createTRPCProxyClient<AppRouter>({
       links: [
@@ -80,21 +84,42 @@ export class MarketplaceHttpAdapter implements MarketplaceContract {
     return this.getListing(created.id);
   }
 
-  async downloadPackage(listingId: string): Promise<Record<string, unknown>> {
+  async downloadPackage(listingId: string): Promise<MarketplaceArtifact> {
     return this.call(this.listings.downloadPackage.query(listingId), 'downloadPackage');
   }
 
   async installPackage(input: InstallPackageInput): Promise<InstallPackageOutput> {
-    const rawPackage = await this.downloadPackage(input.listingId);
-    const lilkaPackage = this.validatePackage(rawPackage);
+    const artifact = this.validateArtifact(await this.downloadPackage(input.listingId));
 
+    if (artifact.type === 'theme' || artifact.type === 'iconTheme') {
+      const result = await this.appearanceService.importMarketplaceArtifact(artifact, input.listingId);
+      return {
+        success: true,
+        type: artifact.type,
+        createdIds: {},
+        warnings: result.warnings,
+        appliedAppearanceId: result.id,
+      };
+    }
+
+    const lilkaPackage = this.validatePackage(artifact);
     const result = await this.importPackageUseCase.execute(lilkaPackage);
 
     return {
       success: true,
+      type: lilkaPackage.type,
       createdIds: result.createdIds,
       warnings: result.warnings,
+      appliedAppearanceId: null,
     };
+  }
+
+  private validateArtifact(pkg: unknown): ParsedMarketplaceArtifact {
+    const parsed = MarketplaceArtifactSchema.safeParse(pkg);
+    if (parsed.success) return parsed.data;
+
+    this.logger.error(`installPackage artifact validation failed: ${parsed.error.message}`);
+    throw new InternalServerErrorException(`Marketplace returned an invalid artifact: ${parsed.error.message}`);
   }
 
   private validatePackage(pkg: unknown): LilkaPackage {
@@ -108,7 +133,10 @@ export class MarketplaceHttpAdapter implements MarketplaceContract {
   private async call<T>(promise: Promise<T>, procedure: string): Promise<T> {
     const [data, error] = await ResultHelper.wrap(promise);
     if (error) this.handleError(procedure, error);
-    return data!;
+    if (data === undefined || data === null) {
+      throw new ServiceUnavailableException(`Marketplace request failed: ${procedure} returned no data`);
+    }
+    return data;
   }
 
   private handleError(procedure: string, err: unknown): never {

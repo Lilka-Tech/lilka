@@ -27,6 +27,7 @@ export class UpdateAgentUseCase {
 
       if (data.name !== undefined) agent.name = data.name;
       if (data.description !== undefined) agent.description = data.description;
+      if (data.emoji !== undefined) agent.emoji = data.emoji;
       if (data.systemPrompt !== undefined) agent.systemPrompt = data.systemPrompt;
       if (data.temperature !== undefined) agent.temperature = data.temperature;
       if (data.maxTokens !== undefined) agent.maxTokens = data.maxTokens;
@@ -56,6 +57,18 @@ export class UpdateAgentUseCase {
             data.toolPermissions.map((tp) => ({
               agentId: data.id,
               toolId: tp.toolId,
+            })),
+          );
+        }
+      }
+
+      if (data.mcpPermissions !== undefined) {
+        await this.agentsRepository.deleteMcpPermissionsByAgent(data.id);
+        if (data.mcpPermissions.length) {
+          await this.agentsRepository.saveMcpPermissions(
+            data.mcpPermissions.map((permission) => ({
+              agentId: data.id,
+              mcpId: permission.mcpId,
             })),
           );
         }

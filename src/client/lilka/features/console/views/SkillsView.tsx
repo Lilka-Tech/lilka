@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
@@ -38,7 +38,7 @@ const railListStyle: CSSProperties = {
   padding: '0 10px 12px',
   display: 'flex',
   flexDirection: 'column',
-  gap: 10,
+  gap: 12,
 };
 
 const sectionHeaderStyle: CSSProperties = {
@@ -52,10 +52,10 @@ const skillButtonStyle: CSSProperties = {
   width: '100%',
   border: '1px solid transparent',
   borderRadius: 8,
-  padding: 10,
+  padding: '11px 12px',
   display: 'flex',
-  alignItems: 'center',
-  gap: 10,
+  alignItems: 'flex-start',
+  gap: 12,
   cursor: 'pointer',
   textAlign: 'left',
   fontFamily: 'var(--lk-ff)',
@@ -115,8 +115,11 @@ export function SkillsView() {
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDescription, setNewGroupDescription] = useState('');
   const [pendingDelete, setPendingDelete] = useState<SkillResponse | null>(null);
+  const [pendingDeleteGroup, setPendingDeleteGroup] = useState<SkillGroupResponse | null>(null);
   const [pendingDeleteFile, setPendingDeleteFile] = useState<SkillFileResponse | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [groupError, setGroupError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
@@ -134,32 +137,48 @@ export function SkillsView() {
   const createSkill = trpc.skillRouter.createSkill.useMutation({
     onSuccess: (skill) => {
       void utils.skillRouter.querySkills.invalidate();
+      void skillsQuery.refetch();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setSelectedId(skill.id);
       setIsCreating(false);
       setDetailsOpen(false);
       setActiveFileId(null);
       setFormError(null);
+      setStatusMessage('Skill criada.');
     },
     onError: (err) => setFormError(err.message || 'Falha ao criar skill.'),
   });
   const updateSkill = trpc.skillRouter.updateSkill.useMutation({
     onSuccess: (skill) => {
       void utils.skillRouter.querySkills.invalidate();
+      void skillsQuery.refetch();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setSelectedId(skill.id);
       setIsCreating(false);
       setFormError(null);
+      setStatusMessage('Skill salva.');
     },
     onError: (err) => setFormError(err.message || 'Falha ao atualizar skill.'),
+  });
+  const updateSkillGroupAssignment = trpc.skillRouter.updateSkill.useMutation({
+    onSuccess: () => {
+      void utils.skillRouter.querySkills.invalidate();
+      void utils.skillGroupRouter.querySkillGroups.invalidate();
+      setGroupError(null);
+    },
+    onError: (err) => setGroupError(err.message || 'Falha ao atualizar skill no grupo.'),
   });
   const deleteSkill = trpc.skillRouter.deleteSkill.useMutation({
     onSuccess: () => {
       void utils.skillRouter.querySkills.invalidate();
+      void skillsQuery.refetch();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setPendingDelete(null);
       setSelectedId(null);
+      setDeleteError(null);
+      setStatusMessage('Skill removida.');
     },
+    onError: (err) => setDeleteError(err.message || 'Falha ao remover skill.'),
   });
   const createGroup = trpc.skillGroupRouter.createSkillGroup.useMutation({
     onSuccess: (group) => {
@@ -178,6 +197,16 @@ export function SkillsView() {
       setGroupError(null);
     },
     onError: (err) => setGroupError(err.message || 'Falha ao atualizar grupo.'),
+  });
+  const deleteGroup = trpc.skillGroupRouter.deleteSkillGroup.useMutation({
+    onSuccess: () => {
+      void utils.skillRouter.querySkills.invalidate();
+      void utils.skillGroupRouter.querySkillGroups.invalidate();
+      setPendingDeleteGroup(null);
+      setSelectedGroupId(null);
+      setGroupError(null);
+    },
+    onError: (err) => setGroupError(err.message || 'Falha ao remover grupo.'),
   });
   const createSkillFile = trpc.skillRouter.createSkillFile.useMutation({
     onSuccess: (file) => {
@@ -285,12 +314,14 @@ export function SkillsView() {
     setFileContent('');
     setFileError(null);
     setFormError(null);
+    setStatusMessage(null);
   };
 
   const handleSubmit = () => {
     const trimmedName = name.trim();
     const trimmedDescription = description.trim();
     setFormError(null);
+    setStatusMessage(null);
     if (!trimmedName) return setFormError('Nome é obrigatório.');
     if (!trimmedDescription) return setFormError('Descrição é obrigatória.');
     const payload = { name: trimmedName, description: trimmedDescription, groupId: groupId || undefined };
@@ -339,33 +370,53 @@ export function SkillsView() {
     });
   };
 
+  const handleCreateGroup = () => {
+    const trimmedName = newGroupName.trim();
+    setGroupError(null);
+    if (!trimmedName) {
+      setGroupError('Nome do grupo é obrigatório.');
+      return;
+    }
+    createGroup.mutate({ name: trimmedName, description: newGroupDescription.trim() || undefined });
+  };
+
+  const handleToggleSkillGroup = (skill: SkillResponse, checked: boolean) => {
+    if (!selectedGroup) return;
+    updateSkillGroupAssignment.mutate({
+      id: skill.id,
+      groupId: checked ? selectedGroup.id : null,
+    });
+  };
+
   const runOnlineSearch = () => {
     const query = onlineQuery.trim();
     if (!query) return;
     findOnline.mutate({ query });
   };
 
-  const modeLabel = mode === 'local' ? 'Biblioteca' : mode === 'groups' ? 'Grupos' : 'Busca online';
-
   return (
     <>
       <TopBar
-        title={<Breadcrumb items={['Skills', modeLabel]} />}
+        title={
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+              <span style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Skills</span>
+            </div>
+            <div style={{ marginTop: 2, color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.35 }}>Capacidades e instruções reutilizáveis.</div>
+          </div>
+        }
+        tabs={[
+          { id: 'local', label: 'Biblioteca', icon: 'Sparkles', count: skills.length },
+          { id: 'groups', label: 'Grupos', icon: 'Layers', count: groups.length },
+          { id: 'online', label: 'Buscar', icon: 'Search' },
+        ]}
+        activeTab={mode}
+        onTabChange={(id) => setMode(id as SkillMode)}
         right={
-          <>
-            <Button size="sm" variant={mode === 'local' ? 'primary' : 'default'} leftIcon={<Icon name="Sparkles" size="sm" />} onClick={() => setMode('local')}>
-              Biblioteca
-            </Button>
-            <Button size="sm" variant={mode === 'groups' ? 'primary' : 'default'} leftIcon={<Icon name="Layers" size="sm" />} onClick={() => setMode('groups')}>
-              Grupos
-            </Button>
-            <Button size="sm" variant={mode === 'online' ? 'primary' : 'default'} leftIcon={<Icon name="Search" size="sm" />} onClick={() => setMode('online')}>
-              Buscar
-            </Button>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
-              Nova skill
-            </Button>
-          </>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
+            Nova skill
+          </Button>
         }
       />
 
@@ -384,6 +435,7 @@ export function SkillsView() {
               </div>
             </div>
             <div style={railListStyle}>
+              {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12, padding: '0 2px' }}>{statusMessage}</div>}
               {grouped.map((section) => (
                 <div key={section.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={sectionHeaderStyle}>
@@ -416,12 +468,13 @@ export function SkillsView() {
                       >
                         <Icon name="Sparkles" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {skill.name}
                           </div>
                           <div
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 11.5,
+                              lineHeight: 1.35,
                               color: 'var(--lk-fg-3)',
                               marginTop: 2,
                               overflow: 'hidden',
@@ -472,10 +525,20 @@ export function SkillsView() {
                     </select>
                   </label>
                   {formError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{formError}</div>}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     {!isCreating && selected && (
-                      <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDelete(selected)}>
-                        Remover
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<Icon name="Trash" size="sm" />}
+                        disabled={deleteSkill.isPending}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setStatusMessage(null);
+                          setPendingDelete(selected);
+                        }}
+                      >
+                        {deleteSkill.isPending ? 'Removendo...' : 'Remover'}
                       </Button>
                     )}
                     <div style={{ flex: 1 }} />
@@ -608,6 +671,7 @@ export function SkillsView() {
       ) : mode === 'groups' ? (
         <GroupsPanel
           groups={groups}
+          skills={skills}
           skillsCount={skills.length}
           selectedGroup={selectedGroup}
           selectedGroupId={selectedGroupId}
@@ -621,10 +685,16 @@ export function SkillsView() {
           newGroupDescription={newGroupDescription}
           onNewGroupDescriptionChange={setNewGroupDescription}
           groupError={groupError}
-          onCreateGroup={() => createGroup.mutate({ name: newGroupName.trim(), description: newGroupDescription.trim() || undefined })}
+          onCreateGroup={handleCreateGroup}
           onSaveGroup={handleSaveGroup}
+          onDeleteGroup={() => {
+            if (selectedGroup) setPendingDeleteGroup(selectedGroup);
+          }}
+          onToggleSkill={handleToggleSkillGroup}
           isCreatingGroup={createGroup.isPending}
           isUpdatingGroup={updateGroup.isPending}
+          isDeletingGroup={deleteGroup.isPending}
+          isUpdatingSkillGroup={updateSkillGroupAssignment.isPending}
         />
       ) : (
         <div style={{ padding: 20, overflow: 'auto', flex: 1 }}>
@@ -687,11 +757,16 @@ export function SkillsView() {
         confirmLabel="Remover"
         variant="danger"
         isPending={deleteSkill.isPending}
+        errorMessage={deleteError}
         onConfirm={() => {
           if (!pendingDelete) return;
           deleteSkill.mutate({ id: pendingDelete.id });
         }}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={() => {
+          if (deleteSkill.isPending) return;
+          setPendingDelete(null);
+          setDeleteError(null);
+        }}
       />
       <ConfirmDialog
         isOpen={pendingDeleteFile !== null}
@@ -705,6 +780,19 @@ export function SkillsView() {
           deleteSkillFile.mutate({ fileId: pendingDeleteFile.id });
         }}
         onCancel={() => setPendingDeleteFile(null)}
+      />
+      <ConfirmDialog
+        isOpen={pendingDeleteGroup !== null}
+        title="Remover grupo"
+        message={pendingDeleteGroup ? `Tem certeza que deseja remover o grupo "${pendingDeleteGroup.name}"? As skills associadas ficarão sem grupo.` : ''}
+        confirmLabel="Remover"
+        variant="danger"
+        isPending={deleteGroup.isPending}
+        onConfirm={() => {
+          if (!pendingDeleteGroup) return;
+          deleteGroup.mutate(pendingDeleteGroup.id);
+        }}
+        onCancel={() => setPendingDeleteGroup(null)}
       />
     </>
   );
@@ -720,6 +808,7 @@ const labelStyle: CSSProperties = {
 
 interface GroupsPanelProps {
   groups: SkillGroupResponse[];
+  skills: SkillResponse[];
   skillsCount: number;
   selectedGroup: SkillGroupResponse | null;
   selectedGroupId: string | null;
@@ -735,12 +824,17 @@ interface GroupsPanelProps {
   groupError: string | null;
   onCreateGroup: () => void;
   onSaveGroup: () => void;
+  onDeleteGroup: () => void;
+  onToggleSkill: (skill: SkillResponse, checked: boolean) => void;
   isCreatingGroup: boolean;
   isUpdatingGroup: boolean;
+  isDeletingGroup: boolean;
+  isUpdatingSkillGroup: boolean;
 }
 
 function GroupsPanel({
   groups,
+  skills,
   skillsCount,
   selectedGroup,
   selectedGroupId,
@@ -756,9 +850,15 @@ function GroupsPanel({
   groupError,
   onCreateGroup,
   onSaveGroup,
+  onDeleteGroup,
+  onToggleSkill,
   isCreatingGroup,
   isUpdatingGroup,
+  isDeletingGroup,
+  isUpdatingSkillGroup,
 }: GroupsPanelProps) {
+  const selectedGroupSkillCount = selectedGroup ? skills.filter((skill) => skill.groupId === selectedGroup.id).length : 0;
+
   return (
     <div style={groupsGridStyle}>
       <aside style={railStyle} aria-label="Lista de grupos de skills">
@@ -782,8 +882,10 @@ function GroupsPanel({
               >
                 <Icon name="Layers" size="sm" style={{ color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{group.name}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>{group.skills.length} skills</div>
+                  <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {group.name}
+                  </div>
+                  <div style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', marginTop: 2 }}>{group.skills.length} skills</div>
                 </div>
               </button>
             );
@@ -812,7 +914,10 @@ function GroupsPanel({
                     />
                   </label>
                   {groupError && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{groupError}</div>}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={isDeletingGroup} onClick={onDeleteGroup}>
+                      Remover grupo
+                    </Button>
                     <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={isUpdatingGroup} onClick={onSaveGroup}>
                       Salvar grupo
                     </Button>
@@ -824,15 +929,45 @@ function GroupsPanel({
             </Card>
 
             {selectedGroup && (
-              <Card title="Skills neste grupo">
+              <Card title="Skills neste grupo" subtitle="Associe ou remova skills deste grupo">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {selectedGroup.skills.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill associada.</div>}
-                  {selectedGroup.skills.map((skill) => (
-                    <div key={skill.id} style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, background: 'var(--lk-bg-2)' }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 600 }}>{skill.name}</div>
-                      <div style={{ color: 'var(--lk-fg-3)', fontSize: 11, marginTop: 2 }}>{skill.description}</div>
-                    </div>
-                  ))}
+                  {skills.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill cadastrada.</div>}
+                  {skills.map((skill) => {
+                    const checked = skill.groupId === selectedGroup.id;
+                    return (
+                      <div
+                        key={skill.id}
+                        style={{
+                          border: '1px solid var(--lk-border)',
+                          borderRadius: 8,
+                          padding: 12,
+                          background: checked ? 'var(--lk-panel)' : 'var(--lk-bg-2)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                        }}
+                      >
+                        <Toggle
+                          on={checked}
+                          disabled={isUpdatingSkillGroup}
+                          ariaLabel={`${checked ? 'Remover' : 'Associar'} skill ${skill.name} ao grupo ${selectedGroup.name}`}
+                          onChange={(next) => onToggleSkill(skill, next)}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {skill.name}
+                          </div>
+                          <div
+                            style={{ color: 'var(--lk-fg-3)', fontSize: 11, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          >
+                            {skill.description}
+                          </div>
+                        </div>
+                        {skill.groupId && skill.groupId !== selectedGroup.id && <Chip className="lk-mono">{skill.group?.name ?? 'outro grupo'}</Chip>}
+                      </div>
+                    );
+                  })}
+                  {skills.length > 0 && selectedGroupSkillCount === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill associada.</div>}
                 </div>
               </Card>
             )}

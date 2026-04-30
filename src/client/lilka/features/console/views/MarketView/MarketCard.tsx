@@ -29,13 +29,17 @@ const cardStyle: CSSProperties = {
 function kindLabel(kind: ListingSummary['type']): string {
   if (kind === 'agency') return 'agência';
   if (kind === 'agent') return 'agente';
-  return 'skill';
+  if (kind === 'skill') return 'skill';
+  if (kind === 'theme') return 'tema';
+  return 'ícones';
 }
 
-function kindIcon(kind: ListingSummary['type']): 'Agency' | 'Agents' | 'Sparkles' {
+function kindIcon(kind: ListingSummary['type']): 'Agency' | 'Agents' | 'Sparkles' | 'Settings' | 'File' {
   if (kind === 'agency') return 'Agency';
   if (kind === 'agent') return 'Agents';
-  return 'Sparkles';
+  if (kind === 'skill') return 'Sparkles';
+  if (kind === 'theme') return 'Settings';
+  return 'File';
 }
 
 /**
@@ -89,6 +93,14 @@ export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
       {!compact && item.type === 'agency' && (
         <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)' }}>
           <MiniFlowPreview agentsCount={4} />
+        </div>
+      )}
+      {!compact && (item.type === 'theme' || item.type === 'iconTheme') && (
+        <div style={{ padding: '8px 10px', background: 'var(--lk-bg-2)', borderRadius: 6, border: '1px solid var(--lk-border)', display: 'flex', gap: 6 }}>
+          <Icon name={kindIcon(item.type)} size="sm" style={{ color: 'var(--lk-accent)' }} />
+          <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+            {item.type === 'theme' ? 'Preview visual disponível após instalação.' : 'Ícones aplicados ao explorer do Code.'}
+          </span>
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--lk-fg-2)', marginTop: 'auto' }}>

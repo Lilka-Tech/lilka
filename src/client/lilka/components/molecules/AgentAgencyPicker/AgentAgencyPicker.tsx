@@ -3,6 +3,7 @@ import { trpc } from '@/client/lilka/service';
 import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { Kbd } from '../../atoms/Kbd';
+import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
 
@@ -37,13 +38,14 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const entries = useMemo<PickerEntry[]>(() => {
-    const agents = (agentsQuery.data ?? []).map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent' }));
+    const agents = (agentsQuery.data ?? []).map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }));
     const agencies = (agenciesQuery.data ?? []).map((a) =>
       buildEntry({
         id: a.id,
         name: a.name,
         role: `${a.steps?.length ?? 0} steps`,
         kind: 'agency',
+        emoji: a.emoji,
       }),
     );
     return [...agents, ...agencies];
@@ -76,22 +78,8 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
       >
         {selected ? (
           <>
-            <div
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 4,
-                background: selected.color,
-                color: '#fff',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: 11,
-                fontFamily: 'var(--lk-ff-mono)',
-              }}
-            >
-              {selected.avatar}
-            </div>
-            <span style={{ fontWeight: 600 }}>{selected.name}</span>
+            <EntityIdentityBadge kind={selected.kind} name={selected.name} emoji={selected.emoji} size="xs" style={{ width: 20, height: 20, fontSize: 10 }} />
+            <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected.name}</span>
             <Chip tone={selected.kind === 'agency' ? 'accent' : 'default'} style={{ fontSize: 10, height: 18 }}>
               {selected.kind === 'agency' ? 'agência' : 'agente'}
             </Chip>
@@ -169,22 +157,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
                       textAlign: 'left',
                     }}
                   >
-                    <div
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 5,
-                        background: x.color,
-                        color: '#fff',
-                        display: 'grid',
-                        placeItems: 'center',
-                        fontSize: 13,
-                        fontFamily: 'var(--lk-ff-mono)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {x.avatar}
-                    </div>
+                    <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
                         style={{

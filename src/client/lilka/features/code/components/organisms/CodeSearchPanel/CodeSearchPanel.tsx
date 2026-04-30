@@ -5,13 +5,11 @@ import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 
 const asideStyle: CSSProperties = {
-  width: 320,
-  flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderRight: '1px solid var(--lk-border)',
+  flex: 1,
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
+  overflow: 'hidden',
 };
 
 const headerStyle: CSSProperties = {

@@ -5,6 +5,7 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { GetOrCreateUserProfileUseCase } from '@/server/lilka/user-profile/domain/use-cases/get-or-create-user-profile.use-case';
 import { CreateListingUseCase } from '@/server/marketplace/listings/domain/use-cases/create-listing.use-case';
 import { GetMyListingsUseCase } from '@/server/marketplace/listings/domain/use-cases/get-my-listings.use-case';
+import type { MarketplaceArtifact } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import { LISTING_FIXTURES, type ListingFixture } from '../fixtures/listings.fixture';
 import type { Seeder } from '../seed.types';
 
@@ -64,7 +65,7 @@ export class ListingSeeder implements Seeder {
     fixture: ListingFixture,
     agentByName: Map<string, { id: string; name: string; description?: string | null; systemPrompt?: string | null }>,
     agencyByName: Map<string, { id: string; name: string; description?: string | null }>,
-  ): Record<string, unknown> | null {
+  ): MarketplaceArtifact | null {
     const exportedAt = new Date().toISOString();
 
     if (fixture.entityType === 'agent') {

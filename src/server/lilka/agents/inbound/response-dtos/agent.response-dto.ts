@@ -7,6 +7,11 @@ export namespace AgentResponseDto {
     toolId: z.string(),
   });
 
+  export const McpPermissionResponse = z.object({
+    agentId: z.string(),
+    mcpId: z.string(),
+  });
+
   export const SkillRef = z.object({
     id: z.string(),
     name: z.string(),
@@ -17,6 +22,7 @@ export namespace AgentResponseDto {
     id: z.string(),
     name: z.string(),
     description: z.string(),
+    emoji: z.string().nullable().optional(),
     systemPrompt: z.string(),
     temperature: z.number().nullable().optional(),
     maxTokens: z.number().nullable().optional(),
@@ -26,6 +32,7 @@ export namespace AgentResponseDto {
     model: ModelResponseDto.ModelResponse.nullable().optional(),
     skills: z.array(SkillRef).optional(),
     toolPermissions: z.array(ToolPermissionResponse).optional(),
+    mcpPermissions: z.array(McpPermissionResponse).optional(),
     inputModalities: z.array(z.string()).nullable().optional(),
     outputModalities: z.array(z.string()).nullable().optional(),
   });

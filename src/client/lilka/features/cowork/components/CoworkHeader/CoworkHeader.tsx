@@ -2,7 +2,7 @@ import { type CSSProperties, Fragment } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { type CoworkFilterState, FilterToggleButton } from './FilterPopover';
+import { type CoworkGroupMode, GroupToggleButton } from './GroupPopover';
 
 export type CoworkViewMode = 'grid' | 'list';
 
@@ -23,9 +23,8 @@ export interface CoworkHeaderProps {
   canGoForward?: boolean;
   onGoBack?: () => void;
   onGoForward?: () => void;
-  /** Filter state for the grid. When provided, the header renders the `Filtrar` popover. */
-  filter: CoworkFilterState;
-  onFilterChange: (next: CoworkFilterState) => void;
+  groupMode: CoworkGroupMode;
+  onGroupModeChange: (next: CoworkGroupMode) => void;
 }
 
 const headerStyle: CSSProperties = {
@@ -70,8 +69,8 @@ export function CoworkHeader({
   canGoForward = false,
   onGoBack,
   onGoForward,
-  filter,
-  onFilterChange,
+  groupMode,
+  onGroupModeChange,
 }: CoworkHeaderProps) {
   return (
     <div style={headerStyle}>
@@ -109,7 +108,7 @@ export function CoworkHeader({
         </button>
       </div>
 
-      <FilterToggleButton value={filter} onChange={onFilterChange} />
+      <GroupToggleButton value={groupMode} onChange={onGroupModeChange} />
 
       <div style={{ position: 'relative' }}>
         <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />

@@ -41,8 +41,10 @@ const glowStyle: CSSProperties = {
  * rating / reviews / verified — only `downloadCount` is shown.
  */
 export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
-  const kindIcon = item.type === 'agency' ? 'Agency' : item.type === 'agent' ? 'Agents' : 'Sparkles';
-  const kindLabel = item.type === 'agency' ? 'agência' : item.type === 'agent' ? 'agente' : 'skill';
+  const kindIcon =
+    item.type === 'agency' ? 'Agency' : item.type === 'agent' ? 'Agents' : item.type === 'theme' ? 'Settings' : item.type === 'iconTheme' ? 'File' : 'Sparkles';
+  const kindLabel =
+    item.type === 'agency' ? 'agência' : item.type === 'agent' ? 'agente' : item.type === 'theme' ? 'tema' : item.type === 'iconTheme' ? 'ícones' : 'skill';
 
   return (
     <div style={cardStyle}>

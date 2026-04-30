@@ -2,6 +2,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
+import type { CoworkFolderFavorite } from '../../coworkPreferences';
 import type { SmartFolder } from '../../types';
 
 export interface PlaceItem {
@@ -24,6 +26,7 @@ export interface PlacesRailProps {
   activePathSegments: string[];
   /** Called with a leading-segment set when the user picks a favorite. */
   onNavigate: (segments: string[]) => void;
+  favorites: CoworkFolderFavorite[];
   /** Called when the user picks a smart-folder entry. Receives the raw DTO `kind` (e.g. `duplicates`). */
   onSmartFolderSelect?: (kind: string) => void;
   /** Currently active smart-folder kind, if any (for highlighting). */
@@ -31,14 +34,10 @@ export interface PlacesRailProps {
 }
 
 const asideStyle: CSSProperties = {
-  width: 196,
-  flexShrink: 0,
-  background: 'color-mix(in oklab, var(--lk-bg-2) 82%, transparent)',
-  backdropFilter: 'blur(12px) saturate(140%)',
-  WebkitBackdropFilter: 'blur(12px) saturate(140%)',
-  borderRight: '1px solid color-mix(in oklab, var(--lk-border) 70%, transparent)',
   padding: 12,
   overflowY: 'auto',
+  flex: 1,
+  minHeight: 0,
   transition: 'background 180ms ease, border-color 180ms ease',
 };
 
@@ -51,25 +50,6 @@ const groupHeaderStyle: CSSProperties = {
   padding: '8px 6px 4px',
   marginBottom: 2,
 };
-
-interface FavoriteDefinition {
-  name: string;
-  icon: IconName;
-  /** Segments that point at this favorite (used for both navigation and active-match). */
-  segments: string[];
-}
-
-/**
- * Canonical "Favoritos" entries. Exposed as a constant so the tail logic
- * (active-match by deep-equal of segments) stays trivial.
- */
-const FAVORITES: FavoriteDefinition[] = [
-  { name: 'Recentes', icon: 'Clock', segments: ['~'] },
-  { name: 'Downloads', icon: 'Download', segments: ['~', 'Downloads'] },
-  { name: 'Documentos', icon: 'File', segments: ['~', 'Documents'] },
-  { name: 'Projetos', icon: 'Folder', segments: ['~', 'Projects'] },
-  { name: 'Desktop', icon: 'Box', segments: ['~', 'Desktop'] },
-];
 
 /** Deep-equal segment comparison for the active-highlight. */
 function segmentsEqual(a: string[], b: string[]): boolean {
@@ -118,44 +98,46 @@ const iconMapKeys: Readonly<Partial<Record<IconName, true>>> = {
  * `coworkRouter.smartFolders`.
  * Mirrors mock cowork-mode.jsx:52-66 + `PlaceGroup` (160-182).
  */
-export function PlacesRail({ smartFolders, activePathSegments, onNavigate, onSmartFolderSelect, activeSmartFolderKind = null }: PlacesRailProps) {
+export function PlacesRail({ smartFolders, activePathSegments, onNavigate, favorites, onSmartFolderSelect, activeSmartFolderKind = null }: PlacesRailProps) {
   return (
-    <aside style={asideStyle} aria-label="Lugares">
-      <PlaceGroup label="Favoritos">
-        {FAVORITES.map((fav) => (
-          <PlaceButton
-            key={fav.name}
-            item={{
-              name: fav.name,
-              icon: fav.icon,
-              active: activeSmartFolderKind == null && segmentsEqual(fav.segments, activePathSegments),
-              onSelect: () => onNavigate(fav.segments),
-            }}
-          />
-        ))}
-      </PlaceGroup>
-
-      {smartFolders.length > 0 && (
-        <PlaceGroup label="Smart folders · IA">
-          {smartFolders.map((sf) => (
+    <WorkspaceSidebar title="Cowork" icon="Cowork" ariaLabel="Lugares">
+      <div style={asideStyle}>
+        <PlaceGroup label="Favoritos">
+          {favorites.map((fav) => (
             <PlaceButton
-              key={sf.name}
+              key={fav.segments.join('/')}
               item={{
-                name: sf.name,
-                icon: resolveSmartIcon(sf.icon),
-                // Suppress badge when the count is zero — a "0" next to a
-                // smart folder reads as "we checked and found nothing",
-                // which is not what we mean for stub filters.
-                count: sf.count > 0 ? sf.count : undefined,
-                accent: sf.kind === 'unorganized' || sf.kind === 'to-organize',
-                active: activeSmartFolderKind === sf.kind,
-                onSelect: onSmartFolderSelect ? () => onSmartFolderSelect(sf.kind) : undefined,
+                name: fav.name,
+                icon: fav.icon,
+                active: activeSmartFolderKind == null && segmentsEqual(fav.segments, activePathSegments),
+                onSelect: () => onNavigate(fav.segments),
               }}
             />
           ))}
         </PlaceGroup>
-      )}
-    </aside>
+
+        {smartFolders.length > 0 && (
+          <PlaceGroup label="Smart folders · IA">
+            {smartFolders.map((sf) => (
+              <PlaceButton
+                key={sf.name}
+                item={{
+                  name: sf.name,
+                  icon: resolveSmartIcon(sf.icon),
+                  // Suppress badge when the count is zero — a "0" next to a
+                  // smart folder reads as "we checked and found nothing",
+                  // which is not what we mean for stub filters.
+                  count: sf.count > 0 ? sf.count : undefined,
+                  accent: sf.kind === 'unorganized' || sf.kind === 'to-organize',
+                  active: activeSmartFolderKind === sf.kind,
+                  onSelect: onSmartFolderSelect ? () => onSmartFolderSelect(sf.kind) : undefined,
+                }}
+              />
+            ))}
+          </PlaceGroup>
+        )}
+      </div>
+    </WorkspaceSidebar>
   );
 }
 

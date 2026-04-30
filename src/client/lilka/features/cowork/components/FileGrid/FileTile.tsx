@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { EnrichedFile } from '../../types';
 import { formatRelativeDate, formatSize, resolveFileVisual } from './fileVisual';
@@ -6,8 +6,10 @@ import { formatRelativeDate, formatSize, resolveFileVisual } from './fileVisual'
 export interface FileTileProps {
   file: EnrichedFile;
   selected?: boolean;
+  favorite?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
+  onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 const tileBase: CSSProperties = {
@@ -37,15 +39,15 @@ const thumbBase: CSSProperties = {
   position: 'relative',
 };
 
-const sparkleBadge: CSSProperties = {
+const favoriteBadge: CSSProperties = {
   position: 'absolute',
   top: -4,
   right: -4,
   width: 14,
   height: 14,
   borderRadius: 999,
-  background: 'var(--lk-accent)',
-  color: '#fff',
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg-4)',
   display: 'grid',
   placeItems: 'center',
   fontSize: 9,
@@ -61,25 +63,18 @@ const ellipsed: CSSProperties = {
 
 /**
  * FileTile — 130px grid cell with coloured thumbnail, filename, size/date
- * caption and (when present) the Scout classification hint. Renders a
- * sparkles badge in the thumbnail corner whenever `classification` is not
- * null, matching the mock's "classified by IA" affordance.
+ * caption and a subtle favorite marker for starred folders.
  * Mirrors mock `FileTile` (cowork-mode.jsx:195-222).
  */
-export function FileTile({ file, selected = false, onClick, onDoubleClick }: FileTileProps) {
+export function FileTile({ file, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
   const vis = resolveFileVisual(file);
-  const hasClassification = file.classification != null;
-  const classificationTitle = file.classification
-    ? `Scout sugere: ${file.classification.suggested}${
-        typeof file.classification.confidence === 'number' ? ` (${Math.round(file.classification.confidence * 100)}%)` : ''
-      }`
-    : 'Classificado pelo Scout';
 
   return (
     <button
       type="button"
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
       style={{
         ...tileBase,
         background: selected ? 'var(--lk-accent-soft)' : 'transparent',
@@ -90,9 +85,14 @@ export function FileTile({ file, selected = false, onClick, onDoubleClick }: Fil
     >
       <div style={{ ...thumbBase, background: vis.bg }}>
         {vis.ext}
-        {hasClassification && (
-          <div style={sparkleBadge} role="img" aria-label={classificationTitle} title={classificationTitle}>
-            <Icon name="Sparkles" size="sm" style={{ width: 7, height: 7 }} />
+        {favorite && (
+          <div
+            style={{ ...favoriteBadge, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+            role="img"
+            aria-label="Pasta favorita"
+            title="Pasta favorita"
+          >
+            <Icon name="StarF" size="sm" fill="currentColor" style={{ width: 8, height: 8 }} />
           </div>
         )}
       </div>
@@ -103,20 +103,6 @@ export function FileTile({ file, selected = false, onClick, onDoubleClick }: Fil
         <div style={{ fontSize: 10, color: 'var(--lk-fg-3)', marginTop: 2 }}>
           {formatSize(file.size)} · {formatRelativeDate(file.mtime)}
         </div>
-        {file.classification?.suggested && (
-          <div
-            style={{
-              fontSize: 10,
-              color: 'var(--lk-accent)',
-              marginTop: 3,
-              fontWeight: 500,
-              ...ellipsed,
-            }}
-            title={file.classification.suggested}
-          >
-            → {file.classification.suggested}
-          </div>
-        )}
       </div>
     </button>
   );

@@ -5,7 +5,6 @@ import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components
 import { EdgePath } from '@/client/lilka/components/molecules/EdgePath';
 import { ParallelContainer } from '@/client/lilka/components/molecules/ParallelContainer';
 import { TERMINAL_NODE_H, TERMINAL_NODE_W, TerminalNode } from '@/client/lilka/components/molecules/TerminalNode';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { type FlowCanvasData, useFlowCanvasData } from '../../hooks/useFlowCanvasData';
 import { getNodeBox, layoutBounds, pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from './FlowCanvas.helpers';
 import { useFlowLayout } from './useFlowLayout';
@@ -14,7 +13,6 @@ export interface FlowCanvasProps {
   agencyId: string;
   selectedNodeId: string | null;
   onSelectNode: (id: string | null) => void;
-  zenMode?: boolean;
 }
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150];
@@ -55,8 +53,7 @@ function stepRoleLabel(step: FlowCanvasData['steps'][number], agent: FlowCanvasD
   return step.description ?? agent?.description ?? '';
 }
 
-export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, zenMode = false }: FlowCanvasProps) {
-  const { toggleZenMode } = useWorkspaceChrome();
+export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanvasProps) {
   const { agency, agents, steps, isLoading, errorMessage, refetch } = useFlowCanvasData(agencyId);
   const layout = useFlowLayout(steps);
   const bounds = useMemo(() => layoutBounds(layout), [layout]);
@@ -210,25 +207,6 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, zenMode = f
           </Button>
         </div>
       ) : null}
-
-      <div
-        style={{
-          position: 'absolute',
-          top: 16,
-          right: 166,
-          zIndex: 6,
-        }}
-      >
-        <Button
-          variant={zenMode ? 'accent' : 'default'}
-          size="sm"
-          iconOnly
-          leftIcon={<Icon name={zenMode ? 'Minimize' : 'Eye'} size="sm" />}
-          onClick={toggleZenMode}
-          aria-label={zenMode ? 'Sair do modo foco' : 'Entrar no modo foco'}
-          data-tip={zenMode ? 'Sair do foco' : 'Modo foco'}
-        />
-      </div>
 
       {/* Zoom controls */}
       <div

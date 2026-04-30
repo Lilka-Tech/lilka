@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';
 
@@ -21,17 +22,31 @@ function readStoredTheme(): Theme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
+  const activeAppearance = trpc.appearanceRouter.getActiveAppearance.useQuery(undefined, { staleTime: 30_000 });
+  const appliedTokenNames = useRef<string[]>([]);
+  const activeTheme = activeAppearance.data?.theme ?? null;
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    root.style.colorScheme = theme;
+    const effectiveTheme = activeTheme?.modeHint ?? theme;
+    root.classList.toggle('dark', effectiveTheme === 'dark');
+    root.style.colorScheme = effectiveTheme;
+
+    for (const token of appliedTokenNames.current) root.style.removeProperty(token);
+    appliedTokenNames.current = [];
+    if (activeTheme) {
+      for (const [token, value] of Object.entries(activeTheme.tokens)) {
+        root.style.setProperty(token, value);
+        appliedTokenNames.current.push(token);
+      }
+    }
+
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       /* localStorage may be unavailable; ignore */
     }
-  }, [theme]);
+  }, [theme, activeTheme]);
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);

@@ -14,6 +14,7 @@ import { z } from 'zod';
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
 
+import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import {
   BrowseListingsInputSchema,
   CreateListingInputSchema,
@@ -56,7 +57,7 @@ const appRouter = t.router({
       .mutation(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
     downloadPackage: publicProcedure
       .input(z.string())
-      .output(z.record(z.string(), z.any()))
+      .output(MarketplaceArtifactSchema)
       .query(async () => 'PLACEHOLDER_DO_NOT_REMOVE' as any),
   }),
   marketplaceUserRouter: t.router({

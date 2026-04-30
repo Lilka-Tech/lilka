@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
+import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
-import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console/components/FlowCanvas';
 import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import { AgentConfigView } from './AgentConfigView';
 
 const AGENTS_RAIL_W = 280;
@@ -66,6 +68,7 @@ interface NewAgentDialogProps {
 function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -110,6 +113,7 @@ function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
 
     createAgent.mutate({
       name: trimmedName,
+      emoji: emoji.trim() || undefined,
       description: trimmedDescription,
       systemPrompt: trimmedSystemPrompt,
       temperature: 0.7,
@@ -138,6 +142,10 @@ function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Redator técnico" style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
+            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} style={inputStyle} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
@@ -183,8 +191,26 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [newAgentOpen, setNewAgentOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<AgentResponse | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const utils = trpc.useUtils();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agents = agentsQuery.data ?? [];
+  const deleteAgent = trpc.agentRouter.deleteAgent.useMutation({
+    onSuccess: async (_, variables) => {
+      await utils.agentRouter.queryAgents.invalidate();
+      await agentsQuery.refetch();
+      const nextAgent = agents.find((agent) => agent.id !== variables.id) ?? null;
+      setSelectedId(nextAgent?.id ?? null);
+      setPendingDelete(null);
+      setDeleteError(null);
+      setStatusMessage('Agente excluído.');
+    },
+    onError: (err) => {
+      setDeleteError(err.message || 'Falha ao excluir agente.');
+    },
+  });
 
   useEffect(() => {
     if (!selectedId && agents.length > 0) {
@@ -212,13 +238,14 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
 
       <div style={splitStyle}>
         <aside style={railStyle} aria-label="Lista de agentes">
-          <div style={{ padding: 10 }}>
+          <div style={{ padding: 12 }}>
+            {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12, padding: '0 0 10px 2px' }}>{statusMessage}</div>}
             <div style={{ position: 'relative' }}>
               <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
               <input placeholder="Buscar agente…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inputStyle, paddingLeft: 28 }} />
             </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', padding: '0 8px 8px', gap: 2 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6 }}>
             {filtered.length === 0 && !agentsQuery.isLoading && (
               <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, padding: '6px 8px' }}>
                 {agents.length === 0 ? 'Nenhum agente ainda.' : 'Nenhum agente encontrado.'}
@@ -226,8 +253,6 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
             )}
             {filtered.map((a) => {
               const active = a.id === selectedId;
-              const color = pickAgentColor(a.id);
-              const avatar = pickAgentAvatar(a.name);
               return (
                 <button
                   key={a.id}
@@ -236,11 +261,11 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
                   aria-current={active ? 'true' : undefined}
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: 8,
-                    borderRadius: 6,
-                    border: 0,
+                    alignItems: 'flex-start',
+                    gap: 12,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: `1px solid ${active ? 'var(--lk-border)' : 'transparent'}`,
                     background: active ? 'var(--lk-panel)' : 'transparent',
                     boxShadow: active ? 'var(--lk-sh-1)' : 'none',
                     textAlign: 'left',
@@ -248,27 +273,13 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
                     width: '100%',
                   }}
                 >
-                  <div
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: 5,
-                      background: color,
-                      color: '#fff',
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: 13,
-                      fontFamily: 'var(--lk-ff-mono)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {avatar}
-                  </div>
+                  <EntityIdentityBadge kind="agent" name={a.name} emoji={a.emoji} size="sm" />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
                         fontWeight: 500,
-                        fontSize: 12.5,
+                        fontSize: 13,
+                        lineHeight: 1.35,
                         color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -279,7 +290,8 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
                     </div>
                     <div
                       style={{
-                        fontSize: 10.5,
+                        fontSize: 11.5,
+                        lineHeight: 1.35,
                         color: 'var(--lk-fg-3)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -295,7 +307,17 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
           </div>
         </aside>
         {selected ? (
-          <AgentConfigView agent={selected} onSelectAgent={setSelectedId} onOpenSkills={onOpenSkills} />
+          <AgentConfigView
+            agent={selected}
+            onSelectAgent={setSelectedId}
+            onOpenSkills={onOpenSkills}
+            onRequestDelete={(agent) => {
+              setStatusMessage(null);
+              setDeleteError(null);
+              setPendingDelete(agent);
+            }}
+            isDeleting={deleteAgent.isPending && pendingDelete?.id === selected.id}
+          />
         ) : (
           <div style={{ flex: 1, minWidth: 0, display: 'grid', placeItems: 'center', color: 'var(--lk-fg-3)', fontSize: 13 }}>
             {agentsQuery.isLoading ? 'Carregando agentes…' : 'Selecione um agente.'}
@@ -304,6 +326,24 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
       </div>
 
       {newAgentOpen && <NewAgentDialog onClose={() => setNewAgentOpen(false)} onCreated={setSelectedId} />}
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title="Excluir agente?"
+        message={pendingDelete ? `Isso remove "${pendingDelete.name}" e suas permissões configuradas.` : ''}
+        confirmLabel="Excluir"
+        variant="danger"
+        isPending={deleteAgent.isPending}
+        errorMessage={deleteError}
+        onCancel={() => {
+          if (deleteAgent.isPending) return;
+          setPendingDelete(null);
+          setDeleteError(null);
+        }}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          deleteAgent.mutate({ id: pendingDelete.id });
+        }}
+      />
     </>
   );
 }

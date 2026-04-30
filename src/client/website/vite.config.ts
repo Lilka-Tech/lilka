@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: 'src/client/website',
-  plugins: [react()],
+  plugins: [react({})],
   server: {
     port: 5174,
   },

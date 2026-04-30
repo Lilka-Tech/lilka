@@ -52,7 +52,6 @@ const collapsedColStyle: CSSProperties = {
 
 export interface EditorTabProps {
   agencyId: string;
-  zenMode?: boolean;
 }
 
 /**
@@ -60,7 +59,7 @@ export interface EditorTabProps {
  * `InspectorPanel` to the right. The selected-node id is local state
  * here because it's tab-scoped (no need to persist across tab switches).
  */
-export function EditorTab({ agencyId, zenMode = false }: EditorTabProps) {
+export function EditorTab({ agencyId }: EditorTabProps) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
 
@@ -69,52 +68,51 @@ export function EditorTab({ agencyId, zenMode = false }: EditorTabProps) {
     width: inspectorCollapsed ? ASIDE_COLLAPSED_WIDTH : ASIDE_OPEN_WIDTH,
   };
 
-  const inspector =
-    !zenMode && selectedNodeId ? (
-      <aside style={asideStyle} aria-label="Inspector do flow">
-        {inspectorCollapsed ? (
-          <div style={collapsedColStyle}>
+  const inspector = selectedNodeId ? (
+    <aside style={asideStyle} aria-label="Inspector do flow">
+      {inspectorCollapsed ? (
+        <div style={collapsedColStyle}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            leftIcon={<Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />}
+            aria-label="Expandir inspector"
+            aria-expanded={false}
+            onClick={() => setInspectorCollapsed(false)}
+            data-tip="Expandir inspector"
+          />
+        </div>
+      ) : (
+        <>
+          <div style={collapseToggleRow}>
             <Button
               variant="ghost"
               size="sm"
               iconOnly
-              leftIcon={<Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />}
-              aria-label="Expandir inspector"
-              aria-expanded={false}
-              onClick={() => setInspectorCollapsed(false)}
-              data-tip="Expandir inspector"
+              leftIcon={<Icon name="ChevR" size="sm" />}
+              aria-label="Colapsar inspector"
+              aria-expanded={true}
+              onClick={() => setInspectorCollapsed(true)}
+              data-tip="Colapsar inspector"
             />
           </div>
-        ) : (
-          <>
-            <div style={collapseToggleRow}>
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                leftIcon={<Icon name="ChevR" size="sm" />}
-                aria-label="Colapsar inspector"
-                aria-expanded={true}
-                onClick={() => setInspectorCollapsed(true)}
-                data-tip="Colapsar inspector"
-              />
-            </div>
-            <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <InspectorPanel
-                agencyId={agencyId}
-                selectedStepId={selectedNodeId}
-                onStepDeleted={() => setSelectedNodeId(null)}
-                onStepCreated={setSelectedNodeId}
-              />
-            </div>
-          </>
-        )}
-      </aside>
-    ) : null;
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <InspectorPanel
+              agencyId={agencyId}
+              selectedStepId={selectedNodeId}
+              onStepDeleted={() => setSelectedNodeId(null)}
+              onStepCreated={setSelectedNodeId}
+            />
+          </div>
+        </>
+      )}
+    </aside>
+  ) : null;
 
   return (
     <div style={rootStyle}>
-      <FlowCanvas agencyId={agencyId} selectedNodeId={selectedNodeId} onSelectNode={setSelectedNodeId} zenMode={zenMode} />
+      <FlowCanvas agencyId={agencyId} selectedNodeId={selectedNodeId} onSelectNode={setSelectedNodeId} />
       {inspector && typeof document !== 'undefined' ? createPortal(inspector, document.body) : inspector}
     </div>
   );

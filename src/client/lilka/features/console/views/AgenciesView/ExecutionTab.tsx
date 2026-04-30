@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
@@ -174,23 +174,10 @@ function taskLabel(task: TaskLike, agencyName: string): string {
   return input.length > 58 ? `${input.slice(0, 55)}...` : input;
 }
 
-function buildCardForStep(
-  task: TaskLike,
-  step: StepResponse,
-  stepIndex: number,
-  agent: AgentResponse | undefined,
-  agencyName: string,
-): StepExecutionCardData | null {
+function buildCardForStep(task: TaskLike, step: StepResponse, agent: AgentResponse | undefined, agencyName: string): StepExecutionCardData {
   const record = task.stepExecutions?.find((item) => item.stepId === step.id);
   const agentVersion = task.agentVersions?.find((item) => item.stepId === step.id);
-  const completed = new Set(task.completedStepIds ?? []);
-  const isFirstPendingStep = task.status === 'pending' && stepIndex === 0 && !task.stepId;
-
-  if (!record && !completed.has(step.id) && task.stepId !== step.id && !isFirstPendingStep && !(task.status === 'completed' && !task.stepExecutions?.length)) {
-    return null;
-  }
-
-  const status = record ? mapStepStatus(record.status) : task.stepId === step.id || isFirstPendingStep ? mapTaskStatus(task.status) : 'done';
+  const status = mapTaskStatus(task.status);
   const output = record?.output ?? (task.stepId === step.id ? (task.output ?? null) : null);
   const validationStatus = record?.validation?.status ?? 'pending';
 
@@ -212,6 +199,31 @@ function buildCardForStep(
     agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
   };
+}
+
+function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): string | null {
+  if (steps.length === 0) return null;
+  const stepIds = new Set(steps.map((step) => step.id));
+  if (task.stepId && stepIds.has(task.stepId)) return task.stepId;
+
+  const records = task.stepExecutions ?? [];
+  const lastFailed = [...records].reverse().find((record) => record.status === 'failed' && stepIds.has(record.stepId));
+  if (lastFailed) return lastFailed.stepId;
+
+  const lastRunning = [...records].reverse().find((record) => record.status === 'running' && stepIds.has(record.stepId));
+  if (lastRunning) return lastRunning.stepId;
+
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    if (stepIds.has(records[index].stepId)) return records[index].stepId;
+  }
+
+  const completed = new Set(task.completedStepIds ?? []);
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    if (completed.has(steps[index].id)) return steps[index].id;
+  }
+
+  if (task.status === 'completed') return steps.at(-1)?.id ?? null;
+  return steps[0].id;
 }
 
 export function ExecutionTab({ agency }: ExecutionTabProps) {
@@ -253,7 +265,7 @@ export function ExecutionTab({ agency }: ExecutionTabProps) {
 
   const columns: RunColumnData[] = useMemo(() => {
     const sortedTasks = [...tasks].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return steps.map((step, index) => {
+    return steps.map((step) => {
       const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
       return {
         stepId: step.id,
@@ -261,9 +273,7 @@ export function ExecutionTab({ agency }: ExecutionTabProps) {
         order: step.order,
         agentName: agent?.name ?? null,
         agentId: step.agentId ?? null,
-        executions: sortedTasks
-          .map((task) => buildCardForStep(task, step, index, agent, agency.name))
-          .filter((card): card is StepExecutionCardData => Boolean(card)),
+        executions: sortedTasks.filter((task) => pickTaskColumnStepId(task, steps) === step.id).map((task) => buildCardForStep(task, step, agent, agency.name)),
       };
     });
   }, [tasks, steps, agentMap, agency.name]);
@@ -367,6 +377,7 @@ interface StepExecutionDrawerProps {
 
 function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: StepExecutionDrawerProps) {
   const record = context.task.stepExecutions?.find((item) => item.stepId === context.card.stepId);
+  const history = useMemo(() => sortStepExecutions(context.task.stepExecutions ?? []), [context.task.stepExecutions]);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
 
@@ -384,9 +395,9 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
       <div style={drawerStyle} role="dialog" aria-modal="true" aria-label="Detalhes da execução do passo">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{context.card.stepName}</div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>{context.card.taskLabel}</div>
             <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-              {context.card.shortId} · agência {context.card.agencyVersionLabel ?? 'draft'} · agente {context.card.agentVersionLabel ?? 'draft'}
+              {context.card.shortId} · passo atual {context.card.stepName} · agência {context.card.agencyVersionLabel ?? 'draft'}
             </div>
           </div>
           <div style={{ flex: 1 }} />
@@ -400,6 +411,10 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
 
           <Section title="Output">
             <div style={codeBlockStyle}>{context.card.output || 'Sem output registrado para este passo.'}</div>
+          </Section>
+
+          <Section title="Histórico de passos">
+            <ExecutionHistory records={history} />
           </Section>
 
           <Section title="Validação">
@@ -438,6 +453,80 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function sortStepExecutions(records: StepExecutionRecord[]): StepExecutionRecord[] {
+  return [...records].sort((a, b) => {
+    const aTime = new Date(a.startedAt ?? a.completedAt ?? 0).getTime();
+    const bTime = new Date(b.startedAt ?? b.completedAt ?? 0).getTime();
+    if (aTime !== bTime) return aTime - bTime;
+    return (a.attempt ?? 0) - (b.attempt ?? 0);
+  });
+}
+
+function formatDateTime(value: string | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function ExecutionHistory({ records }: { records: StepExecutionRecord[] }) {
+  if (records.length === 0) {
+    return <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum passo registrado para esta execução ainda.</div>;
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {records.map((record, index) => {
+        const started = formatDateTime(record.startedAt);
+        const completed = formatDateTime(record.completedAt);
+        return (
+          <div
+            key={`${record.stepId}:${record.attempt ?? index}`}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              padding: 10,
+              border: '1px solid var(--lk-border)',
+              borderRadius: 8,
+              background: 'var(--lk-bg-2)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <StatusChip status={mapStepStatus(record.status)} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{record.stepName}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                  {record.agentName ?? 'Sem agente'}
+                  {record.attempt ? ` · tentativa ${record.attempt}` : ''}
+                  {started ? ` · início ${started}` : ''}
+                  {completed ? ` · fim ${completed}` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Input</div>
+                <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.input || 'Sem input.'}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Output</div>
+                <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.output || 'Sem output.'}</div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

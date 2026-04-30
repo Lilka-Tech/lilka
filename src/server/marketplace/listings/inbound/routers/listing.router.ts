@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import type { BrowseListingsInput, CreateListingInput, MarketplaceContext, UpdateListingInput } from '../../domain/dtos/listing.dto';
 import { BrowseListingsInputSchema, CreateListingInputSchema, UpdateListingInputSchema } from '../../domain/dtos/listing.dto';
 import { BrowseListingsUseCase } from '../../domain/use-cases/browse-listings.use-case';
@@ -97,7 +98,7 @@ export class ListingRouter {
     return { success: true };
   }
 
-  @Query({ input: z.string(), output: z.record(z.string(), z.any()) })
+  @Query({ input: z.string(), output: MarketplaceArtifactSchema })
   async downloadPackage(@Input() listingId: string) {
     return this.downloadPackageUseCase.execute(listingId);
   }

@@ -19,6 +19,7 @@ export namespace AgencyResponseDto {
     id: z.string(),
     name: z.string(),
     description: z.string(),
+    emoji: z.string().nullable().optional(),
     outputPath: z.string().nullable().optional(),
     outputFormat: z.string().optional(),
     parentAgencyId: z.string().nullable().optional(),

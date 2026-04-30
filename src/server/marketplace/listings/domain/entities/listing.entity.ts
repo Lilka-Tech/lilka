@@ -13,7 +13,7 @@ export class ListingEntity {
   sellerId!: string;
 
   @Column()
-  type!: 'agency' | 'agent' | 'skill';
+  type!: 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
 
   @Column()
   title!: string;

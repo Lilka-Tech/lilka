@@ -1,4 +1,4 @@
-import { Icon } from '../../atoms/Icon';
+import { EntityIdentityBadge } from '../EntityIdentityBadge';
 
 export type ConvItemKind = 'agent' | 'agency';
 
@@ -13,6 +13,7 @@ export interface ConvItemProps {
   when: string;
   /** Determines which leading icon (Agency vs Agents) and tint to render. */
   kind: ConvItemKind;
+  emoji?: string | null;
   /** Highlights the row as the currently open conversation. */
   active?: boolean;
   onClick?: () => void;
@@ -22,10 +23,7 @@ export interface ConvItemProps {
  * ConvItem — sidebar row for a single conversation.
  * Mirrors mock `ConvItem` (chat-mode.jsx:124-144).
  */
-export function ConvItem({ id, title, agentOrAgencyName, when, kind, active = false, onClick }: ConvItemProps) {
-  const iconBg = kind === 'agency' ? 'var(--lk-accent-soft)' : 'var(--lk-bg-3)';
-  const iconFg = kind === 'agency' ? 'var(--lk-accent)' : 'var(--lk-fg-3)';
-
+export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, active = false, onClick }: ConvItemProps) {
   return (
     <button
       type="button"
@@ -45,21 +43,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, active = fa
         width: '100%',
       }}
     >
-      <div
-        style={{
-          width: 14,
-          height: 14,
-          borderRadius: 3,
-          marginTop: 2,
-          background: iconBg,
-          color: iconFg,
-          display: 'grid',
-          placeItems: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <Icon name={kind === 'agency' ? 'Agency' : 'Agents'} size="sm" style={{ width: 10, height: 10 }} />
-      </div>
+      <EntityIdentityBadge kind={kind} name={agentOrAgencyName} emoji={emoji} size="xs" style={{ marginTop: 2 }} />
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div

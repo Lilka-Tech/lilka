@@ -4,13 +4,13 @@ import { ProjectProvider, useProject } from '@client/lilka/features/code/context
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
+import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
+import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
-import { CodeAIHint } from './components/organisms/CodeAIHint';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import { CodeEditorArea } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeSearchPanel } from './components/organisms/CodeSearchPanel';
-import { CodeSourceControl } from './components/organisms/CodeSourceControl';
 import { CodeStatusBar } from './components/organisms/CodeStatusBar';
 import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
 
@@ -32,6 +32,14 @@ const editorColumnStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 
+const codeMainStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  overflow: 'hidden',
+};
+
 const landingStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -46,11 +54,13 @@ const landingStyle: CSSProperties = {
 
 const CODE_ACTIVE_PANEL_KEY = 'lilka:code:activePanel';
 const CODE_TERMINAL_OPEN_KEY = 'lilka:code:terminalOpen';
+const CODE_LEFT_SIDEBAR_OPEN_KEY = 'lilka:code:leftSidebarOpen';
+const CODE_CHAT_SIDEBAR_OPEN_KEY = 'lilka:code:chatSidebarOpen';
 
 function readStoredPanel(): CodeActivityPanel {
   try {
     const stored = localStorage.getItem(CODE_ACTIVE_PANEL_KEY);
-    if (stored === 'files' || stored === 'search' || stored === 'git' || stored === 'ai') return stored;
+    if (stored === 'files' || stored === 'search') return stored;
   } catch {
     /* ignore */
   }
@@ -65,14 +75,47 @@ function readStoredTerminalOpen(): boolean {
   }
 }
 
-function writeCodeWorkspaceState(activePanel: CodeActivityPanel, terminalOpen: boolean): void {
+function readStoredOpenState(key: string, fallback: boolean): boolean {
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored === null) return fallback;
+    return stored === 'true';
+  } catch {
+    return fallback;
+  }
+}
+
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.closest('.monaco-editor')) return false;
+  return !!target.closest('input, textarea, select, [contenteditable="true"]');
+}
+
+function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+}
+
+function writeCodeWorkspaceState(activePanel: CodeActivityPanel, terminalOpen: boolean, leftSidebarOpen: boolean, chatSidebarOpen: boolean): void {
   try {
     localStorage.setItem(CODE_ACTIVE_PANEL_KEY, activePanel);
     localStorage.setItem(CODE_TERMINAL_OPEN_KEY, String(terminalOpen));
+    localStorage.setItem(CODE_LEFT_SIDEBAR_OPEN_KEY, String(leftSidebarOpen));
+    localStorage.setItem(CODE_CHAT_SIDEBAR_OPEN_KEY, String(chatSidebarOpen));
   } catch {
     /* ignore */
   }
 }
+
+const collapsedChatRailStyle: CSSProperties = {
+  width: 44,
+  flexShrink: 0,
+  background: 'var(--lk-panel)',
+  borderLeft: '1px solid var(--lk-border)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  padding: '8px 0',
+};
 
 function Landing() {
   const { setProjectRoot } = useProject();
@@ -135,11 +178,17 @@ function Landing() {
 }
 
 function CodePageInner() {
-  const { projectRoot } = useProject();
+  const { projectRoot, setProjectRoot } = useProject();
+  const { preferences } = useWorkspacePreferences();
   const [activePanel, setActivePanel] = useState<CodeActivityPanel>(readStoredPanel);
   const [cursor, setCursor] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
   const [activeTargetName, setActiveTargetName] = useState<string | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
+  const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => readStoredOpenState(CODE_LEFT_SIDEBAR_OPEN_KEY, true));
+  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
+  const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
+  const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
 
   const handleCursorChange = useCallback((line: number, col: number) => {
     setCursor({ line, col });
@@ -153,12 +202,46 @@ function CodePageInner() {
     setTerminalOpen((v) => !v);
   }, []);
 
+  const openOrFocusTerminal = useCallback(() => {
+    setTerminalOpen(true);
+    setTerminalFocusSignal((value) => value + 1);
+  }, []);
+
+  const handlePanelChange = useCallback((panel: CodeActivityPanel) => {
+    setActivePanel(panel);
+    setLeftSidebarOpen(true);
+  }, []);
+
+  const handleSelectProject = useCallback(
+    (absolutePath: string) => {
+      setProjectRoot(absolutePath);
+      setFolderBrowserOpen(false);
+      setActivePanel('files');
+      setLeftSidebarOpen(true);
+      setExplorerRefreshToken((value) => value + 1);
+    },
+    [setProjectRoot],
+  );
+
+  const handleRefreshExplorer = useCallback(() => {
+    setActivePanel('files');
+    setLeftSidebarOpen(true);
+    setExplorerRefreshToken((value) => value + 1);
+  }, []);
+
   useEffect(() => {
-    writeCodeWorkspaceState(activePanel, terminalOpen);
-  }, [activePanel, terminalOpen]);
+    writeCodeWorkspaceState(activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen);
+  }, [activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const primaryModifier = isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (e.key.toLowerCase() === 'j' && primaryModifier && !e.altKey && !e.shiftKey && !isEditableShortcutTarget(e.target)) {
+        e.preventDefault();
+        openOrFocusTerminal();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === '`') {
         e.preventDefault();
         setTerminalOpen((v) => !v);
@@ -166,31 +249,96 @@ function CodePageInner() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [openOrFocusTerminal]);
 
   if (!projectRoot) {
-    return <Landing />;
+    return (
+      <div style={shellStyle}>
+        <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Project explorer" width={260}>
+          <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Abra uma pasta para exibir Explorer e Search.</div>
+        </WorkspaceSidebar>
+        <Landing />
+      </div>
+    );
   }
+
+  const chatBottom = preferences.codeChatPlacement === 'bottom';
+  const terminalRight = preferences.codePanelPlacement === 'right';
+  const codeSidebarWidth = activePanel === 'search' ? 320 : 260;
+  const sidebarPanel =
+    leftSidebarOpen && activePanel === 'files' ? (
+      <CodeExplorer refreshToken={explorerRefreshToken} />
+    ) : leftSidebarOpen && activePanel === 'search' ? (
+      <CodeSearchPanel />
+    ) : (
+      <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Painel recolhido.</div>
+    );
+  const chatPanel = chatSidebarOpen ? (
+    <CodeChatPanel dock={preferences.codeChatPlacement} onActiveTargetChange={handleActiveTargetChange} onClose={() => setChatSidebarOpen(false)} />
+  ) : (
+    <aside
+      style={{
+        ...collapsedChatRailStyle,
+        width: chatBottom ? '100%' : collapsedChatRailStyle.width,
+        height: chatBottom ? 42 : undefined,
+        borderLeft: preferences.codeChatPlacement === 'right' ? '1px solid var(--lk-border)' : 0,
+        borderRight: preferences.codeChatPlacement === 'left' ? '1px solid var(--lk-border)' : 0,
+        borderTop: chatBottom ? '1px solid var(--lk-border)' : 0,
+        flexDirection: chatBottom ? 'row' : 'column',
+        justifyContent: chatBottom ? 'center' : undefined,
+      }}
+      aria-label="Chat recolhido"
+    >
+      <button
+        type="button"
+        className="lk-btn lk-ghost lk-sm lk-icon"
+        onClick={() => setChatSidebarOpen(true)}
+        aria-controls="code-chat-panel"
+        aria-expanded={false}
+        aria-label="Abrir chat"
+        title="Abrir chat"
+      >
+        <Icon
+          name={preferences.codeChatPlacement === 'left' ? 'PanelLeftOpen' : preferences.codeChatPlacement === 'bottom' ? 'PanelBottomOpen' : 'PanelRightOpen'}
+          size="md"
+        />
+      </button>
+    </aside>
+  );
 
   return (
     <div style={shellStyle}>
-      <CodeActivityBar activePanel={activePanel} onPanelChange={setActivePanel} />
-      {activePanel === 'files' && <CodeExplorer />}
-      {activePanel === 'search' && <CodeSearchPanel />}
-      {activePanel === 'git' && <CodeSourceControl />}
-      {activePanel === 'ai' && <CodeAIHint />}
-      <div style={editorColumnStyle}>
-        <CodeEditorArea onCursorChange={handleCursorChange} />
-        {terminalOpen && <CodeTerminalPanel onClose={() => setTerminalOpen(false)} />}
-        <CodeStatusBar
-          line={cursor.line}
-          column={cursor.col}
-          activeTargetName={activeTargetName ?? 'Nenhum assistente'}
-          onToggleTerminal={toggleTerminal}
-          terminalOpen={terminalOpen}
+      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
+      <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Project explorer" width={codeSidebarWidth}>
+        <CodeActivityBar
+          activePanel={activePanel}
+          orientation="horizontal"
+          onPanelChange={handlePanelChange}
+          onSelectFolder={() => setFolderBrowserOpen(true)}
+          onRefresh={handleRefreshExplorer}
         />
+        {sidebarPanel}
+      </WorkspaceSidebar>
+      <div style={{ ...codeMainStyle, flexDirection: chatBottom ? 'column' : 'row' }}>
+        {preferences.codeChatPlacement === 'left' && chatPanel}
+        <div style={{ ...editorColumnStyle, flexDirection: terminalRight ? 'row' : 'column' }}>
+          <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <CodeEditorArea onCursorChange={handleCursorChange} />
+            {!terminalRight && terminalOpen && <CodeTerminalPanel dock="bottom" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />}
+            <CodeStatusBar
+              line={cursor.line}
+              column={cursor.col}
+              activeTargetName={activeTargetName ?? 'Nenhum assistente'}
+              onToggleTerminal={toggleTerminal}
+              terminalOpen={terminalOpen}
+              visual={!(terminalOpen && !terminalRight)}
+            />
+          </div>
+          {terminalRight && terminalOpen && <CodeTerminalPanel dock="right" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />}
+        </div>
+        {preferences.codeChatPlacement === 'right' && chatPanel}
+        {preferences.codeChatPlacement === 'bottom' && chatPanel}
       </div>
-      <CodeChatPanel onActiveTargetChange={handleActiveTargetChange} />
     </div>
   );
 }

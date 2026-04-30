@@ -32,9 +32,9 @@ export namespace McpResponseDto {
 
   export const MutationCreateMcpOutput = McpCreateConnectResponse;
   export const MutationUpdateMcpOutput = McpUpdateConnectResponse;
-  export const MutationDeleteMcpOutput = McpResponse;
+  export const MutationDeleteMcpOutput = z.void();
   export const QueryMcpsOutput = McpListResponse;
-  export const QueryMcpByIdOutput = McpResponse;
+  export const QueryMcpByIdOutput = McpResponse.nullable();
 }
 
 export type McpResponse = z.infer<typeof McpResponseDto.McpResponse>;

@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
-import type { Theme } from '@/client/lilka/contexts/ThemeContext';
 import type { ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 
@@ -17,11 +16,6 @@ export interface CommandPaletteProps {
   onNewTest: () => void;
   onPublish: () => void;
   onNavigateMode: (mode: AppMode) => void;
-  onOpenSettings: () => void;
-  theme: Theme;
-  onToggleTheme: () => void;
-  zenMode: boolean;
-  onToggleZenMode: () => void;
   canAct: boolean;
 }
 
@@ -91,22 +85,7 @@ const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: 'Console' | 'Cha
  * wired by default. Lists agencies, nav destinations and the handful of
  * editor-only actions the parent controls via props.
  */
-export function CommandPalette({
-  open,
-  onClose,
-  onNavigate,
-  onSelectAgency,
-  onNewAgency,
-  onNewTest,
-  onPublish,
-  onNavigateMode,
-  onOpenSettings,
-  theme,
-  onToggleTheme,
-  zenMode,
-  onToggleZenMode,
-  canAct,
-}: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNewAgency, onNewTest, onPublish, onNavigateMode, canAct }: CommandPaletteProps) {
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: open });
 
   useEffect(() => {
@@ -179,6 +158,28 @@ export function CommandPalette({
               >
                 <Icon name="Sparkles" size="sm" />
                 <span>Skills</span>
+              </Command.Item>
+              <Command.Item
+                value="tools ferramentas invocaveis function calls"
+                onSelect={() => {
+                  onNavigate('tools');
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Tool" size="sm" />
+                <span>Tools</span>
+              </Command.Item>
+              <Command.Item
+                value="mcp model context protocol servidores"
+                onSelect={() => {
+                  onNavigate('mcp');
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Web" size="sm" />
+                <span>MCP</span>
               </Command.Item>
               <Command.Item
                 onSelect={() => {
@@ -257,31 +258,9 @@ export function CommandPalette({
                 </>
               )}
               <Command.Item
-                value={`tema ${theme === 'dark' ? 'claro light' : 'escuro dark'}`}
+                value="configuracoes settings preferencias aparencia temas icones providers modelos"
                 onSelect={() => {
-                  onToggleTheme();
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name={theme === 'dark' ? 'Sun' : 'Moon'} size="sm" />
-                <span>{theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}</span>
-              </Command.Item>
-              <Command.Item
-                value={`modo foco zen ${zenMode ? 'sair desativar' : 'entrar ativar'}`}
-                onSelect={() => {
-                  onToggleZenMode();
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name={zenMode ? 'Minimize' : 'Eye'} size="sm" />
-                <span>{zenMode ? 'Sair do modo foco' : 'Entrar no modo foco'}</span>
-              </Command.Item>
-              <Command.Item
-                value="configuracoes settings preferencias providers modelos mcp"
-                onSelect={() => {
-                  onOpenSettings();
+                  onNavigate('settings');
                   onClose();
                 }}
                 style={itemStyle}

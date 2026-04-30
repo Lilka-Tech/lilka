@@ -13,34 +13,34 @@ export class TaskRepository {
     private readonly repo: Repository<TaskEntity>,
   ) {}
 
-  findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
+  async findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string }) {
     this.logger.info(`input=${JSON.stringify(filter)}`);
     const where: FindOptionsWhere<TaskEntity> = {};
     if (filter?.type) where.type = filter.type;
     if (filter?.status) where.status = filter.status;
     if (filter?.agencyId) where.agencyId = filter.agencyId;
-    const result = this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
+    const result = await this.repo.find({ where, relations: ['agency'], order: { createdAt: 'DESC' } });
     this.logger.info('completed');
     return result;
   }
 
-  findById(id: string) {
+  async findById(id: string) {
     this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({ where: { id: id as string }, relations: ['agency'] });
+    const result = await this.repo.findOne({ where: { id: id as string }, relations: ['agency'] });
     this.logger.info('completed');
     return result;
   }
 
-  findByStatus(status: TaskEntity['status']) {
+  async findByStatus(status: TaskEntity['status']) {
     this.logger.info(`input=${status}`);
-    const result = this.repo.find({ where: { status }, relations: ['agency'] });
+    const result = await this.repo.find({ where: { status }, relations: ['agency'] });
     this.logger.info('completed');
     return result;
   }
 
-  findByAgencyId(agencyId: string) {
+  async findByAgencyId(agencyId: string) {
     this.logger.info(`input=${agencyId}`);
-    const result = this.repo.find({
+    const result = await this.repo.find({
       where: { agency: { id: agencyId as string } },
       relations: ['agency'],
       order: { createdAt: 'DESC' },

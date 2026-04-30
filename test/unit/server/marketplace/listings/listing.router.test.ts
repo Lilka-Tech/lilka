@@ -2,6 +2,30 @@ import { describe, expect, it } from 'bun:test';
 import { ListingFormatter } from '@server/marketplace/listings/inbound/formatters/listing.formatter';
 import { ListingRouter } from '@server/marketplace/listings/inbound/routers/listing.router';
 
+const validPackageJson = {
+  manifestVersion: '1.0' as const,
+  semver: '1.0.0',
+  entrypoint: { kind: 'agent' as const, name: 'Test Agent' },
+  type: 'agent' as const,
+  exportedAt: '2026-01-01T00:00:00.000Z',
+  agent: {
+    name: 'Test Agent',
+    description: 'desc',
+    systemPrompt: 'prompt',
+    temperature: null,
+    maxTokens: null,
+    topP: null,
+    presencePenalty: null,
+    frequencyPenalty: null,
+    modelRef: null,
+    toolRefs: [],
+    skillRefs: [],
+  },
+  agents: [],
+  skills: [],
+  commands: [],
+};
+
 const listingFormatter = new ListingFormatter();
 
 const mockCtx = { sellerId: 'seller-1' };
@@ -86,7 +110,7 @@ describe('ListingRouter', () => {
       tags: [],
       price: 0,
       currency: 'usd',
-      packageJson: {},
+      packageJson: validPackageJson,
     });
     expect(result.status).toBe('draft');
   });
@@ -105,9 +129,9 @@ describe('ListingRouter', () => {
 
   it('delegates downloadPackage to DownloadPackageUseCase', async () => {
     const router = buildRouter({
-      download: { execute: async () => ({ version: '1.0' }) },
+      download: { execute: async () => validPackageJson },
     });
     const result = await router.downloadPackage('listing-1');
-    expect(result).toEqual({ version: '1.0' } as any);
+    expect(result).toEqual(validPackageJson);
   });
 });

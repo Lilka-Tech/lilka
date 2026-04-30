@@ -11,10 +11,10 @@ import { UnlistListingUseCase } from '@server/marketplace/listings/domain/use-ca
 import { UpdateListingUseCase } from '@server/marketplace/listings/domain/use-cases/update-listing.use-case';
 
 const validPackageJson = {
-  manifestVersion: '1.0',
+  manifestVersion: '1.0' as const,
   semver: '1.0.0',
-  entrypoint: { kind: 'agent', name: 'Test Agent' },
-  type: 'agent',
+  entrypoint: { kind: 'agent' as const, name: 'Test Agent' },
+  type: 'agent' as const,
   exportedAt: '2026-01-01T00:00:00.000Z',
   agent: {
     name: 'Test Agent',

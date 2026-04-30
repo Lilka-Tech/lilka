@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { MarketplaceArtifactSchema, MarketplaceListingTypeSchema } from './marketplace-artifact-schemas';
 
 export const CreateListingInputSchema = z.object({
-  type: z.enum(['agency', 'agent', 'skill']),
+  type: MarketplaceListingTypeSchema,
   title: z.string().min(1).max(200),
   description: z.string().min(1),
   tags: z.array(z.string()).max(10).default([]),
   price: z.number().int().min(0).default(0),
   currency: z.string().default('usd'),
-  packageJson: z.record(z.string(), z.any()),
+  packageJson: MarketplaceArtifactSchema,
 });
 
 export const UpdateListingInputSchema = z.object({
@@ -16,7 +17,7 @@ export const UpdateListingInputSchema = z.object({
   description: z.string().min(1).optional(),
   tags: z.array(z.string()).max(10).optional(),
   price: z.number().int().min(0).optional(),
-  packageJson: z.record(z.string(), z.any()).optional(),
+  packageJson: MarketplaceArtifactSchema.optional(),
 });
 
 export const ListingOutputSchema = z.object({
@@ -24,7 +25,7 @@ export const ListingOutputSchema = z.object({
   sellerId: z.string().nullable(),
   sellerName: z.string(),
   sellerAvatarUrl: z.string().nullable(),
-  type: z.enum(['agency', 'agent', 'skill']),
+  type: MarketplaceListingTypeSchema,
   title: z.string(),
   description: z.string(),
   tags: z.array(z.string()),
@@ -39,7 +40,7 @@ export const ListingOutputSchema = z.object({
 export const BrowseListingsInputSchema = z.object({
   page: z.number().int().min(1).default(1),
   limit: z.number().int().min(1).max(50).default(20),
-  type: z.enum(['agency', 'agent', 'skill']).optional(),
+  type: MarketplaceListingTypeSchema.optional(),
   tag: z.string().optional(),
 });
 
@@ -67,8 +68,8 @@ export const UpdateProfileInputSchema = z.object({
   avatarUrl: z.string().url().nullable().optional(),
 });
 
-export type CreateListingInput = z.infer<typeof CreateListingInputSchema>;
-export type UpdateListingInput = z.infer<typeof UpdateListingInputSchema>;
+export type CreateListingInput = z.input<typeof CreateListingInputSchema>;
+export type UpdateListingInput = z.input<typeof UpdateListingInputSchema>;
 export type ListingOutput = z.infer<typeof ListingOutputSchema>;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type BrowseListingsOutput = z.infer<typeof BrowseListingsOutputSchema>;

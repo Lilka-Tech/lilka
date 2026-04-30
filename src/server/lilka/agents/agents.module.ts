@@ -8,6 +8,7 @@ import { AgentServiceContract } from './domain/contracts/agent-service.contract'
 import { ModelServiceContract } from './domain/contracts/model-service.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { AgentEntity } from './domain/entities/agent.entity';
+import { AgentMcpPermissionEntity } from './domain/entities/agent-mcp-permission.entity';
 import { AgentToolPermissionEntity } from './domain/entities/agent-tool-permission.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
@@ -25,7 +26,7 @@ import { SkillServiceAdapter } from './outbound/adapters/skill-service.adapter';
 import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity, AgentToolPermissionEntity]), ModelsModule, SkillsModule, ToolsModule],
+  imports: [TypeOrmModule.forFeature([AgentEntity, AgentToolPermissionEntity, AgentMcpPermissionEntity]), ModelsModule, SkillsModule, ToolsModule],
 
   providers: [
     AgentRouter,
