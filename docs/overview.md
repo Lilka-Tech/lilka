@@ -12,7 +12,7 @@ Monorepo with a hexagonal (Ports & Adapters) backend organized as isolated domai
 
 | App | Port | Purpose |
 |-----|------|---------|
-| lilka | 3000 | Core API: agents, agencies (DAG), skills, tools, filesystem, terminal, LSP, MCP, model providers, conversations, agency versioning, cowork (AI-assisted file classification) |
+| lilka | 3000 | Core API: agents, agencies (DAG), appearance (themes, icons, marketplace), skills, tools, filesystem, terminal, LSP, MCP, model providers, conversations, agency versioning, cowork (AI-assisted file classification) |
 | marketplace | 3001 | Marketplace listings and user-published packages |
 
 ### Client Apps

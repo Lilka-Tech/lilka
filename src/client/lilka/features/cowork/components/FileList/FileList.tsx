@@ -1,5 +1,7 @@
 import { type CSSProperties, type MouseEvent, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import type { EnrichedFile } from '../../types';
 import type { FileGridBucket } from '../FileGrid';
 
@@ -8,6 +10,7 @@ export interface FileListProps {
   buckets?: FileGridBucket[];
   selectedPath: string | null;
   favoritePaths?: ReadonlySet<string>;
+  iconForFile: (file: EnrichedFile) => IconName;
   onSelect: (file: EnrichedFile) => void;
   onOpenDirectory?: (file: EnrichedFile) => void;
   onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
@@ -83,7 +86,7 @@ function formatMtime(mtime?: string): string {
  * Directory rows trigger `onOpenDirectory`; file rows just
  * update `selectedPath`.
  */
-export function FileList({ files, buckets, selectedPath, favoritePaths, onSelect, onOpenDirectory, onFolderContextMenu }: FileListProps) {
+export function FileList({ files, buckets, selectedPath, favoritePaths, iconForFile, onSelect, onOpenDirectory, onFolderContextMenu }: FileListProps) {
   const groups = useMemo(() => (buckets && buckets.length > 0 ? buckets : files.length > 0 ? [{ label: 'Todos', files }] : []), [buckets, files]);
   const rows = useMemo(() => groups.flatMap((group) => group.files), [groups]);
 
@@ -116,6 +119,7 @@ export function FileList({ files, buckets, selectedPath, favoritePaths, onSelect
               group={group}
               selectedPath={selectedPath}
               favoritePaths={favoritePaths}
+              iconForFile={iconForFile}
               onSelect={onSelect}
               onOpenDirectory={onOpenDirectory}
               onFolderContextMenu={onFolderContextMenu}
@@ -131,12 +135,13 @@ interface GroupRowsProps {
   group: FileGridBucket;
   selectedPath: string | null;
   favoritePaths?: ReadonlySet<string>;
+  iconForFile: (file: EnrichedFile) => IconName;
   onSelect: (file: EnrichedFile) => void;
   onOpenDirectory?: (file: EnrichedFile) => void;
   onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
-function GroupRows({ group, selectedPath, favoritePaths, onSelect, onOpenDirectory, onFolderContextMenu }: GroupRowsProps) {
+function GroupRows({ group, selectedPath, favoritePaths, iconForFile, onSelect, onOpenDirectory, onFolderContextMenu }: GroupRowsProps) {
   return (
     <>
       <tr>
@@ -162,7 +167,7 @@ function GroupRows({ group, selectedPath, favoritePaths, onSelect, onOpenDirecto
             }}
           >
             <td style={{ ...cellStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Icon name={file.isDirectory ? 'Folder' : 'File'} size="sm" style={{ color: file.isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+              <FileSystemIconGlyph icon={iconForFile(file)} isDirectory={file.isDirectory} />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</span>
               {file.isDirectory && favoritePaths?.has(file.path) && (
                 <Icon name="StarF" size="sm" fill="currentColor" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />

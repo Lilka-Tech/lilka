@@ -24,6 +24,7 @@ Developers and technical users who want to orchestrate AI-assisted coding, task 
 |--------|---------|
 | agencies | AI workflow orchestrators with multi-step visual pipelines |
 | agents | AI agent definitions with model, skill, and tool permissions |
+| appearance | Visual appearance management: color themes, icon themes, marketplace catalog, extension installation |
 | attachments | Uploaded files used by chat and multimodal prompts |
 | billing | Stripe checkout, cancellation, webhook sync, and plan state |
 | commands | Reusable command definitions for AI workflows |

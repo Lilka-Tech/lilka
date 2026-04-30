@@ -43,7 +43,7 @@ describe('Agents E2E (HTTP)', () => {
   });
 
   it('queries agent by id through tRPC HTTP call', async () => {
-    const found = await trpc.agentRouter.queryAgentById.query(agentId);
+    const found = await trpc.agentRouter.queryAgentById.query({ id: agentId });
     expect(found).not.toBeNull();
     expect(found.name).toBe('E2E HTTP Agent');
   });
@@ -55,7 +55,7 @@ describe('Agents E2E (HTTP)', () => {
 
   it('deletes agent through tRPC HTTP call', async () => {
     await trpc.agentRouter.deleteAgent.mutate({ id: agentId });
-    const found = await trpc.agentRouter.queryAgentById.query(agentId);
+    const found = await trpc.agentRouter.queryAgentById.query({ id: agentId });
     expect(found).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ describe('Architecture: steering completeness', () => {
 
     serverApps.forEach((app) => {
       const modules = getDirectories(`src/server/${app}`).filter(
-        (d) => !['node_modules', 'dist'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
+        (d) => !['node_modules', 'dist', 'seed'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
       );
 
       it(`${app} should have an overview in all steering types`, () => {

@@ -1,14 +1,27 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import { ModelRouter } from '@/server/lilka/models/inbound/routers/model.router';
 import { ModelsModule } from '@/server/lilka/models/models.module';
-import { createTestApp } from '../setup';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { createTestApp, modules } from '../setup';
 
 let app: any;
 let modelRouter: ModelRouter;
+let providerId: string;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([ModelsModule]));
+  ({ app } = await createTestApp([modules.providers, ModelsModule]));
   modelRouter = app.get(ModelRouter);
+
+  const providerRepo = app.get<Repository<ProviderEntity>>(getRepositoryToken(ProviderEntity));
+  const provider = await providerRepo.save(
+    providerRepo.create({
+      name: 'test-provider',
+      baseUrl: 'https://api.test.com/v1',
+    }),
+  );
+  providerId = provider.id;
 });
 
 afterAll(async () => {
@@ -21,7 +34,7 @@ describe('ModelRouter integration', () => {
   it('creates a model through router', async () => {
     const model = await modelRouter.createModel({
       name: 'Test Model',
-      providerId: '00000000-0000-0000-0000-000000000000', // Mock id
+      providerId,
       externalId: 'test-external-id',
       type: 'chat',
     } as any);

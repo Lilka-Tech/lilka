@@ -5,6 +5,9 @@
 - `views/AgenciesView/` — `AgenciesView`, `EditorTab`, `ExecutionTab` (+ `RunColumn`, `StepCard`, `StreamDrawer`), `VersionsTab`
 - `views/AgentsView/` — `AgentsView`, `AgentConfigView`, tabs: `ConfigTab`, `PromptTab`, `SkillsTab`, `PlaygroundTab`, `RunsTab`
 - `views/MarketView/` — `MarketView`, `FeatureCard`, `MarketCard`
+- `views/SettingsView/` — `SettingsView` with tabs: `AppTab` (appearance), `ModelsTab`, `ProvidersTab`
+- `views/SettingsView/tabs/appearance-marketplace/` — `AppearanceMarketplace`, `AppearanceMarketplaceCard`, `appearance-marketplace.utils`
+- `views/SettingsView/tabs/` — `SettingsSkeleton`, `ColorThemeSwatch`
 
 ## Shared Components Used
 - Atoms: `Button`, `Chip`, `Dot`, `Icon`, `Tooltip`
@@ -28,6 +31,9 @@
 - `agencyVersionRouter.queryVersionsByAgency`, `createVersion`, `revertToVersion`, `diffVersions`
 - `marketplaceRouter.listListings`, `getListing`, `installPackage`, `publishListing`
 - `messageRouter.stream` (Playground tab)
+- `appearanceRouter.listMarketplaceAppearanceExtensions`, `installMarketplaceAppearanceExtension`, `importLocalAppearanceExtension`
+- `appearanceRouter.getAppearanceSettings`, `updateAppearanceSettings`, `resetAppearanceSettings`
+- `appearanceRouter.listAvailableColorThemes`, `listAvailableIconThemes`
 
 ## Feature Diagram
 
@@ -37,6 +43,7 @@ graph TD
   ConsolePage --> AgenciesView
   ConsolePage --> AgentsView
   ConsolePage --> MarketView
+  ConsolePage --> SettingsView
   AgenciesView --> EditorTab
   AgenciesView --> ExecutionTab
   AgenciesView --> VersionsTab
@@ -53,4 +60,9 @@ graph TD
   AgentConfigView --> RunsTab
   MarketView --> FeatureCard
   MarketView --> MarketCard
+  SettingsView --> AppTab
+  SettingsView --> ModelsTab
+  SettingsView --> ProvidersTab
+  AppTab --> AppearanceMarketplace
+  AppearanceMarketplace --> AppearanceMarketplaceCard
 ```

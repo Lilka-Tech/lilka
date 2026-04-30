@@ -1,0 +1,169 @@
+import { describe, expect, test } from 'bun:test';
+import { AppearanceIconThemeResolverService } from '@/server/lilka/appearance/domain/services/appearance-icon-theme-resolver.service';
+import type { IconThemeManifest, ResolveIconInput } from '@/server/shared/schemas/appearance-schemas';
+
+const baseTheme: IconThemeManifest = {
+  id: 'test-icons',
+  label: 'Test Icons',
+  sourceExtensionId: 'test.extension',
+  path: 'extensions/test-icons/icons/theme.json',
+  capabilities: { fileIcons: true, folderIcons: true, svg: true, font: true },
+  definition: {
+    iconDefinitions: {
+      file: { iconPath: './file.svg' },
+      folder: { iconPath: './folder.svg' },
+      folderOpen: { iconPath: './folder-open.svg' },
+      typescript: { iconPath: './ts.svg' },
+      packageJson: { iconPath: './npm.svg' },
+      docker: { iconPath: './docker.svg' },
+      src: { iconPath: './src.svg' },
+      srcOpen: { iconPath: './src-open.svg' },
+      fontIcon: { fontCharacter: '\\ea60', fontId: 'test-font' },
+      unsafe: { iconPath: 'https://example.com/icon.svg' },
+      empty: {},
+    },
+    file: 'file',
+    folder: 'folder',
+    folderExpanded: 'folderOpen',
+    fileExtensions: {
+      ts: 'typescript',
+      json: 'fontIcon',
+    },
+    fileNames: {
+      'package.json': 'packageJson',
+    },
+    folderNames: {
+      src: 'src',
+    },
+    folderNamesExpanded: {
+      src: 'srcOpen',
+    },
+    languageIds: {
+      dockerfile: 'docker',
+    },
+    fonts: [],
+  },
+};
+
+function resolve(input: Partial<ResolveIconInput>, theme: IconThemeManifest | null = baseTheme) {
+  return new AppearanceIconThemeResolverService().resolve(
+    {
+      space: 'code',
+      kind: 'file',
+      name: 'index.ts',
+      ...input,
+    },
+    theme,
+  );
+}
+
+describe('AppearanceIconThemeResolverService', () => {
+  test('resolves file extension matches', () => {
+    const result = resolve({ kind: 'file', name: 'index.ts', extension: 'ts' });
+
+    expect(result).toEqual({
+      type: 'svg',
+      src: 'extensions/test-icons/icons/ts.svg',
+      label: 'typescript',
+    });
+  });
+
+  test('resolves filename before extension', () => {
+    const result = resolve({ kind: 'file', name: 'package.json', extension: 'json' });
+
+    expect(result.type).toBe('svg');
+    expect(result.label).toBe('packageJson');
+    expect(result.src).toEndWith('/npm.svg');
+  });
+
+  test('resolves language ids', () => {
+    const result = resolve({ kind: 'file', name: 'Dockerfile', languageId: 'dockerfile' });
+
+    expect(result.type).toBe('svg');
+    expect(result.label).toBe('docker');
+  });
+
+  test('resolves folder names and expanded folder names', () => {
+    const collapsed = resolve({ kind: 'folder', name: 'src', expanded: false });
+    const expanded = resolve({ kind: 'folder', name: 'src', expanded: true });
+
+    expect(collapsed.label).toBe('src');
+    expect(expanded.label).toBe('srcOpen');
+  });
+
+  test('uses default file and folder icons when no specific match exists', () => {
+    const file = resolve({ kind: 'file', name: 'unknown.bin' });
+    const folder = resolve({ kind: 'folder', name: 'unknown', expanded: false });
+    const openFolder = resolve({ kind: 'folder', name: 'unknown', expanded: true });
+
+    expect(file.label).toBe('file');
+    expect(folder.label).toBe('folder');
+    expect(openFolder.label).toBe('folderOpen');
+  });
+
+  test('returns font icons when the selected definition uses a font character', () => {
+    const result = resolve({ kind: 'file', name: 'data.json', extension: 'json' });
+
+    expect(result).toEqual({
+      type: 'font',
+      fontFamily: 'test-font',
+      character: '\\ea60',
+      label: 'fontIcon',
+    });
+  });
+
+  test('falls back when definition or asset path is unsafe', () => {
+    const missing = resolve(
+      {
+        kind: 'file',
+        name: 'missing.custom',
+        extension: 'custom',
+      },
+      {
+        ...baseTheme,
+        definition: {
+          ...baseTheme.definition!,
+          fileExtensions: { custom: 'missing' },
+        },
+      },
+    );
+    const unsafe = resolve(
+      {
+        kind: 'file',
+        name: 'unsafe.svg',
+        extension: 'svg',
+      },
+      {
+        ...baseTheme,
+        definition: {
+          ...baseTheme.definition!,
+          fileExtensions: { svg: 'unsafe' },
+        },
+      },
+    );
+    const empty = resolve(
+      {
+        kind: 'file',
+        name: 'empty.none',
+        extension: 'none',
+      },
+      {
+        ...baseTheme,
+        definition: {
+          ...baseTheme.definition!,
+          fileExtensions: { none: 'empty' },
+        },
+      },
+    );
+
+    expect(missing.type).toBe('fallback');
+    expect(unsafe.type).toBe('fallback');
+    expect(empty.type).toBe('fallback');
+  });
+
+  test('falls back when theme is absent', () => {
+    const result = resolve({ kind: 'folder', name: 'src' }, null);
+
+    expect(result).toEqual({ type: 'fallback', label: 'Folder' });
+  });
+});

@@ -15,6 +15,8 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { ToolsSeed } from '@/server/lilka/tools/outbound/seed/tool.seed';
+import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
+import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
@@ -61,6 +63,12 @@ export async function createE2EApp(modules: any[] = []) {
   } catch {}
   try {
     builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+  } catch {}
+  try {
+    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
   } catch {}
 
   const moduleRef = await builder.compile();

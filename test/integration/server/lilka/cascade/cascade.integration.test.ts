@@ -59,9 +59,12 @@ describe('Cascade integration — Agency cascade delete', () => {
       enableDirectChat: false,
     });
 
-    // Agency auto-creates entrypoint step
-    const detail = await queryAgencyById.execute(agency.id);
-    expect(detail!.steps.length).toBeGreaterThanOrEqual(1);
+    // Create an initial step
+    await createStepUseCase.execute({
+      agencyId: agency.id,
+      name: 'First Step',
+      order: 0,
+    });
 
     // Create an additional step
     await createStepUseCase.execute({

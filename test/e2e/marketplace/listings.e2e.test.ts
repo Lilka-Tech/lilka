@@ -9,7 +9,12 @@ let baseUrl: string;
 let trpc: any;
 
 const validAgentPackage = {
-  version: '1.0' as const,
+  manifestVersion: '1.0' as const,
+  semver: '1.0.0',
+  entrypoint: {
+    kind: 'agent' as const,
+    name: 'E2E Integration Agent',
+  },
   type: 'agent' as const,
   exportedAt: '2026-01-01T00:00:00.000Z',
   agent: {

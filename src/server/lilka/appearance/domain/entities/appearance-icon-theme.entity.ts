@@ -21,6 +21,9 @@ export class AppearanceIconThemeEntity {
   @Column({ type: 'simple-json' })
   folderIcons!: AppearanceIconThemeArtifact['folderIcons'];
 
+  @Column({ type: 'simple-json', nullable: true })
+  definition!: AppearanceIconThemeArtifact['definition'] | null;
+
   @Column({ type: 'simple-json' })
   fallback!: AppearanceIconThemeArtifact['fallback'];
 

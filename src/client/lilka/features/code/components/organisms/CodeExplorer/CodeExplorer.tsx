@@ -3,7 +3,8 @@ import { useProject } from '@client/lilka/features/code/contexts/ProjectContext'
 import { type FileNode, useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
 import { type CSSProperties, type MouseEvent, useEffect, useMemo } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { useFileSystemIconResolver } from '@/client/lilka/features/appearance/hooks';
 import { trpc } from '@/client/lilka/service';
 
 const asideStyle: CSSProperties = {
@@ -130,11 +131,12 @@ function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedC
               transition: 'transform 0.12s',
             }}
           />
-          {accent ? (
-            <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 12, height: 12 }} />
-          ) : (
-            <Icon name={fileIconFor(node.name, true, node.isExpanded)} size="sm" style={{ color: 'var(--lk-fg-3)', width: 12, height: 12 }} />
-          )}
+          <FileSystemIconGlyph
+            icon={accent ? 'Sparkles' : fileIconFor(node.name, true, node.isExpanded)}
+            isDirectory
+            color={accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)'}
+            style={{ width: 12, height: 12, flex: '0 0 12px' }}
+          />
           <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
           {gitStatus && <GitStatusBadge status={gitStatus} />}
         </button>
@@ -178,7 +180,12 @@ function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedC
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
     >
-      <Icon name={fileIconFor(node.name, false)} size="sm" style={{ color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)', width: 12, height: 12 }} />
+      <FileSystemIconGlyph
+        icon={fileIconFor(node.name, false)}
+        isDirectory={false}
+        color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
+        style={{ width: 12, height: 12, flex: '0 0 12px' }}
+      />
       <span
         style={{
           flex: 1,
@@ -249,7 +256,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const { projectRoot, projectName } = useProject();
   const { openFile, activeFilePath } = useEditor();
   const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot);
-  const { fileIconFor } = useWorkspacePreferences();
+  const fileIconFor = useFileSystemIconResolver('code');
   const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const statusEntries = useMemo(() => statusQuery.data?.entries ?? [], [statusQuery.data?.entries]);
   const exactStatusByPath = useMemo(() => {
@@ -320,7 +327,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
               node={node}
               depth={0}
               activePath={activeFilePath}
-              fileIconFor={(name, isDirectory, isExpanded) => fileIconFor(name, isDirectory, isExpanded) as IconName}
+              fileIconFor={fileIconFor}
               statusForPath={statusForPath}
               deletedChildrenForPath={deletedChildrenForPath}
               onOpen={openFile}

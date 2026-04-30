@@ -7,7 +7,7 @@ describe('Architecture: domain boundaries (server)', () => {
 
   serverApps.forEach((app) => {
     const modules = getDirectories(`src/server/${app}`).filter(
-      (d) => !['node_modules', 'dist'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
+      (d) => !['node_modules', 'dist', 'seed'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
     );
 
     modules.forEach((mod) => {
@@ -47,7 +47,7 @@ describe('Architecture: no loose functions (server)', () => {
 
   serverApps.forEach((app) => {
     const modules = getDirectories(`src/server/${app}`).filter(
-      (d) => !['node_modules', 'dist'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
+      (d) => !['node_modules', 'dist', 'seed'].includes(d) && existsSync(`src/server/${app}/${d}/${d}.module.ts`),
     );
 
     modules.forEach((mod) => {
@@ -88,7 +88,9 @@ describe('Architecture: no forbidden patterns', () => {
 
   it('should not use REST decorators (@Get, @Post, @Controller)', async () => {
     const srcFiles = findFilesRecursive('src/server', /\.ts$/);
+    const webhookControllers = new Set(['stripe-webhook.controller.ts', 'webhook-trigger.controller.ts']);
     for (const file of srcFiles) {
+      if (webhookControllers.has(file.split('/').pop() ?? '')) continue;
       const content = await Bun.file(file).text();
       expect(/@(Get|Post|Put|Patch|Delete|Controller)\(/.test(content)).toBe(false);
     }

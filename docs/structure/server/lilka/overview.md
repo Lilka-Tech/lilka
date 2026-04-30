@@ -9,6 +9,7 @@ AI-powered development platform backend. See product overview for business detai
 |--------|---------|
 | agencies | Workflow orchestrators |
 | agents | AI agent definitions |
+| appearance | Visual appearance: themes, icons, marketplace catalog |
 | attachments | Upload metadata and local attachment bytes |
 | billing | Stripe-backed subscription lifecycle |
 | commands | Reusable commands |
@@ -52,6 +53,7 @@ graph TD
   Agents --> Models
   Agents --> Skills
   Agents --> Tools
+  MarketplaceProxy --> Appearance
   Mcp --> Tools
   Providers --> Models
   WorkspaceTools --> Tools

@@ -1,5 +1,12 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
-import type { AppearanceFileIconName, AppearanceWorkspacePreferences } from '@/server/shared/schemas/appearance-schemas';
+import {
+  type AppearanceFileIconName,
+  type AppearanceSettings,
+  type AppearanceWorkspacePreferences,
+  BUILTIN_COLOR_THEME_ID,
+  BUILTIN_ICON_THEME_ID,
+  type ColorThemeManifest,
+} from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
 export type WorkspacePreferences = AppearanceWorkspacePreferences;
@@ -36,11 +43,14 @@ interface WorkspacePreferencesContextValue {
   preferences: WorkspacePreferences;
   activeTheme: ActiveTheme;
   activeIconTheme: ActiveIconTheme;
+  appearanceSettings: AppearanceSettings;
+  colorThemes: ColorThemeManifest[];
+  selectedColorThemeId: string;
   isLoading: boolean;
   updatePreferences: (preferences: Partial<WorkspacePreferences>) => void;
   applyTheme: (id: string | null) => void;
+  selectColorTheme: (id: string) => void;
   applyIconTheme: (id: string | null) => void;
-  fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => AppearanceFileIconName;
 }
 
 const WorkspacePreferencesContext = createContext<WorkspacePreferencesContextValue | null>(null);
@@ -48,14 +58,24 @@ const WorkspacePreferencesContext = createContext<WorkspacePreferencesContextVal
 export function WorkspacePreferencesProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
   const activeQuery = trpc.appearanceRouter.getActiveAppearance.useQuery(undefined, { staleTime: 30_000 });
+  const appearanceSettingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery(undefined, { staleTime: 30_000 });
+  const colorThemesQuery = trpc.appearanceRouter.listAvailableColorThemes.useQuery(undefined, { staleTime: 30_000 });
+  const invalidateAppearanceTheme = useCallback(() => {
+    void utils.appearanceRouter.getActiveAppearance.invalidate();
+    void utils.appearanceRouter.getAppearanceSettings.invalidate();
+    void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+  }, [utils]);
   const updatePreferencesMutation = trpc.appearanceRouter.updateWorkspacePreferences.useMutation({
     onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
   });
+  const updateAppearanceSettingsMutation = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
+    onSuccess: invalidateAppearanceTheme,
+  });
   const applyThemeMutation = trpc.appearanceRouter.applyTheme.useMutation({
-    onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
+    onSuccess: invalidateAppearanceTheme,
   });
   const resetThemeMutation = trpc.appearanceRouter.resetTheme.useMutation({
-    onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
+    onSuccess: invalidateAppearanceTheme,
   });
   const applyIconThemeMutation = trpc.appearanceRouter.applyIconTheme.useMutation({
     onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
@@ -67,6 +87,14 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
   const preferences = activeQuery.data?.preferences ?? DEFAULT_WORKSPACE_PREFERENCES;
   const activeTheme = activeQuery.data?.theme ?? null;
   const activeIconTheme = activeQuery.data?.iconTheme ?? null;
+  const colorThemes = colorThemesQuery.data ?? [];
+  const appearanceSettings = appearanceSettingsQuery.data ?? {
+    colorThemeId: BUILTIN_COLOR_THEME_ID,
+    iconThemeBySpace: { default: BUILTIN_ICON_THEME_ID },
+  };
+  const selectedColorThemeId = colorThemes.some((colorTheme) => colorTheme.id === appearanceSettings.colorThemeId)
+    ? appearanceSettings.colorThemeId
+    : BUILTIN_COLOR_THEME_ID;
 
   const updatePreferences = useCallback(
     (next: Partial<WorkspacePreferences>) => {
@@ -83,6 +111,13 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     [applyThemeMutation, resetThemeMutation],
   );
 
+  const selectColorTheme = useCallback(
+    (id: string) => {
+      updateAppearanceSettingsMutation.mutate({ colorThemeId: id });
+    },
+    [updateAppearanceSettingsMutation],
+  );
+
   const applyIconTheme = useCallback(
     (id: string | null) => {
       if (id) applyIconThemeMutation.mutate({ id });
@@ -91,29 +126,33 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     [applyIconThemeMutation, resetIconThemeMutation],
   );
 
-  const fileIconFor = useCallback(
-    (name: string, isDirectory: boolean, isExpanded = false): AppearanceFileIconName => {
-      if (!activeIconTheme) return isDirectory ? 'Folder' : 'File';
-      if (isDirectory) return activeIconTheme.folderIcons[name] ?? (isExpanded ? activeIconTheme.fallback.folderOpen : activeIconTheme.fallback.folder);
-      const normalized = name.toLowerCase();
-      const ext = normalized.includes('.') ? `.${normalized.split('.').pop()}` : normalized;
-      return activeIconTheme.fileIcons[normalized] ?? activeIconTheme.fileIcons[ext] ?? activeIconTheme.fallback.file;
-    },
-    [activeIconTheme],
-  );
-
   const value = useMemo<WorkspacePreferencesContextValue>(
     () => ({
       preferences,
       activeTheme,
       activeIconTheme,
+      appearanceSettings,
+      colorThemes,
+      selectedColorThemeId,
       isLoading: activeQuery.isLoading,
       updatePreferences,
       applyTheme,
+      selectColorTheme,
       applyIconTheme,
-      fileIconFor,
     }),
-    [preferences, activeTheme, activeIconTheme, activeQuery.isLoading, updatePreferences, applyTheme, applyIconTheme, fileIconFor],
+    [
+      preferences,
+      activeTheme,
+      activeIconTheme,
+      appearanceSettings,
+      colorThemes,
+      selectedColorThemeId,
+      activeQuery.isLoading,
+      updatePreferences,
+      applyTheme,
+      selectColorTheme,
+      applyIconTheme,
+    ],
   );
 
   return <WorkspacePreferencesContext.Provider value={value}>{children}</WorkspacePreferencesContext.Provider>;
