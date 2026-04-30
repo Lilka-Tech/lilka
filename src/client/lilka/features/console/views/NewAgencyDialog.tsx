@@ -50,6 +50,7 @@ const backdropButtonStyle: CSSProperties = {
 export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -86,6 +87,7 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
     }
     createAgency.mutate({
       name: trimmedName,
+      emoji: emoji.trim() || undefined,
       description: trimmedDescription,
     });
   };
@@ -109,6 +111,10 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Pesquisa de mercado" style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
+            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} style={inputStyle} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>

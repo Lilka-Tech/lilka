@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
+import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
@@ -27,8 +28,6 @@ const rootStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const AVATAR_GLYPHS = ['◐', '◑', '◒', '◓', '◢', '◣', '◤', '◥', '◉', '◎', '◧', '◨'];
-
 /**
  * ConfigTab — identity, model, and parameters for an agent. Fields are
  * controlled and persist through `agentRouter.updateAgent` via
@@ -43,6 +42,7 @@ export function ConfigTab({ agent }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
 
   const [name, setName] = useState(agent.name ?? '');
+  const [emoji, setEmoji] = useState(agent.emoji ?? '');
   const [description, setDescription] = useState(agent.description ?? '');
   const [modelId, setModelId] = useState(agent.model?.id);
   const [modelSearch, setModelSearch] = useState('');
@@ -54,15 +54,15 @@ export function ConfigTab({ agent }: ConfigTabProps) {
   // Resync local state if the agent id changes (swapping agents in the panel)
   useEffect(() => {
     setName(agent.name ?? '');
+    setEmoji(agent.emoji ?? '');
     setDescription(agent.description ?? '');
     setModelId(agent.model?.id);
     setTemperature(agent.temperature ?? 0.7);
     setTopP(agent.topP ?? 0.95);
     setMaxTokens(agent.maxTokens ?? 4096);
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
-  }, [agent.name, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
+  }, [agent.name, agent.emoji, agent.description, agent.model?.id, agent.temperature, agent.topP, agent.maxTokens, agent.frequencyPenalty]);
 
-  const avatarGlyph = (name ?? '◐').trim()[0] ?? '◐';
   const filteredModels = useMemo(() => {
     const query = modelSearch.trim().toLowerCase();
     if (!query) return models;
@@ -102,32 +102,18 @@ export function ConfigTab({ agent }: ConfigTabProps) {
             />
           </Row>
           <Row label="Avatar">
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {AVATAR_GLYPHS.map((s) => {
-                const selected = s === avatarGlyph;
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled
-                    title="Avatar deriva do nome hoje"
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 6,
-                      background: selected ? 'var(--lk-accent)' : 'var(--lk-bg-2)',
-                      color: selected ? '#fff' : 'var(--lk-fg-2)',
-                      border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                      cursor: 'not-allowed',
-                      fontSize: 15,
-                      fontFamily: 'var(--lk-ff-mono)',
-                      opacity: 0.7,
-                    }}
-                  >
-                    {s}
-                  </button>
-                );
-              })}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <EntityIdentityBadge kind="agent" name={name} emoji={emoji} size="md" />
+              <input
+                value={emoji}
+                onChange={(e) => {
+                  setEmoji(e.target.value);
+                  updateField('emoji', e.target.value.trim() || null);
+                }}
+                placeholder="Emoji opcional"
+                maxLength={16}
+                style={{ ...inputStyle, maxWidth: 180 }}
+              />
             </div>
           </Row>
         </Card>

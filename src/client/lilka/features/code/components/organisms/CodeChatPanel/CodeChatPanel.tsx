@@ -1,6 +1,6 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useAgencyChat } from '@client/lilka/features/code/hooks/useAgencyChat';
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { deriveAvatar, deriveColor } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -8,8 +8,6 @@ import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { trpc } from '@/client/lilka/service';
 import { SpecDrivenFlow, type SpecStep } from './SpecDrivenFlow';
-
-export const FOCUS_CHAT_EVENT = 'lilka:code:focusChat';
 
 const asideStyle: CSSProperties = {
   width: 400,
@@ -58,10 +56,10 @@ const DEFAULT_AGENCY_STEPS: SpecStep[] = [
   { name: 'Review', status: 'queued' },
 ];
 
-type ComposerMode = 'edit' | 'agent' | 'ask';
-
 export interface CodeChatPanelProps {
   onActiveTargetChange?: (name: string | null) => void;
+  onClose?: () => void;
+  dock?: 'left' | 'right' | 'bottom';
 }
 
 /**
@@ -70,18 +68,10 @@ export interface CodeChatPanelProps {
  * renders messages with the `UserMsg` / `AgentMsg` molecules. Includes
  * the Spec-Driven flow visualiser and a composer with @file chips.
  */
-export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
+export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }: CodeChatPanelProps) {
   const { activeFilePath, openFiles } = useEditor();
-  const { messages, isStreaming, selection, setSelection, progressSteps, sendMessage, clearMessages, stopGeneration } = useAgencyChat();
+  const { messages, isStreaming, selection, setSelection, progressSteps, sendMessage, stopGeneration } = useAgencyChat();
   const [input, setInput] = useState('');
-  const [mode, setMode] = useState<ComposerMode>('agent');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const handler = () => textareaRef.current?.focus();
-    window.addEventListener(FOCUS_CHAT_EVENT, handler);
-    return () => window.removeEventListener(FOCUS_CHAT_EVENT, handler);
-  }, []);
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
@@ -167,13 +157,34 @@ export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
   }, [isAgencySelection, isStreaming, progressSteps]);
 
   return (
-    <aside style={asideStyle} aria-label="Chat de assistente">
+    <aside
+      id="code-chat-panel"
+      style={{
+        ...asideStyle,
+        width: dock === 'bottom' ? '100%' : 400,
+        height: dock === 'bottom' ? 'clamp(220px, 34vh, 360px)' : undefined,
+        borderLeft: dock === 'right' ? '1px solid var(--lk-border)' : 0,
+        borderRight: dock === 'left' ? '1px solid var(--lk-border)' : 0,
+        borderTop: dock === 'bottom' ? '1px solid var(--lk-border)' : 0,
+      }}
+      aria-label="Chat de assistente"
+    >
       <div style={headerStyle}>
         <AgentAgencyPicker value={pickerValue} onChange={handlePickerChange} compact />
         <div style={{ flex: 1 }} />
-        <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" title="Clear" aria-label="Clear conversation" onClick={clearMessages}>
-          <Icon name="Refresh" size="sm" />
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            className="lk-btn lk-ghost lk-sm lk-icon"
+            title="Recolher chat"
+            aria-label="Recolher chat"
+            aria-controls="code-chat-panel"
+            aria-expanded={true}
+            onClick={onClose}
+          >
+            <Icon name={dock === 'left' ? 'PanelLeftClose' : dock === 'bottom' ? 'PanelBottomClose' : 'PanelRightClose'} size="sm" />
+          </button>
+        )}
       </div>
 
       {isAgencySelection && <SpecDrivenFlow steps={flowSteps} />}
@@ -272,7 +283,6 @@ export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
           )}
 
           <textarea
-            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -294,25 +304,6 @@ export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
           />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-            {(['edit', 'agent', 'ask'] as const).map((m) => {
-              const active = mode === m;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  className="lk-btn lk-ghost lk-sm"
-                  style={{
-                    fontSize: 10.5,
-                    height: 22,
-                    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-                  }}
-                >
-                  {m}
-                </button>
-              );
-            })}
             <div style={{ flex: 1 }} />
             {isStreaming ? (
               <button
@@ -331,8 +322,8 @@ export function CodeChatPanel({ onActiveTargetChange }: CodeChatPanelProps) {
                 onClick={handleSend}
                 disabled={!input.trim() || !hasSelection}
                 className="lk-btn lk-primary lk-sm lk-icon"
-                aria-label="Send"
-                title="Send (⌘↵)"
+                aria-label="Enviar mensagem"
+                title="Enviar mensagem (⌘↵)"
                 style={{ width: 28, height: 24 }}
               >
                 <Icon name="Send" size="sm" />

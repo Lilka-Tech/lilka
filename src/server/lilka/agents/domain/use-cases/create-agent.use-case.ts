@@ -22,6 +22,7 @@ export class CreateAgentUseCase {
       const agent = this.agentsRepository.createAgentDraft({
         name: data.name,
         description: data.description,
+        emoji: data.emoji ?? null,
         systemPrompt: data.systemPrompt,
         temperature: data.temperature,
         maxTokens: data.maxTokens,
@@ -46,6 +47,15 @@ export class CreateAgentUseCase {
           data.toolPermissions.map((tp) => ({
             agentId: saved.id,
             toolId: tp.toolId,
+          })),
+        );
+      }
+
+      if (data.mcpPermissions?.length) {
+        await this.agentsRepository.saveMcpPermissions(
+          data.mcpPermissions.map((permission) => ({
+            agentId: saved.id,
+            mcpId: permission.mcpId,
           })),
         );
       }

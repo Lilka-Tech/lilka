@@ -10,7 +10,7 @@ export interface MarketplacePublishDialogProps {
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill';
+type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -82,6 +82,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [price, setPrice] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPackaging, setIsPackaging] = useState(false);
+  const themesQuery = trpc.appearanceRouter.listThemes.useQuery();
+  const iconThemesQuery = trpc.appearanceRouter.listIconThemes.useQuery();
 
   const publishListing = trpc.marketplaceRouter.publishListing.useMutation({
     onSuccess: (listing) => {
@@ -130,7 +132,11 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           ? await trpcClient.packageRouter.exportAgency.query({ id: trimmedEntityId, semver: trimmedSemver })
           : type === 'agent'
             ? await trpcClient.packageRouter.exportAgent.query({ id: trimmedEntityId, semver: trimmedSemver })
-            : await trpcClient.packageRouter.exportSkill.query({ id: trimmedEntityId, semver: trimmedSemver });
+            : type === 'skill'
+              ? await trpcClient.packageRouter.exportSkill.query({ id: trimmedEntityId, semver: trimmedSemver })
+              : type === 'theme'
+                ? await trpcClient.appearanceRouter.exportTheme.query({ id: trimmedEntityId })
+                : await trpcClient.appearanceRouter.exportIconTheme.query({ id: trimmedEntityId });
       publishListing.mutate({
         type,
         title: trimmedTitle,
@@ -151,6 +157,8 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     { id: 'agent', label: 'Agente' },
     { id: 'agency', label: 'Agência' },
     { id: 'skill', label: 'Skill' },
+    { id: 'theme', label: 'Tema' },
+    { id: 'iconTheme', label: 'Ícones' },
   ];
 
   const busy = publishListing.isPending || isPackaging;
@@ -204,8 +212,28 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
 
           <div style={{ display: 'flex', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-              <span style={labelStyle}>{type === 'agency' ? 'Agência' : type === 'agent' ? 'Agente' : 'Skill'} a empacotar</span>
-              <EntityPicker type={type} value={entityId} onChange={setEntityId} />
+              <span style={labelStyle}>{artifactLabel(type)} a empacotar</span>
+              {type === 'theme' ? (
+                <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
+                  <option value="">Selecione um tema</option>
+                  {(themesQuery.data ?? []).map((theme) => (
+                    <option key={theme.id} value={theme.id}>
+                      {theme.name}
+                    </option>
+                  ))}
+                </select>
+              ) : type === 'iconTheme' ? (
+                <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
+                  <option value="">Selecione um tema de ícones</option>
+                  {(iconThemesQuery.data ?? []).map((iconTheme) => (
+                    <option key={iconTheme.id} value={iconTheme.id}>
+                      {iconTheme.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <EntityPicker type={type} value={entityId} onChange={setEntityId} />
+              )}
             </div>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 130 }}>
               <span style={labelStyle}>Semver</span>
@@ -298,4 +326,12 @@ function EntityPicker({ type, value, onChange }: { type: ListingType; value: str
       ))}
     </select>
   );
+}
+
+function artifactLabel(type: ListingType): string {
+  if (type === 'agency') return 'Agência';
+  if (type === 'agent') return 'Agente';
+  if (type === 'skill') return 'Skill';
+  if (type === 'theme') return 'Tema';
+  return 'Tema de ícones';
 }

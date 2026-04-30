@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
@@ -99,9 +100,9 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 }
 
 export function ChatPage() {
-  const [collapsed, setCollapsed] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const { conversations, create } = useConversations({ surface: 'chat' });
+  const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
 
   // Auto-select most recent conversation on first load.
@@ -127,20 +128,13 @@ export function ChatPage() {
 
   return (
     <div style={rootStyle}>
-      <ChatSidebar
-        collapsed={collapsed}
-        setCollapsed={setCollapsed}
-        conversations={conversations}
-        activeId={activeConversationId}
-        onSelect={setActiveConversationId}
-        onNewChat={handleNewChat}
-      />
+      <ChatSidebar conversations={conversations} activeId={activeConversationId} onSelect={setActiveConversationId} onNewChat={handleNewChat} />
       <div style={mainStyle}>
         {active ? (
           <ActiveChatPane
             conversation={active}
-            isSidebarCollapsed={collapsed}
-            onExpandSidebar={() => setCollapsed(false)}
+            isSidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
             onConversationDeleted={() => setActiveConversationId(null)}
             onNewChat={handleNewChat}
             onToastInfo={showInfo}
@@ -148,7 +142,7 @@ export function ChatPage() {
             onToastSuccess={showSuccess}
           />
         ) : (
-          <EmptyState onNewChat={handleNewChat} isSidebarCollapsed={collapsed} onExpandSidebar={() => setCollapsed(false)} />
+          <EmptyState onNewChat={handleNewChat} isSidebarCollapsed={sidebarCollapsed} onExpandSidebar={() => setSidebarCollapsed(false)} />
         )}
       </div>
       <ToastRenderer toast={toast} hideToast={hideToast} />

@@ -2,18 +2,22 @@ export interface ToggleProps {
   on: boolean;
   onChange?: (next: boolean) => void;
   disabled?: boolean;
+  label?: string;
+  helpText?: string;
+  ariaLabel?: string;
 }
 
 /**
  * Toggle — pill switch 30x18 with sliding 14x14 thumb.
  * Mirrors mock `Toggle` (agent-config.jsx:338-352).
  */
-export function Toggle({ on, onChange, disabled }: ToggleProps) {
-  return (
+export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: ToggleProps) {
+  const control = (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={ariaLabel ?? label}
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
       style={{
@@ -43,5 +47,17 @@ export function Toggle({ on, onChange, disabled }: ToggleProps) {
         }}
       />
     </button>
+  );
+
+  if (!label && !helpText) return control;
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {control}
+      <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+        {label ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</span> : null}
+        {helpText ? <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>{helpText}</span> : null}
+      </span>
+    </div>
   );
 }

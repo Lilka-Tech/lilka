@@ -12,7 +12,7 @@ import { MarketCard } from './MarketCard';
 import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 
-type FilterId = 'all' | 'agent' | 'agency' | 'skill';
+type FilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
 type SortId = 'recent' | 'trending' | 'famous';
 
 const heroStyle: CSSProperties = {
@@ -24,7 +24,7 @@ const heroStyle: CSSProperties = {
 const filterBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
+  gap: 12,
   padding: '12px 32px',
   borderBottom: '1px solid var(--lk-border)',
   flexWrap: 'wrap',
@@ -146,6 +146,7 @@ export function MarketView() {
             <MStat n={String(items.filter((i) => i.type === 'agent').length)} l="agentes" />
             <MStat n={String(items.filter((i) => i.type === 'agency').length)} l="agências" />
             <MStat n={String(items.filter((i) => i.type === 'skill').length)} l="skills" />
+            <MStat n={String(items.filter((i) => i.type === 'theme' || i.type === 'iconTheme').length)} l="visual" />
             <MStat n={String(items.reduce((s, i) => s + i.downloadCount, 0))} l="instalações" />
           </div>
           <Button variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setPublishOpen(true)}>
@@ -158,7 +159,7 @@ export function MarketView() {
         <div
           style={{
             display: 'flex',
-            gap: 2,
+            gap: 4,
             background: 'var(--lk-bg-2)',
             padding: 2,
             borderRadius: 6,
@@ -170,6 +171,8 @@ export function MarketView() {
             { id: 'agent' as const, l: 'Agentes' },
             { id: 'agency' as const, l: 'Agências' },
             { id: 'skill' as const, l: 'Skills' },
+            { id: 'theme' as const, l: 'Temas' },
+            { id: 'iconTheme' as const, l: 'Ícones' },
           ].map((t) => {
             const active = filter === t.id;
             return (
@@ -178,7 +181,7 @@ export function MarketView() {
                 type="button"
                 onClick={() => setFilter(t.id)}
                 style={{
-                  padding: '4px 12px',
+                  padding: '4px 14px',
                   height: 24,
                   borderRadius: 4,
                   background: active ? 'var(--lk-panel)' : 'transparent',
@@ -248,7 +251,7 @@ export function MarketView() {
             description={
               search || filter !== 'all'
                 ? 'Os filtros atuais não retornaram pacotes. Limpe a busca para voltar ao catálogo completo.'
-                : 'Publique uma agência, agente ou skill para disponibilizar o primeiro pacote neste ambiente.'
+                : 'Publique uma agência, agente, skill, tema ou pacote de ícones para disponibilizar o primeiro pacote neste ambiente.'
             }
             actions={[
               ...(search || filter !== 'all'

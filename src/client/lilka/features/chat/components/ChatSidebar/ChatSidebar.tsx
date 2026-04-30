@@ -1,15 +1,14 @@
-import { PanelLeftClose } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
+import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
 
 export interface ChatSidebarProps {
-  collapsed: boolean;
-  setCollapsed: (next: boolean) => void;
   conversations: ConversationListItemResponse[];
   activeId: string | null;
   onSelect: (id: string) => void;
@@ -72,10 +71,18 @@ function formatWhen(iso: string): string {
  * shared `AgentAgencyPicker` to choose the target before creating.
  * Mirrors mock `chat-mode.jsx:20-41`.
  */
-export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, onSelect, onNewChat }: ChatSidebarProps) {
+export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerValue, setPickerValue] = useState<AgentAgencyPickerValue | null>(null);
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const targetIdentity = useMemo(() => {
+    const map = new Map<string, { name: string; emoji?: string | null }>();
+    for (const agent of agentsQuery.data ?? []) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
+    for (const agency of agenciesQuery.data ?? []) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
+    return map;
+  }, [agenciesQuery.data, agentsQuery.data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -92,20 +99,7 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
   };
 
   return (
-    <aside
-      style={{
-        width: collapsed ? 0 : 240,
-        flexShrink: 0,
-        background: 'var(--lk-bg-2)',
-        borderRight: collapsed ? 0 : '1px solid var(--lk-border)',
-        overflow: 'hidden',
-        transition: 'width .2s',
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-      }}
-      aria-label="Lista de conversas"
-    >
+    <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
         <div style={{ flex: 1, position: 'relative' }}>
           <Button variant="primary" size="sm" onClick={() => setPickerOpen((o) => !o)} style={{ width: '100%', justifyContent: 'center' }}>
@@ -117,9 +111,6 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
             </div>
           )}
         </div>
-        <Button size="sm" iconOnly onClick={() => setCollapsed(true)} aria-label="Recolher lista de conversas">
-          <PanelLeftClose size={16} strokeWidth={2} aria-hidden="true" />
-        </Button>
       </div>
 
       <div style={{ padding: '0 10px', marginBottom: 6 }}>
@@ -144,7 +135,8 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
                 key={c.id}
                 id={c.id}
                 title={c.title}
-                agentOrAgencyName={c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
                 when={formatWhen(c.updatedAt)}
                 kind={c.kind}
                 active={c.id === activeId}
@@ -161,7 +153,8 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
                 key={c.id}
                 id={c.id}
                 title={c.title}
-                agentOrAgencyName={c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
                 when={formatWhen(c.updatedAt)}
                 kind={c.kind}
                 active={c.id === activeId}
@@ -178,7 +171,8 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
                 key={c.id}
                 id={c.id}
                 title={c.title}
-                agentOrAgencyName={c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
+                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
                 when={formatWhen(c.updatedAt)}
                 kind={c.kind}
                 active={c.id === activeId}
@@ -193,6 +187,6 @@ export function ChatSidebar({ collapsed, setCollapsed, conversations, activeId, 
           </div>
         )}
       </div>
-    </aside>
+    </WorkspaceSidebar>
   );
 }

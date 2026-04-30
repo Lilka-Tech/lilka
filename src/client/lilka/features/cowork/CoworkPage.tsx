@@ -1,14 +1,13 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type MouseEvent, useEffect, useMemo, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { trpc } from '@/client/lilka/service';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
-import { type CoworkFilterState, CoworkHeader, type CoworkViewMode, DEFAULT_FILTER, isFilterActive } from './components/CoworkHeader';
+import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE } from './components/CoworkHeader';
 import { DiffPreview } from './components/DiffPreview';
 import { FileGrid, type FileGridBucket } from './components/FileGrid';
 import { FileList } from './components/FileList/FileList';
 import { PlacesRail } from './components/PlacesRail';
-import { ReviewDrawer } from './components/ReviewDrawer';
-import { ScoutBanner } from './components/ScoutBanner';
-import { applyGridFilter } from './gridFilter';
+import { type CoworkFolderFavorite, readStoredCoworkFolderFavorites, writeStoredCoworkFolderFavorites } from './coworkPreferences';
 import { applySmartFolder, normalizeSmartKind, type SmartFolderKind, smartFolderEmptyMessage } from './smartFilter';
 import type { EnrichedFile } from './types';
 
@@ -77,6 +76,21 @@ function bucketFiles(files: EnrichedFile[], now: number): FileGridBucket[] {
   return buckets;
 }
 
+function bucketFilesByKind(files: EnrichedFile[]): FileGridBucket[] {
+  const folders = files.filter((file) => file.isDirectory);
+  const filesOnly = files.filter((file) => !file.isDirectory);
+  const buckets: FileGridBucket[] = [];
+  if (folders.length) buckets.push({ label: 'Pastas', files: folders });
+  if (filesOnly.length) buckets.push({ label: 'Arquivos', files: filesOnly });
+  return buckets;
+}
+
+function bucketFilesByMode(files: EnrichedFile[], mode: CoworkGroupMode, now: number): FileGridBucket[] {
+  if (mode === 'none') return files.length ? [{ label: 'Todos', files }] : [];
+  if (mode === 'kind') return bucketFilesByKind(files);
+  return bucketFiles(files, now);
+}
+
 /** Case-insensitive name filter used by the header search input. */
 function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
   const q = query.trim().toLowerCase();
@@ -86,12 +100,11 @@ function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
 
 /**
  * CoworkPage — `/cowork` route: Finder-like browser over the user's home
- * directory with Scout-driven classification, a left "Places" rail and a
- * right-side IA chat panel. The layout is:
+ * directory with a left "Places" rail and a right-side IA chat panel. The
+ * layout is:
  *
  *   ┌ CoworkHeader ───────────────────────────────┐
  *   │ ┌ PlacesRail ─┐ ┌ Grid ──────────┐ ┌ Chat ┐ │
- *   │ │             │ │ ScoutBanner    │ │      │ │
  *   │ │             │ │ Hoje / Ontem…  │ │      │ │
  *   └─┴─────────────┴─┴────────────────┴─┴──────┴─┘
  *
@@ -107,29 +120,33 @@ export function CoworkPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [chatOpen, setChatOpen] = useState(true);
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
-  const [filter, setFilter] = useState<CoworkFilterState>(DEFAULT_FILTER);
+  const [groupMode, setGroupMode] = useState<CoworkGroupMode>(DEFAULT_GROUP_MODE);
   const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [isApplying, setIsApplying] = useState(false);
-  const [banner, setBanner] = useState<{ tone: 'ok' | 'info' | 'warn' | 'err'; message: string } | null>(null);
+  const [favorites, setFavorites] = useState<CoworkFolderFavorite[]>(readStoredCoworkFolderFavorites);
+  const [folderMenu, setFolderMenu] = useState<{ file: EnrichedFile; x: number; y: number } | null>(null);
 
   const fullPath = pathSegments.join('/');
 
-  const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath, classify: true }, { retry: false, enabled: pathSegments.length > 0 });
+  const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath, classify: false }, { retry: false, enabled: pathSegments.length > 0 });
   const smartFolders = trpc.coworkRouter.smartFolders.useQuery();
-  const markPathSeenMutation = trpc.coworkRouter.markPathSeen.useMutation();
 
-  // Bump o cursor do Scout 2s depois que o usuário entra numa pasta — dá
-  // tempo de listFolderEnriched retornar e o usuário de fato "ver". Sem
-  // esse delay, qualquer breadcrumb navigation zeraria o destaque antes
-  // de o usuário perceber.
   useEffect(() => {
-    if (!fullPath || enriched.isError || enriched.isLoading) return;
-    const timer = setTimeout(() => {
-      markPathSeenMutation.mutate({ path: fullPath });
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [fullPath, enriched.isError, enriched.isLoading, markPathSeenMutation.mutate]);
+    writeStoredCoworkFolderFavorites(favorites);
+  }, [favorites]);
+
+  useEffect(() => {
+    if (!folderMenu) return;
+    const onDocClick = () => setFolderMenu(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFolderMenu(null);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [folderMenu]);
 
   // History navigation — purely client-side. Pushes segments on navigate.
   const navigate = (next: string[]) => {
@@ -171,29 +188,23 @@ export function CoworkPage() {
   };
 
   // Derived view data. The pipeline is:
-  //  raw → smart folder filter → toolbar filter popover → search box → buckets
-  // Smart folders reset selection when toggled (below).
+  //  raw → smart folder view → search box → selected grouping
+  // Smart folders reset selection when toggled.
   const allFiles = enriched.data?.files ?? [];
   const smartFiltered = useMemo(() => (activeSmartFolder ? applySmartFolder(activeSmartFolder, allFiles) : allFiles), [activeSmartFolder, allFiles]);
-  const gridFiltered = useMemo(() => applyGridFilter(smartFiltered, filter), [smartFiltered, filter]);
-  const filteredFiles = useMemo(() => filterBySearch(gridFiltered, searchQuery), [gridFiltered, searchQuery]);
-  const buckets = useMemo(() => bucketFiles(filteredFiles, Date.now()), [filteredFiles]);
-
-  // Scout suggestions — drives the banner CTAs and the `Revisar` drawer.
-  const scoutCandidates = useMemo(() => allFiles.filter((f) => !f.isDirectory && f.classification != null), [allFiles]);
+  const filteredFiles = useMemo(() => filterBySearch(smartFiltered, searchQuery), [smartFiltered, searchQuery]);
+  const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
+  const favoritePaths = useMemo(() => new Set(favorites.map((favorite) => favorite.segments.join('/'))), [favorites]);
 
   const selectedFile = useMemo(
     () => (selectedPath ? (enriched.data?.files.find((f) => f.path === selectedPath) ?? null) : null),
     [enriched.data?.files, selectedPath],
   );
 
-  // Candidate duplicate for the selected file: another file in the same
-  // listing whose classification suggestion is flagged as "Duplicado". Keeps
-  // the DiffPreview trigger out of the FileTile API.
+  // Candidate duplicate for the selected file: another same-size file with a
+  // matching duplicate suffix in the current listing.
   const duplicateCandidate = useMemo(() => {
     if (!selectedFile || selectedFile.isDirectory) return null;
-    const hint = selectedFile.classification?.suggested?.toLowerCase() ?? '';
-    if (!hint.includes('duplic')) return null;
     return (
       enriched.data?.files.find(
         (f) =>
@@ -214,44 +225,28 @@ export function CoworkPage() {
     setSelectedPath(null);
   };
 
-  // `Aplicar tudo` — batch apply every Scout suggestion in the current
-  // folder. Dispatches through `coworkRouter.applySuggestions`, which moves
-  // each picked file into a sibling folder named after its classification
-  // `kind`. Partial failures are surfaced in the banner.
-  const applySuggestionsMutation = trpc.coworkRouter.applySuggestions.useMutation();
-  const handleApplyAll = async (picks: EnrichedFile[] = scoutCandidates, confirmed = false) => {
-    if (picks.length === 0) return;
-    if (!confirmed) {
-      const ok = window.confirm(`Mover ${picks.length} arquivo${picks.length === 1 ? '' : 's'} conforme as sugestões do Scout?`);
-      if (!ok) return;
-    }
-    setIsApplying(true);
-    setBanner(null);
-    try {
-      const payload = picks
-        .filter((p): p is EnrichedFile & { classification: { kind: string } } => !p.isDirectory && !!p.classification?.kind)
-        .map((p) => ({ path: p.path, kind: p.classification.kind }));
-      if (payload.length === 0) {
-        setBanner({ tone: 'warn', message: 'Nenhuma sugestão aplicável (faltam classificações com kind).' });
-        return;
-      }
-      const result = await applySuggestionsMutation.mutateAsync({ picks: payload });
-      void enriched.refetch();
-      const appliedCount = result.applied.length;
-      const failedCount = result.failed.length;
-      const tone = failedCount === 0 ? 'ok' : appliedCount === 0 ? 'err' : 'warn';
-      const suffix = failedCount === 0 ? '' : ` · ${failedCount} com falha`;
-      setBanner({
-        tone,
-        message: `${appliedCount} ${appliedCount === 1 ? 'sugestão aplicada' : 'sugestões aplicadas'}${suffix}.`,
-      });
-      setReviewOpen(false);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setBanner({ tone: 'err', message: `Falha ao aplicar sugestões: ${message}` });
-    } finally {
-      setIsApplying(false);
-    }
+  const favoriteForFile = (file: EnrichedFile): CoworkFolderFavorite => ({
+    name: file.name,
+    icon: 'Folder',
+    segments: [...pathSegments, file.name],
+  });
+
+  const isFavoriteFile = (file: EnrichedFile): boolean => favoritePaths.has(favoriteForFile(file).segments.join('/'));
+  const visibleFavoritePaths = new Set(filteredFiles.filter((file) => file.isDirectory && isFavoriteFile(file)).map((file) => file.path));
+
+  const toggleFavorite = (file: EnrichedFile) => {
+    const favorite = favoriteForFile(file);
+    const key = favorite.segments.join('/');
+    setFavorites((current) =>
+      current.some((item) => item.segments.join('/') === key) ? current.filter((item) => item.segments.join('/') !== key) : [...current, favorite],
+    );
+    setFolderMenu(null);
+  };
+
+  const openFolderMenu = (file: EnrichedFile, event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    setSelectedPath(file.path);
+    setFolderMenu({ file, x: event.clientX, y: event.clientY });
   };
 
   const filesColumn = (() => {
@@ -270,47 +265,19 @@ export function CoworkPage() {
     }
     if (!enriched.data) return null;
 
-    const showScoutBanner = !activeSmartFolder && enriched.data.smartHint;
-    const showEmptySmartFolder = activeSmartFolder && buckets.length === 0 && !isFilterActive(filter) && !searchQuery;
+    const showEmptySmartFolder = activeSmartFolder && buckets.length === 0 && !searchQuery;
 
     return (
       <>
         {activeSmartFolder && (
           <SmartFolderBanner
             kind={activeSmartFolder}
-            count={gridFiltered.length}
+            count={filteredFiles.length}
             onClear={() => {
               setActiveSmartFolder(null);
               setSelectedPath(null);
             }}
           />
-        )}
-
-        {showScoutBanner && (
-          <ScoutBanner
-            hint={enriched.data.smartHint as string}
-            suggestionCount={scoutCandidates.length}
-            isApplying={isApplying}
-            onApplyAll={() => void handleApplyAll()}
-            onReview={() => setReviewOpen(true)}
-          />
-        )}
-
-        {banner && (
-          <div
-            role="status"
-            style={{
-              padding: 10,
-              marginBottom: 16,
-              fontSize: 12,
-              borderRadius: 8,
-              border: `1px solid var(--lk-accent)`,
-              background: 'var(--lk-accent-soft)',
-              color: 'var(--lk-accent)',
-            }}
-          >
-            {banner.message}
-          </div>
         )}
 
         {showEmptySmartFolder ? (
@@ -319,6 +286,7 @@ export function CoworkPage() {
           <FileGrid
             buckets={buckets}
             selectedPath={selectedPath}
+            favoritePaths={visibleFavoritePaths}
             onSelect={(path) => {
               // Single click selects (so the chat panel context chip and
               // the duplicate-diff affordance update). Folders are opened
@@ -330,6 +298,7 @@ export function CoworkPage() {
               const entry = enriched.data?.files.find((f) => f.path === path);
               if (entry?.isDirectory) navigate([...pathSegments, entry.name]);
             }}
+            onFolderContextMenu={openFolderMenu}
           />
         )}
 
@@ -360,8 +329,8 @@ export function CoworkPage() {
           canGoForward={historyIdx < history.length - 1}
           onGoBack={goBack}
           onGoForward={goForward}
-          filter={filter}
-          onFilterChange={setFilter}
+          groupMode={groupMode}
+          onGroupModeChange={setGroupMode}
         />
 
         <div style={bodyStyle}>
@@ -369,6 +338,7 @@ export function CoworkPage() {
             smartFolders={smartFolders.data?.folders ?? []}
             activePathSegments={pathSegments}
             onNavigate={navigate}
+            favorites={favorites}
             onSmartFolderSelect={handleSmartFolderSelect}
             activeSmartFolderKind={activeSmartFolder}
           />
@@ -379,11 +349,14 @@ export function CoworkPage() {
             {viewMode === 'list' && pathSegments.length > 0 && (
               <FileList
                 files={filteredFiles}
+                buckets={buckets}
                 selectedPath={selectedPath}
+                favoritePaths={visibleFavoritePaths}
                 onSelect={(file) => setSelectedPath(file.path)}
                 onOpenDirectory={(file) => {
                   if (file.isDirectory) navigate([...pathSegments, file.name]);
                 }}
+                onFolderContextMenu={openFolderMenu}
               />
             )}
           </div>
@@ -394,16 +367,71 @@ export function CoworkPage() {
         <CoworkChatPanel selectedFilePath={selectedFile?.path ?? null} selectedFileName={selectedFile?.name ?? null} onClose={() => setChatOpen(false)} />
       )}
 
-      {reviewOpen && (
-        <ReviewDrawer
-          candidates={scoutCandidates}
-          onClose={() => setReviewOpen(false)}
-          isApplying={isApplying}
-          onApply={(accepted) => void handleApplyAll(accepted, true)}
+      {folderMenu && (
+        <FolderContextMenu
+          favorite={isFavoriteFile(folderMenu.file)}
+          x={folderMenu.x}
+          y={folderMenu.y}
+          onToggleFavorite={() => toggleFavorite(folderMenu.file)}
         />
       )}
 
       {diffPair && <DiffPreview pathA={diffPair.a} pathB={diffPair.b} onClose={() => setDiffPair(null)} />}
+    </div>
+  );
+}
+
+interface FolderContextMenuProps {
+  favorite: boolean;
+  x: number;
+  y: number;
+  onToggleFavorite: () => void;
+}
+
+function FolderContextMenu({ favorite, x, y, onToggleFavorite }: FolderContextMenuProps) {
+  return (
+    <div
+      role="menu"
+      aria-label="Ações da pasta"
+      style={{
+        position: 'fixed',
+        top: y,
+        left: x,
+        zIndex: 80,
+        minWidth: 190,
+        padding: 6,
+        borderRadius: 8,
+        border: '1px solid var(--lk-border)',
+        background: 'var(--lk-panel)',
+        boxShadow: 'var(--lk-sh-3, 0 6px 24px rgba(0,0,0,.18))',
+      }}
+      onMouseDown={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onToggleFavorite}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '7px 8px',
+          border: 0,
+          borderRadius: 6,
+          background: 'transparent',
+          color: 'var(--lk-fg-2)',
+          cursor: 'pointer',
+          fontFamily: 'inherit',
+          fontSize: 12,
+          textAlign: 'left',
+        }}
+      >
+        <span style={{ display: 'inline-flex', color: favorite ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}>
+          <Icon name={favorite ? 'StarF' : 'Star'} size="sm" fill={favorite ? 'currentColor' : 'none'} />
+        </span>
+        {favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+      </button>
     </div>
   );
 }

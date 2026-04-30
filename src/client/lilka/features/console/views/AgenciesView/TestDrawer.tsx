@@ -45,9 +45,8 @@ const backdropButtonStyle: CSSProperties = {
 };
 
 /**
- * TestDrawer — form for running a test execution of the agency. Posts to
- * `tasksRouter.createTask` with `type: 'agency'` + typed input. Shown via the
- * `Testar` and `Nova execução` toolbar buttons in AgenciesView.
+ * TestDrawer — form for starting a new agency execution. Posts to
+ * `tasksRouter.createTask` with `type: 'agency'` + typed input.
  */
 export function TestDrawer({ agencyId, agencyName, onCreated, onClose }: TestDrawerProps) {
   const utils = trpc.useUtils();
@@ -87,7 +86,7 @@ export function TestDrawer({ agencyId, agencyName, onCreated, onClose }: TestDra
     <div style={backdropStyle}>
       <button
         type="button"
-        aria-label="Fechar painel de teste"
+        aria-label="Fechar painel de nova execução"
         onClick={() => !createTask.isPending && onClose()}
         disabled={createTask.isPending}
         style={backdropButtonStyle}

@@ -1,43 +1,46 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 interface WorkspaceChromeContextValue {
-  zenMode: boolean;
-  setZenMode: (enabled: boolean) => void;
-  toggleZenMode: () => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebarCollapsed: () => void;
 }
 
-const ZEN_STORAGE_KEY = 'lilka:zenMode';
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
 const WorkspaceChromeContext = createContext<WorkspaceChromeContextValue | null>(null);
 
-function readStoredZenMode(): boolean {
+function readStoredSidebarCollapsed(): boolean {
   try {
-    return localStorage.getItem(ZEN_STORAGE_KEY) === 'true';
+    return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
 }
 
 export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
-  const [zenMode, setZenModeState] = useState(readStoredZenMode);
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
 
   useEffect(() => {
-    document.body.dataset.zenMode = zenMode ? 'true' : 'false';
+    document.body.dataset.workspaceSidebarCollapsed = sidebarCollapsed ? 'true' : 'false';
     try {
-      localStorage.setItem(ZEN_STORAGE_KEY, String(zenMode));
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(sidebarCollapsed));
     } catch {
       /* localStorage may be unavailable; ignore */
     }
-  }, [zenMode]);
+  }, [sidebarCollapsed]);
 
-  const setZenMode = useCallback((enabled: boolean) => {
-    setZenModeState(enabled);
+  const setSidebarCollapsed = useCallback((collapsed: boolean) => {
+    setSidebarCollapsedState(collapsed);
   }, []);
 
-  const toggleZenMode = useCallback(() => {
-    setZenModeState((current) => !current);
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsedState((current) => !current);
   }, []);
 
-  const value = useMemo<WorkspaceChromeContextValue>(() => ({ zenMode, setZenMode, toggleZenMode }), [zenMode, setZenMode, toggleZenMode]);
+  const value = useMemo<WorkspaceChromeContextValue>(
+    () => ({ sidebarCollapsed, setSidebarCollapsed, toggleSidebarCollapsed }),
+    [sidebarCollapsed, setSidebarCollapsed, toggleSidebarCollapsed],
+  );
 
   return <WorkspaceChromeContext.Provider value={value}>{children}</WorkspaceChromeContext.Provider>;
 }

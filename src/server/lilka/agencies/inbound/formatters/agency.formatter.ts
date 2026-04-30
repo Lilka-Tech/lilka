@@ -11,6 +11,7 @@ export class AgencyFormatter {
       id: entity.id,
       name: entity.name,
       description: entity.description,
+      emoji: entity.emoji ?? null,
       outputPath: entity.outputPath ?? null,
       outputFormat: entity.outputFormat,
       parentAgencyId: entity.parentAgencyId ?? null,

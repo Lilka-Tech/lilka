@@ -16,25 +16,46 @@ const barStyle: CSSProperties = {
   flexShrink: 0,
 };
 
+const visuallyHiddenStyle: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
 export interface CodeStatusBarProps {
   line: number;
   column: number;
   activeTargetName?: string;
   onToggleTerminal?: () => void;
   terminalOpen?: boolean;
+  visual?: boolean;
 }
 
 /**
  * CodeStatusBar — 22px accent-lilac strip at the bottom of the editor
  * column. Reads the real git branch via `gitRouter.currentBranch`.
  */
-export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assistente', onToggleTerminal, terminalOpen }: CodeStatusBarProps) {
+export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assistente', onToggleTerminal, terminalOpen, visual = true }: CodeStatusBarProps) {
   const { projectRoot } = useProject();
   const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const branch = branchQuery.data?.branch || '—';
 
+  if (!visual) {
+    return (
+      <div style={visuallyHiddenStyle} role="status" aria-live="polite">
+        Branch {branch}. Terminal {terminalOpen ? 'aberto' : 'fechado'}. Linha {line}, coluna {column}. Assistente: {activeTargetName}.
+      </div>
+    );
+  }
+
   return (
-    <div style={barStyle} role="status" aria-live="polite">
+    <div style={barStyle}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <Icon name="Git" size="sm" />
         {branch}
@@ -46,7 +67,9 @@ export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assiste
           type="button"
           onClick={onToggleTerminal}
           aria-pressed={terminalOpen}
-          title="Toggle terminal (Ctrl+`)"
+          aria-label={terminalOpen ? 'Fechar terminal' : 'Abrir terminal'}
+          aria-keyshortcuts="Control+Backquote Meta+Backquote Control+J Meta+J"
+          title="Toggle terminal (Ctrl+`) · Focus terminal (Ctrl/Cmd+J)"
           style={{
             background: terminalOpen ? 'rgba(255,255,255,0.2)' : 'transparent',
             border: 0,

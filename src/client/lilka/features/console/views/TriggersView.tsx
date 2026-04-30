@@ -9,6 +9,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { config } from '@/client/lilka/config';
@@ -54,17 +55,17 @@ const railListStyle: CSSProperties = {
   padding: '10px',
   display: 'flex',
   flexDirection: 'column',
-  gap: 10,
+  gap: 12,
 };
 
 const triggerButtonStyle: CSSProperties = {
   width: '100%',
   border: '1px solid transparent',
   borderRadius: 8,
-  padding: 10,
+  padding: '11px 12px',
   display: 'flex',
   alignItems: 'flex-start',
-  gap: 10,
+  gap: 12,
   cursor: 'pointer',
   textAlign: 'left',
   fontFamily: 'var(--lk-ff)',
@@ -114,6 +115,8 @@ export function TriggersView() {
   const [isCreating, setIsCreating] = useState(false);
   const [form, setForm] = useState<TriggerFormState>(() => emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TriggerResponse | null>(null);
 
   const triggersQuery = trpc.triggerRouter.queryTriggers.useQuery();
@@ -121,28 +124,36 @@ export function TriggersView() {
   const createTrigger = trpc.triggerRouter.createTrigger.useMutation({
     onSuccess: (trigger) => {
       void utils.triggerRouter.queryTriggers.invalidate();
+      void triggersQuery.refetch();
       setSelectedId(trigger.id);
       setIsCreating(false);
       setFormError(null);
+      setStatusMessage('Trigger criado.');
     },
     onError: (err) => setFormError(err.message || 'Falha ao criar trigger.'),
   });
   const updateTrigger = trpc.triggerRouter.updateTrigger.useMutation({
     onSuccess: (trigger) => {
       void utils.triggerRouter.queryTriggers.invalidate();
+      void triggersQuery.refetch();
       if (trigger) setSelectedId(trigger.id);
       setIsCreating(false);
       setFormError(null);
+      setStatusMessage('Trigger salvo.');
     },
     onError: (err) => setFormError(err.message || 'Falha ao atualizar trigger.'),
   });
   const deleteTrigger = trpc.triggerRouter.deleteTrigger.useMutation({
     onSuccess: () => {
       void utils.triggerRouter.queryTriggers.invalidate();
+      void triggersQuery.refetch();
       setPendingDelete(null);
+      setDeleteError(null);
       setSelectedId(null);
       setIsCreating(false);
+      setStatusMessage('Trigger excluído.');
     },
+    onError: (err) => setDeleteError(err.message || 'Falha ao excluir trigger.'),
   });
 
   const triggers = triggersQuery.data ?? [];
@@ -173,6 +184,7 @@ export function TriggersView() {
     setSelectedId(null);
     setForm(emptyForm(agencies[0]?.id));
     setFormError(null);
+    setStatusMessage(null);
   };
 
   const handleSubmit = () => {
@@ -182,6 +194,7 @@ export function TriggersView() {
       return;
     }
     setFormError(null);
+    setStatusMessage(null);
     if (isCreating) {
       createTrigger.mutate(payload as never);
       return;
@@ -211,6 +224,7 @@ export function TriggersView() {
       <div style={splitStyle}>
         <aside style={railStyle} aria-label="Lista de triggers">
           <div style={railListStyle}>
+            {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12, padding: '0 2px' }}>{statusMessage}</div>}
             {triggers.length === 0 && !isCreating ? (
               <EmptyState icon={Bolt} title="Nenhum trigger" description="Crie um trigger para disparar uma agência por arquivo, cron ou webhook." />
             ) : (
@@ -232,11 +246,11 @@ export function TriggersView() {
                     }}
                   >
                     <Icon name={iconForType(trigger.type)} size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
-                    <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: 1 }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ display: 'grid', gap: 6, minWidth: 0, flex: 1 }}>
+                      <span style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {trigger.name || typeLabel(trigger.type)}
                       </span>
-                      <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <Chip tone={trigger.isActive ? 'ok' : 'default'}>{trigger.isActive ? 'Ativo' : 'Pausado'}</Chip>
                         <Chip>{typeLabel(trigger.type)}</Chip>
                       </span>
@@ -281,10 +295,9 @@ export function TriggersView() {
                   </select>
                 </Field>
                 <Field label="Status">
-                  <label style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <input type="checkbox" checked={form.isActive} onChange={(event) => setFormValue(setForm, 'isActive', event.target.checked)} />
-                    Ativo
-                  </label>
+                  <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Toggle on={form.isActive} onChange={(checked) => setFormValue(setForm, 'isActive', checked)} label="Ativo" ariaLabel="Ativar trigger" />
+                  </div>
                 </Field>
               </div>
 
@@ -371,10 +384,19 @@ export function TriggersView() {
 
               {formError && <p style={{ margin: 0, color: 'var(--lk-err)', fontSize: 12 }}>{formError}</p>}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 {!isCreating && selected && (
-                  <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={() => setPendingDelete(selected)}>
-                    Excluir
+                  <Button
+                    size="sm"
+                    leftIcon={<Icon name="Trash" size="sm" />}
+                    disabled={deleteTrigger.isPending}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setStatusMessage(null);
+                      setPendingDelete(selected);
+                    }}
+                  >
+                    {deleteTrigger.isPending ? 'Excluindo...' : 'Excluir'}
                   </Button>
                 )}
                 <span style={{ flex: 1 }} />
@@ -412,7 +434,14 @@ export function TriggersView() {
           title="Excluir trigger?"
           message={`Isso remove "${pendingDelete.name || typeLabel(pendingDelete.type)}" e interrompe novos disparos.`}
           confirmLabel="Excluir"
-          onCancel={() => setPendingDelete(null)}
+          variant="danger"
+          isPending={deleteTrigger.isPending}
+          errorMessage={deleteError}
+          onCancel={() => {
+            if (deleteTrigger.isPending) return;
+            setPendingDelete(null);
+            setDeleteError(null);
+          }}
           onConfirm={() => deleteTrigger.mutate({ id: pendingDelete.id })}
         />
       )}

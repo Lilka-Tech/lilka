@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
@@ -21,6 +22,15 @@ type ToolItem = {
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
 };
 
+type McpItemData = {
+  id: string;
+  name: string;
+  transport: 'sse' | 'stdio';
+  command?: string | null;
+  args?: string[] | null;
+  url?: string | null;
+};
+
 type Section<T> = {
   id: string;
   title: string;
@@ -32,7 +42,7 @@ const rootStyle: CSSProperties = {
   overflow: 'auto',
   padding: 20,
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
   gap: 14,
 };
 
@@ -76,11 +86,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [showInvalid, setShowInvalid] = useState(false);
   const [skillSearch, setSkillSearch] = useState('');
   const [toolSearch, setToolSearch] = useState('');
+  const [mcpSearch, setMcpSearch] = useState('');
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
   const toolGroupsQuery = trpc.toolGroupRouter.queryToolGroups.useQuery();
+  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
       void utils.agentRouter.queryAgents.invalidate();
@@ -90,6 +102,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const selectedSkillIds = useMemo(() => new Set((agent.skills ?? []).map((skill) => skill.id)), [agent.skills]);
   const selectedToolIds = useMemo(() => new Set((agent.toolPermissions ?? []).map((permission) => permission.toolId)), [agent.toolPermissions]);
+  const selectedMcpIds = useMemo(() => new Set((agent.mcpPermissions ?? []).map((permission) => permission.mcpId)), [agent.mcpPermissions]);
   const skillSections = useMemo(
     () => groupSkills(skillsQuery.data ?? [], skillGroupsQuery.data ?? [], skillSearch),
     [skillGroupsQuery.data, skillSearch, skillsQuery.data],
@@ -98,6 +111,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     () => groupTools((toolsQuery.data ?? []) as ToolItem[], (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
     [toolGroupsQuery.data, toolSearch, toolsQuery.data],
   );
+  const mcps = useMemo(() => filterMcps(mcpsQuery.data ?? [], mcpSearch), [mcpSearch, mcpsQuery.data]);
 
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
@@ -113,6 +127,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     updateAgent.mutate({ id: agent.id, toolPermissions: [...next].map((id) => ({ toolId: id })) });
   };
 
+  const toggleMcp = (mcpId: string, checked: boolean) => {
+    const next = new Set(selectedMcpIds);
+    if (checked) next.add(mcpId);
+    else next.delete(mcpId);
+    updateAgent.mutate({ id: agent.id, mcpPermissions: [...next].map((id) => ({ mcpId: id })) });
+  };
+
   return (
     <div style={rootStyle}>
       <div style={panelStyle}>
@@ -121,10 +142,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             <div style={{ fontSize: 13, fontWeight: 600 }}>Skills</div>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Agrupadas e vinculadas a este agente</div>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-fg-3)', whiteSpace: 'nowrap' }}>
-            <input type="checkbox" checked={showInvalid} onChange={(event) => setShowInvalid(event.target.checked)} />
-            Inválidas
-          </label>
+          <Toggle on={showInvalid} onChange={setShowInvalid} label="Inválidas" ariaLabel="Mostrar skills inválidas" />
           {onOpenSkills && (
             <Button size="sm" leftIcon={<Icon name="Sparkles" size="sm" />} onClick={onOpenSkills}>
               Catálogo
@@ -145,7 +163,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         <div style={panelHeaderStyle}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>Tools</div>
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Function calls liberadas por grupo</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Function calls nativas liberadas para este agente</div>
           </div>
           <Chip className="lk-mono">{selectedToolIds.size}</Chip>
         </div>
@@ -156,6 +174,54 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             <ToolSection key={section.id} section={section} selected={selectedToolIds} disabled={updateAgent.isPending} onToggle={toggleTool} />
           ))}
           {!toolsQuery.isLoading && toolSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma tool encontrada.</div>}
+        </div>
+      </div>
+
+      <div style={panelStyle}>
+        <div style={panelHeaderStyle}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>MCP</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Servidores externos habilitados para este agente</div>
+          </div>
+          <Chip className="lk-mono">{selectedMcpIds.size}</Chip>
+        </div>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'auto' }}>
+          <input value={mcpSearch} onChange={(event) => setMcpSearch(event.target.value)} placeholder="Buscar MCP..." style={inputStyle} />
+          {mcpsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando MCPs...</div>}
+          {mcps.map((mcp) => (
+            <McpItem key={mcp.id} mcp={mcp} selected={selectedMcpIds.has(mcp.id)} disabled={updateAgent.isPending} onToggle={toggleMcp} />
+          ))}
+          {!mcpsQuery.isLoading && mcps.length === 0 && (
+            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum MCP encontrado. Configure em Console &gt; MCP.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function McpItem({
+  mcp,
+  selected,
+  disabled,
+  onToggle,
+}: {
+  mcp: McpItemData;
+  selected: boolean;
+  disabled: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  const endpoint = mcp.transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
+  return (
+    <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+      <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP ${mcp.name}`} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mcp.name}</div>
+          <Chip className="lk-mono">{mcp.transport}</Chip>
+        </div>
+        <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
+          {endpoint || 'Sem endpoint configurado'}
         </div>
       </div>
     </div>
@@ -181,19 +247,18 @@ function SkillSection({
         <Chip className="lk-mono">{section.items.length}</Chip>
       </div>
       {section.items.map((skill) => (
-        <label key={skill.id} style={{ ...itemStyle, borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-          <input
-            type="checkbox"
-            checked={selected.has(skill.id)}
+        <div key={skill.id} style={{ ...itemStyle, borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+          <Toggle
+            on={selected.has(skill.id)}
             disabled={disabled}
-            onChange={(event) => onToggle(skill.id, event.target.checked)}
-            style={{ marginTop: 2 }}
+            onChange={(checked) => onToggle(skill.id, checked)}
+            ariaLabel={`Alternar skill ${skill.name}`}
           />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>{skill.name}</div>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{skill.description}</div>
           </div>
-        </label>
+        </div>
       ))}
     </div>
   );
@@ -218,14 +283,8 @@ function ToolSection({
         <Chip className="lk-mono">{section.items.length}</Chip>
       </div>
       {section.items.map((tool) => (
-        <label key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-          <input
-            type="checkbox"
-            checked={selected.has(tool.id)}
-            disabled={disabled}
-            onChange={(event) => onToggle(tool.id, event.target.checked)}
-            style={{ marginTop: 2 }}
-          />
+        <div key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+          <Toggle on={selected.has(tool.id)} disabled={disabled} onChange={(checked) => onToggle(tool.id, checked)} ariaLabel={`Alternar tool ${tool.name}`} />
           <div style={{ minWidth: 0 }}>
             <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
               {tool.name}
@@ -234,7 +293,7 @@ function ToolSection({
               {tool.description}
             </div>
           </div>
-        </label>
+        </div>
       ))}
     </div>
   );
@@ -263,4 +322,10 @@ function groupTools(tools: ToolItem[], groups: Array<{ id: string; name: string;
   const ungrouped = filtered.filter((tool) => !groupedIds.has(tool.id));
   if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: 'Sem grupo', items: ungrouped });
   return sections;
+}
+
+function filterMcps(mcps: McpItemData[], queryRaw: string): McpItemData[] {
+  const query = queryRaw.trim().toLowerCase();
+  if (!query) return mcps;
+  return mcps.filter((mcp) => `${mcp.name} ${mcp.transport} ${mcp.command ?? ''} ${mcp.url ?? ''}`.toLowerCase().includes(query));
 }

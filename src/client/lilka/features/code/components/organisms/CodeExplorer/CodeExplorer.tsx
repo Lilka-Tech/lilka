@@ -1,38 +1,21 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type FileNode, useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
-import { type CSSProperties, type MouseEvent, useEffect, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { type CSSProperties, type MouseEvent, useEffect, useMemo } from 'react';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { trpc } from '@/client/lilka/service';
-import { FolderBrowser } from '../FolderBrowser/FolderBrowser';
 
 const asideStyle: CSSProperties = {
-  width: 220,
-  flexShrink: 0,
-  background: 'var(--lk-bg-2)',
-  borderRight: '1px solid var(--lk-border)',
+  flex: 1,
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
-};
-
-const headerStyle: CSSProperties = {
-  padding: '10px 12px 8px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const headerLabelStyle: CSSProperties = {
-  fontSize: 10.5,
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  color: 'var(--lk-fg-2)',
+  overflow: 'hidden',
 };
 
 const projectLabelStyle: CSSProperties = {
-  padding: '4px 6px 6px',
+  padding: '8px 6px 6px',
   fontSize: 10.5,
   color: 'var(--lk-fg-3)',
   fontWeight: 600,
@@ -48,11 +31,41 @@ const treeBodyStyle: CSSProperties = {
   fontSize: 12,
 };
 
-const gitFooterStyle: CSSProperties = {
-  padding: 10,
-  borderTop: '1px solid var(--lk-border)',
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
+type GitStatusKind = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked';
+
+interface GitTreeStatus {
+  kind: GitStatusKind;
+  label: string;
+  title: string;
+  color: string;
+}
+
+interface CodeExplorerProps {
+  refreshToken?: number;
+}
+
+const GIT_STATUS_META: Record<GitStatusKind, GitTreeStatus> = {
+  modified: { kind: 'modified', label: 'M', title: 'Modified', color: 'var(--lk-run)' },
+  added: { kind: 'added', label: 'A', title: 'Added', color: 'var(--lk-ok)' },
+  deleted: { kind: 'deleted', label: 'D', title: 'Deleted', color: 'var(--lk-err)' },
+  renamed: { kind: 'renamed', label: 'R', title: 'Renamed', color: 'var(--lk-accent)' },
+  untracked: { kind: 'untracked', label: 'U', title: 'Untracked', color: 'var(--lk-accent)' },
+};
+
+const GIT_STATUS_PRIORITY: Record<GitStatusKind, number> = {
+  deleted: 5,
+  renamed: 4,
+  added: 3,
+  untracked: 2,
+  modified: 1,
+};
+
+type GitStatusEntry = {
+  path: string;
+  indexStatus: string;
+  workStatus: string;
+  staged: boolean;
+  unstaged: boolean;
 };
 
 function isSpecsNode(node: FileNode): boolean {
@@ -67,15 +80,21 @@ interface FileRowProps {
   node: FileNode;
   depth: number;
   activePath: string | null;
+  fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => IconName;
+  statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
+  deletedChildrenForPath: (path: string) => FileNode[];
   onOpen: (path: string) => void;
   onToggle: (path: string) => void;
 }
 
-function FileRow({ node, depth, activePath, onOpen, onToggle }: FileRowProps) {
+function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedChildrenForPath, onOpen, onToggle }: FileRowProps) {
   const pad = 6 + depth * 12;
+  const gitStatus = statusForPath(node.path, node.isDirectory);
+  const statusBackground = gitStatus ? `color-mix(in srgb, ${gitStatus.color} 10%, transparent)` : 'transparent';
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
+    const children = node.isExpanded ? [...(node.children ?? []), ...deletedChildrenForPath(node.path)] : [];
     return (
       <>
         <button
@@ -91,11 +110,13 @@ function FileRow({ node, depth, activePath, onOpen, onToggle }: FileRowProps) {
             gap: 4,
             padding: `3px 6px 3px ${pad}px`,
             border: 0,
-            background: 'transparent',
+            borderLeft: gitStatus ? `2px solid ${gitStatus.color}` : '2px solid transparent',
+            background: statusBackground,
             cursor: 'pointer',
             color: accent ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
             fontFamily: 'inherit',
             fontSize: 12,
+            minHeight: 22,
           }}
         >
           <Icon
@@ -112,14 +133,24 @@ function FileRow({ node, depth, activePath, onOpen, onToggle }: FileRowProps) {
           {accent ? (
             <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 12, height: 12 }} />
           ) : (
-            <Icon name="Folder" size="sm" style={{ color: 'var(--lk-fg-3)', width: 12, height: 12 }} />
+            <Icon name={fileIconFor(node.name, true, node.isExpanded)} size="sm" style={{ color: 'var(--lk-fg-3)', width: 12, height: 12 }} />
           )}
-          <span>{node.name}</span>
+          <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
+          {gitStatus && <GitStatusBadge status={gitStatus} />}
         </button>
-        {node.isExpanded &&
-          node.children?.map((child) => (
-            <FileRow key={child.path} node={child} depth={depth + 1} activePath={activePath} onOpen={onOpen} onToggle={onToggle} />
-          ))}
+        {children.map((child) => (
+          <FileRow
+            key={child.path}
+            node={child}
+            depth={depth + 1}
+            activePath={activePath}
+            fileIconFor={fileIconFor}
+            statusForPath={statusForPath}
+            deletedChildrenForPath={deletedChildrenForPath}
+            onOpen={onOpen}
+            onToggle={onToggle}
+          />
+        ))}
       </>
     );
   }
@@ -137,78 +168,166 @@ function FileRow({ node, depth, activePath, onOpen, onToggle }: FileRowProps) {
         gap: 4,
         padding: `3px 6px 3px ${pad + 10}px`,
         border: 0,
-        background: active ? 'var(--lk-panel)' : 'transparent',
+        borderLeft: gitStatus ? `2px solid ${gitStatus.color}` : '2px solid transparent',
+        background: active ? 'var(--lk-panel)' : statusBackground,
         cursor: 'pointer',
-        color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+        color: gitStatus?.kind === 'deleted' ? 'var(--lk-fg-4)' : active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
         fontSize: 12,
+        minHeight: 22,
       }}
+      disabled={gitStatus?.kind === 'deleted'}
+      title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
     >
-      <Icon name="File" size="sm" style={{ color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)', width: 12, height: 12 }} />
-      <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
+      <Icon name={fileIconFor(node.name, false)} size="sm" style={{ color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)', width: 12, height: 12 }} />
+      <span
+        style={{
+          flex: 1,
+          textAlign: 'left',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          textDecoration: gitStatus?.kind === 'deleted' ? 'line-through' : 'none',
+        }}
+      >
+        {node.name}
+      </span>
       {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 9, height: 9 }} />}
+      {gitStatus && <GitStatusBadge status={gitStatus} />}
     </button>
   );
 }
 
-export function CodeExplorer() {
-  const { projectRoot, projectName, setProjectRoot } = useProject();
+function GitStatusBadge({ status }: { status: GitTreeStatus }) {
+  return (
+    <span
+      title={status.title}
+      style={{
+        width: 16,
+        flexShrink: 0,
+        color: status.color,
+        fontSize: 10,
+        fontWeight: 700,
+        textAlign: 'center',
+      }}
+    >
+      {status.label}
+    </span>
+  );
+}
+
+function toRelativePath(rootPath: string, absolutePath: string): string {
+  const normalizedRoot = rootPath.replace(/\/+$/, '');
+  if (absolutePath === normalizedRoot) return '';
+  if (absolutePath.startsWith(`${normalizedRoot}/`)) return absolutePath.slice(normalizedRoot.length + 1);
+  return absolutePath;
+}
+
+function parentPath(relativePath: string): string {
+  const lastSlash = relativePath.lastIndexOf('/');
+  return lastSlash === -1 ? '' : relativePath.slice(0, lastSlash);
+}
+
+function fileName(relativePath: string): string {
+  const lastSlash = relativePath.lastIndexOf('/');
+  return lastSlash === -1 ? relativePath : relativePath.slice(lastSlash + 1);
+}
+
+function statusKindForEntry(entry: GitStatusEntry): GitStatusKind {
+  if (entry.indexStatus === '?' || entry.workStatus === '?') return 'untracked';
+  if (entry.indexStatus === 'D' || entry.workStatus === 'D') return 'deleted';
+  if (entry.indexStatus === 'R' || entry.workStatus === 'R') return 'renamed';
+  if (entry.indexStatus === 'A' || entry.workStatus === 'A') return 'added';
+  return 'modified';
+}
+
+function pickHigherPriorityStatus(current: GitTreeStatus | null, next: GitTreeStatus): GitTreeStatus {
+  if (!current) return next;
+  return GIT_STATUS_PRIORITY[next.kind] > GIT_STATUS_PRIORITY[current.kind] ? next : current;
+}
+
+export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
+  const { projectRoot, projectName } = useProject();
   const { openFile, activeFilePath } = useEditor();
   const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot);
-  const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
-  const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
+  const { fileIconFor } = useWorkspacePreferences();
   const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
-  const branchLabel = branchQuery.data?.branch ?? '—';
-  const changedCount = statusQuery.data?.entries.filter((e) => e.unstaged).length ?? 0;
-  const stagedCount = statusQuery.data?.entries.filter((e) => e.staged).length ?? 0;
+  const statusEntries = useMemo(() => statusQuery.data?.entries ?? [], [statusQuery.data?.entries]);
+  const exactStatusByPath = useMemo(() => {
+    const statuses = new Map<string, GitTreeStatus>();
+    for (const entry of statusEntries) {
+      const kind = statusKindForEntry(entry);
+      const next = GIT_STATUS_META[kind];
+      statuses.set(entry.path, pickHigherPriorityStatus(statuses.get(entry.path) ?? null, next));
+    }
+    return statuses;
+  }, [statusEntries]);
+  const deletedNodesByParent = useMemo(() => {
+    const nodesByParent = new Map<string, FileNode[]>();
+    for (const entry of statusEntries) {
+      if (statusKindForEntry(entry) !== 'deleted') continue;
+      const parent = parentPath(entry.path);
+      const nodes = nodesByParent.get(parent) ?? [];
+      nodes.push({
+        name: fileName(entry.path),
+        path: `${projectRoot.replace(/\/+$/, '')}/${entry.path}`,
+        isDirectory: false,
+      });
+      nodesByParent.set(parent, nodes);
+    }
+    return nodesByParent;
+  }, [projectRoot, statusEntries]);
+  const visibleRootNodes = useMemo(() => [...tree, ...(deletedNodesByParent.get('') ?? [])], [deletedNodesByParent, tree]);
 
   useEffect(() => {
+    if (refreshToken < 0) return;
     loadRoot();
-  }, [loadRoot]);
+    void statusQuery.refetch();
+  }, [loadRoot, refreshToken, statusQuery.refetch]);
 
   const handleToggle = (path: string) => {
     void toggleDirectory(path);
   };
 
-  const handleSelectProject = (path: string) => {
-    setProjectRoot(path);
-    setFolderBrowserOpen(false);
+  const statusForPath = (path: string, isDirectory: boolean): GitTreeStatus | null => {
+    const relativePath = toRelativePath(projectRoot, path);
+    const exact = exactStatusByPath.get(relativePath) ?? null;
+    if (!isDirectory) return exact;
+    let status = exact;
+    const prefix = relativePath ? `${relativePath}/` : '';
+    for (const [changedPath, changedStatus] of exactStatusByPath) {
+      if (changedPath.startsWith(prefix) && changedPath !== relativePath) {
+        status = pickHigherPriorityStatus(status, changedStatus);
+      }
+    }
+    return status;
+  };
+
+  const deletedChildrenForPath = (path: string): FileNode[] => {
+    const relativePath = toRelativePath(projectRoot, path);
+    return deletedNodesByParent.get(relativePath) ?? [];
   };
 
   return (
     <aside style={asideStyle} aria-label="Project explorer">
-      {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      <div style={headerStyle}>
-        <div style={headerLabelStyle}>Explorer</div>
-        <div style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          title="Trocar pasta"
-          aria-label="Trocar pasta"
-          onClick={() => setFolderBrowserOpen(true)}
-        >
-          <Icon name="Folder" size="sm" />
-        </button>
-        <button type="button" className="lk-btn lk-ghost lk-sm lk-icon" title="Refresh" aria-label="Refresh" onClick={() => void loadRoot()}>
-          <Icon name="Refresh" size="sm" />
-        </button>
-      </div>
       <div style={treeBodyStyle}>
         <div style={projectLabelStyle}>{projectName || 'no project'}</div>
-        {tree.length === 0 ? (
+        {visibleRootNodes.length === 0 ? (
           <div style={{ padding: '12px 8px', fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>No files</div>
         ) : (
-          tree.map((node) => <FileRow key={node.path} node={node} depth={0} activePath={activeFilePath} onOpen={openFile} onToggle={handleToggle} />)
+          visibleRootNodes.map((node) => (
+            <FileRow
+              key={node.path}
+              node={node}
+              depth={0}
+              activePath={activeFilePath}
+              fileIconFor={(name, isDirectory, isExpanded) => fileIconFor(name, isDirectory, isExpanded) as IconName}
+              statusForPath={statusForPath}
+              deletedChildrenForPath={deletedChildrenForPath}
+              onOpen={openFile}
+              onToggle={handleToggle}
+            />
+          ))
         )}
-      </div>
-      <div style={gitFooterStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <Icon name="Git" size="sm" />
-          <b style={{ color: 'var(--lk-fg-2)' }}>{branchLabel}</b>
-        </div>
-        <div style={{ fontFamily: 'var(--lk-ff-mono)', fontSize: 10.5 }}>
-          {changedCount} changed · {stagedCount} staged
-        </div>
       </div>
     </aside>
   );

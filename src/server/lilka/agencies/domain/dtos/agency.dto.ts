@@ -6,6 +6,7 @@ export namespace AgencyDto {
   export const CreateInput = z.object({
     name: z.string().min(1),
     description: z.string().min(1),
+    emoji: z.string().trim().min(1).max(16).optional(),
     outputPath: z.string().min(1).optional(),
     outputFormat: OutputFormatEnum.optional().default('md'),
     parentAgencyId: z.string().optional(),
@@ -17,6 +18,7 @@ export namespace AgencyDto {
     id: z.uuid(),
     name: z.string().min(1).optional(),
     description: z.string().min(1).optional(),
+    emoji: z.string().trim().min(1).max(16).nullable().optional(),
     outputPath: z.string().min(1).optional(),
     outputFormat: OutputFormatEnum.optional(),
     parentAgencyId: z.string().optional().nullable(),

@@ -35,6 +35,8 @@ const headerStyle: CSSProperties = {
 
 export interface CodeTerminalPanelProps {
   onClose: () => void;
+  dock?: 'bottom' | 'right';
+  focusSignal?: number;
 }
 
 /**
@@ -42,14 +44,14 @@ export interface CodeTerminalPanelProps {
  * on mount, destroys it on unmount. Guards against StrictMode double-mount
  * with a `startedRef`.
  */
-export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
+export function CodeTerminalPanel({ onClose, dock = 'bottom', focusSignal = 0 }: CodeTerminalPanelProps) {
   const { projectRoot } = useProject();
   const { createSessionMutation, destroySessionMutation } = useBottomPanelTerminal();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const startedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
   const { toast, showError, hideToast } = useToast();
-  const { containerRef, fit } = useTerminal({ sessionId, onError: showError });
+  const { containerRef, fit, focus } = useTerminal({ sessionId, onError: showError });
 
   useEffect(() => {
     if (!sessionId) return;
@@ -60,6 +62,11 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
       window.clearTimeout(timeout);
     };
   }, [fit, sessionId]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    if (focusSignal >= 0) focus();
+  }, [focus, focusSignal, sessionId]);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -98,7 +105,17 @@ export function CodeTerminalPanel({ onClose }: CodeTerminalPanelProps) {
   }, [createSessionMutation.mutateAsync, destroySessionMutation.mutate, projectRoot, showError]);
 
   return (
-    <section style={shellStyle} aria-label="Terminal">
+    <section
+      style={{
+        ...shellStyle,
+        width: dock === 'right' ? 380 : undefined,
+        height: dock === 'right' ? '100%' : shellStyle.height,
+        maxHeight: dock === 'right' ? undefined : shellStyle.maxHeight,
+        borderTop: dock === 'bottom' ? '1px solid var(--lk-border)' : 0,
+        borderLeft: dock === 'right' ? '1px solid var(--lk-border)' : 0,
+      }}
+      aria-label="Terminal"
+    >
       <div style={headerStyle}>
         <Icon name="Terminal" size="sm" />
         <span>TERMINAL</span>

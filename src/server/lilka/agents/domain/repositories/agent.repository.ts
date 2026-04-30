@@ -2,15 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
-import type { AgentToolPermissionData } from '../dtos/agent.dto';
+import type { AgentMcpPermissionData, AgentToolPermissionData } from '../dtos/agent.dto';
 import { AgentEntity } from '../entities/agent.entity';
+import { AgentMcpPermissionEntity } from '../entities/agent-mcp-permission.entity';
 import { AgentToolPermissionEntity } from '../entities/agent-tool-permission.entity';
 
 const AGENT_RELATIONS = ['model', 'model.provider', 'skills'] as const;
 
-export type AgentWithToolPermissions = AgentEntity & { toolPermissions: AgentToolPermissionEntity[] };
+export type AgentWithToolPermissions = AgentEntity & {
+  toolPermissions: AgentToolPermissionEntity[];
+  mcpPermissions: AgentMcpPermissionEntity[];
+};
 
-export type { AgentToolPermissionData };
+export type { AgentMcpPermissionData, AgentToolPermissionData };
 
 @Injectable()
 export class AgentRepository {
@@ -20,21 +24,41 @@ export class AgentRepository {
     private readonly agentRepo: Repository<AgentEntity>,
     @InjectRepository(AgentToolPermissionEntity)
     private readonly toolPermissionRepo: Repository<AgentToolPermissionEntity>,
+    @InjectRepository(AgentMcpPermissionEntity)
+    private readonly mcpPermissionRepo: Repository<AgentMcpPermissionEntity>,
   ) {}
 
   private async hydratePermissions(agents: AgentEntity[]): Promise<AgentWithToolPermissions[]> {
     if (agents.length === 0) return [];
-    const permissions = await this.toolPermissionRepo.find({
-      where: { agentId: In(agents.map((a) => a.id)) },
-      relations: ['tool'],
-    });
-    const bucket = new Map<string, AgentToolPermissionEntity[]>();
-    for (const p of permissions) {
-      const list = bucket.get(p.agentId) ?? [];
+    const agentIds = agents.map((a) => a.id);
+    const [toolPermissions, mcpPermissions] = await Promise.all([
+      this.toolPermissionRepo.find({
+        where: { agentId: In(agentIds) },
+        relations: ['tool'],
+      }),
+      this.mcpPermissionRepo.find({
+        where: { agentId: In(agentIds) },
+        relations: ['mcp'],
+      }),
+    ]);
+    const toolBucket = new Map<string, AgentToolPermissionEntity[]>();
+    for (const p of toolPermissions) {
+      const list = toolBucket.get(p.agentId) ?? [];
       list.push(p);
-      bucket.set(p.agentId, list);
+      toolBucket.set(p.agentId, list);
     }
-    return agents.map((agent) => Object.assign(agent, { toolPermissions: bucket.get(agent.id) ?? [] }));
+    const mcpBucket = new Map<string, AgentMcpPermissionEntity[]>();
+    for (const p of mcpPermissions) {
+      const list = mcpBucket.get(p.agentId) ?? [];
+      list.push(p);
+      mcpBucket.set(p.agentId, list);
+    }
+    return agents.map((agent) =>
+      Object.assign(agent, {
+        toolPermissions: toolBucket.get(agent.id) ?? [],
+        mcpPermissions: mcpBucket.get(agent.id) ?? [],
+      }),
+    );
   }
 
   // ----- Agents -----
@@ -157,6 +181,32 @@ export class AgentRepository {
     const result = await this.toolPermissionRepo.find({
       where: { agentId },
       relations: ['tool'],
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  // ----- MCP Permissions -----
+
+  async deleteMcpPermissionsByAgent(agentId: string): Promise<void> {
+    this.logger.info(`input=${agentId}`);
+    await this.mcpPermissionRepo.delete({ agentId: agentId as string });
+    this.logger.info(`completed`);
+  }
+
+  async saveMcpPermissions(permissions: AgentMcpPermissionData[]): Promise<AgentMcpPermissionEntity[]> {
+    this.logger.info(`input=${JSON.stringify(permissions)}`);
+    const entities = permissions.map((p) => this.mcpPermissionRepo.create(p));
+    const result = this.mcpPermissionRepo.save(entities);
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  async findMcpPermissionsByAgentId(agentId: string): Promise<AgentMcpPermissionEntity[]> {
+    this.logger.info(`input=${agentId}`);
+    const result = await this.mcpPermissionRepo.find({
+      where: { agentId },
+      relations: ['mcp'],
     });
     this.logger.info(`completed`);
     return result;

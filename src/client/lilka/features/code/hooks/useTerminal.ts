@@ -37,6 +37,10 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     } catch {}
   }, []);
 
+  const focus = useCallback(() => {
+    terminalRef.current?.focus();
+  }, []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: resizeMutation.mutate is stable across renders
   useEffect(() => {
     if (!containerRef.current || !sessionId) return;
@@ -51,6 +55,7 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
       fontSize: 13,
       cursorBlink: true,
+      screenReaderMode: true,
     });
 
     const fitAddon = new FitAddon();
@@ -112,5 +117,5 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     };
   }, [sessionId, fit]);
 
-  return { containerRef, fit };
+  return { containerRef, fit, focus };
 }

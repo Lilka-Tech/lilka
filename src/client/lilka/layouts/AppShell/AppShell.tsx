@@ -3,11 +3,10 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
-import { useWorkspaceChrome, WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
-import { ModeSwitcher } from '@/client/lilka/layouts/ModeSwitcher';
-import { SettingsOverlayProvider } from '@/client/lilka/overlays/SettingsOverlay';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/index.js').then((m) => ({ default: m.ConsolePage })));
 const ChatPage = lazy(() => import('@/client/lilka/features/chat/index.js').then((m) => ({ default: m.ChatPage })));
@@ -47,7 +46,7 @@ function RouteFallback() {
 
 /**
  * Keeps the `/<mode>` URL segment in sync with AppModeContext, so deep links
- * and browser back/forward align with the ModeSwitcher.
+ * and browser back/forward align with the global navigation rail.
  */
 function ModeRouteSync() {
   const location = useLocation();
@@ -66,19 +65,18 @@ function ModeRouteSync() {
 export function AppShell() {
   return (
     <ThemeProvider>
-      <WorkspaceChromeProvider>
-        <AppModeProvider>
-          <SettingsOverlayProvider>
+      <WorkspacePreferencesProvider>
+        <WorkspaceChromeProvider>
+          <AppModeProvider>
             <AppShellRoutes />
-          </SettingsOverlayProvider>
-        </AppModeProvider>
-      </WorkspaceChromeProvider>
+          </AppModeProvider>
+        </WorkspaceChromeProvider>
+      </WorkspacePreferencesProvider>
     </ThemeProvider>
   );
 }
 
 function AppShellRoutes() {
-  const { zenMode } = useWorkspaceChrome();
   const { mode, setMode } = useAppMode();
   const navigate = useNavigate();
 
@@ -164,8 +162,7 @@ function AppShellRoutes() {
             <Route path="*" element={<Navigate to="/console" replace />} />
           </Routes>
         </div>
-        {!zenMode && <ModeSwitcher />}
-        {!zenMode && <MobileDrawerTrigger />}
+        <MobileDrawerTrigger />
       </div>
     </>
   );

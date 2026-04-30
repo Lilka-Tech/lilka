@@ -81,7 +81,7 @@ const protectedStyle: CSSProperties = {
 };
 
 export function MarketplacePreviewDialog({ item, isInstalling = false, installError, onClose, onInstall }: MarketplacePreviewDialogProps) {
-  const actionLabel = item.price > 0 ? 'Comprar e instalar' : 'Baixar e instalar';
+  const actionLabel = item.type === 'theme' || item.type === 'iconTheme' ? 'Instalar e aplicar' : item.price > 0 ? 'Comprar e instalar' : 'Baixar e instalar';
   const purchases = item.price > 0 ? item.downloadCount : 0;
 
   return (
@@ -89,7 +89,20 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
       <button type="button" aria-label="Fechar preview do marketplace" onClick={onClose} disabled={isInstalling} style={backdropButtonStyle} />
       <div style={modalStyle} role="dialog" aria-modal="true" aria-label={`Preview de ${item.title}`}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name={item.type === 'agency' ? 'Agency' : item.type === 'agent' ? 'Agents' : 'Sparkles'} size="sm" />
+          <Icon
+            name={
+              item.type === 'agency'
+                ? 'Agency'
+                : item.type === 'agent'
+                  ? 'Agents'
+                  : item.type === 'theme'
+                    ? 'Settings'
+                    : item.type === 'iconTheme'
+                      ? 'File'
+                      : 'Sparkles'
+            }
+            size="sm"
+          />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</div>
             <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>por {item.sellerName}</div>
@@ -195,7 +208,9 @@ function Metric({ label, value, detail }: { label: string; value: number; detail
 function kindLabel(kind: ListingSummary['type']): string {
   if (kind === 'agency') return 'agência';
   if (kind === 'agent') return 'agente';
-  return 'skill';
+  if (kind === 'skill') return 'skill';
+  if (kind === 'theme') return 'tema';
+  return 'ícones';
 }
 
 function formatPrice(price: number, currency: string): string {

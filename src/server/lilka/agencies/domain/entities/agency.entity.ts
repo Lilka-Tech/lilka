@@ -12,6 +12,9 @@ export class AgencyEntity {
   description!: string;
 
   @Column({ nullable: true })
+  emoji?: string | null;
+
+  @Column({ nullable: true })
   outputPath?: string;
 
   @Column({ default: 'md' })

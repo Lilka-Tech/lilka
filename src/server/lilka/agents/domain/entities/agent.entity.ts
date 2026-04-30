@@ -13,6 +13,9 @@ export class AgentEntity {
   @Column('text')
   description!: string;
 
+  @Column({ nullable: true })
+  emoji?: string | null;
+
   @Column('text')
   systemPrompt!: string;
 

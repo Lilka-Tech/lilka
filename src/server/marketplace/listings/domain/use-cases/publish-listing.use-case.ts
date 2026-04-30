@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { LilkaPackageSchema } from '@/server/lilka/packages/domain/dtos/package.dto';
+import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import { ListingEntity } from '../entities/listing.entity';
 import { ListingRepository } from '../repositories/listing.repository';
 import { GetListingByIdUseCase } from './get-listing-by-id.use-case';
@@ -24,10 +24,10 @@ export class PublishListingUseCase {
       this.logger.warn(`Seller ${sellerId} attempted to publish listing ${listingId} owned by ${listing.sellerId}`);
       throw new ForbiddenException('Forbidden');
     }
-    const parseResult = LilkaPackageSchema.safeParse(listing.packageJson);
+    const parseResult = MarketplaceArtifactSchema.safeParse(listing.packageJson);
     if (!parseResult.success) {
       this.logger.warn(`Invalid package for listing ${listingId}: ${parseResult.error.message}`);
-      throw new BadRequestException(`Invalid package: ${parseResult.error.message}`);
+      throw new BadRequestException(`Invalid marketplace artifact: ${parseResult.error.message}`);
     }
     if (parseResult.data.type !== listing.type) {
       this.logger.warn(`Type mismatch on listing ${listingId}: package=${parseResult.data.type} listing=${listing.type}`);

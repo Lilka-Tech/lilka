@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { LilkaPackageSchema } from '@/server/shared/schemas/package-schemas';
+import { MarketplaceArtifactSchema, MarketplaceListingTypeSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 
-export const ListingTypeSchema = z.enum(['agency', 'agent', 'skill']);
+export const ListingTypeSchema = MarketplaceListingTypeSchema;
 export const ListingStatusSchema = z.enum(['draft', 'published', 'unlisted']);
 
 export const ListingSummarySchema = z.object({
@@ -54,7 +54,7 @@ export const PublishListingInputSchema = z.object({
    * `packageRouter.exportAgency/Agent/Skill` para materializar antes de
    * publicar; o marketplace armazena o blob congelado.
    */
-  packageJson: LilkaPackageSchema,
+  packageJson: MarketplaceArtifactSchema,
 });
 
 export const PublishListingOutputSchema = ListingDetailSchema;
@@ -65,18 +65,20 @@ export const InstallPackageInputSchema = z.object({
 
 export const InstallPackageOutputSchema = z.object({
   success: z.boolean(),
+  type: ListingTypeSchema,
   createdIds: z.record(z.string(), z.array(z.string())),
   warnings: z.array(z.string()),
+  appliedAppearanceId: z.string().nullable().optional(),
 });
 
-export { LilkaPackageSchema };
+export { MarketplaceArtifactSchema };
 
 export type ListingSummary = z.infer<typeof ListingSummarySchema>;
 export type ListingDetail = z.infer<typeof ListingDetailSchema>;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type BrowseListingsOutput = z.infer<typeof BrowseListingsOutputSchema>;
 export type SearchListingsInput = z.infer<typeof SearchListingsInputSchema>;
-export type PublishListingInput = z.infer<typeof PublishListingInputSchema>;
+export type PublishListingInput = z.input<typeof PublishListingInputSchema>;
 export type PublishListingOutput = z.infer<typeof PublishListingOutputSchema>;
 export type InstallPackageInput = z.infer<typeof InstallPackageInputSchema>;
 export type InstallPackageOutput = z.infer<typeof InstallPackageOutputSchema>;

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { ProviderCreateData, ProviderUpdateData, SyncAllModelsResult } from '../dtos/provider.dto';
 import type { ProviderEntity } from '../entities/provider.entity';
@@ -8,6 +8,7 @@ import { QueryProviderByIdUseCase } from '../use-cases/query-provider-by-id.use-
 import { QueryProvidersUseCase } from '../use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from '../use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from '../use-cases/update-provider.use-case';
+import { ProviderClassifier } from './provider-classifier.service';
 
 export type { ProviderCreateData, ProviderUpdateData, SyncAllModelsResult } from '../dtos/provider.dto';
 
@@ -43,8 +44,13 @@ export class ProviderService {
     return this.updateProviderUseCase.execute(data);
   }
 
-  deleteProvider(id: string): Promise<void> {
+  async deleteProvider(id: string): Promise<void> {
     this.logger.info(`input=id="${id}"`);
+    const provider = await this.queryProviderByIdUseCase.execute(id);
+    if (provider && ProviderClassifier.isKnown(provider.name)) {
+      throw new ForbiddenException('System providers cannot be deleted');
+    }
+
     return this.deleteProviderUseCase.execute(id);
   }
 

@@ -1,3 +1,4 @@
+import type { MarketplaceArtifact } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import type {
   BrowseListingsInput,
   BrowseListingsOutput,
@@ -14,6 +15,6 @@ export abstract class MarketplaceContract {
   abstract searchListings(input: SearchListingsInput): Promise<BrowseListingsOutput>;
   abstract getListing(listingId: string): Promise<ListingDetail>;
   abstract publishListing(input: PublishListingInput): Promise<PublishListingOutput>;
-  abstract downloadPackage(listingId: string): Promise<Record<string, unknown>>;
+  abstract downloadPackage(listingId: string): Promise<MarketplaceArtifact>;
   abstract installPackage(input: InstallPackageInput): Promise<InstallPackageOutput>;
 }

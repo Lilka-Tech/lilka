@@ -146,47 +146,58 @@ function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: Exe
   const validationLabel = data.validationStatus === 'approved' ? 'validado' : data.validationStatus === 'changes_requested' ? 'ajustes' : 'pendente';
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <div
       style={{
         width: '100%',
-        textAlign: 'left',
         background: 'var(--lk-panel)',
         border: `1px solid ${data.status === 'error' ? 'var(--lk-err)' : 'var(--lk-border)'}`,
         borderRadius: 8,
-        padding: 10,
-        cursor: onOpen ? 'pointer' : 'default',
         display: 'flex',
         flexDirection: 'column',
-        gap: 8,
         boxShadow: data.status === 'running' ? '0 0 0 3px var(--lk-run-soft)' : 'var(--lk-sh-1)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Dot status={STATUS_DOT[data.status]} />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.taskLabel}</div>
-          <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
-            {data.shortId} · {data.startedLabel}
+      <button
+        type="button"
+        onClick={onOpen}
+        style={{
+          border: 0,
+          background: 'transparent',
+          color: 'inherit',
+          padding: 10,
+          cursor: onOpen ? 'pointer' : 'default',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          textAlign: 'left',
+          fontFamily: 'inherit',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Dot status={STATUS_DOT[data.status]} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.taskLabel}</div>
+            <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
+              {data.shortId} · {data.startedLabel}
+            </div>
           </div>
+          <StatusChip status={data.status} />
         </div>
-        <StatusChip status={data.status} />
-      </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-        <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
-        <span>{validationLabel}</span>
-        <span style={{ color: 'var(--lk-fg-4)' }}>·</span>
-        <span>{data.agencyVersionLabel ?? 'draft'}</span>
-      </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+          <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
+          <span>{validationLabel}</span>
+          <span style={{ color: 'var(--lk-fg-4)' }}>·</span>
+          <span>{data.agencyVersionLabel ?? 'draft'}</span>
+        </div>
 
-      {data.error && (
-        <div style={{ fontSize: 11, color: 'var(--lk-err)', background: 'var(--lk-err-soft)', padding: '4px 6px', borderRadius: 4 }}>{data.error}</div>
-      )}
+        {data.error && (
+          <div style={{ fontSize: 11, color: 'var(--lk-err)', background: 'var(--lk-err-soft)', padding: '4px 6px', borderRadius: 4 }}>{data.error}</div>
+        )}
+      </button>
 
       {(canCancel || canRetry) && (
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px' }}>
           {canCancel && onCancel && (
             <Button
               variant="ghost"
@@ -217,6 +228,6 @@ function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: Exe
           )}
         </div>
       )}
-    </button>
+    </div>
   );
 }

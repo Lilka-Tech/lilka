@@ -2,14 +2,11 @@ import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { useTheme } from '@/client/lilka/contexts/ThemeContext';
-import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import {
   type ConsoleNavId,
   ConsoleSidebar,
   OPEN_COMMAND_PALETTE_EVENT,
   OPEN_NEW_AGENCY_EVENT,
-  OPEN_SETTINGS_EVENT,
   readStoredConsoleNav,
   readStoredSelectedAgencyId,
   writeStoredConsoleNav,
@@ -19,8 +16,11 @@ import { AgenciesView } from './views/AgenciesView';
 import { AgentsView } from './views/AgentsView';
 import { CommandPalette } from './views/CommandPalette';
 import { MarketView } from './views/MarketView';
+import { McpView } from './views/McpView/McpView';
 import { NewAgencyDialog } from './views/NewAgencyDialog';
+import { SettingsView } from './views/SettingsView';
 import { SkillsView } from './views/SkillsView';
+import { ToolsView } from './views/ToolsView';
 import { TriggersView } from './views/TriggersView';
 
 const rootStyle: CSSProperties = {
@@ -56,12 +56,11 @@ const mainStyle: CSSProperties = {
 export function ConsolePage() {
   const navigate = useNavigate();
   const { setMode } = useAppMode();
-  const { theme, toggleTheme } = useTheme();
-  const { zenMode, toggleZenMode } = useWorkspaceChrome();
   const [consoleNav, setConsoleNav] = useState<ConsoleNavId>(readStoredConsoleNav);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(readStoredSelectedAgencyId);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [newAgencyOpen, setNewAgencyOpen] = useState(false);
+  const [newExecutionRequestKey, setNewExecutionRequestKey] = useState(0);
 
   const handleNavChange = useCallback((next: ConsoleNavId) => {
     setConsoleNav(next);
@@ -97,15 +96,23 @@ export function ConsolePage() {
 
   return (
     <div style={rootStyle}>
-      {!zenMode && <ConsoleSidebar value={consoleNav} onChange={handleNavChange} />}
+      <ConsoleSidebar value={consoleNav} onChange={handleNavChange} />
       <main style={mainStyle} aria-label="Conteúdo do Console">
         {consoleNav === 'agencies' && (
-          <AgenciesView selectedAgencyId={selectedAgencyId} onSelectAgency={handleSelectAgency} onNewAgency={() => setNewAgencyOpen(true)} zenMode={zenMode} />
+          <AgenciesView
+            selectedAgencyId={selectedAgencyId}
+            onSelectAgency={handleSelectAgency}
+            onNewAgency={() => setNewAgencyOpen(true)}
+            newExecutionRequestKey={newExecutionRequestKey}
+          />
         )}
         {consoleNav === 'agents' && <AgentsView onOpenSkills={() => handleNavChange('skills')} />}
         {consoleNav === 'skills' && <SkillsView />}
+        {consoleNav === 'tools' && <ToolsView />}
+        {consoleNav === 'mcp' && <McpView />}
         {consoleNav === 'triggers' && <TriggersView />}
         {consoleNav === 'market' && <MarketView />}
+        {consoleNav === 'settings' && <SettingsView />}
       </main>
 
       <CommandPalette
@@ -115,19 +122,13 @@ export function ConsolePage() {
         onSelectAgency={handleSelectAgency}
         onNewAgency={() => setNewAgencyOpen(true)}
         onNewTest={() => {
-          // These two actions are handled by AgenciesView via events on the top bar.
-          // The palette defers to that by routing to the agencies tab first.
           handleNavChange('agencies');
+          setNewExecutionRequestKey((current) => current + 1);
         }}
         onPublish={() => {
           handleNavChange('agencies');
         }}
         onNavigateMode={handleModeChange}
-        onOpenSettings={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT))}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        zenMode={zenMode}
-        onToggleZenMode={toggleZenMode}
         canAct={!!selectedAgencyId}
       />
       {newAgencyOpen && <NewAgencyDialog onClose={() => setNewAgencyOpen(false)} onCreated={handleSelectAgency} />}

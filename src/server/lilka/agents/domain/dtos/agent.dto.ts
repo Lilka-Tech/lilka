@@ -4,12 +4,20 @@ export namespace AgentDto {
   export const CreateInput = z.object({
     name: z.string().min(1),
     description: z.string().min(1),
+    emoji: z.string().trim().min(1).max(16).optional(),
     systemPrompt: z.string().min(1),
     modelId: z.uuid().optional(),
     toolPermissions: z
       .array(
         z.object({
           toolId: z.uuid(),
+        }),
+      )
+      .optional(),
+    mcpPermissions: z
+      .array(
+        z.object({
+          mcpId: z.uuid(),
         }),
       )
       .optional(),
@@ -25,12 +33,20 @@ export namespace AgentDto {
     id: z.uuid(),
     name: z.string().min(1).optional(),
     description: z.string().min(1).optional(),
+    emoji: z.string().trim().min(1).max(16).nullable().optional(),
     systemPrompt: z.string().min(1).optional(),
     modelId: z.uuid().optional(),
     toolPermissions: z
       .array(
         z.object({
           toolId: z.uuid(),
+        }),
+      )
+      .optional(),
+    mcpPermissions: z
+      .array(
+        z.object({
+          mcpId: z.uuid(),
         }),
       )
       .optional(),
@@ -85,12 +101,25 @@ export const AgentToolPermissionDataSchema = z.object({
 });
 export type AgentToolPermissionData = z.infer<typeof AgentToolPermissionDataSchema>;
 
+export const AgentMcpPermissionInputSchema = z.object({
+  mcpId: z.string(),
+});
+export type AgentMcpPermissionInput = z.infer<typeof AgentMcpPermissionInputSchema>;
+
+export const AgentMcpPermissionDataSchema = z.object({
+  agentId: z.string(),
+  mcpId: z.string(),
+});
+export type AgentMcpPermissionData = z.infer<typeof AgentMcpPermissionDataSchema>;
+
 export const AgentCreateDataSchema = z.object({
   name: z.string(),
   description: z.string(),
   systemPrompt: z.string(),
+  emoji: z.string().nullable().optional(),
   modelId: z.string().optional(),
   toolPermissions: z.array(AgentToolPermissionInputSchema).optional(),
+  mcpPermissions: z.array(AgentMcpPermissionInputSchema).optional(),
   skillIds: z.array(z.string()).optional(),
   temperature: z.number().optional(),
   maxTokens: z.number().optional(),
@@ -105,8 +134,10 @@ export const AgentUpdateDataSchema = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
   systemPrompt: z.string().optional(),
+  emoji: z.string().nullable().optional(),
   modelId: z.string().nullable().optional(),
   toolPermissions: z.array(AgentToolPermissionInputSchema).optional(),
+  mcpPermissions: z.array(AgentMcpPermissionInputSchema).optional(),
   skillIds: z.array(z.string()).optional(),
   temperature: z.number().optional(),
   maxTokens: z.number().optional(),
