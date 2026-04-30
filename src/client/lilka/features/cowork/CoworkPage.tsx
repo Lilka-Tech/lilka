@@ -1,5 +1,7 @@
-import { type CSSProperties, type MouseEvent, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { useFileSystemIconResolver } from '@/client/lilka/features/appearance/hooks';
 import { trpc } from '@/client/lilka/service';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
 import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE } from './components/CoworkHeader';
@@ -124,6 +126,7 @@ export function CoworkPage() {
   const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
   const [favorites, setFavorites] = useState<CoworkFolderFavorite[]>(readStoredCoworkFolderFavorites);
   const [folderMenu, setFolderMenu] = useState<{ file: EnrichedFile; x: number; y: number } | null>(null);
+  const fileIconFor = useFileSystemIconResolver('cowork');
 
   const fullPath = pathSegments.join('/');
 
@@ -195,6 +198,8 @@ export function CoworkPage() {
   const filteredFiles = useMemo(() => filterBySearch(smartFiltered, searchQuery), [smartFiltered, searchQuery]);
   const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
   const favoritePaths = useMemo(() => new Set(favorites.map((favorite) => favorite.segments.join('/'))), [favorites]);
+  const iconForFile = useCallback((file: EnrichedFile): IconName => fileIconFor(file.name, file.isDirectory), [fileIconFor]);
+  const iconForFavorite = useCallback((favorite: CoworkFolderFavorite): IconName => fileIconFor(favorite.name, true), [fileIconFor]);
 
   const selectedFile = useMemo(
     () => (selectedPath ? (enriched.data?.files.find((f) => f.path === selectedPath) ?? null) : null),
@@ -287,6 +292,7 @@ export function CoworkPage() {
             buckets={buckets}
             selectedPath={selectedPath}
             favoritePaths={visibleFavoritePaths}
+            iconForFile={iconForFile}
             onSelect={(path) => {
               // Single click selects (so the chat panel context chip and
               // the duplicate-diff affordance update). Folders are opened
@@ -339,6 +345,7 @@ export function CoworkPage() {
             activePathSegments={pathSegments}
             onNavigate={navigate}
             favorites={favorites}
+            favoriteIconFor={iconForFavorite}
             onSmartFolderSelect={handleSmartFolderSelect}
             activeSmartFolderKind={activeSmartFolder}
           />
@@ -352,6 +359,7 @@ export function CoworkPage() {
                 buckets={buckets}
                 selectedPath={selectedPath}
                 favoritePaths={visibleFavoritePaths}
+                iconForFile={iconForFile}
                 onSelect={(file) => setSelectedPath(file.path)}
                 onOpenDirectory={(file) => {
                   if (file.isDirectory) navigate([...pathSegments, file.name]);

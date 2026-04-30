@@ -92,7 +92,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
   const { HttpModule } = require('@/server/shared/common/http.module');
-  const { WorkspaceToolsProvider } = require('@/server/lilka/tools/outbound/ports/tools/workspace-tools.provider');
+  const { WorkspaceToolsProvider } = require('@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider');
   const { WorkspaceToolsPermissionsSeed } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
   const { ProvidersSeed } = require('@/server/lilka/providers/outbound/seed/provider.seed');
   const { ModelPreferenceSeed } = require('@/server/lilka/user-settings/outbound/seed/model-preference.seed');
@@ -105,7 +105,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
     async onApplicationBootstrap() {}
   }
 
-  const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
+  const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 
   const allModules = [
     modules.agencies,
@@ -118,6 +118,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
     modules.tasks,
     modules.skills,
     modules.commands,
+    modules.messages,
   ];
 
   const builder = Test.createTestingModule({
@@ -211,6 +212,9 @@ describe('Streaming integration — Agent message streaming', () => {
     });
 
     await collectGeneratorResult(stream);
+
+    // Allow async message persistence to complete
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
     // Query messages directly via repository to avoid toolCalls relation issue
     const msgRepo = app.get<Repository<MessageEntity>>(getRepositoryToken(MessageEntity));

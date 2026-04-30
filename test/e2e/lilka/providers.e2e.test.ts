@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
@@ -20,8 +19,8 @@ describe('Providers E2E', () => {
 
   it('creates a provider', async () => {
     const provider = await service.createProvider({
-      name: ProviderName.OPENAI,
-      baseUrl: 'https://api.openai.com/v1',
+      name: 'custom-test-provider',
+      baseUrl: 'https://api.custom.com/v1',
     });
     expect(provider.id).toBeDefined();
     providerId = provider.id;
@@ -38,8 +37,8 @@ describe('Providers E2E', () => {
   });
 
   it('updates provider', async () => {
-    const updated = await service.updateProvider({ id: providerId, name: ProviderName.ANTHROPIC });
-    expect(updated!.name).toBe(ProviderName.ANTHROPIC);
+    const updated = await service.updateProvider({ id: providerId, name: 'custom-test-provider-updated' });
+    expect(updated!.name).toBe('custom-test-provider-updated');
   });
 
   it('deletes provider', async () => {

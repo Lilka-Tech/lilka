@@ -10,6 +10,7 @@ Business-facing descriptions of every server module and client feature — what 
 ### lilka modules
 - [agencies](server/lilka/agencies/doc.md)
 - [agents](server/lilka/agents/doc.md)
+- [appearance](server/lilka/appearance/doc.md)
 - [commands](server/lilka/commands/doc.md)
 - [filesystem](server/lilka/filesystem/doc.md)
 - [mcp](server/lilka/mcp/doc.md)

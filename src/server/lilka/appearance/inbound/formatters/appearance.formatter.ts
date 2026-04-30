@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
 import type { AppearanceIconThemeEntity } from '../../domain/entities/appearance-icon-theme.entity';
 import type { AppearancePreferenceEntity } from '../../domain/entities/appearance-preference.entity';
 import type { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
@@ -32,6 +33,7 @@ export class AppearanceFormatter {
       semver: iconTheme.semver,
       fileIcons: iconTheme.fileIcons,
       folderIcons: iconTheme.folderIcons,
+      definition: iconTheme.definition ?? undefined,
       fallback: iconTheme.fallback,
       sourceListingId: iconTheme.sourceListingId,
       createdAt: iconTheme.createdAt.toISOString(),
@@ -44,6 +46,11 @@ export class AppearanceFormatter {
       id: preferences.id,
       activeThemeId: preferences.activeThemeId,
       activeIconThemeId: preferences.activeIconThemeId,
+      colorThemeId: preferences.colorThemeId ?? preferences.activeThemeId ?? BUILTIN_COLOR_THEME_ID,
+      defaultIconThemeId: preferences.defaultIconThemeId ?? preferences.activeIconThemeId ?? BUILTIN_ICON_THEME_ID,
+      codeIconThemeId: preferences.codeIconThemeId ?? null,
+      coworkIconThemeId: preferences.coworkIconThemeId ?? null,
+      productIconThemeId: preferences.productIconThemeId ?? null,
       workspaceNavPlacement: preferences.workspaceNavPlacement,
       codeActivityPlacement: preferences.codeActivityPlacement,
       codeChatPlacement: preferences.codeChatPlacement,

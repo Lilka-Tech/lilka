@@ -10,6 +10,10 @@ export class EnvAdapter {
     return process.env.MARKETPLACE_API_URL ?? 'http://localhost:3001';
   }
 
+  get openVsxBaseUrl(): string {
+    return this.getOrDefault('OPEN_VSX_BASE_URL', 'https://open-vsx.org/api');
+  }
+
   get isProduction(): boolean {
     return process.env.NODE_ENV === 'production';
   }

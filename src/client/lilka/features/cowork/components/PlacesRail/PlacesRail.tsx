@@ -31,6 +31,7 @@ export interface PlacesRailProps {
   onSmartFolderSelect?: (kind: string) => void;
   /** Currently active smart-folder kind, if any (for highlighting). */
   activeSmartFolderKind?: string | null;
+  favoriteIconFor?: (favorite: CoworkFolderFavorite) => IconName;
 }
 
 const asideStyle: CSSProperties = {
@@ -98,7 +99,15 @@ const iconMapKeys: Readonly<Partial<Record<IconName, true>>> = {
  * `coworkRouter.smartFolders`.
  * Mirrors mock cowork-mode.jsx:52-66 + `PlaceGroup` (160-182).
  */
-export function PlacesRail({ smartFolders, activePathSegments, onNavigate, favorites, onSmartFolderSelect, activeSmartFolderKind = null }: PlacesRailProps) {
+export function PlacesRail({
+  smartFolders,
+  activePathSegments,
+  onNavigate,
+  favorites,
+  onSmartFolderSelect,
+  activeSmartFolderKind = null,
+  favoriteIconFor,
+}: PlacesRailProps) {
   return (
     <WorkspaceSidebar title="Cowork" icon="Cowork" ariaLabel="Lugares">
       <div style={asideStyle}>
@@ -108,7 +117,7 @@ export function PlacesRail({ smartFolders, activePathSegments, onNavigate, favor
               key={fav.segments.join('/')}
               item={{
                 name: fav.name,
-                icon: fav.icon,
+                icon: favoriteIconFor?.(fav) ?? fav.icon,
                 active: activeSmartFolderKind == null && segmentsEqual(fav.segments, activePathSegments),
                 onSelect: () => onNavigate(fav.segments),
               }}

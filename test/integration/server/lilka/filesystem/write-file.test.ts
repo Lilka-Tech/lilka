@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { promises as fs } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import { WriteFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/write-file.use-case';
@@ -21,7 +20,8 @@ describe('WriteFileUseCase', () => {
     } as any;
     const fileValidator = new FileValidationService(noopLogger);
     useCase = new WriteFileUseCase(noopLogger, fileValidator, noopPublisher);
-    testDir = await fs.mkdtemp(join(tmpdir(), 'lilka-fs-test-'));
+    testDir = join(process.cwd(), '.test-tmp-write-file');
+    await fs.mkdir(testDir, { recursive: true });
   });
 
   afterAll(async () => {

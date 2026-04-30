@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEvent } from 'react';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import type { EnrichedFile } from '../../types';
 import { FileTile } from './FileTile';
 
@@ -11,6 +12,7 @@ export interface FileGridProps {
   buckets: FileGridBucket[];
   selectedPath: string | null;
   favoritePaths?: ReadonlySet<string>;
+  iconForFile: (file: EnrichedFile) => IconName;
   onSelect: (path: string) => void;
   /** Optional; when set, fires on double-click (e.g. to open folders). */
   onOpen?: (path: string) => void;
@@ -39,7 +41,7 @@ const gridStyle: CSSProperties = {
  * Mirrors mock `FileGrid` (cowork-mode.jsx:224-230) with additional section
  * headers (Hoje / Ontem / Semana passada).
  */
-export function FileGrid({ buckets, selectedPath, favoritePaths, onSelect, onOpen, onFolderContextMenu }: FileGridProps) {
+export function FileGrid({ buckets, selectedPath, favoritePaths, iconForFile, onSelect, onOpen, onFolderContextMenu }: FileGridProps) {
   if (buckets.length === 0) {
     return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Pasta vazia.</div>;
   }
@@ -54,6 +56,7 @@ export function FileGrid({ buckets, selectedPath, favoritePaths, onSelect, onOpe
               <FileTile
                 key={file.path}
                 file={file}
+                iconName={iconForFile(file)}
                 selected={selectedPath === file.path}
                 favorite={file.isDirectory && favoritePaths?.has(file.path)}
                 onClick={() => onSelect(file.path)}

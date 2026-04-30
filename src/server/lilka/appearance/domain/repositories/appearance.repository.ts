@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { AppearanceExtensionEntity } from '../entities/appearance-extension.entity';
 import { AppearanceIconThemeEntity } from '../entities/appearance-icon-theme.entity';
 import { AppearancePreferenceEntity } from '../entities/appearance-preference.entity';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
@@ -14,6 +15,8 @@ export class AppearanceRepository {
     private readonly themeRepo: Repository<AppearanceThemeEntity>,
     @InjectRepository(AppearanceIconThemeEntity)
     private readonly iconThemeRepo: Repository<AppearanceIconThemeEntity>,
+    @InjectRepository(AppearanceExtensionEntity)
+    private readonly extensionRepo: Repository<AppearanceExtensionEntity>,
     @InjectRepository(AppearancePreferenceEntity)
     private readonly preferenceRepo: Repository<AppearancePreferenceEntity>,
   ) {}
@@ -29,6 +32,13 @@ export class AppearanceRepository {
     this.logger.info('listIconThemes input={}');
     const result = await this.iconThemeRepo.find({ order: { updatedAt: 'DESC' } });
     this.logger.info(`listIconThemes completed count=${result.length}`);
+    return result;
+  }
+
+  async listInstalledExtensions(): Promise<AppearanceExtensionEntity[]> {
+    this.logger.info('listInstalledExtensions input={}');
+    const result = await this.extensionRepo.find({ where: { enabled: true }, order: { updatedAt: 'DESC' } });
+    this.logger.info(`listInstalledExtensions completed count=${result.length}`);
     return result;
   }
 
@@ -66,6 +76,17 @@ export class AppearanceRepository {
 
   createIconTheme(data: Partial<AppearanceIconThemeEntity>): AppearanceIconThemeEntity {
     return this.iconThemeRepo.create(data);
+  }
+
+  createExtension(data: Partial<AppearanceExtensionEntity>): AppearanceExtensionEntity {
+    return this.extensionRepo.create(data);
+  }
+
+  async saveExtension(entity: AppearanceExtensionEntity): Promise<AppearanceExtensionEntity> {
+    this.logger.info(`saveExtension input=${entity.id}`);
+    const result = await this.extensionRepo.save(entity);
+    this.logger.info(`saveExtension completed id=${result.id}`);
+    return result;
   }
 
   async deleteTheme(id: string): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { Injectable, InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
 import { createTRPCProxyClient, httpLink } from '@trpc/client';
 import { PinoLogger } from 'nestjs-pino';
-import { AppearanceService } from '@/server/lilka/appearance/domain/use-cases/appearance.service';
+import { AppearanceArtifactImporterContract } from '@/server/lilka/appearance/domain/contracts/appearance-artifact-importer.contract';
 import { ImportPackageUseCase } from '@/server/lilka/packages/domain/use-cases/import-package.use-case';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
@@ -30,7 +30,7 @@ export class MarketplaceHttpAdapter implements MarketplaceContract {
     private readonly envAdapter: EnvAdapter,
     private readonly logger: PinoLogger,
     private readonly importPackageUseCase: ImportPackageUseCase,
-    private readonly appearanceService: AppearanceService,
+    private readonly appearanceArtifactImporter: AppearanceArtifactImporterContract,
   ) {
     this.client = createTRPCProxyClient<AppRouter>({
       links: [
@@ -92,7 +92,7 @@ export class MarketplaceHttpAdapter implements MarketplaceContract {
     const artifact = this.validateArtifact(await this.downloadPackage(input.listingId));
 
     if (artifact.type === 'theme' || artifact.type === 'iconTheme') {
-      const result = await this.appearanceService.importMarketplaceArtifact(artifact, input.listingId);
+      const result = await this.appearanceArtifactImporter.importMarketplaceArtifact(artifact, input.listingId);
       return {
         success: true,
         type: artifact.type,

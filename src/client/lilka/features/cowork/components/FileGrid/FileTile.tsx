@@ -1,10 +1,13 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import type { EnrichedFile } from '../../types';
-import { formatRelativeDate, formatSize, resolveFileVisual } from './fileVisual';
+import { formatRelativeDate, formatSize } from './fileVisual';
 
 export interface FileTileProps {
   file: EnrichedFile;
+  iconName: IconName;
   selected?: boolean;
   favorite?: boolean;
   onClick?: () => void;
@@ -23,20 +26,6 @@ const tileBase: CSSProperties = {
   alignItems: 'center',
   border: '1px solid transparent',
   background: 'transparent',
-};
-
-const thumbBase: CSSProperties = {
-  width: 64,
-  height: 80,
-  borderRadius: 8,
-  color: '#fff',
-  display: 'grid',
-  placeItems: 'center',
-  fontSize: 11,
-  fontFamily: 'var(--lk-ff-mono)',
-  fontWeight: 600,
-  boxShadow: 'var(--lk-sh-2, 0 1px 2px rgba(0,0,0,.12))',
-  position: 'relative',
 };
 
 const favoriteBadge: CSSProperties = {
@@ -62,13 +51,11 @@ const ellipsed: CSSProperties = {
 };
 
 /**
- * FileTile — 130px grid cell with coloured thumbnail, filename, size/date
+ * FileTile — 130px grid cell with themed icon thumbnail, filename, size/date
  * caption and a subtle favorite marker for starred folders.
  * Mirrors mock `FileTile` (cowork-mode.jsx:195-222).
  */
-export function FileTile({ file, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
-  const vis = resolveFileVisual(file);
-
+export function FileTile({ file, iconName, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
   return (
     <button
       type="button"
@@ -83,8 +70,7 @@ export function FileTile({ file, selected = false, favorite = false, onClick, on
       aria-pressed={selected}
       title={file.name}
     >
-      <div style={{ ...thumbBase, background: vis.bg }}>
-        {vis.ext}
+      <FileSystemIconGlyph icon={iconName} isDirectory={file.isDirectory} variant="tile" selected={selected}>
         {favorite && (
           <div
             style={{ ...favoriteBadge, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
@@ -95,7 +81,7 @@ export function FileTile({ file, selected = false, favorite = false, onClick, on
             <Icon name="StarF" size="sm" fill="currentColor" style={{ width: 8, height: 8 }} />
           </div>
         )}
-      </div>
+      </FileSystemIconGlyph>
       <div style={{ width: '100%', textAlign: 'center' }}>
         <div style={{ fontSize: 11.5, fontWeight: 500, ...ellipsed, color: 'var(--lk-fg)' }} title={file.name}>
           {file.name}
