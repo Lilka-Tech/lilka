@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+
+// --- Electron mocks ---
+
+// Capture what gets exposed via contextBridge.exposeInMainWorld
+let exposedAPIs: Record<string, unknown> = {};
+
+const mockContextBridge = {
+	exposeInMainWorld: mock((apiKey: string, api: unknown) => {
+		exposedAPIs[apiKey] = api;
+	}),
+};
+
+const mockIpcRenderer = {
+	invoke: mock(async (_channel: string) => "1.0.0"),
+};
+
+// Provide stubs for main-process exports so the global mock is complete
+// when this file is loaded before main.test.ts in the same Bun process.
+const mockApp = {
+	whenReady: () => ({ then: (cb: () => void) => { cb(); return { catch: () => {} }; } }),
+	on: () => {},
+	quit: () => {},
+	getVersion: () => "1.0.0",
+};
+
+const mockIpcMain = {
+	handle: () => {},
+};
+
+function MockBrowserWindow() {
+	return { loadURL: async () => {}, loadFile: async () => {} };
+}
+MockBrowserWindow.getAllWindows = () => [];
+
+// Register the electron mock BEFORE importing preload.ts
+// Include ALL electron exports to avoid cross-file mock conflicts in Bun
+mock.module("electron", () => ({
+	default: {
+		app: mockApp,
+		BrowserWindow: MockBrowserWindow,
+		ipcMain: mockIpcMain,
+		contextBridge: mockContextBridge,
+		ipcRenderer: mockIpcRenderer,
+	},
+	app: mockApp,
+	BrowserWindow: MockBrowserWindow,
+	ipcMain: mockIpcMain,
+	contextBridge: mockContextBridge,
+	ipcRenderer: mockIpcRenderer,
+}));
+
+// --- Helpers ---
+
+function resetState() {
+	exposedAPIs = {};
+	mockContextBridge.exposeInMainWorld.mockClear();
+	mockIpcRenderer.invoke.mockClear();
+
+	// Clear module cache so next import re-executes module-level code
+	for (const key of Object.keys(require.cache)) {
+		if (key.includes("electron/preload")) {
+			delete require.cache[key];
+		}
+	}
+}
+
+/**
+ * Imports preload.ts fresh and waits for the async initPreload to complete.
+ * Returns the exposed electronAPI object.
+ */
+async function loadPreload(): Promise<Record<string, unknown>> {
+	await import("@/client/lilka/electron/preload.js");
+
+	// initPreload is async — give it a tick to resolve the ipcRenderer.invoke promise
+	await new Promise((resolve) => setTimeout(resolve, 10));
+
+	return exposedAPIs.electronAPI as Record<string, unknown>;
+}
+
+// --- Tests ---
+
+describe("Electron Preload Script", () => {
+	beforeEach(() => {
+		resetState();
+	});
+
+	describe("contextBridge exposure", () => {
+		it("calls exposeInMainWorld exactly once with 'electronAPI' key", async () => {
+			await loadPreload();
+
+			expect(mockContextBridge.exposeInMainWorld).toHaveBeenCalledTimes(1);
+			expect(mockContextBridge.exposeInMainWorld.mock.calls[0][0]).toBe("electronAPI");
+		});
+
+		it("exposes only the electronAPI namespace — no other globals", async () => {
+			await loadPreload();
+
+			const exposedKeys = Object.keys(exposedAPIs);
+			expect(exposedKeys).toEqual(["electronAPI"]);
+		});
+	});
+
+	describe("exposed API properties", () => {
+		it("exposes platform property from process.platform", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(api.platform).toBe(process.platform);
+		});
+
+		it("exposes appVersion property retrieved via ipcRenderer", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(api.appVersion).toBe("1.0.0");
+			expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("get-app-version");
+		});
+
+		it("exposes isElectron as true", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(api.isElectron).toBe(true);
+		});
+
+		it("exposes exactly three properties: platform, appVersion, isElectron", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			const keys = Object.keys(api).sort();
+			expect(keys).toEqual(["appVersion", "isElectron", "platform"]);
+		});
+	});
+
+	describe("security — no full process object exposed", () => {
+		it("does NOT expose the full process object via electronAPI", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			// The API should have platform (a string), not the full process object
+			expect(api.process).toBeUndefined();
+			expect(api.env).toBeUndefined();
+			expect(api.exit).toBeUndefined();
+			expect(api.pid).toBeUndefined();
+		});
+
+		it("does NOT expose Node.js APIs (require, module, etc.)", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(api.require).toBeUndefined();
+			expect(api.module).toBeUndefined();
+			expect(api.Buffer).toBeUndefined();
+		});
+
+		it("does NOT expose ipcRenderer directly", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(api.ipcRenderer).toBeUndefined();
+			expect(api.send).toBeUndefined();
+			expect(api.invoke).toBeUndefined();
+		});
+
+		it("platform is a string value, not the process object itself", async () => {
+			const api = await loadPreload();
+
+			expect(api).toBeDefined();
+			expect(typeof api.platform).toBe("string");
+			// Ensure it's a primitive, not an object reference
+			expect(api.platform).not.toBeInstanceOf(Object);
+		});
+	});
+});

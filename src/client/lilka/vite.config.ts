@@ -1,10 +1,22 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
+import electron from 'vite-plugin-electron/simple';
 import { defineConfig } from 'vite';
 
 const config = defineConfig({
   root: 'src/client/lilka',
-  plugins: [react({})],
+  plugins: [
+    react({}),
+    process.env.ELECTRON === 'true' &&
+      electron({
+        main: {
+          entry: path.resolve(__dirname, 'electron/main.ts'),
+        },
+        preload: {
+          input: path.resolve(__dirname, 'electron/preload.ts'),
+        },
+      }),
+  ].filter(Boolean),
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '../../../src'),

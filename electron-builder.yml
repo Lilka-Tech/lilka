@@ -1,0 +1,31 @@
+appId: com.lilka.app
+productName: Lilka
+directories:
+  buildResources: build
+  output: dist-electron-out
+files:
+  - dist/**/*
+  - src/client/lilka/dist-electron/**/*
+  - package.json
+  - "!src/client/lilka/electron/**/*"
+  - "!src/server/**/*"
+  - "!test/**/*"
+  - "!docs/**/*"
+  - "!.claude/**/*"
+  - "!.kiro/**/*"
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip
+win:
+  target:
+    - nsis
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Development
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
