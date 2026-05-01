@@ -43,6 +43,17 @@ describe('ToolDiscoveryService', () => {
       parametersSchema: { type: 'object', properties: {} },
       execute: async () => [],
     },
+    fetch_fetch: {
+      name: 'fetch_fetch',
+      description: 'Fetch a URL through the fetch MCP server',
+      group: 'mcp',
+      parametersSchema: {
+        type: 'object',
+        properties: { url: { type: 'string', format: 'uri' } },
+        required: ['url'],
+      },
+      execute: async ({ url }: { url: string }) => [{ type: 'text', text: `fetched ${url}` }],
+    },
   };
 
   const mockRegistry = {
@@ -129,6 +140,13 @@ describe('ToolDiscoveryService', () => {
       expect(results[0].name).toBe('list_agencies');
     });
 
+    it('does not expose MCP tools through general search', () => {
+      const service = createService();
+      const results = service.search('fetch', false, ['fetch_fetch']);
+
+      expect(results).toHaveLength(0);
+    });
+
     it('returns all permitted tools when query is empty', () => {
       const service = createService();
       const results = service.search('', false, allPermissions);
@@ -199,6 +217,13 @@ describe('ToolDiscoveryService', () => {
       expect(result.error).toContain('Validation error');
     });
 
+    it('does not execute MCP tools through general execution', async () => {
+      const service = createService();
+      const result = (await service.execute('fetch_fetch', { url: 'https://example.com' }, ['fetch_fetch'])) as { error: string };
+
+      expect(result.error).toContain('execute_mcp');
+    });
+
     it('returns execution error when tool throws', async () => {
       const failRegistry = {
         ...mockRegistry,
@@ -245,6 +270,54 @@ describe('ToolDiscoveryService', () => {
       const result = (await service.execute('fail_tool', {}, [...allPermissions, 'fail_tool'])) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Execution error');
+    });
+  });
+
+  describe('findMcp', () => {
+    it('finds MCP tools for attached MCP servers', () => {
+      const service = createService();
+      const results = service.findMcp('fetch', false, ['fetch']);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('fetch_fetch');
+    });
+
+    it('ignores URL noise when finding MCP tools', () => {
+      const service = createService();
+      const results = service.findMcp('fetch https://example.com', false, ['fetch']);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('fetch_fetch');
+    });
+
+    it('returns schemas for MCP tools when requested', () => {
+      const service = createService();
+      const results = service.findMcp('fetch', true, ['fetch']);
+
+      expect(results[0].parameters).toHaveProperty('properties');
+    });
+
+    it('does not expose MCP tools from unattached servers', () => {
+      const service = createService();
+      const results = service.findMcp('fetch', false, []);
+
+      expect(results).toHaveLength(0);
+    });
+  });
+
+  describe('executeMcp', () => {
+    it('executes an attached MCP tool with external JSON Schema formats', async () => {
+      const service = createService();
+      const result = await service.executeMcp('fetch_fetch', { url: 'https://example.com' }, ['fetch']);
+
+      expect(result).toEqual([{ type: 'text', text: 'fetched https://example.com' }]);
+    });
+
+    it('denies an MCP tool from an unattached server', async () => {
+      const service = createService();
+      const result = (await service.executeMcp('fetch_fetch', { url: 'https://example.com' }, [])) as { error: string };
+
+      expect(result.error).toContain('Permission denied');
     });
   });
 });

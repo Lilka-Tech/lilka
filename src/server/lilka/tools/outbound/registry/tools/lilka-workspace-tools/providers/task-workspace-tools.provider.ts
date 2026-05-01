@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { PinoLogger } from 'nestjs-pino';
-import type { TaskEntity, TaskType } from '@/server/lilka/tasks/domain/entities/task.entity';
+import type { TaskType } from '@/server/lilka/tasks/domain/dtos/task.dto';
+import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';

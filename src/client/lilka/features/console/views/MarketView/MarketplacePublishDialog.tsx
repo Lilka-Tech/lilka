@@ -11,6 +11,7 @@ export interface MarketplacePublishDialogProps {
 }
 
 type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
+type VisualPublishMode = 'new' | 'existing';
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -20,12 +21,16 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
+  padding: 16,
+  overflow: 'auto',
   zIndex: 70,
 };
 
 const modalStyle: CSSProperties = {
-  width: 520,
-  maxWidth: '92vw',
+  width: 720,
+  maxWidth: '94vw',
+  maxHeight: 'calc(100dvh - 32px)',
+  minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
@@ -34,6 +39,7 @@ const modalStyle: CSSProperties = {
   flexDirection: 'column',
   position: 'relative',
   zIndex: 1,
+  overflow: 'hidden',
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -63,6 +69,16 @@ const typeTabsStyle: CSSProperties = {
   alignSelf: 'flex-start',
 };
 
+const modalBodyStyle: CSSProperties = {
+  flex: '1 1 auto',
+  minHeight: 0,
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 14,
+  overflowY: 'auto',
+};
+
 /**
  * MarketplacePublishDialog — materializa um snapshot via
  * `packageRouter.exportAgency/Agent/Skill` (com semver) e publica o
@@ -79,15 +95,32 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tagsRaw, setTagsRaw] = useState('');
-  const [price, setPrice] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPackaging, setIsPackaging] = useState(false);
+  const [visualMode, setVisualMode] = useState<VisualPublishMode>('new');
+  const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
+  const [themeBackground, setThemeBackground] = useState('#282a36');
+  const [themePanel, setThemePanel] = useState('#303241');
+  const [themeForeground, setThemeForeground] = useState('#f8f8f2');
+  const [themeAccent, setThemeAccent] = useState('#bd93f9');
+  const [themeBorder, setThemeBorder] = useState('#44475a');
+  const [folderSvg, setFolderSvg] = useState(DEFAULT_FOLDER_SVG);
+  const [fileSvg, setFileSvg] = useState(DEFAULT_FILE_SVG);
+  const [typescriptSvg, setTypescriptSvg] = useState(DEFAULT_TYPESCRIPT_SVG);
+  const [jsonSvg, setJsonSvg] = useState(DEFAULT_JSON_SVG);
   const themesQuery = trpc.appearanceRouter.listThemes.useQuery();
   const iconThemesQuery = trpc.appearanceRouter.listIconThemes.useQuery();
 
   const publishListing = trpc.marketplaceRouter.publishListing.useMutation({
     onSuccess: (listing) => {
       utils.marketplaceRouter.listListings.invalidate();
+      utils.appearanceRouter.listThemes.invalidate();
+      utils.appearanceRouter.listIconThemes.invalidate();
+      utils.appearanceRouter.listAvailableColorThemes.invalidate();
+      utils.appearanceRouter.listAvailableIconThemes.invalidate();
+      utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+      utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
+      utils.appearanceRouter.resolveIcons.invalidate();
       if (listing?.id) onPublished?.(listing.id);
       onClose();
     },
@@ -120,9 +153,10 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     const trimmedDescription = description.trim();
     const trimmedEntityId = entityId.trim();
     const trimmedSemver = semver.trim();
+    const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
     if (!trimmedTitle) return setErrorMessage('Título é obrigatório.');
     if (!trimmedDescription) return setErrorMessage('Descrição é obrigatória.');
-    if (!trimmedEntityId) return setErrorMessage(`ID do ${type} a empacotar é obrigatório.`);
+    if (!isVisualCreation && !trimmedEntityId) return setErrorMessage(`ID do ${type} a empacotar é obrigatório.`);
     if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Semver inválido (ex.: 1.0.0 ou 1.2.0-beta).');
 
     setIsPackaging(true);
@@ -135,14 +169,18 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             : type === 'skill'
               ? await trpcClient.packageRouter.exportSkill.query({ id: trimmedEntityId, semver: trimmedSemver })
               : type === 'theme'
-                ? await trpcClient.appearanceRouter.exportTheme.query({ id: trimmedEntityId })
-                : await trpcClient.appearanceRouter.exportIconTheme.query({ id: trimmedEntityId });
+                ? visualMode === 'new'
+                  ? await createThemeArtifact()
+                  : await trpcClient.appearanceRouter.exportTheme.query({ id: trimmedEntityId })
+                : visualMode === 'new'
+                  ? await createIconThemeArtifact()
+                  : await trpcClient.appearanceRouter.exportIconTheme.query({ id: trimmedEntityId });
       publishListing.mutate({
         type,
         title: trimmedTitle,
         description: trimmedDescription,
         tags,
-        price,
+        price: 0,
         currency: 'usd',
         packageJson,
       });
@@ -151,6 +189,56 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     } finally {
       setIsPackaging(false);
     }
+  };
+
+  const createThemeArtifact = async () => {
+    const artifact = {
+      manifestVersion: '1.0' as const,
+      type: 'theme' as const,
+      name: title.trim(),
+      description: description.trim(),
+      semver: semver.trim(),
+      modeHint: themeModeHint,
+      tokens: buildThemeTokens({
+        background: themeBackground,
+        panel: themePanel,
+        foreground: themeForeground,
+        accent: themeAccent,
+        border: themeBorder,
+      }),
+      preview: {
+        background: themeBackground,
+        foreground: themeForeground,
+        accent: themeAccent,
+      },
+    };
+    await trpcClient.appearanceRouter.createTheme.mutate({ ...artifact, apply: true });
+    return artifact;
+  };
+
+  const createIconThemeArtifact = async () => {
+    const artifact = {
+      manifestVersion: '1.0' as const,
+      type: 'iconTheme' as const,
+      name: title.trim(),
+      description: description.trim(),
+      semver: semver.trim(),
+      fileIcons: {},
+      folderIcons: {},
+      definition: buildIconThemeDefinition({
+        folderSvg,
+        fileSvg,
+        typescriptSvg,
+        jsonSvg,
+      }),
+      fallback: {
+        file: 'File' as const,
+        folder: 'Folder' as const,
+        folderOpen: 'Folder' as const,
+      },
+    };
+    await trpcClient.appearanceRouter.createIconTheme.mutate({ ...artifact, apply: true });
+    return artifact;
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
@@ -179,7 +267,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
           <div style={{ fontWeight: 600, fontSize: 13 }}>Publicar no marketplace</div>
         </div>
 
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={modalBodyStyle}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={labelStyle}>Tipo</span>
             <div style={typeTabsStyle}>
@@ -210,10 +298,41 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
               <span style={labelStyle}>{artifactLabel(type)} a empacotar</span>
-              {type === 'theme' ? (
+              {(type === 'theme' || type === 'iconTheme') && (
+                <div style={typeTabsStyle}>
+                  {[
+                    { id: 'new' as const, label: 'Criar novo' },
+                    { id: 'existing' as const, label: 'Existente' },
+                  ].map((opt) => {
+                    const active = visualMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setVisualMode(opt.id)}
+                        style={{
+                          padding: '4px 12px',
+                          height: 24,
+                          borderRadius: 4,
+                          background: active ? 'var(--lk-panel)' : 'transparent',
+                          border: 0,
+                          color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                          fontSize: 11.5,
+                          fontWeight: active ? 600 : 500,
+                          cursor: 'pointer',
+                          boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {type === 'theme' && visualMode === 'existing' ? (
                 <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
                   <option value="">Selecione um tema</option>
                   {(themesQuery.data ?? []).map((theme) => (
@@ -222,7 +341,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     </option>
                   ))}
                 </select>
-              ) : type === 'iconTheme' ? (
+              ) : type === 'iconTheme' && visualMode === 'existing' ? (
                 <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
                   <option value="">Selecione um tema de ícones</option>
                   {(iconThemesQuery.data ?? []).map((iconTheme) => (
@@ -231,11 +350,13 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                     </option>
                   ))}
                 </select>
+              ) : type === 'theme' || type === 'iconTheme' ? (
+                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>O artefato será criado com os dados abaixo.</div>
               ) : (
                 <EntityPicker type={type} value={entityId} onChange={setEntityId} />
               )}
             </div>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 130 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '0 1 130px' }}>
               <span style={labelStyle}>Semver</span>
               <input
                 value={semver}
@@ -245,6 +366,32 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               />
             </label>
           </div>
+
+          {type === 'theme' && visualMode === 'new' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))', gap: 10 }}>
+              <ColorField label="Fundo" value={themeBackground} onChange={setThemeBackground} />
+              <ColorField label="Painel" value={themePanel} onChange={setThemePanel} />
+              <ColorField label="Texto" value={themeForeground} onChange={setThemeForeground} />
+              <ColorField label="Acento" value={themeAccent} onChange={setThemeAccent} />
+              <ColorField label="Borda" value={themeBorder} onChange={setThemeBorder} />
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={labelStyle}>Modo</span>
+                <select value={themeModeHint} onChange={(event) => setThemeModeHint(event.target.value as typeof themeModeHint)} style={inputStyle}>
+                  <option value="dark">dark</option>
+                  <option value="light">light</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {type === 'iconTheme' && visualMode === 'new' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
+              <SvgField label="Pasta" value={folderSvg} onChange={setFolderSvg} />
+              <SvgField label="Arquivo" value={fileSvg} onChange={setFileSvg} />
+              <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} />
+              <SvgField label=".json" value={jsonSvg} onChange={setJsonSvg} />
+            </div>
+          )}
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={labelStyle}>Título</span>
@@ -262,21 +409,10 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
             />
           </label>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 220px' }}>
               <span style={labelStyle}>Tags (até 10, separadas por vírgula)</span>
               <input value={tagsRaw} onChange={(e) => setTagsRaw(e.target.value)} placeholder="pesquisa, análise, vendas" style={inputStyle} />
-            </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 120 }}>
-              <span style={labelStyle}>Preço (USD)</span>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={price}
-                onChange={(e) => setPrice(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-                style={inputStyle}
-              />
             </label>
           </div>
 
@@ -328,6 +464,142 @@ function EntityPicker({ type, value, onChange }: { type: ListingType; value: str
   );
 }
 
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <span style={labelStyle}>{label}</span>
+      <input type="color" value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, height: 34, padding: 4 }} />
+    </label>
+  );
+}
+
+function SvgField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <span style={labelStyle}>{label}</span>
+      <textarea rows={4} value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, height: 92, padding: 8, fontSize: 11 }} />
+    </label>
+  );
+}
+
+function buildThemeTokens({
+  background,
+  panel,
+  foreground,
+  accent,
+  border,
+}: {
+  background: string;
+  panel: string;
+  foreground: string;
+  accent: string;
+  border: string;
+}) {
+  return {
+    '--lk-bg': background,
+    '--lk-bg-2': mixHex(background, panel, 0.45),
+    '--lk-bg-3': panel,
+    '--lk-panel': panel,
+    '--lk-border': border,
+    '--lk-border-strong': mixHex(border, foreground, 0.18),
+    '--lk-divider': mixHex(background, border, 0.72),
+    '--lk-fg': foreground,
+    '--lk-fg-2': mixHex(background, foreground, 0.78),
+    '--lk-fg-3': mixHex(background, foreground, 0.58),
+    '--lk-fg-4': mixHex(background, foreground, 0.42),
+    '--lk-accent': accent,
+    '--lk-accent-2': mixHex(accent, foreground, 0.14),
+    '--lk-accent-soft': mixHex(background, accent, 0.22),
+    '--lk-accent-ring': mixHex(background, accent, 0.34),
+    '--lk-ok': '#50fa7b',
+    '--lk-ok-soft': mixHex(background, '#50fa7b', 0.18),
+    '--lk-run': '#f1fa8c',
+    '--lk-run-soft': mixHex(background, '#f1fa8c', 0.18),
+    '--lk-err': '#ff5555',
+    '--lk-err-soft': mixHex(background, '#ff5555', 0.18),
+    '--lk-info': '#8be9fd',
+    '--lk-info-soft': mixHex(background, '#8be9fd', 0.18),
+  };
+}
+
+function buildIconThemeDefinition({
+  folderSvg,
+  fileSvg,
+  typescriptSvg,
+  jsonSvg,
+}: {
+  folderSvg: string;
+  fileSvg: string;
+  typescriptSvg: string;
+  jsonSvg: string;
+}) {
+  return {
+    iconDefinitions: {
+      file: { iconPath: toSvgDataUri(fileSvg) },
+      folder: { iconPath: toSvgDataUri(folderSvg) },
+      folderOpen: { iconPath: toSvgDataUri(folderSvg) },
+      typescript: { iconPath: toSvgDataUri(typescriptSvg) },
+      json: { iconPath: toSvgDataUri(jsonSvg) },
+      markdown: { iconPath: toSvgDataUri(DEFAULT_MARKDOWN_SVG) },
+    },
+    file: 'file',
+    folder: 'folder',
+    folderExpanded: 'folderOpen',
+    fileExtensions: {
+      ts: 'typescript',
+      tsx: 'typescript',
+      json: 'json',
+      md: 'markdown',
+      mdx: 'markdown',
+    },
+    fileNames: {
+      'package.json': 'json',
+      'tsconfig.json': 'json',
+    },
+    folderNames: {
+      src: 'folder',
+      test: 'folder',
+      tests: 'folder',
+    },
+    folderNamesExpanded: {},
+    languageIds: {
+      typescript: 'typescript',
+      typescriptreact: 'typescript',
+      json: 'json',
+      markdown: 'markdown',
+    },
+    fonts: [],
+  };
+}
+
+function toSvgDataUri(svg: string): string {
+  const trimmed = svg.trim();
+  if (!trimmed.startsWith('<svg')) throw new Error('SVG inválido: o desenho deve começar com <svg.');
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(trimmed)))}`;
+}
+
+function mixHex(a: string, b: string, amount: number): string {
+  const left = hexToRgb(a);
+  const right = hexToRgb(b);
+  if (!left || !right) return a;
+  const mix = (x: number, y: number) => Math.round(x + (y - x) * amount);
+  return rgbToHex(mix(left.r, right.r), mix(left.g, right.g), mix(left.b, right.b));
+}
+
+function hexToRgb(value: string): { r: number; g: number; b: number } | null {
+  const normalized = value.replace('#', '').trim();
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return null;
+  return {
+    r: Number.parseInt(normalized.slice(0, 2), 16),
+    g: Number.parseInt(normalized.slice(2, 4), 16),
+    b: Number.parseInt(normalized.slice(4, 6), 16),
+  };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
 function artifactLabel(type: ListingType): string {
   if (type === 'agency') return 'Agência';
   if (type === 'agent') return 'Agente';
@@ -335,3 +607,13 @@ function artifactLabel(type: ListingType): string {
   if (type === 'theme') return 'Tema';
   return 'Tema de ícones';
 }
+
+const DEFAULT_FOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#bd93f9" d="M6 16a6 6 0 0 1 6-6h15l6 6h19a6 6 0 0 1 6 6v3H6z"/><path fill="#8be9fd" d="M6 24h52v25a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z"/></svg>`;
+
+const DEFAULT_FILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f8f8f2" d="M16 6h23l9 9v43H16z"/><path fill="#d6d6d0" d="M39 6v11h9"/></svg>`;
+
+const DEFAULT_TYPESCRIPT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#3178c6" d="M8 8h48v48H8z"/><path fill="#fff" d="M18 25h25v6h-9v21h-7V31h-9z"/></svg>`;
+
+const DEFAULT_JSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#f1fa8c" d="M16 6h24l8 8v44H16z"/><path fill="#282a36" d="M25 42c-4 0-7-3-7-8s3-8 7-8v5c-1 0-2 1-2 3s1 3 2 3zm14 0v-5c1 0 2-1 2-3s-1-3-2-3v-5c4 0 7 3 7 8s-3 8-7 8z"/></svg>`;
+
+const DEFAULT_MARKDOWN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#8be9fd" d="M8 12h48v40H8z"/><path fill="#282a36" d="M16 40V24h6l5 6 5-6h6v16h-6v-8l-5 6-5-6v8zm28 0 8-8h-5v-8h-6v8h-5z"/></svg>`;

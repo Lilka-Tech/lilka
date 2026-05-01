@@ -21,7 +21,7 @@ import { AgentResponseDto } from "@/server/lilka/agents/inbound/response-dtos/ag
 import { QueryAgentByIdInput, MutationCreateAgentInput, MutationUpdateAgentInput } from "@/server/lilka/agents/domain/dtos/agent.dto";
 import { AppearanceResponseDto } from "../../lilka/appearance/inbound/routers/../response-dtos/appearance.response-dto";
 import { ListMarketplaceAppearanceExtensionsInput, CreateThemeInput, UpdateThemeInput, AppearanceIdInput, CreateIconThemeInput, UpdateIconThemeInput, UpdateWorkspacePreferencesInput, UpdateAppearanceSettingsInput, AppearanceSpaceInput, ImportMarketplaceArtifactInput, ImportLocalAppearanceExtensionInput, InstallMarketplaceAppearanceExtensionInput } from "../../lilka/appearance/inbound/routers/../../domain/dtos/appearance.dto";
-import { ResolveIconInputSchema } from "@/server/shared/schemas/appearance-schemas";
+import { ResolveIconInputSchema, ResolveIconsInputSchema } from "@/server/shared/schemas/appearance-schemas";
 import { MutationUploadAttachmentInput } from "../../lilka/attachments/inbound/routers/../../domain/dtos/attachment.dto";
 import { AttachmentResponseDto } from "../../lilka/attachments/inbound/routers/../response-dtos/attachment.response-dto";
 import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "../../lilka/billing/inbound/routers/../../domain/dtos/billing.dto";
@@ -224,9 +224,16 @@ const appRouter = t.router({
     getEffectiveColorTheme: publicProcedure
       .output(AppearanceResponseDto.ResolvedColorTheme)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getEffectiveProductIconTheme: publicProcedure
+      .output(AppearanceResponseDto.ProductIconThemeManifest)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     resolveIcon: publicProcedure
       .input(ResolveIconInputSchema)
       .output(AppearanceResponseDto.ResolvedIcon)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveIcons: publicProcedure
+      .input(ResolveIconsInputSchema)
+      .output(AppearanceResponseDto.ResolvedIconList)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     exportTheme: publicProcedure
       .input(AppearanceIdInput)

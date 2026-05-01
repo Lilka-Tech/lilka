@@ -19,8 +19,8 @@ describe('FireWebhookTriggerUseCase', () => {
         }),
       } as any,
       {
-        create: async (data: any) => {
-          createdTask = data;
+        createAgencyTask: async (agencyId: string, input: string) => {
+          createdTask = { type: 'agency', agencyId, input };
           return [{ id: 'task-1' }, null];
         },
       } as any,
@@ -46,7 +46,7 @@ describe('FireWebhookTriggerUseCase', () => {
           webhookSecret: 'secret',
         }),
       } as any,
-      { create: async () => [{ id: 'task-1' }, null] } as any,
+      { createAgencyTask: async () => [{ id: 'task-1' }, null] } as any,
     );
 
     await expect(useCase.execute('deploy', {}, 'wrong')).rejects.toThrow('Invalid webhook secret');

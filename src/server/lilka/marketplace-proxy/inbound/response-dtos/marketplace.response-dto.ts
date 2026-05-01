@@ -3,9 +3,8 @@ import {
   BrowseListingsOutputSchema,
   InstallPackageInputSchema,
   InstallPackageOutputSchema,
-  ListingDetailSchema,
+  ListingSummarySchema,
   PublishListingInputSchema,
-  PublishListingOutputSchema,
   SearchListingsInputSchema,
 } from '../../domain/dtos/marketplace.dto';
 
@@ -14,9 +13,9 @@ export class MarketplaceResponseDto {
   static BrowseListingsOutput = BrowseListingsOutputSchema;
   static SearchListingsInput = SearchListingsInputSchema;
   static SearchListingsOutput = BrowseListingsOutputSchema;
-  static ListingDetail = ListingDetailSchema;
+  static ListingDetail = ListingSummarySchema;
   static PublishListingInput = PublishListingInputSchema;
-  static PublishListingOutput = PublishListingOutputSchema;
+  static PublishListingOutput = ListingSummarySchema;
   static InstallPackageInput = InstallPackageInputSchema;
   static InstallPackageOutput = InstallPackageOutputSchema;
 }

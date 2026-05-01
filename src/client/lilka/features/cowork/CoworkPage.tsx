@@ -1,8 +1,9 @@
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
-import { useFileSystemIconResolver } from '@/client/lilka/features/appearance/hooks';
+import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { trpc } from '@/client/lilka/service';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
 import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE } from './components/CoworkHeader';
 import { DiffPreview } from './components/DiffPreview';
@@ -198,7 +199,19 @@ export function CoworkPage() {
   const filteredFiles = useMemo(() => filterBySearch(smartFiltered, searchQuery), [smartFiltered, searchQuery]);
   const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
   const favoritePaths = useMemo(() => new Set(favorites.map((favorite) => favorite.segments.join('/'))), [favorites]);
+  const iconTargets = useMemo<FileSystemIconTarget[]>(
+    () =>
+      filteredFiles.map((file) => ({
+        key: file.path,
+        name: file.name,
+        isDirectory: file.isDirectory,
+        path: file.path,
+      })),
+    [filteredFiles],
+  );
+  const resolvedIcons = useResolvedFileSystemIcons('cowork', iconTargets);
   const iconForFile = useCallback((file: EnrichedFile): IconName => fileIconFor(file.name, file.isDirectory), [fileIconFor]);
+  const resolvedIconForFile = useCallback((file: EnrichedFile): ResolvedIcon | undefined => resolvedIcons.get(file.path), [resolvedIcons]);
   const iconForFavorite = useCallback((favorite: CoworkFolderFavorite): IconName => fileIconFor(favorite.name, true), [fileIconFor]);
 
   const selectedFile = useMemo(
@@ -256,7 +269,29 @@ export function CoworkPage() {
 
   const filesColumn = (() => {
     if (pathSegments.length === 0) {
-      return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Escolha um lugar na barra lateral para começar.</div>;
+      return (
+        <div
+          style={{
+            maxWidth: 460,
+            width: 'min(460px, 100%)',
+            margin: '56px auto',
+            padding: 24,
+            boxSizing: 'border-box',
+            textAlign: 'center',
+            color: 'var(--lk-fg-3)',
+            fontSize: 12.5,
+            lineHeight: 1.55,
+          }}
+        >
+          <div style={{ display: 'inline-flex', color: 'var(--lk-accent)', marginBottom: 10 }}>
+            <Icon name="Folder" size="lg" />
+          </div>
+          <div style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Escolha uma origem para organizar</div>
+          <div>
+            Use Locais, Favoritos ou Pastas inteligentes para abrir uma pasta. Depois selecione arquivos para comparar, favoritar ou enviar contexto ao chat.
+          </div>
+        </div>
+      );
     }
     if (enriched.isLoading) {
       return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>;
@@ -293,6 +328,7 @@ export function CoworkPage() {
             selectedPath={selectedPath}
             favoritePaths={visibleFavoritePaths}
             iconForFile={iconForFile}
+            resolvedIconForFile={resolvedIconForFile}
             onSelect={(path) => {
               // Single click selects (so the chat panel context chip and
               // the duplicate-diff affordance update). Folders are opened
@@ -320,7 +356,7 @@ export function CoworkPage() {
   })();
 
   return (
-    <div style={rootStyle}>
+    <div className="lk-cowork-root" style={rootStyle}>
       <PlacesRail
         smartFolders={smartFolders.data?.folders ?? []}
         activePathSegments={pathSegments}
@@ -331,7 +367,7 @@ export function CoworkPage() {
         activeSmartFolderKind={activeSmartFolder}
       />
 
-      <div style={mainColumnStyle}>
+      <div className="lk-cowork-main" style={mainColumnStyle}>
         <CoworkHeader
           pathSegments={pathSegments}
           onNavigate={navigate}
@@ -349,8 +385,8 @@ export function CoworkPage() {
           onGroupModeChange={setGroupMode}
         />
 
-        <div style={bodyStyle}>
-          <div style={gridColumnStyle}>
+        <div className="lk-cowork-body" style={bodyStyle}>
+          <div className="lk-cowork-grid" style={gridColumnStyle}>
             {viewMode === 'grid' && filesColumn}
             {viewMode === 'list' && pathSegments.length === 0 && filesColumn}
             {viewMode === 'list' && pathSegments.length > 0 && (
@@ -360,6 +396,7 @@ export function CoworkPage() {
                 selectedPath={selectedPath}
                 favoritePaths={visibleFavoritePaths}
                 iconForFile={iconForFile}
+                resolvedIconForFile={resolvedIconForFile}
                 onSelect={(file) => setSelectedPath(file.path)}
                 onOpenDirectory={(file) => {
                   if (file.isDirectory) navigate([...pathSegments, file.name]);

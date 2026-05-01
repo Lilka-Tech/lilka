@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AgencyContract } from '../contracts/agency.contract';
+import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
@@ -54,7 +54,7 @@ export class ExecuteTaskUseCase {
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly stream: TaskStreamService,
     private readonly taskProgressSerializer: TaskProgressSerializerContract,
-    private readonly queryVersionsByAgencyUseCase?: QueryVersionsByAgencyUseCase,
+    private readonly agencyVersionQuery?: AgencyVersionQueryContract,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -241,7 +241,7 @@ export class ExecuteTaskUseCase {
   }
 
   private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
-    const versions = this.queryVersionsByAgencyUseCase ? await this.queryVersionsByAgencyUseCase.execute(agencyId) : [];
+    const versions = this.agencyVersionQuery ? await this.agencyVersionQuery.queryByAgency(agencyId) : [];
     const current = versions.find((version) => version.isCurrent) ?? versions[0] ?? null;
     const agentVersions: AgentVersionSnapshot[] = steps.map((step) => ({
       stepId: step.id,
@@ -381,6 +381,7 @@ export class ExecuteTaskUseCase {
         ...progressChunk,
         stepId: step.id,
         stepName: step.name,
+        agentName: step.agent.name ?? step.name,
       });
     }
   }
@@ -410,6 +411,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
+      agentName: step.agent.name ?? step.name,
       type: 'step-start',
       attempt,
       maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
@@ -422,6 +424,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
+      agentName: step.agent.name ?? step.name,
       type: 'step-done',
       attempt,
       maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
@@ -434,6 +437,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
+      agentName: step.agent.name ?? step.name,
       type: 'quality-gate-result',
       passed: result.passed,
       feedback: result.feedback,

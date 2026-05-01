@@ -5,7 +5,7 @@ import { AppTab } from './tabs/AppTab';
 import { ModelsTab } from './tabs/ModelsTab';
 import { ProvidersTab } from './tabs/ProvidersTab';
 
-type SettingsTabId = 'appearance' | 'models' | 'providers';
+type SettingsTabId = 'app' | 'models' | 'providers';
 
 interface SettingsTab {
   id: SettingsTabId;
@@ -14,7 +14,7 @@ interface SettingsTab {
 }
 
 const TABS: readonly SettingsTab[] = [
-  { id: 'appearance', label: 'Aparência', icon: 'Settings' },
+  { id: 'app', label: 'App', icon: 'Settings' },
   { id: 'models', label: 'Modelos', icon: 'Model' },
   { id: 'providers', label: 'Providers', icon: 'Tool' },
 ];
@@ -50,7 +50,7 @@ const tabButtonStyle: CSSProperties = {
 };
 
 export function SettingsView() {
-  const [tab, setTab] = useState<SettingsTabId>('appearance');
+  const [tab, setTab] = useState<SettingsTabId>('app');
   const tabRefs = useRef<Map<SettingsTabId, HTMLButtonElement>>(new Map());
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentId: SettingsTabId) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -68,7 +68,7 @@ export function SettingsView() {
         <Icon name="Settings" size="md" />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 650 }}>Configurações</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Temas, ícones, modelos e providers.</div>
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Layout local, modelos e providers.</div>
         </div>
       </header>
 
@@ -117,7 +117,7 @@ export function SettingsView() {
         aria-labelledby={`settings-tab-${tab}`}
         style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 22 }}
       >
-        {tab === 'appearance' ? <AppTab /> : null}
+        {tab === 'app' ? <AppTab /> : null}
         {tab === 'models' ? <ModelsTab /> : null}
         {tab === 'providers' ? <ProvidersTab /> : null}
       </div>

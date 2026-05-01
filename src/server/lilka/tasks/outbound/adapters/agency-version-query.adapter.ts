@@ -1,0 +1,25 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
+import { AgencyVersionQueryContract } from '../../domain/contracts/agency-version-query.contract';
+import type { AgencyVersionRecord } from '../../domain/dtos/task.dto';
+
+@Injectable()
+export class AgencyVersionQueryAdapter implements AgencyVersionQueryContract {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly queryVersionsByAgencyUseCase: QueryVersionsByAgencyUseCase,
+  ) {}
+
+  async queryByAgency(agencyId: string): Promise<AgencyVersionRecord[]> {
+    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
+    const versions = await this.queryVersionsByAgencyUseCase.execute(agencyId);
+    const result = versions.map((version) => ({
+      id: version.id,
+      versionLabel: version.versionLabel,
+      isCurrent: version.isCurrent,
+    }));
+    this.logger.info(`completed count=${result.length}`);
+    return result;
+  }
+}

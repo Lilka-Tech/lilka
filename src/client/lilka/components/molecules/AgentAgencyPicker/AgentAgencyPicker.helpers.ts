@@ -11,6 +11,8 @@ export interface PickerEntry {
   avatar: string;
 }
 
+export const DEFAULT_CHAT_AGENT_NAMES = ['Assistente Geral', 'General Assistant', 'Turbo'] as const;
+
 const AGENT_GLYPHS = ['A', 'AI', 'L', 'LM', 'AG'];
 
 /** Stable string hash -> 32-bit unsigned int (FNV-1a). */
@@ -42,4 +44,12 @@ export function buildEntry(args: { id: string; name: string; role: string; kind:
     color: deriveColor(args.id, args.kind),
     avatar: args.emoji?.trim() || deriveAvatar(args.id, args.kind),
   };
+}
+
+export function findDefaultChatAgent<T extends { id: string; name: string }>(agents: T[]): T | null {
+  for (const defaultName of DEFAULT_CHAT_AGENT_NAMES) {
+    const match = agents.find((agent) => agent.name.toLowerCase() === defaultName.toLowerCase());
+    if (match) return match;
+  }
+  return agents[0] ?? null;
 }

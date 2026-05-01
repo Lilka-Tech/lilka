@@ -1,6 +1,6 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { ResolveIconInputSchema } from '@/server/shared/schemas/appearance-schemas';
+import { ResolveIconInputSchema, ResolveIconsInputSchema } from '@/server/shared/schemas/appearance-schemas';
 import {
   AppearanceIdInput,
   AppearanceSpaceInput,
@@ -180,6 +180,11 @@ export class AppearanceRouter {
   @Query({ input: ResolveIconInputSchema, output: AppearanceResponseDto.ResolvedIcon })
   async resolveIcon(@Input() input: z.infer<typeof ResolveIconInputSchema>) {
     return this.appearanceService.resolveIcon(input);
+  }
+
+  @Query({ input: ResolveIconsInputSchema, output: AppearanceResponseDto.ResolvedIconList })
+  async resolveIcons(@Input() input: z.infer<typeof ResolveIconsInputSchema>) {
+    return this.appearanceService.resolveIcons(input);
   }
 
   @Query({ input: AppearanceIdInput, output: AppearanceResponseDto.ThemeArtifact })

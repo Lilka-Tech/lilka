@@ -1,24 +1,21 @@
 import type { PinoLogger } from 'nestjs-pino';
 import type { MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
-import {
-  AppearanceMarketplaceCatalogContract,
-  type AppearanceMarketplaceInstallCandidate,
-} from '../../domain/contracts/appearance-marketplace-catalog.contract';
+import { AppearanceMarketplaceCatalogContract } from '../../domain/contracts/appearance-marketplace-catalog.contract';
+import type { AppearanceMarketplaceInstallCandidate, ListAppearanceMarketplaceExtensionsQuery } from '../../domain/dtos/appearance.dto';
 
-export class CompositeAppearanceMarketplaceCatalogAdapter extends AppearanceMarketplaceCatalogContract {
+export class CompositeAppearanceMarketplaceCatalogAdapter implements AppearanceMarketplaceCatalogContract {
   private readonly sources: AppearanceMarketplaceCatalogContract[];
 
   constructor(
     sources: AppearanceMarketplaceCatalogContract[],
     private readonly logger: PinoLogger,
   ) {
-    super();
     this.sources = sources;
   }
 
-  async listAppearanceExtensions(): Promise<MarketplaceAppearanceExtension[]> {
+  async listAppearanceExtensions(input?: ListAppearanceMarketplaceExtensionsQuery): Promise<MarketplaceAppearanceExtension[]> {
     this.logger.info(`listAppearanceExtensions input={}`);
-    const results = await Promise.allSettled(this.sources.map((source) => source.listAppearanceExtensions()));
+    const results = await Promise.allSettled(this.sources.map((source) => source.listAppearanceExtensions(input)));
     const extensions: MarketplaceAppearanceExtension[] = [];
     const seenIds = new Set<string>();
 

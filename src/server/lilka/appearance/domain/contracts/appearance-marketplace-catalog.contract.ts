@@ -1,12 +1,7 @@
-import type { InstalledAppearanceExtension, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
-
-export interface AppearanceMarketplaceInstallCandidate {
-  extension: MarketplaceAppearanceExtension;
-  installedExtension?: InstalledAppearanceExtension;
-  warnings?: string[];
-}
+import type { MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
+import type { AppearanceMarketplaceInstallCandidate, ListAppearanceMarketplaceExtensionsQuery } from '../dtos/appearance.dto';
 
 export abstract class AppearanceMarketplaceCatalogContract {
-  abstract listAppearanceExtensions(): Promise<MarketplaceAppearanceExtension[]>;
+  abstract listAppearanceExtensions(input?: ListAppearanceMarketplaceExtensionsQuery): Promise<MarketplaceAppearanceExtension[]>;
   abstract findInstallCandidate(id: string): Promise<AppearanceMarketplaceInstallCandidate | null>;
 }

@@ -8,7 +8,7 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { TopBar } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
@@ -397,15 +397,7 @@ export function SkillsView() {
   return (
     <>
       <TopBar
-        title={
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-              <span style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Skills</span>
-            </div>
-            <div style={{ marginTop: 2, color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.35 }}>Capacidades e instruções reutilizáveis.</div>
-          </div>
-        }
+        title={<TopBarTitle icon="Sparkles" title="Skills" subtitle="Capacidades e instruções reutilizáveis." />}
         tabs={[
           { id: 'local', label: 'Biblioteca', icon: 'Sparkles', count: skills.length },
           { id: 'groups', label: 'Grupos', icon: 'Layers', count: groups.length },

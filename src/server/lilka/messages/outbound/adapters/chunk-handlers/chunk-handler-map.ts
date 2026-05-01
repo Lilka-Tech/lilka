@@ -26,6 +26,7 @@ export class ChunkHandlerMapFactory {
     map.set('finish-step', step);
     map.set('tool-call', new ToolHandler());
     map.set('tool-result', new ToolHandler());
+    map.set('tool-error', new ToolHandler());
     map.set('error', new ErrorChunkHandler());
     map.set('finish', new PassthroughHandler());
 

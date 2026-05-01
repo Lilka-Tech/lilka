@@ -27,7 +27,7 @@ export interface StepCardProps {
 
 /**
  * StepCard — kanban row entry for a single (agent, step) execution slot.
- * Mirrors mock `StepCard` (execution.jsx:14-61). Duration/tokens/cost are
+ * Mirrors mock `StepCard` (execution.jsx:14-61). Duration/tokens are
  * intentionally omitted — the server does not track them per-step today
  * (documented on ExecutionTab). Hidden fields stay out of the layout so the
  * card doesn't render empty mono slots.

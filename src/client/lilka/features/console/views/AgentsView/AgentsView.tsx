@@ -2,16 +2,15 @@ import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { TopBar } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import { AgentConfigView } from './AgentConfigView';
 
-const AGENTS_RAIL_W = 280;
+const AGENTS_RAIL_W = 'clamp(220px, 24vw, 280px)';
 
 const splitStyle: CSSProperties = {
   flex: 1,
@@ -35,12 +34,16 @@ const dialogBackdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
+  padding: 16,
+  overflow: 'auto',
   zIndex: 75,
 };
 
 const dialogStyle: CSSProperties = {
   width: 640,
-  maxWidth: '92vw',
+  maxWidth: '94vw',
+  maxHeight: 'calc(100dvh - 32px)',
+  minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
@@ -49,6 +52,7 @@ const dialogStyle: CSSProperties = {
   flexDirection: 'column',
   position: 'relative',
   zIndex: 1,
+  overflow: 'hidden',
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -58,6 +62,16 @@ const backdropButtonStyle: CSSProperties = {
   background: 'transparent',
   cursor: 'default',
   padding: 0,
+};
+
+const dialogBodyStyle: CSSProperties = {
+  flex: '1 1 auto',
+  minHeight: 0,
+  overflowY: 'auto',
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
 };
 
 interface NewAgentDialogProps {
@@ -138,7 +152,7 @@ function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
           <div style={{ fontWeight: 600, fontSize: 13 }}>Novo agente</div>
         </div>
 
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={dialogBodyStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Redator técnico" style={inputStyle} />
@@ -224,11 +238,7 @@ export function AgentsView({ onOpenSkills }: { onOpenSkills?: () => void }) {
   return (
     <>
       <TopBar
-        title={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, overflow: 'hidden' }}>
-            <Breadcrumb items={['Agentes', selected?.name ?? '…']} />
-          </div>
-        }
+        title={<TopBarTitle icon="Agents" title="Agentes" subtitle="Configure identidade, modelo e capacidades." />}
         right={
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewAgentOpen(true)}>
             Novo agente

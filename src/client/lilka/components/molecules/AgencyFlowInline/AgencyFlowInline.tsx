@@ -13,8 +13,8 @@ export interface AgencyFlowInlineProps {
    *  - `agents.length` when every step is finished (all done).
    */
   activeIdx: number;
-  /** Optional aggregate metrics rendered on the right (mono). */
-  metrics?: { duration: string; cost: string };
+  /** Optional aggregate duration rendered on the right (mono). */
+  metrics?: { duration: string };
 }
 
 /**
@@ -84,11 +84,7 @@ export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: Age
         }}
       />
 
-      {metrics && (
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>
-          {metrics.duration} · {metrics.cost}
-        </div>
-      )}
+      {metrics && <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{metrics.duration}</div>}
     </div>
   );
 }

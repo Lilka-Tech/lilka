@@ -1,6 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 
-export type ConsoleNavId = 'agencies' | 'agents' | 'skills' | 'tools' | 'mcp' | 'triggers' | 'market' | 'settings';
+export type ConsoleNavId = 'agencies' | 'agents' | 'skills' | 'tools' | 'mcp' | 'triggers' | 'market' | 'appearance' | 'ai';
 
 export interface ConsoleNavItem {
   id: ConsoleNavId;
@@ -16,7 +16,8 @@ export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   { id: 'mcp', label: 'MCP', icon: 'Web' },
   { id: 'triggers', label: 'Triggers', icon: 'Bolt' },
   { id: 'market', label: 'Marketplace', icon: 'Market' },
-  { id: 'settings', label: 'Configurações', icon: 'Settings' },
+  { id: 'appearance', label: 'Aparência', icon: 'Settings' },
+  { id: 'ai', label: 'AI', icon: 'Model' },
 ];
 
 export const CONSOLE_NAV_STORAGE_KEY = 'lilka:consoleNav';
@@ -33,11 +34,13 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
   value === 'mcp' ||
   value === 'triggers' ||
   value === 'market' ||
-  value === 'settings';
+  value === 'appearance' ||
+  value === 'ai';
 
 export const readStoredConsoleNav = (): ConsoleNavId => {
   try {
     const raw = localStorage.getItem(CONSOLE_NAV_STORAGE_KEY);
+    if (raw === 'settings') return 'appearance';
     return isConsoleNavId(raw) ? raw : DEFAULT_CONSOLE_NAV;
   } catch {
     return DEFAULT_CONSOLE_NAV;

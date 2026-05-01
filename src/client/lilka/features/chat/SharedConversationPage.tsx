@@ -24,6 +24,10 @@ const headerStyle: CSSProperties = {
   background: 'var(--lk-panel)',
 };
 
+const shareTokenMinLength = 16;
+const shareTokenMaxLength = 128;
+const shareLoadingTimeoutMs = 8000;
+
 /**
  * Read-only view of a shared conversation snapshot. Opened via
  * `/share/:token`. Renders messages in the same style as the main /chat
@@ -33,10 +37,13 @@ const headerStyle: CSSProperties = {
 export function SharedConversationPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const rawToken = token?.trim() ?? '';
+  const isTokenFormatValid = rawToken.length >= shareTokenMinLength && rawToken.length <= shareTokenMaxLength;
 
-  const shareQuery = trpc.conversationRouter.resolveShareLink.useQuery({ token: token ?? '' }, { enabled: !!token, retry: false });
+  const shareQuery = trpc.conversationRouter.resolveShareLink.useQuery({ token: rawToken }, { enabled: isTokenFormatValid, retry: false });
   const [messages, setMessages] = useState<NonNullable<typeof shareQuery.data>['messages']>([]);
   const [nextCursor, setNextCursor] = useState<number | null>(null);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const forkMutation = trpc.conversationRouter.forkFromShare.useMutation();
 
   useEffect(() => {
@@ -45,11 +52,27 @@ export function SharedConversationPage() {
     setNextCursor(shareQuery.data.nextCursor);
   }, [shareQuery.data]);
 
+  useEffect(() => {
+    if (!isTokenFormatValid || !shareQuery.isLoading) {
+      setLoadingTimedOut(false);
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setLoadingTimedOut(true), shareLoadingTimeoutMs);
+    return () => window.clearTimeout(timeout);
+  }, [isTokenFormatValid, shareQuery.isLoading]);
+
   if (!token) {
     return <Fallback title="Link inválido" message="Token ausente na URL." />;
   }
+  if (!isTokenFormatValid) {
+    return <Fallback title="Link inválido" message="Este endereço não tem um token de compartilhamento válido." />;
+  }
+  if (loadingTimedOut) {
+    return <Fallback title="Não foi possível abrir o link" message="A validação demorou mais que o esperado. Tente novamente em alguns instantes." />;
+  }
   if (shareQuery.isLoading) {
-    return <Fallback title="Carregando" message="Abrindo conversa compartilhada…" />;
+    return <ShareSkeleton />;
   }
   if (shareQuery.error) {
     return <Fallback title="Link indisponível" message={shareQuery.error.message} />;
@@ -62,7 +85,7 @@ export function SharedConversationPage() {
 
   const handleFork = async () => {
     try {
-      const result = await forkMutation.mutateAsync({ token });
+      const result = await forkMutation.mutateAsync({ token: rawToken });
       navigate(`/chat?conversation=${result.id}`);
     } catch (err) {
       // TODO: surface via toast — keeping minimal UI for now
@@ -72,7 +95,7 @@ export function SharedConversationPage() {
 
   const loadMore = async () => {
     if (nextCursor == null) return;
-    const page = await trpcClient.conversationRouter.resolveShareLink.query({ token, cursor: nextCursor, limit: 100 });
+    const page = await trpcClient.conversationRouter.resolveShareLink.query({ token: rawToken, cursor: nextCursor, limit: 100 });
     setMessages((prev) => [...prev, ...page.messages]);
     setNextCursor(page.nextCursor);
   };
@@ -102,6 +125,35 @@ export function SharedConversationPage() {
               Carregar mais
             </Button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ShareSkeleton() {
+  const lineStyle: CSSProperties = {
+    height: 10,
+    borderRadius: 999,
+    background: 'var(--lk-border)',
+    opacity: 0.65,
+  };
+
+  return (
+    <div style={rootStyle} aria-live="polite" aria-busy="true">
+      <div style={headerStyle}>
+        <Icon name="Chat" size="md" />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>Abrindo conversa compartilhada</div>
+          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Validando o link recebido.</div>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '32px 20px', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ width: '100%', maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <div style={{ ...lineStyle, width: '38%' }} />
+          <div style={{ ...lineStyle, width: '100%', height: 72, borderRadius: 8 }} />
+          <div style={{ ...lineStyle, width: '86%', height: 56, borderRadius: 8, alignSelf: 'flex-end' }} />
+          <div style={{ ...lineStyle, width: '94%', height: 72, borderRadius: 8 }} />
         </div>
       </div>
     </div>

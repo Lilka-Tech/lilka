@@ -16,12 +16,16 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
+  padding: 16,
+  overflow: 'auto',
   zIndex: 75,
 };
 
 const modalStyle: CSSProperties = {
   width: 480,
   maxWidth: '92vw',
+  maxHeight: 'calc(100dvh - 32px)',
+  minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
@@ -30,6 +34,7 @@ const modalStyle: CSSProperties = {
   flexDirection: 'column',
   position: 'relative',
   zIndex: 1,
+  overflow: 'hidden',
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -39,6 +44,16 @@ const backdropButtonStyle: CSSProperties = {
   background: 'transparent',
   cursor: 'default',
   padding: 0,
+};
+
+const modalBodyStyle: CSSProperties = {
+  flex: '1 1 auto',
+  minHeight: 0,
+  overflowY: 'auto',
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
 };
 
 /**
@@ -107,7 +122,7 @@ export function NewAgencyDialog({ onClose, onCreated }: NewAgencyDialogProps) {
           <div style={{ fontWeight: 600, fontSize: 13 }}>Nova agência</div>
         </div>
 
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={modalBodyStyle}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Pesquisa de mercado" style={inputStyle} />

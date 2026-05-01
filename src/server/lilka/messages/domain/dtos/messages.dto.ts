@@ -61,10 +61,15 @@ export type ToolPermissionInput = {
   tool?: { name: string } | null;
 };
 
+export type McpPermissionInput = {
+  mcp?: { name: string } | null;
+};
+
 export type ToolSetBuildOptions = {
   currentDepth?: number;
   maxDepth?: number;
   subagentToolNames?: string[];
+  mcpPermissions?: McpPermissionInput[];
 };
 
 export type AgentSnapshot = {
@@ -77,6 +82,7 @@ export type AgentSnapshot = {
   presencePenalty?: number;
   frequencyPenalty?: number;
   toolPermissions?: ToolPermissionInput[];
+  mcpPermissions?: McpPermissionInput[];
   model?: ModelSnapshot;
 };
 

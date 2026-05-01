@@ -1,16 +1,26 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
 
+type MarketplacePreviewItem = ListingSummary & {
+  sourceLabel?: string;
+  installed?: boolean;
+  installable?: boolean;
+  active?: boolean;
+  appearanceThemeId?: string;
+  appearanceIconThemeId?: string;
+  installUnavailableReason?: string;
+};
+
 export interface MarketplacePreviewDialogProps {
-  item: ListingSummary;
+  item: MarketplacePreviewItem;
   isInstalling?: boolean;
   installError?: string | null;
   onClose: () => void;
-  onInstall: (item: ListingSummary) => void;
+  onInstall: (item: MarketplacePreviewItem) => void;
 }
 
 const backdropStyle: CSSProperties = {
@@ -19,6 +29,8 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
+  padding: 16,
+  overflow: 'auto',
   zIndex: 70,
 };
 
@@ -34,7 +46,8 @@ const backdropButtonStyle: CSSProperties = {
 const modalStyle: CSSProperties = {
   width: 720,
   maxWidth: '94vw',
-  maxHeight: '88vh',
+  maxHeight: 'calc(100dvh - 32px)',
+  minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
@@ -56,7 +69,7 @@ const labelStyle: CSSProperties = {
 
 const metricGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
   gap: 10,
 };
 
@@ -80,9 +93,28 @@ const protectedStyle: CSSProperties = {
   lineHeight: 1.45,
 };
 
+const modalBodyStyle: CSSProperties = {
+  flex: '1 1 auto',
+  minHeight: 0,
+  padding: 16,
+  overflowY: 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 16,
+};
+
 export function MarketplacePreviewDialog({ item, isInstalling = false, installError, onClose, onInstall }: MarketplacePreviewDialogProps) {
-  const actionLabel = item.type === 'theme' || item.type === 'iconTheme' ? 'Instalar e aplicar' : item.price > 0 ? 'Comprar e instalar' : 'Baixar e instalar';
-  const purchases = item.price > 0 ? item.downloadCount : 0;
+  const isAppearanceSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
+  const actionLabel = item.active
+    ? 'Ativo'
+    : isAppearanceSelection
+      ? 'Aplicar'
+      : item.installed
+        ? 'Instalado'
+        : item.type === 'theme' || item.type === 'iconTheme'
+          ? 'Instalar e aplicar'
+          : 'Instalar';
+  const installDisabled = isInstalling || item.active === true || (!isAppearanceSelection && item.installed === true) || item.installable === false;
 
   return (
     <div style={backdropStyle}>
@@ -110,13 +142,21 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           <Chip tone={item.type === 'agency' ? 'accent' : 'default'} style={{ fontSize: 10, height: 18 }}>
             {kindLabel(item.type)}
           </Chip>
+          {item.sourceLabel && <Chip style={{ fontSize: 10, height: 18 }}>{item.sourceLabel}</Chip>}
           <Button size="sm" leftIcon={<Icon name="X" size="sm" />} onClick={onClose} disabled={isInstalling}>
             Fechar
           </Button>
         </div>
 
-        <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: item.type === 'agency' ? '1fr 260px' : '1fr', gap: 14, alignItems: 'stretch' }}>
+        <div style={modalBodyStyle}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: item.type === 'agency' ? 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' : '1fr',
+              gap: 14,
+              alignItems: 'stretch',
+            }}
+          >
             <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={labelStyle}>Descrição pública</div>
               <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55 }}>{item.description}</div>
@@ -139,13 +179,13 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
           <div style={metricGridStyle}>
             <Metric label="Uso" value={item.downloadCount} detail="instalações" />
-            <Metric label="Compras" value={purchases} detail={item.price > 0 ? 'pagas' : 'produto gratuito'} />
             <Metric label="Comentários" value={0} detail="públicos" />
+            <Metric label="Fonte" value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
           </div>
 
           <div style={protectedStyle}>
             <Icon name="Lock" size="sm" />
-            <span>Prompts, steps, comandos, skills internas e pacote exportado ficam fechados até a compra ou instalação pelo marketplace.</span>
+            <span>Prompts, steps, comandos, skills internas e pacote exportado ficam fechados no preview público.</span>
           </div>
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -178,15 +218,29 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
               {installError}
             </div>
           )}
+          {!installError && item.installable === false && item.installUnavailableReason && (
+            <div
+              style={{
+                color: 'var(--lk-err)',
+                background: 'var(--lk-err-soft)',
+                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 12,
+              }}
+            >
+              {item.installUnavailableReason}
+            </div>
+          )}
         </div>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 600 }}>{item.price === 0 ? 'Free' : formatPrice(item.price, item.currency)}</div>
+        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 12, fontWeight: 600 }}>{item.sourceLabel ?? kindLabel(item.type)}</div>
           <div style={{ flex: 1 }} />
           <Button size="sm" onClick={onClose} disabled={isInstalling}>
             Cancelar
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => onInstall(item)} disabled={isInstalling}>
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => onInstall(item)} disabled={installDisabled}>
             {isInstalling ? 'Instalando…' : actionLabel}
           </Button>
         </div>
@@ -195,11 +249,11 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
   );
 }
 
-function Metric({ label, value, detail }: { label: string; value: number; detail: string }) {
+function Metric({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
   return (
     <div style={metricStyle}>
       <div style={labelStyle}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 650, marginTop: 5 }}>{value}</div>
+      <div style={{ fontSize: 20, fontWeight: 650, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
       <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>{detail}</div>
     </div>
   );
@@ -211,12 +265,4 @@ function kindLabel(kind: ListingSummary['type']): string {
   if (kind === 'skill') return 'skill';
   if (kind === 'theme') return 'tema';
   return 'ícones';
-}
-
-function formatPrice(price: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 0 }).format(price);
-  } catch {
-    return `${currency.toUpperCase()} ${price}`;
-  }
 }

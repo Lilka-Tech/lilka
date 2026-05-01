@@ -80,6 +80,7 @@ export class AppearanceResponseDto {
   static ResolvedColorTheme = ResolvedColorThemeSchema;
   static AppearanceSettings = AppearanceSettingsSchema;
   static ResolvedIcon = ResolvedIconSchema;
+  static ResolvedIconList = z.array(ResolvedIconSchema);
   static Preferences = AppearancePreferencesResponse;
   static ActiveAppearance = ActiveAppearanceResponse;
   static ImportMarketplaceArtifact = ImportMarketplaceArtifactResponse;

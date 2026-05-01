@@ -1,39 +1,38 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { VsCodeColorThemeDefinitionSchema, type VsCodeIconThemeDefinition, VsCodeIconThemeDefinitionSchema } from '@/server/shared/schemas/appearance-schemas';
-import {
-  AppearanceExtensionPackageInstallerContract,
-  type InstallAppearanceExtensionPackageInput,
-} from '../../domain/contracts/appearance-extension-package-installer.contract';
+import { AppearanceExtensionPackageInstallerContract } from '../../domain/contracts/appearance-extension-package-installer.contract';
+import type { InstallAppearanceExtensionPackageInput } from '../../domain/dtos/appearance.dto';
 import { AppearanceExtensionPackageMapper } from '../mappers/appearance-extension-package.mapper';
 import { VsCodeExtensionManifestSchema, type VsCodeThemeContribution } from '../types/vscode-extension-manifest.type';
 
 const execFileAsync = promisify(execFile);
 export const APPEARANCE_EXTENSIONS_ROOT = path.join(homedir(), '.lilka', 'appearance', 'extensions');
-const BLOCKED_MANIFEST_FIELDS = ['main', 'browser', 'module', 'exports', 'bin', 'activationEvents', 'scripts', 'extensionDependencies', 'extensionPack'];
-const ALLOWED_CONTRIBUTES = new Set(['themes', 'iconThemes', 'productIconThemes']);
+const BLOCKED_MANIFEST_FIELDS = ['browser', 'module', 'exports', 'bin', 'extensionDependencies', 'extensionPack'];
 const ALLOWED_EXTENSIONS = new Set(['.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ttf', '.otf', '.woff', '.woff2']);
+const MAX_VSIX_BYTES = 25 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 2048;
 
 @Injectable()
-export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPackageInstallerContract {
-  private static readonly SVG_UNSAFE_PATTERN =
-    /<script\b|on[a-z]+\s*=|<foreignObject\b|(?:xlink:)?href\s*=\s*["'](?:https?:|file:|data:|\/\/)|url\s*\(\s*["']?(?:https?:|file:|data:|\/\/)/i;
+export class AppearanceExtensionFilesystemAdapter implements AppearanceExtensionPackageInstallerContract {
+  private static readonly SVG_UNSAFE_PATTERN = /<script\b|[\s<]on[a-z]+\s*=|<foreignObject\b|url\s*\(\s*["']?(?:https?:|file:|data:|\/\/)/i;
+  private static readonly SVG_HREF_PATTERN = /(?:xlink:)?href\s*=\s*["']([^"']+)["']/gi;
+  private static readonly SVG_SAFE_DATA_IMAGE_PATTERN = /^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+  private static readonly SVG_SAFE_DATA_IMAGE_VALUE_PATTERN = /data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+/gi;
 
   constructor(
     private readonly logger: PinoLogger,
     private readonly mapper: AppearanceExtensionPackageMapper,
-  ) {
-    super();
-  }
+  ) {}
 
   async installLocalPackage(input: InstallAppearanceExtensionPackageInput) {
     this.logger.info({ sourcePath: input.sourcePath }, 'Installing local appearance extension package');
-    const packageRoot = await this.preparePackageRoot(input.sourcePath);
+    const packageRoot = await this.preparePackageRoot(input);
     try {
       const manifest = await this.readManifest(packageRoot.rootPath);
       const referencedFiles = new Set<string>(['package.json']);
@@ -43,6 +42,7 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
       await mkdir(APPEARANCE_EXTENSIONS_ROOT, { recursive: true });
       await rm(installPath, { force: true, recursive: true });
       await this.copyReferencedFiles(packageRoot.rootPath, installPath, referencedFiles);
+      await writeFile(path.join(installPath, 'package.json'), JSON.stringify(manifest, null, 2));
       return {
         extension: this.mapper.toInstalledExtension(manifest, installPath, parsed.iconDefinitions, parsed.colorDefinitions),
         warnings: [],
@@ -52,8 +52,13 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
     }
   }
 
-  private async preparePackageRoot(sourcePath: string): Promise<{ rootPath: string; cleanupPath?: string }> {
-    const resolvedSource = path.resolve(sourcePath);
+  private async preparePackageRoot(input: InstallAppearanceExtensionPackageInput): Promise<{ rootPath: string; cleanupPath?: string }> {
+    if (this.isRemoteUrl(input.sourcePath)) {
+      if (input.source !== 'remote') throw new BadRequestException('Remote VSIX import is only available through trusted marketplace sources');
+      return this.prepareRemotePackage(input.sourcePath);
+    }
+
+    const resolvedSource = path.resolve(input.sourcePath);
     const sourceStat = await stat(resolvedSource);
     if (sourceStat.isDirectory()) {
       if (await this.exists(path.join(resolvedSource, 'package.json'))) return { rootPath: resolvedSource };
@@ -61,10 +66,36 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
       throw new BadRequestException('VSIX rejected: package.json was not found');
     }
     if (!sourceStat.isFile()) throw new BadRequestException('Appearance extension package must be a VSIX file or local directory');
-    if (sourceStat.size > 25 * 1024 * 1024) throw new BadRequestException('VSIX rejected: package archive is too large');
-    this.validateArchiveEntries(await this.listArchiveEntries(resolvedSource));
+    if (sourceStat.size > MAX_VSIX_BYTES) throw new BadRequestException('VSIX rejected: package archive is too large');
+    return this.prepareArchivePackage(resolvedSource);
+  }
+
+  private async prepareRemotePackage(sourceUrl: string): Promise<{ rootPath: string; cleanupPath?: string }> {
+    const url = this.parseRemoteUrl(sourceUrl);
     const tempPath = await mkdtemp(path.join(tmpdir(), 'lilka-appearance-extension-'));
-    await execFileAsync('unzip', ['-q', resolvedSource, '-d', tempPath], { maxBuffer: 1024 * 1024 });
+    try {
+      const response = await fetch(url, {
+        headers: { accept: 'application/octet-stream' },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) throw new BadRequestException(`VSIX rejected: remote package download failed: ${response.status}`);
+      const contentLength = Number(response.headers.get('content-length') ?? 0);
+      if (contentLength > MAX_VSIX_BYTES) throw new BadRequestException('VSIX rejected: package archive is too large');
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > MAX_VSIX_BYTES) throw new BadRequestException('VSIX rejected: package archive is too large');
+      const archivePath = path.join(tempPath, 'extension.vsix');
+      await writeFile(archivePath, buffer);
+      return await this.prepareArchivePackage(archivePath, tempPath);
+    } catch (error) {
+      await rm(tempPath, { force: true, recursive: true });
+      throw error;
+    }
+  }
+
+  private async prepareArchivePackage(archivePath: string, cleanupPath?: string): Promise<{ rootPath: string; cleanupPath?: string }> {
+    this.validateArchiveEntries(await this.listArchiveEntries(archivePath));
+    const tempPath = cleanupPath ?? (await mkdtemp(path.join(tmpdir(), 'lilka-appearance-extension-')));
+    await execFileAsync('unzip', ['-q', archivePath, '-d', tempPath], { maxBuffer: 1024 * 1024 });
     if (await this.exists(path.join(tempPath, 'package.json'))) return { rootPath: tempPath, cleanupPath: tempPath };
     if (await this.exists(path.join(tempPath, 'extension', 'package.json'))) return { rootPath: path.join(tempPath, 'extension'), cleanupPath: tempPath };
     throw new BadRequestException('VSIX rejected: package.json was not found');
@@ -84,13 +115,12 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
 
   private validateArchiveEntries(entries: string[]): void {
     if (entries.length === 0) throw new BadRequestException('VSIX rejected: archive is empty');
-    if (entries.length > 512) throw new BadRequestException('VSIX rejected: archive has too many files');
+    if (entries.length > MAX_ARCHIVE_ENTRIES) throw new BadRequestException('VSIX rejected: archive has too many files');
     const seen = new Set<string>();
     for (const entry of entries) {
       const normalized = this.normalizePackagePath(entry);
       if (seen.has(normalized)) throw new BadRequestException(`VSIX rejected: duplicate package path ${entry}`);
       seen.add(normalized);
-      if (!normalized.endsWith('/') && !this.isAllowedStaticFile(normalized)) throw new BadRequestException(`VSIX rejected: unsupported file ${entry}`);
     }
   }
 
@@ -98,12 +128,6 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
     const rawObject = this.parseJsonObject(await this.readJsonFile(packageRoot, 'package.json'), 'package.json');
     for (const field of BLOCKED_MANIFEST_FIELDS) {
       if (field in rawObject) throw new BadRequestException(`VSIX rejected: package.json contains ${field}`);
-    }
-    const contributes = rawObject.contributes;
-    if (contributes && typeof contributes === 'object' && !Array.isArray(contributes)) {
-      for (const key of Object.keys(contributes)) {
-        if (!ALLOWED_CONTRIBUTES.has(key)) throw new BadRequestException(`VSIX rejected: contributes.${key} is not supported`);
-      }
     }
     const parsed = VsCodeExtensionManifestSchema.safeParse(rawObject);
     if (!parsed.success) throw new BadRequestException('VSIX rejected: package.json manifest is invalid');
@@ -184,7 +208,13 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
 
   private async assertSafeSvg(fullPath: string, relativePath: string): Promise<void> {
     const raw = await readFile(fullPath, 'utf8');
-    if (AppearanceExtensionFilesystemAdapter.SVG_UNSAFE_PATTERN.test(raw)) {
+    for (const match of raw.matchAll(AppearanceExtensionFilesystemAdapter.SVG_HREF_PATTERN)) {
+      const href = match[1].trim();
+      if (href.startsWith('#') || AppearanceExtensionFilesystemAdapter.SVG_SAFE_DATA_IMAGE_PATTERN.test(href)) continue;
+      throw new BadRequestException(`VSIX rejected: SVG contains unsafe content: ${relativePath}`);
+    }
+    const rawWithoutSafeDataImages = raw.replace(AppearanceExtensionFilesystemAdapter.SVG_SAFE_DATA_IMAGE_VALUE_PATTERN, 'data:image/png;base64,');
+    if (AppearanceExtensionFilesystemAdapter.SVG_UNSAFE_PATTERN.test(rawWithoutSafeDataImages)) {
       throw new BadRequestException(`VSIX rejected: SVG contains unsafe content: ${relativePath}`);
     }
   }
@@ -244,6 +274,25 @@ export class AppearanceExtensionFilesystemAdapter extends AppearanceExtensionPac
 
   private hasControlCharacter(value: string): boolean {
     return [...value].some((char) => char.charCodeAt(0) <= 31);
+  }
+
+  private isRemoteUrl(value: string): boolean {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' || url.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }
+
+  private parseRemoteUrl(value: string): string {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'https:') throw new Error('Only HTTPS is allowed');
+      return url.toString();
+    } catch {
+      throw new BadRequestException('VSIX rejected: remote package URL is invalid');
+    }
   }
 
   private async exists(filePath: string): Promise<boolean> {

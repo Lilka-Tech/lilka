@@ -19,6 +19,8 @@ const baseTheme: IconThemeManifest = {
       src: { iconPath: './src.svg' },
       srcOpen: { iconPath: './src-open.svg' },
       fontIcon: { fontCharacter: '\\ea60', fontId: 'test-font' },
+      inlineSvg: { iconPath: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' },
+      inlinePng: { iconPath: 'data:image/png;base64,iVBORw0KGgo=' },
       unsafe: { iconPath: 'https://example.com/icon.svg' },
       empty: {},
     },
@@ -109,6 +111,44 @@ describe('AppearanceIconThemeResolverService', () => {
       fontFamily: 'test-font',
       character: '\\ea60',
       label: 'fontIcon',
+    });
+  });
+
+  test('keeps safe inline SVG data URIs for local custom icon themes', () => {
+    const result = resolve(
+      { kind: 'file', name: 'custom.inline', extension: 'inline' },
+      {
+        ...baseTheme,
+        definition: {
+          ...baseTheme.definition!,
+          fileExtensions: { inline: 'inlineSvg' },
+        },
+      },
+    );
+
+    expect(result).toEqual({
+      type: 'svg',
+      src: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=',
+      label: 'inlineSvg',
+    });
+  });
+
+  test('keeps safe inline raster image data URIs for local custom icon themes', () => {
+    const result = resolve(
+      { kind: 'file', name: 'custom.png', extension: 'png' },
+      {
+        ...baseTheme,
+        definition: {
+          ...baseTheme.definition!,
+          fileExtensions: { png: 'inlinePng' },
+        },
+      },
+    );
+
+    expect(result).toEqual({
+      type: 'image',
+      src: 'data:image/png;base64,iVBORw0KGgo=',
+      label: 'inlinePng',
     });
   });
 

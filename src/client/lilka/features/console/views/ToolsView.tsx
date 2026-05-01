@@ -35,19 +35,21 @@ type ToolSection = {
 const rootStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
+  minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
+  overflow: 'hidden',
 };
 
 const headerStyle: CSSProperties = {
   flexShrink: 0,
   borderBottom: '1px solid var(--lk-border)',
-  padding: '14px 20px',
+  padding: '18px 22px 14px',
   display: 'flex',
-  alignItems: 'flex-start',
+  alignItems: 'center',
   justifyContent: 'space-between',
-  gap: 16,
+  gap: 12,
   flexWrap: 'wrap',
 };
 
@@ -61,9 +63,13 @@ const toolbarStyle: CSSProperties = {
 
 const contentStyle: CSSProperties = {
   flex: 1,
+  flexBasis: 0,
   minHeight: 0,
-  overflow: 'auto',
-  padding: 20,
+  minWidth: 0,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  padding: '18px 22px 28px',
+  scrollPaddingBottom: 28,
   display: 'flex',
   flexDirection: 'column',
   gap: 14,
@@ -74,7 +80,8 @@ const sectionStyle: CSSProperties = {
   borderRadius: 8,
   background: 'var(--lk-panel)',
   boxShadow: 'var(--lk-sh-1)',
-  overflow: 'hidden',
+  overflow: 'clip',
+  flexShrink: 0,
 };
 
 const sectionHeaderStyle: CSSProperties = {
@@ -87,9 +94,9 @@ const sectionHeaderStyle: CSSProperties = {
 
 const cardGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
-  gap: 12,
-  padding: 14,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))',
+  gap: 8,
+  padding: 12,
 };
 
 const toolCardStyle: CSSProperties = {
@@ -97,10 +104,20 @@ const toolCardStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   background: 'var(--lk-bg-2)',
-  padding: 14,
+  padding: '10px 12px',
   display: 'flex',
-  flexDirection: 'column',
+  alignItems: 'flex-start',
   gap: 10,
+};
+
+const stateBoxStyle: CSSProperties = {
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12.5,
+  lineHeight: 1.5,
+  padding: '14px 16px',
 };
 
 export function ToolsView() {
@@ -114,19 +131,22 @@ export function ToolsView() {
   const sourceOptions = useMemo(() => ['all', ...Array.from(new Set(tools.map((tool) => tool.source).filter(Boolean))).sort()], [tools]);
   const sections = useMemo(() => groupTools(tools, groups, search, sourceFilter), [groups, search, sourceFilter, tools]);
   const visibleCount = sections.reduce((sum, section) => sum + section.items.length, 0);
+  const loadError = toolsQuery.error ?? groupsQuery.error;
 
   return (
-    <div style={rootStyle}>
-      <div style={headerStyle}>
-        <div style={{ minWidth: 220, maxWidth: 620 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <Icon name="Tool" size="md" style={{ color: 'var(--lk-accent)' }} />
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, lineHeight: 1.25 }}>Tools</h1>
-            <Chip className="lk-mono">{visibleCount}</Chip>
+    <section style={rootStyle} aria-label="Tools do Console">
+      <header style={headerStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 260px' }}>
+          <Icon name="Tool" size="md" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 16, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Tools</div>
+              <Chip className="lk-mono">{visibleCount}</Chip>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.35 }}>
+              Ferramentas executáveis que agentes podem invocar durante uma execução.
+            </div>
           </div>
-          <p style={{ margin: '5px 0 0', color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.45 }}>
-            Ferramentas executáveis que agentes podem invocar durante uma execução.
-          </p>
         </div>
         <search style={toolbarStyle} aria-label="Filtros de tools">
           <div style={{ position: 'relative', minWidth: 220 }}>
@@ -141,17 +161,22 @@ export function ToolsView() {
             ))}
           </select>
         </search>
-      </div>
+      </header>
 
       <div style={contentStyle}>
-        {toolsQuery.isLoading || groupsQuery.isLoading ? <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando tools...</div> : null}
-        {!toolsQuery.isLoading && sections.length === 0 ? (
-          <div style={{ color: 'var(--lk-fg-3)', fontSize: 13 }}>Nenhuma tool encontrada.</div>
+        {toolsQuery.isLoading || groupsQuery.isLoading ? <div style={stateBoxStyle}>Carregando tools...</div> : null}
+        {loadError ? (
+          <div style={{ ...stateBoxStyle, color: 'var(--lk-err)' }}>
+            Não foi possível carregar as tools. Confirme se o backend Lilka está rodando em `localhost:3000` e tente novamente.
+          </div>
+        ) : null}
+        {!toolsQuery.isLoading && !groupsQuery.isLoading && !loadError && sections.length === 0 ? (
+          <div style={stateBoxStyle}>Nenhuma tool encontrada.</div>
         ) : (
           sections.map((section) => <ToolSectionView key={section.id} section={section} />)
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -169,17 +194,20 @@ function ToolSectionView({ section }: { section: ToolSection }) {
       <div style={cardGridStyle}>
         {section.items.map((tool) => (
           <article key={tool.id} style={toolCardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <div className="lk-mono" style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {tool.name}
+            <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', marginTop: 2, flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+                <div className="lk-mono" style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, fontWeight: 700, overflowWrap: 'anywhere' }}>
+                  {tool.name}
+                </div>
+                <Chip tone={tool.isActive === false ? 'default' : 'ok'}>{tool.isActive === false ? 'inativa' : 'ativa'}</Chip>
               </div>
-              <Chip tone={tool.isActive === false ? 'default' : 'ok'}>{tool.isActive === false ? 'inativa' : 'ativa'}</Chip>
-            </div>
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.45 }}>{tool.description}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
-              <Chip className="lk-mono">{tool.source}</Chip>
-              {tool.version ? <Chip className="lk-mono">v{tool.version}</Chip> : null}
-              {tool.parametersSchema ? <Chip>schema</Chip> : null}
+              <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.4, marginTop: 4, overflowWrap: 'anywhere' }}>{tool.description}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                <Chip className="lk-mono">{tool.source}</Chip>
+                {tool.version ? <Chip className="lk-mono">v{tool.version}</Chip> : null}
+                {tool.parametersSchema ? <Chip>schema</Chip> : null}
+              </div>
             </div>
           </article>
         ))}

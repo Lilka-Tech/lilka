@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { BUILTIN_COLOR_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';
@@ -22,13 +23,13 @@ function readStoredTheme(): Theme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
-  const activeAppearance = trpc.appearanceRouter.getActiveAppearance.useQuery(undefined, { staleTime: 30_000 });
+  const effectiveColorTheme = trpc.appearanceRouter.getEffectiveColorTheme.useQuery(undefined, { staleTime: 30_000 });
   const appliedTokenNames = useRef<string[]>([]);
-  const activeTheme = activeAppearance.data?.theme ?? null;
+  const activeTheme = effectiveColorTheme.data?.id === BUILTIN_COLOR_THEME_ID ? null : (effectiveColorTheme.data ?? null);
 
   useEffect(() => {
     const root = document.documentElement;
-    const effectiveTheme = activeTheme?.modeHint ?? theme;
+    const effectiveTheme = activeTheme?.uiTheme === 'vs-light' || activeTheme?.uiTheme === 'hc-light' ? 'light' : activeTheme ? 'dark' : theme;
     root.classList.toggle('dark', effectiveTheme === 'dark');
     root.style.colorScheme = effectiveTheme;
 

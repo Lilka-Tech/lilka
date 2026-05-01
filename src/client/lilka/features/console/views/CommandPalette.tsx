@@ -258,15 +258,26 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
                 </>
               )}
               <Command.Item
-                value="configuracoes settings preferencias aparencia temas icones providers modelos"
+                value="aparencia temas icones cores vscode symbols dracula"
                 onSelect={() => {
-                  onNavigate('settings');
+                  onNavigate('appearance');
                   onClose();
                 }}
                 style={itemStyle}
               >
                 <Icon name="Settings" size="sm" />
-                <span>Configurações</span>
+                <span>Aparência</span>
+              </Command.Item>
+              <Command.Item
+                value="ai modelos providers model provider inteligencia artificial llm"
+                onSelect={() => {
+                  onNavigate('ai');
+                  onClose();
+                }}
+                style={itemStyle}
+              >
+                <Icon name="Model" size="sm" />
+                <span>AI</span>
               </Command.Item>
             </Command.Group>
 

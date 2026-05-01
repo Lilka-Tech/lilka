@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
-import { DiscoveryTools, EXECUTE_TOOL_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../registry/tools/discovery-tools/discovery.config';
+import {
+  DiscoveryTools,
+  EXECUTE_MCP_SCHEMA,
+  EXECUTE_TOOL_SCHEMA,
+  FIND_MCP_SCHEMA,
+  SEARCH_TOOLS_SCHEMA,
+} from '../registry/tools/discovery-tools/discovery.config';
 
 @Injectable()
 export class DiscoveryToolSetBuilder {
@@ -11,8 +17,8 @@ export class DiscoveryToolSetBuilder {
     private readonly discoveryService: ToolDiscoveryService,
   ) {}
 
-  build(permittedNames: string[]): ToolSet {
-    this.logger.info(`input=permittedNames.length=${permittedNames.length}`);
+  build(permittedNames: string[], permittedMcpNames: string[] = []): ToolSet {
+    this.logger.info(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     return {
       // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
       search_tools: tool({
@@ -24,8 +30,24 @@ export class DiscoveryToolSetBuilder {
       execute_tool: tool({
         description: DiscoveryTools.execute_tool.description,
         inputSchema: jsonSchema(EXECUTE_TOOL_SCHEMA),
-        execute: async ({ name, args }) => this.discoveryService.execute(name, args ?? {}, permittedNames),
+        execute: async (input) => this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames),
+      }),
+      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
+      find_mcp: tool({
+        description: DiscoveryTools.find_mcp.description,
+        inputSchema: jsonSchema(FIND_MCP_SCHEMA),
+        execute: async ({ query, include_schema }) => this.discoveryService.findMcp(query, include_schema ?? false, permittedMcpNames),
+      }),
+      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
+      execute_mcp: tool({
+        description: DiscoveryTools.execute_mcp.description,
+        inputSchema: jsonSchema(EXECUTE_MCP_SCHEMA),
+        execute: async (input) => this.discoveryService.executeMcp(input.name, this.extractToolArgs(input), permittedMcpNames),
       }),
     };
+  }
+
+  private extractToolArgs(input: { args?: Record<string, unknown>; parameters?: Record<string, unknown> }): Record<string, unknown> {
+    return input.args ?? input.parameters ?? {};
   }
 }

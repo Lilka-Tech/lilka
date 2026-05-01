@@ -7,13 +7,11 @@ import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
 import type { MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 import { AppearanceArtifactImporterContract } from '../../domain/contracts/appearance-artifact-importer.contract';
-import {
-  AppearanceMarketplaceCatalogContract,
-  type AppearanceMarketplaceInstallCandidate,
-} from '../../domain/contracts/appearance-marketplace-catalog.contract';
+import { AppearanceMarketplaceCatalogContract } from '../../domain/contracts/appearance-marketplace-catalog.contract';
+import type { AppearanceMarketplaceInstallCandidate, ListAppearanceMarketplaceExtensionsQuery } from '../../domain/dtos/appearance.dto';
 
 @Injectable()
-export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketplaceCatalogContract {
+export class LilkaMarketplaceAppearanceCatalogAdapter implements AppearanceMarketplaceCatalogContract {
   private readonly client: ReturnType<typeof createTRPCProxyClient<AppRouter>>;
   private cachedExtensions: MarketplaceAppearanceExtension[] | null = null;
   private cacheTimestamp = 0;
@@ -24,22 +22,22 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
     private readonly moduleRef: ModuleRef,
     private readonly logger: PinoLogger,
   ) {
-    super();
     this.client = createTRPCProxyClient<AppRouter>({
       links: [httpLink({ url: `${this.env.marketplaceUrl}/trpc` })],
     });
   }
 
-  async listAppearanceExtensions(): Promise<MarketplaceAppearanceExtension[]> {
+  async listAppearanceExtensions(input?: ListAppearanceMarketplaceExtensionsQuery): Promise<MarketplaceAppearanceExtension[]> {
     this.logger.info('lilkaMarketplace.listAppearanceExtensions input={}');
+    if (input?.source && input.source !== 'lilka-marketplace') return [];
 
     if (this.cachedExtensions && Date.now() - this.cacheTimestamp < LilkaMarketplaceAppearanceCatalogAdapter.CACHE_TTL_MS) {
       this.logger.info(`lilkaMarketplace.listAppearanceExtensions cached count=${this.cachedExtensions.length}`);
-      return this.cachedExtensions;
+      return this.filterExtensions(this.cachedExtensions, input);
     }
 
     try {
-      const result = await this.client.listingRouter.browseListings.query({ page: 1, limit: 50, type: 'theme' });
+      const result = await this.client.listingRouter.browseListings.query({ page: 1, limit: 50 });
       const themeListings = result.listings.filter((listing) => listing.type === 'theme' || listing.type === 'iconTheme');
 
       const extensions: MarketplaceAppearanceExtension[] = themeListings.map((listing) => ({
@@ -51,6 +49,8 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
         version: '1.0.0',
         source: 'lilka-marketplace' as const,
         categories: [listing.type === 'iconTheme' ? ('icon-theme' as const) : ('color-theme' as const)],
+        downloadCount: listing.downloadCount,
+        publishedAt: listing.publishedAt ?? listing.createdAt,
         compatible: true,
         installed: false,
         installable: true,
@@ -59,10 +59,10 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
       this.cachedExtensions = extensions;
       this.cacheTimestamp = Date.now();
       this.logger.info(`lilkaMarketplace.listAppearanceExtensions completed count=${extensions.length}`);
-      return extensions;
+      return this.filterExtensions(extensions, input);
     } catch (error) {
       this.logger.error(`lilkaMarketplace.listAppearanceExtensions error=${error}`);
-      return this.cachedExtensions ?? [];
+      return this.filterExtensions(this.cachedExtensions ?? [], input);
     }
   }
 
@@ -117,5 +117,15 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
         warnings: [`Lilka Marketplace install failed: ${message}`],
       };
     }
+  }
+
+  private filterExtensions(extensions: MarketplaceAppearanceExtension[], input?: ListAppearanceMarketplaceExtensionsQuery): MarketplaceAppearanceExtension[] {
+    const query = input?.query?.trim().toLowerCase();
+    return extensions
+      .filter((extension) => {
+        if (!query) return true;
+        return [extension.displayName, extension.name, extension.publisher, extension.description].filter(Boolean).join(' ').toLowerCase().includes(query);
+      })
+      .slice(0, input?.limit ?? extensions.length);
   }
 }

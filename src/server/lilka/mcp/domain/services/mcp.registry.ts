@@ -6,7 +6,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { McpEntity } from '../entities/mcp.entity';
 
-const MCP_CONNECTION_TIMEOUT_MS = 10_000;
+const MCP_CONNECTION_TIMEOUT_MS = 30_000;
 
 @Injectable()
 export class McpRegistry {
@@ -51,6 +51,7 @@ export class McpRegistry {
       await this.registerMcpTools(mcp, client);
     } catch (err) {
       this.logger.error(`Failed to connect MCP ${mcp.name}`, err);
+      client.close().catch(() => {});
       throw err;
     }
   }

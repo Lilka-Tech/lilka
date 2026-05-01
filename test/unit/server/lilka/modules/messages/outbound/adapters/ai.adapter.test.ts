@@ -17,7 +17,7 @@ describe('AiAdapter', () => {
   });
 
   it('builds progressive discovery tools even when the agent has no tool permissions', async () => {
-    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[] } } | undefined;
+    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] } } | undefined;
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
       {
@@ -44,7 +44,7 @@ describe('AiAdapter', () => {
           }) as any,
       } as any,
       {
-        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[] }) => {
+        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] }) => {
           buildCall = { permissions, options };
           return {};
         },
@@ -66,6 +66,6 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toEqual({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'] });
+    expect(buildCall?.options).toEqual({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'], mcpPermissions: [] });
   });
 });

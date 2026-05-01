@@ -1,7 +1,6 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
@@ -12,7 +11,7 @@ export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
   activeId: string | null;
   onSelect: (id: string) => void;
-  onNewChat: (args: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => void | Promise<void>;
+  onNewChat: () => void | Promise<void>;
 }
 
 const sectionHeaderStyle: CSSProperties = {
@@ -67,14 +66,12 @@ function formatWhen(iso: string): string {
 
 /**
  * ChatSidebar — collapsible conversation list with search, sections (Hoje /
- * Últimos 7 dias / Anteriores) and a "Nova conversa" CTA that opens the
- * shared `AgentAgencyPicker` to choose the target before creating.
+ * Últimos 7 dias / Anteriores) and a "Nova conversa" CTA that creates a
+ * default-agent conversation.
  * Mirrors mock `chat-mode.jsx:20-41`.
  */
 export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerValue, setPickerValue] = useState<AgentAgencyPickerValue | null>(null);
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const targetIdentity = useMemo(() => {
@@ -92,25 +89,12 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: Ch
 
   const { today, week, older } = useMemo(() => bucketConversations(filtered), [filtered]);
 
-  const handlePickerChange = (next: AgentAgencyPickerValue) => {
-    setPickerValue(next);
-    setPickerOpen(false);
-    onNewChat({ kind: next.kind, targetId: next.id, title: 'Nova conversa' });
-  };
-
   return (
     <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <div style={{ flex: 1, position: 'relative' }}>
-          <Button variant="primary" size="sm" onClick={() => setPickerOpen((o) => !o)} style={{ width: '100%', justifyContent: 'center' }}>
-            <Icon name="Plus" size="sm" /> Nova conversa
-          </Button>
-          {pickerOpen && (
-            <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 90 }}>
-              <AgentAgencyPicker value={pickerValue} onChange={handlePickerChange} compact />
-            </div>
-          )}
-        </div>
+        <Button variant="primary" size="sm" onClick={() => void onNewChat()} style={{ width: '100%', justifyContent: 'center' }}>
+          <Icon name="Plus" size="sm" /> Nova conversa
+        </Button>
       </div>
 
       <div style={{ padding: '0 10px', marginBottom: 6 }}>

@@ -1,9 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useEffect } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 export interface FileSystemIconGlyphProps {
-  icon: IconName;
+  icon?: IconName;
+  resolvedIcon?: ResolvedIcon;
   isDirectory: boolean;
   variant?: 'inline' | 'tile';
   selected?: boolean;
@@ -31,8 +34,78 @@ const tileBoxStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
 };
 
-export function FileSystemIconGlyph({ icon, isDirectory, variant = 'inline', selected = false, color, style, children }: FileSystemIconGlyphProps) {
+const injectedFontFaces = new Set<string>();
+
+function iconFromLabel(label: string | undefined, isDirectory: boolean): IconName {
+  if (!label) return isDirectory ? 'Folder' : 'File';
+  const normalized = label.toLowerCase();
+  if (normalized.includes('folder')) return 'Folder';
+  if (normalized.includes('git')) return 'Git';
+  if (normalized.includes('database') || normalized.includes('db')) return 'DB';
+  if (normalized.includes('terminal')) return 'Terminal';
+  if (normalized.includes('settings')) return 'Settings';
+  if (normalized.includes('model')) return 'Model';
+  if (normalized.includes('prompt')) return 'Prompt';
+  if (normalized.includes('web')) return 'Web';
+  if (normalized.includes('hash')) return 'Hash';
+  if (normalized.includes('code')) return 'Code';
+  return isDirectory ? 'Folder' : 'File';
+}
+
+function injectFontFace(icon: ResolvedIcon): void {
+  if (icon.type !== 'font' || !icon.fontFamily || !icon.fontSrc) return;
+  const key = `${icon.fontFamily}:${icon.fontSrc}`;
+  if (injectedFontFaces.has(key)) return;
+  const style = document.createElement('style');
+  style.dataset.lilkaIconFont = key;
+  style.textContent = `@font-face{font-family:"${icon.fontFamily.replace(/"/g, '')}";src:url("${icon.fontSrc}")${
+    icon.fontFormat ? ` format("${icon.fontFormat}")` : ''
+  };font-weight:${icon.fontWeight ?? 'normal'};font-style:${icon.fontStyle ?? 'normal'};}`;
+  document.head.appendChild(style);
+  injectedFontFaces.add(key);
+}
+
+function decodeFontCharacter(character: string): string {
+  const match = character.match(/^\\([0-9a-f]{1,6})$/i);
+  return match ? String.fromCodePoint(Number.parseInt(match[1], 16)) : character;
+}
+
+export function FileSystemIconGlyph({
+  icon,
+  resolvedIcon,
+  isDirectory,
+  variant = 'inline',
+  selected = false,
+  color,
+  style,
+  children,
+}: FileSystemIconGlyphProps) {
   const resolvedColor = color ?? (isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-4)');
+  const fallbackIcon = icon ?? iconFromLabel(resolvedIcon?.label, isDirectory);
+  const resolvedIconSize = variant === 'tile' ? 30 : 12;
+
+  useEffect(() => {
+    if (resolvedIcon) injectFontFace(resolvedIcon);
+  }, [resolvedIcon]);
+
+  const glyph =
+    (resolvedIcon?.type === 'svg' || resolvedIcon?.type === 'image') && resolvedIcon.src ? (
+      <img src={resolvedIcon.src} alt="" style={{ width: resolvedIconSize, height: resolvedIconSize, objectFit: 'contain', display: 'block' }} />
+    ) : resolvedIcon?.type === 'font' && resolvedIcon.character ? (
+      <span
+        aria-hidden="true"
+        style={{
+          fontFamily: resolvedIcon.fontFamily ? `"${resolvedIcon.fontFamily}", var(--lk-ff-mono)` : 'var(--lk-ff-mono)',
+          fontSize: resolvedIconSize,
+          lineHeight: 1,
+          color: resolvedIcon.fontSrc ? resolvedColor : undefined,
+        }}
+      >
+        {decodeFontCharacter(resolvedIcon.character)}
+      </span>
+    ) : (
+      <Icon name={fallbackIcon} size={variant === 'tile' ? 'lg' : 'sm'} style={{ width: resolvedIconSize, height: resolvedIconSize }} />
+    );
 
   if (variant === 'tile') {
     return (
@@ -44,7 +117,7 @@ export function FileSystemIconGlyph({ icon, isDirectory, variant = 'inline', sel
           ...style,
         }}
       >
-        <Icon name={icon} size="lg" style={{ width: 30, height: 30 }} />
+        {glyph}
         {children}
       </div>
     );
@@ -52,7 +125,7 @@ export function FileSystemIconGlyph({ icon, isDirectory, variant = 'inline', sel
 
   return (
     <span style={{ ...inlineBoxStyle, color: resolvedColor, ...style }} aria-hidden="true">
-      <Icon name={icon} size="sm" style={{ width: 12, height: 12 }} />
+      {glyph}
     </span>
   );
 }

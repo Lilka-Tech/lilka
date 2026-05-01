@@ -30,6 +30,11 @@ export namespace TaskDto {
     agentVersionId: z.string().nullable().optional(),
     agentVersionLabel: z.string().nullable().optional(),
   });
+  export const AgencyVersionRecord = z.object({
+    id: z.string(),
+    versionLabel: z.string(),
+    isCurrent: z.boolean(),
+  });
 
   export const CreateInput = z.object({
     type: TaskTypeEnum,
@@ -93,6 +98,8 @@ export namespace TaskDto {
 export type CreateTaskInput = z.infer<typeof TaskDto.CreateInput>;
 export type UpdateTaskInput = z.infer<typeof TaskDto.UpdateInput>;
 export type QueryTasksInput = z.infer<typeof TaskDto.QueryTasksInput>;
+export type TaskType = z.infer<typeof TaskDto.TaskTypeEnum>;
+export type TaskStatus = z.infer<typeof TaskDto.TaskStatusEnum>;
 
 export const CreateTaskSchema = TaskDto.CreateInput;
 export const UpdateTaskSchema = TaskDto.UpdateInput;
@@ -139,6 +146,7 @@ export const TaskProgressResponse = z.object({
   taskId: z.string(),
   stepId: z.string().optional(),
   stepName: z.string().optional(),
+  agentName: z.string().optional(),
   type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
   text: z.string().optional(),
   toolName: z.string().optional(),
@@ -173,14 +181,14 @@ export type MessageStreamInput = z.infer<typeof MessageStreamInputSchema> & { ab
 
 // QueryTasksFilter: uses TaskEntity types imported locally in consumers
 export type QueryTasksFilter = {
-  type?: import('../entities/task.entity').TaskType;
-  status?: import('../entities/task.entity').TaskEntity['status'];
+  type?: TaskType;
+  status?: TaskStatus;
   agencyId?: string;
 };
 
 // TaskCreatePayload and TaskUpdatePayload use TaskEntity types
 export type TaskCreatePayload = {
-  type: import('../entities/task.entity').TaskType;
+  type: TaskType;
   input?: string;
   agencyId?: string;
   stepId?: string;
@@ -203,13 +211,14 @@ export type TaskUpdatePayload = {
   agencyVersionId?: string | null;
   agencyVersionLabel?: string | null;
   agentVersions?: AgentVersionSnapshot[];
-  status?: import('../entities/task.entity').TaskEntity['status'];
+  status?: TaskStatus;
 };
 
 export const TaskProgressChunkSchema = z.object({
   taskId: z.string(),
   stepId: z.string().optional(),
   stepName: z.string().optional(),
+  agentName: z.string().optional(),
   type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
   text: z.string().optional(),
   toolName: z.string().optional(),
@@ -225,3 +234,4 @@ export type TaskProgressChunk = z.infer<typeof TaskProgressChunkSchema>;
 export type StepExecutionValidation = z.infer<typeof TaskDto.StepExecutionValidation>;
 export type StepExecutionRecord = z.infer<typeof TaskDto.StepExecutionRecord>;
 export type AgentVersionSnapshot = z.infer<typeof TaskDto.AgentVersionSnapshot>;
+export type AgencyVersionRecord = z.infer<typeof TaskDto.AgencyVersionRecord>;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ToolPermissionInput, ToolSetBuildOptions } from '../dtos/messages.dto';
+import type { McpPermissionInput, ToolPermissionInput, ToolSetBuildOptions } from '../dtos/messages.dto';
 
 @Injectable()
 export class ToolSetBuilderService {
@@ -14,6 +14,16 @@ export class ToolSetBuilderService {
       if (!name) continue;
       if (this.shouldSkipSubagentTool(name, options)) continue;
       names.push(name);
+    }
+    return names;
+  }
+
+  extractPermittedMcpNames(permissions: McpPermissionInput[]): string[] {
+    this.logger.info(`input=mcpPermissions.length=${permissions.length}`);
+    const names: string[] = [];
+    for (const permission of permissions) {
+      const name = permission.mcp?.name;
+      if (name) names.push(name);
     }
     return names;
   }

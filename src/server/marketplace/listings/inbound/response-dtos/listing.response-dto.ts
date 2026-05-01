@@ -1,41 +1,18 @@
-import { z } from 'zod';
-import { MarketplaceListingTypeSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
+import {
+  BrowseListingsOutputSchema,
+  ListingOutputSchema,
+  MarketplaceUserOutputSchema,
+  SellerProfileOutputSchema,
+} from '@/server/shared/schemas/marketplace-schemas';
 
 export class ListingResponseDto {
-  static ListingResponse = z.object({
-    id: z.string(),
-    sellerId: z.string().nullable(),
-    sellerName: z.string(),
-    sellerAvatarUrl: z.string().nullable(),
-    type: MarketplaceListingTypeSchema,
-    title: z.string(),
-    description: z.string(),
-    tags: z.array(z.string()),
-    price: z.number(),
-    currency: z.string(),
-    status: z.enum(['draft', 'published', 'unlisted']),
-    downloadCount: z.number(),
-    createdAt: z.string(),
-    publishedAt: z.string().nullable(),
-  });
+  static ListingResponse = ListingOutputSchema;
 
-  static ListingListResponse = z.array(ListingResponseDto.ListingResponse);
+  static ListingListResponse = ListingResponseDto.ListingResponse.array();
 
-  static BrowseListingsResponse = z.object({
-    listings: ListingResponseDto.ListingListResponse,
-    total: z.number(),
-    page: z.number(),
-  });
+  static BrowseListingsResponse = BrowseListingsOutputSchema;
 
-  static MarketplaceUserResponse = z.object({
-    id: z.string(),
-    displayName: z.string(),
-    email: z.string(),
-    avatarUrl: z.string().nullable(),
-    bio: z.string().nullable(),
-  });
+  static MarketplaceUserResponse = MarketplaceUserOutputSchema;
 
-  static SellerProfileResponse = ListingResponseDto.MarketplaceUserResponse.extend({
-    listingsCount: z.number(),
-  });
+  static SellerProfileResponse = SellerProfileOutputSchema;
 }

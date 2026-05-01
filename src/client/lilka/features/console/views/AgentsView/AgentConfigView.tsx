@@ -66,27 +66,30 @@ const headerStatsStyle: CSSProperties = {
 
 const tabsBarStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'flex-end',
-  padding: '0 18px',
+  alignItems: 'center',
+  padding: '8px 18px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
-  gap: 4,
+  gap: 8,
   minWidth: 0,
-  overflowX: 'auto',
-  overflowY: 'hidden',
+  overflow: 'hidden',
+  flexWrap: 'wrap',
 };
 
 const tabBtnBase: CSSProperties = {
-  height: 40,
-  padding: '0 16px',
+  height: 36,
+  padding: '0 12px',
   background: 'transparent',
-  border: 0,
+  border: '1px solid transparent',
+  borderRadius: 8,
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'center',
   gap: 6,
   whiteSpace: 'nowrap',
-  flexShrink: 0,
+  flex: '1 1 132px',
+  minWidth: 0,
 };
 
 /**
@@ -185,7 +188,8 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
               onClick={() => setTab(t.id)}
               style={{
                 ...tabBtnBase,
-                borderBottom: `2px solid ${active ? 'var(--lk-fg)' : 'transparent'}`,
+                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
+                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
                 color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                 fontSize: 12.5,
                 fontWeight: active ? 600 : 500,

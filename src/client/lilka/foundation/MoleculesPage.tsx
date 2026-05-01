@@ -152,8 +152,8 @@ export function MoleculesPage() {
       <section style={sectionStyle}>
         <div style={labelStyle}>Row</div>
         <div style={{ maxWidth: 460 }}>
-          <Row label="Custo máx">
-            <input defaultValue="$1.00" style={{ ...inputStyle, width: 100 }} />
+          <Row label="Timeout">
+            <input defaultValue="120s" style={{ ...inputStyle, width: 100 }} />
           </Row>
           <Row label="Tokens máx">
             <input defaultValue="50000" style={{ ...inputStyle, width: 140 }} />
@@ -165,7 +165,7 @@ export function MoleculesPage() {
         <div style={labelStyle}>Stat</div>
         <div style={{ display: 'flex', gap: 24 }}>
           <Stat label="execuções" value="2,481" />
-          <Stat label="custo médio" value="$0.07" />
+          <Stat label="tokens médios" value="3.8k" />
           <Stat label="latência" value="38s" />
         </div>
       </section>
@@ -177,7 +177,7 @@ export function MoleculesPage() {
           <Kv k="temp" v={0.6} />
           <Kv k="msgs" v={5} />
           <Kv k="tokens" v="3,842" />
-          <Kv k="custo" v="$0.031" />
+          <Kv k="duração" v="12s" />
         </div>
       </section>
 

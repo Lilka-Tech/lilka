@@ -54,16 +54,10 @@ function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(ms / 60_000)}m${Math.floor((ms % 60_000) / 1000)}s`;
 }
 
-function formatCost(usd: number | null | undefined): string {
-  if (usd == null) return '—';
-  if (usd < 0.01) return '< $0.01';
-  return `$${usd.toFixed(2)}`;
-}
-
 /**
  * RunsTab — table of recent runs for this agent. Filters tasks by the
  * agent's step ids client-side (server-side filter is a future optimization).
- * Columns show `tokensIn/Out`, `costUsd`, `durationMs` populated by the
+ * Columns show `tokensIn/Out` and `durationMs` populated by the
  * execution pipeline (ExecuteTaskUseCase writes them when the stream emits
  * `finish` with usage).
  */
@@ -94,7 +88,7 @@ export function RunsTab({ agent }: RunsTabProps) {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
-              {['ID', 'Quando', 'Agência', 'Status', 'Tokens', 'Custo', 'Duração', ''].map((h) => (
+              {['ID', 'Quando', 'Agência', 'Status', 'Tokens', 'Duração', ''].map((h) => (
                 <th
                   key={h}
                   style={{
@@ -115,7 +109,7 @@ export function RunsTab({ agent }: RunsTabProps) {
           <tbody>
             {runs.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>
+                <td colSpan={7} style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>
                   Nenhum run pra este agente ainda.
                 </td>
               </tr>
@@ -133,7 +127,6 @@ export function RunsTab({ agent }: RunsTabProps) {
                   <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
                     {formatTokens(tokensTotal > 0 ? tokensTotal : null)}
                   </td>
-                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatCost(r.costUsd)}</td>
                   <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatDuration(r.durationMs)}</td>
                   <td style={{ padding: '10px 14px' }}>
                     <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="ChevR" size="sm" />} aria-label="Abrir run" />

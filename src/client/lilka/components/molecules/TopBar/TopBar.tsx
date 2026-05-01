@@ -18,6 +18,28 @@ export interface TopBarProps {
   right?: ReactNode;
 }
 
+export interface TopBarTitleProps {
+  icon: IconName;
+  title: string;
+  subtitle?: ReactNode;
+  after?: ReactNode;
+}
+
+export function TopBarTitle({ icon, title, subtitle, after }: TopBarTitleProps) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+      <Icon name={icon} size="md" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 16, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+          {after}
+        </div>
+        {subtitle ? <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 1, lineHeight: 1.35 }}>{subtitle}</div> : null}
+      </div>
+    </div>
+  );
+}
+
 /**
  * TopBar — app top bar with title, tabs, and right slot.
  * It keeps the compact 44px height when content fits and grows instead of
@@ -28,13 +50,10 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
     <div
       className="lk-topbar"
       style={{
-        minHeight: 48,
         flexShrink: 0,
         display: 'flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        rowGap: 8,
-        borderBottom: '1px solid var(--lk-border)',
+        flexDirection: 'column',
+        minWidth: 0,
         background: 'var(--lk-bg)',
       }}
     >
@@ -42,14 +61,17 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 10,
-          padding: '6px 16px',
+          gap: 12,
+          padding: '18px 22px 14px',
+          borderBottom: '1px solid var(--lk-border)',
           minWidth: 0,
-          flex: '0 1 auto',
-          overflow: 'hidden',
+          flexWrap: 'wrap',
         }}
       >
-        {title}
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>{title}</div>
+        {right ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flex: '0 1 auto', flexWrap: 'wrap' }}>{right}</div>
+        ) : null}
       </div>
       {tabs && tabs.length > 0 && (
         <div
@@ -57,8 +79,8 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
             display: 'flex',
             alignItems: 'center',
             gap: 4,
-            paddingLeft: 8,
-            minHeight: 44,
+            padding: '12px 22px 0',
+            borderBottom: '1px solid var(--lk-border)',
             minWidth: 0,
             overflowX: 'auto',
             overflowY: 'hidden',
@@ -72,20 +94,23 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
                 key={t.id}
                 onClick={() => onTabChange?.(t.id)}
                 style={{
-                  height: 36,
-                  padding: '0 14px',
-                  background: 'transparent',
+                  height: 32,
+                  padding: '0 10px',
+                  background: active ? 'var(--lk-panel)' : 'transparent',
                   border: 0,
-                  borderBottom: `2px solid ${active ? 'var(--lk-fg)' : 'transparent'}`,
-                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  borderRadius: 8,
+                  color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
                   fontSize: 12.5,
                   fontWeight: active ? 600 : 500,
+                  fontFamily: 'var(--lk-ff)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
+                  marginBottom: 10,
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
+                  boxShadow: active ? 'var(--lk-sh-1)' : 'none',
                 }}
               >
                 {t.icon && <Icon name={t.icon} size="sm" aria-hidden="true" />}
@@ -96,10 +121,6 @@ export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarPro
           })}
         </div>
       )}
-      <div style={{ flex: '1 1 12px', minWidth: 12 }} />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, padding: '6px 14px', flex: '0 1 auto', flexWrap: 'wrap' }}>
-        {right}
-      </div>
     </div>
   );
 }

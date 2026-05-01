@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { BlinkDots } from '@/client/lilka/components/molecules/BlinkDots';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
@@ -116,7 +116,8 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
             );
           }
           if (msg.role === 'assistant') {
-            const tools: AgentMsgToolCall[] = (msg.toolCalls ?? []).map((t) => ({ name: t.name, input: t.input, out: t.output }));
+            const tools: AgentMsgToolCall[] = (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+            const parts: AgentMsgPart[] | undefined = msg.parts?.map(toAgentMsgPart);
             return (
               <AgentMsg
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
@@ -126,10 +127,11 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
                 agentAvatar={assistantEntry.avatar}
                 body={msg.content}
                 tools={tools}
+                parts={parts}
                 handoff={msg.handoff}
-                cost={msg.cost}
                 tokens={msg.tokens}
                 duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
+                groupByAgent={conversation.kind === 'agency'}
               />
             );
           }
@@ -145,6 +147,8 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
               agentAvatar={assistantEntry.avatar}
               body={streaming.text || '…'}
               tools={streaming.toolCalls}
+              parts={streaming.parts}
+              groupByAgent={conversation.kind === 'agency'}
             />
             <div style={{ marginLeft: 38, marginTop: 4, fontSize: 11, color: 'var(--lk-fg-3)' }}>
               <BlinkDots />
@@ -154,4 +158,22 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
       </div>
     </div>
   );
+}
+
+function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][number]['parts']>[number]): AgentMsgPart {
+  if (part.type === 'tool-call') {
+    const toolCall: AgentMsgToolCall = {
+      id: part.id,
+      name: part.name,
+      input: part.input,
+      out: part.output,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
+    return { type: 'tool-call', toolCall, agentName: part.agentName, stepName: part.stepName };
+  }
+  if (part.type === 'reasoning') {
+    return { type: 'reasoning', text: part.text, isActive: part.isActive, agentName: part.agentName, stepName: part.stepName };
+  }
+  return { type: 'text', text: part.text, agentName: part.agentName, stepName: part.stepName };
 }

@@ -9,7 +9,7 @@ export type { ToolSearchResult as SearchResult } from '../dtos/tool.dto';
 
 @Injectable()
 export class ToolDiscoveryService {
-  private readonly ajv = new Ajv({ allErrors: true });
+  private readonly ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
 
   constructor(
     private readonly logger: PinoLogger,
@@ -59,6 +59,11 @@ export class ToolDiscoveryService {
       return { error: `Tool "${name}" not found` };
     }
 
+    if (tool.group === 'mcp') {
+      this.logger.info(`completed`);
+      return { error: `MCP tool "${name}" must be executed with execute_mcp` };
+    }
+
     if (!permissions.includes(name)) {
       this.logger.info(`completed`);
       return { error: `Permission denied for tool "${name}"` };
@@ -79,6 +84,61 @@ export class ToolDiscoveryService {
       } else {
         result = { error: `Tool "${name}" has no execute handler` };
       }
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.info(`completed`);
+      return { error: `Execution error: ${message}` };
+    }
+  }
+
+  findMcp(query: string, includeSchema: boolean, permittedMcpNames: string[]): SearchResult[] {
+    this.logger.info(`input=query="${query}", includeSchema=${includeSchema}, permittedMcpNames=${permittedMcpNames.length}`);
+    const terms = this.extractMcpSearchTerms(query);
+    const mcpSet = new Set(permittedMcpNames.map((name) => this.normalizeMcpName(name)));
+    const allTools = this.getAllPermittedMcpTools(mcpSet);
+
+    const matches =
+      terms.length === 0
+        ? allTools
+        : allTools
+            .map((tool) => ({ tool, score: this.scoreMatch(tool, terms) }))
+            .filter(({ score }) => score > 0)
+            .sort((a, b) => b.score - a.score)
+            .map(({ tool }) => tool);
+
+    const result = matches.map((tool) => {
+      const item: SearchResult = { name: tool.name, description: tool.description };
+      if (includeSchema) item.parameters = tool.parametersSchema;
+      return item;
+    });
+    this.logger.info(`completed`);
+    return result;
+  }
+
+  async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[]): Promise<unknown> {
+    this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permittedMcpNames=${permittedMcpNames.length}`);
+    const mcpSet = new Set(permittedMcpNames.map((mcpName) => this.normalizeMcpName(mcpName)));
+    const tool = this.resolveMcpTool(name);
+    if (!tool) {
+      this.logger.info(`completed`);
+      return { error: `MCP tool "${name}" not found` };
+    }
+
+    if (!this.isMcpToolPermitted(tool, mcpSet)) {
+      this.logger.info(`completed`);
+      return { error: `Permission denied for MCP tool "${tool.name}"` };
+    }
+
+    const validation = this.validate(tool.parametersSchema, args);
+    if (!validation.valid) {
+      this.logger.info(`completed`);
+      return { error: `Validation error: ${validation.message}` };
+    }
+
+    try {
+      const result = tool.execute ? await tool.execute(args) : { error: `MCP tool "${tool.name}" has no execute handler` };
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -113,7 +173,7 @@ export class ToolDiscoveryService {
     const seen = new Set<string>();
 
     for (const tool of this.toolRegistry.values()) {
-      if (permSet.has(tool.name) && !seen.has(tool.name)) {
+      if (tool.group !== 'mcp' && permSet.has(tool.name) && !seen.has(tool.name)) {
         tools.push(tool);
         seen.add(tool.name);
       }
@@ -127,6 +187,49 @@ export class ToolDiscoveryService {
     }
 
     return tools;
+  }
+
+  private getAllPermittedMcpTools(mcpSet: Set<string>): ToolDefinition[] {
+    const tools: ToolDefinition[] = [];
+    for (const tool of this.toolRegistry.values()) {
+      if (tool.group === 'mcp' && this.isMcpToolPermitted(tool, mcpSet)) {
+        tools.push(tool);
+      }
+    }
+    return tools;
+  }
+
+  private resolveMcpTool(name: string): ToolDefinition | null {
+    const exact = this.toolRegistry.get(name);
+    if (exact?.group === 'mcp') return exact;
+
+    const suffixMatches = this.toolRegistry.values().filter((tool) => tool.group === 'mcp' && tool.name.endsWith(`_${name}`));
+    if (suffixMatches.length === 1) return suffixMatches[0];
+    return null;
+  }
+
+  private isMcpToolPermitted(tool: ToolDefinition, mcpSet: Set<string>): boolean {
+    if (mcpSet.size === 0) return false;
+    for (const mcpName of mcpSet) {
+      if (tool.name.startsWith(`${mcpName}_`)) return true;
+    }
+    return false;
+  }
+
+  private normalizeMcpName(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+
+  private extractMcpSearchTerms(query: string): string[] {
+    return query
+      .toLowerCase()
+      .split(/\s+/)
+      .map((term) => term.trim())
+      .filter(Boolean)
+      .filter((term) => !/^https?:\/\//.test(term))
+      .map((term) => term.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''))
+      .filter((term) => term.length > 0)
+      .filter((term) => !['mcp', 'tool', 'tools', 'server', 'servers', 'url'].includes(term));
   }
 
   private scoreMatch(tool: ToolDefinition, terms: string[]): number {

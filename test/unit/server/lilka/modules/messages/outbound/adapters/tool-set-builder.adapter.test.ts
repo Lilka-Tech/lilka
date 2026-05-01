@@ -10,22 +10,26 @@ describe('ToolSetBuilderAdapter', () => {
     const discoveryService: any = {
       search: () => [],
       execute: async () => ({}),
+      findMcp: () => [],
+      executeMcp: async () => ({}),
     };
     const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
     return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder);
   };
 
   describe('buildToolSet', () => {
-    it('returns exactly two tools: search_tools and execute_tool', () => {
+    it('returns the discovery tools sent to the model up front', () => {
       const adapter = createAdapter();
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
       const keys = Object.keys(tools);
 
-      expect(keys).toHaveLength(2);
+      expect(keys).toHaveLength(4);
       expect(keys).toContain('search_tools');
       expect(keys).toContain('execute_tool');
+      expect(keys).toContain('find_mcp');
+      expect(keys).toContain('execute_mcp');
     });
 
     it('does not include original tool names in the toolset', () => {
@@ -38,10 +42,10 @@ describe('ToolSetBuilderAdapter', () => {
       expect(tools.git_status).toBeUndefined();
     });
 
-    it('handles empty permissions — still returns the two meta-tools', () => {
+    it('handles empty permissions — still returns the meta-tools', () => {
       const adapter = createAdapter();
       const tools = adapter.buildToolSet([]) as Record<string, unknown>;
-      expect(Object.keys(tools)).toHaveLength(2);
+      expect(Object.keys(tools)).toHaveLength(4);
     });
 
     it('filters null/undefined tool permissions', () => {
@@ -49,7 +53,7 @@ describe('ToolSetBuilderAdapter', () => {
       const permissions = [{ tool: null }, { tool: undefined } as any, { tool: { name: 'file_read' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
-      expect(Object.keys(tools)).toHaveLength(2);
+      expect(Object.keys(tools)).toHaveLength(4);
     });
 
     it('still handles subagent tools with depth filtering', () => {
@@ -64,6 +68,8 @@ describe('ToolSetBuilderAdapter', () => {
 
       expect(Object.keys(tools)).toContain('search_tools');
       expect(Object.keys(tools)).toContain('execute_tool');
+      expect(Object.keys(tools)).toContain('find_mcp');
+      expect(Object.keys(tools)).toContain('execute_mcp');
     });
   });
 });

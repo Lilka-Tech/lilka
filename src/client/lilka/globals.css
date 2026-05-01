@@ -565,21 +565,27 @@ body[data-electron="true"] [contenteditable="true"] {
 
 .lk-mobile-trigger {
   position: fixed;
-  top: 8px;
-  left: 60px;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
   z-index: 62;
   width: 36px;
-  height: 36px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--lk-panel);
   color: var(--lk-fg);
   border: 1px solid var(--lk-border);
   box-shadow: var(--lk-sh-2);
   cursor: pointer;
   padding: 0;
+  transition:
+    left 0.16s ease,
+    top 0.16s ease,
+    transform 0.16s ease,
+    background 0.12s ease;
 }
 .lk-mobile-trigger:hover {
   background: var(--lk-bg-2);
@@ -643,5 +649,63 @@ body[data-electron="true"] [contenteditable="true"] {
   /* Lock body scroll while drawer is open so touch scroll targets the drawer. */
   body[data-drawer-open="true"] {
     overflow: hidden;
+  }
+
+  .lk-cowork-root {
+    flex-direction: column;
+  }
+
+  .lk-cowork-main {
+    min-height: 0;
+  }
+
+  .lk-cowork-body {
+    flex-direction: column;
+  }
+
+  .lk-cowork-grid {
+    padding: 16px 20px !important;
+    min-height: 260px;
+  }
+
+  .lk-cowork-chat-panel {
+    width: 100% !important;
+    max-height: 44vh;
+    min-height: 260px;
+    border-left: 0 !important;
+    border-top: 1px solid var(--lk-border);
+  }
+
+  .lk-code-root {
+    flex-direction: column;
+  }
+
+  .lk-code-main {
+    flex-direction: column !important;
+  }
+
+  .lk-code-editor-column {
+    flex-direction: column !important;
+    min-height: 360px;
+  }
+
+  .lk-code-chat-panel {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 42vh;
+    min-height: 240px;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-top: 1px solid var(--lk-border) !important;
+  }
+
+  .lk-code-chat-collapsed {
+    width: 100% !important;
+    height: 42px !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-top: 1px solid var(--lk-border) !important;
+    flex-direction: row !important;
+    justify-content: center;
   }
 }

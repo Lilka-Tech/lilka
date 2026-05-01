@@ -50,4 +50,24 @@ describe('ToolSetBuilderService', () => {
       expect(result).toContain('spawn_subagent');
     });
   });
+
+  describe('extractPermittedMcpNames', () => {
+    it('returns attached MCP names', () => {
+      const service = createService();
+      const permissions = [{ mcp: { name: 'fetch' } }, { mcp: { name: 'github' } }];
+
+      const result = service.extractPermittedMcpNames(permissions);
+
+      expect(result).toEqual(['fetch', 'github']);
+    });
+
+    it('skips empty MCP permissions', () => {
+      const service = createService();
+      const permissions = [{ mcp: null }, { mcp: undefined } as any, { mcp: { name: 'fetch' } }];
+
+      const result = service.extractPermittedMcpNames(permissions);
+
+      expect(result).toEqual(['fetch']);
+    });
+  });
 });

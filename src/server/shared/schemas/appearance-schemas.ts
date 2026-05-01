@@ -6,6 +6,7 @@ export const AppearanceExtensionSourceSchema = z.enum(['builtin', 'local-catalog
 export const MarketplaceAppearanceExtensionSourceSchema = z.enum(['local-catalog', 'open-vsx', 'lilka-marketplace', 'vsix']);
 export const MarketplaceAppearanceExtensionCategorySchema = z.enum(['icon-theme', 'color-theme', 'product-icon-theme']);
 export const MarketplaceAppearanceExtensionFilterSchema = z.enum(['all', 'icon-theme', 'color-theme', 'installed', 'compatible']);
+export const MarketplaceAppearanceExtensionSourceFilterSchema = z.enum(['local-catalog', 'open-vsx', 'lilka-marketplace', 'vsix']);
 export const AppearanceColorUiThemeSchema = z.enum(['vs-dark', 'vs-light', 'hc-black', 'hc-light']);
 export const WorkspaceNavPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeActivityPlacementSchema = z.enum(['left', 'top', 'bottom']);
@@ -289,12 +290,20 @@ export const ResolveIconInputSchema = z.object({
 });
 
 export const ResolvedIconSchema = z.object({
-  type: z.enum(['svg', 'font', 'fallback']),
+  type: z.enum(['svg', 'image', 'font', 'fallback']),
   src: z.string().optional(),
   fontFamily: z.string().optional(),
+  fontSrc: z.string().optional(),
+  fontFormat: z.string().optional(),
+  fontWeight: z.string().optional(),
+  fontStyle: z.string().optional(),
   character: z.string().optional(),
   className: z.string().optional(),
   label: z.string().optional(),
+});
+
+export const ResolveIconsInputSchema = z.object({
+  icons: z.array(ResolveIconInputSchema).min(1).max(200),
 });
 
 export const IconThemeResolutionSchema = z.object({
@@ -335,6 +344,8 @@ export const MarketplaceAppearanceExtensionSchema = z.object({
   version: z.string().optional(),
   source: MarketplaceAppearanceExtensionSourceSchema,
   categories: z.array(MarketplaceAppearanceExtensionCategorySchema).min(1),
+  downloadCount: z.number().int().nonnegative().optional(),
+  publishedAt: z.string().optional(),
   compatible: z.boolean(),
   installed: z.boolean(),
   installable: z.boolean(),
@@ -406,6 +417,7 @@ export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 export type InstalledAppearanceExtension = z.infer<typeof InstalledAppearanceExtensionSchema>;
 export type MarketplaceAppearanceExtension = z.infer<typeof MarketplaceAppearanceExtensionSchema>;
 export type MarketplaceAppearanceExtensionFilter = z.infer<typeof MarketplaceAppearanceExtensionFilterSchema>;
+export type MarketplaceAppearanceExtensionSource = z.infer<typeof MarketplaceAppearanceExtensionSourceFilterSchema>;
 export type IconThemeManifest = z.infer<typeof IconThemeManifestSchema>;
 export type ColorThemeManifest = z.infer<typeof ColorThemeManifestSchema>;
 export type ProductIconThemeManifest = z.infer<typeof ProductIconThemeManifestSchema>;
@@ -414,5 +426,6 @@ export type VsCodeColorThemeDefinition = z.infer<typeof VsCodeColorThemeDefiniti
 export type VsCodeIconDefinition = z.infer<typeof VsCodeIconDefinitionSchema>;
 export type VsCodeIconThemeDefinition = z.infer<typeof VsCodeIconThemeDefinitionSchema>;
 export type ResolveIconInput = z.infer<typeof ResolveIconInputSchema>;
+export type ResolveIconsInput = z.infer<typeof ResolveIconsInputSchema>;
 export type ResolvedIcon = z.infer<typeof ResolvedIconSchema>;
 export type IconThemeResolution = z.infer<typeof IconThemeResolutionSchema>;

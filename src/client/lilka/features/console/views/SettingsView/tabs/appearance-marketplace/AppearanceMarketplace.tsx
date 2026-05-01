@@ -55,7 +55,10 @@ export function AppearanceMarketplace() {
   const [filter, setFilter] = useState<AppearanceMarketplaceFilter>('all');
   const [search, setSearch] = useState('');
   const [installError, setInstallError] = useState<string | null>(null);
-  const marketplaceQuery = trpc.appearanceRouter.listMarketplaceAppearanceExtensions.useQuery(undefined, { staleTime: 30_000 });
+  const marketplaceQuery = trpc.appearanceRouter.listMarketplaceAppearanceExtensions.useQuery(
+    { filter, query: search.trim() || undefined, limit: 24 },
+    { staleTime: 30_000 },
+  );
   const importLocalExtension = trpc.appearanceRouter.importLocalAppearanceExtension.useMutation({
     onSuccess: () => {
       setInstallError(null);
@@ -63,6 +66,9 @@ export function AppearanceMarketplace() {
       void utils.appearanceRouter.listMarketplaceAppearanceExtensions.invalidate();
       void utils.appearanceRouter.listAvailableColorThemes.invalidate();
       void utils.appearanceRouter.listAvailableIconThemes.invalidate();
+      void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+      void utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
+      void utils.appearanceRouter.resolveIcons.invalidate();
       void utils.appearanceRouter.getActiveAppearance.invalidate();
     },
     onError: (error) => setInstallError(error.message),
@@ -74,6 +80,9 @@ export function AppearanceMarketplace() {
       void utils.appearanceRouter.listMarketplaceAppearanceExtensions.invalidate();
       void utils.appearanceRouter.listAvailableColorThemes.invalidate();
       void utils.appearanceRouter.listAvailableIconThemes.invalidate();
+      void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+      void utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
+      void utils.appearanceRouter.resolveIcons.invalidate();
       void utils.appearanceRouter.getActiveAppearance.invalidate();
     },
     onError: (error) => setInstallError(error.message),

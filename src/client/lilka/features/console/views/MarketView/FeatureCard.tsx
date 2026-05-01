@@ -5,10 +5,18 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
 
+type FeatureCardItem = ListingSummary & {
+  installed?: boolean;
+  installable?: boolean;
+  active?: boolean;
+  appearanceThemeId?: string;
+  appearanceIconThemeId?: string;
+};
+
 export interface FeatureCardProps {
-  item: ListingSummary;
-  onOpen?: (item: ListingSummary) => void;
-  onInstall?: (item: ListingSummary) => void;
+  item: FeatureCardItem;
+  onOpen?: (item: FeatureCardItem) => void;
+  onInstall?: (item: FeatureCardItem) => void;
 }
 
 const cardStyle: CSSProperties = {
@@ -35,6 +43,15 @@ const glowStyle: CSSProperties = {
   pointerEvents: 'none',
 };
 
+const actionRowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  flexWrap: 'wrap',
+  marginTop: 4,
+  position: 'relative',
+};
+
 /**
  * FeatureCard — large hero-style marketplace card for the weekly highlight row.
  * Mirrors mock `FeatureCard` (marketplace.jsx:131-179). Server schema lacks
@@ -45,6 +62,9 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
     item.type === 'agency' ? 'Agency' : item.type === 'agent' ? 'Agents' : item.type === 'theme' ? 'Settings' : item.type === 'iconTheme' ? 'File' : 'Sparkles';
   const kindLabel =
     item.type === 'agency' ? 'agência' : item.type === 'agent' ? 'agente' : item.type === 'theme' ? 'tema' : item.type === 'iconTheme' ? 'ícones' : 'skill';
+  const isSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
+  const installDisabled = item.active === true || (!isSelection && item.installed === true) || item.installable === false;
+  const installLabel = item.active ? 'Ativo' : isSelection ? 'Aplicar' : item.installed ? 'Instalado' : 'Instalar';
 
   return (
     <div style={cardStyle}>
@@ -68,12 +88,12 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
           <MiniFlowPreview agentsCount={4} />
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11.5, color: 'var(--lk-fg-2)', position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--lk-fg-2)', position: 'relative' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
           <Icon name="Download" size="sm" /> {item.downloadCount} instalações
         </span>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {item.tags.slice(0, 3).map((t) => (
             <Chip key={t} style={{ fontSize: 10 }}>
               {t}
@@ -81,20 +101,14 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
           ))}
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, position: 'relative' }}>
-        {item.price === 0 ? (
-          <Chip tone="ok">Free</Chip>
-        ) : (
-          <span className="lk-mono" style={{ fontSize: 12, fontWeight: 600 }}>
-            {item.currency.toUpperCase()} {item.price}
-          </span>
-        )}
+      <div style={actionRowStyle}>
+        {item.active ? <Chip tone="ok">Ativo</Chip> : item.installed ? <Chip tone="ok">Instalado</Chip> : null}
         <div style={{ flex: 1 }} />
         <Button size="sm" leftIcon={<Icon name="Eye" size="sm" />} onClick={() => onOpen?.(item)}>
           Preview
         </Button>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => onInstall?.(item)}>
-          Instalar
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => onInstall?.(item)} disabled={installDisabled}>
+          {installLabel}
         </Button>
       </div>
     </div>

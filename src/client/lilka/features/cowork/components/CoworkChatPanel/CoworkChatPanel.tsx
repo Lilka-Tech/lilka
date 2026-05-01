@@ -154,7 +154,7 @@ export function CoworkChatPanel({ selectedFilePath, selectedFileName, onClose }:
   const composerDisabled = !effectiveTargetId || agentsQuery.isLoading;
 
   return (
-    <aside style={asideStyle} aria-label="Chat Cowork">
+    <aside className="lk-cowork-chat-panel" style={asideStyle} aria-label="Chat Cowork">
       <div style={headerStyle}>
         <AgentAgencyPicker value={pickerValue} onChange={setPickerValue} compact />
         <div style={{ flex: 1 }} />
@@ -174,14 +174,11 @@ export function CoworkChatPanel({ selectedFilePath, selectedFileName, onClose }:
           onPendingSendConsumed={() => setPendingSend(null)}
         />
       ) : (
-        <EmptyStream />
+        <EmptyStream selectedFileName={selectedFileName} />
       )}
 
       <div style={composerWrap}>
         <div style={composerRow}>
-          <Button variant="ghost" size="sm" iconOnly disabled={composerDisabled} aria-label="Mais opções">
-            <Icon name="Plus" size="sm" />
-          </Button>
           <input
             value={composerText}
             onChange={(e) => setComposerText(e.target.value)}
@@ -299,7 +296,6 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
               body={msg.content}
               tools={tools}
               handoff={msg.handoff}
-              cost={msg.cost}
               tokens={msg.tokens}
               duration={msg.durationMs ? `${(msg.durationMs / 1000).toFixed(1)}s` : undefined}
               compact
@@ -346,9 +342,15 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
   );
 }
 
-function EmptyStream() {
-  // Intentionally empty: the composer already invites the user via its
-  // placeholder ("Pergunte ou arraste um arquivo…"). Two prompts in the
-  // same panel reads as nagging.
-  return <div style={{ ...messagesScroller, minHeight: 0 }} aria-hidden />;
+function EmptyStream({ selectedFileName }: { selectedFileName: string | null }) {
+  return (
+    <div style={{ ...messagesScroller, minHeight: 0, justifyContent: 'center', textAlign: 'center' }}>
+      <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>Chat de organização</div>
+      <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.5 }}>
+        {selectedFileName
+          ? `Pergunte sobre "${selectedFileName}" ou peça uma ação para a pasta aberta.`
+          : 'Selecione um arquivo para enviar contexto, ou peça uma ação para a pasta aberta.'}
+      </div>
+    </div>
+  );
 }

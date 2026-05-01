@@ -15,7 +15,7 @@ export interface CoworkHeaderProps {
   onViewModeChange: (mode: CoworkViewMode) => void;
   searchQuery: string;
   onSearchQueryChange: (next: string) => void;
-  /** Whether the right-side chat panel is visible. When false, render the `Abrir IA` CTA. */
+  /** Whether the right-side chat panel is visible. When false, render the open-chat CTA. */
   chatOpen: boolean;
   onToggleChat: () => void;
   /** History navigation stubs — UI renders but can be wired later by the page. */
@@ -30,13 +30,45 @@ export interface CoworkHeaderProps {
 const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  padding: '8px 12px',
+  justifyContent: 'space-between',
+  gap: 12,
+  padding: '10px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
   flexShrink: 0,
   minWidth: 0,
-  minHeight: 46,
+  minHeight: 58,
+  flexWrap: 'wrap',
+};
+
+const identityStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  minWidth: 220,
+  flex: '1 1 280px',
+};
+
+const productIconStyle: CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: 8,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-accent)',
+  display: 'grid',
+  placeItems: 'center',
+  flexShrink: 0,
+};
+
+const toolbarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 8,
+  flex: '1 1 520px',
+  minWidth: 0,
+  flexWrap: 'wrap',
 };
 
 const toggleGroupStyle: CSSProperties = {
@@ -50,7 +82,7 @@ const toggleGroupStyle: CSSProperties = {
 
 /**
  * CoworkHeader — Finder-style header with back/forward arrows, a clickable
- * breadcrumb, view-mode toggle (grid/list), search input and an "Abrir IA"
+ * breadcrumb, view-mode toggle (grid/list), search input and an open-chat
  * CTA when the chat panel is collapsed.
  *
  * The breadcrumb is inlined (not the shared `Breadcrumb` molecule) because
@@ -76,58 +108,70 @@ export function CoworkHeader({
 }: CoworkHeaderProps) {
   return (
     <div style={headerStyle}>
-      <Button variant="ghost" size="sm" iconOnly disabled={!canGoBack} onClick={onGoBack} aria-label="Voltar">
-        <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
-      </Button>
-      <Button variant="ghost" size="sm" iconOnly disabled={!canGoForward} onClick={onGoForward} aria-label="Avançar">
-        <Icon name="ChevR" size="sm" />
-      </Button>
-
-      <ClickableBreadcrumb segments={pathSegments} onNavigate={onNavigate} />
-
-      <div style={{ flex: 1 }} />
-
-      <div style={toggleGroupStyle}>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('grid')}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ background: viewMode === 'grid' ? 'var(--lk-panel)' : 'transparent' }}
-          aria-pressed={viewMode === 'grid'}
-          aria-label="Grade"
-        >
-          <Icon name="Grid" size="sm" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('list')}
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
-          aria-pressed={viewMode === 'list'}
-          aria-label="Lista"
-        >
-          <Icon name="Menu" size="sm" />
-        </button>
+      <div style={identityStyle}>
+        <div style={productIconStyle}>
+          <Icon name="Folder" size="md" />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--lk-fg)' }}>Cowork</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
+            Organize arquivos, compare duplicados e peça ajuda ao chat no mesmo espaço.
+          </div>
+        </div>
       </div>
 
-      <GroupToggleButton value={groupMode} onChange={onGroupModeChange} />
-
-      <div style={{ position: 'relative', minWidth: 150, width: 'clamp(160px, 22vw, 360px)' }}>
-        <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-        <input
-          value={searchQuery}
-          onChange={(e) => onSearchQueryChange(e.target.value)}
-          placeholder={pathSegments.length > 0 ? `Buscar em ${pathSegments[pathSegments.length - 1]}…` : 'Buscar…'}
-          style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
-          aria-label="Buscar arquivos"
-        />
-      </div>
-
-      {!chatOpen && (
-        <Button variant="accent" size="sm" onClick={onToggleChat} leftIcon={<Icon name="Sparkles" size="sm" />}>
-          Abrir IA
+      <div style={toolbarStyle}>
+        <Button variant="ghost" size="sm" iconOnly disabled={!canGoBack} onClick={onGoBack} aria-label="Voltar">
+          <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
         </Button>
-      )}
+        <Button variant="ghost" size="sm" iconOnly disabled={!canGoForward} onClick={onGoForward} aria-label="Avançar">
+          <Icon name="ChevR" size="sm" />
+        </Button>
+
+        <ClickableBreadcrumb segments={pathSegments} onNavigate={onNavigate} />
+
+        <div style={toggleGroupStyle}>
+          <button
+            type="button"
+            onClick={() => onViewModeChange('grid')}
+            className="lk-btn lk-ghost lk-sm lk-icon"
+            style={{ background: viewMode === 'grid' ? 'var(--lk-panel)' : 'transparent' }}
+            aria-pressed={viewMode === 'grid'}
+            aria-label="Grade"
+          >
+            <Icon name="Grid" size="sm" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewModeChange('list')}
+            className="lk-btn lk-ghost lk-sm lk-icon"
+            style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
+            aria-pressed={viewMode === 'list'}
+            aria-label="Lista"
+          >
+            <Icon name="Menu" size="sm" />
+          </button>
+        </div>
+
+        <GroupToggleButton value={groupMode} onChange={onGroupModeChange} />
+
+        <div style={{ position: 'relative', minWidth: 150, width: 'clamp(160px, 22vw, 360px)', flex: '1 1 180px', maxWidth: 360 }}>
+          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+          <input
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            placeholder={pathSegments.length > 0 ? `Buscar em ${pathSegments[pathSegments.length - 1]}…` : 'Buscar arquivos…'}
+            style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
+            aria-label="Buscar arquivos"
+          />
+        </div>
+
+        {!chatOpen && (
+          <Button variant="accent" size="sm" onClick={onToggleChat} leftIcon={<Icon name="Sparkles" size="sm" />}>
+            Abrir chat
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -139,10 +183,10 @@ interface ClickableBreadcrumbProps {
 
 function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps) {
   if (segments.length === 0) {
-    return <span style={{ fontSize: 13, color: 'var(--lk-fg-3)' }}>Raiz</span>;
+    return <span style={{ fontSize: 13, color: 'var(--lk-fg-3)', flex: '0 1 auto' }}>Nenhuma pasta aberta</span>;
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 13, color: 'var(--lk-fg-2)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 180px', fontSize: 13, color: 'var(--lk-fg-2)' }}>
       {segments.map((seg, i) => {
         const last = i === segments.length - 1;
         const key = segments.slice(0, i + 1).join('/');
