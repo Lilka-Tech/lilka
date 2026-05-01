@@ -5,4 +5,13 @@ async function bootstrap() {
   const app = await CreateNestAppHelper.create(AppModule);
   await app.listen(process.env.PORT ?? 3001, '0.0.0.0');
 }
-bootstrap();
+
+const bootstrapHold = setTimeout(() => undefined, 2 ** 31 - 1);
+
+bootstrap()
+  .then(() => clearTimeout(bootstrapHold))
+  .catch((error) => {
+    clearTimeout(bootstrapHold);
+    console.error(error);
+    process.exit(1);
+  });

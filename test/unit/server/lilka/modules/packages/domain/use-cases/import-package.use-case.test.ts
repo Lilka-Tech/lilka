@@ -63,7 +63,7 @@ function makeMocks() {
   } = { skills: [], agents: [], agencies: [], steps: [], commands: [] };
 
   const skillImporter = {
-    importSkill: async (skill: any) => {
+    importSkill: async (_skill: any) => {
       const id = nextId();
       imported.skills.push(id);
       return { id };

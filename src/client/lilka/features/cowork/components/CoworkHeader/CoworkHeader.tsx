@@ -31,10 +31,12 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '10px 20px',
+  padding: '8px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
   flexShrink: 0,
+  minWidth: 0,
+  minHeight: 46,
 };
 
 const toggleGroupStyle: CSSProperties = {
@@ -110,13 +112,13 @@ export function CoworkHeader({
 
       <GroupToggleButton value={groupMode} onChange={onGroupModeChange} />
 
-      <div style={{ position: 'relative' }}>
+      <div style={{ position: 'relative', minWidth: 150, width: 'clamp(160px, 22vw, 360px)' }}>
         <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
         <input
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           placeholder={pathSegments.length > 0 ? `Buscar em ${pathSegments[pathSegments.length - 1]}…` : 'Buscar…'}
-          style={{ ...inputStyle, paddingLeft: 28, width: 200 }}
+          style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
           aria-label="Buscar arquivos"
         />
       </div>
@@ -140,7 +142,7 @@ function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps)
     return <span style={{ fontSize: 13, color: 'var(--lk-fg-3)' }}>Raiz</span>;
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--lk-fg-2)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 13, color: 'var(--lk-fg-2)' }}>
       {segments.map((seg, i) => {
         const last = i === segments.length - 1;
         const key = segments.slice(0, i + 1).join('/');
@@ -161,6 +163,10 @@ function ClickableBreadcrumb({ segments, onNavigate }: ClickableBreadcrumbProps)
                 fontWeight: last ? 600 : 400,
                 fontSize: 13,
                 fontFamily: 'inherit',
+                maxWidth: 220,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
               }}
             >
               {seg}

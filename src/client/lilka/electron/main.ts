@@ -1,44 +1,50 @@
-import path from "node:path";
-import { BrowserWindow, app, ipcMain } from "electron";
+import path from 'node:path';
+import { app, BrowserWindow, ipcMain } from 'electron';
 
 function createWindow(): BrowserWindow {
-	const win = new BrowserWindow({
-		width: 1280,
-		height: 800,
-		minWidth: 800,
-		minHeight: 600,
-		webPreferences: {
-			nodeIntegration: false,
-			contextIsolation: true,
-			preload: path.join(__dirname, "preload.js"),
-		},
-	});
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 800,
+    minHeight: 600,
+    backgroundColor: '#fbf9fb',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: {
+      x: 16,
+      y: 16,
+    },
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
+    },
+  });
 
-	const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
-	if (devServerUrl) {
-		win.loadURL(devServerUrl);
-	} else {
-		win.loadFile(path.join(__dirname, "../../../../dist/index.html"));
-	}
+  if (devServerUrl) {
+    win.loadURL(devServerUrl);
+  } else {
+    win.loadFile(path.join(__dirname, '../../../../dist/index.html'));
+  }
 
-	return win;
+  return win;
 }
 
 app.whenReady().then(() => {
-	ipcMain.handle("get-app-version", () => app.getVersion());
+  ipcMain.handle('get-app-version', () => app.getVersion());
 
-	createWindow();
+  createWindow();
 
-	app.on("activate", () => {
-		if (BrowserWindow.getAllWindows().length === 0) {
-			createWindow();
-		}
-	});
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
 });
 
-app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") {
-		app.quit();
-	}
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
 });

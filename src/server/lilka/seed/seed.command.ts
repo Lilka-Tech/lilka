@@ -5,30 +5,32 @@ import { SEEDERS_TOKEN, type Seeder, type SeedOptions, type SeedScope } from './
 
 const VALID_SCOPES: Exclude<SeedScope, null>[] = ['users', 'skills', 'agents', 'agencies', 'marketplace'];
 
-export function parseSeedArgs(argv: string[]): SeedOptions {
-  let only: SeedScope = null;
-  let clear = false;
+export class SeedArgsParser {
+  static parse(argv: string[]): SeedOptions {
+    let only: SeedScope = null;
+    let clear = false;
 
-  for (const arg of argv) {
-    if (arg === '--clear') {
-      clear = true;
-      continue;
-    }
-    const onlyMatch = arg.match(/^--only=(.+)$/);
-    if (onlyMatch) {
-      const scope = onlyMatch[1];
-      if (!VALID_SCOPES.includes(scope as Exclude<SeedScope, null>)) {
-        throw new Error(`Invalid --only value: "${scope}". Valid scopes: ${VALID_SCOPES.join(', ')}`);
+    for (const arg of argv) {
+      if (arg === '--clear') {
+        clear = true;
+        continue;
       }
-      only = scope as SeedScope;
+      const onlyMatch = arg.match(/^--only=(.+)$/);
+      if (onlyMatch) {
+        const scope = onlyMatch[1];
+        if (!VALID_SCOPES.includes(scope as Exclude<SeedScope, null>)) {
+          throw new Error(`Invalid --only value: "${scope}". Valid scopes: ${VALID_SCOPES.join(', ')}`);
+        }
+        only = scope as SeedScope;
+      }
     }
-  }
 
-  return { only, clear };
+    return { only, clear };
+  }
 }
 
 async function main() {
-  const options = parseSeedArgs(process.argv.slice(2));
+  const options = SeedArgsParser.parse(process.argv.slice(2));
   const logger = new Logger('Seed');
   logger.log(`Opções: ${JSON.stringify(options)}`);
 

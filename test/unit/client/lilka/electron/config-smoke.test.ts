@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /**
  * Smoke tests for package.json scripts and electron-builder configuration.
@@ -14,60 +14,58 @@ import { resolve } from "node:path";
  * - Requirement 6.5: electron-builder configures app metadata (name, identifier)
  */
 
-const projectRoot = resolve(import.meta.dir, "../../../../..");
+const projectRoot = resolve(import.meta.dir, '../../../../..');
 
 function readPackageJson(): Record<string, unknown> {
-	const raw = readFileSync(resolve(projectRoot, "package.json"), "utf-8");
-	return JSON.parse(raw);
+  const raw = readFileSync(resolve(projectRoot, 'package.json'), 'utf-8');
+  return JSON.parse(raw);
 }
 
 function readElectronBuilderYml(): string {
-	return readFileSync(resolve(projectRoot, "electron-builder.yml"), "utf-8");
+  return readFileSync(resolve(projectRoot, 'electron-builder.yml'), 'utf-8');
 }
 
-describe("package.json Electron scripts", () => {
-	const pkg = readPackageJson();
-	const scripts = pkg.scripts as Record<string, string>;
+describe('package.json Electron scripts', () => {
+  const pkg = readPackageJson();
+  const scripts = pkg.scripts as Record<string, string>;
 
-	it("contains an electron:dev script", () => {
-		expect(scripts["electron:dev"]).toBeDefined();
-		expect(typeof scripts["electron:dev"]).toBe("string");
-	});
+  it('contains an electron:dev script', () => {
+    expect(scripts['electron:dev']).toBeDefined();
+    expect(typeof scripts['electron:dev']).toBe('string');
+  });
 
-	it("contains an electron:build script", () => {
-		expect(scripts["electron:build"]).toBeDefined();
-		expect(typeof scripts["electron:build"]).toBe("string");
-	});
+  it('contains an electron:build script', () => {
+    expect(scripts['electron:build']).toBeDefined();
+    expect(typeof scripts['electron:build']).toBe('string');
+  });
 
-	it("contains an electron:pack script", () => {
-		expect(scripts["electron:pack"]).toBeDefined();
-		expect(typeof scripts["electron:pack"]).toBe("string");
-	});
+  it('contains an electron:pack script', () => {
+    expect(scripts['electron:pack']).toBeDefined();
+    expect(typeof scripts['electron:pack']).toBe('string');
+  });
 
-	it("no Electron script references npm, yarn, or pnpm", () => {
-		const electronScriptKeys = Object.keys(scripts).filter((key) =>
-			key.startsWith("electron:"),
-		);
+  it('no Electron script references npm, yarn, or pnpm', () => {
+    const electronScriptKeys = Object.keys(scripts).filter((key) => key.startsWith('electron:'));
 
-		expect(electronScriptKeys.length).toBeGreaterThan(0);
+    expect(electronScriptKeys.length).toBeGreaterThan(0);
 
-		for (const key of electronScriptKeys) {
-			const value = scripts[key];
-			expect(value).not.toMatch(/\bnpm\b/);
-			expect(value).not.toMatch(/\byarn\b/);
-			expect(value).not.toMatch(/\bpnpm\b/);
-		}
-	});
+    for (const key of electronScriptKeys) {
+      const value = scripts[key];
+      expect(value).not.toMatch(/\bnpm\b/);
+      expect(value).not.toMatch(/\byarn\b/);
+      expect(value).not.toMatch(/\bpnpm\b/);
+    }
+  });
 });
 
-describe("electron-builder.yml configuration", () => {
-	const yml = readElectronBuilderYml();
+describe('electron-builder.yml configuration', () => {
+  const yml = readElectronBuilderYml();
 
-	it("contains the correct appId", () => {
-		expect(yml).toMatch(/^appId:\s*com\.lilka\.app$/m);
-	});
+  it('contains the correct appId', () => {
+    expect(yml).toMatch(/^appId:\s*com\.lilka\.app$/m);
+  });
 
-	it("contains the correct productName", () => {
-		expect(yml).toMatch(/^productName:\s*Lilka$/m);
-	});
+  it('contains the correct productName', () => {
+    expect(yml).toMatch(/^productName:\s*Lilka$/m);
+  });
 });

@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { InstalledAppearanceExtension, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
+import type { MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
+import { AppearanceExtensionPackageInstallerContract } from '../../domain/contracts/appearance-extension-package-installer.contract';
 import {
   AppearanceMarketplaceCatalogContract,
   type AppearanceMarketplaceInstallCandidate,
 } from '../../domain/contracts/appearance-marketplace-catalog.contract';
-import { AppearanceExtensionPackageInstallerContract } from '../../domain/contracts/appearance-extension-package-installer.contract';
 
 interface OpenVsxSearchResult {
   extensions: Array<{
@@ -44,10 +44,7 @@ export class OpenVsxAppearanceMarketplaceCatalogAdapter extends AppearanceMarket
     }
 
     try {
-      const [iconThemeResults, colorThemeResults] = await Promise.allSettled([
-        this.searchOpenVsx('icon-theme'),
-        this.searchOpenVsx('color-theme'),
-      ]);
+      const [iconThemeResults, colorThemeResults] = await Promise.allSettled([this.searchOpenVsx('icon-theme'), this.searchOpenVsx('color-theme')]);
 
       const extensions: MarketplaceAppearanceExtension[] = [];
       const seenIds = new Set<string>();
@@ -127,9 +124,7 @@ export class OpenVsxAppearanceMarketplaceCatalogAdapter extends AppearanceMarket
     }
 
     const data = (await response.json()) as OpenVsxSearchResult;
-    return data.extensions
-      .filter((ext) => this.isVisualExtension(ext.categories))
-      .map((ext) => this.toMarketplaceExtension(ext, category));
+    return data.extensions.filter((ext) => this.isVisualExtension(ext.categories)).map((ext) => this.toMarketplaceExtension(ext, category));
   }
 
   private isVisualExtension(categories: string[] | undefined): boolean {

@@ -321,6 +321,16 @@ export function CoworkPage() {
 
   return (
     <div style={rootStyle}>
+      <PlacesRail
+        smartFolders={smartFolders.data?.folders ?? []}
+        activePathSegments={pathSegments}
+        onNavigate={navigate}
+        favorites={favorites}
+        favoriteIconFor={iconForFavorite}
+        onSmartFolderSelect={handleSmartFolderSelect}
+        activeSmartFolderKind={activeSmartFolder}
+      />
+
       <div style={mainColumnStyle}>
         <CoworkHeader
           pathSegments={pathSegments}
@@ -340,16 +350,6 @@ export function CoworkPage() {
         />
 
         <div style={bodyStyle}>
-          <PlacesRail
-            smartFolders={smartFolders.data?.folders ?? []}
-            activePathSegments={pathSegments}
-            onNavigate={navigate}
-            favorites={favorites}
-            favoriteIconFor={iconForFavorite}
-            onSmartFolderSelect={handleSmartFolderSelect}
-            activeSmartFolderKind={activeSmartFolder}
-          />
-
           <div style={gridColumnStyle}>
             {viewMode === 'grid' && filesColumn}
             {viewMode === 'list' && pathSegments.length === 0 && filesColumn}

@@ -84,7 +84,10 @@ export function SettingsView() {
           return (
             <button
               key={item.id}
-              ref={(el) => { if (el) tabRefs.current.set(item.id, el); else tabRefs.current.delete(item.id); }}
+              ref={(el) => {
+                if (el) tabRefs.current.set(item.id, el);
+                else tabRefs.current.delete(item.id);
+              }}
               id={tabId}
               type="button"
               role="tab"

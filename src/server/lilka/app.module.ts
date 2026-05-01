@@ -39,7 +39,7 @@ const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
   database: path.join(os.homedir(), '.lilka', 'lilka.db'),
   entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
-  synchronize: true,
+  synchronize: false,
   autoLoadEntities: true,
   logging: false,
 });

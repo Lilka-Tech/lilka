@@ -26,6 +26,7 @@ export interface TopBarProps {
 export function TopBar({ title, tabs, activeTab, onTabChange, right }: TopBarProps) {
   return (
     <div
+      className="lk-topbar"
       style={{
         minHeight: 48,
         flexShrink: 0,

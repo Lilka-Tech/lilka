@@ -20,9 +20,9 @@ import { AppearanceFormatter } from './inbound/formatters/appearance.formatter';
 import { AppearanceRouter } from './inbound/routers/appearance.router';
 import { AppearanceExtensionFilesystemAdapter } from './outbound/adapters/appearance-extension-filesystem.adapter';
 import { CompositeAppearanceMarketplaceCatalogAdapter } from './outbound/adapters/composite-appearance-marketplace-catalog.adapter';
+import { LilkaMarketplaceAppearanceCatalogAdapter } from './outbound/adapters/lilka-marketplace-appearance-catalog.adapter';
 import { LocalAppearanceMarketplaceCatalogAdapter } from './outbound/adapters/local-appearance-marketplace-catalog.adapter';
 import { OpenVsxAppearanceMarketplaceCatalogAdapter } from './outbound/adapters/open-vsx-appearance-marketplace-catalog.adapter';
-import { LilkaMarketplaceAppearanceCatalogAdapter } from './outbound/adapters/lilka-marketplace-appearance-catalog.adapter';
 import { AppearanceExtensionPackageMapper } from './outbound/mappers/appearance-extension-package.mapper';
 
 @Module({
@@ -41,8 +41,12 @@ import { AppearanceExtensionPackageMapper } from './outbound/mappers/appearance-
     LilkaMarketplaceAppearanceCatalogAdapter,
     {
       provide: AppearanceMarketplaceCatalogContract,
-      useFactory: (local: LocalAppearanceMarketplaceCatalogAdapter, openVsx: OpenVsxAppearanceMarketplaceCatalogAdapter, lilkaMarketplace: LilkaMarketplaceAppearanceCatalogAdapter, logger: PinoLogger) =>
-        new CompositeAppearanceMarketplaceCatalogAdapter([local, openVsx, lilkaMarketplace], logger),
+      useFactory: (
+        local: LocalAppearanceMarketplaceCatalogAdapter,
+        openVsx: OpenVsxAppearanceMarketplaceCatalogAdapter,
+        lilkaMarketplace: LilkaMarketplaceAppearanceCatalogAdapter,
+        logger: PinoLogger,
+      ) => new CompositeAppearanceMarketplaceCatalogAdapter([local, openVsx, lilkaMarketplace], logger),
       inject: [LocalAppearanceMarketplaceCatalogAdapter, OpenVsxAppearanceMarketplaceCatalogAdapter, LilkaMarketplaceAppearanceCatalogAdapter, PinoLogger],
     },
     AppearanceService,

@@ -55,7 +55,19 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!dist", "!node_modules", "!.claude", "!src/client/lilka/globals.css", "!src/client/lilka/service", "!src/server/shared/trpc"]
+    "includes": [
+      "**",
+      "!dist",
+      "!dist-electron",
+      "!dist-electron-out",
+      "!node_modules",
+      "!.claude",
+      "!src/client/lilka/globals.css",
+      "!src/client/lilka/service",
+      "!src/client/lilka/dist-electron",
+      "!src/client/website/globals.css",
+      "!src/server/shared/trpc"
+    ]
   },
   "overrides": [
     {
