@@ -4,7 +4,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { TopBar } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { trpc } from '@/client/lilka/service';
 
 type DraftTransport = 'stdio' | 'sse';
@@ -275,19 +275,7 @@ export function McpView() {
   return (
     <>
       <TopBar
-        title={
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <Icon name="Web" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
-              <span style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>MCP</span>
-              <span style={{ color: 'var(--lk-fg-4)', fontSize: 12 }}>/</span>
-              <span style={{ color: 'var(--lk-fg-2)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{editorTitle}</span>
-            </div>
-            <div style={{ marginTop: 2, color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.35 }}>
-              Servidores e conectores externos do Model Context Protocol.
-            </div>
-          </div>
-        }
+        title={<TopBarTitle icon="Web" title="MCP" subtitle="Servidores e conectores externos do Model Context Protocol." after={<Chip>{editorTitle}</Chip>} />}
         right={
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={startCreate}>
             Novo servidor

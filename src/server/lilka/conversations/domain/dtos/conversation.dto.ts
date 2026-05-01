@@ -5,6 +5,7 @@ export namespace ConversationDto {
   export const Surface = z.enum(['chat', 'code', 'cowork', 'playground']);
 
   export const ToolCall = z.object({
+    id: z.string().max(200).optional(),
     name: z.string().max(200),
     input: z.string().max(100_000),
     output: z.string().max(200_000).optional(),
@@ -41,31 +42,60 @@ export namespace ConversationDto {
   });
 
   export const MessageContentPart = z.discriminatedUnion('type', [TextPart, ImagePart, FilePart]);
-  export const MessageContent = z
-    .array(MessageContentPart)
-    .max(50)
-    .superRefine((parts, ctx) => {
-      if (parts.length === 0) {
-        ctx.addIssue({ code: 'custom', message: 'Message content must not be empty' });
-        return;
-      }
-      const hasRenderablePart = parts.some((part) => part.type !== 'text' || part.text.trim().length > 0);
-      if (!hasRenderablePart) {
-        ctx.addIssue({ code: 'custom', message: 'Message content must include text or an attachment' });
-      }
-    });
+  export const MessageContent = z.array(MessageContentPart).max(50);
 
-  export const Message = z.object({
-    role: z.enum(['user', 'assistant', 'system', 'tool']),
-    content: z.union([z.string().max(100_000), MessageContent]).transform((content) => ConversationMessageContent.normalize(content)),
-    toolCalls: z.array(ToolCall).max(50).optional(),
-    attachments: z.array(AttachmentRef).max(10).optional(),
-    handoff: z.string().max(500).optional(),
-    cost: z.string().max(50).optional(),
-    tokens: z.string().max(50).optional(),
-    durationMs: z.number().optional(),
-    createdAt: z.string(),
+  export const MessageRenderTextPart = z.object({
+    type: z.literal('text'),
+    text: z.string().max(100_000),
+    agentName: z.string().max(200).optional(),
+    stepName: z.string().max(200).optional(),
   });
+
+  export const MessageRenderReasoningPart = z.object({
+    type: z.literal('reasoning'),
+    text: z.string().max(100_000),
+    isActive: z.boolean().optional(),
+    agentName: z.string().max(200).optional(),
+    stepName: z.string().max(200).optional(),
+  });
+
+  export const MessageRenderToolCallPart = z.object({
+    type: z.literal('tool-call'),
+    id: z.string().max(200).optional(),
+    name: z.string().max(200),
+    input: z.string().max(100_000),
+    output: z.string().max(200_000).optional(),
+    agentName: z.string().max(200).optional(),
+    stepName: z.string().max(200).optional(),
+  });
+
+  export const MessageRenderPart = z.discriminatedUnion('type', [MessageRenderTextPart, MessageRenderReasoningPart, MessageRenderToolCallPart]);
+
+  function hasRenderableContent(parts: z.infer<typeof MessageContent>): boolean {
+    return parts.some((part) => part.type !== 'text' || part.text.trim().length > 0);
+  }
+
+  function hasRenderableParts(parts: z.infer<typeof MessageRenderPart>[] | undefined): boolean {
+    return Boolean(parts?.some((part) => part.type === 'tool-call' || part.text.trim().length > 0));
+  }
+
+  export const Message = z
+    .object({
+      role: z.enum(['user', 'assistant', 'system', 'tool']),
+      content: z.union([z.string().max(100_000), MessageContent]).transform((content) => ConversationMessageContent.normalize(content)),
+      toolCalls: z.array(ToolCall).max(50).optional(),
+      parts: z.array(MessageRenderPart).max(200).optional(),
+      attachments: z.array(AttachmentRef).max(10).optional(),
+      handoff: z.string().max(500).optional(),
+      cost: z.string().max(50).optional(),
+      tokens: z.string().max(50).optional(),
+      durationMs: z.number().optional(),
+      createdAt: z.string(),
+    })
+    .superRefine((message, ctx) => {
+      if (hasRenderableContent(message.content) || message.toolCalls?.length || hasRenderableParts(message.parts)) return;
+      ctx.addIssue({ code: 'custom', path: ['content'], message: 'Message content must include text, an attachment, or tool activity' });
+    });
 
   export const CreateInput = z.object({
     title: z.string().min(1).max(200),
@@ -129,6 +159,7 @@ export type ConversationKindInput = z.infer<typeof ConversationDto.Kind>;
 export type ConversationSurfaceInput = z.infer<typeof ConversationDto.Surface>;
 export type ConversationMessageInput = z.infer<typeof ConversationDto.Message>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationDto.MessageContentPart>;
+export type ConversationMessageRenderPart = z.infer<typeof ConversationDto.MessageRenderPart>;
 
 export const ConversationKindSchema = ConversationDto.Kind;
 export const ConversationSurfaceSchema = ConversationDto.Surface;
@@ -206,6 +237,7 @@ export type TaskProgressChunk = {
   taskId: string;
   stepId?: string;
   stepName?: string;
+  agentName?: string;
   type: 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error' | 'done' | (string & {});
   text?: string;
   toolName?: string;

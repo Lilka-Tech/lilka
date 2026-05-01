@@ -5,8 +5,8 @@ import { trpc } from '@/client/lilka/service';
 
 const barStyle: CSSProperties = {
   height: 22,
-  background: 'var(--lk-accent)',
-  color: '#fff',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg-3)',
   display: 'flex',
   alignItems: 'center',
   padding: '0 10px',
@@ -14,18 +14,7 @@ const barStyle: CSSProperties = {
   fontSize: 10.5,
   fontFamily: 'var(--lk-ff-mono)',
   flexShrink: 0,
-};
-
-const visuallyHiddenStyle: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
+  borderTop: '1px solid var(--lk-border)',
 };
 
 export interface CodeStatusBarProps {
@@ -34,34 +23,19 @@ export interface CodeStatusBarProps {
   activeTargetName?: string;
   onToggleTerminal?: () => void;
   terminalOpen?: boolean;
-  visual?: boolean;
 }
 
-/**
- * CodeStatusBar — 22px accent-lilac strip at the bottom of the editor
- * column. Reads the real git branch via `gitRouter.currentBranch`.
- */
-export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assistente', onToggleTerminal, terminalOpen, visual = true }: CodeStatusBarProps) {
+export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assistente', onToggleTerminal, terminalOpen }: CodeStatusBarProps) {
   const { projectRoot } = useProject();
   const branchQuery = trpc.gitRouter.currentBranch.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot, refetchInterval: 10000 });
   const branch = branchQuery.data?.branch || '—';
 
-  if (!visual) {
-    return (
-      <div style={visuallyHiddenStyle} role="status" aria-live="polite">
-        Branch {branch}. Terminal {terminalOpen ? 'aberto' : 'fechado'}. Linha {line}, coluna {column}. Assistente: {activeTargetName}.
-      </div>
-    );
-  }
-
   return (
-    <div style={barStyle}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+    <div style={barStyle} role="status" aria-live="polite">
+      <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--lk-accent)' }}>
         <Icon name="Git" size="sm" />
         {branch}
       </span>
-      <span>✓ 0 errors · 2 warnings</span>
-      <span>TypeScript 5.4</span>
       {onToggleTerminal && (
         <button
           type="button"
@@ -71,9 +45,9 @@ export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assiste
           aria-keyshortcuts="Control+Backquote Meta+Backquote Control+J Meta+J"
           title="Toggle terminal (Ctrl+`) · Focus terminal (Ctrl/Cmd+J)"
           style={{
-            background: terminalOpen ? 'rgba(255,255,255,0.2)' : 'transparent',
-            border: 0,
-            color: '#fff',
+            background: terminalOpen ? 'var(--lk-panel)' : 'transparent',
+            border: terminalOpen ? '1px solid var(--lk-border)' : '1px solid transparent',
+            color: 'var(--lk-fg-3)',
             fontFamily: 'inherit',
             fontSize: 10.5,
             cursor: 'pointer',
@@ -95,7 +69,7 @@ export function CodeStatusBar({ line, column, activeTargetName = 'Nenhum assiste
       </span>
       <span>UTF-8</span>
       <span>LF</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--lk-accent)' }}>
         <Icon name="Sparkles" size="sm" />
         {activeTargetName}
       </span>

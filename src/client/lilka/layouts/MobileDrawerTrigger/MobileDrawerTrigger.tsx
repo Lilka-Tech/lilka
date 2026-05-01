@@ -103,7 +103,7 @@ export function MobileDrawerTrigger() {
   const backdrop = open
     ? createPortal(<button type="button" aria-label="Fechar menu lateral" className="lk-mobile-backdrop" onClick={close} />, document.body)
     : null;
-  const triggerStyle = !activeTarget ? { display: 'none' } : open ? { left: 'calc(min(280px, 85vw) + 8px)' } : undefined;
+  const triggerStyle = !activeTarget ? { display: 'none' } : open ? { left: 'calc(min(280px, 85vw) + 8px)', top: 8, transform: 'none' } : undefined;
 
   return (
     <>

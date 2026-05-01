@@ -3,10 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
+import { UserProfileQueryContract } from '../contracts/user-profile-query.contract';
 import { AttachmentDto, type UploadAttachmentInput } from '../dtos/attachment.dto';
 import type { AttachmentEntity } from '../entities/attachment.entity';
 import { AttachmentRepository } from '../repositories/attachment.repository';
@@ -26,8 +24,7 @@ export class UploadAttachmentUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: AttachmentRepository,
-    @InjectRepository(UserProfileEntity)
-    private readonly userProfileRepo: Repository<UserProfileEntity>,
+    private readonly userProfileQuery: UserProfileQueryContract,
   ) {}
 
   async execute(input: UploadAttachmentInput): Promise<AttachmentEntity> {
@@ -47,7 +44,7 @@ export class UploadAttachmentUseCase {
     }
 
     const id = randomUUID();
-    const profile = await this.userProfileRepo.findOne({ where: {} });
+    const userProfileId = await this.userProfileQuery.findCurrentProfileId();
     const safeName = sanitizeFilename(input.name);
     const dir = join(BASE_DIR, id);
     await mkdir(dir, { recursive: true });
@@ -61,7 +58,7 @@ export class UploadAttachmentUseCase {
       filePath,
       storagePath: filePath,
       sha256: createHash('sha256').update(buffer).digest('hex'),
-      userProfileId: profile?.id,
+      userProfileId: userProfileId ?? undefined,
     });
     this.logger.info(`completed id=${entity.id} size=${entity.size}`);
     return entity;

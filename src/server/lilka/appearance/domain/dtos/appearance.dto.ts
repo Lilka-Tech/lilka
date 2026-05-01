@@ -5,10 +5,18 @@ import {
   AppearanceSpaceSchema,
   AppearanceThemeArtifactSchema,
   AppearanceWorkspacePreferencesSchema,
+  type IconThemeManifest,
+  type InstalledAppearanceExtension,
   InstalledAppearanceExtensionSchema,
+  type MarketplaceAppearanceExtension,
+  type MarketplaceAppearanceExtensionFilter,
   MarketplaceAppearanceExtensionFilterSchema,
   MarketplaceAppearanceExtensionSchema,
+  type MarketplaceAppearanceExtensionSource,
+  MarketplaceAppearanceExtensionSourceFilterSchema,
+  type ResolvedIcon,
   ResolveIconInputSchema as SharedResolveIconInputSchema,
+  ResolveIconsInputSchema as SharedResolveIconsInputSchema,
 } from '@/server/shared/schemas/appearance-schemas';
 import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
 
@@ -21,9 +29,11 @@ export {
   InstalledAppearanceExtensionSchema,
   MarketplaceAppearanceExtensionFilterSchema,
   MarketplaceAppearanceExtensionSchema,
+  MarketplaceAppearanceExtensionSourceFilterSchema,
   MarketplaceArtifactSchema,
 };
 export const ResolveIconInputSchema = SharedResolveIconInputSchema;
+export const ResolveIconsInputSchema = SharedResolveIconsInputSchema;
 export type AppearanceThemeInput = z.infer<typeof AppearanceThemeArtifactSchema>;
 export type AppearanceIconThemeInput = z.infer<typeof AppearanceIconThemeArtifactSchema>;
 export type AppearanceWorkspacePreferencesInput = z.infer<typeof AppearanceWorkspacePreferencesSchema>;
@@ -74,7 +84,7 @@ export const UpdateIconThemeInput = z.object({
 });
 export const UpdateWorkspacePreferencesInput = AppearanceWorkspacePreferencesSchema.partial();
 export const UpdateAppearanceSettingsInput = z.object({
-  colorThemeId: AppearanceSettingsSchema.shape.colorThemeId.optional(),
+  colorThemeId: z.string().min(1).optional(),
   iconThemeBySpace: z
     .object({
       default: z.string().min(1).optional(),
@@ -88,8 +98,11 @@ export const AppearanceSpaceInput = z.object({ space: AppearanceSpaceSchema });
 export const ListMarketplaceAppearanceExtensionsInput = z
   .object({
     filter: MarketplaceAppearanceExtensionFilterSchema.default('all'),
+    query: z.string().trim().min(1).max(120).optional(),
+    source: MarketplaceAppearanceExtensionSourceFilterSchema.optional(),
+    limit: z.number().int().min(1).max(50).default(24),
   })
-  .default({ filter: 'all' });
+  .default({ filter: 'all', limit: 24 });
 export const UpsertInstalledAppearanceExtensionInput = InstalledAppearanceExtensionSchema;
 export const InstallMarketplaceAppearanceExtensionInput = z.object({
   id: z.string().min(1),
@@ -100,6 +113,41 @@ export const ImportLocalAppearanceExtensionInput = z.object({
   sourcePath: z.string().min(1),
 });
 export type UpdateAppearanceSettingsInputType = z.infer<typeof UpdateAppearanceSettingsInput>;
-export type ListMarketplaceAppearanceExtensionsInputType = z.infer<typeof ListMarketplaceAppearanceExtensionsInput>;
+export type ListMarketplaceAppearanceExtensionsInputType = z.input<typeof ListMarketplaceAppearanceExtensionsInput>;
 export type InstallMarketplaceAppearanceExtensionInputType = z.infer<typeof InstallMarketplaceAppearanceExtensionInput>;
 export type ImportLocalAppearanceExtensionInputType = z.infer<typeof ImportLocalAppearanceExtensionInput>;
+export type InstallAppearanceExtensionPackageInput = ImportLocalAppearanceExtensionInputType & { source?: 'local' | 'remote' };
+export type InstallAppearanceExtensionPackageResult = {
+  extension: InstalledAppearanceExtension;
+  warnings: string[];
+};
+export type ImportMarketplaceArtifactResult = {
+  type: 'theme' | 'iconTheme';
+  id: string;
+  warnings: string[];
+};
+export type ImportLocalAppearanceExtensionResult = {
+  extension: InstalledAppearanceExtension;
+  warnings: string[];
+};
+export type ListAppearanceMarketplaceExtensionsQuery = {
+  filter?: MarketplaceAppearanceExtensionFilter;
+  query?: string;
+  source?: MarketplaceAppearanceExtensionSource;
+  limit?: number;
+};
+export type AppearanceMarketplaceInstallCandidate = {
+  extension: MarketplaceAppearanceExtension;
+  installedExtension?: InstalledAppearanceExtension;
+  warnings?: string[];
+};
+export type AppearanceIconAssetHydrationInput = {
+  icon: ResolvedIcon;
+  theme: IconThemeManifest;
+  installedExtensions: InstalledAppearanceExtension[];
+};
+export type AppearanceActiveResult = {
+  preferences: import('../entities/appearance-preference.entity').AppearancePreferenceEntity;
+  theme: import('../entities/appearance-theme.entity').AppearanceThemeEntity | null;
+  iconTheme: import('../entities/appearance-icon-theme.entity').AppearanceIconThemeEntity | null;
+};

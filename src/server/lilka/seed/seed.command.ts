@@ -5,8 +5,8 @@ import { SEEDERS_TOKEN, type Seeder, type SeedOptions, type SeedScope } from './
 
 const VALID_SCOPES: Exclude<SeedScope, null>[] = ['users', 'skills', 'agents', 'agencies', 'marketplace'];
 
-export class SeedArgsParser {
-  static parse(argv: string[]): SeedOptions {
+export const SeedArgsParser = {
+  parse(argv: string[]): SeedOptions {
     let only: SeedScope = null;
     let clear = false;
 
@@ -26,8 +26,8 @@ export class SeedArgsParser {
     }
 
     return { only, clear };
-  }
-}
+  },
+};
 
 async function main() {
   const options = SeedArgsParser.parse(process.argv.slice(2));

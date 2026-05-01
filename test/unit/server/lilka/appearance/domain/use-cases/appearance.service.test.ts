@@ -1,6 +1,27 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { UpdateAppearanceSettingsInput } from '@/server/lilka/appearance/domain/dtos/appearance.dto';
 import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID, type MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { createAppearanceService } from '../../../../../../utils/appearance-service.factory';
+
+const createdRoots: string[] = [];
+
+async function createInstalledExtensionRoot(files: Record<string, string>): Promise<string> {
+  const root = path.join(tmpdir(), `lilka-appearance-installed-test-${crypto.randomUUID()}`);
+  createdRoots.push(root);
+  for (const [relativePath, content] of Object.entries(files)) {
+    const target = path.join(root, relativePath);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+  return root;
+}
+
+afterEach(async () => {
+  await Promise.all(createdRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 describe('AppearanceService', () => {
   test('returns built-in registry entries as available themes', async () => {
@@ -216,6 +237,206 @@ describe('AppearanceService', () => {
     expect(resolved.tokens['--lk-accent']).toBe('#8855ff');
     expect(resolved.tokens['--lk-border']).toBe('#333333');
     expect(resolved.tokens['--lk-panel']).toBe('#181818');
+  });
+
+  test('derives usable Lilka UI tokens from sparse VS Code color themes', async () => {
+    const service = createAppearanceService();
+
+    await service.upsertInstalledAppearanceExtension({
+      id: 'dracula-theme.theme-dracula',
+      publisher: 'dracula-theme',
+      name: 'theme-dracula',
+      version: '2.25.1',
+      displayName: 'Dracula Theme Official',
+      source: 'open-vsx',
+      iconThemes: [],
+      colorThemes: [
+        {
+          id: 'dracula-theme.theme-dracula.dracula-theme',
+          label: 'Dracula Theme',
+          sourceExtensionId: 'dracula-theme.theme-dracula',
+          uiTheme: 'vs-dark',
+          definition: {
+            type: 'dark',
+            colors: {
+              'editor.background': '#282a36',
+            },
+            tokenColors: [],
+          },
+        },
+      ],
+      productIconThemes: [],
+      installedPath: '/extensions/dracula-theme.theme-dracula',
+      enabled: true,
+    });
+
+    await service.updateAppearanceSettings({ colorThemeId: 'dracula-theme.theme-dracula.dracula-theme' });
+
+    const resolved = await service.getEffectiveColorTheme();
+
+    expect(resolved.tokens['--lk-bg']).toBe('#282a36');
+    expect(resolved.tokens['--lk-accent']).toBe('#bd93f9');
+    expect(resolved.tokens['--lk-panel']).not.toBe('#282a36');
+    expect(resolved.tokens['--lk-fg']).toBe('#e5e5e7');
+  });
+
+  test('preserves the active color theme when only icon settings are updated through the API input', async () => {
+    const service = createAppearanceService();
+
+    await service.upsertInstalledAppearanceExtension({
+      id: 'publisher.theme-pack',
+      publisher: 'publisher',
+      name: 'theme-pack',
+      version: '1.2.3',
+      displayName: 'Theme Pack',
+      source: 'open-vsx',
+      iconThemes: [],
+      colorThemes: [
+        {
+          id: 'publisher.dark',
+          label: 'Publisher Dark',
+          sourceExtensionId: 'publisher.theme-pack',
+          uiTheme: 'vs-dark',
+          definition: {
+            type: 'dark',
+            colors: {
+              'editor.background': '#101010',
+            },
+            tokenColors: [],
+          },
+        },
+      ],
+      productIconThemes: [],
+      installedPath: '/extensions/publisher.theme-pack',
+      enabled: true,
+    });
+
+    await service.updateAppearanceSettings({ colorThemeId: 'publisher.dark' });
+    await service.updateAppearanceSettings(
+      UpdateAppearanceSettingsInput.parse({
+        iconThemeBySpace: {
+          default: BUILTIN_ICON_THEME_ID,
+          code: BUILTIN_ICON_THEME_ID,
+          cowork: BUILTIN_ICON_THEME_ID,
+        },
+      }),
+    );
+
+    const settings = await service.getAppearanceSettings();
+
+    expect(settings.colorThemeId).toBe('publisher.dark');
+  });
+
+  test('resolves installed VS Code icon assets as SVG data URIs in batch', async () => {
+    const installedPath = await createInstalledExtensionRoot({
+      'icons/folder.svg': '<svg xmlns="http://www.w3.org/2000/svg"><path d="M1 1h10v10H1z"/></svg>',
+    });
+    const service = createAppearanceService();
+
+    await service.upsertInstalledAppearanceExtension({
+      id: 'open-vsx.miguelsolorio.symbols',
+      publisher: 'miguelsolorio',
+      name: 'symbols',
+      version: '0.0.1',
+      displayName: 'Symbols',
+      source: 'open-vsx',
+      iconThemes: [
+        {
+          id: 'open-vsx.miguelsolorio.symbols.symbols',
+          label: 'Symbol Icons',
+          path: 'icons/icons.json',
+          sourceExtensionId: 'open-vsx.miguelsolorio.symbols',
+          capabilities: {
+            fileIcons: true,
+            folderIcons: true,
+            svg: true,
+          },
+          definition: {
+            iconDefinitions: { folder: { iconPath: './folder.svg' } },
+            folder: 'folder',
+            fileExtensions: {},
+            fileNames: {},
+            folderNames: {},
+            folderNamesExpanded: {},
+            languageIds: {},
+            fonts: [],
+          },
+        },
+      ],
+      colorThemes: [],
+      productIconThemes: [],
+      installedPath,
+      enabled: true,
+    });
+
+    await service.updateAppearanceSettings({
+      iconThemeBySpace: {
+        default: BUILTIN_ICON_THEME_ID,
+        code: 'open-vsx.miguelsolorio.symbols.symbols',
+      },
+    });
+
+    const icons = await service.resolveIcons({
+      icons: [{ space: 'code', kind: 'folder', name: 'src', path: '/workspace/src' }],
+    });
+
+    expect(icons).toHaveLength(1);
+    expect(icons[0].type).toBe('svg');
+    expect(icons[0].src).toStartWith('data:image/svg+xml;base64,');
+  });
+
+  test('creates and resolves local custom icon themes with inline SVG drawings', async () => {
+    const service = createAppearanceService();
+    const svgDataUri = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+    const pngDataUri = 'data:image/png;base64,iVBORw0KGgo=';
+
+    const iconTheme = await service.createIconTheme({
+      manifestVersion: '1.0',
+      type: 'iconTheme',
+      name: 'Inline Icons',
+      description: 'Custom inline icon drawings',
+      semver: '1.0.0',
+      fileIcons: {},
+      folderIcons: {},
+      definition: {
+        iconDefinitions: {
+          file: { iconPath: svgDataUri },
+          folder: { iconPath: svgDataUri },
+          png: { iconPath: pngDataUri },
+        },
+        file: 'file',
+        folder: 'folder',
+        fileExtensions: {
+          png: 'png',
+        },
+        fileNames: {},
+        folderNames: {},
+        folderNamesExpanded: {},
+        languageIds: {},
+        fonts: [],
+      },
+      fallback: {
+        file: 'File',
+        folder: 'Folder',
+        folderOpen: 'Folder',
+      },
+      apply: true,
+    });
+
+    const settings = await service.getAppearanceSettings();
+
+    const icons = await service.resolveIcons({
+      icons: [
+        { space: 'code', kind: 'file', name: 'index.ts', extension: 'ts' },
+        { space: 'cowork', kind: 'folder', name: 'src', path: '/workspace/src' },
+        { space: 'code', kind: 'file', name: 'image.png', extension: 'png' },
+      ],
+    });
+
+    expect(settings.iconThemeBySpace).toEqual({ default: iconTheme.id, code: iconTheme.id, cowork: iconTheme.id });
+    expect(icons[0]).toEqual({ type: 'svg', src: svgDataUri, label: 'file' });
+    expect(icons[1]).toEqual({ type: 'svg', src: svgDataUri, label: 'folder' });
+    expect(icons[2]).toEqual({ type: 'image', src: pngDataUri, label: 'png' });
   });
 
   test('falls back to built-in color theme when saved color theme is missing', async () => {

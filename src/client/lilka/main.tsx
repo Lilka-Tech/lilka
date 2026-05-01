@@ -1,3 +1,4 @@
+import '@vscode/codicons/dist/codicon.css';
 import './globals.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';

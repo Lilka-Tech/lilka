@@ -21,8 +21,6 @@ export const ListingSummarySchema = z.object({
   publishedAt: z.string().nullable(),
 });
 
-export const ListingDetailSchema = ListingSummarySchema;
-
 export const BrowseListingsInputSchema = z.object({
   page: z.number().int().min(1).default(1),
   limit: z.number().int().min(1).max(50).default(20),
@@ -57,8 +55,6 @@ export const PublishListingInputSchema = z.object({
   packageJson: MarketplaceArtifactSchema,
 });
 
-export const PublishListingOutputSchema = ListingDetailSchema;
-
 export const InstallPackageInputSchema = z.object({
   listingId: z.string(),
 });
@@ -74,11 +70,11 @@ export const InstallPackageOutputSchema = z.object({
 export { MarketplaceArtifactSchema };
 
 export type ListingSummary = z.infer<typeof ListingSummarySchema>;
-export type ListingDetail = z.infer<typeof ListingDetailSchema>;
+export type ListingDetail = ListingSummary;
 export type BrowseListingsInput = z.infer<typeof BrowseListingsInputSchema>;
 export type BrowseListingsOutput = z.infer<typeof BrowseListingsOutputSchema>;
 export type SearchListingsInput = z.infer<typeof SearchListingsInputSchema>;
 export type PublishListingInput = z.input<typeof PublishListingInputSchema>;
-export type PublishListingOutput = z.infer<typeof PublishListingOutputSchema>;
+export type PublishListingOutput = ListingSummary;
 export type InstallPackageInput = z.infer<typeof InstallPackageInputSchema>;
 export type InstallPackageOutput = z.infer<typeof InstallPackageOutputSchema>;

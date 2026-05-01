@@ -16,6 +16,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   buildToolSet(permissions: ToolPermissionInput[], options?: ToolSetBuildOptions): DomainToolSet {
     this.logger.info(`input=permissions.length=${permissions.length}`);
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
-    return this.discoveryBuilder.build(permittedNames) as DomainToolSet;
+    const permittedMcpNames = this.domainService.extractPermittedMcpNames(options?.mcpPermissions ?? []);
+    return this.discoveryBuilder.build(permittedNames, permittedMcpNames) as DomainToolSet;
   }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
-import type { AgentMsgToolCall } from '../components/molecules/AgentMsg';
+import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
 
@@ -11,6 +11,8 @@ export interface ConversationStreamingState {
   text: string;
   /** Tool calls emitted so far, normalized to chat-display shape. */
   toolCalls: AgentMsgToolCall[];
+  /** Ordered render parts, preserving text/tool/reasoning sequence. */
+  parts: AgentMsgPart[];
   /** Runtime agency step progress emitted by the task executor. */
   agencySteps: ConversationAgencyStep[];
 }
@@ -98,8 +100,12 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
       }
 
       setError(null);
-      const accumulator: ConversationStreamingState = { text: '', toolCalls: [], agencySteps: [] };
+      const accumulator: ConversationStreamingState = { text: '', toolCalls: [], parts: [], agencySteps: [] };
       let rawText = '';
+      let currentTextPart: (AgentMsgPart & { type: 'text' }) | null = null;
+      let currentReasoningPart: (AgentMsgPart & { type: 'reasoning' }) | null = null;
+      let currentAgentName: string | null = null;
+      let currentStepName: string | null = null;
       setStreaming({ ...accumulator });
 
       return new Promise<void>((resolve) => {
@@ -108,10 +114,13 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
           if (settled) return;
           settled = true;
           subscriptionRef.current = null;
-          setStreaming(null);
-          utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
-          utils.conversationRouter.queryConversations.invalidate();
-          resolve();
+          void Promise.all([
+            utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
+            utils.conversationRouter.queryConversations.invalidate(),
+          ]).finally(() => {
+            setStreaming(null);
+            resolve();
+          });
         };
 
         const sub = trpcClient.conversationRouter.streamAssistantReply.subscribe(
@@ -123,20 +132,76 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
               if (p.type === 'text-delta') {
                 const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
                 if (!text) return;
+                const previousText = accumulator.text;
                 rawText += text;
                 accumulator.text = stripInlineReasoningTags(rawText);
+                appendTextPart(accumulator.text.slice(previousText.length), getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
+              } else if (p.type === 'reasoning-start') {
+                currentTextPart = null;
+                currentReasoningPart = {
+                  type: 'reasoning',
+                  text: '',
+                  isActive: true,
+                  agentName: getPartAgentName(p) ?? currentAgentName,
+                  stepName: getPartStepName(p) ?? currentStepName,
+                };
+                accumulator.parts.push(currentReasoningPart);
+              } else if (p.type === 'reasoning-delta' || p.type === 'reasoning') {
+                const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
+                appendReasoningPart(text, getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
+              } else if (p.type === 'reasoning-end') {
+                if (currentReasoningPart) currentReasoningPart.isActive = false;
+                currentReasoningPart = null;
               } else if (p.type === 'tool-call') {
-                accumulator.toolCalls.push({
+                const agentName = getPartAgentName(p) ?? currentAgentName;
+                const stepName = getPartStepName(p) ?? currentStepName;
+                const toolCall: AgentMsgToolCall = {
+                  id: getToolCallId(p),
                   name: typeof p.toolName === 'string' ? p.toolName : typeof p.name === 'string' ? p.name : 'tool',
                   input: serializePayload(p.input ?? p.args ?? {}),
-                });
-              } else if (p.type === 'tool-result') {
-                const name = typeof p.toolName === 'string' ? p.toolName : typeof p.name === 'string' ? p.name : 'tool';
-                const output = serializePayload(p.output ?? p.result ?? '');
-                const match = [...accumulator.toolCalls].reverse().find((toolCall) => toolCall.name === name && !toolCall.out);
+                  agentName,
+                  stepName,
+                };
+                accumulator.toolCalls.push(toolCall);
+                accumulator.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
+                currentTextPart = null;
+                currentReasoningPart = null;
+              } else if (p.type === 'tool-result' || p.type === 'tool-output-available' || p.type === 'tool-output-error' || p.type === 'tool-output-denied') {
+                const id = getToolCallId(p);
+                const name =
+                  typeof p.toolName === 'string'
+                    ? p.toolName
+                    : typeof p.name === 'string'
+                      ? p.name
+                      : id
+                        ? (accumulator.toolCalls.find((toolCall) => toolCall.id === id)?.name ?? 'tool')
+                        : 'tool';
+                const output =
+                  p.type === 'tool-output-denied'
+                    ? serializePayload({ error: 'Tool output denied' })
+                    : p.type === 'tool-output-error'
+                      ? serializePayload({ error: p.errorText ?? p.error ?? p.output ?? 'Tool output failed' })
+                      : serializePayload(p.output ?? p.result ?? '');
+                const match = [...accumulator.toolCalls].reverse().find((toolCall) => (id ? toolCall.id === id : toolCall.name === name && !toolCall.out));
                 if (match) match.out = output;
-                else accumulator.toolCalls.push({ name, input: '', out: output });
+                else accumulator.toolCalls.push({ id, name, input: '', out: output });
+                const partMatch = [...accumulator.parts]
+                  .reverse()
+                  .find(
+                    (messagePart): messagePart is AgentMsgPart & { type: 'tool-call' } =>
+                      messagePart.type === 'tool-call' &&
+                      !messagePart.toolCall.out &&
+                      (id ? messagePart.toolCall.id === id : messagePart.toolCall.name === name),
+                  );
+                if (partMatch) partMatch.toolCall.out = output;
+                else
+                  accumulator.parts.push({
+                    type: 'tool-call',
+                    toolCall: { id, name, input: '', out: output, agentName: currentAgentName, stepName: currentStepName },
+                  });
               } else if (p.type === 'step-start') {
+                currentAgentName = getPartAgentName(p) ?? getPartStepName(p) ?? null;
+                currentStepName = getPartStepName(p) ?? null;
                 upsertAgencyStep(accumulator, p, 'run');
               } else if (p.type === 'step-done') {
                 upsertAgencyStep(accumulator, p, 'done');
@@ -145,7 +210,12 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
               } else {
                 return;
               }
-              setStreaming({ text: accumulator.text, toolCalls: [...accumulator.toolCalls], agencySteps: [...accumulator.agencySteps] });
+              setStreaming({
+                text: accumulator.text,
+                toolCalls: [...accumulator.toolCalls],
+                parts: [...accumulator.parts],
+                agencySteps: [...accumulator.agencySteps],
+              });
             },
             onError: (err: unknown) => {
               setError(new Error(extractStreamErrorMessage(err)));
@@ -157,6 +227,26 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
           },
         );
         subscriptionRef.current = sub;
+
+        function appendTextPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
+          if (!text) return;
+          if (currentTextPart && currentTextPart.agentName === agentName && currentTextPart.stepName === stepName) {
+            currentTextPart.text += text;
+            return;
+          }
+          currentTextPart = { type: 'text', text, agentName, stepName };
+          currentReasoningPart = null;
+          accumulator.parts.push(currentTextPart);
+        }
+
+        function appendReasoningPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
+          if (!currentReasoningPart || currentReasoningPart.agentName !== agentName || currentReasoningPart.stepName !== stepName) {
+            currentReasoningPart = { type: 'reasoning', text: '', isActive: true, agentName, stepName };
+            currentTextPart = null;
+            accumulator.parts.push(currentReasoningPart);
+          }
+          currentReasoningPart.text += text;
+        }
       });
     },
     [conversationId, utils],
@@ -207,6 +297,18 @@ function serializePayload(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+function getPartAgentName(part: Record<string, unknown>): string | null {
+  return typeof part.agentName === 'string' ? part.agentName : null;
+}
+
+function getPartStepName(part: Record<string, unknown>): string | null {
+  return typeof part.stepName === 'string' ? part.stepName : null;
+}
+
+function getToolCallId(part: Record<string, unknown>): string | undefined {
+  return typeof part.toolCallId === 'string' ? part.toolCallId : typeof part.id === 'string' ? part.id : undefined;
 }
 
 function extractStreamErrorMessage(err: unknown): string {

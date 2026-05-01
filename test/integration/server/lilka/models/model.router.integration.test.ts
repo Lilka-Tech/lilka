@@ -14,7 +14,7 @@ beforeAll(async () => {
   ({ app } = await createTestApp([modules.providers, ModelsModule]));
   modelRouter = app.get(ModelRouter);
 
-  const providerRepo = app.get<Repository<ProviderEntity>>(getRepositoryToken(ProviderEntity));
+  const providerRepo = app.get(getRepositoryToken(ProviderEntity)) as Repository<ProviderEntity>;
   const provider = await providerRepo.save(
     providerRepo.create({
       name: 'test-provider',

@@ -2,9 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import type { AgentVersionSnapshot, StepExecutionRecord } from '../dtos/task.dto';
-
-export type TaskType = 'raw' | 'agency' | 'step' | 'command' | 'subagent';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../dtos/task.dto';
 
 @Entity()
 export class TaskEntity {
@@ -14,8 +12,8 @@ export class TaskEntity {
   @Column('text', { default: 'raw' })
   type!: TaskType;
 
-  @Column({ default: 'pending' })
-  status!: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+  @Column('text', { default: 'pending' })
+  status!: TaskStatus;
 
   @Column('text', { nullable: true })
   input!: string;

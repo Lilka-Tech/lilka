@@ -16,8 +16,6 @@ const SharedConversationPage = lazy(() =>
 );
 const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').then((m) => ({ default: m.CoworkPage })));
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
-const FoundationPage = lazy(() => import('@/client/lilka/foundation/FoundationPage.js').then((m) => ({ default: m.FoundationPage })));
-const MoleculesPage = lazy(() => import('@/client/lilka/foundation/MoleculesPage.js').then((m) => ({ default: m.MoleculesPage })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
 
@@ -35,14 +33,41 @@ const routeContainerStyle: CSSProperties = {
 
 const fallbackStyle: CSSProperties = {
   flex: 1,
-  display: 'grid',
-  placeItems: 'center',
+  minHeight: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 32,
+  background: 'var(--lk-bg)',
   color: 'var(--lk-fg-3)',
   fontSize: 12,
 };
 
-function RouteFallback() {
-  return <div style={fallbackStyle}>carregando…</div>;
+const fallbackPanelStyle: CSSProperties = {
+  width: 'min(420px, 100%)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+};
+
+const fallbackLineStyle: CSSProperties = {
+  height: 8,
+  borderRadius: 999,
+  background: 'var(--lk-border)',
+  opacity: 0.65,
+};
+
+function RouteFallback({ title, message = 'Preparando a tela solicitada.' }: { title: string; message?: string }) {
+  return (
+    <div style={fallbackStyle} aria-live="polite" aria-busy="true">
+      <div style={fallbackPanelStyle}>
+        <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>{title}</div>
+        <div>{message}</div>
+        <div style={{ ...fallbackLineStyle, width: '100%' }} />
+        <div style={{ ...fallbackLineStyle, width: '72%' }} />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -114,7 +139,7 @@ function AppShellRoutes() {
             <Route
               path="/console/*"
               element={
-                <Suspense fallback={<RouteFallback />}>
+                <Suspense fallback={<RouteFallback title="Abrindo Console" message="Carregando ferramentas e configurações." />}>
                   <ConsolePage />
                 </Suspense>
               }
@@ -122,7 +147,7 @@ function AppShellRoutes() {
             <Route
               path="/chat/*"
               element={
-                <Suspense fallback={<RouteFallback />}>
+                <Suspense fallback={<RouteFallback title="Abrindo Chat" message="Preparando conversas e contexto." />}>
                   <ChatPage />
                 </Suspense>
               }
@@ -130,7 +155,7 @@ function AppShellRoutes() {
             <Route
               path="/share/:token"
               element={
-                <Suspense fallback={<RouteFallback />}>
+                <Suspense fallback={<RouteFallback title="Abrindo conversa compartilhada" message="Validando o link recebido." />}>
                   <SharedConversationPage />
                 </Suspense>
               }
@@ -138,7 +163,7 @@ function AppShellRoutes() {
             <Route
               path="/cowork/*"
               element={
-                <Suspense fallback={<RouteFallback />}>
+                <Suspense fallback={<RouteFallback title="Abrindo Cowork" message="Preparando arquivos e colaboração." />}>
                   <CoworkPage />
                 </Suspense>
               }
@@ -146,27 +171,13 @@ function AppShellRoutes() {
             <Route
               path="/code/*"
               element={
-                <Suspense fallback={<RouteFallback />}>
+                <Suspense fallback={<RouteFallback title="Abrindo Code" message="Montando o workspace de desenvolvimento." />}>
                   <CodePage />
                 </Suspense>
               }
             />
-            <Route
-              path="/foundation"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <FoundationPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/molecules"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <MoleculesPage />
-                </Suspense>
-              }
-            />
+            <Route path="/foundation" element={<Navigate to="/console" replace />} />
+            <Route path="/molecules" element={<Navigate to="/console" replace />} />
             <Route path="/" element={<Navigate to="/console" replace />} />
             <Route path="*" element={<Navigate to="/console" replace />} />
           </Routes>

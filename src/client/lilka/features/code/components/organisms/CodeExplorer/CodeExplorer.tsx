@@ -1,11 +1,12 @@
 import { useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { type FileNode, useFileTree } from '@client/lilka/features/code/hooks/useFileTree';
-import { type CSSProperties, type MouseEvent, useEffect, useMemo } from 'react';
+import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
-import { useFileSystemIconResolver } from '@/client/lilka/features/appearance/hooks';
+import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { getCodiconForFile } from '@/client/lilka/features/appearance/vscode-icons';
 import { trpc } from '@/client/lilka/service';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const asideStyle: CSSProperties = {
   flex: 1,
@@ -82,13 +83,14 @@ interface FileRowProps {
   depth: number;
   activePath: string | null;
   fileIconFor: (name: string, isDirectory: boolean, isExpanded?: boolean) => IconName;
+  resolvedIconForPath: (path: string) => ResolvedIcon | undefined;
   statusForPath: (path: string, isDirectory: boolean) => GitTreeStatus | null;
   deletedChildrenForPath: (path: string) => FileNode[];
   onOpen: (path: string) => void;
   onToggle: (path: string) => void;
 }
 
-function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedChildrenForPath, onOpen, onToggle }: FileRowProps) {
+function FileRow({ node, depth, activePath, fileIconFor, resolvedIconForPath, statusForPath, deletedChildrenForPath, onOpen, onToggle }: FileRowProps) {
   const pad = 6 + depth * 12;
   const gitStatus = statusForPath(node.path, node.isDirectory);
   const statusBackground = gitStatus ? `color-mix(in srgb, ${gitStatus.color} 10%, transparent)` : 'transparent';
@@ -131,11 +133,9 @@ function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedC
               transition: 'transform 0.12s',
             }}
           />
-          <FileSystemIconGlyph
-            icon={accent ? 'Sparkles' : fileIconFor(node.name, true, node.isExpanded)}
-            isDirectory
-            color={accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)'}
-            style={{ width: 12, height: 12, flex: '0 0 12px' }}
+          <i
+            className={`codicon ${getCodiconForFile(node.name, true, node.isExpanded ?? false)}`}
+            style={{ fontSize: 14, color: accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }}
           />
           <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
           {gitStatus && <GitStatusBadge status={gitStatus} />}
@@ -147,6 +147,7 @@ function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedC
             depth={depth + 1}
             activePath={activePath}
             fileIconFor={fileIconFor}
+            resolvedIconForPath={resolvedIconForPath}
             statusForPath={statusForPath}
             deletedChildrenForPath={deletedChildrenForPath}
             onOpen={onOpen}
@@ -180,12 +181,7 @@ function FileRow({ node, depth, activePath, fileIconFor, statusForPath, deletedC
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
     >
-      <FileSystemIconGlyph
-        icon={fileIconFor(node.name, false)}
-        isDirectory={false}
-        color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
-        style={{ width: 12, height: 12, flex: '0 0 12px' }}
-      />
+      <i className={`codicon ${getCodiconForFile(node.name, false, false)}`} style={{ fontSize: 14, color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
       <span
         style={{
           flex: 1,
@@ -252,6 +248,25 @@ function pickHigherPriorityStatus(current: GitTreeStatus | null, next: GitTreeSt
   return GIT_STATUS_PRIORITY[next.kind] > GIT_STATUS_PRIORITY[current.kind] ? next : current;
 }
 
+function collectVisibleIconTargets(nodes: FileNode[], projectRoot: string, deletedNodesByParent: Map<string, FileNode[]>): FileSystemIconTarget[] {
+  const targets: FileSystemIconTarget[] = [];
+  const visit = (node: FileNode) => {
+    const relativePath = toRelativePath(projectRoot, node.path);
+    targets.push({
+      key: node.path,
+      name: node.name,
+      isDirectory: node.isDirectory,
+      path: relativePath,
+      isExpanded: node.isExpanded,
+    });
+    if (!node.isDirectory || !node.isExpanded) return;
+    const children = [...(node.children ?? []), ...(deletedNodesByParent.get(relativePath) ?? [])];
+    for (const child of children) visit(child);
+  };
+  for (const node of nodes) visit(node);
+  return targets;
+}
+
 export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const { projectRoot, projectName } = useProject();
   const { openFile, activeFilePath } = useEditor();
@@ -284,6 +299,12 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
     return nodesByParent;
   }, [projectRoot, statusEntries]);
   const visibleRootNodes = useMemo(() => [...tree, ...(deletedNodesByParent.get('') ?? [])], [deletedNodesByParent, tree]);
+  const iconTargets = useMemo(
+    () => collectVisibleIconTargets(visibleRootNodes, projectRoot, deletedNodesByParent),
+    [deletedNodesByParent, projectRoot, visibleRootNodes],
+  );
+  const resolvedIcons = useResolvedFileSystemIcons('code', iconTargets);
+  const resolvedIconForPath = useCallback((path: string) => resolvedIcons.get(path), [resolvedIcons]);
 
   useEffect(() => {
     if (refreshToken < 0) return;
@@ -328,6 +349,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
               depth={0}
               activePath={activeFilePath}
               fileIconFor={fileIconFor}
+              resolvedIconForPath={resolvedIconForPath}
               statusForPath={statusForPath}
               deletedChildrenForPath={deletedChildrenForPath}
               onOpen={openFile}

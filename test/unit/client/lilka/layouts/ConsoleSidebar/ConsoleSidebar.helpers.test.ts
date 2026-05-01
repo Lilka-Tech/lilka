@@ -32,8 +32,12 @@ describe('ConsoleSidebar helpers', () => {
     Reflect.deleteProperty(globalThis, 'localStorage');
   });
 
-  it('includes settings as a console navigation item', () => {
-    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'settings' && item.label === 'Configurações')).toBe(true);
+  it('includes appearance as a console navigation item', () => {
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'appearance' && item.label === 'Aparência')).toBe(true);
+  });
+
+  it('includes ai as a console navigation item', () => {
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'ai' && item.label === 'AI')).toBe(true);
   });
 
   it('includes mcp as a console navigation item', () => {
@@ -44,11 +48,17 @@ describe('ConsoleSidebar helpers', () => {
     expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'tools' && item.label === 'Tools')).toBe(true);
   });
 
-  it('persists settings as the selected console nav', () => {
-    writeStoredConsoleNav('settings');
+  it('persists appearance as the selected console nav', () => {
+    writeStoredConsoleNav('appearance');
 
-    expect(globalThis.localStorage.getItem(CONSOLE_NAV_STORAGE_KEY)).toBe('settings');
-    expect(readStoredConsoleNav()).toBe('settings');
+    expect(globalThis.localStorage.getItem(CONSOLE_NAV_STORAGE_KEY)).toBe('appearance');
+    expect(readStoredConsoleNav()).toBe('appearance');
+  });
+
+  it('migrates the old settings nav to appearance', () => {
+    globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'settings');
+
+    expect(readStoredConsoleNav()).toBe('appearance');
   });
 
   it('persists mcp as the selected console nav', () => {

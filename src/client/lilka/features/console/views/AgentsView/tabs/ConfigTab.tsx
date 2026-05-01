@@ -31,9 +31,7 @@ const rootStyle: CSSProperties = {
 /**
  * ConfigTab — identity, model, and parameters for an agent. Fields are
  * controlled and persist through `agentRouter.updateAgent` via
- * `useDebouncedAgentUpdate`. "Limites & Orçamento" fields are NOT in the
- * agent schema yet; they are displayed disabled with an "em definição" tag
- * to avoid faking persistence.
+ * `useDebouncedAgentUpdate`.
  */
 export function ConfigTab({ agent }: ConfigTabProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
@@ -232,23 +230,6 @@ export function ConfigTab({ agent }: ConfigTabProps) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-        <Card title="Limites & Orçamento" subtitle="Guardrails de custo" right={<Chip style={{ fontSize: 10 }}>em definição</Chip>}>
-          <Row label="Custo máx / execução">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="lk-mono" style={{ color: 'var(--lk-fg-4)' }}>
-                $
-              </span>
-              <input disabled defaultValue="1.00" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
-            </div>
-          </Row>
-          <Row label="Tokens máx / execução">
-            <input disabled defaultValue="50000" style={{ ...inputStyle, width: 120, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
-          </Row>
-          <Row label="Timeout (s)">
-            <input disabled defaultValue="120" style={{ ...inputStyle, width: 80, fontFamily: 'var(--lk-ff-mono)', opacity: 0.6 }} />
-          </Row>
-        </Card>
-
         <AgentUsageCard agentId={agent.id} />
         <AgentUsedByCard agentId={agent.id} />
       </div>

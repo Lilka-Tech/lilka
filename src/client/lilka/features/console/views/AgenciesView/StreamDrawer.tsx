@@ -60,7 +60,7 @@ const backdropButtonStyle: CSSProperties = {
  * normalized event (reasoning, tool-call, tool-result, text-delta, error).
  *
  * Closes on backdrop click. Mirrors mock `StreamDrawer` (execution.jsx:116-207)
- * but uses real server events — duration / cost chips from the mock are
+ * but uses real server events — duration chips from the mock are
  * dropped until the server starts emitting them on step-done.
  */
 export function StreamDrawer({ taskId, stepName, agentName, agentId, status, onClose }: StreamDrawerProps) {

@@ -6,11 +6,10 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { TopBar } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
@@ -208,7 +207,7 @@ export function TriggersView() {
   return (
     <>
       <TopBar
-        title={<Breadcrumb items={['Triggers', isCreating ? 'Novo trigger' : selected?.name || selected?.type || 'Biblioteca']} />}
+        title={<TopBarTitle icon="Bolt" title="Triggers" subtitle="Disparos por arquivo, cron e webhook." />}
         right={
           <>
             <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => void utils.triggerRouter.queryTriggers.invalidate()}>

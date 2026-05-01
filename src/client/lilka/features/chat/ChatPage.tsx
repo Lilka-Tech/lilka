@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentAgencyPicker, type AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
+import { findDefaultChatAgent } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -104,6 +105,8 @@ export function ChatPage() {
   const { conversations, create } = useConversations({ surface: 'chat' });
   const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const defaultAgent = useMemo(() => findDefaultChatAgent(agentsQuery.data ?? []), [agentsQuery.data]);
 
   // Auto-select most recent conversation on first load.
   useEffect(() => {
@@ -126,9 +129,17 @@ export function ChatPage() {
     setActiveConversationId(next.id);
   };
 
+  const handleNewDefaultChat = async () => {
+    if (!defaultAgent) {
+      showError('Nenhum agente padrão disponível');
+      return;
+    }
+    await handleNewChat({ kind: 'agent', targetId: defaultAgent.id, title: 'Nova conversa' });
+  };
+
   return (
     <div style={rootStyle}>
-      <ChatSidebar conversations={conversations} activeId={activeConversationId} onSelect={setActiveConversationId} onNewChat={handleNewChat} />
+      <ChatSidebar conversations={conversations} activeId={activeConversationId} onSelect={setActiveConversationId} onNewChat={handleNewDefaultChat} />
       <div style={mainStyle}>
         {active ? (
           <ActiveChatPane
@@ -142,7 +153,12 @@ export function ChatPage() {
             onToastSuccess={showSuccess}
           />
         ) : (
-          <EmptyState onNewChat={handleNewChat} isSidebarCollapsed={sidebarCollapsed} onExpandSidebar={() => setSidebarCollapsed(false)} />
+          <EmptyState
+            onNewChat={handleNewDefaultChat}
+            isSidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
+            defaultAgentName={defaultAgent?.name}
+          />
         )}
       </div>
       <ToastRenderer toast={toast} hideToast={hideToast} />
@@ -352,21 +368,13 @@ function ActiveChatPane({
 }
 
 interface EmptyStateProps {
-  onNewChat: (args: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => void | Promise<void>;
+  onNewChat: () => void | Promise<void>;
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
+  defaultAgentName?: string;
 }
 
-function EmptyState({ onNewChat, isSidebarCollapsed, onExpandSidebar }: EmptyStateProps) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [value, setValue] = useState<AgentAgencyPickerValue | null>(null);
-
-  const handleChange = async (next: AgentAgencyPickerValue) => {
-    setValue(next);
-    setPickerOpen(false);
-    await onNewChat({ kind: next.kind, targetId: next.id, title: 'Nova conversa' });
-  };
-
+function EmptyState({ onNewChat, isSidebarCollapsed, onExpandSidebar, defaultAgentName }: EmptyStateProps) {
   return (
     <>
       <div style={headerStyle}>
@@ -380,15 +388,11 @@ function EmptyState({ onNewChat, isSidebarCollapsed, onExpandSidebar }: EmptySta
       <div style={emptyStateStyle}>
         <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>Crie uma conversa</div>
         <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', textAlign: 'center', maxWidth: 360 }}>
-          Escolha um agente ou uma agência para começar. A conversa ficará salva na lista à esquerda.
+          {defaultAgentName ? `Comece com ${defaultAgentName}.` : 'Nenhum agente padrão disponível.'}
         </div>
-        {pickerOpen ? (
-          <AgentAgencyPicker value={value} onChange={handleChange} />
-        ) : (
-          <Button variant="primary" onClick={() => setPickerOpen(true)}>
-            <Icon name="Plus" size="sm" /> Nova conversa
-          </Button>
-        )}
+        <Button variant="primary" onClick={() => void onNewChat()}>
+          <Icon name="Plus" size="sm" /> Nova conversa
+        </Button>
       </div>
     </>
   );

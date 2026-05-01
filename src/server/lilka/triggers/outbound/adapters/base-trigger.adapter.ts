@@ -1,7 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PinoLogger } from 'nestjs-pino';
-import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
 import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
@@ -18,7 +17,6 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
   constructor(
     protected readonly logger: PinoLogger,
     protected readonly queryTriggersUseCase: QueryTriggersUseCase,
-    protected readonly taskService: TaskServiceContract,
     protected readonly taskExecution: TaskExecutionContract,
   ) {}
 
@@ -83,11 +81,7 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
 
     void (async () => {
       try {
-        const [task, taskErr] = await this.taskService.create({
-          type: 'agency',
-          agencyId,
-          input,
-        });
+        const [task, taskErr] = await this.taskExecution.createAgencyTask(agencyId, input);
         if (taskErr) {
           this.logger.error({ agencyId, input, error: taskErr.message }, 'Failed to create task for agency');
           return;

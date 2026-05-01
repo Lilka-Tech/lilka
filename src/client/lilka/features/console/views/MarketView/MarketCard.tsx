@@ -4,10 +4,17 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
 
+type MarketCardItem = ListingSummary & {
+  sourceLabel?: string;
+  installed?: boolean;
+  active?: boolean;
+  installUnavailableReason?: string;
+};
+
 export interface MarketCardProps {
-  item: ListingSummary;
+  item: MarketCardItem;
   compact?: boolean;
-  onOpen?: (item: ListingSummary) => void;
+  onOpen?: (item: MarketCardItem) => void;
 }
 
 const cardStyle: CSSProperties = {
@@ -45,19 +52,10 @@ function kindIcon(kind: ListingSummary['type']): 'Agency' | 'Agents' | 'Sparkles
 /**
  * MarketCard — compact card rendering a single `ListingSummary`.
  * Mirrors mock `MarketCard` (marketplace.jsx:181-225). Rating / reviews /
- * verified / priceKind / agents mock fields are *not* on the server schema —
+ * verified / agents mock fields are *not* on the server schema —
  * we derive what we can (downloadCount → installs) and omit the rest.
  */
 export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
-  const price =
-    item.price === 0 ? (
-      <Chip tone="ok">Free</Chip>
-    ) : (
-      <span className="lk-mono" style={{ fontSize: 12, fontWeight: 600 }}>
-        {formatPrice(item.price, item.currency)}
-      </span>
-    );
-
   return (
     <button type="button" style={cardStyle} onClick={() => onOpen?.(item)}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -69,7 +67,7 @@ export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
           {kindLabel(item.type)}
         </Chip>
         <div style={{ flex: 1 }} />
-        {price}
+        {item.sourceLabel && <Chip style={{ fontSize: 10 }}>{item.sourceLabel}</Chip>}
       </div>
       <div>
         <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: -0.1 }}>{item.title}</div>
@@ -108,7 +106,17 @@ export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
           <Icon name="Download" size="sm" /> {item.downloadCount}
         </span>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
+          {item.active && (
+            <Chip tone="ok" style={{ fontSize: 10 }}>
+              Ativo
+            </Chip>
+          )}
+          {!item.active && item.installed && (
+            <Chip tone="ok" style={{ fontSize: 10 }}>
+              Instalado
+            </Chip>
+          )}
           {item.tags.slice(0, 2).map((t) => (
             <Chip key={t} style={{ fontSize: 10 }}>
               {t}
@@ -118,12 +126,4 @@ export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
       </div>
     </button>
   );
-}
-
-function formatPrice(price: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), minimumFractionDigits: 0 }).format(price);
-  } catch {
-    return `${currency.toUpperCase()} ${price}`;
-  }
 }

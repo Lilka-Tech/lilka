@@ -4,11 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Breadcrumb } from '@/client/lilka/components/molecules/Breadcrumb';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
+import { TopBar, type TopBarTabDef, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
@@ -228,7 +227,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ne
     return (
       <>
         <TopBar
-          title={<Breadcrumb items={['Agências']} />}
+          title={<TopBarTitle icon="Agency" title="Agências" subtitle="Orquestre agentes em fluxos reutilizáveis." />}
           right={
             <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onNewAgency}>
               Nova agência
@@ -298,13 +297,7 @@ export function AgenciesView({ selectedAgencyId, onSelectAgency, onNewAgency, ne
   return (
     <>
       <TopBar
-        title={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <EntityIdentityBadge kind="agency" name={agency.name} emoji={agency.emoji} size="sm" />
-            <Breadcrumb items={['Agências', agency.name]} />
-            <Chip>{headLabel}</Chip>
-          </div>
-        }
+        title={<TopBarTitle icon="Agency" title="Agências" subtitle="Orquestre agentes em fluxos reutilizáveis." after={<Chip>{headLabel}</Chip>} />}
         tabs={tabs}
         activeTab={tab}
         onTabChange={handleTabChange}

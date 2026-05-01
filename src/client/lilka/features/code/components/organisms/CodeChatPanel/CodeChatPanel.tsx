@@ -12,7 +12,7 @@ import { SpecDrivenFlow, type SpecStep } from './SpecDrivenFlow';
 const asideStyle: CSSProperties = {
   width: 400,
   flexShrink: 0,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-bg-2)',
   borderLeft: '1px solid var(--lk-border)',
   display: 'flex',
   flexDirection: 'column',
@@ -79,6 +79,20 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
   useEffect(() => {
     onActiveTargetChange?.(selection?.name ?? null);
   }, [onActiveTargetChange, selection?.name]);
+
+  useEffect(() => {
+    const handleAddToChat = (e: Event) => {
+      const customEvent = e as CustomEvent<{ text: string; uri: string }>;
+      const { text, uri } = customEvent.detail;
+      const fileName = uri.split('/').pop() ?? 'arquivo';
+      setInput((prev) => {
+        const separator = prev ? '\n\n' : '';
+        return prev + separator + '```' + fileName + '\n' + text + '\n```\n';
+      });
+    };
+    window.addEventListener('lilka:ai:add-to-chat', handleAddToChat);
+    return () => window.removeEventListener('lilka:ai:add-to-chat', handleAddToChat);
+  }, []);
 
   // ── Adapter: AgentAgencyPicker uses `{ kind, id }`, useAgencyChat uses `{ type, id, name }`.
   const pickerValue = useMemo<AgentAgencyPickerValue | null>(() => {
@@ -159,6 +173,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
   return (
     <aside
       id="code-chat-panel"
+      className="lk-code-chat-panel"
       style={{
         ...asideStyle,
         width: dock === 'bottom' ? '100%' : 400,

@@ -57,7 +57,7 @@ export class AppearanceIconThemeResolverService {
   ): ResolvedIcon {
     if (definition.iconPath) {
       const src = this.safeAssetPath(definition.iconPath, basePath);
-      if (src) return { type: 'svg', src, label };
+      if (src) return { type: this.iconAssetType(src), src, label };
     }
 
     if (definition.fontCharacter) {
@@ -105,6 +105,7 @@ export class AppearanceIconThemeResolverService {
   }
 
   private safeAssetPath(iconPath: string, basePath: string | undefined): string | null {
+    if (this.isSafeImageDataUri(iconPath)) return iconPath;
     const normalizedIconPath = this.safeRelativePath(iconPath);
     if (!normalizedIconPath) return null;
     const normalizedBasePath = basePath ? this.assetBasePath(basePath) : null;
@@ -126,6 +127,15 @@ export class AppearanceIconThemeResolverService {
     const segments = trimmed.split('/').filter(Boolean);
     if (segments.length === 0 || segments.some((segment) => segment === '.' || segment === '..')) return null;
     return segments.join('/');
+  }
+
+  private isSafeImageDataUri(value: string): boolean {
+    return /^data:image\/(?:svg\+xml|png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(value.trim());
+  }
+
+  private iconAssetType(value: string): 'svg' | 'image' {
+    const normalized = value.toLowerCase().split('?')[0];
+    return normalized.startsWith('data:image/svg+xml') || normalized.endsWith('.svg') ? 'svg' : 'image';
   }
 
   private fallback(kind: ResolveIconInput['kind'], label?: string): ResolvedIcon {

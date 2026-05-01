@@ -14,11 +14,12 @@ import {
 } from '@/client/lilka/layouts/ConsoleSidebar';
 import { AgenciesView } from './views/AgenciesView';
 import { AgentsView } from './views/AgentsView';
+import { AiView } from './views/AiView';
+import { AppearanceView } from './views/AppearanceView';
 import { CommandPalette } from './views/CommandPalette';
 import { MarketView } from './views/MarketView';
 import { McpView } from './views/McpView/McpView';
 import { NewAgencyDialog } from './views/NewAgencyDialog';
-import { SettingsView } from './views/SettingsView';
 import { SkillsView } from './views/SkillsView';
 import { ToolsView } from './views/ToolsView';
 import { TriggersView } from './views/TriggersView';
@@ -112,7 +113,8 @@ export function ConsolePage() {
         {consoleNav === 'mcp' && <McpView />}
         {consoleNav === 'triggers' && <TriggersView />}
         {consoleNav === 'market' && <MarketView />}
-        {consoleNav === 'settings' && <SettingsView />}
+        {consoleNav === 'appearance' && <AppearanceView />}
+        {consoleNav === 'ai' && <AiView />}
       </main>
 
       <CommandPalette

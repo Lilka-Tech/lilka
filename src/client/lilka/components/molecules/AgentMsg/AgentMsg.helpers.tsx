@@ -2,13 +2,22 @@ import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 
 export interface AgentMsgToolCall {
+  /** Stable tool-call id from the AI stream, when available. */
+  id?: string;
   /** Tool identifier (e.g. `fetch_url`). */
   name: string;
   /** Serialized input arguments — display as `name(input)`. */
   input: string;
   /** Optional rendered output summary (e.g. `→ 4.2k linhas`). */
   out?: string;
+  agentName?: string | null;
+  stepName?: string | null;
 }
+
+export type AgentMsgPart =
+  | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
+  | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
+  | { type: 'tool-call'; toolCall: AgentMsgToolCall; agentName?: string | null; stepName?: string | null };
 
 /**
  * Normalize raw tool-call payloads from the stream into the chat-display
@@ -25,9 +34,12 @@ export function toAgentMsgToolCall(raw: unknown): AgentMsgToolCall {
   const inputCandidate = r.input ?? r.args ?? '';
   const outCandidate = r.out ?? r.output ?? r.result;
   return {
+    id: (r.id as string | undefined) ?? (r.toolCallId as string | undefined),
     name,
     input: typeof inputCandidate === 'string' ? inputCandidate : safeJsonString(inputCandidate),
     out: outCandidate === undefined ? undefined : typeof outCandidate === 'string' ? outCandidate : safeJsonString(outCandidate),
+    agentName: (r.agentName as string | undefined) ?? null,
+    stepName: (r.stepName as string | undefined) ?? null,
   };
 }
 

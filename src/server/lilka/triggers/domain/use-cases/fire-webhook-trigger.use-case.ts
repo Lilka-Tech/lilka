@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
+import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 
 export interface FireWebhookTriggerResult {
@@ -14,7 +14,7 @@ export class FireWebhookTriggerUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
-    private readonly taskService: TaskServiceContract,
+    private readonly taskExecution: TaskExecutionContract,
   ) {}
 
   async execute(slug: string, payload: unknown, providedSecret?: string | null): Promise<FireWebhookTriggerResult> {
@@ -30,11 +30,7 @@ export class FireWebhookTriggerUseCase {
       throw new UnauthorizedException('Invalid webhook secret');
     }
 
-    const [task, taskErr] = await this.taskService.create({
-      type: 'agency',
-      agencyId: trigger.agencyId,
-      input: this.toTaskInput(trigger.name, payload),
-    });
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, this.toTaskInput(trigger.name, payload));
     if (taskErr) {
       throw new BadRequestException(taskErr.message);
     }

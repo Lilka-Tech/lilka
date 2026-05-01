@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
  * - Requirement 6.5: electron-builder configures app metadata (name, identifier)
  */
 
-const projectRoot = resolve(import.meta.dir, '../../../../..');
+const projectRoot = resolve(process.cwd());
 
 function readPackageJson(): Record<string, unknown> {
   const raw = readFileSync(resolve(projectRoot, 'package.json'), 'utf-8');

@@ -6,10 +6,9 @@ export interface AgentUsageCardProps {
 }
 
 /**
- * AgentUsageCard — last-7-days execution count + cost/tokens. Drives the
+ * AgentUsageCard — last-7-days execution count + token usage. Drives the
  * "Uso" panel in ConfigTab. Relies on `taskRouter.queryAgentUsage` which
- * aggregates `TaskEntity.tokensUsed` / `costUsd` / `durationMs` fields
- * populated by the AI pipeline.
+ * aggregates `TaskEntity.tokensUsed` fields populated by the AI pipeline.
  */
 export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
   const usageQuery = trpc.tasksRouter.queryAgentUsage.useQuery({ agentId, days: 7 });
@@ -17,7 +16,6 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
 
   const runs = data?.executions ?? 0;
   const tokens = data?.tokensTotal ?? 0;
-  const costUsd = data?.costUsdTotal ?? 0;
   const empty = !usageQuery.isLoading && runs === 0;
 
   return (
@@ -30,9 +28,6 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
         <div style={{ display: 'flex', gap: 12, padding: '0 16px 14px', fontSize: 11, color: 'var(--lk-fg-3)' }}>
           <span>
             <strong style={{ color: 'var(--lk-fg-2)' }}>{tokens.toLocaleString()}</strong> tokens
-          </span>
-          <span>
-            <strong style={{ color: 'var(--lk-fg-2)' }}>${costUsd.toFixed(2)}</strong>
           </span>
         </div>
       )}

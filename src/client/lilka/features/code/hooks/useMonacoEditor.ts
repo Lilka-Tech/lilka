@@ -74,7 +74,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       automaticLayout: true,
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-      minimap: { enabled: false },
+      minimap: { enabled: true, scale: 0.75 },
       scrollBeyondLastLine: false,
       renderWhitespace: 'selection',
       tabSize: 2,
@@ -82,11 +82,34 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       wordWrap: 'off',
       cursorBlinking: 'smooth',
       smoothScrolling: true,
-      padding: { top: 8, bottom: 8 },
+      padding: { top: 16, bottom: 16 },
     });
 
     editor.onDidChangeCursorPosition((e) => {
       options.onCursorChange?.(e.position.lineNumber, e.position.column);
+    });
+
+    editor.addAction({
+      id: 'add-to-chat',
+      label: 'Adicionar Seleção ao Chat (AI)',
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL],
+      contextMenuGroupId: 'navigation',
+      contextMenuOrder: 1.5,
+      run: (ed) => {
+        const selection = ed.getSelection();
+        const model = ed.getModel();
+        if (selection && model) {
+          const text = model.getValueInRange(selection);
+          if (text) {
+            // Emite um evento global que o painel de chat pode escutar
+            window.dispatchEvent(
+              new CustomEvent('lilka:ai:add-to-chat', {
+                detail: { text, uri: model.uri.toString() },
+              }),
+            );
+          }
+        }
+      },
     });
 
     editorRef.current = editor;

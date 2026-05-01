@@ -2,12 +2,14 @@ import type { CSSProperties, MouseEvent } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { EnrichedFile } from '../../types';
 import { formatRelativeDate, formatSize } from './fileVisual';
 
 export interface FileTileProps {
   file: EnrichedFile;
   iconName: IconName;
+  resolvedIcon?: ResolvedIcon;
   selected?: boolean;
   favorite?: boolean;
   onClick?: () => void;
@@ -55,7 +57,7 @@ const ellipsed: CSSProperties = {
  * caption and a subtle favorite marker for starred folders.
  * Mirrors mock `FileTile` (cowork-mode.jsx:195-222).
  */
-export function FileTile({ file, iconName, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
+export function FileTile({ file, iconName, resolvedIcon, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
   return (
     <button
       type="button"
@@ -70,7 +72,7 @@ export function FileTile({ file, iconName, selected = false, favorite = false, o
       aria-pressed={selected}
       title={file.name}
     >
-      <FileSystemIconGlyph icon={iconName} isDirectory={file.isDirectory} variant="tile" selected={selected}>
+      <FileSystemIconGlyph icon={iconName} resolvedIcon={resolvedIcon} isDirectory={file.isDirectory} variant="tile" selected={selected}>
         {favorite && (
           <div
             style={{ ...favoriteBadge, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}

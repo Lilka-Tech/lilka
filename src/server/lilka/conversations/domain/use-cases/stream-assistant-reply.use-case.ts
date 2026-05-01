@@ -17,6 +17,16 @@ import type { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { AppendMessageUseCase } from './append-message.use-case';
 
+type ForwardState = {
+  accumulated: string;
+  toolCalls: NonNullable<ConversationMessage['toolCalls']>;
+  parts: NonNullable<ConversationMessage['parts']>;
+  tokensIn: number;
+  tokensOut: number;
+  currentTextPart: Extract<NonNullable<ConversationMessage['parts']>[number], { type: 'text' }> | null;
+  currentReasoningPart: Extract<NonNullable<ConversationMessage['parts']>[number], { type: 'reasoning' }> | null;
+};
+
 @Injectable()
 export class StreamAssistantReplyUseCase {
   constructor(
@@ -87,7 +97,7 @@ export class StreamAssistantReplyUseCase {
       const result = yield* this.forwardStream(stream);
       const durationMs = Date.now() - startedAt;
 
-      await this.persistAssistantMessage(conversation.id, result.accumulated, durationMs, result.toolCalls);
+      await this.persistAssistantMessage(conversation.id, result.accumulated, durationMs, result.toolCalls, result.parts);
       await this.taskOrchestrator.updateTaskMetrics(task.id, {
         tokensIn: result.tokensIn || null,
         tokensOut: result.tokensOut || null,
@@ -156,11 +166,13 @@ export class StreamAssistantReplyUseCase {
     }
 
     if (erroredWith) {
-      if (state.accumulated) await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls);
+      if (state.accumulated || state.toolCalls.length || state.parts.length) {
+        await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls, state.parts);
+      }
       throw new Error(erroredWith);
     }
 
-    await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls);
+    await this.persistAssistantMessage(conversation.id, state.accumulated, Date.now() - startedAt, state.toolCalls, state.parts);
   }
 
   private async persistAssistantMessage(
@@ -168,8 +180,9 @@ export class StreamAssistantReplyUseCase {
     accumulated: string,
     durationMs: number,
     toolCalls?: ConversationMessage['toolCalls'],
+    parts?: ConversationMessage['parts'],
   ): Promise<void> {
-    if (!accumulated) {
+    if (!accumulated && !toolCalls?.length && !parts?.length) {
       this.logger.warn(`[stream:empty] conversation=${conversationId} returned empty response`);
       return;
     }
@@ -179,19 +192,14 @@ export class StreamAssistantReplyUseCase {
         role: 'assistant',
         content: ConversationMessageContent.text(accumulated),
         ...(toolCalls?.length ? { toolCalls } : {}),
+        ...(parts?.length ? { parts } : {}),
         durationMs,
         createdAt: new Date().toISOString(),
       },
     });
   }
 
-  private async *forwardStream(
-    stream: AsyncGenerator<unknown, string, unknown>,
-  ): AsyncGenerator<
-    TextStreamPart<ToolSet>,
-    { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']>; tokensIn: number; tokensOut: number },
-    unknown
-  > {
+  private async *forwardStream(stream: AsyncGenerator<unknown, string, unknown>): AsyncGenerator<TextStreamPart<ToolSet>, ForwardState, unknown> {
     const state = this.createForwardState();
     const iterator = stream[Symbol.asyncIterator]();
     while (true) {
@@ -199,6 +207,7 @@ export class StreamAssistantReplyUseCase {
       if (done) {
         if (!state.accumulated && value) {
           state.accumulated = value;
+          this.appendTextPart(state, value);
           yield { type: 'text-delta', text: value, textDelta: value } as unknown as TextStreamPart<ToolSet>;
         }
         return state;
@@ -208,46 +217,109 @@ export class StreamAssistantReplyUseCase {
     }
   }
 
-  private createForwardState(): { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']>; tokensIn: number; tokensOut: number } {
-    return { accumulated: '', toolCalls: [], tokensIn: 0, tokensOut: 0 };
+  private createForwardState(): ForwardState {
+    return { accumulated: '', toolCalls: [], parts: [], tokensIn: 0, tokensOut: 0, currentTextPart: null, currentReasoningPart: null };
   }
 
-  private forwardTaskProgressChunk(
-    chunk: TaskProgressChunk,
-    state: { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']>; tokensIn: number; tokensOut: number },
-  ): TextStreamPart<ToolSet> | null {
+  private forwardTaskProgressChunk(chunk: TaskProgressChunk, state: ForwardState): TextStreamPart<ToolSet> | null {
+    const agentName = chunk.agentName ?? chunk.stepName;
+    const stepName = chunk.stepName;
     if (chunk.type === 'text-delta') {
       const text = chunk.text ?? '';
       if (text) state.accumulated += text;
+      this.appendTextPart(state, text, agentName, stepName);
       return { type: 'text-delta', text, textDelta: text } as unknown as TextStreamPart<ToolSet>;
     }
     if (chunk.type === 'reasoning') {
+      this.appendReasoningPart(state, chunk.text ?? '', agentName, stepName);
       return { type: 'reasoning-delta', text: chunk.text, textDelta: chunk.text } as unknown as TextStreamPart<ToolSet>;
     }
     if (chunk.type === 'tool-call') {
-      this.captureToolCall(state.toolCalls, chunk);
-      return { type: 'tool-call', toolName: chunk.toolName, input: chunk.args, args: chunk.args } as unknown as TextStreamPart<ToolSet>;
+      const toolCall = this.captureToolCall(state.toolCalls, chunk);
+      this.appendToolCallPart(state, toolCall, agentName, stepName);
+      return {
+        type: 'tool-call',
+        toolCallId: toolCall.id,
+        toolName: chunk.toolName,
+        input: chunk.args,
+        args: chunk.args,
+      } as unknown as TextStreamPart<ToolSet>;
     }
     if (chunk.type === 'tool-result') {
-      this.captureToolResult(state.toolCalls, chunk);
-      return { type: 'tool-result', toolName: chunk.toolName, output: chunk.result, result: chunk.result } as unknown as TextStreamPart<ToolSet>;
+      const toolCall = this.captureToolResult(state.toolCalls, chunk);
+      this.updateToolResultPart(state, toolCall, agentName, stepName);
+      return {
+        type: 'tool-result',
+        toolCallId: toolCall.id,
+        toolName: chunk.toolName,
+        output: chunk.result,
+        result: chunk.result,
+      } as unknown as TextStreamPart<ToolSet>;
     }
     return chunk as unknown as TextStreamPart<ToolSet>;
   }
 
-  private forwardStreamPart(
-    part: unknown,
-    state: { accumulated: string; toolCalls: NonNullable<ConversationMessage['toolCalls']>; tokensIn: number; tokensOut: number },
-  ): TextStreamPart<ToolSet> | null {
+  private forwardStreamPart(part: unknown, state: ForwardState): TextStreamPart<ToolSet> | null {
     if (!part || typeof part !== 'object' || !('type' in part)) return null;
     const typed = part as { type?: string } & Record<string, unknown>;
     if (typed.type === 'text-delta') {
       const text = this.extractDeltaText(part);
       if (text) state.accumulated += text;
+      this.appendTextPart(state, text);
+    } else if (typed.type === 'reasoning-start') {
+      state.currentTextPart = null;
+      state.currentReasoningPart = { type: 'reasoning', text: '', isActive: true };
+      state.parts.push(state.currentReasoningPart);
+    } else if (typed.type === 'reasoning-delta') {
+      this.appendReasoningPart(state, this.extractDeltaText(part));
+    } else if (typed.type === 'reasoning-end') {
+      if (state.currentReasoningPart) state.currentReasoningPart.isActive = false;
+      state.currentReasoningPart = null;
     } else if (typed.type === 'tool-call') {
-      this.captureToolCall(state.toolCalls, typed);
+      const toolCall = this.captureToolCall(state.toolCalls, typed);
+      this.appendToolCallPart(state, toolCall);
     } else if (typed.type === 'tool-result') {
-      this.captureToolResult(state.toolCalls, typed);
+      const toolCall = this.captureToolResult(state.toolCalls, typed);
+      this.updateToolResultPart(state, toolCall);
+    } else if (typed.type === 'tool-error') {
+      const toolCall = this.captureToolResult(state.toolCalls, {
+        ...typed,
+        output: { error: typed.error ?? typed.output ?? typed.result ?? 'Tool execution failed' },
+      });
+      this.updateToolResultPart(state, toolCall);
+      return {
+        type: 'tool-result',
+        toolCallId: toolCall.id,
+        toolName: toolCall.name,
+        output: toolCall.output,
+        result: toolCall.output,
+      } as unknown as TextStreamPart<ToolSet>;
+    } else if (typed.type === 'tool-output-available') {
+      const toolCall = this.captureToolResult(state.toolCalls, typed);
+      this.updateToolResultPart(state, toolCall);
+      return {
+        type: 'tool-result',
+        toolCallId: toolCall.id,
+        toolName: toolCall.name,
+        output: toolCall.output,
+        result: toolCall.output,
+      } as unknown as TextStreamPart<ToolSet>;
+    } else if (typed.type === 'tool-output-error' || typed.type === 'tool-output-denied') {
+      const toolCall = this.captureToolResult(state.toolCalls, {
+        ...typed,
+        output:
+          typed.type === 'tool-output-denied'
+            ? { error: 'Tool output denied' }
+            : { error: typed.errorText ?? typed.error ?? typed.output ?? 'Tool output failed' },
+      });
+      this.updateToolResultPart(state, toolCall);
+      return {
+        type: 'tool-result',
+        toolCallId: toolCall.id,
+        toolName: toolCall.name,
+        output: toolCall.output,
+        result: toolCall.output,
+      } as unknown as TextStreamPart<ToolSet>;
     } else if (typed.type === 'finish' && typeof typed.usage === 'object' && typed.usage) {
       const usage = typed.usage as {
         inputTokens?: number;
@@ -263,21 +335,105 @@ export class StreamAssistantReplyUseCase {
     return part as TextStreamPart<ToolSet>;
   }
 
-  private captureToolCall(toolCalls: NonNullable<ConversationMessage['toolCalls']>, part: Record<string, unknown>): void {
-    const name = typeof part.toolName === 'string' ? part.toolName : typeof part.name === 'string' ? part.name : 'tool';
-    const input = this.stringifyToolPayload(part.input ?? part.args ?? {});
-    toolCalls.push({ name, input });
-  }
-
-  private captureToolResult(toolCalls: NonNullable<ConversationMessage['toolCalls']>, part: Record<string, unknown>): void {
-    const name = typeof part.toolName === 'string' ? part.toolName : typeof part.name === 'string' ? part.name : 'tool';
-    const output = this.stringifyToolPayload(part.output ?? part.result ?? '');
-    const match = [...toolCalls].reverse().find((toolCall) => toolCall.name === name && !toolCall.output);
-    if (match) {
-      match.output = output;
+  private appendTextPart(state: ForwardState, text: string, agentName?: string, stepName?: string): void {
+    if (!text) return;
+    if (state.currentTextPart && state.currentTextPart.agentName === agentName && state.currentTextPart.stepName === stepName) {
+      state.currentTextPart.text += text;
       return;
     }
-    toolCalls.push({ name, input: '', output });
+    state.currentTextPart = { type: 'text', text, ...(agentName ? { agentName } : {}), ...(stepName ? { stepName } : {}) };
+    state.currentReasoningPart = null;
+    state.parts.push(state.currentTextPart);
+  }
+
+  private appendReasoningPart(state: ForwardState, text: string, agentName?: string, stepName?: string): void {
+    if (!state.currentReasoningPart || state.currentReasoningPart.agentName !== agentName || state.currentReasoningPart.stepName !== stepName) {
+      state.currentReasoningPart = { type: 'reasoning', text: '', isActive: true, ...(agentName ? { agentName } : {}), ...(stepName ? { stepName } : {}) };
+      state.currentTextPart = null;
+      state.parts.push(state.currentReasoningPart);
+    }
+    state.currentReasoningPart.text += text;
+  }
+
+  private appendToolCallPart(
+    state: ForwardState,
+    toolCall: NonNullable<ConversationMessage['toolCalls']>[number],
+    agentName?: string,
+    stepName?: string,
+  ): void {
+    state.currentTextPart = null;
+    state.currentReasoningPart = null;
+    state.parts.push({
+      type: 'tool-call',
+      ...(toolCall.id ? { id: toolCall.id } : {}),
+      name: toolCall.name,
+      input: toolCall.input,
+      ...(toolCall.output ? { output: toolCall.output } : {}),
+      ...(agentName ? { agentName } : {}),
+      ...(stepName ? { stepName } : {}),
+    });
+  }
+
+  private updateToolResultPart(
+    state: ForwardState,
+    toolCall: NonNullable<ConversationMessage['toolCalls']>[number],
+    agentName?: string,
+    stepName?: string,
+  ): void {
+    const match = [...state.parts]
+      .reverse()
+      .find(
+        (part): part is NonNullable<ConversationMessage['parts']>[number] & { type: 'tool-call' } =>
+          part.type === 'tool-call' &&
+          !part.output &&
+          (toolCall.id ? part.id === toolCall.id : part.name === toolCall.name) &&
+          (!agentName || part.agentName === agentName),
+      );
+    if (match) {
+      match.output = toolCall.output;
+      return;
+    }
+    this.appendToolCallPart(state, toolCall, agentName, stepName);
+  }
+
+  private captureToolCall(
+    toolCalls: NonNullable<ConversationMessage['toolCalls']>,
+    part: Record<string, unknown>,
+  ): NonNullable<ConversationMessage['toolCalls']>[number] {
+    const name = typeof part.toolName === 'string' ? part.toolName : typeof part.name === 'string' ? part.name : 'tool';
+    const id = this.extractToolCallId(part);
+    const input = this.stringifyToolPayload(part.input ?? part.args ?? {});
+    const toolCall = { ...(id ? { id } : {}), name, input };
+    toolCalls.push(toolCall);
+    return toolCall;
+  }
+
+  private captureToolResult(
+    toolCalls: NonNullable<ConversationMessage['toolCalls']>,
+    part: Record<string, unknown>,
+  ): NonNullable<ConversationMessage['toolCalls']>[number] {
+    const id = this.extractToolCallId(part);
+    const name =
+      typeof part.toolName === 'string'
+        ? part.toolName
+        : typeof part.name === 'string'
+          ? part.name
+          : id
+            ? (toolCalls.find((toolCall) => toolCall.id === id)?.name ?? 'tool')
+            : 'tool';
+    const output = this.stringifyToolPayload(part.output ?? part.result ?? '');
+    const match = [...toolCalls].reverse().find((toolCall) => (id ? toolCall.id === id : toolCall.name === name && !toolCall.output));
+    if (match) {
+      match.output = output;
+      return match;
+    }
+    const toolCall = { ...(id ? { id } : {}), name, input: '', output };
+    toolCalls.push(toolCall);
+    return toolCall;
+  }
+
+  private extractToolCallId(part: Record<string, unknown>): string | undefined {
+    return typeof part.toolCallId === 'string' ? part.toolCallId : typeof part.id === 'string' ? part.id : undefined;
   }
 
   private stringifyToolPayload(value: unknown): string {

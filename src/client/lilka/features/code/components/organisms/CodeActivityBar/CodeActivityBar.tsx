@@ -1,18 +1,16 @@
 import type { CSSProperties } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 
 export type CodeActivityPanel = 'files' | 'search';
 
 interface ActivityItem {
   id: CodeActivityPanel;
-  icon: IconName;
+  codiconClass: string;
   label: string;
 }
 
 const ITEMS: readonly ActivityItem[] = [
-  { id: 'files', icon: 'Folder', label: 'Files' },
-  { id: 'search', icon: 'Search', label: 'Search' },
+  { id: 'files', codiconClass: 'codicon-files', label: 'Files' },
+  { id: 'search', codiconClass: 'codicon-search', label: 'Search' },
 ];
 
 const railStyle: CSSProperties = {
@@ -29,38 +27,28 @@ const railStyle: CSSProperties = {
 
 export interface CodeActivityBarProps {
   activePanel: CodeActivityPanel;
-  orientation?: 'vertical' | 'horizontal';
-  embedded?: boolean;
   onPanelChange: (panel: CodeActivityPanel) => void;
   onSelectFolder?: () => void;
   onRefresh?: () => void;
 }
 
-/**
- * CodeActivityBar — compact Files / Search rail with local workspace actions.
- */
-export function CodeActivityBar({ activePanel, orientation = 'vertical', embedded = false, onPanelChange, onSelectFolder, onRefresh }: CodeActivityBarProps) {
-  const horizontal = orientation === 'horizontal';
-  const buttonSize = embedded ? 30 : 36;
+export function CodeActivityBar({ activePanel, onPanelChange, onSelectFolder, onRefresh }: CodeActivityBarProps) {
+  const buttonBase: CSSProperties = {
+    width: 36,
+    height: 36,
+    borderRadius: 6,
+    border: 0,
+    background: 'transparent',
+    cursor: 'pointer',
+    display: 'grid',
+    placeItems: 'center',
+    position: 'relative',
+  };
+
   return (
-    <div
-      style={{
-        ...railStyle,
-        width: horizontal ? '100%' : railStyle.width,
-        height: horizontal ? (embedded ? 32 : 44) : undefined,
-        flexDirection: horizontal ? 'row' : 'column',
-        borderRight: horizontal ? 0 : railStyle.borderRight,
-        borderBottom: horizontal && !embedded ? '1px solid var(--lk-border)' : 0,
-        padding: horizontal ? (embedded ? 0 : '4px 8px') : railStyle.padding,
-        gap: embedded ? 4 : railStyle.gap,
-        background: embedded ? 'transparent' : railStyle.background,
-      }}
-      role="tablist"
-      aria-label="Code activity bar"
-    >
+    <div style={railStyle} role="tablist" aria-label="Code activity bar">
       {ITEMS.map((item) => {
         const active = item.id === activePanel;
-        const color = active ? 'var(--lk-fg)' : 'var(--lk-fg-3)';
         return (
           <button
             key={item.id}
@@ -70,64 +58,24 @@ export function CodeActivityBar({ activePanel, orientation = 'vertical', embedde
             aria-pressed={active}
             onClick={() => onPanelChange(item.id)}
             style={{
-              width: buttonSize,
-              height: buttonSize,
-              borderRadius: 6,
-              border: 0,
+              ...buttonBase,
               background: active ? 'var(--lk-panel)' : 'transparent',
-              color,
-              cursor: 'pointer',
-              display: 'grid',
-              placeItems: 'center',
-              position: 'relative',
               boxShadow: active ? 'var(--lk-sh-1)' : 'none',
             }}
           >
-            <Icon name={item.icon} size="md" />
+            <i className={`codicon ${item.codiconClass}`} style={{ fontSize: 18, color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)' }} />
           </button>
         );
       })}
       <span style={{ flex: 1 }} />
       {onSelectFolder && (
-        <button
-          type="button"
-          title="Selecionar pasta"
-          aria-label="Selecionar pasta"
-          onClick={onSelectFolder}
-          style={{
-            width: buttonSize,
-            height: buttonSize,
-            borderRadius: 6,
-            border: 0,
-            background: 'transparent',
-            color: 'var(--lk-fg-3)',
-            cursor: 'pointer',
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
-          <Icon name="FolderOpen" size="md" />
+        <button type="button" title="Selecionar pasta" aria-label="Selecionar pasta" onClick={onSelectFolder} style={buttonBase}>
+          <i className="codicon codicon-folder-opened" style={{ fontSize: 18, color: 'var(--lk-fg-3)' }} />
         </button>
       )}
       {onRefresh && (
-        <button
-          type="button"
-          title="Recarregar explorer"
-          aria-label="Recarregar explorer"
-          onClick={onRefresh}
-          style={{
-            width: buttonSize,
-            height: buttonSize,
-            borderRadius: 6,
-            border: 0,
-            background: 'transparent',
-            color: 'var(--lk-fg-3)',
-            cursor: 'pointer',
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
-          <Icon name="Refresh" size="md" />
+        <button type="button" title="Recarregar explorer" aria-label="Recarregar explorer" onClick={onRefresh} style={buttonBase}>
+          <i className="codicon codicon-refresh" style={{ fontSize: 18, color: 'var(--lk-fg-3)' }} />
         </button>
       )}
     </div>

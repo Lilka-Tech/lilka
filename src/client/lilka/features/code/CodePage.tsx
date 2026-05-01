@@ -5,11 +5,11 @@ import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalC
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
-import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
 import { CodeEditorArea } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
+import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
 import { CodeSearchPanel } from './components/organisms/CodeSearchPanel';
 import { CodeStatusBar } from './components/organisms/CodeStatusBar';
 import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
@@ -136,7 +136,9 @@ function Landing() {
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
         <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--lk-fg)', letterSpacing: -0.2 }}>Lilka Code</div>
-        <div style={{ fontSize: 13, color: 'var(--lk-fg-3)' }}>Abra uma pasta para começar a compor.</div>
+        <div style={{ fontSize: 13, color: 'var(--lk-fg-3)', maxWidth: 420, lineHeight: 1.45 }}>
+          Abra um projeto para editar arquivos, usar terminal e conversar com agentes no mesmo workspace.
+        </div>
       </div>
 
       <button type="button" className="lk-btn lk-accent" style={{ height: 36, padding: '0 14px', gap: 8 }} onClick={() => setShowBrowser(true)}>
@@ -186,7 +188,7 @@ function CodePageInner() {
   const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
   const [terminalFocusSignal, setTerminalFocusSignal] = useState(0);
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => readStoredOpenState(CODE_LEFT_SIDEBAR_OPEN_KEY, true));
-  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, true));
+  const [chatSidebarOpen, setChatSidebarOpen] = useState(() => readStoredOpenState(CODE_CHAT_SIDEBAR_OPEN_KEY, false));
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
 
@@ -253,10 +255,18 @@ function CodePageInner() {
 
   if (!projectRoot) {
     return (
-      <div style={shellStyle}>
-        <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Project explorer" width={260}>
-          <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Abra uma pasta para exibir Explorer e Search.</div>
-        </WorkspaceSidebar>
+      <div className="lk-code-root" style={shellStyle}>
+        <CodeActivityBar
+          activePanel={activePanel}
+          onPanelChange={handlePanelChange}
+          onSelectFolder={() => setFolderBrowserOpen(true)}
+          onRefresh={handleRefreshExplorer}
+        />
+        <CodeExplorerPanel title="Explorer">
+          <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+            Abra um projeto para ativar arquivos, busca, terminal e chat de código.
+          </div>
+        </CodeExplorerPanel>
         <Landing />
       </div>
     );
@@ -264,29 +274,20 @@ function CodePageInner() {
 
   const chatBottom = preferences.codeChatPlacement === 'bottom';
   const terminalRight = preferences.codePanelPlacement === 'right';
-  const codeSidebarWidth = activePanel === 'search' ? 320 : 260;
-  const codeSidebarToolbar = (
-    <CodeActivityBar
-      activePanel={activePanel}
-      orientation="horizontal"
-      embedded
-      onPanelChange={handlePanelChange}
-      onSelectFolder={() => setFolderBrowserOpen(true)}
-      onRefresh={handleRefreshExplorer}
-    />
-  );
+  const explorerWidth = activePanel === 'search' ? 320 : 260;
   const sidebarPanel =
     leftSidebarOpen && activePanel === 'files' ? (
       <CodeExplorer refreshToken={explorerRefreshToken} />
     ) : leftSidebarOpen && activePanel === 'search' ? (
       <CodeSearchPanel />
     ) : (
-      <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>Painel recolhido.</div>
+      <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>Selecione Arquivos ou Busca na barra superior do Code.</div>
     );
   const chatPanel = chatSidebarOpen ? (
     <CodeChatPanel dock={preferences.codeChatPlacement} onActiveTargetChange={handleActiveTargetChange} onClose={() => setChatSidebarOpen(false)} />
   ) : (
     <aside
+      className="lk-code-chat-collapsed"
       style={{
         ...collapsedChatRailStyle,
         width: chatBottom ? '100%' : collapsedChatRailStyle.width,
@@ -317,35 +318,36 @@ function CodePageInner() {
   );
 
   return (
-    <div style={shellStyle}>
+    <div className="lk-code-root" style={shellStyle}>
       {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      <WorkspaceSidebar
-        title="Code"
-        icon="CodeM"
-        ariaLabel="Project explorer"
-        width={codeSidebarWidth}
-        minWidth={220}
-        maxWidth={560}
-        headerAccessory={codeSidebarToolbar}
-      >
+      <CodeActivityBar
+        activePanel={activePanel}
+        onPanelChange={handlePanelChange}
+        onSelectFolder={() => setFolderBrowserOpen(true)}
+        onRefresh={handleRefreshExplorer}
+      />
+      <CodeExplorerPanel title={activePanel === 'files' ? 'Explorer' : 'Busca'} width={explorerWidth} minWidth={220} maxWidth={560}>
         {sidebarPanel}
-      </WorkspaceSidebar>
-      <div style={{ ...codeMainStyle, flexDirection: chatBottom ? 'column' : 'row' }}>
+      </CodeExplorerPanel>
+      <div className="lk-code-main" style={{ ...codeMainStyle, flexDirection: chatBottom ? 'column' : 'row' }}>
         {preferences.codeChatPlacement === 'left' && chatPanel}
-        <div style={{ ...editorColumnStyle, flexDirection: terminalRight ? 'row' : 'column' }}>
+        <div className="lk-code-editor-column" style={{ ...editorColumnStyle, flexDirection: terminalRight ? 'row' : 'column' }}>
           <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <CodeEditorArea onCursorChange={handleCursorChange} />
-            {!terminalRight && terminalOpen && <CodeTerminalPanel dock="bottom" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />}
+            {!terminalRight && projectRoot && terminalOpen && (
+              <CodeTerminalPanel dock="bottom" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />
+            )}
             <CodeStatusBar
               line={cursor.line}
               column={cursor.col}
               activeTargetName={activeTargetName ?? 'Nenhum assistente'}
               onToggleTerminal={toggleTerminal}
               terminalOpen={terminalOpen}
-              visual={!(terminalOpen && !terminalRight)}
             />
           </div>
-          {terminalRight && terminalOpen && <CodeTerminalPanel dock="right" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />}
+          {terminalRight && projectRoot && terminalOpen && (
+            <CodeTerminalPanel dock="right" focusSignal={terminalFocusSignal} onClose={() => setTerminalOpen(false)} />
+          )}
         </div>
         {preferences.codeChatPlacement === 'right' && chatPanel}
         {preferences.codeChatPlacement === 'bottom' && chatPanel}

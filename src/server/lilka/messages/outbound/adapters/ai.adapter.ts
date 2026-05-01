@@ -43,6 +43,7 @@ export class AiAdapter implements AiContract {
 
     const tools = this.toolSetBuilderContract.buildToolSet(agent.toolPermissions ?? [], {
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+      mcpPermissions: agent.mcpPermissions ?? [],
     }) as ToolSet;
 
     const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
@@ -152,8 +153,9 @@ export class AiAdapter implements AiContract {
       result?: unknown;
       output?: unknown;
       toolName?: string;
+      toolCallId?: string;
     };
-    switch (chunk.type) {
+    switch (c.type) {
       case 'start-step':
         this.logger.info(`[stream:step-start] step=${c.stepNumber ?? '?'}`);
         break;
@@ -169,12 +171,21 @@ export class AiAdapter implements AiContract {
         this.logger.info(`[stream:finish] usage=${JSON.stringify(c.usage)} finishReason="${c.finishReason}"`);
         break;
       case 'tool-call':
-        if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
-          this.logger.info(`[stream:tool-call] tool="${chunk.toolName}" args=${JSON.stringify(c.args ?? c.input)}`);
+        if (typeof c.toolName === 'string' && !(SUBAGENT_TOOL_NAMES as readonly string[]).includes(c.toolName)) {
+          this.logger.info(`[stream:tool-call] id="${c.toolCallId ?? ''}" tool="${c.toolName}" args=${JSON.stringify(c.args ?? c.input)}`);
         }
         break;
       case 'tool-result':
-        this.logger.info(`[stream:tool-result] tool="${c.toolName}" result=${JSON.stringify(c.result ?? c.output).slice(0, 500)}`);
+        this.logger.info(`[stream:tool-result] id="${c.toolCallId ?? ''}" tool="${c.toolName}" result=${JSON.stringify(c.result ?? c.output).slice(0, 500)}`);
+        break;
+      case 'tool-error':
+        this.logger.info(`[stream:tool-error] id="${c.toolCallId ?? ''}" tool="${c.toolName}" error=${JSON.stringify(c.error ?? c.output).slice(0, 500)}`);
+        break;
+      case 'tool-output-available':
+        this.logger.info(`[stream:tool-output-available] id="${c.toolCallId ?? ''}" output=${JSON.stringify(c.output).slice(0, 500)}`);
+        break;
+      case 'tool-output-error':
+        this.logger.info(`[stream:tool-output-error] id="${c.toolCallId ?? ''}" error=${JSON.stringify(c.error ?? c.output).slice(0, 500)}`);
         break;
     }
   }
