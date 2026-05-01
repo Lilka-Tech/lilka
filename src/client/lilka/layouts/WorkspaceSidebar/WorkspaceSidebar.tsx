@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -30,6 +30,7 @@ const sidebarStyle: CSSProperties = {
   flexDirection: 'column',
   height: '100%',
   minHeight: 0,
+  position: 'relative',
   transition: 'width 0.16s ease',
   zIndex: 40,
 };
@@ -40,6 +41,23 @@ const contentStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflow: 'hidden',
+};
+
+const headerStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-start',
+  gap: 8,
+  minHeight: 46,
+  padding: 8,
+  borderBottom: '1px solid var(--lk-border)',
+  flexShrink: 0,
+};
+
+const collapsedHeaderStyle: CSSProperties = {
+  ...headerStyle,
+  justifyContent: 'center',
+  padding: '8px 6px',
 };
 
 const itemStyle: CSSProperties = {
@@ -61,34 +79,62 @@ const modeDropdownStyle: CSSProperties = {
   position: 'relative',
 };
 
-const modeButtonStyle: CSSProperties = {
-  width: '100%',
+const modeSwitchBaseStyle: CSSProperties = {
+  position: 'relative',
+  display: 'grid',
   minWidth: 0,
-  justifyContent: 'space-between',
-  color: 'var(--lk-fg-2)',
-};
-
-const modeMenuStyle: CSSProperties = {
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  bottom: 'calc(100% + 6px)',
-  zIndex: 70,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 3,
-  padding: 4,
+  height: 36,
+  padding: 3,
   border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-pop)',
+  borderRadius: 9,
+  background: 'color-mix(in srgb, var(--lk-bg) 84%, var(--lk-bg-2))',
+  boxSizing: 'border-box',
+  overflow: 'hidden',
+  isolation: 'isolate',
 };
 
-const modeOptionStyle: CSSProperties = {
+const modeSwitchIndicatorBaseStyle: CSSProperties = {
+  position: 'absolute',
+  top: 3,
+  bottom: 3,
+  left: 3,
+  borderRadius: 7,
+  background: 'var(--lk-panel)',
+  border: '1px solid color-mix(in srgb, var(--lk-accent) 34%, transparent)',
+  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)',
+  transition: 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.16s ease',
+  pointerEvents: 'none',
+  zIndex: 0,
+};
+
+const modeSwitchButtonStyle: CSSProperties = {
+  position: 'relative',
+  zIndex: 1,
+  minWidth: 0,
+  height: 28,
+  border: 0,
+  borderRadius: 7,
+  background: 'transparent',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 5,
+  padding: '0 7px',
+  cursor: 'pointer',
+  fontFamily: 'var(--lk-ff)',
+  fontSize: 11.5,
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+  transition: 'color 0.14s ease',
+};
+
+const collapsedModeButtonStyle: CSSProperties = {
   ...itemStyle,
-  height: 30,
-  padding: '0 8px',
-  textAlign: 'left',
+  justifyContent: 'center',
+  padding: 0,
+  background: 'var(--lk-accent-soft)',
+  color: 'var(--lk-accent)',
+  boxShadow: 'var(--lk-sh-1)',
 };
 
 const footerStyle: CSSProperties = {
@@ -99,35 +145,69 @@ const footerStyle: CSSProperties = {
   borderTop: '1px solid var(--lk-border)',
 };
 
+const resizeHandleStyle: CSSProperties = {
+  position: 'absolute',
+  top: 0,
+  right: -4,
+  bottom: 0,
+  width: 8,
+  border: 0,
+  margin: 0,
+  padding: 0,
+  background: 'transparent',
+  cursor: 'col-resize',
+  zIndex: 3,
+};
+
 export interface WorkspaceSidebarProps {
   title: string;
   icon: IconName;
   children: ReactNode;
   width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  headerAccessory?: ReactNode;
   ariaLabel?: string;
 }
 
 const isAppMode = (value: string | undefined): value is AppMode => Boolean(value && (APP_MODES as readonly string[]).includes(value));
 
-export function WorkspaceSidebar({ title: _title, icon: _icon, children, width: expandedWidth = 224, ariaLabel = 'Menu principal' }: WorkspaceSidebarProps) {
+function clampWidth(width: number, minWidth: number, maxWidth: number): number {
+  return Math.min(maxWidth, Math.max(minWidth, Math.round(width)));
+}
+
+export function WorkspaceSidebar({
+  title: _title,
+  icon: _icon,
+  children,
+  width: expandedWidth = 224,
+  minWidth = 180,
+  maxWidth = 520,
+  headerAccessory,
+  ariaLabel = 'Menu principal',
+}: WorkspaceSidebarProps) {
   const { mode, setMode } = useAppMode();
-  const { sidebarCollapsed, toggleSidebarCollapsed } = useWorkspaceChrome();
+  const { sidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
   const navigate = useNavigate();
   const location = useLocation();
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const dragStartRef = useRef<{ x: number; width: number } | null>(null);
+  const [resizing, setResizing] = useState(false);
 
   const routeMode = location.pathname.split('/').filter(Boolean)[0];
   const shouldRender = isAppMode(routeMode);
-  const width = sidebarCollapsed ? 56 : expandedWidth;
+  const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
+  const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
   const activeItem = ITEMS.find((item) => item.id === mode) ?? ITEMS[0];
+  const compactModeSwitch = expandedSidebarWidth < 280;
+  const activeIndex = Math.max(
+    0,
+    ITEMS.findIndex((item) => item.id === mode),
+  );
 
   const goTo = useCallback(
     (next: AppMode) => {
       setMode(next);
       navigate(`/${next}`);
-      setModeMenuOpen(false);
     },
     [navigate, setMode],
   );
@@ -142,7 +222,6 @@ export function WorkspaceSidebar({ title: _title, icon: _icon, children, width: 
       const nextMode = ITEMS[nextIndex]?.id;
       if (!nextMode) return;
       goTo(nextMode);
-      buttonRefs.current[nextIndex]?.focus();
     },
     [goTo],
   );
@@ -165,15 +244,49 @@ export function WorkspaceSidebar({ title: _title, icon: _icon, children, width: 
   }, [goTo]);
 
   useEffect(() => {
-    if (!modeMenuOpen) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && dropdownRef.current?.contains(target)) return;
-      setModeMenuOpen(false);
+    if (!resizing) return;
+    const onPointerMove = (event: PointerEvent) => {
+      const start = dragStartRef.current;
+      if (!start) return;
+      setSidebarWidth(mode, clampWidth(start.width + event.clientX - start.x, minWidth, maxWidth));
     };
-    document.addEventListener('pointerdown', closeOnOutsideClick);
-    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
-  }, [modeMenuOpen]);
+    const onPointerUp = () => {
+      dragStartRef.current = null;
+      setResizing(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', onPointerUp, { once: true });
+    return () => {
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [maxWidth, minWidth, mode, resizing, setSidebarWidth]);
+
+  const startResize = useCallback(
+    (event: ReactPointerEvent<HTMLHRElement>) => {
+      if (sidebarCollapsed) return;
+      event.preventDefault();
+      dragStartRef.current = { x: event.clientX, width: expandedSidebarWidth };
+      setResizing(true);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    },
+    [expandedSidebarWidth, sidebarCollapsed],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLHRElement>) => {
+      if (sidebarCollapsed || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 16 : -16;
+      setSidebarWidth(mode, clampWidth(expandedSidebarWidth + delta, minWidth, maxWidth));
+    },
+    [expandedSidebarWidth, maxWidth, minWidth, mode, setSidebarWidth, sidebarCollapsed],
+  );
 
   if (!shouldRender) return null;
 
@@ -183,77 +296,11 @@ export function WorkspaceSidebar({ title: _title, icon: _icon, children, width: 
       style={{
         ...sidebarStyle,
         width,
+        transition: resizing ? 'none' : sidebarStyle.transition,
       }}
       aria-label={ariaLabel}
     >
-      {!sidebarCollapsed && <div style={contentStyle}>{children}</div>}
-
-      <div style={{ ...footerStyle, marginTop: sidebarCollapsed ? 'auto' : undefined }}>
-        <div ref={dropdownRef} style={modeDropdownStyle}>
-          <Tooltip label={`Modo atual: ${activeItem.label}`}>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly={sidebarCollapsed}
-              aria-label="Modos do aplicativo"
-              aria-haspopup="menu"
-              aria-expanded={modeMenuOpen}
-              title="Modos do aplicativo"
-              onClick={() => setModeMenuOpen((open) => !open)}
-              style={modeButtonStyle}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <Icon name={activeItem.icon} size="sm" />
-                {!sidebarCollapsed && <span>{activeItem.label}</span>}
-              </span>
-              {!sidebarCollapsed && (
-                <Icon name="Chev" size="sm" style={{ transform: modeMenuOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.12s' }} />
-              )}
-            </Button>
-          </Tooltip>
-
-          {modeMenuOpen && (
-            <div role="menu" aria-label="Modos do aplicativo" style={{ ...modeMenuStyle, width: sidebarCollapsed ? 168 : undefined }}>
-              {ITEMS.map((item, index) => {
-                const active = item.id === mode;
-                return (
-                  <button
-                    ref={(el) => {
-                      buttonRefs.current[index] = el;
-                    }}
-                    key={item.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={active}
-                    aria-current={active ? 'page' : undefined}
-                    aria-keyshortcuts={`Alt+${index + 1}`}
-                    title={`${item.label} · Alt+${index + 1}`}
-                    onClick={() => goTo(item.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        event.preventDefault();
-                        setModeMenuOpen(false);
-                        return;
-                      }
-                      handleKeyDown(event, index);
-                    }}
-                    style={{
-                      ...modeOptionStyle,
-                      background: active ? 'var(--lk-accent-soft)' : 'transparent',
-                      color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                      boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                    }}
-                  >
-                    <Icon name={item.icon} size="sm" />
-                    <span style={{ flex: 1 }}>{item.label}</span>
-                    {active && <Icon name="Check" size="sm" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
+      <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
         <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
           <Button
             variant="ghost"
@@ -264,10 +311,90 @@ export function WorkspaceSidebar({ title: _title, icon: _icon, children, width: 
             title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
             onClick={toggleSidebarCollapsed}
           >
-            <Icon name="ChevR" size="sm" style={{ transform: sidebarCollapsed ? 'none' : 'rotate(180deg)', transition: 'transform 0.12s' }} />
+            <Icon name="Menu" size="sm" />
           </Button>
         </Tooltip>
+        {!sidebarCollapsed && headerAccessory && <div style={{ flex: 1, minWidth: 0 }}>{headerAccessory}</div>}
       </div>
+
+      {!sidebarCollapsed && <div style={contentStyle}>{children}</div>}
+
+      <div style={{ ...footerStyle, marginTop: 'auto' }}>
+        <div style={modeDropdownStyle}>
+          {sidebarCollapsed ? (
+            <Tooltip label={`Modo atual: ${activeItem.label}`}>
+              <button
+                type="button"
+                aria-label={`Modo atual: ${activeItem.label}`}
+                title={activeItem.label}
+                onClick={() => goTo(activeItem.id)}
+                style={collapsedModeButtonStyle}
+              >
+                <Icon name={activeItem.icon} size="sm" />
+              </button>
+            </Tooltip>
+          ) : (
+            <div
+              style={{
+                ...modeSwitchBaseStyle,
+                gridTemplateColumns: compactModeSwitch ? `repeat(${ITEMS.length}, 32px)` : `repeat(${ITEMS.length}, minmax(0, 1fr))`,
+                width: compactModeSwitch ? 'max-content' : '100%',
+                maxWidth: '100%',
+                marginInline: compactModeSwitch ? 'auto' : undefined,
+              }}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  ...modeSwitchIndicatorBaseStyle,
+                  width: compactModeSwitch ? 32 : `calc((100% - 6px) / ${ITEMS.length})`,
+                  transform: compactModeSwitch ? `translateX(${activeIndex * 32}px)` : `translateX(${activeIndex * 100}%)`,
+                }}
+              />
+              {ITEMS.map((item, index) => {
+                const active = item.id === mode;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    aria-current={active ? 'page' : undefined}
+                    aria-keyshortcuts={`Alt+${index + 1}`}
+                    title={`${item.label} · Alt+${index + 1}`}
+                    onClick={() => goTo(item.id)}
+                    onKeyDown={(event) => {
+                      handleKeyDown(event, index);
+                    }}
+                    style={{
+                      ...modeSwitchButtonStyle,
+                      color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                      padding: compactModeSwitch ? 0 : modeSwitchButtonStyle.padding,
+                    }}
+                  >
+                    <Icon name={item.icon} size="sm" />
+                    {!compactModeSwitch && <span>{item.label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+      {!sidebarCollapsed && (
+        <hr
+          tabIndex={0}
+          className="lk-sidebar-resize-handle"
+          aria-label="Redimensionar menu lateral"
+          aria-orientation="vertical"
+          aria-valuemin={minWidth}
+          aria-valuemax={maxWidth}
+          aria-valuenow={expandedSidebarWidth}
+          title="Arraste para redimensionar"
+          onPointerDown={startResize}
+          onKeyDown={handleResizeKeyDown}
+          style={resizeHandleStyle}
+        />
+      )}
     </aside>
   );
 }

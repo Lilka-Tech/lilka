@@ -7,6 +7,7 @@ import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChrome
 import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/client/lilka/layouts/ConsoleSidebar';
 import { MobileDrawerTrigger } from '@/client/lilka/layouts/MobileDrawerTrigger';
+import { isElectron } from '@/client/lilka/lib/electron';
 
 const ConsolePage = lazy(() => import('@/client/lilka/features/console/index.js').then((m) => ({ default: m.ConsolePage })));
 const ChatPage = lazy(() => import('@/client/lilka/features/chat/index.js').then((m) => ({ default: m.ChatPage })));
@@ -79,6 +80,14 @@ export function AppShell() {
 function AppShellRoutes() {
   const { mode, setMode } = useAppMode();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isElectron()) return;
+    document.body.dataset.electron = 'true';
+    return () => {
+      delete document.body.dataset.electron;
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

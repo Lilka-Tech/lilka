@@ -6,4 +6,13 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
-bootstrap();
+
+const bootstrapHold = setTimeout(() => undefined, 2 ** 31 - 1);
+
+bootstrap()
+  .then(() => clearTimeout(bootstrapHold))
+  .catch((error) => {
+    clearTimeout(bootstrapHold);
+    console.error(error);
+    process.exit(1);
+  });

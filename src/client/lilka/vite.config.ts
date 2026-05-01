@@ -1,7 +1,7 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import electron from 'vite-plugin-electron/simple';
 import { defineConfig } from 'vite';
+import electron from 'vite-plugin-electron/simple';
 
 const config = defineConfig({
   root: 'src/client/lilka',

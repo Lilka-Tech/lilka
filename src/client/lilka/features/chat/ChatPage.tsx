@@ -278,7 +278,7 @@ function ActiveChatPane({
       <div style={headerStyle}>
         {isSidebarCollapsed && (
           <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
-            <Icon name="List" size="sm" />
+            <Icon name="Menu" size="sm" />
           </Button>
         )}
         <AgentAgencyPicker
@@ -372,7 +372,7 @@ function EmptyState({ onNewChat, isSidebarCollapsed, onExpandSidebar }: EmptySta
       <div style={headerStyle}>
         {isSidebarCollapsed && (
           <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
-            <Icon name="List" size="sm" />
+            <Icon name="Menu" size="sm" />
           </Button>
         )}
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Chat</div>

@@ -16,7 +16,7 @@ const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
   database: process.env.DATABASE_URL ?? ':memory:',
   entities: [entitiesPath],
-  synchronize: true,
+  synchronize: false,
   autoLoadEntities: true,
   logging: false,
 });

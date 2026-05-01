@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { ModuleRef } from '@nestjs/core';
 import { createTRPCProxyClient, httpLink } from '@trpc/client';
+import { PinoLogger } from 'nestjs-pino';
+import type { AppRouter } from '@/server/lilka/marketplace-proxy/outbound/trpc/marketplace-server';
+import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
 import type { MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { MarketplaceArtifactSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
-import { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
+import { AppearanceArtifactImporterContract } from '../../domain/contracts/appearance-artifact-importer.contract';
 import {
   AppearanceMarketplaceCatalogContract,
   type AppearanceMarketplaceInstallCandidate,
 } from '../../domain/contracts/appearance-marketplace-catalog.contract';
-import { AppearanceArtifactImporterContract } from '../../domain/contracts/appearance-artifact-importer.contract';
-import type { AppRouter } from '@/server/lilka/marketplace-proxy/outbound/trpc/marketplace-server';
 
 @Injectable()
 export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketplaceCatalogContract {
@@ -20,7 +21,7 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
 
   constructor(
     private readonly env: EnvAdapter,
-    private readonly artifactImporter: AppearanceArtifactImporterContract,
+    private readonly moduleRef: ModuleRef,
     private readonly logger: PinoLogger,
   ) {
     super();
@@ -85,7 +86,8 @@ export class LilkaMarketplaceAppearanceCatalogAdapter extends AppearanceMarketpl
       }
 
       if (parsed.data.type === 'theme' || parsed.data.type === 'iconTheme') {
-        const result = await this.artifactImporter.importMarketplaceArtifact(parsed.data, listingId);
+        const artifactImporter = this.moduleRef.get(AppearanceArtifactImporterContract, { strict: false });
+        const result = await artifactImporter.importMarketplaceArtifact(parsed.data, listingId);
         this.logger.info(`lilkaMarketplace.findInstallCandidate completed installed=true type=${result.type}`);
         return {
           extension,

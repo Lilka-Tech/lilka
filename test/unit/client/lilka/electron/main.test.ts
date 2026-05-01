@@ -1,49 +1,50 @@
-import { afterEach, beforeEach, describe, expect, it, mock, type Mock } from "bun:test";
+import { beforeEach, describe, expect, it, type Mock, mock } from 'bun:test';
 
 // --- Electron mocks ---
 
+type AppEventHandler = () => void;
+type IpcHandler = () => string;
+
 // Track event handlers registered via app.on / app.whenReady
-const appEventHandlers: Record<string, Function[]> = {};
-let whenReadyCallback: (() => void) | null = null;
+const appEventHandlers: Record<string, AppEventHandler[]> = {};
+let resolveWhenReady: (() => void) | null = null;
 
 // Track BrowserWindow instances and their method calls
 let browserWindowInstances: Array<{
-	options: Record<string, unknown>;
-	loadURL: Mock<(url: string) => Promise<void>>;
-	loadFile: Mock<(filePath: string) => Promise<void>>;
+  options: Record<string, unknown>;
+  loadURL: Mock<(url: string) => Promise<void>>;
+  loadFile: Mock<(filePath: string) => Promise<void>>;
 }> = [];
 
 let allWindowsReturnValue: unknown[] = [];
 
 const mockApp = {
-	whenReady: () => ({
-		then: (cb: () => void) => {
-			whenReadyCallback = cb;
-			return { catch: () => {} };
-		},
-	}),
-	on: (event: string, handler: Function) => {
-		if (!appEventHandlers[event]) {
-			appEventHandlers[event] = [];
-		}
-		appEventHandlers[event].push(handler);
-	},
-	quit: mock(() => {}),
-	getVersion: mock(() => "1.0.0"),
+  whenReady: () =>
+    new Promise<void>((resolve) => {
+      resolveWhenReady = resolve;
+    }),
+  on: (event: string, handler: AppEventHandler) => {
+    if (!appEventHandlers[event]) {
+      appEventHandlers[event] = [];
+    }
+    appEventHandlers[event].push(handler);
+  },
+  quit: mock(() => {}),
+  getVersion: mock(() => '1.0.0'),
 };
 
 const mockIpcMain = {
-	handle: mock((_channel: string, _handler: Function) => {}),
+  handle: mock((_channel: string, _handler: IpcHandler) => {}),
 };
 
 function MockBrowserWindow(options: Record<string, unknown>) {
-	const instance = {
-		options,
-		loadURL: mock(async (_url: string) => {}),
-		loadFile: mock(async (_filePath: string) => {}),
-	};
-	browserWindowInstances.push(instance);
-	return instance;
+  const instance = {
+    options,
+    loadURL: mock(async (_url: string) => {}),
+    loadFile: mock(async (_filePath: string) => {}),
+  };
+  browserWindowInstances.push(instance);
+  return instance;
 }
 
 MockBrowserWindow.getAllWindows = () => allWindowsReturnValue;
@@ -51,49 +52,49 @@ MockBrowserWindow.getAllWindows = () => allWindowsReturnValue;
 // Provide stubs for preload-process exports so the global mock is complete
 // when this file is loaded alongside preload.test.ts in the same Bun process.
 const mockContextBridge = {
-	exposeInMainWorld: mock((_apiKey: string, _api: unknown) => {}),
+  exposeInMainWorld: mock((_apiKey: string, _api: unknown) => {}),
 };
 
 const mockIpcRenderer = {
-	invoke: mock(async (_channel: string) => "1.0.0"),
+  invoke: mock(async (_channel: string) => '1.0.0'),
 };
 
 // Register the electron mock BEFORE importing main.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
-mock.module("electron", () => ({
-	default: {
-		app: mockApp,
-		BrowserWindow: MockBrowserWindow,
-		ipcMain: mockIpcMain,
-		contextBridge: mockContextBridge,
-		ipcRenderer: mockIpcRenderer,
-	},
-	app: mockApp,
-	BrowserWindow: MockBrowserWindow,
-	ipcMain: mockIpcMain,
-	contextBridge: mockContextBridge,
-	ipcRenderer: mockIpcRenderer,
+mock.module('electron', () => ({
+  default: {
+    app: mockApp,
+    BrowserWindow: MockBrowserWindow,
+    ipcMain: mockIpcMain,
+    contextBridge: mockContextBridge,
+    ipcRenderer: mockIpcRenderer,
+  },
+  app: mockApp,
+  BrowserWindow: MockBrowserWindow,
+  ipcMain: mockIpcMain,
+  contextBridge: mockContextBridge,
+  ipcRenderer: mockIpcRenderer,
 }));
 
 // --- Helpers ---
 
 function resetState() {
-	for (const key of Object.keys(appEventHandlers)) {
-		delete appEventHandlers[key];
-	}
-	whenReadyCallback = null;
-	browserWindowInstances = [];
-	allWindowsReturnValue = [];
-	mockApp.quit.mockClear();
-	mockApp.getVersion.mockClear();
-	mockIpcMain.handle.mockClear();
+  for (const key of Object.keys(appEventHandlers)) {
+    delete appEventHandlers[key];
+  }
+  resolveWhenReady = null;
+  browserWindowInstances = [];
+  allWindowsReturnValue = [];
+  mockApp.quit.mockClear();
+  mockApp.getVersion.mockClear();
+  mockIpcMain.handle.mockClear();
 
-	// Clear module cache so next import re-executes module-level code
-	for (const key of Object.keys(require.cache)) {
-		if (key.includes("electron/main")) {
-			delete require.cache[key];
-		}
-	}
+  // Clear module cache so next import re-executes module-level code
+  for (const key of Object.keys(require.cache)) {
+    if (key.includes('electron/main')) {
+      delete require.cache[key];
+    }
+  }
 }
 
 /**
@@ -101,196 +102,204 @@ function resetState() {
  * Returns the first BrowserWindow instance created.
  */
 async function loadMainAndReady() {
-	// Dynamic import to trigger module-level code (app.whenReady, app.on)
-	await import("@/client/lilka/electron/main.js");
+  // Dynamic import to trigger module-level code (app.whenReady, app.on)
+  await import('@/client/lilka/electron/main.js');
 
-	// Simulate Electron calling the whenReady callback
-	if (whenReadyCallback) {
-		whenReadyCallback();
-	}
+  // Simulate Electron calling the whenReady callback
+  if (resolveWhenReady) {
+    resolveWhenReady();
+    await Promise.resolve();
+  }
 
-	return browserWindowInstances[0];
+  return browserWindowInstances[0];
 }
 
 // --- Tests ---
 
-describe("Electron Main Process", () => {
-	beforeEach(() => {
-		resetState();
-	});
+describe('Electron Main Process', () => {
+  beforeEach(() => {
+    resetState();
+  });
 
-	describe("BrowserWindow creation", () => {
-		it("creates a BrowserWindow with correct dimensions (1280x800)", async () => {
-			const win = await loadMainAndReady();
-			expect(win).toBeDefined();
-			expect(win.options.width).toBe(1280);
-			expect(win.options.height).toBe(800);
-		});
+  describe('BrowserWindow creation', () => {
+    it('creates a BrowserWindow with correct dimensions (1280x800)', async () => {
+      const win = await loadMainAndReady();
+      expect(win).toBeDefined();
+      expect(win.options.width).toBe(1280);
+      expect(win.options.height).toBe(800);
+    });
 
-		it("sets minimum dimensions to 800x600", async () => {
-			const win = await loadMainAndReady();
-			expect(win.options.minWidth).toBe(800);
-			expect(win.options.minHeight).toBe(600);
-		});
+    it('sets minimum dimensions to 800x600', async () => {
+      const win = await loadMainAndReady();
+      expect(win.options.minWidth).toBe(800);
+      expect(win.options.minHeight).toBe(600);
+    });
 
-		it("disables nodeIntegration in webPreferences", async () => {
-			const win = await loadMainAndReady();
-			const prefs = win.options.webPreferences as Record<string, unknown>;
-			expect(prefs.nodeIntegration).toBe(false);
-		});
+    it('uses an integrated macOS titlebar', async () => {
+      const win = await loadMainAndReady();
+      expect(win.options.titleBarStyle).toBe('hiddenInset');
+      expect(win.options.trafficLightPosition).toEqual({ x: 16, y: 16 });
+      expect(win.options.backgroundColor).toBe('#fbf9fb');
+    });
 
-		it("enables contextIsolation in webPreferences", async () => {
-			const win = await loadMainAndReady();
-			const prefs = win.options.webPreferences as Record<string, unknown>;
-			expect(prefs.contextIsolation).toBe(true);
-		});
+    it('disables nodeIntegration in webPreferences', async () => {
+      const win = await loadMainAndReady();
+      const prefs = win.options.webPreferences as Record<string, unknown>;
+      expect(prefs.nodeIntegration).toBe(false);
+    });
 
-		it("sets preload path in webPreferences", async () => {
-			const win = await loadMainAndReady();
-			const prefs = win.options.webPreferences as Record<string, unknown>;
-			expect(prefs.preload).toBeDefined();
-			expect(typeof prefs.preload).toBe("string");
-			expect((prefs.preload as string).endsWith("preload.js")).toBe(true);
-		});
-	});
+    it('enables contextIsolation in webPreferences', async () => {
+      const win = await loadMainAndReady();
+      const prefs = win.options.webPreferences as Record<string, unknown>;
+      expect(prefs.contextIsolation).toBe(true);
+    });
 
-	describe("Dev mode (VITE_DEV_SERVER_URL set)", () => {
-		it("calls loadURL with the Vite dev server URL", async () => {
-			const devUrl = "http://localhost:5173";
-			process.env.VITE_DEV_SERVER_URL = devUrl;
+    it('sets preload path in webPreferences', async () => {
+      const win = await loadMainAndReady();
+      const prefs = win.options.webPreferences as Record<string, unknown>;
+      expect(prefs.preload).toBeDefined();
+      expect(typeof prefs.preload).toBe('string');
+      expect((prefs.preload as string).endsWith('preload.js')).toBe(true);
+    });
+  });
 
-			try {
-				const win = await loadMainAndReady();
-				expect(win.loadURL).toHaveBeenCalledWith(devUrl);
-				expect(win.loadFile).not.toHaveBeenCalled();
-			} finally {
-				delete process.env.VITE_DEV_SERVER_URL;
-			}
-		});
-	});
+  describe('Dev mode (VITE_DEV_SERVER_URL set)', () => {
+    it('calls loadURL with the Vite dev server URL', async () => {
+      const devUrl = 'http://localhost:5173';
+      process.env.VITE_DEV_SERVER_URL = devUrl;
 
-	describe("Prod mode (VITE_DEV_SERVER_URL not set)", () => {
-		it("calls loadFile with static file path", async () => {
-			delete process.env.VITE_DEV_SERVER_URL;
+      try {
+        const win = await loadMainAndReady();
+        expect(win.loadURL).toHaveBeenCalledWith(devUrl);
+        expect(win.loadFile).not.toHaveBeenCalled();
+      } finally {
+        delete process.env.VITE_DEV_SERVER_URL;
+      }
+    });
+  });
 
-			const win = await loadMainAndReady();
-			expect(win.loadFile).toHaveBeenCalled();
-			expect(win.loadURL).not.toHaveBeenCalled();
+  describe('Prod mode (VITE_DEV_SERVER_URL not set)', () => {
+    it('calls loadFile with static file path', async () => {
+      delete process.env.VITE_DEV_SERVER_URL;
 
-			const filePath = win.loadFile.mock.calls[0][0] as string;
-			expect(filePath).toContain("index.html");
-		});
-	});
+      const win = await loadMainAndReady();
+      expect(win.loadFile).toHaveBeenCalled();
+      expect(win.loadURL).not.toHaveBeenCalled();
 
-	describe("window-all-closed event", () => {
-		it("quits the app on Linux", async () => {
-			const originalPlatform = process.platform;
-			Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+      const filePath = win.loadFile.mock.calls[0][0] as string;
+      expect(filePath).toContain('index.html');
+    });
+  });
 
-			try {
-				await loadMainAndReady();
+  describe('window-all-closed event', () => {
+    it('quits the app on Linux', async () => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
 
-				const handlers = appEventHandlers["window-all-closed"];
-				expect(handlers).toBeDefined();
-				expect(handlers.length).toBeGreaterThan(0);
+      try {
+        await loadMainAndReady();
 
-				handlers[0]();
-				expect(mockApp.quit).toHaveBeenCalled();
-			} finally {
-				Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
-			}
-		});
+        const handlers = appEventHandlers['window-all-closed'];
+        expect(handlers).toBeDefined();
+        expect(handlers.length).toBeGreaterThan(0);
 
-		it("quits the app on Windows", async () => {
-			const originalPlatform = process.platform;
-			Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+        handlers[0]();
+        expect(mockApp.quit).toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+      }
+    });
 
-			try {
-				await loadMainAndReady();
+    it('quits the app on Windows', async () => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
 
-				const handlers = appEventHandlers["window-all-closed"];
-				expect(handlers).toBeDefined();
+      try {
+        await loadMainAndReady();
 
-				handlers[0]();
-				expect(mockApp.quit).toHaveBeenCalled();
-			} finally {
-				Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
-			}
-		});
+        const handlers = appEventHandlers['window-all-closed'];
+        expect(handlers).toBeDefined();
 
-		it("does NOT quit the app on macOS", async () => {
-			const originalPlatform = process.platform;
-			Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
+        handlers[0]();
+        expect(mockApp.quit).toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+      }
+    });
 
-			try {
-				await loadMainAndReady();
+    it('does NOT quit the app on macOS', async () => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
 
-				const handlers = appEventHandlers["window-all-closed"];
-				expect(handlers).toBeDefined();
+      try {
+        await loadMainAndReady();
 
-				handlers[0]();
-				expect(mockApp.quit).not.toHaveBeenCalled();
-			} finally {
-				Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
-			}
-		});
-	});
+        const handlers = appEventHandlers['window-all-closed'];
+        expect(handlers).toBeDefined();
 
-	describe("activate event (macOS)", () => {
-		it("recreates window when no windows exist", async () => {
-			await loadMainAndReady();
+        handlers[0]();
+        expect(mockApp.quit).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
+      }
+    });
+  });
 
-			// 1 window was created during whenReady
-			expect(browserWindowInstances.length).toBe(1);
+  describe('activate event (macOS)', () => {
+    it('recreates window when no windows exist', async () => {
+      await loadMainAndReady();
 
-			// Simulate no windows open
-			allWindowsReturnValue = [];
+      // 1 window was created during whenReady
+      expect(browserWindowInstances.length).toBe(1);
 
-			// Fire the activate handler (registered inside whenReady)
-			const activateHandlers = appEventHandlers["activate"];
-			expect(activateHandlers).toBeDefined();
-			expect(activateHandlers.length).toBeGreaterThan(0);
+      // Simulate no windows open
+      allWindowsReturnValue = [];
 
-			activateHandlers[0]();
+      // Fire the activate handler (registered inside whenReady)
+      const activateHandlers = appEventHandlers.activate;
+      expect(activateHandlers).toBeDefined();
+      expect(activateHandlers.length).toBeGreaterThan(0);
 
-			// A second window should have been created
-			expect(browserWindowInstances.length).toBe(2);
-		});
+      activateHandlers[0]();
 
-		it("does NOT recreate window when windows already exist", async () => {
-			await loadMainAndReady();
+      // A second window should have been created
+      expect(browserWindowInstances.length).toBe(2);
+    });
 
-			expect(browserWindowInstances.length).toBe(1);
+    it('does NOT recreate window when windows already exist', async () => {
+      await loadMainAndReady();
 
-			// Simulate a window still open
-			allWindowsReturnValue = [{ id: 1 }];
+      expect(browserWindowInstances.length).toBe(1);
 
-			const activateHandlers = appEventHandlers["activate"];
-			expect(activateHandlers).toBeDefined();
+      // Simulate a window still open
+      allWindowsReturnValue = [{ id: 1 }];
 
-			activateHandlers[0]();
+      const activateHandlers = appEventHandlers.activate;
+      expect(activateHandlers).toBeDefined();
 
-			// No new window should be created
-			expect(browserWindowInstances.length).toBe(1);
-		});
-	});
+      activateHandlers[0]();
 
-	describe("IPC handlers", () => {
-		it("registers get-app-version IPC handler", async () => {
-			await loadMainAndReady();
+      // No new window should be created
+      expect(browserWindowInstances.length).toBe(1);
+    });
+  });
 
-			expect(mockIpcMain.handle).toHaveBeenCalled();
-			const call = mockIpcMain.handle.mock.calls[0];
-			expect(call[0]).toBe("get-app-version");
-			expect(typeof call[1]).toBe("function");
-		});
+  describe('IPC handlers', () => {
+    it('registers get-app-version IPC handler', async () => {
+      await loadMainAndReady();
 
-		it("get-app-version handler returns app version", async () => {
-			await loadMainAndReady();
+      expect(mockIpcMain.handle).toHaveBeenCalled();
+      const call = mockIpcMain.handle.mock.calls[0];
+      expect(call[0]).toBe('get-app-version');
+      expect(typeof call[1]).toBe('function');
+    });
 
-			const handler = mockIpcMain.handle.mock.calls[0][1] as Function;
-			const version = handler();
-			expect(version).toBe("1.0.0");
-		});
-	});
+    it('get-app-version handler returns app version', async () => {
+      await loadMainAndReady();
+
+      const handler = mockIpcMain.handle.mock.calls[0][1] as IpcHandler;
+      const version = handler();
+      expect(version).toBe('1.0.0');
+    });
+  });
 });

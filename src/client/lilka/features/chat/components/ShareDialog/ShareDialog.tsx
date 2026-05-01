@@ -59,7 +59,6 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : String(err));
       });
-    // biome-ignore lint/correctness/useExhaustiveDependencies: re-create only on open/conversation change
   }, [isOpen, conversationId, createShareLinkMutation.mutateAsync]);
 
   useEffect(() => {

@@ -4,7 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { trpc } from '@/client/lilka/service';
-import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID, type ColorThemeManifest, type IconThemeManifest, type ProductIconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
+import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID, type ColorThemeManifest, type IconThemeManifest } from '@/server/shared/schemas/appearance-schemas';
 import { AppearanceMarketplace } from './appearance-marketplace';
 import { ColorThemeSwatch } from './ColorThemeSwatch';
 import { SettingsSkeleton } from './SettingsSkeleton';
@@ -173,7 +173,12 @@ export function AppTab() {
 
       {productIconThemes.length > 0 && (
         <section style={cardStyle} aria-labelledby="appearance-product-icon-theme-title">
-          <SectionTitle id="appearance-product-icon-theme-title" icon="Box" title="Ícones do produto" description="Tema de ícones da interface (sidebar, activity bar, status bar)." />
+          <SectionTitle
+            id="appearance-product-icon-theme-title"
+            icon="Box"
+            title="Ícones do produto"
+            description="Tema de ícones da interface (sidebar, activity bar, status bar)."
+          />
           <AppearanceSelect
             id="appearance-product-icon-theme-select"
             label="Product icon theme"

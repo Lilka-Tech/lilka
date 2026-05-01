@@ -317,19 +317,13 @@ function Footer() {
                 </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-primary transition-colors">
-                  Blog
-                </a>
+                <span className="hover:text-primary transition-colors cursor-default">Blog</span>
               </li>
               <li>
-                <a href="#" className="hover:text-primary transition-colors">
-                  Carreiras
-                </a>
+                <span className="hover:text-primary transition-colors cursor-default">Carreiras</span>
               </li>
               <li>
-                <a href="#" className="hover:text-primary transition-colors">
-                  Contato
-                </a>
+                <span className="hover:text-primary transition-colors cursor-default">Contato</span>
               </li>
             </ul>
           </div>
@@ -337,12 +331,8 @@ function Footer() {
         <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-fg-muted">
           <div>&copy; {new Date().getFullYear()} Lilka. Todos os direitos reservados.</div>
           <div className="flex space-x-6">
-            <a href="#" className="hover:text-white transition-colors">
-              Termos
-            </a>
-            <a href="#" className="hover:text-white transition-colors">
-              Privacidade
-            </a>
+            <span className="hover:text-white transition-colors cursor-default">Termos</span>
+            <span className="hover:text-white transition-colors cursor-default">Privacidade</span>
           </div>
         </div>
       </div>

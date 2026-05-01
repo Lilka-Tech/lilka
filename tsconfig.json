@@ -13,6 +13,7 @@
     "paths": {
       "@/*": ["src/*"],
       "@client/*": ["src/client/*"],
+      "@client-shared/*": ["src/client/shared/*"],
       "@server/*": ["src/server/*"]
     },
     "incremental": true,

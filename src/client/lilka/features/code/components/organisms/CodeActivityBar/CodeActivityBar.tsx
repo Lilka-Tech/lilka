@@ -30,6 +30,7 @@ const railStyle: CSSProperties = {
 export interface CodeActivityBarProps {
   activePanel: CodeActivityPanel;
   orientation?: 'vertical' | 'horizontal';
+  embedded?: boolean;
   onPanelChange: (panel: CodeActivityPanel) => void;
   onSelectFolder?: () => void;
   onRefresh?: () => void;
@@ -38,18 +39,21 @@ export interface CodeActivityBarProps {
 /**
  * CodeActivityBar — compact Files / Search rail with local workspace actions.
  */
-export function CodeActivityBar({ activePanel, orientation = 'vertical', onPanelChange, onSelectFolder, onRefresh }: CodeActivityBarProps) {
+export function CodeActivityBar({ activePanel, orientation = 'vertical', embedded = false, onPanelChange, onSelectFolder, onRefresh }: CodeActivityBarProps) {
   const horizontal = orientation === 'horizontal';
+  const buttonSize = embedded ? 30 : 36;
   return (
     <div
       style={{
         ...railStyle,
         width: horizontal ? '100%' : railStyle.width,
-        height: horizontal ? 44 : undefined,
+        height: horizontal ? (embedded ? 32 : 44) : undefined,
         flexDirection: horizontal ? 'row' : 'column',
         borderRight: horizontal ? 0 : railStyle.borderRight,
-        borderBottom: horizontal ? '1px solid var(--lk-border)' : 0,
-        padding: horizontal ? '4px 8px' : railStyle.padding,
+        borderBottom: horizontal && !embedded ? '1px solid var(--lk-border)' : 0,
+        padding: horizontal ? (embedded ? 0 : '4px 8px') : railStyle.padding,
+        gap: embedded ? 4 : railStyle.gap,
+        background: embedded ? 'transparent' : railStyle.background,
       }}
       role="tablist"
       aria-label="Code activity bar"
@@ -66,8 +70,8 @@ export function CodeActivityBar({ activePanel, orientation = 'vertical', onPanel
             aria-pressed={active}
             onClick={() => onPanelChange(item.id)}
             style={{
-              width: 36,
-              height: 36,
+              width: buttonSize,
+              height: buttonSize,
               borderRadius: 6,
               border: 0,
               background: active ? 'var(--lk-panel)' : 'transparent',
@@ -91,8 +95,8 @@ export function CodeActivityBar({ activePanel, orientation = 'vertical', onPanel
           aria-label="Selecionar pasta"
           onClick={onSelectFolder}
           style={{
-            width: 36,
-            height: 36,
+            width: buttonSize,
+            height: buttonSize,
             borderRadius: 6,
             border: 0,
             background: 'transparent',
@@ -112,8 +116,8 @@ export function CodeActivityBar({ activePanel, orientation = 'vertical', onPanel
           aria-label="Recarregar explorer"
           onClick={onRefresh}
           style={{
-            width: 36,
-            height: 36,
+            width: buttonSize,
+            height: buttonSize,
             borderRadius: 6,
             border: 0,
             background: 'transparent',

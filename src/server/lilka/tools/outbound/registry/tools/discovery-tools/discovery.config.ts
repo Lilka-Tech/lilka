@@ -7,7 +7,6 @@ export const SEARCH_TOOLS_SCHEMA: ToolParametersSchema = {
       type: 'string',
       description: 'Search term to find tools by name or description',
     },
-    // biome-ignore lint/style/useNamingConvention: external LLM tool JSON schema property
     include_schema: {
       type: 'boolean',
       description:
@@ -31,7 +30,6 @@ export const EXECUTE_TOOL_SCHEMA: ToolParametersSchema = {
 };
 
 export const DiscoveryTools: Record<string, ToolDefinition> = {
-  // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
   search_tools: {
     name: 'search_tools',
     description:
@@ -39,7 +37,6 @@ export const DiscoveryTools: Record<string, ToolDefinition> = {
     group: 'discovery',
     parametersSchema: SEARCH_TOOLS_SCHEMA,
   },
-  // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
   execute_tool: {
     name: 'execute_tool',
     description: 'Execute a tool by its exact name with the given arguments. First use search_tools to discover available tools and their schemas.',

@@ -393,6 +393,53 @@
   width: 100vw;
 }
 
+body[data-electron="true"] .lk-topbar {
+  -webkit-app-region: drag;
+}
+
+body[data-electron="true"] .lk-workspace-sidebar {
+  position: relative;
+  padding-top: 30px;
+}
+
+body[data-electron="true"] .lk-workspace-sidebar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 76px;
+  right: 0;
+  height: 30px;
+  -webkit-app-region: drag;
+}
+
+.lk-sidebar-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.lk-sidebar-resize-handle:hover::after,
+.lk-sidebar-resize-handle:focus-visible::after {
+  background: var(--lk-accent);
+}
+
+body[data-electron="true"] button,
+body[data-electron="true"] input,
+body[data-electron="true"] textarea,
+body[data-electron="true"] select,
+body[data-electron="true"] a,
+body[data-electron="true"] [role="button"],
+body[data-electron="true"] [role="menuitem"],
+body[data-electron="true"] [role="menuitemradio"],
+body[data-electron="true"] [contenteditable="true"] {
+  -webkit-app-region: no-drag;
+}
+
 .lk-i {
   width: 14px;
   height: 14px;
@@ -474,12 +521,9 @@
   min-width: 0;
 }
 
-/* --- Tablet (768-1024): trim sidebar widths so content breathes. ------- */
+/* --- Tablet (768-1024): trim content padding so the resizable sidebar and
+   primary content can share space without forcing unrelated layout breaks. */
 @media (min-width: 768px) and (max-width: 1024px) {
-  .lk-workspace-sidebar:not([style*="width: 56px"]) {
-    width: 180px !important;
-  }
-
   /* Reduce horizontal padding on primary content sections to recover space. */
   main > section,
   [data-role="page-content"] {
@@ -492,6 +536,10 @@
    Drawer pattern reopens it via body[data-drawer-open="true"] below. */
 @media (max-width: 900px) {
   .lk-workspace-sidebar {
+    display: none !important;
+  }
+
+  .lk-sidebar-resize-handle {
     display: none !important;
   }
 

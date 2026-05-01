@@ -265,6 +265,16 @@ function CodePageInner() {
   const chatBottom = preferences.codeChatPlacement === 'bottom';
   const terminalRight = preferences.codePanelPlacement === 'right';
   const codeSidebarWidth = activePanel === 'search' ? 320 : 260;
+  const codeSidebarToolbar = (
+    <CodeActivityBar
+      activePanel={activePanel}
+      orientation="horizontal"
+      embedded
+      onPanelChange={handlePanelChange}
+      onSelectFolder={() => setFolderBrowserOpen(true)}
+      onRefresh={handleRefreshExplorer}
+    />
+  );
   const sidebarPanel =
     leftSidebarOpen && activePanel === 'files' ? (
       <CodeExplorer refreshToken={explorerRefreshToken} />
@@ -309,14 +319,15 @@ function CodePageInner() {
   return (
     <div style={shellStyle}>
       {folderBrowserOpen && <FolderBrowser onSelect={handleSelectProject} onCancel={() => setFolderBrowserOpen(false)} />}
-      <WorkspaceSidebar title="Code" icon="CodeM" ariaLabel="Project explorer" width={codeSidebarWidth}>
-        <CodeActivityBar
-          activePanel={activePanel}
-          orientation="horizontal"
-          onPanelChange={handlePanelChange}
-          onSelectFolder={() => setFolderBrowserOpen(true)}
-          onRefresh={handleRefreshExplorer}
-        />
+      <WorkspaceSidebar
+        title="Code"
+        icon="CodeM"
+        ariaLabel="Project explorer"
+        width={codeSidebarWidth}
+        minWidth={220}
+        maxWidth={560}
+        headerAccessory={codeSidebarToolbar}
+      >
         {sidebarPanel}
       </WorkspaceSidebar>
       <div style={{ ...codeMainStyle, flexDirection: chatBottom ? 'column' : 'row' }}>

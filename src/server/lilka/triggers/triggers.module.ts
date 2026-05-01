@@ -13,7 +13,6 @@ import { FireWebhookTriggerUseCase } from './domain/use-cases/fire-webhook-trigg
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
-import { WebhookTriggerController } from './inbound/controllers/webhook-trigger.controller';
 import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
@@ -22,9 +21,10 @@ import { TriggerAdapter } from './outbound/adapters/trigger.adapter';
 import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
 import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapter';
 
+import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
+
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],
-  controllers: [WebhookTriggerController],
   providers: [
     TriggerRouter,
     TriggerFormatter,
@@ -40,6 +40,7 @@ import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapt
     TriggerCronAdapter,
     TriggerAdapter,
     TaskExecutionAdapter,
+    WebhookRouteAdapter,
     {
       provide: TriggerServiceContract,
       useClass: TriggerAdapter,
