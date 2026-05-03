@@ -1,0 +1,105 @@
+import { Injectable } from '@nestjs/common';
+import type { ExecutableAgencyStep, ExecutionRuntime } from '../../domain/use-cases/types';
+import type { StepExecutionRecord } from '../dtos/task.dto';
+import { TaskProgressPublisher } from './task-progress-publisher.service';
+
+@Injectable()
+export class StepStateManager {
+  constructor(private readonly progressPublisher: TaskProgressPublisher) {}
+
+  async completeStep(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    input: string,
+    output: string,
+    attempt: number,
+  ): Promise<void> {
+    runtime.completedStepIds.add(step.id);
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, {
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      output,
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+    });
+    this.progressPublisher.publishStepDone(runtime.task.id, step, attempt);
+    await runtime.persist({
+      completedStepIds: [...runtime.completedStepIds],
+      stepId: step.id,
+      stepExecutions: runtime.stepExecutions,
+    });
+  }
+
+  async failStep(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    input: string,
+    attempt: number,
+    error: unknown,
+  ): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, {
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      output: error instanceof Error ? error.message : String(error),
+      status: 'failed',
+      completedAt: new Date().toISOString(),
+    });
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
+  async markQualityGateValidation(
+    runtime: ExecutionRuntime,
+    step: ExecutableAgencyStep,
+    attempt: number,
+    passed: boolean,
+    feedback: string,
+  ): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (!existing) return;
+    existing.validation = {
+      status: passed ? 'approved' : 'changes_requested',
+      feedback,
+      updatedAt: new Date().toISOString(),
+    };
+    await runtime.persist({ stepExecutions: runtime.stepExecutions });
+  }
+
+  updateLastCompletedStepOutput(stepExecutions: StepExecutionRecord[], output: string): void {
+    for (let index = stepExecutions.length - 1; index >= 0; index -= 1) {
+      if (stepExecutions[index].status !== 'completed') continue;
+      stepExecutions[index] = { ...stepExecutions[index], output };
+      return;
+    }
+  }
+
+  toRunningStepExecution(step: ExecutableAgencyStep, input: string, attempt: number): StepExecutionRecord {
+    return {
+      stepId: step.id,
+      stepName: step.name,
+      parentStepId: step.parentId ?? null,
+      agentId: step.agent?.id ?? null,
+      agentName: step.agent?.name ?? step.subAgency?.name ?? null,
+      agentVersionId: null,
+      agentVersionLabel: step.agent?.id ? 'v1' : null,
+      input,
+      output: null,
+      status: 'running',
+      attempt,
+      startedAt: new Date().toISOString(),
+      validation: { status: 'pending' },
+    };
+  }
+
+  upsertStepExecution(records: StepExecutionRecord[], next: StepExecutionRecord): void {
+    const index = records.findIndex((record) => record.stepId === next.stepId && (record.attempt ?? 1) === (next.attempt ?? 1));
+    if (index === -1) {
+      records.push(next);
+      return;
+    }
+    records[index] = { ...records[index], ...next, validation: records[index].validation ?? next.validation };
+  }
+
+  findStepExecution(records: StepExecutionRecord[], stepId: string, attempt: number): StepExecutionRecord | undefined {
+    return records.find((record) => record.stepId === stepId && (record.attempt ?? 1) === attempt);
+  }
+}

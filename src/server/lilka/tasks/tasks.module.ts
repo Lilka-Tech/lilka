@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
@@ -16,6 +17,12 @@ import { TaskAbortRegistryService } from './domain/services/task-abort-registry.
 import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
+import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
+import { StepPreparationService } from './domain/services/step-preparation.service';
+import { StepRunner } from './domain/services/step-runner.service';
+import { StepStateManager } from './domain/services/step-state-manager.service';
+import { TaskCancellationHandler } from './domain/services/task-cancellation-handler.service';
+import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
@@ -41,9 +48,9 @@ import { TaskCompletedListener } from './outbound/listeners/task-completed.liste
 import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.mapper';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule],
+  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule, MessagesModule],
 
-  providers: [
+   providers: [
     TaskRouter,
     TaskFormatter,
     TaskAbortRegistryService,
@@ -69,6 +76,12 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskProgressSerializerAdapter,
     AgencyVersionQueryAdapter,
     UserProfileQueryAdapter,
+    QualityGateEvaluator,
+    StepPreparationService,
+    StepRunner,
+    StepStateManager,
+    TaskCancellationHandler,
+    TaskProgressPublisher,
     {
       provide: TaskServiceContract,
       useClass: TaskAdapter,
