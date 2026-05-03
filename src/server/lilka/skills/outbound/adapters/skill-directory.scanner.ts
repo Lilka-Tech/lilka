@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 
 @Injectable()
 export class SkillDirectoryScanner {
@@ -68,6 +69,7 @@ export class SkillDirectoryScanner {
 
   async isValidSkillFile(filePath: string): Promise<boolean> {
     try {
+      if (SkillFilePathPolicy.isSystemFilePath(filePath)) return false;
       const stat = await fs.promises.stat(filePath);
       if (!stat.isFile()) return false;
 

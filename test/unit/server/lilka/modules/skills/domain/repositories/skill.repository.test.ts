@@ -52,4 +52,28 @@ describe('SkillRepository', () => {
     await repo.findByName('test-skill');
     expect(capturedWhere.where.name).toBe('test-skill');
   });
+
+  it('does not hydrate operating-system metadata files', async () => {
+    const repo = new SkillRepository(
+      createPinoLoggerMock() as any,
+      {
+        find: async () => [],
+        findOne: async () => ({ id: 'skill-1', name: 'Skill', description: 'Desc' }),
+        create: (data: any) => data,
+        save: async (data: any) => data,
+        update: async () => {},
+        delete: async () => ({ affected: 0 }),
+      } as any,
+      {
+        find: async () => [
+          { id: 'file-1', path: 'SKILL.md', content: '# Skill' },
+          { id: 'file-2', path: '.DS_Store', content: 'metadata' },
+        ],
+      } as any,
+    );
+
+    const skill = await repo.findByName('test-skill');
+
+    expect(skill?.files.map((file) => file.path)).toEqual(['SKILL.md']);
+  });
 });

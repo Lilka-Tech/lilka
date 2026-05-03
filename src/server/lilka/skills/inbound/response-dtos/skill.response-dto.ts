@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  ExecuteSkillCatalogScriptOutputSchema,
+  InstallCatalogSkillOutputSchema,
+  ReadSkillCatalogOutputSchema,
+  SearchSkillCatalogOutputSchema,
+} from '../../domain/dtos/skill-catalog.dto';
 
 export namespace SkillResponseDto {
   export const SkillFileResponse = z.object({
@@ -48,6 +54,10 @@ export namespace SkillResponseDto {
   export const FindOnlineSkillsQueryOutput = OnlineSkillListResponse;
   export const InstallSkillMutationOutput = InstallSkillResponse;
   export const DeleteSkillFileMutationOutput = DeleteSkillFileResponse;
+  export const SearchSkillCatalogOutput = SearchSkillCatalogOutputSchema;
+  export const ReadSkillCatalogOutput = ReadSkillCatalogOutputSchema;
+  export const InstallCatalogSkillOutput = InstallCatalogSkillOutputSchema;
+  export const ExecuteSkillCatalogScriptOutput = ExecuteSkillCatalogScriptOutputSchema;
 }
 
 export type SkillResponse = z.infer<typeof SkillResponseDto.SkillResponse>;

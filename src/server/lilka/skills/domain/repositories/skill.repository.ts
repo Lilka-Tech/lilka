@@ -6,6 +6,7 @@ import z from 'zod';
 import { SkillDto } from '../dtos/skill.dto';
 import { SkillEntity } from '../entities/skill.entity';
 import { SkillFileEntity } from '../entities/skill-file.entity';
+import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
 
 export type SkillWithFiles = SkillEntity & { files: SkillFileEntity[] };
 
@@ -21,7 +22,7 @@ export class SkillRepository {
 
   private async hydrateFiles(skill: SkillEntity): Promise<SkillWithFiles> {
     const files = await this.fileRepo.find({ where: { skill: { id: skill.id } } });
-    return Object.assign(skill, { files });
+    return Object.assign(skill, { files: SkillFilePathPolicy.filterSkillFiles(files) });
   }
 
   private hydrateFilesForMany(skills: SkillEntity[]): Promise<SkillWithFiles[]> {
@@ -98,7 +99,7 @@ export class SkillRepository {
 
   async findFilesBySkillId(skillId: string): Promise<SkillFileEntity[]> {
     this.logger.info(`input=${skillId}`);
-    const result = await this.fileRepo.find({ where: { skill: { id: skillId } } });
+    const result = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.find({ where: { skill: { id: skillId } } }));
     this.logger.info(`completed`);
     return result;
   }

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import type { SkillCreateData } from '../dtos/skill.dto';
 import type { SkillEntity } from '../entities/skill.entity';
@@ -17,9 +19,8 @@ export class CreateSkillUseCase {
     private readonly eventPublisher: EventPublisherContract,
   ) {}
 
-  async execute(data: SkillCreateData): Promise<SkillEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
-    try {
+  async execute(data: SkillCreateData): Promise<Result<SkillEntity | null>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ name: data.name })}`, async () => {
       const repoData = {
         name: data.name,
         description: data.description,
@@ -31,11 +32,7 @@ export class CreateSkillUseCase {
 
       const result = await this.skillRepository.findById(skill.id);
       this.eventPublisher.publish('skill.created', result);
-      this.logger.info(`completed`);
       return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }
