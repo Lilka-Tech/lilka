@@ -1,8 +1,10 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { type SidebarView, SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
@@ -11,8 +13,21 @@ export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
   activeId: string | null;
   onSelect: (id: string) => void;
-  onNewChat: () => void | Promise<void>;
+  onNewChat: () => void;
+  sidebarView: SidebarView;
+  onSidebarViewChange: (view: SidebarView) => void;
+  activeProjectId?: string | null;
+  onClearProject?: () => void;
+  viewCounts?: Partial<Record<SidebarView, number>>;
 }
+
+type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
+
+type ConversationSection = {
+  key: string;
+  label: string;
+  items: ConversationListItemResponse[];
+};
 
 const sectionHeaderStyle: CSSProperties = {
   fontSize: 10,
@@ -23,32 +38,34 @@ const sectionHeaderStyle: CSSProperties = {
   padding: '6px 8px',
 };
 
-/** Buckets conversations by date relative to `now`. */
-function bucketConversations(conversations: ConversationListItemResponse[]): {
-  today: ConversationListItemResponse[];
-  week: ConversationListItemResponse[];
-  older: ConversationListItemResponse[];
-} {
-  const today: ConversationListItemResponse[] = [];
-  const week: ConversationListItemResponse[] = [];
-  const older: ConversationListItemResponse[] = [];
-
+function bucketConversations(conversations: ConversationListItemResponse[]): ConversationSection[] {
+  const sections = new Map<string, ConversationSection>();
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
 
-  for (const c of conversations) {
-    const updated = new Date(c.updatedAt).getTime();
-    const diffDays = (now - updated) / dayMs;
-    if (diffDays < 1) {
-      today.push(c);
-    } else if (diffDays < 7) {
-      week.push(c);
-    } else {
-      older.push(c);
-    }
+  for (const conversation of conversations) {
+    const updated = new Date(conversation.updatedAt).getTime();
+    const section = getConversationSection(conversation.updatedAt, (now - updated) / dayMs);
+    const current = sections.get(section.key) ?? { ...section, items: [] };
+    current.items.push(conversation);
+    sections.set(section.key, current);
   }
 
-  return { today, week, older };
+  return [...sections.values()];
+}
+
+function getConversationSection(iso: string, diffDays: number): Omit<ConversationSection, 'items'> {
+  if (diffDays < 1) return { key: 'today', label: 'Hoje' };
+  if (diffDays < 2) return { key: 'yesterday', label: 'Ontem' };
+  if (diffDays < 7) return { key: 'week', label: '7 dias anteriores' };
+  if (diffDays < 30) return { key: 'month', label: '30 dias anteriores' };
+
+  const date = new Date(iso);
+  const month = date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return {
+    key: `${date.getFullYear()}-${date.getMonth()}`,
+    label: month.charAt(0).toUpperCase() + month.slice(1),
+  };
 }
 
 function formatWhen(iso: string): string {
@@ -64,14 +81,59 @@ function formatWhen(iso: string): string {
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
 }
 
-/**
- * ChatSidebar — collapsible conversation list with search, sections (Hoje /
- * Últimos 7 dias / Anteriores) and a "Nova conversa" CTA that creates a
- * default-agent conversation.
- * Mirrors mock `chat-mode.jsx:20-41`.
- */
-export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: ChatSidebarProps) {
+function getTargetLabel(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap): string {
+  return (
+    targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.name ??
+    conversation.targetName ??
+    (conversation.kind === 'agency' ? 'Agencia' : 'Agente')
+  );
+}
+
+function matchesConversationQuery(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap, query: string): boolean {
+  if (!query) return true;
+  const target = getTargetLabel(conversation, targetIdentity);
+  return `${conversation.title} ${target}`.toLowerCase().includes(query);
+}
+
+function renderConversationRow(
+  conversation: ConversationListItemResponse,
+  activeId: string | null,
+  targetIdentity: TargetIdentityMap,
+  onSelect: (id: string) => void,
+) {
+  const target = getTargetLabel(conversation, targetIdentity);
+  return (
+    <div key={conversation.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <ConvItem
+          id={conversation.id}
+          title={conversation.title.trim() || 'Sem titulo'}
+          agentOrAgencyName={target}
+          emoji={targetIdentity.get(`${conversation.kind}:${conversation.targetId}`)?.emoji}
+          when={formatWhen(conversation.updatedAt)}
+          kind={conversation.kind}
+          active={conversation.id === activeId}
+          onClick={() => onSelect(conversation.id)}
+        />
+      </div>
+      <ConversationKindBadge kind={conversation.kind} style={{ flexShrink: 0, marginRight: 4 }} />
+    </div>
+  );
+}
+
+export function ChatSidebar({
+  conversations,
+  activeId,
+  onSelect,
+  onNewChat,
+  sidebarView,
+  onSidebarViewChange,
+  activeProjectId,
+  onClearProject,
+  viewCounts,
+}: ChatSidebarProps) {
   const [query, setQuery] = useState('');
+
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const targetIdentity = useMemo(() => {
@@ -82,17 +144,20 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: Ch
   }, [agenciesQuery.data, agentsQuery.data]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter((c) => c.title.toLowerCase().includes(q));
-  }, [conversations, query]);
+    const normalizedQuery = query.trim().toLowerCase();
+    return conversations.filter((conversation) => matchesConversationQuery(conversation, targetIdentity, normalizedQuery));
+  }, [conversations, query, targetIdentity]);
 
-  const { today, week, older } = useMemo(() => bucketConversations(filtered), [filtered]);
+  const sections = useMemo(() => bucketConversations(filtered), [filtered]);
 
   return (
     <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
+      <div style={{ padding: '10px 10px 0' }}>
+        <SidebarViewToggle view={sidebarView} onChange={onSidebarViewChange} counts={viewCounts} />
+      </div>
+
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Button variant="primary" size="sm" onClick={() => void onNewChat()} style={{ width: '100%', justifyContent: 'center' }}>
+        <Button variant="primary" size="sm" onClick={onNewChat} style={{ flex: 1, justifyContent: 'center', minWidth: 0 }}>
           <Icon name="Plus" size="sm" /> Nova conversa
         </Button>
       </div>
@@ -102,70 +167,46 @@ export function ChatSidebar({ conversations, activeId, onSelect, onNewChat }: Ch
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar…"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar conversas"
             style={{ ...inputStyle, paddingLeft: 28 }}
             aria-label="Buscar conversas"
           />
         </div>
       </div>
 
+      {activeProjectId && onClearProject && (
+        <div style={{ padding: '4px 10px', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--lk-accent)' }}>
+          <Icon name="Folder" size="sm" />
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Filtrando por projeto</span>
+          <button
+            type="button"
+            onClick={onClearProject}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--lk-fg-3)',
+              fontSize: 11,
+              padding: '2px 4px',
+              borderRadius: 4,
+              fontFamily: 'var(--lk-ff)',
+            }}
+            aria-label="Limpar filtro de projeto"
+          >
+            x
+          </button>
+        </div>
+      )}
+
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {today.length > 0 && (
-          <>
-            <div style={sectionHeaderStyle}>Hoje</div>
-            {today.map((c) => (
-              <ConvItem
-                key={c.id}
-                id={c.id}
-                title={c.title}
-                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
-                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
-                when={formatWhen(c.updatedAt)}
-                kind={c.kind}
-                active={c.id === activeId}
-                onClick={() => onSelect(c.id)}
-              />
-            ))}
-          </>
-        )}
-        {week.length > 0 && (
-          <>
-            <div style={{ ...sectionHeaderStyle, padding: '10px 8px 6px' }}>Últimos 7 dias</div>
-            {week.map((c) => (
-              <ConvItem
-                key={c.id}
-                id={c.id}
-                title={c.title}
-                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
-                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
-                when={formatWhen(c.updatedAt)}
-                kind={c.kind}
-                active={c.id === activeId}
-                onClick={() => onSelect(c.id)}
-              />
-            ))}
-          </>
-        )}
-        {older.length > 0 && (
-          <>
-            <div style={{ ...sectionHeaderStyle, padding: '10px 8px 6px' }}>Anteriores</div>
-            {older.map((c) => (
-              <ConvItem
-                key={c.id}
-                id={c.id}
-                title={c.title}
-                agentOrAgencyName={targetIdentity.get(`${c.kind}:${c.targetId}`)?.name ?? c.targetName ?? (c.kind === 'agency' ? 'Agência' : 'Agente')}
-                emoji={targetIdentity.get(`${c.kind}:${c.targetId}`)?.emoji}
-                when={formatWhen(c.updatedAt)}
-                kind={c.kind}
-                active={c.id === activeId}
-                onClick={() => onSelect(c.id)}
-              />
-            ))}
-          </>
-        )}
-        {filtered.length === 0 && (
+        {sections.map((section, sectionIndex) => (
+          <div key={section.key}>
+            <div style={{ ...sectionHeaderStyle, padding: sectionIndex > 0 ? '12px 8px 6px' : '6px 8px' }}>{section.label}</div>
+            {section.items.map((conversation) => renderConversationRow(conversation, activeId, targetIdentity, onSelect))}
+          </div>
+        ))}
+        {sections.length === 0 && (
           <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
             {query ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda.'}
           </div>
