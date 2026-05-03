@@ -21,7 +21,7 @@ export class SubscribeTerminalOutputUseCase {
       resolve?.();
     };
 
-    this.terminalService.onData(sessionId, callback);
+    this.terminalService.onData(sessionId, callback, { replay: true });
 
     try {
       while (this.terminalService.get(sessionId)) {

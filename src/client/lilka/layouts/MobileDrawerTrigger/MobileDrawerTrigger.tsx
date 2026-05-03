@@ -86,6 +86,7 @@ export function MobileDrawerTrigger() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (target.closest('.lk-mobile-trigger')) return;
+      if (target.closest('[data-keep-drawer-open="true"]')) return;
       const aside = target.closest('aside[aria-label]');
       if (!aside) return;
       const navigable = target.closest('a, button, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"]');

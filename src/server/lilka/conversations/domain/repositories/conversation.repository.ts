@@ -15,9 +15,11 @@ export class ConversationRepository {
     this.logger.setContext(ConversationRepository.name);
   }
 
-  async findAll(): Promise<ConversationEntity[]> {
-    this.logger.info('input={}');
+  async findAll(options?: { projectId?: string }): Promise<ConversationEntity[]> {
+    this.logger.info(`input=${JSON.stringify(options ?? {})}`);
+    const where = options?.projectId ? { projectId: options.projectId } : {};
     const result = await this.repo.find({
+      where,
       order: { pinned: 'DESC', updatedAt: 'DESC' },
     });
     const normalized = result.map((entity) => this.normalize(entity));

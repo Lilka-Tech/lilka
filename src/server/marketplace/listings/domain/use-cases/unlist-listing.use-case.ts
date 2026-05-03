@@ -26,6 +26,8 @@ export class UnlistListingUseCase {
     listing.status = 'unlisted';
     await this.listingsRepository.save(listing);
     this.logger.info(`Listing ${listingId} unlisted`);
-    return this.getListingByIdUseCase.execute(listing.id);
+    const [result, error] = await this.getListingByIdUseCase.execute(listing.id);
+    if (error) throw error;
+    return result as ListingEntity;
   }
 }

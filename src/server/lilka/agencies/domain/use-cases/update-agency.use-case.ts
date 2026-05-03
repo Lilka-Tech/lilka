@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import type { AgencyUpdateData } from '../dtos/agency.dto';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
@@ -15,18 +17,15 @@ export class UpdateAgencyUseCase {
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {}
 
-  async execute(data: AgencyUpdateData): Promise<AgencyEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
-    try {
+  async execute(data: AgencyUpdateData): Promise<Result<AgencyEntity | null>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id: data.id })}`, async () => {
       const updateData = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== undefined && k !== 'id')) as Partial<AgencyEntity>;
 
       await this.agencyRepository.update(data.id, updateData);
-      const result = await this.queryAgencyByIdUseCase.execute(data.id);
-      this.logger.info(`completed`);
+      const [result, error] = await this.queryAgencyByIdUseCase.execute(data.id);
+      if (error) throw error;
+
       return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }

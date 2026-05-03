@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ResolvedColorTheme } from '@/server/shared/schemas/appearance-schemas';
 import { BUILTIN_COLOR_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
@@ -6,6 +7,9 @@ export type Theme = 'light' | 'dark';
 
 interface ThemeContextValue {
   theme: Theme;
+  effectiveTheme: Theme;
+  colorTheme: ResolvedColorTheme | null;
+  themeTokens: Record<string, string>;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
 }
@@ -25,11 +29,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
   const effectiveColorTheme = trpc.appearanceRouter.getEffectiveColorTheme.useQuery(undefined, { staleTime: 30_000 });
   const appliedTokenNames = useRef<string[]>([]);
-  const activeTheme = effectiveColorTheme.data?.id === BUILTIN_COLOR_THEME_ID ? null : (effectiveColorTheme.data ?? null);
+  const colorTheme = effectiveColorTheme.data ?? null;
+  const activeTheme = colorTheme?.id === BUILTIN_COLOR_THEME_ID ? null : colorTheme;
+  const effectiveTheme = activeTheme?.uiTheme === 'vs-light' || activeTheme?.uiTheme === 'hc-light' ? 'light' : activeTheme ? 'dark' : theme;
+  const themeTokens = useMemo(() => activeTheme?.tokens ?? {}, [activeTheme?.tokens]);
 
   useEffect(() => {
     const root = document.documentElement;
-    const effectiveTheme = activeTheme?.uiTheme === 'vs-light' || activeTheme?.uiTheme === 'hc-light' ? 'light' : activeTheme ? 'dark' : theme;
     root.classList.toggle('dark', effectiveTheme === 'dark');
     root.style.colorScheme = effectiveTheme;
 
@@ -47,7 +53,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* localStorage may be unavailable; ignore */
     }
-  }, [theme, activeTheme]);
+  }, [theme, activeTheme, effectiveTheme]);
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
@@ -57,7 +63,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setThemeState((current) => (current === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const value = useMemo<ThemeContextValue>(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme]);
+  const value = useMemo<ThemeContextValue>(
+    () => ({ theme, effectiveTheme, colorTheme, themeTokens, setTheme, toggleTheme }),
+    [theme, effectiveTheme, colorTheme, themeTokens, setTheme, toggleTheme],
+  );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

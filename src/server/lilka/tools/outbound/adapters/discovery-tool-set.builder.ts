@@ -47,7 +47,11 @@ export class DiscoveryToolSetBuilder {
     };
   }
 
-  private extractToolArgs(input: { args?: Record<string, unknown>; parameters?: Record<string, unknown> }): Record<string, unknown> {
-    return input.args ?? input.parameters ?? {};
+  private extractToolArgs(input: {
+    args?: Record<string, unknown>;
+    arguments?: Record<string, unknown>;
+    parameters?: Record<string, unknown>;
+  }): Record<string, unknown> {
+    return input.args ?? input.arguments ?? input.parameters ?? {};
   }
 }

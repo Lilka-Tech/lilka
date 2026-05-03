@@ -11,7 +11,6 @@ export namespace AgencyDto {
     outputFormat: OutputFormatEnum.optional().default('md'),
     parentAgencyId: z.string().optional(),
     triggerFolder: z.string().optional(),
-    enableDirectChat: z.boolean().optional().default(false),
   });
 
   export const UpdateInput = z.object({
@@ -23,7 +22,6 @@ export namespace AgencyDto {
     outputFormat: OutputFormatEnum.optional(),
     parentAgencyId: z.string().optional().nullable(),
     triggerFolder: z.string().optional().nullable(),
-    enableDirectChat: z.boolean().optional(),
   });
 
   export const WriteOutputInput = z.object({
@@ -81,8 +79,11 @@ export const AgencyStepViewSchema = z.object({
   order: z.number(),
   agent: z.object({ id: z.string(), name: z.string() }).nullable(),
   subAgency: z.object({ id: z.string(), name: z.string() }).nullable(),
+  parentId: z.string().nullable().optional(),
+  numberOfReexecutions: z.number().nullable().optional(),
   isQualityGate: z.boolean().optional(),
   returnToStepId: z.string().nullable().optional(),
   maxRetries: z.number().optional(),
+  parallelChildren: z.array(z.any()).optional(),
 });
 export type AgencyStepView = z.infer<typeof AgencyStepViewSchema>;

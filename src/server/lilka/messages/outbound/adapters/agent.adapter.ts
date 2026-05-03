@@ -18,13 +18,13 @@ export class AgentAdapter implements AgentContract {
   async queryAgentById(id: string): Promise<Result<AgentSnapshot>> {
     this.logger.info(`id=${id}`);
     try {
-      const result = await this.queryAgentByIdUseCase.execute(id);
-      if (!result) {
+      const [agent, err] = await this.queryAgentByIdUseCase.execute(id);
+      if (err || !agent) {
         this.logger.info(`completed (not found)`);
-        return ResultHelper.fail(new Error(`Agent ${id} not found`));
+        return ResultHelper.fail(err || new Error(`Agent ${id} not found`));
       }
       this.logger.info(`completed`);
-      return ResultHelper.ok(this.agentSnapshotMapper.toSnapshot(result));
+      return ResultHelper.ok(this.agentSnapshotMapper.toSnapshot(agent));
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);

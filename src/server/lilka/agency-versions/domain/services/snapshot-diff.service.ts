@@ -51,7 +51,7 @@ export class SnapshotDiffService {
   }
 
   private compareMetadata(a: SnapshotData, b: SnapshotData) {
-    const fields: (keyof SnapshotData)[] = ['name', 'description', 'outputPath', 'outputFormat', 'enableDirectChat'];
+    const fields: (keyof SnapshotData)[] = ['name', 'description', 'outputPath', 'outputFormat'];
     const out: { field: string; from: string; to: string }[] = [];
     for (const field of fields) {
       const fromVal = this.stringify(a[field]);

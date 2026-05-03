@@ -102,12 +102,15 @@ export namespace ConversationDto {
     kind: Kind,
     surface: Surface.optional(),
     targetId: z.uuid(),
+    projectId: z.string().uuid().optional(),
   });
 
   export const UpdateInput = z.object({
     id: z.uuid(),
     title: z.string().min(1).max(200).optional(),
+    targetId: z.uuid().optional(),
     pinned: z.boolean().optional(),
+    projectId: z.string().uuid().nullable().optional(),
   });
 
   export const AppendMessageInput = z.object({
@@ -117,6 +120,7 @@ export namespace ConversationDto {
 
   export const StreamAssistantReplyInput = z.object({
     conversationId: z.uuid(),
+    agentId: z.uuid().optional(),
     userPrompt: z.string().min(1).max(100_000),
     attachments: z.array(AttachmentRef).max(10).optional(),
   });
@@ -138,6 +142,10 @@ export namespace ConversationDto {
   export const ForkFromShareInput = z.object({
     token: z.string().min(16).max(128),
     requesterIp: z.string().max(100).optional(),
+  });
+
+  export const QueryConversationsInput = z.object({
+    projectId: z.string().uuid().optional(),
   });
 
   export const MutationCreateConversationInput = CreateInput;
@@ -174,6 +182,7 @@ export const MutationAppendMessageInput = ConversationDto.MutationAppendMessageI
 export const MutationCreateShareLinkInput = ConversationDto.MutationCreateShareLinkInput;
 export const MutationForkFromShareInput = ConversationDto.MutationForkFromShareInput;
 export const QueryConversationByIdInput = ConversationDto.QueryConversationByIdInput;
+export const QueryConversationsInput = ConversationDto.QueryConversationsInput;
 export const QueryResolveShareLinkInput = ConversationDto.QueryResolveShareLinkInput;
 export const SubscriptionStreamAssistantReplyInput = ConversationDto.SubscriptionStreamAssistantReplyInput;
 

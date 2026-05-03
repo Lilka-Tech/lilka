@@ -24,10 +24,10 @@ export class AgentAdapter implements AgentServiceContract {
   async findById(id: string): Promise<Result<AgentEntity>> {
     this.logger.info(`id=${id}`);
     try {
-      const agent = await this.queryAgentByIdUseCase.execute(id);
-      if (!agent) {
+      const [agent, err] = await this.queryAgentByIdUseCase.execute(id);
+      if (err || !agent) {
         this.logger.info(`completed (not found)`);
-        return ResultHelper.fail(new Error(`Agent ${id} not found`));
+        return ResultHelper.fail(err || new Error(`Agent ${id} not found`));
       }
       this.logger.info(`completed`);
       return ResultHelper.ok(agent);
@@ -45,7 +45,7 @@ export class AgentAdapter implements AgentServiceContract {
 
   async create(data: { name: string; description: string; systemPrompt: string }): Promise<Result<AgentEntity>> {
     this.logger.info({ name: data.name }, 'Creating agent');
-    return ResultHelper.wrap(this.createAgentUseCase.execute(data));
+    return this.createAgentUseCase.execute(data);
   }
 
   async update(id: string, data: { name?: string; description?: string; systemPrompt?: string }): Promise<Result<AgentEntity | null>> {

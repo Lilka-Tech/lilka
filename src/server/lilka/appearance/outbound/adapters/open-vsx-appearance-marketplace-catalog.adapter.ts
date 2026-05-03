@@ -237,9 +237,11 @@ export class OpenVsxAppearanceMarketplaceCatalogAdapter implements AppearanceMar
   }
 
   private async searchByQuery(query: string, limit: number): Promise<MarketplaceAppearanceExtension[]> {
+    const knownExtensions = await this.listKnownVisualExtensions(query, limit);
     const searchResult = await this.searchOpenVsx({ query, size: limit });
     const extensions = await this.toVisualExtensions(searchResult.extensions, limit);
-    return extensions.length ? extensions : this.listKnownVisualExtensions(query, limit);
+    const knownWithFreshMetadata = knownExtensions.map((extension) => extensions.find((candidate) => candidate.id === extension.id) ?? extension);
+    return this.dedupeMarketplaceExtensions([...knownWithFreshMetadata, ...extensions]).slice(0, limit);
   }
 
   private async searchFeatured(limit: number): Promise<MarketplaceAppearanceExtension[]> {

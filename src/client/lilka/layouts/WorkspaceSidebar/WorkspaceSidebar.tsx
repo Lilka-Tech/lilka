@@ -48,7 +48,7 @@ const headerStyle: CSSProperties = {
   alignItems: 'center',
   justifyContent: 'flex-start',
   gap: 8,
-  minHeight: 46,
+  minHeight: 52,
   padding: 8,
   borderBottom: '1px solid var(--lk-border)',
   flexShrink: 0,
@@ -148,13 +148,13 @@ const footerStyle: CSSProperties = {
 const resizeHandleStyle: CSSProperties = {
   position: 'absolute',
   top: 0,
-  right: -4,
+  right: -3,
   bottom: 0,
-  width: 8,
+  width: 6,
   border: 0,
   margin: 0,
   padding: 0,
-  background: 'transparent',
+  background: 'color-mix(in srgb, var(--lk-border-strong) 55%, transparent)',
   cursor: 'col-resize',
   zIndex: 3,
 };
@@ -392,7 +392,7 @@ export function WorkspaceSidebar({
           title="Arraste para redimensionar"
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
-          style={resizeHandleStyle}
+          style={{ ...resizeHandleStyle, background: resizing ? 'var(--lk-accent)' : resizeHandleStyle.background }}
         />
       )}
     </aside>

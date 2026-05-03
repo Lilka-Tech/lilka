@@ -11,7 +11,8 @@ export interface PickerEntry {
   avatar: string;
 }
 
-export const DEFAULT_CHAT_AGENT_NAMES = ['Assistente Geral', 'General Assistant', 'Turbo'] as const;
+export const GENERAL_ASSISTANT_AGENT_NAMES = ['Assistente Geral', 'General Assistant'] as const;
+export const TURBO_AGENT_NAMES = ['Turbo'] as const;
 
 const AGENT_GLYPHS = ['A', 'AI', 'L', 'LM', 'AG'];
 
@@ -47,9 +48,26 @@ export function buildEntry(args: { id: string; name: string; role: string; kind:
 }
 
 export function findDefaultChatAgent<T extends { id: string; name: string }>(agents: T[]): T | null {
-  for (const defaultName of DEFAULT_CHAT_AGENT_NAMES) {
+  for (const defaultName of GENERAL_ASSISTANT_AGENT_NAMES) {
     const match = agents.find((agent) => agent.name.toLowerCase() === defaultName.toLowerCase());
     if (match) return match;
   }
-  return agents[0] ?? null;
+  return null;
+}
+
+export function findTurboAgent<T extends { id: string; name: string }>(agents: T[]): T | null {
+  for (const turboName of TURBO_AGENT_NAMES) {
+    const match = agents.find((agent) => agent.name.toLowerCase() === turboName.toLowerCase());
+    if (match) return match;
+  }
+  return null;
+}
+
+export function isBuiltInChatAgent(agent: { name: string }): boolean {
+  return [...GENERAL_ASSISTANT_AGENT_NAMES, ...TURBO_AGENT_NAMES].some((candidate) => candidate.toLowerCase() === agent.name.toLowerCase());
+}
+
+export function displayChatAgentName(name: string | null | undefined): string {
+  if (!name) return 'Assistente Geral';
+  return GENERAL_ASSISTANT_AGENT_NAMES.some((candidate) => candidate.toLowerCase() === name.toLowerCase()) ? 'Assistente Geral' : name;
 }

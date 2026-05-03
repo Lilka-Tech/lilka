@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { HttpPort } from '@/server/shared/ports/http.port';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
@@ -17,10 +19,8 @@ export class ModelsSeed {
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
   ) {}
 
-  async seedModels(providerId: string, providerConfig: ProviderConfig, apiKey?: string): Promise<void> {
-    try {
-      this.logger.info(`Fetching models from ${providerConfig.name} API...`);
-
+  async seedModels(providerId: string, providerConfig: ProviderConfig, apiKey?: string): Promise<Result<void>> {
+    return ResultHelper.executeWithLogs(this.logger, `Fetching models from ${providerConfig.name} API...`, async () => {
       const authConfig = this.buildProviderAuth(providerConfig, apiKey);
       const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
       if (discoveredModelNames === null) {
@@ -34,9 +34,7 @@ export class ModelsSeed {
       this.logger.info(
         `Synced ${providerConfig.name} models. created=${syncResult.created} removed=${syncResult.removed} deduplicated=${syncResult.deduplicated}`,
       );
-    } catch (error) {
-      this.logger.error({ error }, `Failed to fetch models from ${providerConfig.name} API.`);
-    }
+    });
   }
 
   private buildProviderAuth(providerConfig: ProviderConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {

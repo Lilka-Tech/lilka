@@ -1,5 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
+import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID, DEFAULT_CODE_HIDDEN_FILE_PATTERNS } from '@/server/shared/schemas/appearance-schemas';
 
 @Entity()
 export class AppearancePreferenceEntity {
@@ -36,6 +36,12 @@ export class AppearancePreferenceEntity {
   @Column({ default: 'right' })
   codeChatPlacement!: 'right' | 'left' | 'bottom';
 
-  @Column({ default: 'bottom' })
-  codePanelPlacement!: 'bottom' | 'right';
+  @Column({ default: true })
+  codeHideConfiguredFiles!: boolean;
+
+  @Column({ default: false })
+  codeShowGitIgnoredFiles!: boolean;
+
+  @Column('simple-array', { default: DEFAULT_CODE_HIDDEN_FILE_PATTERNS.join(',') })
+  codeHiddenFilePatterns!: string[];
 }

@@ -31,6 +31,8 @@ export class UpdateListingUseCase {
     if (data.packageJson !== undefined) listing.packageJson = data.packageJson;
     await this.listingsRepository.save(listing);
     this.logger.info(`Listing ${listing.id} updated`);
-    return this.getListingByIdUseCase.execute(listing.id);
+    const [result, error] = await this.getListingByIdUseCase.execute(listing.id);
+    if (error) throw error;
+    return result as ListingEntity;
   }
 }

@@ -9,6 +9,7 @@ import { ModelsRepository } from '@/server/lilka/models/domain/repositories/mode
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { SkillFilePathPolicy } from '@/server/lilka/skills/domain/services/skill-file-path.policy';
 import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
@@ -107,7 +108,6 @@ export class PackageResourceAdapter implements PackageResourceContract {
         name: agency.name,
         description: agency.description,
         outputFormat: agency.outputFormat,
-        enableDirectChat: agency.enableDirectChat,
         steps: [],
       };
     }
@@ -120,7 +120,6 @@ export class PackageResourceAdapter implements PackageResourceContract {
       name: agency.name,
       description: agency.description,
       outputFormat: agency.outputFormat,
-      enableDirectChat: agency.enableDirectChat,
       steps: stepViews,
     };
   }
@@ -174,7 +173,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
       name: skill.name,
       description: skill.description,
       group: skill.group ? { name: skill.group.name } : null,
-      files: files.map((f) => ({ path: f.path, content: f.content })),
+      files: SkillFilePathPolicy.filterSkillFiles(files).map((f) => ({ path: f.path, content: f.content })),
     };
   }
 }

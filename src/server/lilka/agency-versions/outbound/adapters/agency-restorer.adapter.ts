@@ -31,7 +31,6 @@ export class AgencyRestorerAdapter implements AgencyRestorerContract {
         description: snapshot.description,
         outputPath: snapshot.outputPath ?? undefined,
         outputFormat: this.parseOutputFormat(snapshot.outputFormat),
-        enableDirectChat: snapshot.enableDirectChat,
       });
 
       await this.clearExistingSteps(agencyId);

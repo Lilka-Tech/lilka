@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
@@ -9,14 +11,7 @@ export class DeleteAgencyUseCase {
     private readonly agencyRepository: AgencyRepository,
   ) {}
 
-  async execute(id: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      await this.agencyRepository.delete(id);
-      this.logger.info(`completed`);
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(id: string): Promise<Result<void>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, () => this.agencyRepository.delete(id));
   }
 }

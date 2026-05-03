@@ -33,8 +33,9 @@ export class AgencySeeder implements Seeder {
   ) {}
 
   async run(): Promise<void> {
-    const existingAgencies = await this.queryAgencies.execute();
-    const existingNames = new Set(existingAgencies.map((a) => a.name));
+    const [existingAgencies, agenciesErr] = await this.queryAgencies.execute();
+    if (agenciesErr) throw agenciesErr;
+    const existingNames = new Set((existingAgencies ?? []).map((a) => a.name));
 
     const agents = await this.queryAgents.execute();
     const agentByName = new Map(agents.map((a) => [a.name, a.id]));
@@ -56,7 +57,6 @@ export class AgencySeeder implements Seeder {
         name: fixture.name,
         description: fixture.description,
         outputFormat: 'md',
-        enableDirectChat: false,
       });
       this.logger.log(`created agency "${fixture.name}" (agent-to-step wiring deferred; references: ${fixture.agentNames.join(', ')})`);
     }

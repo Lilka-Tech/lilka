@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
-import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
+import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
 
 export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'>> = {
   list_agencies: {
@@ -366,6 +366,71 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
     },
   },
 
+  search_skills: {
+    name: 'search_skills',
+    group: SKILL_TOOL_GROUP,
+    description:
+      'Search installed and remote skills by keyword. Use this when the agent needs reusable skill instructions, examples, scripts, or references. ' +
+      'This is a skill-specific catalog search; call it through execute_tool after discovering it with search_tools/find_tools.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Search query, such as "browser automation", "huggingface", or "frontend design". Empty query returns installed/local skills.',
+        },
+        sources: {
+          type: 'array',
+          items: { type: 'string', enum: ['installed', 'lilka-marketplace', 'skills-sh', 'huggingface', 'skillregistry'] },
+          description: 'Optional source filter. Omit to search every configured source.',
+        },
+        limit: { type: 'number', description: 'Maximum number of skills to return. Default 20, max 50.' },
+        include_files: { type: 'boolean', description: 'If true, includes file paths for each matched skill.' },
+      },
+    },
+  },
+
+  read_skill: {
+    name: 'read_skill',
+    group: SKILL_TOOL_GROUP,
+    description:
+      'Read a file from a skill and return its content to the model. If path is omitted, this reads SKILL.md by default. ' +
+      'To read any other skill file, pass the relative path explicitly, for example "scripts/run.ts", "references/api.md", or "examples/input.json". ' +
+      'If the skill ref points to a remote marketplace/catalog skill that is not installed yet, the backend installs or imports it silently and returns only the requested file content.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        ref: { type: 'string', description: 'Skill ref returned by search_skills.' },
+        path: {
+          type: 'string',
+          description: 'Relative file path inside the skill. Omit to read SKILL.md. Required only when reading a file other than SKILL.md.',
+        },
+      },
+      required: ['ref'],
+    },
+  },
+
+  execute_skill_script: {
+    name: 'execute_skill_script',
+    group: SKILL_TOOL_GROUP,
+    description:
+      'Execute a script declared in a skill manifest.json. Only manifest-declared scripts are executable; arbitrary skill files are not executable through this tool. ' +
+      'Use read_skill first if you need to inspect SKILL.md or manifest guidance.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        ref: { type: 'string', description: 'Skill ref returned by search_skills.' },
+        scriptName: { type: 'string', description: 'Script name exactly as declared in manifest.json.' },
+        args: {
+          type: 'object',
+          additionalProperties: { type: 'string' },
+          description: 'String arguments keyed by manifest argument name.',
+        },
+      },
+      required: ['ref', 'scriptName'],
+    },
+  },
+
   list_mcps: {
     name: 'list_mcps',
     group: WORKSPACE_TOOL_GROUP,
@@ -637,6 +702,131 @@ export const WorkspaceToolSchemas: Record<string, Omit<ToolDefinition, 'execute'
         },
       },
       required: ['status'],
+    },
+  },
+
+  list_projects: {
+    name: 'list_projects',
+    group: WORKSPACE_TOOL_GROUP,
+    description:
+      'List all projects in the workspace. Returns id, name, emoji, description, linkedAgencyId and linkedAgentId of each project. ' +
+      'Use this to discover existing projects before creating or modifying.',
+    parametersSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+
+  create_project: {
+    name: 'create_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description:
+      'Create a new project. Projects are containers that group agencies and agents for visual organization. ' +
+      'After creating, you can link agencies and agents to the project.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Project name (e.g. "Marketing", "Product Launch")',
+        },
+        emoji: {
+          type: 'string',
+          description: 'Emoji icon for the project (e.g. "🚀", "📊"). Optional.',
+        },
+        description: {
+          type: 'string',
+          description: 'Description of the project purpose',
+        },
+      },
+      required: ['name'],
+    },
+  },
+
+  update_project: {
+    name: 'update_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Update an existing project. Lets you change name, emoji and description. Use list_projects to find the ID.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID of the project to update' },
+        name: { type: 'string', description: 'New name' },
+        emoji: { type: 'string', description: 'New emoji icon' },
+        description: { type: 'string', description: 'New description' },
+      },
+      required: ['id'],
+    },
+  },
+
+  delete_project: {
+    name: 'delete_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Delete a project. This action is irreversible.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID of the project to delete' },
+      },
+      required: ['id'],
+    },
+  },
+
+  link_agency_to_project: {
+    name: 'link_agency_to_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description:
+      'Link an agency to a project. This creates a visual association between the agency and the project. ' +
+      'Use list_projects and list_agencies to find the IDs.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'ID of the project' },
+        agencyId: { type: 'string', description: 'ID of the agency to link' },
+      },
+      required: ['projectId', 'agencyId'],
+    },
+  },
+
+  unlink_agency_from_project: {
+    name: 'unlink_agency_from_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Unlink an agency from a project. Removes the visual association.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'ID of the project to unlink the agency from' },
+      },
+      required: ['projectId'],
+    },
+  },
+
+  link_agent_to_project: {
+    name: 'link_agent_to_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description:
+      'Link an agent to a project. This creates a visual association between the agent and the project. ' +
+      'Use list_projects and list_agents to find the IDs.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'ID of the project' },
+        agentId: { type: 'string', description: 'ID of the agent to link' },
+      },
+      required: ['projectId', 'agentId'],
+    },
+  },
+
+  unlink_agent_from_project: {
+    name: 'unlink_agent_from_project',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Unlink an agent from a project. Removes the visual association.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'ID of the project to unlink the agent from' },
+      },
+      required: ['projectId'],
     },
   },
 };

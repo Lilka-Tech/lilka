@@ -7,6 +7,7 @@ import {
   MutationCreateTasksInput,
   MutationDeleteTaskInput,
   MutationRetryTaskInput,
+  MutationStartTaskInput,
   MutationUpdateTaskInput,
   QueryAgentUsageInput,
   QueryAgentUsageOutput,
@@ -25,6 +26,7 @@ import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
 import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
+import { ExecuteTaskUseCase } from '../../domain/use-cases/execute-task.use-case';
 import { QueryAgentUsageUseCase } from '../../domain/use-cases/query-agent-usage.use-case';
 import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.use-case';
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
@@ -49,6 +51,7 @@ export class TaskRouter {
     private readonly retryTaskUseCase: RetryTaskUseCase,
     private readonly cancelTaskUseCase: CancelTaskUseCase,
     private readonly queryAgentUsageUseCase: QueryAgentUsageUseCase,
+    private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly stream: TaskStreamService,
     private readonly taskFormatter: TaskFormatter,
   ) {}
@@ -225,6 +228,33 @@ export class TaskRouter {
     }
   }
 
+  @Mutation({
+    input: MutationStartTaskInput,
+    output: TaskResponseDto.MutationStartTaskOutput,
+  })
+  async startTask(@Input() data: { id: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const task = await this.queryTaskByIdUseCase.execute(data.id);
+      if (!task) {
+        this.logger.info(`completed`);
+        return null;
+      }
+      if (task.status === 'pending') {
+        this.executeTaskUseCase.execute(task.id).catch((err) => {
+          const stack = err instanceof Error ? err.stack || err.message : String(err);
+          this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
+        });
+      }
+      const result = this.taskFormatter.toTaskResponse(task);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
   @Query({
     input: QueryAgentUsageInput,
     output: QueryAgentUsageOutput,
@@ -243,14 +273,18 @@ export class TaskRouter {
 
   @Subscription({
     input: SubscriptionTasksUpdatedInput,
+    output: TaskResponseDto.TaskResponse,
   })
-  subscribeToTasks(@Input() input: { agencyId?: string }) {
+  async *subscribeToTasks(@Input() input: { agencyId?: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
-    return this.stream.subscribe();
+    for await (const task of this.stream.subscribe(input)) {
+      yield this.taskFormatter.toTaskResponse(task);
+    }
   }
 
   @Subscription({
     input: SubscriptionTaskProgressInput,
+    output: TaskResponseDto.TaskProgressResponse,
   })
   subscribeToTaskProgress(
     @Input()

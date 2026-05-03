@@ -8,7 +8,7 @@ interface ReasoningChunk extends StreamChunkInput {
 export class ReasoningHandler implements ChunkHandler {
   *handle(chunk: StreamChunkInput): Generator<StreamYield> {
     const c = chunk as ReasoningChunk;
-    if (chunk.type === 'reasoning-delta') {
+    if (chunk.type === 'reasoning-delta' || chunk.type === 'reasoning') {
       yield {
         type: 'reasoning-delta',
         textDelta: c.delta ?? c.text ?? '',

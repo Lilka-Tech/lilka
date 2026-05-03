@@ -18,10 +18,10 @@ export class AgencyAdapter implements AgencyServiceContract {
   async findById(id: string): Promise<Result<AgencyEntity>> {
     this.logger.info(`id=${id}`);
     try {
-      const agency = await this.queryAgencyByIdUseCase.execute(id);
-      if (!agency) {
+      const [agency, err] = await this.queryAgencyByIdUseCase.execute(id);
+      if (err || !agency) {
         this.logger.info(`completed (not found)`);
-        return ResultHelper.fail(new Error(`Agency ${id} not found`));
+        return ResultHelper.fail(err || new Error(`Agency ${id} not found`));
       }
       this.logger.info(`completed`);
       return ResultHelper.ok(agency);

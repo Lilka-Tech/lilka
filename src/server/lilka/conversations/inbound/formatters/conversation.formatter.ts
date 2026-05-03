@@ -12,6 +12,7 @@ export class ConversationFormatter {
       surface: entity.surface ?? 'chat',
       targetId: entity.targetId,
       pinned: entity.pinned,
+      projectId: entity.projectId ?? null,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       messages: entity.messages ?? [],
@@ -26,6 +27,7 @@ export class ConversationFormatter {
       surface: entity.surface ?? 'chat',
       targetId: entity.targetId,
       pinned: entity.pinned,
+      projectId: entity.projectId ?? null,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };

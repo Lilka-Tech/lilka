@@ -26,6 +26,11 @@ export const EXECUTE_TOOL_SCHEMA: ToolParametersSchema = {
         'Arguments to pass to the tool. Use search_tools with include_schema=true to discover the required arguments. Use execute_mcp for MCP tools.',
       additionalProperties: true,
     },
+    arguments: {
+      type: 'object',
+      description: 'Alias for args. Use this when the model emits tool arguments under the common MCP arguments field.',
+      additionalProperties: true,
+    },
     parameters: {
       type: 'object',
       description: 'Alias for args. Use this only if the model emits tool arguments under parameters.',
@@ -57,6 +62,11 @@ export const EXECUTE_MCP_SCHEMA: ToolParametersSchema = {
     args: {
       type: 'object',
       description: 'Arguments to pass to the MCP tool. Use find_mcp with include_schema=true to discover the required arguments.',
+      additionalProperties: true,
+    },
+    arguments: {
+      type: 'object',
+      description: 'Alias for args. Use this when the model emits MCP arguments under the common MCP arguments field.',
       additionalProperties: true,
     },
     parameters: {

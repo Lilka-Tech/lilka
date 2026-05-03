@@ -22,6 +22,12 @@ const GROUPS = [
     icon: 'layout',
   },
   {
+    name: 'Skills',
+    slug: 'skills',
+    description: 'Ferramentas de descoberta, leitura e execução controlada de skills',
+    icon: 'sparkles',
+  },
+  {
     name: 'System',
     slug: 'system',
     description: 'Ferramentas utilitárias do sistema',

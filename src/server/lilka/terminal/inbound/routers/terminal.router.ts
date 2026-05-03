@@ -8,6 +8,7 @@ import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-te
 import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
 import { ResizeTerminalUseCase } from '../../domain/use-cases/resize-terminal.use-case';
 import { SubscribeTerminalOutputUseCase } from '../../domain/use-cases/subscribe-terminal-output.use-case';
+import { SubscribeTerminalSessionsUseCase } from '../../domain/use-cases/subscribe-terminal-sessions.use-case';
 import { WriteTerminalInputUseCase } from '../../domain/use-cases/write-terminal-input.use-case';
 import { TerminalResponseDto } from '../response-dtos/terminal.response-dto';
 
@@ -21,6 +22,7 @@ export class TerminalRouter {
     private readonly destroyTerminalSessionUseCase: DestroyTerminalSessionUseCase,
     private readonly listTerminalSessionsUseCase: ListTerminalSessionsUseCase,
     private readonly subscribeTerminalOutputUseCase: SubscribeTerminalOutputUseCase,
+    private readonly subscribeTerminalSessionsUseCase: SubscribeTerminalSessionsUseCase,
   ) {}
 
   @Query({ output: TerminalResponseDto.TerminalSessionListResponse })
@@ -67,6 +69,18 @@ export class TerminalRouter {
     try {
       yield* this.subscribeTerminalOutputUseCase.execute(data.sessionId);
       this.logger.info(`completed`);
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Subscription({ output: TerminalResponseDto.TerminalSessionListResponse })
+  async *subscribeSessions() {
+    this.logger.info('input={}');
+    try {
+      yield* this.subscribeTerminalSessionsUseCase.execute();
+      this.logger.info('completed');
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

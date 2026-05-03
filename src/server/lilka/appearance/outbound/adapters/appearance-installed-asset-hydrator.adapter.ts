@@ -6,6 +6,8 @@ import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { AppearanceInstalledAssetHydratorContract } from '../../domain/contracts/appearance-installed-asset-hydrator.contract';
 import type { AppearanceIconAssetHydrationInput } from '../../domain/dtos/appearance.dto';
 
+const MAX_ICON_ASSET_BYTES = 1024 * 1024;
+
 @Injectable()
 export class AppearanceInstalledAssetHydratorAdapter implements AppearanceInstalledAssetHydratorContract {
   private static readonly IMAGE_DATA_URI_PATTERN = /^data:image\/(?:svg\+xml|png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
@@ -53,7 +55,7 @@ export class AppearanceInstalledAssetHydratorAdapter implements AppearanceInstal
     const relative = path.relative(installedExtension.installedPath, fullPath);
     if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
     const fileStat = await stat(fullPath).catch(() => null);
-    if (!fileStat?.isFile() || fileStat.size > 1024 * 1024) return null;
+    if (!fileStat?.isFile() || fileStat.size > MAX_ICON_ASSET_BYTES) return null;
     const buffer = await readFile(fullPath);
     return `data:${mimeType};base64,${buffer.toString('base64')}`;
   }

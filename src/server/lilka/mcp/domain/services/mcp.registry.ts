@@ -7,6 +7,7 @@ import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import { McpEntity } from '../entities/mcp.entity';
 
 const MCP_CONNECTION_TIMEOUT_MS = 30_000;
+const MCP_TOOL_GROUP = 'mcp';
 
 @Injectable()
 export class McpRegistry {
@@ -97,7 +98,7 @@ export class McpRegistry {
       this.toolRegistry.register(uniqueToolName, {
         name: uniqueToolName,
         description: mcpTool.description || `Tool ${mcpTool.name} from ${mcp.name} MCP`,
-        group: 'mcp',
+        group: MCP_TOOL_GROUP,
         parametersSchema: mcpTool.inputSchema || { type: 'object', properties: {} },
         execute: async (args: Record<string, unknown>) => {
           const result = await client.callTool({

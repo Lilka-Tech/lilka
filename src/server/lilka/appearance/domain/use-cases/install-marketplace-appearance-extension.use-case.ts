@@ -20,6 +20,14 @@ export class InstallMarketplaceAppearanceExtensionUseCase {
     if (!candidate) throw new NotFoundException('Marketplace appearance extension not found');
 
     const existingExtension = (await this.listInstalledAppearanceExtensionsUseCase.execute()).find((extension) => extension.id === input.id);
+    if (existingExtension && candidate.installedExtension) {
+      const extension = await this.upsertInstalledAppearanceExtensionUseCase.execute(candidate.installedExtension);
+      this.logger.info(`installMarketplaceAppearanceExtensionUseCase completed refreshed=true id=${input.id}`);
+      return {
+        extension,
+        warnings: ['Appearance extension is already installed.', ...(candidate.warnings ?? [])],
+      };
+    }
     if (existingExtension) {
       this.logger.info(`installMarketplaceAppearanceExtensionUseCase completed alreadyInstalled=true id=${input.id}`);
       return {

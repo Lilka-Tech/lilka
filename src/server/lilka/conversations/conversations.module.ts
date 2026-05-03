@@ -71,6 +71,7 @@ import { UserSettingsLookupAdapter } from './outbound/adapters/user-settings-loo
     { provide: TaskOrchestratorContract, useClass: TaskOrchestratorAdapter },
   ],
   exports: [
+    ConversationRepository,
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,

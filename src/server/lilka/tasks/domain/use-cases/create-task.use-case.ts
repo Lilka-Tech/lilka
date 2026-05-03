@@ -33,7 +33,7 @@ export class CreateTaskUseCase {
         return task;
       }
 
-      if (!task.dependsOnTaskId) {
+      if (!task.dependsOnTaskId && data.autoStart !== false) {
         this.executeTaskUseCase.execute(task.id).catch((err) => {
           const stack = err instanceof Error ? err.stack || err.message : String(err);
           this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);

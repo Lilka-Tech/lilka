@@ -38,7 +38,4 @@ export class AgencyEntity {
 
   @Column({ nullable: true })
   triggerFolder?: string;
-
-  @Column({ default: false })
-  enableDirectChat!: boolean;
 }

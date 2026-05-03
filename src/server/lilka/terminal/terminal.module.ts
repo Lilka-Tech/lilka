@@ -7,6 +7,7 @@ import { GetTerminalSessionUseCase } from './domain/use-cases/get-terminal-sessi
 import { ListTerminalSessionsUseCase } from './domain/use-cases/list-terminal-sessions.use-case';
 import { ResizeTerminalUseCase } from './domain/use-cases/resize-terminal.use-case';
 import { SubscribeTerminalOutputUseCase } from './domain/use-cases/subscribe-terminal-output.use-case';
+import { SubscribeTerminalSessionsUseCase } from './domain/use-cases/subscribe-terminal-sessions.use-case';
 import { WriteTerminalInputUseCase } from './domain/use-cases/write-terminal-input.use-case';
 import { TerminalRouter } from './inbound/routers/terminal.router';
 import { TerminalAdapter } from './outbound/adapters/terminal.adapter';
@@ -25,6 +26,7 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     ListTerminalSessionsUseCase,
     GetTerminalSessionUseCase,
     SubscribeTerminalOutputUseCase,
+    SubscribeTerminalSessionsUseCase,
     {
       provide: TerminalServiceContract,
       useClass: TerminalAdapter,
@@ -40,6 +42,7 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     ListTerminalSessionsUseCase,
     GetTerminalSessionUseCase,
     SubscribeTerminalOutputUseCase,
+    SubscribeTerminalSessionsUseCase,
   ],
 })
 export class TerminalModule {}

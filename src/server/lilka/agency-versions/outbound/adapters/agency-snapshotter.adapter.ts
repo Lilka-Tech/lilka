@@ -16,10 +16,10 @@ export class AgencySnapshotterAdapter implements AgencySnapshotterContract {
   async takeSnapshot(agencyId: string): Promise<SnapshotData> {
     this.logger.info(`agencyId=${agencyId}`);
     try {
-      const agency = await this.queryAgencyByIdUseCase.execute(agencyId);
-      if (!agency) {
+      const [agency, agencyErr] = await this.queryAgencyByIdUseCase.execute(agencyId);
+      if (agencyErr || !agency) {
         this.logger.error(`error=Agency ${agencyId} not found`);
-        throw new NotFoundException(`Agency ${agencyId} not found`);
+        throw agencyErr || new NotFoundException(`Agency ${agencyId} not found`);
       }
       const steps = await this.queryStepsByAgencyUseCase.execute(agencyId);
       const idToName = new Map(steps.map((s) => [s.id, s.name]));
@@ -40,7 +40,6 @@ export class AgencySnapshotterAdapter implements AgencySnapshotterContract {
         description: agency.description,
         outputPath: agency.outputPath ?? null,
         outputFormat: agency.outputFormat,
-        enableDirectChat: agency.enableDirectChat,
         steps: stepSnapshots,
       };
       this.logger.info(`completed steps=${stepSnapshots.length}`);

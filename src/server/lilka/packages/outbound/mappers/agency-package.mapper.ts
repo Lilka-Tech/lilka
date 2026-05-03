@@ -24,7 +24,6 @@ export class AgencyPackageMapper {
       name: agency.name,
       description: agency.description,
       outputFormat: agency.outputFormat as 'md' | 'txt' | 'json',
-      enableDirectChat: agency.enableDirectChat,
       steps: (agency.steps ?? []).map((step) => this.toPackageStep(step)),
     };
   }

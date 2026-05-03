@@ -7,7 +7,7 @@ import { AgencyVersionQueryContract } from '../contracts/agency-version-query.co
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
-import type { AgentVersionSnapshot, StepExecutionRecord, TaskProgressChunk } from '../dtos/task.dto';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
@@ -28,7 +28,11 @@ class TaskTimedOutError extends Error {
 }
 
 type ExecutableAgencyStep = SharedAgencyStep & {
-  agent: { id: string; name?: string | null };
+  agent?: { id: string; name?: string | null } | null;
+  subAgency?: { id: string; name?: string | null } | null;
+  parentId?: string | null;
+  numberOfReexecutions?: number | null;
+  parallelChildren?: ExecutableAgencyStep[];
 };
 
 type QualityGateResult = {
@@ -41,6 +45,25 @@ type QualityGateBypass = {
   attempt: number;
   maxRetries: number;
   feedback: string;
+};
+
+type StepRunResult = {
+  output: string;
+  attempt: number;
+};
+
+type ParallelBranchResult = { ok: true; step: ExecutableAgencyStep; output: string } | { ok: false; step: ExecutableAgencyStep; error: unknown };
+
+type ExecutionRuntime = {
+  task: TaskEntity;
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+  abortSignal: AbortSignal;
+  abortTask: () => void;
+  completedStepIds: Set<string>;
+  stepExecutions: StepExecutionRecord[];
+  attemptsByStep: Map<string, number>;
+  persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
+  agencyStack: string[];
 };
 
 @Injectable()
@@ -153,69 +176,95 @@ export class ExecuteTaskUseCase {
     const [agency, agencyErr] = await this.agencyService.queryAgencyById(task.agencyId);
     if (agencyErr || !agency) throw new Error(`Agency ${task.agencyId} not found`);
 
-    const steps = [...agency.steps].filter((step): step is ExecutableAgencyStep => Boolean(step.agent?.id)).sort((a, b) => a.order - b.order);
-    await this.persistVersionSnapshot(task.id, agency.id, steps);
-    const stepIndexById = new Map(steps.map((step, index) => [step.id, index]));
-    const attemptsByQualityGate = new Map<string, number>();
-    const qualityGateBypasses: QualityGateBypass[] = [];
     const completedStepIds = new Set<string>();
     const stepExecutions = [...(task.stepExecutions ?? [])];
+    let writeQueue = Promise.resolve<TaskEntity | null>(null);
+    const persist = (input: Omit<TaskUpdatePayload, 'id'>): Promise<TaskEntity | null> => {
+      const payload = this.snapshotTaskUpdatePayload(task.id, input);
+      const next = writeQueue.catch(() => null).then(() => this.persistTaskUpdate(payload));
+      writeQueue = next;
+      return next;
+    };
 
-    let currentInput = task.input;
+    const steps = this.prepareExecutableSteps(agency.steps ?? []);
+    const rootSteps = this.rootExecutableSteps(steps);
+    await this.persistVersionSnapshot(task.id, agency.id, this.flattenSteps(rootSteps));
+
+    const runtime: ExecutionRuntime = {
+      task,
+      usage,
+      abortSignal,
+      abortTask: () => this.abortRegistry.abort(task.id),
+      completedStepIds,
+      stepExecutions,
+      attemptsByStep: this.initializeAttemptCounters(stepExecutions),
+      persist,
+      agencyStack: [agency.id],
+    };
+
+    const { output, bypasses } = await this.executeStepSequence(runtime, rootSteps, task.input, task.input);
+
+    const finalOutput = this.appendBypassSummary(output, bypasses);
+    if (bypasses.length > 0) {
+      this.updateLastCompletedStepOutput(stepExecutions, finalOutput);
+      await persist({ stepExecutions });
+    }
+    return finalOutput;
+  }
+
+  private snapshotTaskUpdatePayload(taskId: string, input: Omit<TaskUpdatePayload, 'id'>): TaskUpdatePayload {
+    return {
+      id: taskId,
+      ...input,
+      completedStepIds: input.completedStepIds ? [...input.completedStepIds] : undefined,
+      stepExecutions: input.stepExecutions
+        ? input.stepExecutions.map((record) => ({ ...record, validation: record.validation ? { ...record.validation } : undefined }))
+        : undefined,
+      agentVersions: input.agentVersions ? input.agentVersions.map((record) => ({ ...record })) : undefined,
+    };
+  }
+
+  private async persistTaskUpdate(input: TaskUpdatePayload): Promise<TaskEntity | null> {
+    const refreshed = await this.repo.update(input);
+    if (refreshed) {
+      this.eventPublisher.publish('task.updated', refreshed);
+      this.stream.publish(refreshed);
+    }
+    return refreshed;
+  }
+
+  private async executeStepSequence(
+    runtime: ExecutionRuntime,
+    steps: ExecutableAgencyStep[],
+    initialInput: string,
+    originalInput: string,
+  ): Promise<{ output: string; bypasses: QualityGateBypass[] }> {
+    const stepIndexById = new Map(steps.map((step, index) => [step.id, index]));
+    const qualityGateBypasses: QualityGateBypass[] = [];
+    let currentInput = initialInput;
     let stepIndex = 0;
 
     while (stepIndex < steps.length) {
       const step = steps[stepIndex];
-      this.throwIfCancelled(task.id, abortSignal);
-      // Keep the DB check so cancellation still works if the process missed an
-      // in-memory abort signal, for example after a hot reload in dev.
-      const fresh = await this.repo.findById(task.id);
-      if (fresh?.status === 'cancelled') {
-        this.logger.info(`task ${task.id} cancelled mid-run, stopping`);
-        throw new TaskCancelledError();
-      }
+      await this.ensureTaskCanContinue(runtime);
 
-      const attempt = step.isQualityGate ? (attemptsByQualityGate.get(step.id) ?? 0) + 1 : 1;
-      if (step.isQualityGate) attemptsByQualityGate.set(step.id, attempt);
-
-      this.publishStepStart(task.id, step, attempt);
-      this.upsertStepExecution(stepExecutions, this.toRunningStepExecution(step, currentInput, attempt));
-      await this.repo.update({ id: task.id, stepId: step.id, stepExecutions });
-      try {
-        currentInput = await this.executeStep(task.id, currentInput, step, usage, abortSignal);
-      } catch (error) {
-        this.upsertStepExecution(stepExecutions, {
-          ...this.toRunningStepExecution(step, currentInput, attempt),
-          output: error instanceof Error ? error.message : String(error),
-          status: 'failed',
-          completedAt: new Date().toISOString(),
-        });
-        await this.repo.update({ id: task.id, stepId: step.id, stepExecutions });
-        throw error;
-      }
-      completedStepIds.add(step.id);
-      this.upsertStepExecution(stepExecutions, {
-        ...this.toRunningStepExecution(step, stepExecutions.find((record) => record.stepId === step.id)?.input ?? task.input, attempt),
-        output: currentInput,
-        status: 'completed',
-        completedAt: new Date().toISOString(),
-      });
-      await this.repo.update({ id: task.id, completedStepIds: [...completedStepIds], stepId: step.id, stepExecutions });
-      this.publishStepDone(task.id, step, attempt);
+      const result = await this.executePlannedStep(runtime, currentInput, step);
+      currentInput = result.output;
 
       if (step.isQualityGate) {
         const gate = this.evaluateQualityGate(currentInput);
-        this.publishQualityGateResult(task.id, step, gate, attempt);
+        await this.markQualityGateValidation(runtime, step, result.attempt, gate);
+        this.publishQualityGateResult(runtime.task.id, step, gate, result.attempt);
         if (!gate.passed) {
           const maxRetries = step.maxRetries ?? 3;
-          if (attempt >= maxRetries) {
+          if (result.attempt >= maxRetries) {
             qualityGateBypasses.push({
               stepName: step.name,
-              attempt,
+              attempt: result.attempt,
               maxRetries,
               feedback: gate.feedback,
             });
-            currentInput = this.buildBypassInput(task.input, gate.feedback, currentInput, step.name, attempt, maxRetries);
+            currentInput = this.buildBypassInput(originalInput, gate.feedback, currentInput, step.name, result.attempt, maxRetries);
             stepIndex += 1;
             continue;
           }
@@ -223,7 +272,7 @@ export class ExecuteTaskUseCase {
           if (returnIndex === undefined) {
             throw new Error(`Quality gate "${step.name}" failed but has no valid return step configured.`);
           }
-          currentInput = this.buildRetryInput(task.input, gate.feedback, currentInput);
+          currentInput = this.buildRetryInput(originalInput, gate.feedback, currentInput);
           stepIndex = returnIndex;
           continue;
         }
@@ -232,12 +281,243 @@ export class ExecuteTaskUseCase {
       stepIndex += 1;
     }
 
-    const finalOutput = this.appendBypassSummary(currentInput, qualityGateBypasses);
-    if (qualityGateBypasses.length > 0) {
-      this.updateLastCompletedStepOutput(stepExecutions, finalOutput);
-      await this.repo.update({ id: task.id, stepExecutions });
+    return { output: currentInput, bypasses: qualityGateBypasses };
+  }
+
+  private async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    if (step.parallelChildren?.length) {
+      return this.executeParallelStep(runtime, input, step);
     }
-    return finalOutput;
+    if (step.subAgency?.id) {
+      return this.executeSubAgencyStep(runtime, input, step);
+    }
+    if (step.agent?.id) {
+      return this.executeAgentStepWithRepeats(runtime, input, step);
+    }
+    throw new Error(`Step "${step.name}" has no executable agent, sub-agency, or parallel children.`);
+  }
+
+  private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const attempt = this.nextAttempt(runtime, step.id);
+    await this.startStepExecution(runtime, step, input, attempt);
+    const children = [...(step.parallelChildren ?? [])].filter((child) => this.isExecutableStep(child)).sort((a, b) => a.order - b.order);
+    try {
+      const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
+      const failed = this.firstParallelFailure(results);
+      if (failed) throw failed.error;
+      const output = this.combineParallelOutputs(step, results);
+      await this.completeStepExecution(runtime, step, input, output, attempt);
+      return { output, attempt };
+    } catch (error) {
+      await this.failStepExecution(runtime, step, input, attempt, error);
+      throw error;
+    }
+  }
+
+  private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
+    try {
+      return { ok: true, step: child, output: (await this.executePlannedStep(runtime, input, child)).output };
+    } catch (error) {
+      runtime.abortTask();
+      return { ok: false, step: child, error };
+    }
+  }
+
+  private firstParallelFailure(results: ParallelBranchResult[]): Extract<ParallelBranchResult, { ok: false }> | null {
+    return (
+      results.find((result): result is Extract<ParallelBranchResult, { ok: false }> => !result.ok && !(result.error instanceof TaskCancelledError)) ??
+      results.find((result): result is Extract<ParallelBranchResult, { ok: false }> => !result.ok) ??
+      null
+    );
+  }
+
+  private async executeSubAgencyStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const subAgencyId = step.subAgency?.id;
+    if (!subAgencyId) throw new Error(`Step "${step.name}" has no sub-agency configured.`);
+    if (runtime.agencyStack.includes(subAgencyId)) {
+      throw new Error(`Sub-agency cycle detected while executing "${step.name}".`);
+    }
+
+    const attempt = this.nextAttempt(runtime, step.id);
+    await this.startStepExecution(runtime, step, input, attempt);
+
+    try {
+      const [agency, agencyErr] = await this.agencyService.queryAgencyById(subAgencyId);
+      if (agencyErr || !agency) throw new Error(`Sub-agency ${subAgencyId} not found`);
+      const subSteps = this.rootExecutableSteps(this.prepareExecutableSteps(agency.steps ?? []));
+      runtime.agencyStack.push(subAgencyId);
+      const { output, bypasses } = await this.executeStepSequence(runtime, subSteps, input, input);
+      runtime.agencyStack.pop();
+      const finalOutput = this.appendBypassSummary(output, bypasses);
+      await this.completeStepExecution(runtime, step, input, finalOutput, attempt);
+      return { output: finalOutput, attempt };
+    } catch (error) {
+      if (runtime.agencyStack.at(-1) === subAgencyId) runtime.agencyStack.pop();
+      await this.failStepExecution(runtime, step, input, attempt, error);
+      throw error;
+    }
+  }
+
+  private async executeAgentStepWithRepeats(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const repeatCount = step.isQualityGate ? 1 : this.executionCount(step);
+    let currentInput = input;
+    let lastAttempt = 0;
+
+    for (let repeat = 0; repeat < repeatCount; repeat += 1) {
+      await this.ensureTaskCanContinue(runtime);
+      const attempt = this.nextAttempt(runtime, step.id);
+      lastAttempt = attempt;
+      await this.startStepExecution(runtime, step, currentInput, attempt);
+      try {
+        const output = await this.executeAgentStep(runtime.task.id, currentInput, step, runtime.usage, runtime.abortSignal);
+        await this.completeStepExecution(runtime, step, currentInput, output, attempt);
+        currentInput = output;
+      } catch (error) {
+        await this.failStepExecution(runtime, step, currentInput, attempt, error);
+        throw error;
+      }
+    }
+
+    return { output: currentInput, attempt: lastAttempt };
+  }
+
+  private async startStepExecution(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number): Promise<void> {
+    this.publishStepStart(runtime.task.id, step, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, this.toRunningStepExecution(step, input, attempt));
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
+  private async completeStepExecution(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number): Promise<void> {
+    runtime.completedStepIds.add(step.id);
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, {
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      output,
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+    });
+    await runtime.persist({
+      completedStepIds: [...runtime.completedStepIds],
+      stepId: step.id,
+      stepExecutions: runtime.stepExecutions,
+    });
+    this.publishStepDone(runtime.task.id, step, attempt);
+  }
+
+  private async failStepExecution(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, error: unknown): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    this.upsertStepExecution(runtime.stepExecutions, {
+      ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
+      output: error instanceof Error ? error.message : String(error),
+      status: 'failed',
+      completedAt: new Date().toISOString(),
+    });
+    await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+  }
+
+  private async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, gate: QualityGateResult): Promise<void> {
+    const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
+    if (!existing) return;
+    existing.validation = {
+      status: gate.passed ? 'approved' : 'changes_requested',
+      feedback: gate.feedback,
+      updatedAt: new Date().toISOString(),
+    };
+    await runtime.persist({ stepExecutions: runtime.stepExecutions });
+  }
+
+  private async ensureTaskCanContinue(runtime: ExecutionRuntime): Promise<void> {
+    this.throwIfCancelled(runtime.task.id, runtime.abortSignal);
+    const fresh = await this.repo.findById(runtime.task.id);
+    if (fresh?.status === 'cancelled') {
+      this.logger.info(`task ${runtime.task.id} cancelled mid-run, stopping`);
+      throw new TaskCancelledError();
+    }
+  }
+
+  private prepareExecutableSteps(rawSteps: SharedAgencyStep[]): ExecutableAgencyStep[] {
+    const byId = new Map<string, ExecutableAgencyStep>();
+    const ensure = (step: SharedAgencyStep): ExecutableAgencyStep => {
+      const existing = byId.get(step.id);
+      if (existing) {
+        Object.assign(existing, step);
+        existing.parallelChildren ??= [];
+        return existing;
+      }
+      const next: ExecutableAgencyStep = { ...step, parallelChildren: [] };
+      byId.set(next.id, next);
+      return next;
+    };
+
+    for (const step of rawSteps) {
+      const current = ensure(step);
+      for (const child of step.parallelChildren ?? []) {
+        const nextChild = ensure({ ...child, parentId: child.parentId ?? step.id });
+        if (!current.parallelChildren?.some((item) => item.id === nextChild.id)) {
+          current.parallelChildren?.push(nextChild);
+        }
+      }
+    }
+
+    for (const step of byId.values()) {
+      if (!step.parentId) continue;
+      const parent = byId.get(step.parentId);
+      if (!parent) continue;
+      parent.parallelChildren ??= [];
+      if (!parent.parallelChildren.some((child) => child.id === step.id)) {
+        parent.parallelChildren.push(step);
+      }
+    }
+
+    return [...byId.values()].map((step) => ({
+      ...step,
+      parallelChildren: step.parallelChildren?.filter((child) => child.id !== step.id).sort((a, b) => a.order - b.order),
+    }));
+  }
+
+  private rootExecutableSteps(steps: ExecutableAgencyStep[]): ExecutableAgencyStep[] {
+    return steps
+      .filter((step) => !step.parentId)
+      .filter((step) => this.isExecutableStep(step))
+      .sort((a, b) => a.order - b.order);
+  }
+
+  private flattenSteps(steps: ExecutableAgencyStep[]): ExecutableAgencyStep[] {
+    const result: ExecutableAgencyStep[] = [];
+    const visit = (step: ExecutableAgencyStep) => {
+      result.push(step);
+      for (const child of step.parallelChildren ?? []) visit(child);
+    };
+    for (const step of steps) visit(step);
+    return result;
+  }
+
+  private isExecutableStep(step: ExecutableAgencyStep): boolean {
+    return Boolean(step.agent?.id || step.subAgency?.id || step.parallelChildren?.some((child) => this.isExecutableStep(child)));
+  }
+
+  private initializeAttemptCounters(records: StepExecutionRecord[]): Map<string, number> {
+    const map = new Map<string, number>();
+    for (const record of records) {
+      map.set(record.stepId, Math.max(map.get(record.stepId) ?? 0, record.attempt ?? 0));
+    }
+    return map;
+  }
+
+  private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {
+    const next = (runtime.attemptsByStep.get(stepId) ?? 0) + 1;
+    runtime.attemptsByStep.set(stepId, next);
+    return next;
+  }
+
+  private executionCount(step: ExecutableAgencyStep): number {
+    const value = step.numberOfReexecutions ?? 1;
+    return Math.max(1, Math.floor(value));
+  }
+
+  private combineParallelOutputs(step: ExecutableAgencyStep, results: ParallelBranchResult[]): string {
+    const outputs = results.filter((result): result is Extract<ParallelBranchResult, { ok: true }> => result.ok);
+    return [`Resultados paralelos de ${step.name}:`, ...outputs.map((result) => [`[${result.step.name}]`, result.output].join('\n'))].join('\n\n');
   }
 
   private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
@@ -262,10 +542,11 @@ export class ExecuteTaskUseCase {
     return {
       stepId: step.id,
       stepName: step.name,
-      agentId: step.agent.id,
-      agentName: step.agent.name ?? null,
+      parentStepId: step.parentId ?? null,
+      agentId: step.agent?.id ?? null,
+      agentName: step.agent?.name ?? step.subAgency?.name ?? null,
       agentVersionId: null,
-      agentVersionLabel: 'v1',
+      agentVersionLabel: step.agent?.id ? 'v1' : null,
       input,
       output: null,
       status: 'running',
@@ -276,7 +557,7 @@ export class ExecuteTaskUseCase {
   }
 
   private upsertStepExecution(records: StepExecutionRecord[], next: StepExecutionRecord): void {
-    const index = records.findIndex((record) => record.stepId === next.stepId);
+    const index = records.findIndex((record) => record.stepId === next.stepId && (record.attempt ?? 1) === (next.attempt ?? 1));
     if (index === -1) {
       records.push(next);
       return;
@@ -288,13 +569,18 @@ export class ExecuteTaskUseCase {
     };
   }
 
-  private async executeStep(
+  private findStepExecution(records: StepExecutionRecord[], stepId: string, attempt: number): StepExecutionRecord | undefined {
+    return records.find((record) => record.stepId === stepId && (record.attempt ?? 1) === attempt);
+  }
+
+  private async executeAgentStep(
     taskId: string,
     input: string,
     step: ExecutableAgencyStep,
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
   ): Promise<string> {
+    if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const stream = this.messageService.generateStream({
       taskId,
       userPrompt: input,
@@ -381,7 +667,7 @@ export class ExecuteTaskUseCase {
         ...progressChunk,
         stepId: step.id,
         stepName: step.name,
-        agentName: step.agent.name ?? step.name,
+        agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       });
     }
   }
@@ -411,7 +697,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
-      agentName: step.agent.name ?? step.name,
+      agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       type: 'step-start',
       attempt,
       maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
@@ -424,7 +710,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
-      agentName: step.agent.name ?? step.name,
+      agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       type: 'step-done',
       attempt,
       maxRetries: step.isQualityGate ? (step.maxRetries ?? 3) : undefined,
@@ -437,7 +723,7 @@ export class ExecuteTaskUseCase {
       taskId,
       stepId: step.id,
       stepName: step.name,
-      agentName: step.agent.name ?? step.name,
+      agentName: step.agent?.name ?? step.subAgency?.name ?? step.name,
       type: 'quality-gate-result',
       passed: result.passed,
       feedback: result.feedback,

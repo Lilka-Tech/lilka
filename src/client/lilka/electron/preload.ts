@@ -8,6 +8,7 @@ async function initPreload() {
     platform: process.platform,
     appVersion,
     isElectron: true,
+    openPath: (path: string) => ipcRenderer.invoke('open-path', path),
   };
 
   contextBridge.exposeInMainWorld('electronAPI', electronAPI);

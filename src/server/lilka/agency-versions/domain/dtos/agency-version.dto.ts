@@ -19,7 +19,6 @@ export namespace AgencyVersionDto {
     description: z.string(),
     outputPath: z.string().nullable(),
     outputFormat: z.string(),
-    enableDirectChat: z.boolean(),
     steps: z.array(StepSnapshot),
   });
 
@@ -35,8 +34,6 @@ export namespace AgencyVersionDto {
   });
 
   export const Detail = Item.extend({ snapshot: Snapshot });
-
-  export const ListResponse = z.array(Item);
 
   export const ListByAgencyInput = z.object({ agencyId: z.string().uuid() });
   export const GetByIdInput = z.object({ id: z.string().uuid() });
@@ -96,7 +93,6 @@ export const SnapshotDataSchema = z.object({
   description: z.string(),
   outputPath: z.string().nullable(),
   outputFormat: z.string(),
-  enableDirectChat: z.boolean(),
   steps: z.array(StepSnapshotDataSchema),
 });
 export type SnapshotData = z.infer<typeof SnapshotDataSchema>;

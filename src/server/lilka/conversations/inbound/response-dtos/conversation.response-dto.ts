@@ -10,6 +10,7 @@ export namespace ConversationResponseDto {
     targetId: z.string(),
     targetName: z.string().nullable().optional(),
     pinned: z.boolean(),
+    projectId: z.string().nullable().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
   });

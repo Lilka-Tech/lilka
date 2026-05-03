@@ -83,10 +83,9 @@ export type ModelCreateData = z.infer<typeof ModelCreateDataSchema>;
 
 export type ModelUpdateData = ModelUpdatePayload;
 
-export const ModelCapabilityDataSchema = ModelCapabilityPayloadSchema;
-export type ModelCapabilityData = z.infer<typeof ModelCapabilityDataSchema>;
+export type ModelCapabilityData = ModelCapabilityPayload;
 
-export const ModelCapabilityUpdateSchema = ModelCapabilityDataSchema.extend({ id: z.string() });
+export const ModelCapabilityUpdateSchema = ModelCapabilityPayloadSchema.extend({ id: z.string() });
 export type ModelCapabilityUpdate = z.infer<typeof ModelCapabilityUpdateSchema>;
 
 export const ModelSyncSummarySchema = z.object({

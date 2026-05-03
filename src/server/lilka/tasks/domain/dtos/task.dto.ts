@@ -11,6 +11,7 @@ export namespace TaskDto {
   export const StepExecutionRecord = z.object({
     stepId: z.string(),
     stepName: z.string(),
+    parentStepId: z.string().nullable().optional(),
     agentId: z.string().nullable().optional(),
     agentName: z.string().nullable().optional(),
     agentVersionId: z.string().nullable().optional(),
@@ -44,6 +45,7 @@ export namespace TaskDto {
     commandId: z.uuid().optional(),
     targetStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
+    autoStart: z.boolean().optional(),
   });
 
   export const UpdateInput = z.object({
@@ -71,6 +73,7 @@ export namespace TaskDto {
   export const MutationUpdateTaskInput = UpdateInput;
   export const MutationDeleteTaskInput = z.object({ id: z.uuid() });
   export const MutationRetryTaskInput = z.object({ id: z.uuid() });
+  export const MutationStartTaskInput = z.object({ id: z.uuid() });
   export const QueryTaskByIdInput = z.object({ id: z.uuid() });
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid() });
   export const QueryTasksByStatusInput = z.object({
@@ -111,6 +114,7 @@ export const MutationUpdateTaskInput = TaskDto.MutationUpdateTaskInput;
 export const MutationDeleteTaskInput = TaskDto.MutationDeleteTaskInput;
 export const MutationRetryTaskInput = TaskDto.MutationRetryTaskInput;
 export const MutationCancelTaskInput = TaskDto.MutationCancelTaskInput;
+export const MutationStartTaskInput = TaskDto.MutationStartTaskInput;
 export const QueryTaskByIdInput = TaskDto.QueryTaskByIdInput;
 export const QueryTasksByAgencyInput = TaskDto.QueryTasksByAgencyInput;
 export const QueryTasksByStatusInput = TaskDto.QueryTasksByStatusInput;
@@ -120,7 +124,7 @@ export const QueryTasksInput = TaskDto.QueryTasksInput;
 export const QueryAgentUsageInput = TaskDto.QueryAgentUsageInput;
 export const QueryAgentUsageOutput = TaskDto.QueryAgentUsageOutput;
 
-const TaskResponse = z.object({
+export const TaskResponse = z.object({
   id: z.string(),
   type: TaskDto.TaskTypeEnum,
   status: TaskDto.TaskStatusEnum,
@@ -140,7 +144,7 @@ const TaskResponse = z.object({
   updatedAt: z.coerce.date().optional(),
 });
 
-const TaskListResponse = z.array(TaskResponse);
+export const TaskListResponse = z.array(TaskResponse);
 
 export const TaskProgressResponse = z.object({
   taskId: z.string(),
@@ -165,6 +169,7 @@ export const MutationUpdateTaskOutput = TaskResponse;
 export const MutationDeleteTaskOutput = z.any();
 export const MutationRetryTaskOutput = TaskResponse.nullable();
 export const MutationCancelTaskOutput = TaskResponse.nullable();
+export const MutationStartTaskOutput = TaskResponse.nullable();
 export const QueryTasksOutput = TaskListResponse;
 export const QueryTaskByIdOutput = TaskResponse.nullable();
 export const QueryTasksByAgencyOutput = TaskListResponse;
@@ -197,6 +202,7 @@ export type TaskCreatePayload = {
   dependsOnTaskId?: string;
   userProfileId?: string;
   agentId?: string;
+  autoStart?: boolean;
 };
 
 export type TaskUpdatePayload = {

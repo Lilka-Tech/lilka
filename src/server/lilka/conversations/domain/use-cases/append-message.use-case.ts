@@ -50,8 +50,8 @@ export class AppendMessageUseCase {
         await this.conversationShareRepository.revokeAllForConversation(data.conversationId);
       }
 
-      const updated = await this.queryConversationByIdUseCase.execute(data.conversationId);
-      if (!updated) {
+      const [updated, updErr] = await this.queryConversationByIdUseCase.execute(data.conversationId);
+      if (updErr || !updated) {
         this.logger.error(`error=Conversation ${data.conversationId} not found after append`);
         throw new NotFoundException(`Conversation ${data.conversationId} not found`);
       }

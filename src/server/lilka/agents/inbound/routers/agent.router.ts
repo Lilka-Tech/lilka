@@ -53,7 +53,8 @@ export class AgentRouter {
   async queryAgentById(@Input() data: { id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const agent = await this.queryAgentByIdUseCase.execute(data.id);
+      const [agent, err] = await this.queryAgentByIdUseCase.execute(data.id);
+      if (err) throw err;
       const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
       this.logger.info(`completed`);
       return result;
@@ -70,7 +71,8 @@ export class AgentRouter {
   async createAgent(@Input() data: CreateAgentInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const agent = await this.domainErrorMapper.runMapped(() => this.createAgentUseCase.execute(data));
+      const [agent, agentErr] = await this.domainErrorMapper.runMapped(() => this.createAgentUseCase.execute(data));
+      if (agentErr || !agent) throw agentErr || new Error('Failed to create agent');
       const result = this.agentFormatter.toAgentResponse(agent);
       this.logger.info(`completed`);
       return result;

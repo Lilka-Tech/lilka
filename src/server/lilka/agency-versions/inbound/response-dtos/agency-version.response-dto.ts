@@ -4,15 +4,11 @@ import { AgencyVersionDto } from '../../domain/dtos/agency-version.dto';
 export namespace AgencyVersionResponseDto {
   export const Item = AgencyVersionDto.Item;
   export const Detail = AgencyVersionDto.Detail;
-  export const ListResponse = AgencyVersionDto.ListResponse;
-  export const DiffResponse = AgencyVersionDto.DiffResponse;
-
-  export const QueryVersionsByAgencyOutput = ListResponse;
+  export const QueryVersionsByAgencyOutput = z.array(Item);
   export const QueryVersionByIdOutput = Detail.nullable();
   export const MutationCreateVersionOutput = Item;
   export const MutationRevertToVersionOutput = Item;
-  export const QueryDiffVersionsOutput = DiffResponse;
-  export const MutationDeleteVersionOutput = z.object({ success: z.boolean() });
+  export const QueryDiffVersionsOutput = AgencyVersionDto.DiffResponse;
 }
 
 export type AgencyVersionItemResponse = z.infer<typeof AgencyVersionResponseDto.Item>;

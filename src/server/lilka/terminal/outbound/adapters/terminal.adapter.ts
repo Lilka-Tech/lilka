@@ -31,9 +31,9 @@ export class TerminalAdapter implements TerminalServiceContract {
     });
   }
 
-  async onData(sessionId: string, callback: (data: string) => void): Promise<Result<void>> {
+  async onData(sessionId: string, callback: (data: string) => void, options?: { replay?: boolean }): Promise<Result<void>> {
     return ResultHelper.executeWithLogs(this.logger, `sessionId=${sessionId}`, async () => {
-      return this.terminalService.onData(sessionId, callback);
+      return this.terminalService.onData(sessionId, callback, options);
     });
   }
 

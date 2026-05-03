@@ -8,15 +8,19 @@ export class GitStatusResponseDto {
 
   static StatusEntryResponse = z.object({
     path: z.string(),
+    originalPath: z.string().optional(),
     indexStatus: z.string(),
     workStatus: z.string(),
     staged: z.boolean(),
     unstaged: z.boolean(),
+    ignored: z.boolean(),
   });
 
   static StatusResponse = z.object({
     branch: z.string(),
+    root: z.string(),
     entries: z.array(GitStatusResponseDto.StatusEntryResponse),
+    ignoredPaths: z.array(z.string()),
   });
 
   static StageResponse = z.object({ success: z.boolean() });

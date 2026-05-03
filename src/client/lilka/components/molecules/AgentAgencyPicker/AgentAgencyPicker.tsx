@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
-import { Kbd } from '../../atoms/Kbd';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
 import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPicker.helpers';
@@ -19,18 +17,19 @@ export interface AgentAgencyPickerProps {
   onChange: (next: AgentAgencyPickerValue) => void;
   /** Compact trigger height (28px vs 32px) — used inside dense headers. */
   compact?: boolean;
+  fullWidth?: boolean;
 }
 
 /**
  * AgentAgencyPicker — unified picker that lists agents and agencies in a
- * single popover. Trigger renders the current selection as an avatar tile +
- * name + kind chip; popover offers search and a "Novo" call-to-action.
+ * single popover. Trigger renders the current selection as an identity tile
+ * with name and kind. The popover keeps name search and direct selection.
  *
  * Mirrors mock `AgentAgencyPicker` (picker.jsx). Keeps the manual overlay
  * pattern (full-screen click-catcher + absolute panel) instead of the shadcn
  * popover so styling stays inside ``.
  */
-export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAgencyPickerProps) {
+export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth = false }: AgentAgencyPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -62,32 +61,46 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
     return entries.find((e) => e.id === value.id && e.kind === value.kind) ?? null;
   }, [entries, value]);
 
-  const triggerHeight = compact ? 28 : 32;
+  const triggerHeight = compact ? 36 : 40;
   const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative', width: fullWidth ? '100%' : undefined, minWidth: 0 }}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="lk-btn"
-        style={{ height: triggerHeight, padding: '0 10px', gap: 8 }}
+        style={{
+          height: triggerHeight,
+          width: fullWidth ? '100%' : undefined,
+          minWidth: fullWidth ? 0 : compact ? 190 : 220,
+          padding: '0 8px',
+          gap: 8,
+          justifyContent: 'flex-start',
+          borderRadius: 8,
+          background: 'var(--lk-bg-2)',
+          border: '1px solid var(--lk-border)',
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={isLoading && entries.length === 0}
       >
         {selected ? (
           <>
-            <EntityIdentityBadge kind={selected.kind} name={selected.name} emoji={selected.emoji} size="xs" style={{ width: 20, height: 20, fontSize: 10 }} />
-            <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected.name}</span>
-            <Chip tone={selected.kind === 'agency' ? 'accent' : 'default'} style={{ fontSize: 10, height: 18 }}>
-              {selected.kind === 'agency' ? 'agência' : 'agente'}
-            </Chip>
+            <EntityIdentityBadge kind={selected.kind} name={selected.name} emoji={selected.emoji} size="sm" style={{ width: 24, height: 24, fontSize: 10 }} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1, lineHeight: 1.15 }}>
+              <span style={{ fontWeight: 650, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {selected.name}
+              </span>
+              <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{kindLabel(selected.kind)}</span>
+            </div>
           </>
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)' }}>{isLoading ? 'Carregando…' : 'Selecionar agente ou agência'}</span>
+          <span style={{ color: 'var(--lk-fg-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {isLoading ? 'Carregando…' : 'Escolher agente ou agência'}
+          </span>
         )}
-        <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+        <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
       </button>
 
       {open && (
@@ -105,7 +118,8 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
               position: 'absolute',
               top: 'calc(100% + 6px)',
               left: 0,
-              width: 320,
+              width: fullWidth ? '100%' : 320,
+              minWidth: fullWidth ? 280 : undefined,
               zIndex: 81,
               background: 'var(--lk-panel)',
               border: '1px solid var(--lk-border)',
@@ -125,7 +139,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar agente ou agência…"
-                style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)' }}
+                style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
               />
             </div>
 
@@ -145,17 +159,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
                       onChange({ kind: x.kind, id: x.id });
                       setOpen(false);
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: 8,
-                      borderRadius: 6,
-                      border: 0,
-                      background: active ? 'var(--lk-accent-soft)' : 'transparent',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
+                    style={pickerRowStyle(active)}
                   >
                     <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -180,38 +184,37 @@ export function AgentAgencyPicker({ value, onChange, compact = false }: AgentAge
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {x.role}
+                        {kindLabel(x.kind)} · {x.role}
                       </div>
                     </div>
-                    <Chip tone={x.kind === 'agency' ? 'accent' : 'default'} style={{ fontSize: 9.5, height: 16 }}>
-                      {x.kind}
-                    </Chip>
+                    {active && <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} />}
                   </button>
                 );
               })}
-            </div>
-
-            <div
-              style={{
-                borderTop: '1px solid var(--lk-divider)',
-                padding: '6px 8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 10.5,
-                color: 'var(--lk-fg-3)',
-              }}
-            >
-              <Kbd>↑↓</Kbd> navegar
-              <Kbd>↵</Kbd> selecionar
-              <div style={{ flex: 1 }} />
-              <button type="button" className="lk-btn lk-ghost lk-sm" style={{ height: 20, fontSize: 10.5 }}>
-                <Icon name="Plus" size="sm" /> Novo
-              </button>
             </div>
           </div>
         </>
       )}
     </div>
   );
+}
+
+function kindLabel(kind: PickerKind): string {
+  return kind === 'agency' ? 'Agência' : 'Agente';
+}
+
+function pickerRowStyle(active: boolean): CSSProperties {
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    padding: '8px 9px',
+    borderRadius: 7,
+    border: '1px solid transparent',
+    background: active ? 'var(--lk-accent-soft)' : 'transparent',
+    color: 'var(--lk-fg)',
+    cursor: 'pointer',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+  };
 }
