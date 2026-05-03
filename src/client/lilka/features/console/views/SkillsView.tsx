@@ -84,7 +84,10 @@ const fileListStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'hidden',
+  minHeight: 180,
+  maxHeight: 'min(52vh, 520px)',
+  overflowX: 'hidden',
+  overflowY: 'auto',
 };
 
 const fileButtonBaseStyle: CSSProperties = {
@@ -95,9 +98,19 @@ const fileButtonBaseStyle: CSSProperties = {
   cursor: 'pointer',
   fontFamily: 'var(--lk-ff-mono)',
   fontSize: 11,
+  lineHeight: 1.4,
   padding: '8px 10px',
   textAlign: 'left',
   width: '100%',
+  overflowWrap: 'anywhere',
+  whiteSpace: 'normal',
+};
+
+const fileEditorGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+  gap: 12,
+  minHeight: 420,
 };
 
 export function SkillsView() {
@@ -121,7 +134,6 @@ export function SkillsView() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [groupError, setGroupError] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
   const [filePath, setFilePath] = useState('');
   const [fileContent, setFileContent] = useState('');
@@ -129,6 +141,7 @@ export function SkillsView() {
   const [newFileContent, setNewFileContent] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [onlineQuery, setOnlineQuery] = useState('');
+  const [onlineSearchQuery, setOnlineSearchQuery] = useState('');
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({});
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -141,7 +154,6 @@ export function SkillsView() {
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setSelectedId(skill.id);
       setIsCreating(false);
-      setDetailsOpen(false);
       setActiveFileId(null);
       setFormError(null);
       setStatusMessage('Skill criada.');
@@ -240,8 +252,16 @@ export function SkillsView() {
     },
     onError: (err) => setFileError(err.message || 'Falha ao remover arquivo.'),
   });
-  const findOnline = trpc.skillRouter.findOnlineSkills.useMutation();
-  const installSkill = trpc.skillRouter.installSkill.useMutation({
+  const findOnline = trpc.skillRouter.searchSkillCatalog.useQuery(
+    {
+      query: onlineSearchQuery,
+      // biome-ignore lint/style/useNamingConvention: backend/catalog contract uses tool-style snake_case.
+      include_files: true,
+      limit: 24,
+    },
+    { enabled: onlineSearchQuery.length > 0 },
+  );
+  const installSkill = trpc.skillRouter.installCatalogSkill.useMutation({
     onSuccess: () => {
       void utils.skillRouter.querySkills.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
@@ -250,7 +270,7 @@ export function SkillsView() {
 
   const skills = skillsQuery.data ?? [];
   const groups = groupsQuery.data ?? [];
-  const files = skillFilesQuery.data ?? [];
+  const files = useMemo(() => [...(skillFilesQuery.data ?? [])].sort((left, right) => left.path.localeCompare(right.path)), [skillFilesQuery.data]);
   const selected = useMemo(() => skills.find((skill) => skill.id === selectedId) ?? null, [selectedId, skills]);
   const activeFile = useMemo(() => files.find((file) => file.id === activeFileId) ?? null, [activeFileId, files]);
   const selectedGroup = useMemo(() => groups.find((group) => group.id === selectedGroupId) ?? null, [groups, selectedGroupId]);
@@ -288,10 +308,10 @@ export function SkillsView() {
   }, [selectedGroup]);
 
   useEffect(() => {
-    if (!detailsOpen) return;
+    if (!selected || isCreating || skillFilesQuery.isFetching) return;
     if (activeFileId && files.some((file) => file.id === activeFileId)) return;
-    setActiveFileId(files[0]?.id ?? null);
-  }, [activeFileId, detailsOpen, files]);
+    setActiveFileId(files.find((file) => file.path === 'SKILL.md')?.id ?? files[0]?.id ?? null);
+  }, [activeFileId, files, isCreating, selected, skillFilesQuery.isFetching]);
 
   useEffect(() => {
     if (!activeFile) {
@@ -308,7 +328,6 @@ export function SkillsView() {
   const startCreate = () => {
     setIsCreating(true);
     setSelectedId(null);
-    setDetailsOpen(false);
     setActiveFileId(null);
     setFilePath('');
     setFileContent('');
@@ -391,7 +410,11 @@ export function SkillsView() {
   const runOnlineSearch = () => {
     const query = onlineQuery.trim();
     if (!query) return;
-    findOnline.mutate({ query });
+    if (query === onlineSearchQuery) {
+      void findOnline.refetch();
+      return;
+    }
+    setOnlineSearchQuery(query);
   };
 
   return (
@@ -444,7 +467,6 @@ export function SkillsView() {
                         onClick={() => {
                           setIsCreating(false);
                           setSelectedId(skill.id);
-                          setDetailsOpen(false);
                           setActiveFileId(null);
                           setFilePath('');
                           setFileContent('');
@@ -534,11 +556,6 @@ export function SkillsView() {
                       </Button>
                     )}
                     <div style={{ flex: 1 }} />
-                    {!isCreating && selected && (
-                      <Button size="sm" leftIcon={<Icon name="File" size="sm" />} onClick={() => setDetailsOpen((current) => !current)}>
-                        {detailsOpen ? 'Ocultar detalhes' : 'Ver detalhes'}
-                      </Button>
-                    )}
                     <Button
                       variant="primary"
                       size="sm"
@@ -552,9 +569,12 @@ export function SkillsView() {
                 </div>
               </Card>
 
-              {detailsOpen && selected && (
-                <Card title="Arquivos da skill" subtitle="Markdown, scripts e recursos versionados com a skill">
-                  <div style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 12, minHeight: 420 }}>
+              {!isCreating && selected && (
+                <Card
+                  title="Arquivos da skill"
+                  subtitle={`${files.length} arquivo${files.length === 1 ? '' : 's'} versionado${files.length === 1 ? '' : 's'} com a skill`}
+                >
+                  <div style={fileEditorGridStyle}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
                       <div style={fileListStyle}>
                         {skillFilesQuery.isLoading && <div style={{ padding: 10, color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando arquivos...</div>}
@@ -704,7 +724,7 @@ export function SkillsView() {
               <Button
                 variant="primary"
                 leftIcon={<Icon name="Search" size="sm" />}
-                disabled={findOnline.isPending || !onlineQuery.trim()}
+                disabled={findOnline.isFetching || !onlineQuery.trim()}
                 onClick={runOnlineSearch}
               >
                 Buscar
@@ -715,7 +735,7 @@ export function SkillsView() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, marginTop: 14 }}>
               {(findOnline.data ?? []).map((result) => (
                 <div
-                  key={`${result.repo}:${result.name}`}
+                  key={`${result.ref}:${result.name}`}
                   style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg-2)' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -724,16 +744,21 @@ export function SkillsView() {
                   </div>
                   <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.45 }}>{result.description || 'Sem descrição.'}</div>
                   <div className="lk-mono" style={{ marginTop: 8, fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {result.repo}
+                    {result.source} · {result.ref}
                   </div>
+                  {result.files && result.files.length > 0 && (
+                    <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
+                      {result.files.length} arquivo{result.files.length === 1 ? '' : 's'} encontrado{result.files.length === 1 ? '' : 's'}
+                    </div>
+                  )}
                   <Button
                     style={{ marginTop: 10, width: '100%', justifyContent: 'center' }}
                     size="sm"
                     leftIcon={<Icon name="Download" size="sm" />}
-                    disabled={installSkill.isPending}
-                    onClick={() => installSkill.mutate({ repo: result.repo, skillName: result.name })}
+                    disabled={installSkill.isPending || result.installed}
+                    onClick={() => installSkill.mutate({ ref: result.ref })}
                   >
-                    Instalar
+                    {result.installed ? 'Instalada' : 'Instalar'}
                   </Button>
                 </div>
               ))}

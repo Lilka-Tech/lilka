@@ -1,13 +1,44 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
-import { Terminal } from '@xterm/xterm';
-import { useCallback, useEffect, useRef } from 'react';
+import { type ITheme, Terminal } from '@xterm/xterm';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import '@xterm/xterm/css/xterm.css';
+import { useTheme } from '@/client/lilka/contexts/ThemeContext';
+import { colorWithAlpha, readWorkbenchThemeSnapshot, type WorkbenchThemeMode } from '@/client/lilka/features/appearance/workbenchTheme';
 import { trpc, trpcClient } from '@/client/lilka/service';
 
 interface UseTerminalOptions {
   sessionId: string | null;
   onError?: (message: string) => void;
+}
+
+function buildTerminalTheme(mode: WorkbenchThemeMode): ITheme {
+  const colors = readWorkbenchThemeSnapshot(mode);
+  const selectionBackground = colorWithAlpha(colors.accent, 0.32, mode === 'light' ? 'rgba(143, 70, 199, 0.24)' : 'rgba(189, 147, 249, 0.28)');
+
+  return {
+    background: colors.panel,
+    foreground: colors.fg,
+    cursor: colors.accent,
+    cursorAccent: colors.bg,
+    selectionBackground,
+    black: colors.bg,
+    red: colors.err,
+    green: colors.ok,
+    yellow: colors.run,
+    blue: colors.info,
+    magenta: colors.accent,
+    cyan: colors.accent2,
+    white: colors.fg2,
+    brightBlack: colors.fg4,
+    brightRed: colors.err,
+    brightGreen: colors.ok,
+    brightYellow: colors.run,
+    brightBlue: colors.info,
+    brightMagenta: colors.accent,
+    brightCyan: colors.accent2,
+    brightWhite: colors.fg,
+  };
 }
 
 /**
@@ -21,9 +52,21 @@ interface UseTerminalOptions {
  * hidden textarea when Monaco (or any sibling editor) is on the page.
  */
 export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
+  const { effectiveTheme, colorTheme, themeTokens } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
+  const lastSizeRef = useRef<{ cols: number; rows: number } | null>(null);
+  const latestThemeRef = useRef<WorkbenchThemeMode>(effectiveTheme);
+  latestThemeRef.current = effectiveTheme;
+  const themeSignature = useMemo(
+    () =>
+      `${colorTheme?.id ?? 'builtin'}:${effectiveTheme}:${Object.entries(themeTokens)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, value]) => `${key}:${value}`)
+        .join('|')}`,
+    [colorTheme?.id, effectiveTheme, themeTokens],
+  );
 
   const resizeMutation = trpc.terminalRouter.resize.useMutation({
     onError: (err) => {
@@ -46,12 +89,7 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     if (!containerRef.current || !sessionId) return;
 
     const terminal = new Terminal({
-      theme: {
-        background: '#11111b',
-        foreground: '#cdd6f4',
-        cursor: '#f5e0dc',
-        selectionBackground: '#585b7066',
-      },
+      theme: buildTerminalTheme(latestThemeRef.current),
       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
       fontSize: 13,
       cursorBlink: true,
@@ -95,6 +133,9 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     });
 
     terminal.onResize(({ cols, rows }) => {
+      const lastSize = lastSizeRef.current;
+      if (lastSize?.cols === cols && lastSize.rows === rows) return;
+      lastSizeRef.current = { cols, rows };
       resizeMutation.mutate({ sessionId: currentSessionId, cols, rows });
     });
 
@@ -113,9 +154,18 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
       subscription.unsubscribe();
       terminalRef.current = null;
       fitAddonRef.current = null;
+      lastSizeRef.current = null;
       terminal.dispose();
     };
   }, [sessionId, fit]);
+
+  useEffect(() => {
+    void themeSignature;
+    const frame = requestAnimationFrame(() => {
+      if (terminalRef.current) terminalRef.current.options.theme = buildTerminalTheme(effectiveTheme);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [effectiveTheme, themeSignature]);
 
   return { containerRef, fit, focus };
 }

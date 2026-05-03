@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import type { GitTreeStatus } from '@/client/lilka/features/workspace-files';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { EnrichedFile } from '../../types';
 import { FileTile } from './FileTile';
@@ -15,9 +16,11 @@ export interface FileGridProps {
   favoritePaths?: ReadonlySet<string>;
   iconForFile: (file: EnrichedFile) => IconName;
   resolvedIconForFile?: (file: EnrichedFile) => ResolvedIcon | undefined;
+  gitStatusForFile?: (file: EnrichedFile) => GitTreeStatus | null;
   onSelect: (path: string) => void;
   /** Optional; when set, fires on double-click (e.g. to open folders). */
   onOpen?: (path: string) => void;
+  onFileContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLButtonElement>) => void;
   onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLButtonElement>) => void;
 }
 
@@ -43,7 +46,18 @@ const gridStyle: CSSProperties = {
  * Mirrors mock `FileGrid` (cowork-mode.jsx:224-230) with additional section
  * headers (Hoje / Ontem / Semana passada).
  */
-export function FileGrid({ buckets, selectedPath, favoritePaths, iconForFile, resolvedIconForFile, onSelect, onOpen, onFolderContextMenu }: FileGridProps) {
+export function FileGrid({
+  buckets,
+  selectedPath,
+  favoritePaths,
+  iconForFile,
+  resolvedIconForFile,
+  gitStatusForFile,
+  onSelect,
+  onOpen,
+  onFileContextMenu,
+  onFolderContextMenu,
+}: FileGridProps) {
   if (buckets.length === 0) {
     return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Pasta vazia.</div>;
   }
@@ -60,11 +74,18 @@ export function FileGrid({ buckets, selectedPath, favoritePaths, iconForFile, re
                 file={file}
                 iconName={iconForFile(file)}
                 resolvedIcon={resolvedIconForFile?.(file)}
+                gitStatus={gitStatusForFile?.(file) ?? null}
                 selected={selectedPath === file.path}
                 favorite={file.isDirectory && favoritePaths?.has(file.path)}
                 onClick={() => onSelect(file.path)}
                 onDoubleClick={onOpen ? () => onOpen(file.path) : undefined}
-                onContextMenu={file.isDirectory && onFolderContextMenu ? (event) => onFolderContextMenu(file, event) : undefined}
+                onContextMenu={
+                  onFileContextMenu
+                    ? (event) => onFileContextMenu(file, event)
+                    : file.isDirectory && onFolderContextMenu
+                      ? (event) => onFolderContextMenu(file, event)
+                      : undefined
+                }
               />
             ))}
           </div>

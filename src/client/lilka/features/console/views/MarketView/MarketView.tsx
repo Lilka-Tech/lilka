@@ -7,6 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
+import type { SkillCatalogResult } from '@/server/lilka/skills/domain/dtos/skill-catalog.dto';
 import type { ColorThemeManifest, IconThemeManifest, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
@@ -19,6 +20,7 @@ type MarketItem = ListingSummary & {
   appearanceExtensionId?: string;
   appearanceThemeId?: string;
   appearanceIconThemeId?: string;
+  skillCatalogRef?: string;
   sourceLabel?: string;
   installed?: boolean;
   installable?: boolean;
@@ -154,6 +156,17 @@ export function MarketView() {
   const settingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery(undefined, { staleTime: 30_000 });
   const colorThemesQuery = trpc.appearanceRouter.listAvailableColorThemes.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
   const iconThemesQuery = trpc.appearanceRouter.listAvailableIconThemes.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
+  const skillsEnabled = filter === 'all' || filter === 'skill';
+  const skillCatalogQuery = trpc.skillRouter.searchSkillCatalog.useQuery(
+    {
+      query: search.trim(),
+      sources: search.trim().length >= 2 ? ['installed', 'skills-sh', 'huggingface', 'skillregistry'] : ['installed'],
+      limit: 24,
+      // biome-ignore lint/style/useNamingConvention: backend/catalog contract uses tool-style snake_case.
+      include_files: false,
+    },
+    { enabled: skillsEnabled, staleTime: 45_000 },
+  );
 
   const invalidateAppearance = () => {
     void utils.appearanceRouter.listMarketplaceAppearanceExtensions.invalidate();
@@ -208,11 +221,23 @@ export function MarketView() {
       setInstallError(error.message ?? 'Erro ao instalar extensão visual.');
     },
   });
+  const installCatalogSkill = trpc.skillRouter.installCatalogSkill.useMutation({
+    onSuccess: () => {
+      void utils.skillRouter.searchSkillCatalog.invalidate();
+      void utils.skillRouter.querySkills.invalidate();
+      setInstallError(null);
+      setPreviewItem(null);
+    },
+    onError: (error) => {
+      setInstallError(error.message ?? 'Erro ao instalar skill.');
+    },
+  });
 
   const items: MarketItem[] = useMemo(() => {
     const data = dedupeMarketItems([
       ...(listingsQuery.isError ? [] : (listingsQuery.data?.listings ?? [])),
       ...toAppearanceMarketItems(appearanceEnabled && !appearanceQuery.isError ? (appearanceQuery.data ?? []) : []),
+      ...toSkillCatalogMarketItems(skillsEnabled && !skillCatalogQuery.isError ? (skillCatalogQuery.data ?? []) : []),
       ...toAvailableColorThemeItems(
         colorThemesEnabled && !colorThemesQuery.isError ? (colorThemesQuery.data ?? []) : [],
         settingsQuery.data?.colorThemeId ?? null,
@@ -248,6 +273,9 @@ export function MarketView() {
     search,
     settingsQuery.data?.colorThemeId,
     settingsQuery.data?.iconThemeBySpace.default,
+    skillCatalogQuery.data,
+    skillCatalogQuery.isError,
+    skillsEnabled,
     sort,
   ]);
 
@@ -258,8 +286,10 @@ export function MarketView() {
     (appearanceEnabled && appearanceQuery.isLoading) ||
     (colorThemesEnabled && colorThemesQuery.isLoading) ||
     (iconThemesEnabled && iconThemesQuery.isLoading) ||
+    (skillsEnabled && skillCatalogQuery.isLoading) ||
     (appearanceEnabled && settingsQuery.isLoading);
-  const hasBlockingLoadError = (!appearanceEnabled && listingsQuery.isError) || (appearanceEnabled && appearanceQuery.isError && items.length === 0);
+  const hasBlockingLoadError =
+    (!appearanceEnabled && !skillsEnabled && listingsQuery.isError) || (appearanceEnabled && appearanceQuery.isError && items.length === 0);
   const nativeMarketplaceDegraded = appearanceEnabled && listingsQuery.isError && !appearanceQuery.isError;
 
   const handlePreview = (item: MarketItem) => {
@@ -280,6 +310,11 @@ export function MarketView() {
       updateAppearanceSettings.mutate({
         iconThemeBySpace: { default: marketItem.appearanceIconThemeId, code: marketItem.appearanceIconThemeId, cowork: marketItem.appearanceIconThemeId },
       });
+      return;
+    }
+    if (marketItem.skillCatalogRef) {
+      if (marketItem.installed) return;
+      installCatalogSkill.mutate({ ref: marketItem.skillCatalogRef });
       return;
     }
     const appearanceExtensionId = marketItem.appearanceExtensionId;
@@ -441,10 +476,10 @@ export function MarketView() {
       {previewItem && (
         <MarketplacePreviewDialog
           item={previewItem}
-          isInstalling={installPackage.isPending || installAppearanceExtension.isPending || updateAppearanceSettings.isPending}
+          isInstalling={installPackage.isPending || installAppearanceExtension.isPending || updateAppearanceSettings.isPending || installCatalogSkill.isPending}
           installError={installError}
           onClose={() => {
-            if (!installPackage.isPending && !installAppearanceExtension.isPending && !updateAppearanceSettings.isPending) {
+            if (!installPackage.isPending && !installAppearanceExtension.isPending && !updateAppearanceSettings.isPending && !installCatalogSkill.isPending) {
               setInstallError(null);
               setPreviewItem(null);
             }
@@ -501,6 +536,29 @@ function toAppearanceMarketItems(extensions: MarketplaceAppearanceExtension[]): 
       installUnavailableReason: extension.installUnavailableReason,
     };
   });
+}
+
+function toSkillCatalogMarketItems(skills: SkillCatalogResult[]): MarketItem[] {
+  return skills.map((skill) => ({
+    id: `skill-catalog:${skill.ref}`,
+    sellerId: null,
+    sellerName: sourceLabelFromSkillSource(skill.source),
+    sellerAvatarUrl: null,
+    type: 'skill',
+    title: skill.name,
+    description: skill.description,
+    tags: [sourceLabelFromSkillSource(skill.source), skill.installed ? 'Instalada' : 'Catálogo'].slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: 'published',
+    downloadCount: skill.usageCount ?? 0,
+    createdAt: new Date(0).toISOString(),
+    publishedAt: null,
+    skillCatalogRef: skill.ref,
+    sourceLabel: sourceLabelFromSkillSource(skill.source),
+    installed: skill.installed,
+    installable: true,
+  }));
 }
 
 function toAvailableColorThemeItems(themes: ColorThemeManifest[], activeThemeId: string | null): MarketItem[] {
@@ -586,4 +644,12 @@ function categoryLabel(category: MarketplaceAppearanceExtension['categories'][nu
   if (category === 'icon-theme') return 'ícones';
   if (category === 'product-icon-theme') return 'product icons';
   return 'tema';
+}
+
+function sourceLabelFromSkillSource(source: SkillCatalogResult['source']): string {
+  if (source === 'installed') return 'Instalada';
+  if (source === 'lilka-marketplace') return 'Lilka Marketplace';
+  if (source === 'skills-sh') return 'skills.sh';
+  if (source === 'huggingface') return 'Hugging Face';
+  return 'SkillRegistry';
 }

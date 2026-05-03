@@ -8,6 +8,7 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
+import { filterConsoleToolCatalog } from '../../toolCatalogFilters';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -154,9 +155,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const selectedSkillIds = useMemo(() => new Set((agent.skills ?? []).map((skill) => skill.id)), [agent.skills]);
   const selectedToolIds = useMemo(() => new Set((agent.toolPermissions ?? []).map((permission) => permission.toolId)), [agent.toolPermissions]);
   const selectedMcpIds = useMemo(() => new Set((agent.mcpPermissions ?? []).map((permission) => permission.mcpId)), [agent.mcpPermissions]);
+  const mcpNames = useMemo(() => (mcpsQuery.data ?? []).map((mcp) => mcp.name), [mcpsQuery.data]);
+  const catalogTools = useMemo(() => filterConsoleToolCatalog((toolsQuery.data ?? []) as ToolItem[], mcpNames), [mcpNames, toolsQuery.data]);
+  const catalogToolIds = useMemo(() => new Set(catalogTools.map((tool) => tool.id)), [catalogTools]);
+  const selectedCatalogToolCount = useMemo(
+    () => (agent.toolPermissions ?? []).filter((permission) => catalogToolIds.has(permission.toolId)).length,
+    [agent.toolPermissions, catalogToolIds],
+  );
   const capabilityTabs: Array<{ id: CapabilityTabId; label: string; icon: IconName; count: number; description: string }> = [
     { id: 'skills', label: 'Skills', icon: 'Sparkles', count: selectedSkillIds.size, description: 'Pacotes de comportamento' },
-    { id: 'tools', label: 'Tools', icon: 'Tool', count: selectedToolIds.size, description: 'Function calls nativas' },
+    { id: 'tools', label: 'Tools', icon: 'Tool', count: selectedCatalogToolCount, description: 'Function calls nativas' },
     { id: 'mcp', label: 'MCP', icon: 'Terminal', count: selectedMcpIds.size, description: 'Servidores anexados' },
   ];
   const skillSections = useMemo(
@@ -164,8 +172,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     [skillGroupsQuery.data, skillSearch, skillsQuery.data],
   );
   const toolSections = useMemo(
-    () => groupTools((toolsQuery.data ?? []) as ToolItem[], (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
-    [toolGroupsQuery.data, toolSearch, toolsQuery.data],
+    () => groupTools(catalogTools, (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
+    [catalogTools, toolGroupsQuery.data, toolSearch],
   );
   const mcps = useMemo(() => filterMcps(mcpsQuery.data ?? [], mcpSearch), [mcpSearch, mcpsQuery.data]);
 
@@ -257,7 +265,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               <div style={{ fontSize: 13, fontWeight: 600 }}>Tools</div>
               <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Function calls nativas liberadas para este agente</div>
             </div>
-            <Chip className="lk-mono">{selectedToolIds.size}</Chip>
+            <Chip className="lk-mono">{selectedCatalogToolCount}</Chip>
           </div>
           <div style={panelContentStyle}>
             <input value={toolSearch} onChange={(event) => setToolSearch(event.target.value)} placeholder="Buscar tool..." style={inputStyle} />

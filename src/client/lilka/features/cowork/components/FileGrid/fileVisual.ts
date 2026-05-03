@@ -1,11 +1,8 @@
 /**
  * fileVisual — extension/mimeHint → visual kind mapping used by `FileTile`.
  *
- * The backend `classification.kind` is optional and may be null when SCOUT env
- * vars aren't configured (the classifier falls back to a pass-through). So we
- * derive the tile colour/label locally from `mimeHint` first, then filename
- * extension, independently from the LLM classifier. Only the "→ suggested"
- * hint text relies on `classification.suggested`.
+ * The backend returns plain filesystem metadata. Tile colour/label are derived
+ * locally from `mimeHint` first, then filename extension.
  *
  * Mirrors the mock palette in `cowork-mode.jsx:184-193`.
  */

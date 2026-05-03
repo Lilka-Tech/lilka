@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import { useCallback, useEffect, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
@@ -8,12 +7,13 @@ import { Stat } from '@/client/lilka/components/molecules/Stat';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import { AgentConversationTab, type AgentManagementTabId } from './tabs/AgentConversationTab';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';
 import { SkillsTab } from './tabs/SkillsTab';
 
-type TabId = 'config' | 'prompt' | 'skills' | 'runs';
+type TabId = 'chat' | AgentManagementTabId;
 
 export interface AgentConfigViewProps {
   agent: AgentResponse;
@@ -21,9 +21,11 @@ export interface AgentConfigViewProps {
   onOpenSkills?: () => void;
   onRequestDelete?: (agent: AgentResponse) => void;
   isDeleting?: boolean;
+  onConversationSelected?: (conversationId: string | null) => void;
 }
 
 const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
+  { id: 'chat', label: 'Conversar', icon: 'Chat' },
   { id: 'config', label: 'Configuração', icon: 'Settings' },
   { id: 'prompt', label: 'System Prompt', icon: 'Prompt' },
   { id: 'skills', label: 'Capabilities', icon: 'Tool' },
@@ -40,17 +42,6 @@ const headerStyle: CSSProperties = {
   flexWrap: 'wrap',
   minWidth: 0,
   overflow: 'hidden',
-};
-
-const headerActionsStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  marginLeft: 'auto',
-  flexShrink: 1,
-  minWidth: 0,
-  flexWrap: 'wrap',
-  justifyContent: 'flex-end',
 };
 
 const headerStatsStyle: CSSProperties = {
@@ -96,8 +87,9 @@ const tabBtnBase: CSSProperties = {
  * AgentConfigView — header (avatar, name, stats) + 5-tab interior.
  * Mirrors mock `AgentConfigView` (agent-config.jsx:3-69).
  */
-export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestDelete, isDeleting = false }: AgentConfigViewProps) {
-  const [tab, setTab] = useState<TabId>('config');
+export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestDelete, isDeleting = false, onConversationSelected }: AgentConfigViewProps) {
+  const [tab, setTab] = useState<TabId>('chat');
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const saveController = useAgentSaveController(agent.id);
   const utils = trpc.useUtils();
   const duplicateAgent = trpc.agentRouter.createAgent.useMutation({
@@ -108,75 +100,68 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
   });
   const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar';
 
+  useEffect(() => {
+    setTab('chat');
+    setSelectedConversationId(null);
+    onConversationSelected?.(null);
+  }, [onConversationSelected]);
+
+  const handleSelectConversation = useCallback(
+    (conversationId: string | null) => {
+      setSelectedConversationId(conversationId);
+      onConversationSelected?.(conversationId);
+    },
+    [onConversationSelected],
+  );
+
+  const handleDuplicate = () => {
+    duplicateAgent.mutate({
+      name: `${agent.name} (cópia)`,
+      emoji: agent.emoji ?? undefined,
+      description: agent.description,
+      systemPrompt: agent.systemPrompt,
+      modelId: agent.model?.id,
+      skillIds: (agent.skills ?? []).map((skill) => skill.id),
+      toolPermissions: (agent.toolPermissions ?? []).map((permission) => ({ toolId: permission.toolId })),
+      mcpPermissions: (agent.mcpPermissions ?? []).map((permission) => ({ mcpId: permission.mcpId })),
+      temperature: agent.temperature ?? undefined,
+      maxTokens: agent.maxTokens ?? undefined,
+      topP: agent.topP ?? undefined,
+      presencePenalty: agent.presencePenalty ?? undefined,
+      frequencyPenalty: agent.frequencyPenalty ?? undefined,
+    });
+  };
+
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
-      <div style={headerStyle}>
-        <EntityIdentityBadge kind="agent" name={agent.name} emoji={agent.emoji} size="lg" />
-        <div style={{ flex: '1 1 260px', minWidth: 0, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{agent.name}</div>
-            <Chip>v1</Chip>
+      {tab !== 'chat' && (
+        <div style={headerStyle}>
+          <EntityIdentityBadge kind="agent" name={agent.name} emoji={agent.emoji} size="lg" />
+          <div style={{ flex: '1 1 260px', minWidth: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <div style={{ fontSize: 18, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{agent.name}</div>
+              <Chip>v1</Chip>
+            </div>
+            <div
+              style={{
+                fontSize: 12.5,
+                color: 'var(--lk-fg-3)',
+                marginTop: 2,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {agent.description}
+            </div>
           </div>
-          <div
-            style={{
-              fontSize: 12.5,
-              color: 'var(--lk-fg-3)',
-              marginTop: 2,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {agent.description}
+          <div style={headerStatsStyle}>
+            <Stat label="skills" value={(agent.skills ?? []).length} />
+            <Stat label="tools" value={(agent.toolPermissions ?? []).length} />
+            <Stat label="modelo" value={agent.model?.name ?? '—'} />
           </div>
         </div>
-        <div style={headerStatsStyle}>
-          <Stat label="skills" value={(agent.skills ?? []).length} />
-          <Stat label="tools" value={(agent.toolPermissions ?? []).length} />
-          <Stat label="modelo" value={agent.model?.name ?? '—'} />
-        </div>
-        <div style={headerActionsStyle}>
-          <div style={{ width: 1, height: 28, background: 'var(--lk-divider)' }} />
-          <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={isDeleting} title="Excluir agente" onClick={() => onRequestDelete?.(agent)}>
-            {isDeleting ? 'Excluindo...' : 'Excluir'}
-          </Button>
-          <Button
-            size="sm"
-            leftIcon={<Icon name="Copy" size="sm" />}
-            disabled={duplicateAgent.isPending}
-            title={duplicateAgent.error?.message}
-            onClick={() => {
-              duplicateAgent.mutate({
-                name: `${agent.name} (cópia)`,
-                emoji: agent.emoji ?? undefined,
-                description: agent.description,
-                systemPrompt: agent.systemPrompt,
-                modelId: agent.model?.id,
-                skillIds: (agent.skills ?? []).map((skill) => skill.id),
-                toolPermissions: (agent.toolPermissions ?? []).map((permission) => ({ toolId: permission.toolId })),
-                mcpPermissions: (agent.mcpPermissions ?? []).map((permission) => ({ mcpId: permission.mcpId })),
-                temperature: agent.temperature ?? undefined,
-                maxTokens: agent.maxTokens ?? undefined,
-                topP: agent.topP ?? undefined,
-                presencePenalty: agent.presencePenalty ?? undefined,
-                frequencyPenalty: agent.frequencyPenalty ?? undefined,
-              });
-            }}
-          >
-            {duplicateAgent.isPending ? 'Duplicando...' : 'Duplicar'}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Check" size="sm" />}
-            disabled={saveController.status === 'saving'}
-            title={saveController.error ?? 'Salva alterações pendentes desta aba'}
-            onClick={saveController.flush}
-          >
-            {saveLabel}
-          </Button>
-        </div>
-      </div>
+      )}
 
       <div style={tabsBarStyle}>
         {TABS.map((t) => {
@@ -203,10 +188,36 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
       </div>
 
       <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', background: 'var(--lk-bg-2)' }}>
-        {tab === 'config' && <ConfigTab agent={agent} />}
+        {tab === 'chat' && (
+          <AgentConversationTab agent={agent} selectedConversationId={selectedConversationId} onSelectConversation={handleSelectConversation} />
+        )}
+        {tab === 'config' && (
+          <ConfigTab
+            agent={agent}
+            actions={{
+              saveLabel,
+              isSaving: saveController.status === 'saving',
+              saveError: saveController.error,
+              duplicatePending: duplicateAgent.isPending,
+              duplicateError: duplicateAgent.error?.message,
+              isDeleting,
+              onSave: saveController.flush,
+              onDuplicate: handleDuplicate,
+              onDelete: () => onRequestDelete?.(agent),
+            }}
+          />
+        )}
         {tab === 'prompt' && <PromptTab agent={agent} />}
         {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
-        {tab === 'runs' && <RunsTab agent={agent} />}
+        {tab === 'runs' && (
+          <RunsTab
+            agent={agent}
+            onContinueConversation={(conversationId) => {
+              handleSelectConversation(conversationId);
+              setTab('chat');
+            }}
+          />
+        )}
       </div>
     </div>
   );

@@ -5,18 +5,12 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import type { ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
-import { trpc } from '@/client/lilka/service';
 
 export interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (nav: ConsoleNavId) => void;
-  onSelectAgency: (agencyId: string) => void;
-  onNewAgency: () => void;
-  onNewTest: () => void;
-  onPublish: () => void;
   onNavigateMode: (mode: AppMode) => void;
-  canAct: boolean;
 }
 
 const backdropStyle: CSSProperties = {
@@ -82,12 +76,9 @@ const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: 'Console' | 'Cha
 /**
  * CommandPalette — the Console's ⌘K launcher. Built on top of `cmdk`
  * (already in deps) to keep keyboard navigation, filtering and selection
- * wired by default. Lists agencies, nav destinations and the handful of
- * editor-only actions the parent controls via props.
+ * wired by default. Lists Console destinations and cross-mode shortcuts.
  */
-export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNewAgency, onNewTest, onPublish, onNavigateMode, canAct }: CommandPaletteProps) {
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: open });
-
+export function CommandPalette({ open, onClose, onNavigate, onNavigateMode }: CommandPaletteProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -99,8 +90,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
 
   if (!open) return null;
 
-  const agencies = agenciesQuery.data ?? [];
-
   return (
     <div style={backdropStyle}>
       <button type="button" aria-label="Fechar command palette" onClick={onClose} style={backdropButtonStyle} />
@@ -110,7 +99,7 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
             <Icon name="Search" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
             <Command.Input
               autoFocus
-              placeholder="Buscar agências, agentes ou ações…"
+              placeholder="Buscar configurações, ferramentas ou ações…"
               style={{
                 flex: 1,
                 border: 0,
@@ -129,26 +118,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
 
             <Command.Group heading="Ir para">
               <div style={groupHeadingStyle}>Ir para</div>
-              <Command.Item
-                onSelect={() => {
-                  onNavigate('agencies');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Agency" size="sm" />
-                <span>Agências</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onNavigate('agents');
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Agents" size="sm" />
-                <span>Agentes</span>
-              </Command.Item>
               <Command.Item
                 onSelect={() => {
                   onNavigate('skills');
@@ -224,40 +193,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
             <Command.Group heading="Ações">
               <div style={groupHeadingStyle}>Ações</div>
               <Command.Item
-                onSelect={() => {
-                  onNewAgency();
-                  onClose();
-                }}
-                style={itemStyle}
-              >
-                <Icon name="Plus" size="sm" />
-                <span>Nova agência</span>
-              </Command.Item>
-              {canAct && (
-                <>
-                  <Command.Item
-                    onSelect={() => {
-                      onNewTest();
-                      onClose();
-                    }}
-                    style={itemStyle}
-                  >
-                    <Icon name="PlayO" size="sm" />
-                    <span>Nova execução</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      onPublish();
-                      onClose();
-                    }}
-                    style={itemStyle}
-                  >
-                    <Icon name="Check" size="sm" />
-                    <span>Publicar versão</span>
-                  </Command.Item>
-                </>
-              )}
-              <Command.Item
                 value="aparencia temas icones cores vscode symbols dracula"
                 onSelect={() => {
                   onNavigate('appearance');
@@ -280,27 +215,6 @@ export function CommandPalette({ open, onClose, onNavigate, onSelectAgency, onNe
                 <span>AI</span>
               </Command.Item>
             </Command.Group>
-
-            {agencies.length > 0 && (
-              <Command.Group heading="Agências">
-                <div style={groupHeadingStyle}>Agências</div>
-                {agencies.map((a) => (
-                  <Command.Item
-                    key={a.id}
-                    value={`agencia ${a.name} ${a.description ?? ''}`}
-                    onSelect={() => {
-                      onSelectAgency(a.id);
-                      onClose();
-                    }}
-                    style={itemStyle}
-                  >
-                    <Icon name="Agency" size="sm" />
-                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
-                    <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>{a.steps?.length ?? 0} steps</span>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-            )}
           </Command.List>
         </Command>
       </div>

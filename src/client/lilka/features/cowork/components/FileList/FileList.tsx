@@ -1,7 +1,9 @@
-import { type CSSProperties, type MouseEvent, useMemo } from 'react';
+import { type CSSProperties, type DragEvent, type MouseEvent, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import type { GitTreeStatus } from '@/client/lilka/features/workspace-files';
+import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { EnrichedFile } from '../../types';
 import type { FileGridBucket } from '../FileGrid';
@@ -13,8 +15,11 @@ export interface FileListProps {
   favoritePaths?: ReadonlySet<string>;
   iconForFile: (file: EnrichedFile) => IconName;
   resolvedIconForFile?: (file: EnrichedFile) => ResolvedIcon | undefined;
+  gitStatusForFile?: (file: EnrichedFile) => GitTreeStatus | null;
   onSelect: (file: EnrichedFile) => void;
   onOpenDirectory?: (file: EnrichedFile) => void;
+  onOpenFile?: (file: EnrichedFile) => void;
+  onFileContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
   onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
@@ -82,6 +87,13 @@ function formatMtime(mtime?: string): string {
   }
 }
 
+function startFileDrag(event: DragEvent<HTMLTableRowElement>, file: EnrichedFile): void {
+  if (file.isDirectory) return;
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData(LILKA_FILE_CONTEXT_MIME, JSON.stringify({ path: file.path, name: file.name }));
+  event.dataTransfer.setData('text/plain', file.path);
+}
+
 /**
  * FileList — compact Finder-style list view of enriched files. Renders the
  * same data as FileGrid but in tabular form: icon, name, size, modified.
@@ -95,8 +107,11 @@ export function FileList({
   favoritePaths,
   iconForFile,
   resolvedIconForFile,
+  gitStatusForFile,
   onSelect,
   onOpenDirectory,
+  onOpenFile,
+  onFileContextMenu,
   onFolderContextMenu,
 }: FileListProps) {
   const groups = useMemo(() => (buckets && buckets.length > 0 ? buckets : files.length > 0 ? [{ label: 'Todos', files }] : []), [buckets, files]);
@@ -133,8 +148,11 @@ export function FileList({
               favoritePaths={favoritePaths}
               iconForFile={iconForFile}
               resolvedIconForFile={resolvedIconForFile}
+              gitStatusForFile={gitStatusForFile}
               onSelect={onSelect}
               onOpenDirectory={onOpenDirectory}
+              onOpenFile={onOpenFile}
+              onFileContextMenu={onFileContextMenu}
               onFolderContextMenu={onFolderContextMenu}
             />
           ))}
@@ -150,12 +168,27 @@ interface GroupRowsProps {
   favoritePaths?: ReadonlySet<string>;
   iconForFile: (file: EnrichedFile) => IconName;
   resolvedIconForFile?: (file: EnrichedFile) => ResolvedIcon | undefined;
+  gitStatusForFile?: (file: EnrichedFile) => GitTreeStatus | null;
   onSelect: (file: EnrichedFile) => void;
   onOpenDirectory?: (file: EnrichedFile) => void;
+  onOpenFile?: (file: EnrichedFile) => void;
+  onFileContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
   onFolderContextMenu?: (file: EnrichedFile, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
-function GroupRows({ group, selectedPath, favoritePaths, iconForFile, resolvedIconForFile, onSelect, onOpenDirectory, onFolderContextMenu }: GroupRowsProps) {
+function GroupRows({
+  group,
+  selectedPath,
+  favoritePaths,
+  iconForFile,
+  resolvedIconForFile,
+  gitStatusForFile,
+  onSelect,
+  onOpenDirectory,
+  onOpenFile,
+  onFileContextMenu,
+  onFolderContextMenu,
+}: GroupRowsProps) {
   return (
     <>
       <tr>
@@ -165,41 +198,52 @@ function GroupRows({ group, selectedPath, favoritePaths, iconForFile, resolvedIc
       </tr>
       {group.files.map((file) => {
         const selected = selectedPath === file.path;
+        const gitStatus = gitStatusForFile?.(file) ?? null;
+        const deleted = gitStatus?.kind === 'deleted';
         return (
           <tr
             key={file.path}
             onClick={() => onSelect(file)}
             onDoubleClick={() => {
               if (file.isDirectory && onOpenDirectory) onOpenDirectory(file);
+              if (!file.isDirectory && onOpenFile) onOpenFile(file);
             }}
             onContextMenu={(event) => {
-              if (file.isDirectory && onFolderContextMenu) onFolderContextMenu(file, event);
+              if (onFileContextMenu) onFileContextMenu(file, event);
+              else if (file.isDirectory && onFolderContextMenu) onFolderContextMenu(file, event);
             }}
+            draggable={!file.isDirectory && !deleted}
+            onDragStart={(event) => startFileDrag(event, file)}
             style={{
               ...rowStyle,
-              background: selected ? 'var(--lk-accent-soft)' : 'transparent',
+              background: selected
+                ? 'var(--lk-accent-soft)'
+                : gitStatus && gitStatus.kind !== 'ignored'
+                  ? `color-mix(in srgb, ${gitStatus.color} 7%, transparent)`
+                  : 'transparent',
+              borderLeft: gitStatus ? `2px solid ${gitStatus.color}` : '2px solid transparent',
             }}
+            title={gitStatus ? `${file.name} (${gitStatus.title})` : file.name}
           >
             <td style={{ ...cellStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
               <FileSystemIconGlyph icon={iconForFile(file)} resolvedIcon={resolvedIconForFile?.(file)} isDirectory={file.isDirectory} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</span>
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  color: deleted ? 'var(--lk-fg-4)' : undefined,
+                  textDecoration: deleted ? 'line-through' : 'none',
+                }}
+              >
+                {file.name}
+              </span>
+              {gitStatus && (
+                <span style={{ width: 16, flexShrink: 0, color: gitStatus.color, fontSize: 10, fontWeight: 700, textAlign: 'center' }} title={gitStatus.title}>
+                  {gitStatus.label}
+                </span>
+              )}
               {file.isDirectory && favoritePaths?.has(file.path) && (
                 <Icon name="StarF" size="sm" fill="currentColor" style={{ color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-              )}
-              {file.isNew === true && (
-                <span
-                  title="Arquivo novo desde a última visita"
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    color: 'var(--lk-accent)',
-                    background: 'var(--lk-accent-soft)',
-                    padding: '1px 6px',
-                    borderRadius: 3,
-                  }}
-                >
-                  novo
-                </span>
               )}
             </td>
             <td style={{ ...cellStyle, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{file.isDirectory ? '—' : formatSize(file.size)}</td>

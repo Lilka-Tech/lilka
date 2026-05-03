@@ -1,7 +1,9 @@
-import type { CSSProperties, MouseEvent } from 'react';
+import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import type { GitTreeStatus } from '@/client/lilka/features/workspace-files';
+import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { EnrichedFile } from '../../types';
 import { formatRelativeDate, formatSize } from './fileVisual';
@@ -10,6 +12,7 @@ export interface FileTileProps {
   file: EnrichedFile;
   iconName: IconName;
   resolvedIcon?: ResolvedIcon;
+  gitStatus?: GitTreeStatus | null;
   selected?: boolean;
   favorite?: boolean;
   onClick?: () => void;
@@ -28,6 +31,7 @@ const tileBase: CSSProperties = {
   alignItems: 'center',
   border: '1px solid transparent',
   background: 'transparent',
+  position: 'relative',
 };
 
 const favoriteBadge: CSSProperties = {
@@ -52,26 +56,72 @@ const ellipsed: CSSProperties = {
   maxWidth: 110,
 };
 
+const gitStatusBadgeStyle: CSSProperties = {
+  position: 'absolute',
+  top: 6,
+  right: 6,
+  minWidth: 16,
+  height: 16,
+  borderRadius: 5,
+  display: 'grid',
+  placeItems: 'center',
+  background: 'var(--lk-panel)',
+  border: '1px solid currentColor',
+  fontSize: 10,
+  fontWeight: 700,
+  lineHeight: 1,
+};
+
+function startFileDrag(event: DragEvent<HTMLButtonElement>, file: EnrichedFile): void {
+  if (file.isDirectory) return;
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData(LILKA_FILE_CONTEXT_MIME, JSON.stringify({ path: file.path, name: file.name }));
+  event.dataTransfer.setData('text/plain', file.path);
+}
+
 /**
  * FileTile — 130px grid cell with themed icon thumbnail, filename, size/date
  * caption and a subtle favorite marker for starred folders.
  * Mirrors mock `FileTile` (cowork-mode.jsx:195-222).
  */
-export function FileTile({ file, iconName, resolvedIcon, selected = false, favorite = false, onClick, onDoubleClick, onContextMenu }: FileTileProps) {
+export function FileTile({
+  file,
+  iconName,
+  resolvedIcon,
+  gitStatus = null,
+  selected = false,
+  favorite = false,
+  onClick,
+  onDoubleClick,
+  onContextMenu,
+}: FileTileProps) {
+  const deleted = gitStatus?.kind === 'deleted';
   return (
     <button
       type="button"
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
+      draggable={!file.isDirectory && !deleted}
+      onDragStart={(event) => startFileDrag(event, file)}
       style={{
         ...tileBase,
-        background: selected ? 'var(--lk-accent-soft)' : 'transparent',
-        borderColor: selected ? 'var(--lk-accent)' : 'transparent',
+        background: selected
+          ? 'var(--lk-accent-soft)'
+          : gitStatus && gitStatus.kind !== 'ignored'
+            ? `color-mix(in srgb, ${gitStatus.color} 8%, transparent)`
+            : 'transparent',
+        borderColor: selected ? 'var(--lk-accent)' : gitStatus ? gitStatus.color : 'transparent',
+        color: deleted || gitStatus?.kind === 'ignored' ? 'var(--lk-fg-4)' : undefined,
       }}
       aria-pressed={selected}
-      title={file.name}
+      title={gitStatus ? `${file.name} (${gitStatus.title})` : file.name}
     >
+      {gitStatus && (
+        <span style={{ ...gitStatusBadgeStyle, color: gitStatus.color }} title={gitStatus.title}>
+          {gitStatus.label}
+        </span>
+      )}
       <FileSystemIconGlyph icon={iconName} resolvedIcon={resolvedIcon} isDirectory={file.isDirectory} variant="tile" selected={selected}>
         {favorite && (
           <div
@@ -85,7 +135,16 @@ export function FileTile({ file, iconName, resolvedIcon, selected = false, favor
         )}
       </FileSystemIconGlyph>
       <div style={{ width: '100%', textAlign: 'center' }}>
-        <div style={{ fontSize: 11.5, fontWeight: 500, ...ellipsed, color: 'var(--lk-fg)' }} title={file.name}>
+        <div
+          style={{
+            fontSize: 11.5,
+            fontWeight: 500,
+            ...ellipsed,
+            color: deleted ? 'var(--lk-fg-4)' : 'var(--lk-fg)',
+            textDecoration: deleted ? 'line-through' : 'none',
+          }}
+          title={file.name}
+        >
           {file.name}
         </div>
         <div style={{ fontSize: 10, color: 'var(--lk-fg-3)', marginTop: 2 }}>

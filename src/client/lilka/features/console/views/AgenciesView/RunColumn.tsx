@@ -9,6 +9,7 @@ export interface StepExecutionCardData {
   key: string;
   taskId: string;
   stepId: string;
+  attempt?: number | null;
   stepName: string;
   taskLabel: string;
   shortId: string;
@@ -179,6 +180,7 @@ function ExecutionCard({ data, onOpen, onRetry, onCancel, isActionPending }: Exe
             <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.taskLabel}</div>
             <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)' }}>
               {data.shortId} · {data.startedLabel}
+              {data.attempt && data.attempt > 1 ? ` · tentativa ${data.attempt}` : ''}
             </div>
           </div>
           <StatusChip status={data.status} />

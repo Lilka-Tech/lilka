@@ -4,12 +4,15 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 
 export interface RunsTabProps {
   agent: AgentResponse;
+  onContinueConversation?: (conversationId: string) => void;
 }
 
 const rootStyle: CSSProperties = {
@@ -54,6 +57,10 @@ function formatDuration(ms: number | null | undefined): string {
   return `${Math.floor(ms / 60_000)}m${Math.floor((ms % 60_000) / 1000)}s`;
 }
 
+function sortConversations(conversations: ConversationListItemResponse[]): ConversationListItemResponse[] {
+  return [...conversations].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
 /**
  * RunsTab — table of recent runs for this agent. Filters tasks by the
  * agent's step ids client-side (server-side filter is a future optimization).
@@ -61,10 +68,11 @@ function formatDuration(ms: number | null | undefined): string {
  * execution pipeline (ExecuteTaskUseCase writes them when the stream emits
  * `finish` with usage).
  */
-export function RunsTab({ agent }: RunsTabProps) {
+export function RunsTab({ agent, onContinueConversation }: RunsTabProps) {
   const tasksQuery = trpc.tasksRouter.queryTasks.useQuery();
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const { conversations } = useConversations({ surface: 'chat' });
 
   const stepIdsForAgent = useMemo(() => {
     const data = stepsQuery.data?.data ?? [];
@@ -82,8 +90,45 @@ export function RunsTab({ agent }: RunsTabProps) {
     return tasks.filter((t) => (t.agentId && t.agentId === agent.id) || (t.stepId && stepIdsForAgent.has(t.stepId)));
   }, [tasksQuery.data, stepIdsForAgent, agent.id]);
 
+  const agentConversations = useMemo(
+    () => sortConversations(conversations.filter((conversation) => conversation.kind === 'agent' && conversation.targetId === agent.id)),
+    [agent.id, conversations],
+  );
+
   return (
     <div style={rootStyle}>
+      <div style={{ marginBottom: 14 }}>
+        <Card title="Conversas recentes" subtitle="Retome qualquer conversa deste agente sem sair da tela de gerenciamento">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {agentConversations.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma conversa para este agente ainda.</div>}
+            {agentConversations.map((conversation) => (
+              <div
+                key={conversation.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 10px',
+                  border: '1px solid var(--lk-border)',
+                  borderRadius: 8,
+                  background: 'var(--lk-bg)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {conversation.title}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{toRelative(conversation.updatedAt)}</div>
+                </div>
+                <Button size="sm" leftIcon={<Icon name="Chat" size="sm" />} onClick={() => onContinueConversation?.(conversation.id)}>
+                  Continuar
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
       <Card pad={false}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
