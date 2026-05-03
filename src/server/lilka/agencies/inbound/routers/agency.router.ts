@@ -12,6 +12,7 @@ import {
 } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { AgencyResponseDto } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
@@ -38,16 +39,15 @@ export class AgencyRouter {
     output: AgencyResponseDto.QueryAgenciesOutput,
   })
   async queryAgencies() {
-    this.logger.info(`input={}`);
-    try {
-      const agencies = await this.queryAgenciesUseCase.execute();
-      const result = this.agencyFormatter.toAgencyListResponse(agencies);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input={}`, async () => {
+      const [agencies, err] = await this.queryAgenciesUseCase.execute();
+      if (err) throw err;
+      if (!agencies) throw new Error('QueryAgenciesUseCase returned no agencies');
+      return this.agencyFormatter.toAgencyListResponse(agencies);
+    });
+
+    if (error) throw error;
+    return result;
   }
 
   @Query({
@@ -55,16 +55,14 @@ export class AgencyRouter {
     output: AgencyResponseDto.QueryAgencyByIdOutput,
   })
   async queryAgencyById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const agency = await this.queryAgencyByIdUseCase.execute(data.id);
-      const result = agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+      const [agency, err] = await this.queryAgencyByIdUseCase.execute(data.id);
+      if (err) throw err;
+      return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+    });
+
+    if (error) throw error;
+    return result;
   }
 
   @Mutation({
@@ -72,16 +70,15 @@ export class AgencyRouter {
     output: AgencyResponseDto.MutationCreateAgencyOutput,
   })
   async createAgency(@Input() data: CreateAgencyInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const agency = await this.domainErrorMapper.runMapped(() => this.createAgencyUseCase.execute(data));
-      const result = this.agencyFormatter.toAgencyResponse(agency);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+      const [agency, err] = await this.domainErrorMapper.runMapped(() => this.createAgencyUseCase.execute(data));
+      if (err) throw err;
+      if (!agency) throw new Error('CreateAgencyUseCase returned no agency');
+      return this.agencyFormatter.toAgencyResponse(agency);
+    });
+
+    if (error) throw error;
+    return result;
   }
 
   @Mutation({
@@ -89,16 +86,14 @@ export class AgencyRouter {
     output: AgencyResponseDto.MutationUpdateAgencyOutput,
   })
   async updateAgency(@Input() data: UpdateAgencyInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const agency = await this.domainErrorMapper.runMapped(() => this.updateAgencyUseCase.execute(data));
-      const result = agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+      const [agency, err] = await this.domainErrorMapper.runMapped(() => this.updateAgencyUseCase.execute(data));
+      if (err) throw err;
+      return agency ? this.agencyFormatter.toAgencyResponse(agency) : null;
+    });
+
+    if (error) throw error;
+    return result;
   }
 
   @Mutation({
@@ -106,29 +101,27 @@ export class AgencyRouter {
     output: z.object({ success: z.boolean() }),
   })
   async deleteAgency(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      await this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(data.id));
-      this.logger.info(`completed`);
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+      const [_, err] = await this.domainErrorMapper.runMapped(() => this.deleteAgencyUseCase.execute(data.id));
+      if (err) throw err;
       return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    });
+
+    if (error) throw error;
+    return result;
   }
 
   @Mutation({
     input: MutationWriteAgencyOutputInput,
   })
   async writeOutput(@Input() data: WriteAgencyOutputInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.domainErrorMapper.runMapped(() => this.writeAgencyOutputUseCase.execute(data.agencyId, data.output));
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+      const [res, err] = await this.domainErrorMapper.runMapped(() => this.writeAgencyOutputUseCase.execute(data.agencyId, data.output));
+      if (err) throw err;
+      return res;
+    });
+
+    if (error) throw error;
+    return result;
   }
 }

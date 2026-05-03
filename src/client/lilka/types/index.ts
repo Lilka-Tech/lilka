@@ -27,6 +27,7 @@ export interface SubagentState {
 }
 
 export interface ToolCallState {
+  id?: string;
   toolName: string;
   args?: unknown;
   result?: unknown;

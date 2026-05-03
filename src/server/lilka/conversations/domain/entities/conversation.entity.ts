@@ -27,6 +27,9 @@ export class ConversationEntity {
   @Column({ default: false })
   pinned!: boolean;
 
+  @Column({ nullable: true })
+  projectId?: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

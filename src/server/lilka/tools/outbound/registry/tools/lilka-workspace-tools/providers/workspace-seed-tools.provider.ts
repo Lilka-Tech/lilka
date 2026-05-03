@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
 import { CreateToolUseCase } from '@/server/lilka/tools/domain/use-cases/create-tool.use-case';
 import { FindToolGroupBySlugUseCase } from '@/server/lilka/tools/domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
@@ -16,10 +15,12 @@ export class WorkspaceSeedTools {
   ) {}
 
   async seedWorkspaceToolGroups(): Promise<void> {
-    const group = await this.findToolGroupBySlugUseCase.execute(WORKSPACE_TOOL_GROUP);
-    if (!group) return;
+    const groupCache = new Map<string, string>();
 
     for (const [toolName, schema] of Object.entries(WorkspaceToolSchemas)) {
+      const groupId = await this.resolveGroupId(schema.group, groupCache);
+      if (!groupId) continue;
+
       const existing = await this.queryToolsUseCase.execute({ name: toolName });
       if (existing.length === 0) {
         await this.createToolUseCase.execute({
@@ -27,11 +28,20 @@ export class WorkspaceSeedTools {
           description: schema.description,
           parametersSchema: schema.parametersSchema,
           source: 'internal',
-          groupId: group.id,
+          groupId,
         });
-      } else if (!existing[0].groupId) {
-        await this.updateToolUseCase.execute(existing[0].id, { groupId: group.id });
+      } else if (existing[0].groupId !== groupId) {
+        await this.updateToolUseCase.execute(existing[0].id, { groupId });
       }
     }
+  }
+
+  private async resolveGroupId(slug: string, cache: Map<string, string>): Promise<string | null> {
+    const cached = cache.get(slug);
+    if (cached) return cached;
+    const group = await this.findToolGroupBySlugUseCase.execute(slug);
+    if (!group) return null;
+    cache.set(slug, group.id);
+    return group.id;
   }
 }

@@ -12,10 +12,10 @@ export class QueryConversationsUseCase {
     this.logger.setContext(QueryConversationsUseCase.name);
   }
 
-  async execute(): Promise<ConversationEntity[]> {
-    this.logger.info(`input=${JSON.stringify({})}`);
+  async execute(options?: { projectId?: string }): Promise<ConversationEntity[]> {
+    this.logger.info(`input=${JSON.stringify(options ?? {})}`);
     try {
-      const conversations = await this.conversationRepository.findAll();
+      const conversations = await this.conversationRepository.findAll(options?.projectId ? { projectId: options.projectId } : undefined);
       this.logger.info(`completed count=${conversations.length}`);
       return conversations;
     } catch (error) {

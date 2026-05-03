@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import type { ConversationCreateData } from '../dtos/conversation.dto';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -17,28 +19,27 @@ export class CreateConversationUseCase {
     this.logger.setContext(CreateConversationUseCase.name);
   }
 
-  async execute(data: ConversationCreateData): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface ?? 'chat', targetId: data.targetId })}`);
-    try {
-      const saved = await this.conversationRepository.create({
-        title: data.title,
-        kind: data.kind,
-        surface: data.surface ?? 'chat',
-        targetId: data.targetId,
-        messages: [],
-        pinned: false,
-      });
+  async execute(data: ConversationCreateData): Promise<Result<ConversationEntity>> {
+    return ResultHelper.executeWithLogs(
+      this.logger,
+      `input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface ?? 'chat', targetId: data.targetId })}`,
+      async () => {
+        const saved = await this.conversationRepository.create({
+          title: data.title,
+          kind: data.kind,
+          surface: data.surface ?? 'chat',
+          targetId: data.targetId,
+          projectId: data.projectId ?? null,
+          messages: [],
+          pinned: false,
+        });
 
-      const result = await this.queryConversationByIdUseCase.execute(saved.id);
-      if (!result) {
-        this.logger.error(`error=Conversation ${saved.id} not found after creation`);
-        throw new NotFoundException(`Conversation ${saved.id} not found`);
-      }
-      this.logger.info(`completed id=${result.id}`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+        const [result, error] = await this.queryConversationByIdUseCase.execute(saved.id);
+        if (error || !result) {
+          throw error || new NotFoundException(`Conversation ${saved.id} not found`);
+        }
+        return result;
+      },
+    );
   }
 }

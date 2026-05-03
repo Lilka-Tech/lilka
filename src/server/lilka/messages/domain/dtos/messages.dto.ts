@@ -83,12 +83,30 @@ export type AgentSnapshot = {
   frequencyPenalty?: number;
   toolPermissions?: ToolPermissionInput[];
   mcpPermissions?: McpPermissionInput[];
+  skills?: SkillSnapshotSummary[];
   model?: ModelSnapshot;
 };
 
 export type CommandSnapshot = {
   id: string;
+  name: string;
+  description: string;
   inputTemplate?: string | null;
+  agentId?: string | null;
+};
+
+export type SkillSnapshotSummary = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+export type SkillSnapshot = SkillSnapshotSummary & {
+  files?: Array<{
+    id: string;
+    path: string;
+    content: string;
+  }>;
 };
 
 export type TaskSnapshot = {

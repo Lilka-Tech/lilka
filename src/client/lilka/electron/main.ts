@@ -1,5 +1,6 @@
+import { homedir } from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -33,6 +34,12 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   ipcMain.handle('get-app-version', () => app.getVersion());
+  ipcMain.handle('open-path', async (_event, targetPath: string) => {
+    const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
+    const error = await shell.openPath(expandedPath);
+    if (error) throw new Error(error);
+    return { success: true };
+  });
 
   createWindow();
 

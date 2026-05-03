@@ -42,6 +42,7 @@ export class CancelTaskUseCase {
       const refreshed = await this.repo.findById(task.id);
       if (refreshed) {
         this.stream.publish(refreshed);
+        this.stream.publishChunk({ taskId: task.id, type: 'done' });
         this.eventPublisher.publish('task.updated', refreshed);
       }
       this.logger.info(`completed`);

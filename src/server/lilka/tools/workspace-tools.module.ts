@@ -3,6 +3,7 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { McpModule } from '@/server/lilka/mcp/mcp.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
@@ -11,6 +12,7 @@ import { AgencyWorkspaceTools } from './outbound/registry/tools/lilka-workspace-
 import { AgentWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/agent-workspace-tools.provider';
 import { CommandWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/command-workspace-tools.provider';
 import { McpWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/mcp-workspace-tools.provider';
+import { ProjectWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/project-workspace-tools.provider';
 import { SkillWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/skill-workspace-tools.provider';
 import { StepWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/step-workspace-tools.provider';
 import { TaskWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/task-workspace-tools.provider';
@@ -49,11 +51,12 @@ import { ToolsModule } from './tools.module';
  * entry tracking this exception.
  */
 @Module({
-  imports: [ToolsModule, AgencyModule, AgentsModule, StepsModule, CommandsModule, SkillsModule, McpModule, TriggersModule, TasksModule],
+  imports: [ToolsModule, AgencyModule, AgentsModule, StepsModule, CommandsModule, SkillsModule, McpModule, TriggersModule, TasksModule, ProjectsModule],
   providers: [
     WorkspaceToolsProvider,
     AgencyWorkspaceTools,
     AgentWorkspaceTools,
+    ProjectWorkspaceTools,
     StepWorkspaceTools,
     CommandWorkspaceTools,
     SkillWorkspaceTools,

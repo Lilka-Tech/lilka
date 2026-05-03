@@ -28,6 +28,8 @@ export class CreateListingUseCase {
     });
     const saved = await this.listingsRepository.save(draft);
     this.logger.info(`Listing ${saved.id} created as draft`);
-    return this.getListingByIdUseCase.execute(saved.id);
+    const [listing, error] = await this.getListingByIdUseCase.execute(saved.id);
+    if (error) throw error;
+    return listing as ListingEntity;
   }
 }

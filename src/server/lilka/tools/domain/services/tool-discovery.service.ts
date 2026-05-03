@@ -227,7 +227,7 @@ export class ToolDiscoveryService {
       .map((term) => term.trim())
       .filter(Boolean)
       .filter((term) => !/^https?:\/\//.test(term))
-      .map((term) => term.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''))
+      .map((term) => term.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''))
       .filter((term) => term.length > 0)
       .filter((term) => !['mcp', 'tool', 'tools', 'server', 'servers', 'url'].includes(term));
   }

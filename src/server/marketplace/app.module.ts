@@ -4,7 +4,6 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 import { ListingsModule } from './listings/listings.module';
 import { MarketplaceUserEntity } from './users/domain/entities/marketplace-user.entity';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
@@ -35,7 +34,6 @@ const LogModule = LoggerModule.forRoot({
     TypeOrmModule.forFeature([MarketplaceUserEntity]),
     TRPCModule.forRoot({
       context: MarketplaceTrpcContext,
-      logger: new DeferredTrpcLogger(),
     }),
     EventEmitterModule.forRoot(),
     LogModule,

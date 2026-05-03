@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
 import type React from 'react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { config } from '../config';
 
 export const trpc = createTRPCReact<AppRouter>();
@@ -22,11 +22,19 @@ export const trpcClient = createTRPCClient<AppRouter>({
   links: createLinks(),
 });
 
+const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: false,
+      },
+    },
+  });
+
 export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const queryClientRef = useRef(new QueryClient());
-  if (!queryClientRef.current) {
-    queryClientRef.current = new QueryClient();
-  }
+  const [queryClient] = useState(createQueryClient);
 
   const [reactTrpcClient] = useState(() =>
     trpc.createClient({
@@ -35,8 +43,8 @@ export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   return (
-    <trpc.Provider client={reactTrpcClient} queryClient={queryClientRef.current}>
-      <QueryClientProvider client={queryClientRef.current}>{children}</QueryClientProvider>
+    <trpc.Provider client={reactTrpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </trpc.Provider>
   );
 };

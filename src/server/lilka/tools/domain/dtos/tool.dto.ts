@@ -32,6 +32,8 @@ export type ToolSearchResult = {
 };
 
 export const WORKSPACE_TOOL_GROUP = 'workspace';
+export const MCP_TOOL_GROUP = 'mcp';
+export const SKILL_TOOL_GROUP = 'skills';
 
 export type HttpFetchMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 

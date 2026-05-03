@@ -19,6 +19,7 @@ export class ChunkHandlerMapFactory {
 
     const map = new Map<string, ChunkHandler>();
     map.set('text-delta', new TextDeltaHandler());
+    map.set('reasoning', reasoning);
     map.set('reasoning-delta', reasoning);
     map.set('reasoning-start', reasoning);
     map.set('reasoning-end', reasoning);

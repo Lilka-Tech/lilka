@@ -17,7 +17,6 @@ export class AgencyImporterAdapter implements AgencyImporterContract {
         name: agency.name,
         description: agency.description,
         outputFormat: agency.outputFormat,
-        enableDirectChat: agency.enableDirectChat,
       }),
     );
     this.logger.info(`completed id=${saved.id}`);

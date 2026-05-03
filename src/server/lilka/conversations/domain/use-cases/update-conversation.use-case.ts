@@ -26,7 +26,8 @@ export class UpdateConversationUseCase {
         await this.conversationRepository.update(data.id, { ...updateData, updatedAt: new Date() });
       }
 
-      const result = await this.queryConversationByIdUseCase.execute(data.id);
+      const [result, resultErr] = await this.queryConversationByIdUseCase.execute(data.id);
+      if (resultErr) throw resultErr;
       this.logger.info(`completed`);
       return result;
     } catch (error) {

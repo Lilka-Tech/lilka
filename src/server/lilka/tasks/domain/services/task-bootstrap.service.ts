@@ -1,7 +1,9 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { StepExecutionRecord } from '../dtos/task.dto';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
+import { TaskStreamService } from './task-stream.service';
 
 /**
  * Re-dispatches orphaned tasks when the Nest application boots.
@@ -20,6 +22,7 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
+    private readonly stream: TaskStreamService,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
   ) {}
 
@@ -30,7 +33,16 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     const running = await this.repo.findByStatus('running');
     for (const task of running) {
       try {
-        await this.repo.updateExecutionState(task.id, 'failed', task.output ?? 'Server reiniciou durante execução');
+        const output = task.output ?? 'Server reiniciou durante execução';
+        await this.repo.update({
+          id: task.id,
+          status: 'failed',
+          output,
+          stepExecutions: this.failRunningStepExecutions(task.stepExecutions ?? [], output),
+        });
+        const refreshed = await this.repo.findById(task.id);
+        if (refreshed) this.stream.publish(refreshed);
+        this.stream.publishChunk({ taskId: task.id, type: 'error', text: output });
         this.logger.warn(`rescued running task ${task.id} → failed`);
       } catch (err) {
         this.logger.error(`failed to mark running task ${task.id} as failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -52,5 +64,18 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     }
 
     this.logger.info(`rescue completed (running=${running.length}, pending=${pending.length})`);
+  }
+
+  private failRunningStepExecutions(records: StepExecutionRecord[], output: string): StepExecutionRecord[] {
+    const completedAt = new Date().toISOString();
+    return records.map((record) => {
+      if (record.status !== 'running') return record;
+      return {
+        ...record,
+        status: 'failed',
+        output: record.output ?? output,
+        completedAt,
+      };
+    });
   }
 }

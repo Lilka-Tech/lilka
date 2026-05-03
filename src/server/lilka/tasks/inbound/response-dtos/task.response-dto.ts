@@ -27,12 +27,11 @@ export namespace TaskResponseDto {
     updatedAt: z.coerce.date().optional(),
   });
 
-  export const TaskListResponse = z.array(TaskResponse);
-
   export const TaskProgressResponse = z.object({
     taskId: z.string(),
     stepId: z.string().optional(),
     stepName: z.string().optional(),
+    agentName: z.string().optional(),
     type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
     text: z.string().optional(),
     toolName: z.string().optional(),
@@ -46,18 +45,16 @@ export namespace TaskResponseDto {
   });
 
   export const MutationCreateTaskOutput = TaskResponse.nullable();
-  export const MutationCreateTasksOutput = TaskListResponse;
+  export const MutationCreateTasksOutput = z.array(TaskResponse);
   export const MutationUpdateTaskOutput = TaskResponse;
   export const MutationDeleteTaskOutput = z.any();
   export const MutationRetryTaskOutput = TaskResponse.nullable();
   export const MutationCancelTaskOutput = TaskResponse.nullable();
-  export const QueryTasksOutput = TaskListResponse;
+  export const MutationStartTaskOutput = TaskResponse.nullable();
+  export const QueryTasksOutput = z.array(TaskResponse);
   export const QueryTaskByIdOutput = TaskResponse.nullable();
-  export const QueryTasksByAgencyOutput = TaskListResponse;
-  export const QueryTasksByStatusOutput = TaskListResponse;
-  export const SubscriptionTasksUpdatedOutput = TaskResponse;
-  export const SubscriptionTaskProgressOutput = TaskProgressResponse;
+  export const QueryTasksByAgencyOutput = z.array(TaskResponse);
+  export const QueryTasksByStatusOutput = z.array(TaskResponse);
 }
 
 export type TaskResponse = z.infer<typeof TaskResponseDto.TaskResponse>;
-export type TaskProgressResponse = z.infer<typeof TaskResponseDto.TaskProgressResponse>;

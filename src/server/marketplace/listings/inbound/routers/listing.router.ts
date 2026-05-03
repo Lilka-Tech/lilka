@@ -48,12 +48,10 @@ export class ListingRouter {
 
   @Query({ input: z.string(), output: ListingResponseDto.ListingResponse.nullable() })
   async getListingById(@Input() id: string) {
-    try {
-      const listing = await this.getListingByIdUseCase.execute(id);
-      return this.listingFormatter.toListingResponse(listing);
-    } catch (_err) {
-      return null;
-    }
+    const [listing, error] = await this.getListingByIdUseCase.execute(id);
+    if (error) return null;
+    if (!listing) return null;
+    return this.listingFormatter.toListingResponse(listing);
   }
 
   @Query({ output: ListingResponseDto.ListingListResponse })

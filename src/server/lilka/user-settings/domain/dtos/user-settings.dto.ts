@@ -52,8 +52,7 @@ export const AddModelPreferenceDataSchema = z.object({
 });
 export type AddModelPreferenceData = z.infer<typeof AddModelPreferenceDataSchema>;
 
-export const ModelPreferenceCreatePayloadSchema = AddModelPreferenceDataSchema;
-export type ModelPreferenceCreatePayload = z.infer<typeof ModelPreferenceCreatePayloadSchema>;
+export type ModelPreferenceCreatePayload = AddModelPreferenceData;
 
 export const RemoveModelPreferenceDataSchema = z.object({
   preferenceId: z.string(),

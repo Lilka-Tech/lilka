@@ -8,9 +8,12 @@ export namespace AgencyResponseDto {
     order: z.number().optional(),
     agent: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
     subAgency: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
+    parentId: z.string().nullable().optional(),
+    numberOfReexecutions: z.number().nullable().optional(),
     isQualityGate: z.boolean().optional(),
     returnToStepId: z.string().nullable().optional(),
     maxRetries: z.number().optional(),
+    parallelChildren: z.array(z.any()).optional(),
   });
 
   export const AgencyRef = z.object({ id: z.string(), name: z.string() });
@@ -24,7 +27,6 @@ export namespace AgencyResponseDto {
     outputFormat: z.string().optional(),
     parentAgencyId: z.string().nullable().optional(),
     triggerFolder: z.string().nullable().optional(),
-    enableDirectChat: z.boolean(),
     steps: z.array(StepRef).optional(),
     parentAgency: AgencyRef.nullable().optional(),
     childAgencies: z.array(AgencyRef).optional(),

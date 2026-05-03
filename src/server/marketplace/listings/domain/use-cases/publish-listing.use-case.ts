@@ -37,6 +37,8 @@ export class PublishListingUseCase {
     listing.publishedAt = new Date();
     await this.listingsRepository.save(listing);
     this.logger.info(`Listing ${listingId} published`);
-    return this.getListingByIdUseCase.execute(listing.id);
+    const [result, error] = await this.getListingByIdUseCase.execute(listing.id);
+    if (error) throw error;
+    return result as ListingEntity;
   }
 }

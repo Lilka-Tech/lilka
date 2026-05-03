@@ -23,6 +23,25 @@ interface GenerateStreamParams {
   abortSignal?: AbortSignal;
 }
 
+type ReasoningProviderOptions = {
+  providerOptions: {
+    openrouter: {
+      reasoning: {
+        // biome-ignore lint/style/useNamingConvention: OpenRouter expects this provider option name.
+        max_tokens: number;
+      };
+    };
+  };
+};
+
+const PROGRESSIVE_SKILL_DISCOVERY_INSTRUCTIONS = [
+  'Ferramentas de skill:',
+  '- Use search_tools/find_tools para descobrir search_skills, read_skill e execute_skill_script quando precisar de skills.',
+  '- Chame essas ferramentas via execute_tool; elas não aparecem como tools top-level.',
+  '- read_skill lê SKILL.md por padrão quando path não é informado. Para ler outro arquivo da skill, passe path explicitamente.',
+  '- execute_skill_script só executa scripts declarados no manifest.json da skill.',
+].join('\n');
+
 @Injectable()
 export class AiAdapter implements AiContract {
   constructor(
@@ -104,15 +123,38 @@ export class AiAdapter implements AiContract {
     tools: ToolSet,
     context?: WorkspaceContext,
   ) {
-    const systemPrompt = (agent.systemPrompt || '') + this.formatWorkspaceContext(context);
+    const systemPrompt = [agent.systemPrompt || '', PROGRESSIVE_SKILL_DISCOVERY_INSTRUCTIONS, this.formatWorkspaceContext(context)]
+      .filter(Boolean)
+      .join('\n\n');
     return streamText({
       ...settings,
       model: this.aiPort.getModelInstance(model),
+      ...this.buildProviderOptions(model),
       ...(systemPrompt ? { system: systemPrompt } : {}),
       messages: message,
       tools,
       stopWhen: stepCountIs(Object.keys(tools).length > 0 ? 25 : 1),
     });
+  }
+
+  private buildProviderOptions(model: ModelSnapshot): ReasoningProviderOptions | Record<string, never> {
+    const providerName = model.provider?.name?.toLowerCase();
+    if (providerName !== 'openrouter' || !this.isReasoningModel(model.name)) return {};
+
+    return {
+      providerOptions: {
+        openrouter: {
+          reasoning: {
+            // biome-ignore lint/style/useNamingConvention: OpenRouter expects this provider option name.
+            max_tokens: 256,
+          },
+        },
+      },
+    };
+  }
+
+  private isReasoningModel(modelName: string): boolean {
+    return /(thinking|reasoning|deepseek-r1|qwen3|gpt-5|sonar-reasoning|kimi-k2)/i.test(modelName);
   }
 
   private async *tryFallbackText(result: ReturnType<typeof streamText>, state: StreamState): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {

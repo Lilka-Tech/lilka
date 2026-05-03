@@ -6,6 +6,7 @@ import {
   BUILTIN_COLOR_THEME_ID,
   BUILTIN_ICON_THEME_ID,
   type ColorThemeManifest,
+  DEFAULT_CODE_HIDDEN_FILE_PATTERNS,
 } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
@@ -15,7 +16,9 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   workspaceNavPlacement: 'left',
   codeActivityPlacement: 'left',
   codeChatPlacement: 'right',
-  codePanelPlacement: 'bottom',
+  codeHideConfiguredFiles: true,
+  codeShowGitIgnoredFiles: false,
+  codeHiddenFilePatterns: [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
 };
 
 type ActiveTheme = {
@@ -65,6 +68,13 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     void utils.appearanceRouter.getAppearanceSettings.invalidate();
     void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
   }, [utils]);
+  const invalidateAppearanceIconTheme = useCallback(() => {
+    void utils.appearanceRouter.getActiveAppearance.invalidate();
+    void utils.appearanceRouter.getAppearanceSettings.invalidate();
+    void utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
+    void utils.appearanceRouter.resolveIcons.invalidate();
+    void utils.appearanceRouter.listIconThemes.invalidate();
+  }, [utils]);
   const updatePreferencesMutation = trpc.appearanceRouter.updateWorkspacePreferences.useMutation({
     onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
   });
@@ -78,10 +88,10 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     onSuccess: invalidateAppearanceTheme,
   });
   const applyIconThemeMutation = trpc.appearanceRouter.applyIconTheme.useMutation({
-    onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
+    onSuccess: invalidateAppearanceIconTheme,
   });
   const resetIconThemeMutation = trpc.appearanceRouter.resetIconTheme.useMutation({
-    onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
+    onSuccess: invalidateAppearanceIconTheme,
   });
 
   const preferences = activeQuery.data?.preferences ?? DEFAULT_WORKSPACE_PREFERENCES;

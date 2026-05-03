@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
+import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID, DEFAULT_CODE_HIDDEN_FILE_PATTERNS } from '@/server/shared/schemas/appearance-schemas';
 import type { AppearanceIconThemeEntity } from '../../domain/entities/appearance-icon-theme.entity';
 import type { AppearancePreferenceEntity } from '../../domain/entities/appearance-preference.entity';
 import type { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
@@ -54,7 +54,9 @@ export class AppearanceFormatter {
       workspaceNavPlacement: preferences.workspaceNavPlacement,
       codeActivityPlacement: preferences.codeActivityPlacement,
       codeChatPlacement: preferences.codeChatPlacement,
-      codePanelPlacement: preferences.codePanelPlacement,
+      codeHideConfiguredFiles: preferences.codeHideConfiguredFiles ?? true,
+      codeShowGitIgnoredFiles: preferences.codeShowGitIgnoredFiles ?? false,
+      codeHiddenFilePatterns: preferences.codeHiddenFilePatterns?.length ? preferences.codeHiddenFilePatterns : [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
     };
   }
 }

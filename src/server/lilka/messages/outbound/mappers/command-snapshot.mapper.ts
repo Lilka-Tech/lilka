@@ -7,7 +7,10 @@ export class CommandSnapshotMapper {
   toSnapshot(entity: CommandEntity): CommandSnapshot {
     return {
       id: entity.id,
+      name: entity.name,
+      description: entity.description,
       inputTemplate: entity.inputTemplate ?? null,
+      agentId: entity.agent?.id ?? null,
     };
   }
 }

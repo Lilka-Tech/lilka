@@ -493,6 +493,7 @@ body[data-electron="true"] [contenteditable="true"] {
 [data-tip]:focus-visible::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+  transition-delay: var(--lk-tip-delay, 0ms);
 }
 
 /* =========================================================================
@@ -626,6 +627,12 @@ body[data-electron="true"] [contenteditable="true"] {
   .lk-mobile-backdrop {
     display: none !important;
   }
+}
+
+/* Monaco diagnostic hovers must float over adjacent Code panes. */
+.monaco-editor .overflowingContentWidgets,
+.monaco-editor .monaco-hover {
+  z-index: 120 !important;
 }
 
 /* Open-state override: reveal the current workspace sidebar as a fixed

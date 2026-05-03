@@ -10,6 +10,7 @@ import {
   MutationForkFromShareInput,
   MutationUpdateConversationInput,
   QueryConversationByIdInput,
+  QueryConversationsInput,
   QueryResolveShareLinkInput,
   type StreamAssistantReplyInput,
   SubscriptionStreamAssistantReplyInput,
@@ -50,12 +51,13 @@ export class ConversationRouter {
   }
 
   @Query({
+    input: QueryConversationsInput,
     output: ConversationResponseDto.QueryConversationsOutput,
   })
-  async queryConversations() {
-    this.logger.info(`input={}`);
+  async queryConversations(@Input() data: { projectId?: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const conversations = await this.queryConversationsUseCase.execute();
+      const conversations = await this.queryConversationsUseCase.execute(data.projectId ? { projectId: data.projectId } : undefined);
       const result = this.conversationFormatter.toListResponse(conversations);
       this.logger.info(`completed`);
       return result;
@@ -72,7 +74,8 @@ export class ConversationRouter {
   async queryConversationById(@Input() data: { id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const conversation = await this.queryConversationByIdUseCase.execute(data.id);
+      const [conversation, convErr] = await this.queryConversationByIdUseCase.execute(data.id);
+      if (convErr) throw convErr;
       const result = conversation ? this.conversationFormatter.toItemResponse(conversation) : null;
       this.logger.info(`completed`);
       return result;
@@ -92,7 +95,8 @@ export class ConversationRouter {
   async createConversation(@Input() data: CreateConversationInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const conversation = await this.domainErrorMapper.runMapped(() => this.createConversationUseCase.execute(data));
+      const [conversation, convErr] = await this.domainErrorMapper.runMapped(() => this.createConversationUseCase.execute(data));
+      if (convErr || !conversation) throw convErr || new Error('Failed to create conversation');
       const result = this.conversationFormatter.toItemResponse(conversation);
       this.logger.info(`completed`);
       return result;

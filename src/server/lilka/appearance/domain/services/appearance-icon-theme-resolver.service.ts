@@ -83,25 +83,52 @@ export class AppearanceIconThemeResolverService {
 
   private nameCandidates(input: ResolveIconInput): string[] {
     const name = input.name.toLowerCase();
-    const parent = this.parentName(input.path);
-    return parent ? [`${parent}/${name}`, name] : [name];
+    return [...new Set([...this.pathSuffixCandidates(input.path, name), name])];
   }
 
   private extensionCandidates(input: ResolveIconInput): string[] {
     const explicit = input.extension ? input.extension.toLowerCase().replace(/^\./, '') : null;
     const nameParts = input.name.toLowerCase().split('.').filter(Boolean);
     const extensions = nameParts.length > 1 ? nameParts.slice(1).map((_, index) => nameParts.slice(index + 1).join('.')) : [];
-    const parent = this.parentName(input.path);
+    const parentCandidates = this.parentPathSuffixCandidates(input.path, input.name);
     const values = [...extensions, ...(explicit ? [explicit] : [])];
     const deduped = [...new Set(values)];
-    return parent ? deduped.flatMap((extension) => [`${parent}/${extension}`, extension]) : deduped;
+    return parentCandidates.length > 0 ? deduped.flatMap((extension) => [...parentCandidates.map((parent) => `${parent}/${extension}`), extension]) : deduped;
   }
 
-  private parentName(inputPath: string | undefined): string | null {
+  private pathSuffixCandidates(inputPath: string | undefined, name: string): string[] {
+    const normalizedPath = this.normalizeLookupPath(inputPath);
+    if (!normalizedPath) return [];
+    const segments = normalizedPath.split('/').filter(Boolean);
+    const targetSegments = segments.at(-1) === name ? segments : [...segments, name];
+    const candidates: string[] = [];
+    for (let index = 0; index < targetSegments.length; index += 1) {
+      candidates.push(targetSegments.slice(index).join('/'));
+    }
+    return candidates;
+  }
+
+  private parentPathSuffixCandidates(inputPath: string | undefined, name: string): string[] {
+    const candidates = this.pathSuffixCandidates(inputPath, name.toLowerCase());
+    return candidates
+      .map((candidate) => {
+        const segments = candidate.split('/').filter(Boolean);
+        segments.pop();
+        return segments.join('/');
+      })
+      .filter(Boolean);
+  }
+
+  private normalizeLookupPath(inputPath: string | undefined): string | null {
     if (!inputPath) return null;
-    const segments = inputPath.split('/').filter(Boolean);
-    if (segments.length < 2) return null;
-    return segments[segments.length - 2]?.toLowerCase() ?? null;
+    const normalized = inputPath
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/\/+/g, '/')
+      .replace(/^\/+|\/+$/g, '')
+      .toLowerCase();
+    return normalized || null;
   }
 
   private safeAssetPath(iconPath: string, basePath: string | undefined): string | null {

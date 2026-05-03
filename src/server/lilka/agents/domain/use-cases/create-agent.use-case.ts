@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { ModelServiceContract } from '../contracts/model-service.contract';
 import { SkillServiceContract } from '../contracts/skill-service.contract';
 import type { AgentCreateData } from '../dtos/agent.dto';
@@ -16,9 +18,8 @@ export class CreateAgentUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(data: AgentCreateData): Promise<AgentWithToolPermissions> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
-    try {
+  async execute(data: AgentCreateData): Promise<Result<AgentWithToolPermissions>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ name: data.name })}`, async () => {
       const agent = this.agentsRepository.createAgentDraft({
         name: data.name,
         description: data.description,
@@ -60,16 +61,11 @@ export class CreateAgentUseCase {
         );
       }
 
-      const result = await this.queryAgentByIdUseCase.execute(saved.id);
-      if (!result) {
-        this.logger.error(`error=Agent ${saved.id} not found after creation`);
-        throw new NotFoundException(`Agent ${saved.id} not found`);
+      const [result, error] = await this.queryAgentByIdUseCase.execute(saved.id);
+      if (error || !result) {
+        throw error || new NotFoundException(`Agent ${saved.id} not found`);
       }
-      this.logger.info(`completed`);
       return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }

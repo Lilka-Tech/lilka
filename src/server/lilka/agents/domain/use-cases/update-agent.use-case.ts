@@ -74,9 +74,10 @@ export class UpdateAgentUseCase {
         }
       }
 
-      const result = await this.queryAgentByIdUseCase.execute(data.id);
+      const [agentResult, agentError] = await this.queryAgentByIdUseCase.execute(data.id);
+      if (agentError) throw agentError;
       this.logger.info(`completed`);
-      return result;
+      return agentResult;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

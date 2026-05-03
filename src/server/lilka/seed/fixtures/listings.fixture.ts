@@ -1,5 +1,3 @@
-export type ListingCategory = 'research' | 'dev-tools' | 'communication' | 'creative' | 'data';
-
 export interface ListingFixture {
   title: string;
   description: string;

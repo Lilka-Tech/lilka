@@ -211,6 +211,7 @@ async function searchDuckDuckGo(query, maxResults) {
   const response = await fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (compatible; LilkaMcpSearch/0.1)',
+      // biome-ignore lint/style/useNamingConvention: HTTP header names keep their wire casing.
       Accept: 'text/html,application/xhtml+xml',
     },
   });

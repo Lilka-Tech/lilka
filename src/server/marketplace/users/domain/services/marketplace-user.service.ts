@@ -18,7 +18,9 @@ export class MarketplaceUserService {
   ) {}
 
   async getOrCreateUser(auth0Id: string, displayName: string, email: string, avatarUrl: string | null): Promise<MarketplaceUserEntity> {
-    return this.getOrCreateMarketplaceUserUseCase.execute(auth0Id, displayName, email, avatarUrl);
+    const [user, error] = await this.getOrCreateMarketplaceUserUseCase.execute(auth0Id, displayName, email, avatarUrl);
+    if (error) throw error;
+    return user as MarketplaceUserEntity;
   }
 
   async updateProfile(auth0Id: string, data: UpdateProfileInput): Promise<MarketplaceUserEntity> {

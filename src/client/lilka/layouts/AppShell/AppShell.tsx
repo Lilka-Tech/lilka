@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
@@ -16,8 +16,13 @@ const SharedConversationPage = lazy(() =>
 );
 const CoworkPage = lazy(() => import('@/client/lilka/features/cowork/index.js').then((m) => ({ default: m.CoworkPage })));
 const CodePage = lazy(() => import('@/client/lilka/features/code/index.js').then((m) => ({ default: m.CodePage })));
+const MobilePage = lazy(() => import('@/client/lilka/features/mobile/index.js').then((m) => ({ default: m.MobilePage })));
 
 const isAppMode = (value: string): value is AppMode => (APP_MODES as readonly string[]).includes(value);
+
+function pathnameMode(pathname: string): string | undefined {
+  return pathname.split('/').filter(Boolean)[0];
+}
 
 const shellStyle: CSSProperties = {
   flexDirection: 'column',
@@ -29,6 +34,18 @@ const routeContainerStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'row',
+};
+
+const persistentSurfaceStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+};
+
+const hiddenPersistentSurfaceStyle: CSSProperties = {
+  ...persistentSurfaceStyle,
+  display: 'none',
 };
 
 const fallbackStyle: CSSProperties = {
@@ -79,8 +96,7 @@ function ModeRouteSync() {
   const { mode, setMode } = useAppMode();
 
   useEffect(() => {
-    const segments = location.pathname.split('/').filter(Boolean);
-    const candidate = segments[0];
+    const candidate = pathnameMode(location.pathname);
     if (!candidate || !isAppMode(candidate)) return;
     if (candidate !== mode) setMode(candidate);
   }, [location.pathname, mode, setMode]);
@@ -104,7 +120,10 @@ export function AppShell() {
 
 function AppShellRoutes() {
   const { mode, setMode } = useAppMode();
+  const location = useLocation();
   const navigate = useNavigate();
+  const isCoworkRoute = pathnameMode(location.pathname) === 'cowork';
+  const [hasVisitedCowork, setHasVisitedCowork] = useState(isCoworkRoute);
 
   useEffect(() => {
     if (!isElectron()) return;
@@ -129,6 +148,10 @@ function AppShellRoutes() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, navigate, setMode]);
+
+  useEffect(() => {
+    if (isCoworkRoute) setHasVisitedCowork(true);
+  }, [isCoworkRoute]);
 
   return (
     <>
@@ -160,14 +183,7 @@ function AppShellRoutes() {
                 </Suspense>
               }
             />
-            <Route
-              path="/cowork/*"
-              element={
-                <Suspense fallback={<RouteFallback title="Abrindo Cowork" message="Preparando arquivos e colaboração." />}>
-                  <CoworkPage />
-                </Suspense>
-              }
-            />
+            <Route path="/cowork/*" element={null} />
             <Route
               path="/code/*"
               element={
@@ -176,11 +192,26 @@ function AppShellRoutes() {
                 </Suspense>
               }
             />
+            <Route
+              path="/mobile/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Mobile" message="Conectando chat e execuções." />}>
+                  <MobilePage />
+                </Suspense>
+              }
+            />
             <Route path="/foundation" element={<Navigate to="/console" replace />} />
             <Route path="/molecules" element={<Navigate to="/console" replace />} />
             <Route path="/" element={<Navigate to="/console" replace />} />
             <Route path="*" element={<Navigate to="/console" replace />} />
           </Routes>
+          {hasVisitedCowork && (
+            <div style={isCoworkRoute ? persistentSurfaceStyle : hiddenPersistentSurfaceStyle} aria-hidden={!isCoworkRoute}>
+              <Suspense fallback={<RouteFallback title="Abrindo Cowork" message="Preparando arquivos e colaboração." />}>
+                <CoworkPage />
+              </Suspense>
+            </div>
+          )}
         </div>
         <MobileDrawerTrigger />
       </div>

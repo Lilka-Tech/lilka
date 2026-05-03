@@ -22,7 +22,7 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
  */
 export function useConversations(options: { surface?: ConversationSurfaceFilter } = {}) {
   const utils = trpc.useUtils();
-  const list = trpc.conversationRouter.queryConversations.useQuery();
+  const list = trpc.conversationRouter.queryConversations.useQuery({});
   const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();

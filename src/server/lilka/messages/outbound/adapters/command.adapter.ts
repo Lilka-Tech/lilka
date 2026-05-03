@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
+import { QueryCommandsUseCase } from '@/server/lilka/commands/domain/use-cases/query-commands.use-case';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { CommandContract } from '../../domain/contracts/command.contract';
@@ -12,6 +13,7 @@ export class CommandAdapter implements CommandContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
+    private readonly queryCommandsUseCase: QueryCommandsUseCase,
     private readonly commandSnapshotMapper: CommandSnapshotMapper,
   ) {}
 
@@ -25,6 +27,19 @@ export class CommandAdapter implements CommandContract {
       }
       this.logger.info(`completed`);
       return ResultHelper.ok(this.commandSnapshotMapper.toSnapshot(result));
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.error(`error=${error.message}`);
+      return ResultHelper.fail(error);
+    }
+  }
+
+  async queryCommands(): Promise<Result<CommandSnapshot[]>> {
+    this.logger.info('input={}');
+    try {
+      const result = await this.queryCommandsUseCase.execute();
+      this.logger.info(`completed`);
+      return ResultHelper.ok(result.map((command) => this.commandSnapshotMapper.toSnapshot(command)));
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);

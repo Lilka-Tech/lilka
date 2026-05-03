@@ -25,18 +25,19 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_agencies', async () => {
-      const agencies = await this.queryAgenciesUseCase.execute();
-      return agencies.map((agency) => this.workspaceMappers.mapAgencySummary(agency));
+      const [agencies, err] = await this.queryAgenciesUseCase.execute();
+      if (err) throw err;
+      return (agencies ?? []).map((agency) => this.workspaceMappers.mapAgencySummary(agency));
     });
 
     this.register('create_agency', async ({ name, description, outputPath }: { name: string; description: string; outputPath?: string }) => {
-      const agency = await this.createAgencyUseCase.execute({
+      const [agency, err] = await this.createAgencyUseCase.execute({
         name,
         description,
         outputPath: outputPath || './output',
         outputFormat: 'md',
-        enableDirectChat: false,
       });
+      if (err || !agency) throw err || new Error('Failed to create agency');
       return WorkspaceToolResultHelper.build('agency', 'created', {
         id: agency.id,
         name: agency.name,
@@ -45,7 +46,8 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     });
 
     this.register('update_agency', async ({ id, name, description }: { id: string; name?: string; description?: string }) => {
-      const agency = await this.updateAgencyUseCase.execute({ id, name, description });
+      const [agency, err] = await this.updateAgencyUseCase.execute({ id, name, description });
+      if (err) throw err;
       return WorkspaceToolResultHelper.build('agency', 'updated', {
         id: agency?.id,
         name: agency?.name,
@@ -54,7 +56,8 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     });
 
     this.register('delete_agency', async ({ id }: { id: string }) => {
-      const agency = await this.queryAgencyByIdUseCase.execute(id);
+      const [agency, err] = await this.queryAgencyByIdUseCase.execute(id);
+      if (err) throw err;
       await this.deleteAgencyUseCase.execute(id);
       return WorkspaceToolResultHelper.build('agency', 'deleted', {
         id,

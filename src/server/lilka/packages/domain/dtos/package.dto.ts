@@ -123,7 +123,6 @@ export type AgencyExportView = {
   name: string;
   description: string;
   outputFormat: string;
-  enableDirectChat: boolean;
   steps: StepExportView[];
 };
 export type CommandExportView = {

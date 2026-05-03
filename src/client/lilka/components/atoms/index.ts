@@ -9,6 +9,7 @@
  */
 export * from './Button';
 export * from './Chip';
+export * from './ConversationKindBadge';
 export * from './Dot';
 export * from './Icon';
 export * from './Kbd';

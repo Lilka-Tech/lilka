@@ -5,8 +5,6 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { HttpModule } from '@/server/shared/common/http.module';
-import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 import { EnvModule } from '@/server/shared/infrastructure/env/env.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
@@ -24,7 +22,9 @@ import { McpModule } from './mcp/mcp.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { PackagesModule } from './packages/packages.module';
+import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
+import { RemoteAccessModule } from './remote-access/remote-access.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -72,7 +72,9 @@ const DomainModules = [
   MessagesModule,
   ModelsModule,
   PackagesModule,
+  ProjectsModule,
   ProvidersModule,
+  RemoteAccessModule,
   SkillsModule,
   StepsModule,
   TasksModule,
@@ -86,12 +88,10 @@ const DomainModules = [
 
 @Module({
   imports: [
-    TRPCModule.forRoot({
-      logger: new DeferredTrpcLogger(),
-    }),
+    TRPCModule.forRoot({}),
     EventEmitterModule.forRoot(),
     EnvModule,
-    HttpModule,
+    // HttpModule,
     LogModule,
     OrmModule,
     ...DomainModules,

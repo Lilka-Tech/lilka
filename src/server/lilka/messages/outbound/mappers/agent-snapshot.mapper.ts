@@ -11,6 +11,7 @@ import { ModelSnapshotMapper } from './model-snapshot.mapper';
 type HydratedAgent = AgentEntity & {
   toolPermissions?: Array<{ tool?: { name?: string } | null }>;
   mcpPermissions?: Array<{ mcp?: { name?: string } | null }>;
+  skills?: Array<{ id: string; name: string; description: string }>;
 };
 
 @Injectable()
@@ -33,6 +34,11 @@ export class AgentSnapshotMapper {
       })),
       mcpPermissions: hydrated.mcpPermissions?.map((permission) => ({
         mcp: permission.mcp?.name ? { name: permission.mcp.name } : null,
+      })),
+      skills: hydrated.skills?.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
       })),
       model: entity.model ? this.modelSnapshotMapper.toSnapshot(entity.model) : undefined,
     };

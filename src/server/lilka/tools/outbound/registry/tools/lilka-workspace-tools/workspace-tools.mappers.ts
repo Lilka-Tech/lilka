@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -19,6 +20,15 @@ export interface WorkspaceAgentSummary {
   id: string;
   name: string;
   description: string;
+}
+
+export interface WorkspaceProjectSummary {
+  id: string;
+  name: string;
+  emoji: string | null;
+  description: string | null;
+  linkedAgencyId: string | null;
+  linkedAgentId: string | null;
 }
 
 export interface WorkspaceStepSummary {
@@ -93,6 +103,17 @@ export class WorkspaceToolsMappers {
       id: agent.id,
       name: agent.name,
       description: agent.description,
+    };
+  }
+
+  mapProjectSummary(project: ProjectEntity): WorkspaceProjectSummary {
+    return {
+      id: project.id,
+      name: project.name,
+      emoji: project.emoji ?? null,
+      description: project.description ?? null,
+      linkedAgencyId: project.linkedAgencyId ?? null,
+      linkedAgentId: project.linkedAgentIds?.[0] ?? null,
     };
   }
 

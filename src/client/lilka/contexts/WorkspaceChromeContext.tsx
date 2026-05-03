@@ -1,16 +1,21 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppMode } from './AppModeContext';
 
+export type WorkspacePanelSizeKey = 'codeChatSide' | 'codeChatBottom' | 'coworkChatSide';
+
 interface WorkspaceChromeContextValue {
   sidebarCollapsed: boolean;
   sidebarWidths: Partial<Record<AppMode, number>>;
+  panelSizes: Partial<Record<WorkspacePanelSizeKey, number>>;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSidebarWidth: (mode: AppMode, width: number) => void;
+  setPanelSize: (key: WorkspacePanelSizeKey, size: number) => void;
   toggleSidebarCollapsed: () => void;
 }
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
 const SIDEBAR_WIDTHS_STORAGE_KEY = 'lilka:workspaceSidebarWidths';
+const PANEL_SIZES_STORAGE_KEY = 'lilka:workspacePanelSizes';
 const WorkspaceChromeContext = createContext<WorkspaceChromeContextValue | null>(null);
 
 function readStoredSidebarCollapsed(): boolean {
@@ -37,9 +42,26 @@ function readStoredSidebarWidths(): Partial<Record<AppMode, number>> {
   }
 }
 
+function readStoredPanelSizes(): Partial<Record<WorkspacePanelSizeKey, number>> {
+  try {
+    const raw = localStorage.getItem(PANEL_SIZES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Partial<Record<WorkspacePanelSizeKey, unknown>>;
+    const next: Partial<Record<WorkspacePanelSizeKey, number>> = {};
+    for (const key of ['codeChatSide', 'codeChatBottom', 'coworkChatSide'] satisfies WorkspacePanelSizeKey[]) {
+      const value = parsed[key];
+      if (typeof value === 'number' && Number.isFinite(value)) next[key] = value;
+    }
+    return next;
+  } catch {
+    return {};
+  }
+}
+
 export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
   const [sidebarWidths, setSidebarWidths] = useState(readStoredSidebarWidths);
+  const [panelSizes, setPanelSizes] = useState(readStoredPanelSizes);
 
   useEffect(() => {
     document.body.dataset.workspaceSidebarCollapsed = sidebarCollapsed ? 'true' : 'false';
@@ -58,6 +80,14 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     }
   }, [sidebarWidths]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(PANEL_SIZES_STORAGE_KEY, JSON.stringify(panelSizes));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [panelSizes]);
+
   const setSidebarCollapsed = useCallback((collapsed: boolean) => {
     setSidebarCollapsedState(collapsed);
   }, []);
@@ -66,13 +96,17 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     setSidebarWidths((current) => ({ ...current, [mode]: width }));
   }, []);
 
+  const setPanelSize = useCallback((key: WorkspacePanelSizeKey, size: number) => {
+    setPanelSizes((current) => ({ ...current, [key]: size }));
+  }, []);
+
   const toggleSidebarCollapsed = useCallback(() => {
     setSidebarCollapsedState((current) => !current);
   }, []);
 
   const value = useMemo<WorkspaceChromeContextValue>(
-    () => ({ sidebarCollapsed, sidebarWidths, setSidebarCollapsed, setSidebarWidth, toggleSidebarCollapsed }),
-    [sidebarCollapsed, sidebarWidths, setSidebarCollapsed, setSidebarWidth, toggleSidebarCollapsed],
+    () => ({ sidebarCollapsed, sidebarWidths, panelSizes, setSidebarCollapsed, setSidebarWidth, setPanelSize, toggleSidebarCollapsed }),
+    [sidebarCollapsed, sidebarWidths, panelSizes, setSidebarCollapsed, setSidebarWidth, setPanelSize, toggleSidebarCollapsed],
   );
 
   return <WorkspaceChromeContext.Provider value={value}>{children}</WorkspaceChromeContext.Provider>;

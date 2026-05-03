@@ -32,9 +32,8 @@ export interface UseConversationStreamOptions {
   /** Conversation aggregate id (from `conversationRouter`). */
   conversationId: string;
   /**
-   * Agent uuid. Kept on the options for call-site compatibility but unused:
-   * `conversationRouter.streamAssistantReply` derives the agent from the
-   * conversation's `targetId`.
+   * Optional agent override for agent-kind conversations. The conversation row
+   * remains the history container; this controls which assistant answers now.
    */
   agentId?: string;
   /**
@@ -73,7 +72,7 @@ export interface UseConversationStreamReturn {
  * Tool-call events are displayed in-flight and persisted by the backend on the
  * final assistant message.
  */
-export function useConversationStream({ conversationId }: UseConversationStreamOptions): UseConversationStreamReturn {
+export function useConversationStream({ conversationId, agentId }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
   const conversation = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId });
 
@@ -102,6 +101,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
       setError(null);
       const accumulator: ConversationStreamingState = { text: '', toolCalls: [], parts: [], agencySteps: [] };
       let rawText = '';
+      let completedReasoningText = '';
       let currentTextPart: (AgentMsgPart & { type: 'text' }) | null = null;
       let currentReasoningPart: (AgentMsgPart & { type: 'reasoning' }) | null = null;
       let currentAgentName: string | null = null;
@@ -124,7 +124,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
         };
 
         const sub = trpcClient.conversationRouter.streamAssistantReply.subscribe(
-          { conversationId, userPrompt: trimmed, attachments },
+          { conversationId, userPrompt: trimmed, attachments, ...(agentId ? { agentId } : {}) },
           {
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
@@ -137,6 +137,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
                 accumulator.text = stripInlineReasoningTags(rawText);
                 appendTextPart(accumulator.text.slice(previousText.length), getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
               } else if (p.type === 'reasoning-start') {
+                closeReasoningPart();
                 currentTextPart = null;
                 currentReasoningPart = {
                   type: 'reasoning',
@@ -150,8 +151,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
                 const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
                 appendReasoningPart(text, getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
               } else if (p.type === 'reasoning-end') {
-                if (currentReasoningPart) currentReasoningPart.isActive = false;
-                currentReasoningPart = null;
+                closeReasoningPart();
               } else if (p.type === 'tool-call') {
                 const agentName = getPartAgentName(p) ?? currentAgentName;
                 const stepName = getPartStepName(p) ?? currentStepName;
@@ -162,10 +162,18 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
                   agentName,
                   stepName,
                 };
-                accumulator.toolCalls.push(toolCall);
-                accumulator.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
+                const existingToolCall = findToolCall(toolCall.id, toolCall.name, false);
+                const renderedToolCall = existingToolCall ?? toolCall;
+                if (existingToolCall) {
+                  existingToolCall.name = toolCall.name;
+                  existingToolCall.input = toolCall.input || existingToolCall.input;
+                  existingToolCall.agentName = agentName;
+                  existingToolCall.stepName = stepName;
+                } else {
+                  accumulator.toolCalls.push(toolCall);
+                }
+                upsertToolCallPart(renderedToolCall, agentName, stepName);
                 currentTextPart = null;
-                currentReasoningPart = null;
               } else if (p.type === 'tool-result' || p.type === 'tool-output-available' || p.type === 'tool-output-error' || p.type === 'tool-output-denied') {
                 const id = getToolCallId(p);
                 const name =
@@ -182,17 +190,10 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
                     : p.type === 'tool-output-error'
                       ? serializePayload({ error: p.errorText ?? p.error ?? p.output ?? 'Tool output failed' })
                       : serializePayload(p.output ?? p.result ?? '');
-                const match = [...accumulator.toolCalls].reverse().find((toolCall) => (id ? toolCall.id === id : toolCall.name === name && !toolCall.out));
+                const match = findToolCall(id, name, true);
                 if (match) match.out = output;
                 else accumulator.toolCalls.push({ id, name, input: '', out: output });
-                const partMatch = [...accumulator.parts]
-                  .reverse()
-                  .find(
-                    (messagePart): messagePart is AgentMsgPart & { type: 'tool-call' } =>
-                      messagePart.type === 'tool-call' &&
-                      !messagePart.toolCall.out &&
-                      (id ? messagePart.toolCall.id === id : messagePart.toolCall.name === name),
-                  );
+                const partMatch = findToolCallPart(id, name);
                 if (partMatch) partMatch.toolCall.out = output;
                 else
                   accumulator.parts.push({
@@ -230,6 +231,7 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
 
         function appendTextPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
           if (!text) return;
+          closeReasoningPart();
           if (currentTextPart && currentTextPart.agentName === agentName && currentTextPart.stepName === stepName) {
             currentTextPart.text += text;
             return;
@@ -241,15 +243,64 @@ export function useConversationStream({ conversationId }: UseConversationStreamO
 
         function appendReasoningPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
           if (!currentReasoningPart || currentReasoningPart.agentName !== agentName || currentReasoningPart.stepName !== stepName) {
+            closeReasoningPart();
             currentReasoningPart = { type: 'reasoning', text: '', isActive: true, agentName, stepName };
             currentTextPart = null;
             accumulator.parts.push(currentReasoningPart);
           }
-          currentReasoningPart.text += text;
+          const delta = extractReasoningDelta(text);
+          if (delta) currentReasoningPart.text += delta;
+        }
+
+        function closeReasoningPart() {
+          if (!currentReasoningPart) return;
+          currentReasoningPart.isActive = false;
+          if (currentReasoningPart.text) completedReasoningText += currentReasoningPart.text;
+          currentReasoningPart = null;
+        }
+
+        function extractReasoningDelta(text: string) {
+          if (!text || !currentReasoningPart) return text;
+          const currentText = currentReasoningPart.text;
+          const fullSeenText = `${completedReasoningText}${currentText}`;
+          if (fullSeenText && text.startsWith(fullSeenText)) return text.slice(fullSeenText.length);
+          if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
+          if (completedReasoningText && text.startsWith(completedReasoningText)) return text.slice(completedReasoningText.length);
+          return text;
+        }
+
+        function findToolCall(id: string | undefined, name: string, includeCompleted: boolean) {
+          return [...accumulator.toolCalls].reverse().find((toolCall) => {
+            if (id) return toolCall.id === id;
+            if (toolCall.name !== name) return false;
+            return includeCompleted || !toolCall.out;
+          });
+        }
+
+        function findToolCallPart(id: string | undefined, name: string) {
+          return [...accumulator.parts]
+            .reverse()
+            .find(
+              (messagePart): messagePart is AgentMsgPart & { type: 'tool-call' } =>
+                messagePart.type === 'tool-call' && (id ? messagePart.toolCall.id === id : messagePart.toolCall.name === name),
+            );
+        }
+
+        function upsertToolCallPart(toolCall: AgentMsgToolCall, agentName: string | null | undefined, stepName: string | null | undefined) {
+          closeReasoningPart();
+          const existingPart = findToolCallPart(toolCall.id, toolCall.name);
+          if (existingPart) {
+            existingPart.toolCall.name = toolCall.name;
+            existingPart.toolCall.input = toolCall.input || existingPart.toolCall.input;
+            existingPart.toolCall.agentName = agentName;
+            existingPart.toolCall.stepName = stepName;
+            return;
+          }
+          accumulator.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
         }
       });
     },
-    [conversationId, utils],
+    [agentId, conversationId, utils],
   );
 
   return {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HttpModule } from '@/server/shared/common/http.module';
 import { ModelServiceContract } from './domain/contracts/model-service.contract';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
@@ -20,7 +21,7 @@ import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ModelEntity])],
+  imports: [TypeOrmModule.forFeature([ModelEntity]), HttpModule],
   providers: [
     ModelsRepository,
     ModelRouter,

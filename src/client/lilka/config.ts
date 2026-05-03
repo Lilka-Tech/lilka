@@ -1,6 +1,6 @@
 import { env } from './lib/env';
 
-const TRPC_URL = env.VITE_TRPC_URL || 'http://localhost:3000/trpc';
+const TRPC_URL = env.VITE_TRPC_URL || '/trpc';
 
 export const config = {
   trpcUrl: TRPC_URL,

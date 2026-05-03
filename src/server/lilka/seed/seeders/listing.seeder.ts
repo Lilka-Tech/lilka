@@ -31,7 +31,9 @@ export class ListingSeeder implements Seeder {
     const existingTitles = new Set(existing.map((l) => l.title));
 
     const agents = await this.queryAgents.execute();
-    const agencies = await this.queryAgencies.execute();
+    const [agenciesResult, agenciesErr] = await this.queryAgencies.execute();
+    if (agenciesErr) throw agenciesErr;
+    const agencies = agenciesResult ?? [];
     const agentByName = new Map(agents.map((a) => [a.name, a]));
     const agencyByName = new Map(agencies.map((a) => [a.name, a]));
 
@@ -114,7 +116,6 @@ export class ListingSeeder implements Seeder {
         name: agency.name,
         description: agency.description ?? '',
         outputFormat: 'md',
-        enableDirectChat: false,
         steps: [],
       },
       agents: [],
