@@ -1,6 +1,8 @@
 import { stat } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import type { FileStat } from '../dtos/filesystem.dto';
 import { FileValidationService } from '../services/file-validation.service';
 
@@ -11,12 +13,11 @@ export class GetFileStatUseCase {
     private readonly fileValidator: FileValidationService,
   ) {}
 
-  async execute(filePath: string): Promise<FileStat> {
-    this.logger.info(`input=${JSON.stringify({ filePath })}`);
-    try {
+  async execute(filePath: string): Promise<Result<FileStat>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ filePath })}`, async () => {
       const validatedPath = this.fileValidator.validatePath(filePath);
       const stats = await stat(validatedPath);
-      const result = {
+      return {
         size: stats.size,
         created: stats.birthtime?.toISOString() || 'N/A',
         modified: stats.mtime.toISOString(),
@@ -24,11 +25,6 @@ export class GetFileStatUseCase {
         isDirectory: stats.isDirectory(),
         isFile: stats.isFile(),
       };
-      this.logger.info(`completed`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }

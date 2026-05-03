@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ClassificationResult, DiffFilesResult, EnrichedFolder, SmartFolder } from '../../domain/dtos/cowork.dto';
+import type { DiffFilesResult, EnrichedFolder } from '../../domain/dtos/cowork.dto';
 
 @Injectable()
 export class CoworkFormatter {
@@ -13,17 +13,6 @@ export class CoworkFormatter {
         size: file.size,
         mtime: file.mtime,
         mimeHint: file.mimeHint,
-        classification: file.classification ? this.toClassification(file.classification) : null,
-      })),
-      smartHint: folder.smartHint,
-    };
-  }
-
-  toClassifyBatchResponse(results: ClassificationResult[]) {
-    return {
-      classifications: results.map((entry) => ({
-        path: entry.path,
-        classification: this.toClassification(entry.classification),
       })),
     };
   }
@@ -35,26 +24,6 @@ export class CoworkFormatter {
       hashB: result.hashB,
       sizeA: result.sizeA,
       sizeB: result.sizeB,
-    };
-  }
-
-  toSmartFoldersResponse(folders: SmartFolder[]) {
-    return {
-      folders: folders.map((folder) => ({
-        name: folder.name,
-        kind: folder.kind,
-        count: folder.count,
-        icon: folder.icon,
-      })),
-    };
-  }
-
-  private toClassification(classification: { suggested: string; confidence: number; kind?: string; reason?: string }) {
-    return {
-      suggested: classification.suggested,
-      confidence: classification.confidence,
-      kind: classification.kind,
-      reason: classification.reason,
     };
   }
 }

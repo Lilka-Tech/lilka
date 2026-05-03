@@ -2,6 +2,8 @@ import { opendir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import type { DirectoryEntry } from '../dtos/filesystem.dto';
 import { FileValidationService } from '../services/file-validation.service';
 
@@ -23,9 +25,8 @@ export class ListDirectoryUseCase {
     private readonly fileValidator: FileValidationService,
   ) {}
 
-  async execute(dirPath: string): Promise<DirectoryEntry[]> {
-    this.logger.info(`input=${JSON.stringify({ dirPath })}`);
-    try {
+  async execute(dirPath: string): Promise<Result<DirectoryEntry[]>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ dirPath })}`, async () => {
       const validatedPath = this.fileValidator.validatePath(dirPath);
       const dir = await opendir(validatedPath);
       const entries: DirectoryEntry[] = [];
@@ -51,11 +52,7 @@ export class ListDirectoryUseCase {
         return a.name.localeCompare(b.name);
       });
 
-      this.logger.info(`completed`);
       return entries;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }

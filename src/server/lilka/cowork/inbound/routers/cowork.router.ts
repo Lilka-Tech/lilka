@@ -1,19 +1,10 @@
 import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import {
-  ApplySuggestionsInput,
-  ApplySuggestionsResponse,
-  ClassifyBatchInput,
-  DiffFilesInput,
-  ListFolderEnrichedInput,
-  MarkPathSeenInput,
-} from '../../domain/dtos/cowork.dto';
-import { ApplySuggestionsUseCase } from '../../domain/use-cases/apply-suggestions.use-case';
-import { ClassifyBatchUseCase } from '../../domain/use-cases/classify-batch.use-case';
+import { Input, Query, Router, Subscription } from 'nestjs-trpc';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { DiffFilesInput, ListFolderEnrichedInput, SubscribeFolderChangesInput } from '../../domain/dtos/cowork.dto';
 import { DiffFilesUseCase } from '../../domain/use-cases/diff-files.use-case';
 import { ListFolderEnrichedUseCase } from '../../domain/use-cases/list-folder-enriched.use-case';
-import { MarkPathSeenUseCase } from '../../domain/use-cases/mark-path-seen.use-case';
-import { QuerySmartFoldersUseCase } from '../../domain/use-cases/query-smart-folders.use-case';
+import { SubscribeFolderChangesUseCase } from '../../domain/use-cases/subscribe-folder-changes.use-case';
 import { CoworkFormatter } from '../formatters/cowork.formatter';
 import { CoworkResponseDto } from '../response-dtos/cowork.response-dto';
 
@@ -22,11 +13,8 @@ export class CoworkRouter {
   constructor(
     private readonly logger: PinoLogger,
     private readonly listFolderEnrichedUseCase: ListFolderEnrichedUseCase,
-    private readonly classifyBatchUseCase: ClassifyBatchUseCase,
     private readonly diffFilesUseCase: DiffFilesUseCase,
-    private readonly querySmartFoldersUseCase: QuerySmartFoldersUseCase,
-    private readonly applySuggestionsUseCase: ApplySuggestionsUseCase,
-    private readonly markPathSeenUseCase: MarkPathSeenUseCase,
+    private readonly subscribeFolderChangesUseCase: SubscribeFolderChangesUseCase,
     private readonly formatter: CoworkFormatter,
   ) {}
 
@@ -34,34 +22,16 @@ export class CoworkRouter {
     input: ListFolderEnrichedInput,
     output: CoworkResponseDto.ListFolderEnrichedResponse,
   })
-  async listFolderEnriched(@Input() input: { path: string; classify: boolean }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
-    try {
-      const folder = await this.listFolderEnrichedUseCase.execute(input);
-      const result = this.formatter.toListFolderEnrichedResponse(folder);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
-  }
+  async listFolderEnriched(@Input() input: { path: string }) {
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(input)}`, async () => {
+      const [folder, err] = await this.listFolderEnrichedUseCase.execute(input);
+      if (err) throw err;
+      if (!folder) throw new Error('ListFolderEnrichedUseCase returned no folder');
+      return this.formatter.toListFolderEnrichedResponse(folder);
+    });
 
-  @Mutation({
-    input: ClassifyBatchInput,
-    output: CoworkResponseDto.ClassifyBatchResponse,
-  })
-  async classifyBatch(@Input() input: { files: { path: string; name: string; isDirectory: boolean; size?: number; mtime?: string; mimeHint?: string }[] }) {
-    this.logger.info(`input=${JSON.stringify({ count: input.files.length })}`);
-    try {
-      const results = await this.classifyBatchUseCase.execute(input);
-      const response = this.formatter.toClassifyBatchResponse(results);
-      this.logger.info(`completed`);
-      return response;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    if (error) throw error;
+    return result;
   }
 
   @Query({
@@ -69,60 +39,26 @@ export class CoworkRouter {
     output: CoworkResponseDto.DiffFilesResponse,
   })
   async diffFiles(@Input() input: { pathA: string; pathB: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
-    try {
-      const result = await this.diffFilesUseCase.execute(input);
-      const response = this.formatter.toDiffFilesResponse(result);
-      this.logger.info(`completed`);
-      return response;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(input)}`, async () => {
+      const [diff, err] = await this.diffFilesUseCase.execute(input);
+      if (err) throw err;
+      if (!diff) throw new Error('DiffFilesUseCase returned no diff');
+      return this.formatter.toDiffFilesResponse(diff);
+    });
+
+    if (error) throw error;
+    return result;
   }
 
-  @Mutation({
-    input: ApplySuggestionsInput,
-    output: ApplySuggestionsResponse,
+  @Subscription({
+    input: SubscribeFolderChangesInput,
+    output: CoworkResponseDto.FolderChangeEvent,
   })
-  async applySuggestions(@Input() input: { picks: Array<{ path: string; kind: string }> }) {
-    this.logger.info(`input=${JSON.stringify({ count: input.picks.length })}`);
-    try {
-      const result = await this.applySuggestionsUseCase.execute(input);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
-  }
-
-  @Mutation({
-    input: MarkPathSeenInput,
-    output: CoworkResponseDto.MarkPathSeenResponse,
-  })
-  async markPathSeen(@Input() input: { path: string }) {
+  async *subscribeFolderChanges(@Input() input: { path: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
     try {
-      const result = await this.markPathSeenUseCase.execute(input.path);
+      yield* this.subscribeFolderChangesUseCase.execute(input.path);
       this.logger.info('completed');
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
-  }
-
-  @Query({
-    output: CoworkResponseDto.SmartFoldersResponse,
-  })
-  async smartFolders() {
-    this.logger.info('input={}');
-    try {
-      const folders = await this.querySmartFoldersUseCase.execute();
-      const response = this.formatter.toSmartFoldersResponse(folders);
-      this.logger.info(`completed`);
-      return response;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

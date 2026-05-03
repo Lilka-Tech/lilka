@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { FileHasherContract } from '../contracts/file-hasher.contract';
 import { FilesystemContract } from '../contracts/filesystem.contract';
 import type { DiffFilesResult } from '../dtos/cowork.dto';
@@ -12,9 +14,8 @@ export class DiffFilesUseCase {
     private readonly hasher: FileHasherContract,
   ) {}
 
-  async execute(input: { pathA: string; pathB: string }): Promise<DiffFilesResult> {
-    this.logger.info(`input=${JSON.stringify(input)}`);
-    try {
+  async execute(input: { pathA: string; pathB: string }): Promise<Result<DiffFilesResult>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(input)}`, async () => {
       const [bufferA, bufferB, statA, statB] = await Promise.all([
         this.filesystem.readFile(input.pathA),
         this.filesystem.readFile(input.pathB),
@@ -24,18 +25,13 @@ export class DiffFilesUseCase {
 
       const [hashA, hashB] = await Promise.all([this.hasher.hash(bufferA), this.hasher.hash(bufferB)]);
 
-      const result: DiffFilesResult = {
+      return {
         identical: hashA === hashB,
         hashA,
         hashB,
         sizeA: statA.size,
         sizeB: statB.size,
       };
-      this.logger.info(`completed identical=${result.identical}`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    });
   }
 }

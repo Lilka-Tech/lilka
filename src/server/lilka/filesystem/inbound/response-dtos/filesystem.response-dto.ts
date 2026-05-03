@@ -31,6 +31,7 @@ export class FilesystemResponseDto {
   static DeleteDirectoryResponse = z.object({ success: z.boolean() });
   static CreateDirectoryResponse = z.object({ success: z.boolean() });
   static MoveFileResponse = z.object({ success: z.boolean() });
+  static CopyPathResponse = z.object({ success: z.boolean() });
 
   static SearchResultResponse = z.object({
     filePath: z.string(),
@@ -39,4 +40,12 @@ export class FilesystemResponseDto {
   });
 
   static SearchFilesResponse = z.array(FilesystemResponseDto.SearchResultResponse);
+
+  static WorkspaceChangeEventResponse = z.object({
+    path: z.string(),
+    version: z.number(),
+    eventCount: z.number(),
+    changedAt: z.string(),
+    changedPaths: z.array(z.string()),
+  });
 }

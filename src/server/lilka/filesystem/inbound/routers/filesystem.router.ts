@@ -1,6 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
+  CopyPathInput,
   CreateDirectoryInput,
   DeleteDirectoryInput,
   DeleteFileInput,
@@ -10,8 +11,10 @@ import {
   ReadFileBinaryInput,
   ReadFileInput,
   SearchFilesInput,
+  SubscribeWorkspaceChangesInput,
   WriteFileInput,
 } from '../../domain/dtos/filesystem.dto';
+import { CopyPathUseCase } from '../../domain/use-cases/copy-path.use-case';
 import { CreateDirectoryUseCase } from '../../domain/use-cases/create-directory.use-case';
 import { DeleteDirectoryUseCase } from '../../domain/use-cases/delete-directory.use-case';
 import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
@@ -21,8 +24,16 @@ import { MoveFileUseCase } from '../../domain/use-cases/move-file.use-case';
 import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
+import { SubscribeWorkspaceChangesUseCase } from '../../domain/use-cases/subscribe-workspace-changes.use-case';
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
 import { FilesystemResponseDto } from '../response-dtos/filesystem.response-dto';
+
+async function unwrapResult<T>(resultPromise: Promise<[T | null, Error | null]>, emptyMessage: string): Promise<T> {
+  const [result, error] = await resultPromise;
+  if (error) throw error;
+  if (result === null) throw new Error(emptyMessage);
+  return result;
+}
 
 @Router({ alias: 'filesystemRouter' })
 export class FilesystemRouter {
@@ -37,7 +48,9 @@ export class FilesystemRouter {
     private readonly deleteDirectoryUseCase: DeleteDirectoryUseCase,
     private readonly createDirectoryUseCase: CreateDirectoryUseCase,
     private readonly moveFileUseCase: MoveFileUseCase,
+    private readonly copyPathUseCase: CopyPathUseCase,
     private readonly searchFilesUseCase: SearchFilesUseCase,
+    private readonly subscribeWorkspaceChangesUseCase: SubscribeWorkspaceChangesUseCase,
   ) {}
 
   @Query({
@@ -47,7 +60,7 @@ export class FilesystemRouter {
   async listDirectory(@Input() data: { path: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.listDirectoryUseCase.execute(data.path);
+      const result = await unwrapResult(this.listDirectoryUseCase.execute(data.path), 'ListDirectoryUseCase returned no entries');
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -79,7 +92,7 @@ export class FilesystemRouter {
   async readFileBinary(@Input() data: { path: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.readFileBinaryUseCase.execute(data.path);
+      const result = await unwrapResult(this.readFileBinaryUseCase.execute(data.path), 'ReadFileBinaryUseCase returned no file');
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -95,7 +108,7 @@ export class FilesystemRouter {
   async getFileStat(@Input() data: { path: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.getFileStatUseCase.execute(data.path);
+      const result = await unwrapResult(this.getFileStatUseCase.execute(data.path), 'GetFileStatUseCase returned no stat');
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -184,6 +197,22 @@ export class FilesystemRouter {
     }
   }
 
+  @Mutation({
+    input: CopyPathInput,
+    output: FilesystemResponseDto.CopyPathResponse,
+  })
+  async copyPath(@Input() data: { source: string; destination: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    try {
+      const result = await this.copyPathUseCase.execute(data.source, data.destination);
+      this.logger.info(`completed`);
+      return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
   @Query({
     input: SearchFilesInput,
     output: FilesystemResponseDto.SearchFilesResponse,
@@ -194,6 +223,21 @@ export class FilesystemRouter {
       const result = await this.searchFilesUseCase.execute(input.path, input.query);
       this.logger.info(`completed`);
       return result;
+    } catch (err) {
+      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }
+
+  @Subscription({
+    input: SubscribeWorkspaceChangesInput,
+    output: FilesystemResponseDto.WorkspaceChangeEventResponse,
+  })
+  async *subscribeWorkspaceChanges(@Input() input: { path: string }) {
+    this.logger.info(`input=${JSON.stringify(input)}`);
+    try {
+      yield* this.subscribeWorkspaceChangesUseCase.execute(input.path);
+      this.logger.info(`completed`);
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;

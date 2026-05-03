@@ -4,7 +4,7 @@ import { relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
-export const ALLOWED_BASE_PATHS: readonly string[] = [process.cwd(), homedir()];
+export const ALLOWED_BASE_PATHS: readonly string[] = ['/', process.cwd(), homedir()];
 const MAX_PATH_LENGTH = 4096;
 const DENYLISTED_SEGMENTS: readonly string[] = ['.ssh', '.aws', '.gnupg', '.gitconfig'];
 
