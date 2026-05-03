@@ -60,7 +60,6 @@ describe('LilkaPackageSchema', () => {
       name: 'Test Agency',
       description: 'A test agency',
       outputFormat: 'md',
-      enableDirectChat: false,
       steps: [
         {
           name: 'Step 1',
@@ -154,7 +153,6 @@ describe('LilkaPackageSchema', () => {
               name: 'Sub Agency',
               description: 'A nested agency',
               outputFormat: 'md',
-              enableDirectChat: false,
               steps: [],
             },
             parallelChildren: [],

@@ -14,7 +14,6 @@ function makeValidAgencyPackage(): LilkaPackage {
       name: 'Test',
       description: 'Test',
       outputFormat: 'md',
-      enableDirectChat: false,
       steps: [
         {
           name: 'Step 1',

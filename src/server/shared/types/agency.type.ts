@@ -4,9 +4,13 @@ export interface SharedAgencyStep {
   description?: string | null;
   order: number;
   agent?: { id: string; name?: string | null } | null;
+  subAgency?: { id: string; name?: string | null } | null;
+  parentId?: string | null;
+  numberOfReexecutions?: number | null;
   isQualityGate?: boolean;
   returnToStepId?: string | null;
   maxRetries?: number;
+  parallelChildren?: SharedAgencyStep[];
 }
 
 export interface SharedAgency {
@@ -17,6 +21,5 @@ export interface SharedAgency {
   outputFormat?: string;
   parentAgencyId?: string | null;
   triggerFolder?: string | null;
-  enableDirectChat?: boolean;
   steps: SharedAgencyStep[];
 }

@@ -96,7 +96,6 @@ describe('Property 1: Detecção de ambiente Electron é robusta', () => {
           expect(result).toBeNull();
         } else {
           // Any non-nullish value assigned to window.electronAPI → returned as-is
-          // biome-ignore lint: test assertion needs flexible typing for property-based test
           expect(result).toEqual(apiState as ElectronAPI | null);
         }
       }),

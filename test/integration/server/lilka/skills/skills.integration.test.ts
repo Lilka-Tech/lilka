@@ -33,12 +33,12 @@ describe('Skill use-cases integration', () => {
   let skillId: string;
 
   it('creates a skill', async () => {
-    const skill = await createSkill.execute({
+    const [skill, error] = await createSkill.execute({
       name: 'TestSkill',
       description: 'A test skill',
     });
-    if (!skill) {
-      throw new Error('Expected skill to be created');
+    if (error || !skill) {
+      throw error ?? new Error('Expected skill to be created');
     }
     expect(skill.id).toBeDefined();
     expect(skill.name).toBe('TestSkill');
@@ -46,12 +46,14 @@ describe('Skill use-cases integration', () => {
   });
 
   it('finds all skills', async () => {
-    const all = await querySkills.execute();
-    expect(all.length).toBeGreaterThanOrEqual(1);
+    const [all, allError] = await querySkills.execute();
+    if (allError) throw allError;
+    expect(all!.length).toBeGreaterThanOrEqual(1);
   });
 
   it('finds by id', async () => {
-    const found = await querySkillById.execute(skillId);
+    const [found, findError] = await querySkillById.execute(skillId);
+    if (findError) throw findError;
     expect(found).not.toBeNull();
     expect(found!.name).toBe('TestSkill');
   });
@@ -63,14 +65,15 @@ describe('Skill use-cases integration', () => {
   });
 
   it('updates a skill', async () => {
-    const updated = await updateSkill.execute({ id: skillId, description: 'Updated desc' });
+    const [updated, updateError] = await updateSkill.execute({ id: skillId, description: 'Updated desc' });
+    if (updateError) throw updateError;
     expect(updated).not.toBeNull();
     expect(updated!.description).toBe('Updated desc');
   });
 
   it('deletes a skill', async () => {
     await deleteSkill.execute(skillId);
-    const found = await querySkillById.execute(skillId);
+    const [found] = await querySkillById.execute(skillId);
     expect(found).toBeNull();
   });
 });

@@ -353,8 +353,309 @@ describe('ExecuteTaskUseCase', () => {
     expect(task.output).toContain('Bypass de condição aplicado');
     expect(task.output).toContain('Review Gate: falhou 3/3 tentativa(s)');
     expect(publishedChunks.filter((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false)).toHaveLength(3);
-    expect(task.stepExecutions.find((record: any) => record.stepId === 'review')?.attempt).toBe(3);
+    expect(task.stepExecutions.filter((record: any) => record.stepId === 'review')).toHaveLength(3);
+    expect([...task.stepExecutions].reverse().find((record: any) => record.stepId === 'review')?.attempt).toBe(3);
     expect(task.stepExecutions.find((record: any) => record.stepId === 'final')?.output).toContain('Bypass de condição aplicado');
+  });
+
+  it('records every loop iteration as a distinct step attempt', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'ideia inicial',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+
+    const streamCalls: any[] = [];
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamCalls.push(input);
+          const output = `${input.userPrompt} -> refinado ${streamCalls.length}`;
+          yield { type: 'text-delta', textDelta: output } as any;
+          return output;
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      abortRegistry as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { serialize: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(streamCalls).toHaveLength(3);
+    expect(streamCalls[1].userPrompt).toContain('refinado 1');
+    expect(streamCalls[2].userPrompt).toContain('refinado 2');
+    expect(task.output).toContain('refinado 3');
+    expect(task.stepExecutions.filter((record: any) => record.stepId === 'refine').map((record: any) => record.attempt)).toEqual([1, 2, 3]);
+    expect(task.stepExecutions.filter((record: any) => record.stepId === 'refine').map((record: any) => record.output)).toEqual([
+      'ideia inicial -> refinado 1',
+      'ideia inicial -> refinado 1 -> refinado 2',
+      'ideia inicial -> refinado 1 -> refinado 2 -> refinado 3',
+    ]);
+  });
+
+  it('executes sub-agencies and records the parent and nested step history', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'briefing',
+      output: null,
+      agencyId: 'root-agency',
+      agency: { id: 'root-agency' },
+      stepExecutions: [],
+    } as any;
+
+    const streamCalls: any[] = [];
+    const agencies: Record<string, any> = {
+      'root-agency': {
+        id: 'root-agency',
+        steps: [{ id: 'delegate', name: 'Delegar', order: 0, subAgency: { id: 'sub-agency', name: 'Sub agência' } }],
+      },
+      'sub-agency': {
+        id: 'sub-agency',
+        steps: [{ id: 'sub-step', name: 'Executar subagência', order: 0, agent: { id: 'sub-agent', name: 'Sub Agent' } }],
+      },
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          streamCalls.push(input);
+          yield { type: 'text-delta', textDelta: `sub output: ${input.userPrompt}` } as any;
+          return `sub output: ${input.userPrompt}`;
+        },
+      } as any,
+      {
+        queryAgencyById: async (id: string) => [agencies[id], agencies[id] ? null : new Error('missing')],
+      } as any,
+      { publish: () => {} } as any,
+      abortRegistry as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { serialize: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(streamCalls.map((call) => call.agentId)).toEqual(['sub-agent']);
+    expect(task.output).toBe('sub output: briefing');
+    expect(task.stepExecutions.map((record: any) => record.stepId)).toEqual(['delegate', 'sub-step']);
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'delegate')?.output).toBe('sub output: briefing');
+  });
+
+  it('runs parallel child agents concurrently and combines their outputs', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'base',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+
+    const started: string[] = [];
+
+    const waitForBothBranches = async () => {
+      const deadline = Date.now() + 300;
+      while (started.length < 2 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      if (started.length < 2) throw new Error('parallel branches did not overlap');
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          started.push(input.agentId);
+          await waitForBothBranches();
+          const output = `out:${input.agentId}`;
+          yield { type: 'text-delta', textDelta: output } as any;
+          return output;
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [
+              {
+                id: 'parallel',
+                name: 'Paralelo',
+                order: 0,
+                parallelChildren: [
+                  { id: 'branch-a', name: 'Branch A', order: 0, parentId: 'parallel', agent: { id: 'agent-a', name: 'A' } },
+                  { id: 'branch-b', name: 'Branch B', order: 1, parentId: 'parallel', agent: { id: 'agent-b', name: 'B' } },
+                ],
+              },
+            ],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      abortRegistry as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { serialize: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(started.sort()).toEqual(['agent-a', 'agent-b']);
+    expect(task.output).toContain('[Branch A]');
+    expect(task.output).toContain('out:agent-a');
+    expect(task.output).toContain('[Branch B]');
+    expect(task.output).toContain('out:agent-b');
+    expect(task.stepExecutions.map((record: any) => record.stepId)).toEqual(['parallel', 'branch-a', 'branch-b']);
+  });
+
+  it('aborts sibling parallel branches when one branch fails', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'base',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+
+    const registry = new TaskAbortRegistryService(createPinoLoggerMock() as any);
+    const started: string[] = [];
+    let slowBranchSawAbort = false;
+
+    const waitForBothBranches = async () => {
+      const deadline = Date.now() + 300;
+      while (started.length < 2 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      if (started.length < 2) throw new Error('parallel branches did not overlap');
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => ({ ...task }),
+        update: async (input: any) => {
+          if (input.stepId) task.stepId = input.stepId;
+          if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+          if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        },
+        updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+          task.status = status as any;
+          task.output = output ?? null;
+        },
+        updateExecutionMetrics: async () => {},
+      } as any,
+      {
+        generateStream: async function* (input: any) {
+          started.push(input.agentId);
+          await waitForBothBranches();
+          if (input.agentId === 'agent-fail') {
+            throw new Error('branch exploded');
+          }
+          await new Promise((_resolve, reject) => {
+            input.abortSignal.addEventListener(
+              'abort',
+              () => {
+                slowBranchSawAbort = true;
+                reject(new Error('aborted'));
+              },
+              { once: true },
+            );
+          });
+          return 'never';
+        },
+      } as any,
+      {
+        queryAgencyById: async () => [
+          {
+            id: 'a-1',
+            steps: [
+              {
+                id: 'parallel',
+                name: 'Paralelo',
+                order: 0,
+                parallelChildren: [
+                  { id: 'branch-fail', name: 'Branch Fail', order: 0, parentId: 'parallel', agent: { id: 'agent-fail', name: 'Fail' } },
+                  { id: 'branch-slow', name: 'Branch Slow', order: 1, parentId: 'parallel', agent: { id: 'agent-slow', name: 'Slow' } },
+                ],
+              },
+            ],
+          },
+          null,
+        ],
+      } as any,
+      { publish: () => {} } as any,
+      registry as any,
+      { publish: () => {}, publishChunk: () => {} } as any,
+      { serialize: () => null } as any,
+    );
+
+    await useCase.execute(task.id);
+
+    expect(task.status).toBe('failed');
+    expect(task.output).toBeNull();
+    expect(slowBranchSawAbort).toBe(true);
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-fail')?.status).toBe('failed');
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-slow')?.status).toBe('failed');
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'parallel')?.status).toBe('failed');
   });
 
   it('emits task.updated event when status changes during execution', async () => {

@@ -25,9 +25,9 @@ afterAll(async () => {
 
 describe('Skills E2E', () => {
   it('creates, queries, and deletes a skill', async () => {
-    const skill = await createSkill.execute({ name: 'E2ESkill', description: 'e2e test skill' });
-    if (!skill) {
-      throw new Error('Expected skill to be created');
+    const [skill, error] = await createSkill.execute({ name: 'E2ESkill', description: 'e2e test skill' });
+    if (error || !skill) {
+      throw error ?? new Error('Expected skill to be created');
     }
     expect(skill.id).toBeDefined();
 
@@ -35,7 +35,7 @@ describe('Skills E2E', () => {
     expect(found).not.toBeNull();
 
     await deleteSkill.execute(skill.id);
-    const afterDelete = await querySkillById.execute(skill.id);
+    const [afterDelete] = await querySkillById.execute(skill.id);
     expect(afterDelete).toBeNull();
   });
 });

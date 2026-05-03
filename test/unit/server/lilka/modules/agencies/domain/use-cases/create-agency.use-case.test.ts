@@ -17,39 +17,39 @@ describe('CreateAgencyUseCase', () => {
     } as any;
 
     const queryById = {
-      execute: async (id: string) => ({ id, name: 'Test', steps: [] }),
+      execute: async (id: string) => [{ id, name: 'Test', steps: [] }, null],
     } as any;
 
     const useCase = new CreateAgencyUseCase(makeLogger(), repo, queryById);
 
-    const result = await useCase.execute({
+    const [result, err] = await useCase.execute({
       name: 'Test',
       description: 'desc',
       outputPath: '/out',
       outputFormat: 'md',
-      enableDirectChat: false,
     });
 
+    expect(err).toBeNull();
     expect(savedData.name).toBe('Test');
     expect((result as any).steps).toHaveLength(0);
-    expect(result.id).toBe('new-id');
+    expect(result!.id).toBe('new-id');
   });
 
   it('throws NotFoundException if reload returns null', async () => {
     const repo = {
       create: async (data: any) => ({ ...data, id: 'orphan' }),
     } as any;
-    const queryById = { execute: async () => null } as any;
+    const queryById = { execute: async () => [null, null] } as any;
 
     const useCase = new CreateAgencyUseCase(makeLogger(), repo, queryById);
 
-    await expect(
-      useCase.execute({
-        name: 'x',
-        description: 'y',
-        outputFormat: 'md',
-        enableDirectChat: false,
-      }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    const [result, err] = await useCase.execute({
+      name: 'x',
+      description: 'y',
+      outputFormat: 'md',
+    });
+
+    expect(result).toBeNull();
+    expect(err).toBeInstanceOf(NotFoundException);
   });
 });

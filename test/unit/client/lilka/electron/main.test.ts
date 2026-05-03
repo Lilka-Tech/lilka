@@ -59,6 +59,10 @@ const mockIpcRenderer = {
   invoke: mock(async (_channel: string) => '1.0.0'),
 };
 
+const mockShell = {
+  openPath: mock(async (_path: string) => ''),
+};
+
 // Register the electron mock BEFORE importing main.ts
 // Include ALL electron exports to avoid cross-file mock conflicts in Bun
 mock.module('electron', () => ({
@@ -68,12 +72,14 @@ mock.module('electron', () => ({
     ipcMain: mockIpcMain,
     contextBridge: mockContextBridge,
     ipcRenderer: mockIpcRenderer,
+    shell: mockShell,
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
   ipcMain: mockIpcMain,
   contextBridge: mockContextBridge,
   ipcRenderer: mockIpcRenderer,
+  shell: mockShell,
 }));
 
 // --- Helpers ---

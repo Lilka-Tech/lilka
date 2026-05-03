@@ -27,7 +27,7 @@ describe('AgentRouter', () => {
 
   it('delegates queryAgentById to use-case', async () => {
     const router = buildRouter({
-      queryAgentById: { execute: async (id: string) => ({ id, name: 'Test' }) },
+      queryAgentById: { execute: async (id: string) => [{ id, name: 'Test' }, null] },
     });
 
     const result = await router.queryAgentById({ id: '1' });

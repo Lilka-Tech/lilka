@@ -14,4 +14,36 @@ describe('TaskStreamService', () => {
     const { value } = await (iterator as any).next();
     expect((value as any).id).toBe('t-1');
   });
+
+  it('filters task updates by agency id', async () => {
+    const service = new TaskStreamService(createPinoLoggerMock() as any);
+    const iterator = service.subscribe({ agencyId: 'agency-a' });
+
+    setTimeout(() => {
+      service.publish({ id: 't-other', status: 'running', agencyId: 'agency-b' } as any);
+      service.publish({ id: 't-match', status: 'running', agencyId: 'agency-a' } as any);
+    }, 10);
+
+    const { value } = await (iterator as any).next();
+    expect((value as any).id).toBe('t-match');
+  });
+
+  it('closes progress subscriptions after terminal chunks', async () => {
+    const service = new TaskStreamService(createPinoLoggerMock() as any);
+    const iterator = service.subscribeToProgress('t-1');
+
+    setTimeout(() => {
+      service.publishChunk({ taskId: 't-1', type: 'text-delta', text: 'partial' });
+      service.publishChunk({ taskId: 't-1', type: 'done' });
+      service.publishChunk({ taskId: 't-1', type: 'text-delta', text: 'late' });
+    }, 10);
+
+    const first = await (iterator as any).next();
+    const second = await (iterator as any).next();
+    const terminal = await (iterator as any).next();
+
+    expect(first.value.type).toBe('text-delta');
+    expect(second.value.type).toBe('done');
+    expect(terminal.done).toBe(true);
+  });
 });

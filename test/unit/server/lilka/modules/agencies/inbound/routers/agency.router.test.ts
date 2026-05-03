@@ -19,12 +19,12 @@ type UseCaseOverrides = {
 const buildRouter = (overrides: UseCaseOverrides = {}) =>
   new AgencyRouter(
     createPinoLoggerMock() as any,
-    overrides.queryAgencies ?? ({ execute: async () => [] } as any),
-    overrides.queryAgencyById ?? ({ execute: async () => null } as any),
-    overrides.createAgency ?? ({ execute: async () => ({}) } as any),
-    overrides.updateAgency ?? ({ execute: async () => null } as any),
-    overrides.deleteAgency ?? ({ execute: async () => undefined } as any),
-    overrides.writeAgencyOutput ?? ({ execute: async () => undefined } as any),
+    overrides.queryAgencies ?? ({ execute: async () => [[], null] } as any),
+    overrides.queryAgencyById ?? ({ execute: async () => [null, null] } as any),
+    overrides.createAgency ?? ({ execute: async () => [{}, null] } as any),
+    overrides.updateAgency ?? ({ execute: async () => [null, null] } as any),
+    overrides.deleteAgency ?? ({ execute: async () => [undefined, null] } as any),
+    overrides.writeAgencyOutput ?? ({ execute: async () => [undefined, null] } as any),
     agencyFormatter,
     domainErrorMapper,
   );
@@ -33,7 +33,7 @@ describe('AgencyRouter', () => {
   it('delegates queryAgencies to use-case', async () => {
     const mockResult = [{ id: '1', name: 'Test' }] as any[];
     const router = buildRouter({
-      queryAgencies: { execute: async () => mockResult },
+      queryAgencies: { execute: async () => [mockResult, null] },
     });
 
     const result = await router.queryAgencies();
@@ -43,10 +43,10 @@ describe('AgencyRouter', () => {
   it('delegates createAgency to use-case', async () => {
     const input = { name: 'New', description: 'desc', outputPath: '/out' };
     const router = buildRouter({
-      createAgency: { execute: async (data: any) => ({ ...data, id: '1' }) },
+      createAgency: { execute: async (data: any) => [{ ...data, id: '1' }, null] },
     });
 
     const result = await router.createAgency(input as any);
-    expect(result.name).toBe('New');
+    expect(result!.name).toBe('New');
   });
 });

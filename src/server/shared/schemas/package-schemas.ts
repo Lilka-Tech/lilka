@@ -60,7 +60,6 @@ export interface PackageAgencyType {
   name: string;
   description: string;
   outputFormat: 'md' | 'txt' | 'json';
-  enableDirectChat: boolean;
   steps: PackageStepType[];
 }
 
@@ -85,7 +84,6 @@ export const PackageAgencySchema: z.ZodType<PackageAgencyType> = z.lazy(() =>
     name: z.string().min(1),
     description: z.string(),
     outputFormat: z.enum(['md', 'txt', 'json']),
-    enableDirectChat: z.boolean(),
     steps: z.array(PackageStepSchema),
   }),
 );

@@ -10,8 +10,8 @@ describe('file.util', () => {
     expect(result).toContain('package.json');
   });
 
-  it('throws for paths outside allowed base', () => {
-    expect(() => service.validatePath('/etc/passwd')).toThrow('not allowed');
+  it('throws for paths in denylisted directories', () => {
+    expect(() => service.validatePath('~/.ssh/id_rsa')).toThrow('denied');
   });
 
   it('formats directory entries', () => {

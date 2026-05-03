@@ -11,7 +11,6 @@ describe('AgencyPackageMapper', () => {
       description: 'A test workflow',
       outputPath: '/Users/test/output',
       outputFormat: 'md',
-      enableDirectChat: true,
       triggerFolder: '/Users/test/watch',
       parentAgencyId: null,
       steps: [
@@ -38,7 +37,6 @@ describe('AgencyPackageMapper', () => {
 
     expect(result.name).toBe('My Workflow');
     expect(result.outputFormat).toBe('md');
-    expect(result.enableDirectChat).toBe(true);
     expect(result.steps).toHaveLength(1);
     expect(result.steps[0].agentRef).toBe('Turbo');
     expect(result.steps[0].subAgency).toBeNull();

@@ -28,23 +28,26 @@ afterAll(async () => {
 
 describe('Agencies E2E', () => {
   it('creates, queries, updates, and deletes agency', async () => {
-    const agency = await createAgency.execute({
+    const [agency, createErr] = await createAgency.execute({
       name: 'E2E Agency',
       description: 'test',
       outputPath: '/tmp',
       outputFormat: 'md',
-      enableDirectChat: false,
     });
-    expect(agency.id).toBeDefined();
+    expect(createErr).toBeNull();
+    expect(agency!.id).toBeDefined();
 
-    const all = await queryAgencies.execute();
-    expect(all.length).toBeGreaterThanOrEqual(1);
+    const [all, queryErr] = await queryAgencies.execute();
+    expect(queryErr).toBeNull();
+    expect(all!.length).toBeGreaterThanOrEqual(1);
 
-    const updated = await updateAgency.execute({ id: agency.id, name: 'Updated' });
+    const [updated, updateErr] = await updateAgency.execute({ id: agency!.id, name: 'Updated' });
+    expect(updateErr).toBeNull();
     expect(updated!.name).toBe('Updated');
 
-    await deleteAgency.execute(agency.id);
-    const found = await queryAgencyById.execute(agency.id);
+    await deleteAgency.execute(agency!.id);
+    const [found, findErr] = await queryAgencyById.execute(agency!.id);
+    expect(findErr).toBeNull();
     expect(found).toBeNull();
   });
 });

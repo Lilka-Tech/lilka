@@ -3,13 +3,12 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import rawBody from 'fastify-raw-body';
 import { Logger } from 'nestjs-pino';
-import { CreateNestAppOptions } from '../types/nest-options.type';
+import type { CreateNestAppOptions } from '../types/nest-options.type';
 
 export class CreateNestAppHelper {
   static async create<TModule>(module: TModule, options: CreateNestAppOptions = {}): Promise<NestFastifyApplication> {
     const app = await NestFactory.create<NestFastifyApplication>(module as Parameters<typeof NestFactory.create>[0], new FastifyAdapter(), {
       bufferLogs: options.bufferLogs ?? true,
-      logger: options.logLevels ?? ['log', 'error', 'warn', 'debug', 'verbose'],
     });
 
     await app.register(rawBody, {
@@ -19,7 +18,7 @@ export class CreateNestAppHelper {
       runFirst: true,
     });
 
-    app.useLogger(app.get(Logger));
+    app.useLogger(options.logLevels ?? app.get(Logger));
 
     app.enableCors({
       origin: true,
@@ -37,11 +36,7 @@ export class CreateNestAppHelper {
       );
     }
 
-    app.enableShutdownHooks();
-
-    if (options.configure) {
-      await options.configure(app);
-    }
+    await options.configure?.(app);
 
     return app;
   }

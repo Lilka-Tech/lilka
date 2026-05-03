@@ -181,7 +181,6 @@ describe('AppearanceService', () => {
           workspaceNavPlacement: 'left',
           codeActivityPlacement: 'left',
           codeChatPlacement: 'right',
-          codePanelPlacement: 'bottom',
         }) as never,
     });
 
@@ -454,7 +453,6 @@ describe('AppearanceService', () => {
           workspaceNavPlacement: 'left',
           codeActivityPlacement: 'left',
           codeChatPlacement: 'right',
-          codePanelPlacement: 'bottom',
         }) as never,
     });
 

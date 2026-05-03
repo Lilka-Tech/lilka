@@ -219,7 +219,7 @@ describe('AppearanceService — Marketplace', () => {
   });
 
   test('returns already-installed warning when extension is already installed', async () => {
-    const installedExtension = {
+    const staleExtension = {
       id: 'lilka.catalog-crisp-appearance',
       publisher: 'lilka',
       name: 'catalog-crisp-appearance',
@@ -230,19 +230,27 @@ describe('AppearanceService — Marketplace', () => {
       productIconThemes: [],
       enabled: true,
     };
+    const refreshedExtension = {
+      ...staleExtension,
+      displayName: 'Crisp Appearance Pack',
+      iconThemes: [{ id: 'lilka.catalog-crisp-icons', label: 'Crisp Icons', sourceExtensionId: 'lilka.catalog-crisp-appearance', capabilities: {} }],
+    };
 
     const service = createAppearanceService(
       {},
       {
         listAppearanceExtensions: async () => localCatalogExtensions,
-        findInstallCandidate: async () => ({ extension: localCatalogExtensions[0], installedExtension, warnings: [] }),
+        findInstallCandidate: async () => ({ extension: localCatalogExtensions[0], installedExtension: refreshedExtension, warnings: [] }),
       },
     );
 
-    await service.upsertInstalledAppearanceExtension(installedExtension);
+    await service.upsertInstalledAppearanceExtension(staleExtension);
     const result = await service.installMarketplaceAppearanceExtension({ id: 'lilka.catalog-crisp-appearance' });
+    const installed = await service.listInstalledAppearanceExtensions();
 
     expect(result.warnings).toContain('Appearance extension is already installed.');
+    expect(result.extension.displayName).toBe('Crisp Appearance Pack');
+    expect(installed.find((extension) => extension.id === 'lilka.catalog-crisp-appearance')?.iconThemes).toHaveLength(1);
   });
 
   test('rejects install when extension is not found in catalog', async () => {

@@ -54,6 +54,17 @@ describe('ToolDiscoveryService', () => {
       },
       execute: async ({ url }: { url: string }) => [{ type: 'text', text: `fetched ${url}` }],
     },
+    free_web_search_search: {
+      name: 'free_web_search_search',
+      description: 'Search the web using DuckDuckGo HTML results',
+      group: 'mcp',
+      parametersSchema: {
+        type: 'object',
+        properties: { query: { type: 'string' } },
+        required: ['query'],
+      },
+      execute: async ({ query }: { query: string }) => [{ type: 'text', text: `searched ${query}` }],
+    },
   };
 
   const mockRegistry = {
@@ -140,6 +151,34 @@ describe('ToolDiscoveryService', () => {
       expect(results[0].name).toBe('list_agencies');
     });
 
+    it('discovers skill catalog tools through progressive discovery', () => {
+      const skillTool = {
+        name: 'search_skills',
+        description: 'Search installed and remote skills by keyword',
+        group: 'skills',
+        parametersSchema: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+        },
+        execute: async () => [],
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        {
+          ...mockRegistry,
+          get: (name: string) => (name === 'search_skills' ? skillTool : mockRegistry.get(name)),
+          getAll: () => ({ ...registryTools, search_skills: skillTool }),
+          values: () => [...Object.values(registryTools), skillTool],
+        } as any,
+        mockDispatcher,
+      );
+
+      const results = service.search('skill', true, [...allPermissions, 'search_skills']);
+
+      expect(results.map((result) => result.name)).toContain('search_skills');
+      expect(results.find((result) => result.name === 'search_skills')?.parameters).toHaveProperty('properties');
+    });
+
     it('does not expose MCP tools through general search', () => {
       const service = createService();
       const results = service.search('fetch', false, ['fetch_fetch']);
@@ -187,6 +226,34 @@ describe('ToolDiscoveryService', () => {
       const service = createService();
       const result = await service.execute('list_agencies', {}, allPermissions);
       expect(result).toEqual([]);
+    });
+
+    it('executes skill catalog tools by name through execute_tool permissions', async () => {
+      const skillTool = {
+        name: 'read_skill',
+        description: 'Read a file from a skill',
+        group: 'skills',
+        parametersSchema: {
+          type: 'object',
+          properties: { ref: { type: 'string' } },
+          required: ['ref'],
+        },
+        execute: async ({ ref }: { ref: string }) => ({ name: 'Browser', path: 'SKILL.md', content: ref, scripts: [] }),
+      };
+      const service = new ToolDiscoveryService(
+        createPinoLoggerMock() as any,
+        {
+          ...mockRegistry,
+          get: (name: string) => (name === 'read_skill' ? skillTool : mockRegistry.get(name)),
+          getAll: () => ({ ...registryTools, read_skill: skillTool }),
+          values: () => [...Object.values(registryTools), skillTool],
+        } as any,
+        mockDispatcher,
+      );
+
+      const result = await service.execute('read_skill', { ref: 'installed:skill-1' }, [...allPermissions, 'read_skill']);
+
+      expect(result).toEqual({ name: 'Browser', path: 'SKILL.md', content: 'installed:skill-1', scripts: [] });
     });
 
     it('returns error for unknown tool', async () => {
@@ -295,6 +362,14 @@ describe('ToolDiscoveryService', () => {
       const results = service.findMcp('fetch', true, ['fetch']);
 
       expect(results[0].parameters).toHaveProperty('properties');
+    });
+
+    it('matches hyphenated MCP server names against normalized tool prefixes', () => {
+      const service = createService();
+      const results = service.findMcp('free-web-search', true, ['free-web-search']);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].name).toBe('free_web_search_search');
     });
 
     it('does not expose MCP tools from unattached servers', () => {

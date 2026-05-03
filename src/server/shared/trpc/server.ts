@@ -27,11 +27,11 @@ import { AttachmentResponseDto } from "../../lilka/attachments/inbound/routers/.
 import { MutationCreateCheckoutSessionInput, CreateCheckoutSessionResponse, CancelSubscriptionResponse } from "../../lilka/billing/inbound/routers/../../domain/dtos/billing.dto";
 import { CommandResponseDto } from "@/server/lilka/commands/inbound/response-dtos/command.response-dto";
 import { QueryCommandByIdInput, QueryCommandsByAgentInput, MutationCreateCommandInput, MutationUpdateCommandInput, MutationDeleteCommandInput } from "@/server/lilka/commands/domain/dtos/command.dto";
+import { QueryConversationsInput, QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, MutationCreateShareLinkInput, QueryResolveShareLinkInput, MutationForkFromShareInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
 import { ConversationResponseDto } from "@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto";
-import { QueryConversationByIdInput, MutationCreateConversationInput, MutationUpdateConversationInput, MutationDeleteConversationInput, MutationAppendMessageInput, MutationCreateShareLinkInput, QueryResolveShareLinkInput, MutationForkFromShareInput, SubscriptionStreamAssistantReplyInput } from "@/server/lilka/conversations/domain/dtos/conversation.dto";
-import { ListFolderEnrichedInput, ClassifyBatchInput, DiffFilesInput, ApplySuggestionsInput, ApplySuggestionsResponse, MarkPathSeenInput } from "../../lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
+import { ListFolderEnrichedInput, DiffFilesInput, SubscribeFolderChangesInput } from "../../lilka/cowork/inbound/routers/../../domain/dtos/cowork.dto";
 import { CoworkResponseDto } from "../../lilka/cowork/inbound/routers/../response-dtos/cowork.response-dto";
-import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, SearchFilesInput } from "../../lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
+import { ListDirectoryInput, ReadFileInput, ReadFileBinaryInput, FileStatInput, WriteFileInput, DeleteFileInput, DeleteDirectoryInput, CreateDirectoryInput, MoveFileInput, CopyPathInput, SearchFilesInput, SubscribeWorkspaceChangesInput } from "../../lilka/filesystem/inbound/routers/../../domain/dtos/filesystem.dto";
 import { FilesystemResponseDto } from "../../lilka/filesystem/inbound/routers/../response-dtos/filesystem.response-dto";
 import { CurrentBranchInput, StatusInput, StageFileInput, UnstageFileInput } from "../../lilka/git-status/inbound/routers/../../domain/dtos/git-status.dto";
 import { GitStatusResponseDto } from "../../lilka/git-status/inbound/routers/../response-dtos/git-status.response-dto";
@@ -45,15 +45,20 @@ import { ModelResponseDto } from "../../lilka/models/inbound/routers/../response
 import { QueryModelByIdInput, QueryModelsByProviderInput, MutationCreateModelInput, MutationUpdateModelInput } from "@/server/lilka/models/domain/dtos/model.dto";
 import { QueryExportInput, MutationImportPackageInput, MutationValidatePackageInput } from "../../lilka/packages/inbound/routers/../../domain/dtos/package.dto";
 import { PackageResponseDto } from "../../lilka/packages/inbound/routers/../response-dtos/package.response-dto";
+import { ProjectResponseDto } from "@/server/lilka/projects/inbound/response-dtos/project.response-dto";
+import { QueryProjectByIdInput, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput } from "@/server/lilka/projects/domain/dtos/project.dto";
 import { ProviderResponseDto } from "../../lilka/providers/inbound/routers/../response-dtos/provider.response-dto";
 import { QueryProviderByIdInput, MutationCreateProviderInput, MutationUpdateProviderInput, MutationDeleteProviderInput } from "@/server/lilka/providers/domain/dtos/provider.dto";
+import { RemoteAccessResponseDto } from "../../lilka/remote-access/inbound/routers/../response-dtos/remote-access.response-dto";
+import { UpdateRemoteAccessSettingsInput, SendTelegramTestMessageInput } from "../../lilka/remote-access/inbound/routers/../../domain/dtos/remote-access.dto";
 import { SkillGroupResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill-group.response-dto";
 import { CreateSkillGroupSchema, UpdateSkillGroupSchema, MutationDeleteSkillGroupInput } from "@/server/lilka/skills/domain/dtos/skill-group.dto";
 import { QuerySkillsInput, QuerySkillByIdInput, FindOnlineSkillsQueryInput, MutationCreateSkillInput, MutationUpdateSkillInput, MutationDeleteSkillInput, InstallSkillMutationInput, DeleteSkillFileMutationInput, QuerySkillFilesInput, CreateSkillFileSchema, UpdateSkillFileSchema, DeleteSkillFileByIdInput } from "@/server/lilka/skills/domain/dtos/skill.dto";
 import { SkillResponseDto } from "@/server/lilka/skills/inbound/response-dtos/skill.response-dto";
+import { SearchSkillCatalogInputSchema, ReadSkillCatalogInputSchema, InstallCatalogSkillInputSchema, ExecuteSkillCatalogScriptInputSchema } from "../../lilka/skills/inbound/routers/../../domain/dtos/skill-catalog.dto";
 import { StepResponseDto } from "@/server/lilka/steps/inbound/response-dtos/step.response-dto";
 import { QueryStepByIdInput, QueryStepsByAgencyInput, MutationCreateStepInput, MutationUpdateStepInput, MutationDeleteStepInput } from "@/server/lilka/steps/domain/dtos/step.dto";
-import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
+import { QueryTasksInput, QueryTaskByIdInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationUpdateTaskInput, MutationDeleteTaskInput, MutationRetryTaskInput, MutationCancelTaskInput, MutationStartTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, SubscriptionTasksUpdatedInput, SubscriptionTaskProgressInput } from "@/server/lilka/tasks/domain/dtos/task.dto";
 import { TaskResponseDto } from "@/server/lilka/tasks/inbound/response-dtos/task.response-dto";
 import { TerminalResponseDto } from "../../lilka/terminal/inbound/routers/../response-dtos/terminal.response-dto";
 import { CreateTerminalInput, TerminalWriteInput, TerminalResizeInput, TerminalDestroyInput, TerminalSubscribeInput } from "../../lilka/terminal/inbound/routers/../../domain/dtos/terminal.dto";
@@ -298,6 +303,7 @@ const appRouter = t.router({
     }),
   conversationRouter: t.router({
     queryConversations: publicProcedure
+      .input(QueryConversationsInput)
       .output(ConversationResponseDto.QueryConversationsOutput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryConversationById: publicProcedure
@@ -341,25 +347,14 @@ const appRouter = t.router({
       .input(ListFolderEnrichedInput)
       .output(CoworkResponseDto.ListFolderEnrichedResponse)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    classifyBatch: publicProcedure
-      .input(ClassifyBatchInput)
-      .output(CoworkResponseDto.ClassifyBatchResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     diffFiles: publicProcedure
       .input(DiffFilesInput)
       .output(CoworkResponseDto.DiffFilesResponse)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    applySuggestions: publicProcedure
-      .input(ApplySuggestionsInput)
-      .output(ApplySuggestionsResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    markPathSeen: publicProcedure
-      .input(MarkPathSeenInput)
-      .output(CoworkResponseDto.MarkPathSeenResponse)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    smartFolders: publicProcedure
-      .output(CoworkResponseDto.SmartFoldersResponse)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    subscribeFolderChanges: publicProcedure
+      .input(SubscribeFolderChangesInput)
+      .output(CoworkResponseDto.FolderChangeEvent)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   filesystemRouter: t.router({
     listDirectory: publicProcedure
@@ -398,10 +393,18 @@ const appRouter = t.router({
       .input(MoveFileInput)
       .output(FilesystemResponseDto.MoveFileResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    copyPath: publicProcedure
+      .input(CopyPathInput)
+      .output(FilesystemResponseDto.CopyPathResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     searchFiles: publicProcedure
       .input(SearchFilesInput)
       .output(FilesystemResponseDto.SearchFilesResponse)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeWorkspaceChanges: publicProcedure
+      .input(SubscribeWorkspaceChangesInput)
+      .output(FilesystemResponseDto.WorkspaceChangeEventResponse)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   gitRouter: t.router({
     currentBranch: publicProcedure
@@ -536,6 +539,51 @@ const appRouter = t.router({
       .output(PackageResponseDto.MutationValidatePackageResponse)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  projectRouter: t.router({
+    queryProjects: publicProcedure
+      .output(ProjectResponseDto.QueryProjectsOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProjectById: publicProcedure
+      .input(QueryProjectByIdInput)
+      .output(ProjectResponseDto.QueryProjectByIdOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createProject: publicProcedure
+      .input(MutationCreateProjectInput)
+      .output(ProjectResponseDto.MutationCreateProjectOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateProject: publicProcedure
+      .input(MutationUpdateProjectInput)
+      .output(ProjectResponseDto.MutationUpdateProjectOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteProject: publicProcedure
+      .input(MutationDeleteProjectInput)
+      .output(ProjectResponseDto.MutationDeleteProjectOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    linkAgent: publicProcedure
+      .input(MutationLinkAgentInput)
+      .output(ProjectResponseDto.MutationLinkAgentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unlinkAgent: publicProcedure
+      .input(MutationUnlinkAgentInput)
+      .output(ProjectResponseDto.MutationUnlinkAgentOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    linkAgency: publicProcedure
+      .input(MutationLinkAgencyInput)
+      .output(ProjectResponseDto.MutationLinkAgencyOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unlinkAgency: publicProcedure
+      .input(MutationUnlinkAgencyInput)
+      .output(ProjectResponseDto.MutationUnlinkAgencyOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    addConversation: publicProcedure
+      .input(MutationAddConversationInput)
+      .output(ProjectResponseDto.MutationAddConversationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    removeConversation: publicProcedure
+      .input(MutationRemoveConversationInput)
+      .output(ProjectResponseDto.MutationRemoveConversationOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   providerRouter: t.router({
     queryProviders: publicProcedure
       .output(ProviderResponseDto.QueryProvidersResponse)
@@ -558,6 +606,34 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     syncAllModels: publicProcedure
       .output(ProviderResponseDto.MutationSyncAllModelsResponse)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  remoteAccessRouter: t.router({
+    getStatus: publicProcedure
+      .output(RemoteAccessResponseDto.Status)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getSettings: publicProcedure
+      .output(RemoteAccessResponseDto.Settings)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateSettings: publicProcedure
+      .input(UpdateRemoteAccessSettingsInput)
+      .output(RemoteAccessResponseDto.Settings)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startTunnel: publicProcedure
+      .output(RemoteAccessResponseDto.TunnelStatus)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stopTunnel: publicProcedure
+      .output(RemoteAccessResponseDto.TunnelStatus)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startTelegramBot: publicProcedure
+      .output(RemoteAccessResponseDto.TelegramStatus)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    stopTelegramBot: publicProcedure
+      .output(RemoteAccessResponseDto.TelegramStatus)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    sendTelegramTestMessage: publicProcedure
+      .input(SendTelegramTestMessageInput)
+      .output(RemoteAccessResponseDto.Success)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   skillGroupRouter: t.router({
@@ -589,6 +665,22 @@ const appRouter = t.router({
     findOnlineSkills: publicProcedure
       .input(FindOnlineSkillsQueryInput)
       .output(SkillResponseDto.FindOnlineSkillsQueryOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchSkillCatalog: publicProcedure
+      .input(SearchSkillCatalogInputSchema)
+      .output(SkillResponseDto.SearchSkillCatalogOutput)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    readSkillCatalogFile: publicProcedure
+      .input(ReadSkillCatalogInputSchema)
+      .output(SkillResponseDto.ReadSkillCatalogOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installCatalogSkill: publicProcedure
+      .input(InstallCatalogSkillInputSchema)
+      .output(SkillResponseDto.InstallCatalogSkillOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    executeSkillCatalogScript: publicProcedure
+      .input(ExecuteSkillCatalogScriptInputSchema)
+      .output(SkillResponseDto.ExecuteSkillCatalogScriptOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     createSkill: publicProcedure
       .input(MutationCreateSkillInput)
@@ -692,15 +784,21 @@ const appRouter = t.router({
       .input(MutationCancelTaskInput)
       .output(TaskResponseDto.MutationCancelTaskOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    startTask: publicProcedure
+      .input(MutationStartTaskInput)
+      .output(TaskResponseDto.MutationStartTaskOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAgentUsage: publicProcedure
       .input(QueryAgentUsageInput)
       .output(QueryAgentUsageOutput)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeToTasks: publicProcedure
       .input(SubscriptionTasksUpdatedInput)
+      .output(TaskResponseDto.TaskResponse)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeToTaskProgress: publicProcedure
       .input(SubscriptionTaskProgressInput)
+      .output(TaskResponseDto.TaskProgressResponse)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   terminalRouter: t.router({
@@ -725,6 +823,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribe: publicProcedure
       .input(TerminalSubscribeInput)
+      .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    subscribeSessions: publicProcedure
+      .output(TerminalResponseDto.TerminalSessionListResponse)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   toolGroupRouter: t.router({

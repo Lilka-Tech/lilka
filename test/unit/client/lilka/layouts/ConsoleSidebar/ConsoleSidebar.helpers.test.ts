@@ -48,6 +48,13 @@ describe('ConsoleSidebar helpers', () => {
     expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'tools' && item.label === 'Tools')).toBe(true);
   });
 
+  it('does not include agent or agency management in console navigation', () => {
+    const navIds = CONSOLE_NAV_ITEMS.map((item) => item.id as string);
+
+    expect(navIds.includes('agents')).toBe(false);
+    expect(navIds.includes('agencies')).toBe(false);
+  });
+
   it('persists appearance as the selected console nav', () => {
     writeStoredConsoleNav('appearance');
 
@@ -59,6 +66,14 @@ describe('ConsoleSidebar helpers', () => {
     globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'settings');
 
     expect(readStoredConsoleNav()).toBe('appearance');
+  });
+
+  it('migrates old agent and agency nav values to the default console nav', () => {
+    globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'agents');
+    expect(readStoredConsoleNav()).toBe(DEFAULT_CONSOLE_NAV);
+
+    globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'agencies');
+    expect(readStoredConsoleNav()).toBe(DEFAULT_CONSOLE_NAV);
   });
 
   it('persists mcp as the selected console nav', () => {
