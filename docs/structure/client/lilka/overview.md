@@ -6,7 +6,7 @@
 |---------|---------|
 | console | Agency editor (flow canvas), executions kanban, versions timeline, agents library, marketplace |
 | chat | Persisted multimodal conversations with 1-on-1 agents or agencies; streaming + tool calls + share snapshots |
-| cowork | Finder-style file browser with AI-driven classification, smart folders, duplicate diff |
+| cowork | Finder-style file browser with persistent mount, live folder refresh, manual reload, and duplicate diff |
 | code | Monaco IDE + terminal + LSP with a spec-driven agency chat panel |
 
 ## Shared Components
@@ -22,7 +22,7 @@
 - `SettingsOverlayProvider` — ⌘, shortcut and global event listener for settings modal
 
 ## Layouts & Overlays
-- `layouts/AppShell` — root router + `ModeSwitcher` + `SettingsOverlay`
+- `layouts/AppShell` — root router + persistent Cowork surface + `ModeSwitcher` + `SettingsOverlay`
 - `layouts/ModeSwitcher` — floating bottom-center pill, syncs `/<mode>` URL with context
 - `layouts/ConsoleSidebar` — left rail for the Console mode (nav + agencies list + user footer)
 - `overlays/SettingsOverlay` — modal with Models / Providers / MCP / Billing / About tabs

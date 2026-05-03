@@ -1,21 +1,20 @@
 # cowork
 
 ## Purpose
-Bring AI-assisted organization to the user's filesystem: classify files, suggest destinations, detect duplicates, surface smart folders.
+Expose a direct filesystem workspace for Cowork: list folders, compare duplicates, and keep the active folder fresh through an ephemeral live watcher.
 
 ## Responsibilities
-- Enrich a directory listing with per-file classification (suggested destination + confidence)
-- Run Scout classification in the background for recently viewed folders
-- Classify a batch of file metas via the internal Scout agent
+- Return a plain directory listing from `FilesystemContract`
 - Diff two files via SHA-256 to confirm duplicates
-- Expose aggregated "smart folders" (to-organize, duplicates, screenshots, receipts)
+- Stream direct-child change events for the currently open folder while the Cowork page is mounted
+- Keep manual folder reload as the fallback when live updates fail or the user wants an explicit refresh
 
 ## Domain Rules
-- Classifications can come from persisted Scout jobs, the LLM fallback, or deterministic heuristics
 - File access goes through `FilesystemContract` (wraps `filesystem` module), never raw `fs`
 - Hashing uses SHA-256 (Node `crypto`) via `FileHasherContract`
-- Scout cursors are profile-scoped so equal paths in different profiles do not share freshness state
+- Cowork does not run background scanners, schedulers, recursive watchers, or implicit analysis jobs
+- Folder watchers are subscription-scoped and close when the last subscriber leaves the watched path
 
 ## User Stories
-- "As a user I accept Scout's suggested destinations to organize a messy Downloads folder."
+- "As a user I leave Cowork, come back, and see the same folder already refreshed."
 - "As a user I verify that two files with similar names are actually identical before deleting."

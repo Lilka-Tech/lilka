@@ -1,21 +1,22 @@
 # cowork
 
 ## Purpose
-Finder-style file workspace with an AI co-pilot (Scout) that classifies files, suggests destinations, and surfaces smart folders.
+Finder-style file workspace with live folder refresh, explicit reload, and a side chat panel for user-directed actions.
 
 ## Responsibilities
 - Browse the user's filesystem with breadcrumbs, back/forward, and view toggles
-- Show AI classification per file (suggested destination + confidence)
-- Highlight smart folders (to-organize, duplicates, screenshots, receipts) in the rail
+- Keep the currently open folder subscribed while Cowork stays mounted in the app shell
+- Let the user manually reload the current folder when external changes happen
 - Let the user compare two files to detect duplicates
 - Attach the selected file as context in a side chat panel
 
 ## User Interactions
 - Navigate directories via breadcrumb or grid clicks
-- Read the Scout banner at the top of the grid for bulk suggestions
+- Leave Cowork and come back to the same folder state
+- Reload the current folder from the header
 - Select a file and open the chat panel to discuss/move it
 - Open `DiffPreview` to verify duplicates (SHA-256 match)
 
 ## User Stories
-- "As a user I clean up my Downloads by accepting Scout's per-file suggestions."
+- "As a user I leave Cowork and return to the same folder with its contents refreshed."
 - "As a user I find and delete duplicate copies of the same contract file."

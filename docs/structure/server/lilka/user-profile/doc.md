@@ -8,7 +8,6 @@
 - `attachments`
 - `billing`
 - `conversations`
-- `cowork`
 - `packages` (author metadata)
 - `tasks`
 
@@ -45,6 +44,5 @@ graph LR
   UserProfileScopeBackfillService --> UserProfileEntity
   UserProfileScopeBackfillService --> TaskEntity
   UserProfileScopeBackfillService --> AttachmentEntity
-  UserProfileScopeBackfillService --> ScoutCursorEntity
   Billing --> UserProfileRepository
 ```

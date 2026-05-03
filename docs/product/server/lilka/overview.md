@@ -29,7 +29,7 @@ Developers and technical users who want to orchestrate AI-assisted coding, task 
 | billing | Stripe checkout, cancellation, webhook sync, and plan state |
 | commands | Reusable command definitions for AI workflows |
 | conversations | Persisted chat threads, share links, and multimodal message history |
-| cowork | AI-assisted filesystem classification, smart folders, and duplicate checks |
+| cowork | Filesystem browsing, manual refresh, and duplicate checks |
 | filesystem | File system operations with MIME validation |
 | mcp | Model Context Protocol server management |
 | messages | Core AI message handling, subagent execution, and tool approval |

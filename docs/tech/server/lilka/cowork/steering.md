@@ -1,7 +1,7 @@
 # Cowork
 
 ## Purpose
-AI-assisted file classification and organization workspace.
+Explicit filesystem browsing, live folder refresh, and duplicate-check workspace.
 
 ## Responsibilities
-- Coordinate AI-assisted file classification and organization
+- Coordinate direct folder listing, subscription-scoped live refresh, and duplicate checks without background scanners

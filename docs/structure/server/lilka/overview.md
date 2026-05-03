@@ -14,7 +14,7 @@ AI-powered development platform backend. See product overview for business detai
 | billing | Stripe-backed subscription lifecycle |
 | commands | Reusable commands |
 | conversations | Conversation persistence, sharing, and streaming orchestration |
-| cowork | Scout file classification and organization helpers |
+| cowork | Filesystem browsing and duplicate helpers |
 | filesystem | File operations |
 | mcp | MCP server management |
 | messages | AI message orchestration |
@@ -44,8 +44,6 @@ graph TD
   Conversations --> Tasks
   Billing --> UserProfile
   Cowork --> Filesystem
-  Cowork --> UserProfile
-  Cowork --> AiPort
   Tasks --> Messages
   Tasks --> Agency
   Triggers --> Tasks
