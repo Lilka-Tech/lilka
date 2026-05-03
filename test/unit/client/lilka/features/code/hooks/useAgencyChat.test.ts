@@ -39,4 +39,18 @@ describe('useAgencyChat module internals', () => {
     expect(source).toContain('currentTaskIdRef.current = taskIdRef.current');
     expect(source).toContain("if (typeof part.taskId === 'string') currentTaskIdRef.current = part.taskId");
   });
+
+  it('creates agency work as deferred tasks before starting execution', () => {
+    const source = readFileSync(join(__dirname, '../../../../../../../src/client/lilka/features/code/hooks/useAgencyChat.ts'), 'utf-8');
+    expect(source).toContain("type: 'agency'");
+    expect(source).toContain('autoStart: false');
+    expect(source).toContain('startTask.mutate');
+    expect(source).toContain('subscribeToTaskProgress.useSubscription');
+  });
+
+  it('does not stream agencies through direct Code conversations', () => {
+    const source = readFileSync(join(__dirname, '../../../../../../../src/client/lilka/features/code/hooks/useAgencyChat.ts'), 'utf-8');
+    expect(source).not.toContain('conversationRouter.streamAssistantReply');
+    expect(source).not.toContain('CODE_CONVERSATION_TITLE');
+  });
 });

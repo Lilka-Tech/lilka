@@ -1,5 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -14,6 +16,17 @@ import { SaveStatusLabel } from './SaveStatusLabel';
 
 export interface ConfigTabProps {
   agent: AgentResponse;
+  actions?: {
+    saveLabel: string;
+    isSaving: boolean;
+    saveError?: string | null;
+    duplicatePending: boolean;
+    duplicateError?: string | null;
+    isDeleting: boolean;
+    onSave: () => void;
+    onDuplicate: () => void;
+    onDelete: () => void;
+  };
 }
 
 const rootStyle: CSSProperties = {
@@ -33,7 +46,7 @@ const rootStyle: CSSProperties = {
  * controlled and persist through `agentRouter.updateAgent` via
  * `useDebouncedAgentUpdate`.
  */
-export function ConfigTab({ agent }: ConfigTabProps) {
+export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = modelsQuery.data ?? [];
 
@@ -230,6 +243,34 @@ export function ConfigTab({ agent }: ConfigTabProps) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+        {actions && (
+          <Card title="Ações" subtitle="Operações administrativas deste agente">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Icon name="Check" size="sm" />}
+                disabled={actions.isSaving}
+                title={actions.saveError ?? 'Salva alterações pendentes desta aba'}
+                onClick={actions.onSave}
+              >
+                {actions.saveLabel}
+              </Button>
+              <Button
+                size="sm"
+                leftIcon={<Icon name="Copy" size="sm" />}
+                disabled={actions.duplicatePending}
+                title={actions.duplicateError ?? 'Cria uma cópia editável deste agente'}
+                onClick={actions.onDuplicate}
+              >
+                {actions.duplicatePending ? 'Duplicando...' : 'Duplicar'}
+              </Button>
+              <Button size="sm" leftIcon={<Icon name="Trash" size="sm" />} disabled={actions.isDeleting} title="Excluir agente" onClick={actions.onDelete}>
+                {actions.isDeleting ? 'Excluindo...' : 'Excluir'}
+              </Button>
+            </div>
+          </Card>
+        )}
         <AgentUsageCard agentId={agent.id} />
         <AgentUsedByCard agentId={agent.id} />
       </div>

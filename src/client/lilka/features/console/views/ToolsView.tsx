@@ -4,6 +4,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { trpc } from '@/client/lilka/service';
+import { filterConsoleToolCatalog } from './toolCatalogFilters';
 
 type ToolItem = {
   id: string;
@@ -125,13 +126,17 @@ export function ToolsView() {
   const [sourceFilter, setSourceFilter] = useState('all');
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
   const groupsQuery = trpc.toolGroupRouter.queryToolGroups.useQuery();
+  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
 
   const tools = (toolsQuery.data ?? []) as ToolItem[];
   const groups = (groupsQuery.data ?? []) as ToolGroupItem[];
-  const sourceOptions = useMemo(() => ['all', ...Array.from(new Set(tools.map((tool) => tool.source).filter(Boolean))).sort()], [tools]);
-  const sections = useMemo(() => groupTools(tools, groups, search, sourceFilter), [groups, search, sourceFilter, tools]);
+  const mcpNames = useMemo(() => (mcpsQuery.data ?? []).map((mcp) => mcp.name), [mcpsQuery.data]);
+  const catalogTools = useMemo(() => filterConsoleToolCatalog(tools, mcpNames), [mcpNames, tools]);
+  const sourceOptions = useMemo(() => ['all', ...Array.from(new Set(catalogTools.map((tool) => tool.source).filter(Boolean))).sort()], [catalogTools]);
+  const sections = useMemo(() => groupTools(catalogTools, groups, search, sourceFilter), [catalogTools, groups, search, sourceFilter]);
   const visibleCount = sections.reduce((sum, section) => sum + section.items.length, 0);
-  const loadError = toolsQuery.error ?? groupsQuery.error;
+  const isLoading = toolsQuery.isLoading || groupsQuery.isLoading || mcpsQuery.isLoading;
+  const loadError = toolsQuery.error ?? groupsQuery.error ?? mcpsQuery.error;
 
   return (
     <section style={rootStyle} aria-label="Tools do Console">
@@ -164,13 +169,13 @@ export function ToolsView() {
       </header>
 
       <div style={contentStyle}>
-        {toolsQuery.isLoading || groupsQuery.isLoading ? <div style={stateBoxStyle}>Carregando tools...</div> : null}
+        {isLoading ? <div style={stateBoxStyle}>Carregando tools...</div> : null}
         {loadError ? (
           <div style={{ ...stateBoxStyle, color: 'var(--lk-err)' }}>
             Não foi possível carregar as tools. Confirme se o backend Lilka está rodando em `localhost:3000` e tente novamente.
           </div>
         ) : null}
-        {!toolsQuery.isLoading && !groupsQuery.isLoading && !loadError && sections.length === 0 ? (
+        {!isLoading && !loadError && sections.length === 0 ? (
           <div style={stateBoxStyle}>Nenhuma tool encontrada.</div>
         ) : (
           sections.map((section) => <ToolSectionView key={section.id} section={section} />)

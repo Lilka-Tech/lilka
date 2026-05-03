@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
-import { trpc, trpcClient } from '@/client/lilka/service';
+import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
+import type { TaskResponse } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 import type { EntitySelection } from '../types';
 
-const CODE_CONVERSATION_TITLE = 'Code workspace';
 const CODE_CHAT_STORAGE_KEY = 'lilka:code:chat';
+const DISABLED_TASK_ID = '00000000-0000-0000-0000-000000000000';
 
 interface StoredCodeChatState {
   selection: EntitySelection | null;
@@ -82,6 +84,11 @@ interface AgencyStepContext {
   agentInput: string;
 }
 
+type CodeAgencyTask = Omit<TaskResponse, 'createdAt' | 'updatedAt'> & {
+  createdAt: Date | string;
+  updatedAt?: Date | string;
+};
+
 export interface AgencyProgressStep {
   id: string;
   name: string;
@@ -100,15 +107,19 @@ export function useAgencyChat() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [selection, setSelection] = useState<EntitySelection | null>(() => storedState.current?.selection ?? null);
   const [progressSteps, setProgressSteps] = useState<AgencyProgressStep[]>([]);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [activeAgencyTask, setActiveAgencyTask] = useState<CodeAgencyTask | null>(null);
+  const [liveProgressLines, setLiveProgressLines] = useState<LiveProgressLine[]>([]);
+  const [pendingStartTaskId, setPendingStartTaskId] = useState<string | null>(null);
+  const selectionKey = selection ? `${selection.type}:${selection.id}` : null;
   const taskIdRef = useRef<string | null>(null);
   const currentTaskIdRef = useRef<string | null>(null);
   const stepContextRef = useRef<AgencyStepContext | null>(null);
   const cancelledRef = useRef(false);
 
   const createTask = trpc.tasksRouter.createTask.useMutation();
+  const startTask = trpc.tasksRouter.startTask.useMutation();
   const cancelTask = trpc.tasksRouter.cancelTask.useMutation();
-  const createConversation = trpc.conversationRouter.createConversation.useMutation();
-  const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery();
   const streamControllerRef = useRef<StreamController | null>(null);
 
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
@@ -117,10 +128,20 @@ export function useAgencyChat() {
       enabled: selection?.type === 'agency' && !!selection?.id,
     },
   );
+  const activeTaskQuery = trpc.tasksRouter.queryTaskById.useQuery(
+    { id: activeTaskId ?? DISABLED_TASK_ID },
+    {
+      enabled: !!activeTaskId,
+    },
+  );
 
   useEffect(() => {
     writeStoredCodeChatState(selection, messages);
   }, [messages, selection]);
+
+  useEffect(() => {
+    if (activeTaskQuery.data) setActiveAgencyTask(activeTaskQuery.data);
+  }, [activeTaskQuery.data]);
 
   useEffect(() => {
     if (isStreaming) return;
@@ -156,6 +177,18 @@ export function useAgencyChat() {
   const streamHandler = useStreamEventHandler({
     onUpdate: updateAssistantMessage,
   });
+
+  useEffect(() => {
+    if (!selectionKey?.startsWith('agency:')) return;
+    setMessages([]);
+    setActiveTaskId(null);
+    setActiveAgencyTask(null);
+    setLiveProgressLines([]);
+    setPendingStartTaskId(null);
+    currentTaskIdRef.current = null;
+    stepContextRef.current = null;
+    streamHandler.reset();
+  }, [selectionKey, streamHandler.reset]);
 
   const addErrorMessage = useCallback((err: unknown) => {
     const errorText = formatErrorMessage(err);
@@ -206,23 +239,6 @@ export function useAgencyChat() {
     });
   }, []);
 
-  const ensureCodeConversation = useCallback(
-    async (target: EntitySelection) => {
-      const existing = (conversationsQuery.data ?? []).find((conversation) => {
-        return conversation.kind === target.type && conversation.targetId === target.id && conversation.title === CODE_CONVERSATION_TITLE;
-      });
-      if (existing) return existing.id;
-      const created = await createConversation.mutateAsync({
-        kind: target.type,
-        surface: 'code',
-        targetId: target.id,
-        title: CODE_CONVERSATION_TITLE,
-      });
-      return created.id;
-    },
-    [conversationsQuery.data, createConversation],
-  );
-
   const handleAgencyStreamPart = useCallback(
     (part: Record<string, unknown>) => {
       if (typeof part.taskId === 'string') currentTaskIdRef.current = part.taskId;
@@ -267,6 +283,11 @@ export function useAgencyChat() {
         return;
       }
 
+      if (part.type === 'reasoning') {
+        streamHandler.handleStreamEvent({ ...part, type: 'reasoning-delta', textDelta: part.text } as unknown as StreamEvent);
+        return;
+      }
+
       if (
         part.type === 'reasoning-delta' ||
         part.type === 'reasoning-start' ||
@@ -280,113 +301,132 @@ export function useAgencyChat() {
     [streamHandler, updateProgressStep],
   );
 
-  const streamAgencyConversation = useCallback(
-    (conversationId: string, prompt: string) => {
-      let subscription: { unsubscribe: () => void } | null = null;
-      let settled = false;
-      let resolvePromise: () => void;
-      let rejectPromise: (err: unknown) => void;
-      const promise = new Promise<void>((resolve, reject) => {
-        resolvePromise = resolve;
-        rejectPromise = reject;
-      });
-
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        subscription?.unsubscribe();
-        subscription = null;
-        resolvePromise();
-      };
-      const fail = (err: unknown) => {
-        if (settled) return;
-        settled = true;
-        subscription?.unsubscribe();
-        subscription = null;
-        rejectPromise(err);
-      };
-
-      streamControllerRef.current = {
-        cancel: finish,
-        promise,
-      };
-
-      subscription = trpcClient.conversationRouter.streamAssistantReply.subscribe(
-        { conversationId, userPrompt: prompt },
+  useEffect(() => {
+    if (!pendingStartTaskId) return;
+    const timer = window.setTimeout(() => {
+      const taskId = pendingStartTaskId;
+      setPendingStartTaskId(null);
+      startTask.mutate(
+        { id: taskId },
         {
-          onData: (part) => {
-            if (!part || typeof part !== 'object') return;
-            const p = part as { type?: string } & Record<string, unknown>;
-            if (p.type === 'error') {
-              fail(new Error(typeof p.text === 'string' ? p.text : 'Agency execution failed'));
-              return;
-            }
-            handleAgencyStreamPart(p);
+          onSuccess: (task) => {
+            if (task) setActiveAgencyTask(task);
           },
-          onError: fail,
-          onComplete: finish,
+          onError: (err) => {
+            addErrorMessage(err);
+            setIsStreaming(false);
+            currentTaskIdRef.current = null;
+          },
         },
       );
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [addErrorMessage, pendingStartTaskId, startTask]);
 
-      return promise;
+  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(
+    { taskId: activeTaskId ?? DISABLED_TASK_ID },
+    {
+      enabled: !!activeTaskId && selection?.type === 'agency',
+      onData: (raw) => {
+        const part = raw as unknown as Record<string, unknown>;
+        const line = toLiveProgressLine(part);
+        if (line) setLiveProgressLines((current) => appendLiveProgressLine(current, line));
+
+        if (part.type === 'done') {
+          setProgressSteps((prev) => prev.map((step) => (step.status === 'run' ? { ...step, status: 'done' } : step)));
+          stepContextRef.current = null;
+          currentTaskIdRef.current = null;
+          setIsStreaming(false);
+          void activeTaskQuery.refetch();
+          return;
+        }
+
+        if (part.type === 'error') {
+          addErrorMessage(new Error(typeof part.text === 'string' ? part.text : 'Agency execution failed'));
+          stepContextRef.current = null;
+          currentTaskIdRef.current = null;
+          setIsStreaming(false);
+          void activeTaskQuery.refetch();
+          return;
+        }
+
+        handleAgencyStreamPart(part);
+      },
+      onError: (err) => {
+        addErrorMessage(err);
+        setIsStreaming(false);
+      },
     },
-    [handleAgencyStreamPart],
   );
 
   const sendMessage = useCallback(
-    async (prompt: string, activeFilePath?: string | null) => {
+    async (prompt: string) => {
       if (!selection || !prompt.trim()) return;
 
       cancelledRef.current = false;
       setMessages((prev) => [...prev, { role: 'user', content: prompt, timestamp: new Date() }]);
       setIsStreaming(true);
 
-      try {
-        if (selection.type === 'agent') {
-          if (!taskIdRef.current) {
-            const task = await createTask.mutateAsync({ type: 'raw' });
-            if (!task) throw new Error('Task creation failed');
-            taskIdRef.current = task.id;
-          }
-          currentTaskIdRef.current = taskIdRef.current;
-          if (cancelledRef.current) {
-            if (taskIdRef.current) cancelTaskById(taskIdRef.current);
-            return;
-          }
-
-          streamHandler.reset();
-          streamControllerRef.current = executeStream({
-            input: {
-              taskId: taskIdRef.current,
-              userPrompt: prompt,
-              agentId: selection.id,
-              ...(activeFilePath ? { context: { currentPath: activeFilePath } } : {}),
-            },
-            onChunk: streamHandler.handleChunk,
-            onStreamEvent: streamHandler.handleStreamEvent,
-            onSubagentEvent: streamHandler.handleSubagentEvent,
-            onError: (err) => {
-              if (!cancelledRef.current) addErrorMessage(err);
-            },
-          });
-
-          if (streamControllerRef.current?.promise) {
-            await streamControllerRef.current.promise;
-          }
-        } else {
+      if (selection.type === 'agency') {
+        try {
           const progress = buildProgressStepsFromAgency(agencyQuery.data);
           setProgressSteps(progress);
+          setLiveProgressLines([]);
+          setActiveAgencyTask(null);
+          streamHandler.reset();
+          stepContextRef.current = null;
           if (progress.length === 0) {
             addErrorMessage(new Error('This agency has no steps with agents configured.'));
+            setIsStreaming(false);
             return;
           }
-          const conversationId = await ensureCodeConversation(selection);
-          if (cancelledRef.current) return;
-          const decoratedPrompt = activeFilePath ? `Contexto do arquivo ativo: ${activeFilePath}\n\n${prompt}` : prompt;
-          await streamAgencyConversation(conversationId, decoratedPrompt);
-          if (!cancelledRef.current) {
-            setProgressSteps((prev) => prev.map((step) => (step.status === 'run' ? { ...step, status: 'done' } : step)));
-          }
+          const task = await createTask.mutateAsync({
+            type: 'agency',
+            agencyId: selection.id,
+            input: prompt,
+            autoStart: false,
+          });
+          if (!task) throw new Error('Task creation failed');
+          currentTaskIdRef.current = task.id;
+          setActiveTaskId(task.id);
+          setActiveAgencyTask(task);
+          setPendingStartTaskId(task.id);
+        } catch (err) {
+          if (!cancelledRef.current) addErrorMessage(err);
+          setIsStreaming(false);
+        }
+        return;
+      }
+
+      try {
+        if (!taskIdRef.current) {
+          const task = await createTask.mutateAsync({ type: 'raw' });
+          if (!task) throw new Error('Task creation failed');
+          taskIdRef.current = task.id;
+        }
+        currentTaskIdRef.current = taskIdRef.current;
+        if (cancelledRef.current) {
+          if (taskIdRef.current) cancelTaskById(taskIdRef.current);
+          return;
+        }
+
+        streamHandler.reset();
+        streamControllerRef.current = executeStream({
+          input: {
+            taskId: taskIdRef.current,
+            userPrompt: prompt,
+            agentId: selection.id,
+          },
+          onChunk: streamHandler.handleChunk,
+          onStreamEvent: streamHandler.handleStreamEvent,
+          onSubagentEvent: streamHandler.handleSubagentEvent,
+          onError: (err) => {
+            if (!cancelledRef.current) addErrorMessage(err);
+          },
+        });
+
+        if (streamControllerRef.current?.promise) {
+          await streamControllerRef.current.promise;
         }
       } catch (err) {
         if (!cancelledRef.current) addErrorMessage(err);
@@ -394,19 +434,22 @@ export function useAgencyChat() {
         stepContextRef.current = null;
         streamControllerRef.current = null;
         currentTaskIdRef.current = null;
-        if (cancelledRef.current && selection.type === 'agent') {
+        if (cancelledRef.current) {
           taskIdRef.current = null;
         }
         setIsStreaming(false);
       }
     },
-    [selection, agencyQuery.data, createTask, streamHandler, addErrorMessage, cancelTaskById, ensureCodeConversation, streamAgencyConversation],
+    [selection, agencyQuery.data, createTask, streamHandler, addErrorMessage, cancelTaskById],
   );
 
   const clearMessages = useCallback(() => {
     setMessages([]);
     taskIdRef.current = null;
     currentTaskIdRef.current = null;
+    setActiveTaskId(null);
+    setActiveAgencyTask(null);
+    setLiveProgressLines([]);
   }, []);
 
   const stopGeneration = useCallback(() => {
@@ -415,6 +458,7 @@ export function useAgencyChat() {
     streamControllerRef.current?.cancel();
     streamControllerRef.current = null;
     stepContextRef.current = null;
+    setPendingStartTaskId(null);
     setIsStreaming(false);
 
     if (currentTaskId) {
@@ -428,6 +472,8 @@ export function useAgencyChat() {
     selection,
     setSelection,
     progressSteps,
+    activeAgencyTask,
+    liveProgressLines,
     sendMessage,
     clearMessages,
     stopGeneration,

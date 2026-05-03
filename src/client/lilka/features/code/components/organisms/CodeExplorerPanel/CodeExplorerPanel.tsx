@@ -11,7 +11,10 @@ import {
 
 interface CodeExplorerPanelProps {
   children: ReactNode;
-  title: string;
+  title?: string;
+  ariaLabel?: string;
+  toolbar?: ReactNode;
+  embedded?: boolean;
   width?: number;
   minWidth?: number;
   maxWidth?: number;
@@ -33,22 +36,31 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
-export function CodeExplorerPanel({ children, title, width: defaultWidth = 260, minWidth = 180, maxWidth = 560 }: CodeExplorerPanelProps) {
+export function CodeExplorerPanel({
+  children,
+  title,
+  ariaLabel,
+  toolbar,
+  embedded = false,
+  width: defaultWidth = 260,
+  minWidth = 180,
+  maxWidth = 560,
+}: CodeExplorerPanelProps) {
   const [width, setWidth] = useState(() => clamp(readWidth(defaultWidth), minWidth, maxWidth));
   const [resizing, setResizing] = useState(false);
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
 
   useEffect(() => {
-    if (resizing) return;
+    if (embedded || resizing) return;
     try {
       localStorage.setItem(STORAGE_KEY, String(width));
     } catch {
       /* ignore */
     }
-  }, [width, resizing]);
+  }, [embedded, width, resizing]);
 
   useEffect(() => {
-    if (!resizing) return;
+    if (embedded || !resizing) return;
     const onMove = (e: PointerEvent) => {
       const start = dragStartRef.current;
       if (!start) return;
@@ -68,7 +80,7 @@ export function CodeExplorerPanel({ children, title, width: defaultWidth = 260, 
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
-  }, [maxWidth, minWidth, resizing]);
+  }, [embedded, maxWidth, minWidth, resizing]);
 
   const startResize = useCallback(
     (e: ReactPointerEvent<HTMLHRElement>) => {
@@ -91,14 +103,15 @@ export function CodeExplorerPanel({ children, title, width: defaultWidth = 260, 
   );
 
   const panelStyle: CSSProperties = {
-    width,
+    width: embedded ? '100%' : width,
+    flex: embedded ? 1 : undefined,
     flexShrink: 0,
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
     minHeight: 0,
     background: 'var(--lk-bg-2)',
-    borderRight: '1px solid var(--lk-border)',
+    borderRight: embedded ? 0 : '1px solid var(--lk-border)',
     position: 'relative',
     transition: resizing ? 'none' : undefined,
     overflow: 'hidden',
@@ -108,9 +121,13 @@ export function CodeExplorerPanel({ children, title, width: defaultWidth = 260, 
     height: 36,
     display: 'flex',
     alignItems: 'center',
+    gap: 8,
     padding: '0 10px',
     borderBottom: '1px solid var(--lk-border)',
     flexShrink: 0,
+  };
+
+  const titleStyle: CSSProperties = {
     fontSize: 10.5,
     fontWeight: 700,
     letterSpacing: 0.5,
@@ -139,23 +156,31 @@ export function CodeExplorerPanel({ children, title, width: defaultWidth = 260, 
     cursor: 'col-resize',
     zIndex: 3,
   };
+  const hasHeader = Boolean(title || toolbar);
 
   return (
-    <aside style={panelStyle} aria-label={`${title} panel`}>
-      <div style={headerStyle}>{title}</div>
+    <aside style={panelStyle} aria-label={ariaLabel ?? (title ? `${title} panel` : 'Code panel')}>
+      {hasHeader && (
+        <div style={headerStyle}>
+          {title && <span style={titleStyle}>{title}</span>}
+          {toolbar && <div style={{ flex: 1, minWidth: 0 }}>{toolbar}</div>}
+        </div>
+      )}
       <div style={contentStyle}>{children}</div>
-      <hr
-        tabIndex={0}
-        aria-label="Redimensionar painel"
-        aria-orientation="vertical"
-        aria-valuemin={minWidth}
-        aria-valuemax={maxWidth}
-        aria-valuenow={width}
-        title="Arraste para redimensionar"
-        onPointerDown={startResize}
-        onKeyDown={handleResizeKeyDown}
-        style={resizeHandleStyle}
-      />
+      {!embedded && (
+        <hr
+          tabIndex={0}
+          aria-label="Redimensionar painel"
+          aria-orientation="vertical"
+          aria-valuemin={minWidth}
+          aria-valuemax={maxWidth}
+          aria-valuenow={width}
+          title="Arraste para redimensionar"
+          onPointerDown={startResize}
+          onKeyDown={handleResizeKeyDown}
+          style={resizeHandleStyle}
+        />
+      )}
     </aside>
   );
 }

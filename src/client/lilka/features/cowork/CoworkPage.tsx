@@ -1,17 +1,35 @@
-import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import {
+  type GitTreeStatus,
+  useGitStatusDecorations,
+  useWorkspaceFileActions,
+  WorkspaceFileContextMenu,
+  type WorkspaceFileContextMenuAction,
+  workspaceRelativePath,
+} from '@/client/lilka/features/workspace-files';
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { CoworkChatPanel } from './components/CoworkChatPanel';
-import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE } from './components/CoworkHeader';
+import { type CoworkGroupMode, CoworkHeader, type CoworkViewMode, DEFAULT_GROUP_MODE, GroupToggleButton } from './components/CoworkHeader';
 import { DiffPreview } from './components/DiffPreview';
 import { FileGrid, type FileGridBucket } from './components/FileGrid';
 import { FileList } from './components/FileList/FileList';
+import { FilePreview } from './components/FilePreview';
 import { PlacesRail } from './components/PlacesRail';
-import { type CoworkFolderFavorite, readStoredCoworkFolderFavorites, writeStoredCoworkFolderFavorites } from './coworkPreferences';
-import { applySmartFolder, normalizeSmartKind, type SmartFolderKind, smartFolderEmptyMessage } from './smartFilter';
+import { createCoworkGitIgnoredPathMatcher } from './coworkGitIgnoredPaths';
+import {
+  type CoworkFolderFavorite,
+  coworkFavoriteKey,
+  coworkPathToSegments,
+  coworkSegmentsToPath,
+  isLockedCoworkFavorite,
+  readStoredCoworkFolderFavorites,
+  writeStoredCoworkFolderFavorites,
+} from './coworkPreferences';
+import { isCoworkPathHidden, isCoworkVisiblePath, normalizeCoworkHiddenPath } from './coworkVisibility';
 import type { EnrichedFile } from './types';
 
 const rootStyle: CSSProperties = {
@@ -43,6 +61,25 @@ const gridColumnStyle: CSSProperties = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const COWORK_HIDDEN_PATHS_STORAGE_KEY = 'lilka:cowork:hiddenPaths';
+
+function readStoredCoworkHiddenPaths(): string[] {
+  try {
+    const raw = localStorage.getItem(COWORK_HIDDEN_PATHS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((path): path is string => typeof path === 'string').map(normalizeCoworkHiddenPath) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredCoworkHiddenPaths(paths: string[]): void {
+  try {
+    localStorage.setItem(COWORK_HIDDEN_PATHS_STORAGE_KEY, JSON.stringify(Array.from(new Set(paths.map(normalizeCoworkHiddenPath)))));
+  } catch {
+    /* ignore storage failures */
+  }
+}
 
 /**
  * Bucket enriched files by mtime into Finder-style time groups. Directories
@@ -124,25 +161,99 @@ export function CoworkPage() {
   const [chatOpen, setChatOpen] = useState(true);
   const [diffPair, setDiffPair] = useState<{ a: string; b: string } | null>(null);
   const [groupMode, setGroupMode] = useState<CoworkGroupMode>(DEFAULT_GROUP_MODE);
-  const [activeSmartFolder, setActiveSmartFolder] = useState<SmartFolderKind | null>(null);
   const [favorites, setFavorites] = useState<CoworkFolderFavorite[]>(readStoredCoworkFolderFavorites);
-  const [folderMenu, setFolderMenu] = useState<{ file: EnrichedFile; x: number; y: number } | null>(null);
+  const [hiddenPaths, setHiddenPaths] = useState<string[]>(readStoredCoworkHiddenPaths);
+  const [showHiddenPaths, setShowHiddenPaths] = useState(false);
+  const [contextMenu, setContextMenu] = useState<CoworkContextMenuState | null>(null);
+  const [previewFile, setPreviewFile] = useState<EnrichedFile | null>(null);
+  const reloadTimerRef = useRef<number | null>(null);
   const fileIconFor = useFileSystemIconResolver('cowork');
 
-  const fullPath = pathSegments.join('/');
+  const fullPath = coworkSegmentsToPath(pathSegments);
+  const folderWatchInput = useMemo(() => ({ path: fullPath }), [fullPath]);
 
-  const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath, classify: false }, { retry: false, enabled: pathSegments.length > 0 });
-  const smartFolders = trpc.coworkRouter.smartFolders.useQuery();
+  const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
+  const gitStatus = trpc.gitRouter.status.useQuery({ cwd: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
+  const gitRoot = gitStatus.data?.root || fullPath;
+  const statusEntries = useMemo(() => gitStatus.data?.entries ?? [], [gitStatus.data?.entries]);
+  const ignoredPaths = useMemo(() => gitStatus.data?.ignoredPaths ?? [], [gitStatus.data?.ignoredPaths]);
+  const { deletedChildrenForPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, {});
+
+  const clearScheduledReload = useCallback(() => {
+    if (reloadTimerRef.current === null) return;
+    window.clearTimeout(reloadTimerRef.current);
+    reloadTimerRef.current = null;
+  }, []);
+
+  const reloadFolder = useCallback(() => {
+    if (pathSegments.length === 0) return;
+    clearScheduledReload();
+    void enriched.refetch();
+    void gitStatus.refetch();
+  }, [clearScheduledReload, enriched.refetch, gitStatus.refetch, pathSegments.length]);
+
+  const fileActions = useWorkspaceFileActions({
+    onActionSettled: reloadFolder,
+    onPathDeleted: (path) => {
+      setSelectedPath((current) => (current === path ? null : current));
+      setPreviewFile((current) => (current?.path === path ? null : current));
+      setFavorites((current) => current.filter((favorite) => coworkSegmentsToPath(favorite.segments) !== path || isLockedCoworkFavorite(favorite)));
+    },
+    onPathMoved: (sourcePath, destinationPath, isDirectory) => {
+      setSelectedPath((current) => (current === sourcePath ? destinationPath : current));
+      setPreviewFile((current) => (current?.path === sourcePath ? null : current));
+      if (coworkSegmentsToPath(pathSegments) === sourcePath) setPathSegments(coworkPathToSegments(destinationPath));
+      if (!isDirectory) return;
+      setFavorites((current) =>
+        current.map((favorite) => {
+          if (coworkSegmentsToPath(favorite.segments) !== sourcePath) return favorite;
+          return {
+            ...favorite,
+            name: destinationPath.split('/').pop() ?? favorite.name,
+            segments: coworkPathToSegments(destinationPath),
+          };
+        }),
+      );
+    },
+  });
+
+  const scheduleFolderReload = useCallback(() => {
+    if (pathSegments.length === 0 || reloadTimerRef.current !== null) return;
+    reloadTimerRef.current = window.setTimeout(() => {
+      reloadTimerRef.current = null;
+      void enriched.refetch();
+      void gitStatus.refetch();
+    }, 120);
+  }, [enriched.refetch, gitStatus.refetch, pathSegments.length]);
+
+  trpc.coworkRouter.subscribeFolderChanges.useSubscription(folderWatchInput, {
+    enabled: pathSegments.length > 0,
+    onData: () => scheduleFolderReload(),
+    onError: (err) => {
+      console.warn(`[cowork] live folder watch failed: ${err.message}`);
+    },
+  });
+
+  useEffect(() => clearScheduledReload, [clearScheduledReload]);
+
+  useEffect(() => {
+    void fullPath;
+    clearScheduledReload();
+  }, [clearScheduledReload, fullPath]);
 
   useEffect(() => {
     writeStoredCoworkFolderFavorites(favorites);
   }, [favorites]);
 
   useEffect(() => {
-    if (!folderMenu) return;
-    const onDocClick = () => setFolderMenu(null);
+    writeStoredCoworkHiddenPaths(hiddenPaths);
+  }, [hiddenPaths]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onDocClick = () => setContextMenu(null);
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFolderMenu(null);
+      if (event.key === 'Escape') setContextMenu(null);
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
@@ -150,16 +261,13 @@ export function CoworkPage() {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [folderMenu]);
+  }, [contextMenu]);
 
   // History navigation — purely client-side. Pushes segments on navigate.
   const navigate = (next: string[]) => {
-    // Any explicit folder navigation resets the virtual smart-folder view;
-    // the user is leaving the derived query behind.
-    setActiveSmartFolder(null);
     // Dedup against current entry; no-op prevents historyIdx from drifting past history.length.
     const current = history[historyIdx];
-    if (current && current.join('/') === next.join('/')) {
+    if (current && coworkSegmentsToPath(current) === coworkSegmentsToPath(next)) {
       setPathSegments(next);
       setSelectedPath(null);
       return;
@@ -191,40 +299,79 @@ export function CoworkPage() {
     }
   };
 
-  // Derived view data. The pipeline is:
-  //  raw → smart folder view → search box → selected grouping
-  // Smart folders reset selection when toggled.
-  const allFiles = enriched.data?.files ?? [];
-  const smartFiltered = useMemo(() => (activeSmartFolder ? applySmartFolder(activeSmartFolder, allFiles) : allFiles), [activeSmartFolder, allFiles]);
-  const filteredFiles = useMemo(() => filterBySearch(smartFiltered, searchQuery), [smartFiltered, searchQuery]);
-  const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
-  const favoritePaths = useMemo(() => new Set(favorites.map((favorite) => favorite.segments.join('/'))), [favorites]);
-  const iconTargets = useMemo<FileSystemIconTarget[]>(
+  // Derived view data: raw listing → search box → selected grouping.
+  const listedFiles = enriched.data?.files ?? [];
+  const deletedFiles = useMemo<EnrichedFile[]>(
     () =>
-      filteredFiles.map((file) => ({
+      deletedChildrenForPath(fullPath).map((node) => ({
+        path: node.path,
+        name: node.name,
+        isDirectory: false,
+      })),
+    [deletedChildrenForPath, fullPath],
+  );
+  const allFiles = useMemo(() => {
+    const listedPaths = new Set(listedFiles.map((file) => file.path));
+    return [...listedFiles, ...deletedFiles.filter((file) => !listedPaths.has(file.path))];
+  }, [deletedFiles, listedFiles]);
+  const hiddenPathSet = useMemo(() => new Set(hiddenPaths.map(normalizeCoworkHiddenPath)), [hiddenPaths]);
+  const isGitIgnoredFile = useMemo(() => createCoworkGitIgnoredPathMatcher(gitRoot, ignoredPaths, statusEntries), [gitRoot, ignoredPaths, statusEntries]);
+  const visibleFiles = useMemo(
+    () => allFiles.filter((file) => isCoworkVisiblePath(file.path, showHiddenPaths, hiddenPathSet, isGitIgnoredFile)),
+    [allFiles, hiddenPathSet, isGitIgnoredFile, showHiddenPaths],
+  );
+  const filteredFiles = useMemo(() => filterBySearch(visibleFiles, searchQuery), [searchQuery, visibleFiles]);
+  const chatFileCandidates = useMemo(
+    () =>
+      filteredFiles
+        .filter((file) => !file.isDirectory)
+        .slice(0, 100)
+        .map((file) => ({ path: file.path, name: file.name })),
+    [filteredFiles],
+  );
+  const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
+  const favoritePaths = useMemo(() => new Set(favorites.map(coworkFavoriteKey)), [favorites]);
+  const iconTargets = useMemo<FileSystemIconTarget[]>(
+    () => [
+      ...filteredFiles.map((file) => ({
         key: file.path,
         name: file.name,
         isDirectory: file.isDirectory,
         path: file.path,
+        isExpanded: false,
       })),
-    [filteredFiles],
+      ...favorites.map((favorite) => {
+        const path = coworkSegmentsToPath(favorite.segments);
+        const active = coworkSegmentsToPath(pathSegments) === path;
+        return {
+          key: `favorite:${path}`,
+          name: favorite.name,
+          isDirectory: true,
+          path,
+          isExpanded: active,
+        };
+      }),
+    ],
+    [favorites, filteredFiles, pathSegments],
   );
   const resolvedIcons = useResolvedFileSystemIcons('cowork', iconTargets);
   const iconForFile = useCallback((file: EnrichedFile): IconName => fileIconFor(file.name, file.isDirectory), [fileIconFor]);
   const resolvedIconForFile = useCallback((file: EnrichedFile): ResolvedIcon | undefined => resolvedIcons.get(file.path), [resolvedIcons]);
-  const iconForFavorite = useCallback((favorite: CoworkFolderFavorite): IconName => fileIconFor(favorite.name, true), [fileIconFor]);
-
-  const selectedFile = useMemo(
-    () => (selectedPath ? (enriched.data?.files.find((f) => f.path === selectedPath) ?? null) : null),
-    [enriched.data?.files, selectedPath],
+  const gitStatusForFile = useCallback((file: EnrichedFile): GitTreeStatus | null => statusForPath(file.path, file.isDirectory), [statusForPath]);
+  const iconForFavorite = useCallback((favorite: CoworkFolderFavorite, active: boolean): IconName => fileIconFor(favorite.name, true, active), [fileIconFor]);
+  const resolvedIconForFavorite = useCallback(
+    (favorite: CoworkFolderFavorite): ResolvedIcon | undefined => resolvedIcons.get(`favorite:${coworkSegmentsToPath(favorite.segments)}`),
+    [resolvedIcons],
   );
+
+  const selectedFile = useMemo(() => (selectedPath ? (visibleFiles.find((f) => f.path === selectedPath) ?? null) : null), [selectedPath, visibleFiles]);
 
   // Candidate duplicate for the selected file: another same-size file with a
   // matching duplicate suffix in the current listing.
   const duplicateCandidate = useMemo(() => {
     if (!selectedFile || selectedFile.isDirectory) return null;
     return (
-      enriched.data?.files.find(
+      visibleFiles.find(
         (f) =>
           !f.isDirectory &&
           f.path !== selectedFile.path &&
@@ -232,40 +379,82 @@ export function CoworkPage() {
           nameWithoutDuplicateMarker(f.name) === nameWithoutDuplicateMarker(selectedFile.name),
       ) ?? null
     );
-  }, [enriched.data?.files, selectedFile]);
-
-  // Smart folder selection: toggle the kind, reset selection, keep the base
-  // listing intact. Clicking the same entry twice deactivates it.
-  const handleSmartFolderSelect = (rawKind: string) => {
-    const normalized = normalizeSmartKind(rawKind);
-    if (!normalized) return;
-    setActiveSmartFolder((current) => (current === normalized ? null : normalized));
-    setSelectedPath(null);
-  };
+  }, [selectedFile, visibleFiles]);
 
   const favoriteForFile = (file: EnrichedFile): CoworkFolderFavorite => ({
     name: file.name,
     icon: 'Folder',
-    segments: [...pathSegments, file.name],
+    segments: coworkPathToSegments(file.path),
   });
 
-  const isFavoriteFile = (file: EnrichedFile): boolean => favoritePaths.has(favoriteForFile(file).segments.join('/'));
+  const isFavoriteFile = (file: EnrichedFile): boolean => favoritePaths.has(coworkFavoriteKey(favoriteForFile(file)));
   const visibleFavoritePaths = new Set(filteredFiles.filter((file) => file.isDirectory && isFavoriteFile(file)).map((file) => file.path));
 
   const toggleFavorite = (file: EnrichedFile) => {
+    if (!file.isDirectory) return;
     const favorite = favoriteForFile(file);
-    const key = favorite.segments.join('/');
+    const key = coworkFavoriteKey(favorite);
     setFavorites((current) =>
-      current.some((item) => item.segments.join('/') === key) ? current.filter((item) => item.segments.join('/') !== key) : [...current, favorite],
+      current.some((item) => coworkFavoriteKey(item) === key)
+        ? current.filter((item) => coworkFavoriteKey(item) !== key || isLockedCoworkFavorite(item))
+        : [...current, favorite],
     );
-    setFolderMenu(null);
+    setContextMenu(null);
   };
 
-  const openFolderMenu = (file: EnrichedFile, event: MouseEvent<HTMLElement>) => {
+  const hideFile = (file: EnrichedFile) => {
+    setHiddenPaths((current) => Array.from(new Set([...current, normalizeCoworkHiddenPath(file.path)])));
+    setSelectedPath((current) => (current === file.path ? null : current));
+    setPreviewFile((current) => (current?.path === file.path ? null : current));
+    setContextMenu(null);
+  };
+
+  const unhideFile = (file: EnrichedFile) => {
+    const normalized = normalizeCoworkHiddenPath(file.path);
+    setHiddenPaths((current) => current.filter((path) => normalizeCoworkHiddenPath(path) !== normalized));
+    setContextMenu(null);
+  };
+
+  const openFileMenu = (file: EnrichedFile, event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
     setSelectedPath(file.path);
-    setFolderMenu({ file, x: event.clientX, y: event.clientY });
+    setContextMenu({ kind: 'file', file, x: event.clientX, y: event.clientY });
   };
+
+  const openFavoriteMenu = (favorite: CoworkFolderFavorite, event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    setContextMenu({ kind: 'favorite', favorite, x: event.clientX, y: event.clientY });
+  };
+
+  const removeFavorite = (favorite: CoworkFolderFavorite) => {
+    if (isLockedCoworkFavorite(favorite)) {
+      setContextMenu(null);
+      return;
+    }
+    const key = coworkFavoriteKey(favorite);
+    setFavorites((current) => current.filter((item) => coworkFavoriteKey(item) !== key || isLockedCoworkFavorite(item)));
+    setContextMenu(null);
+  };
+
+  const openFileEntry = (file: EnrichedFile) => {
+    if (file.isDirectory) {
+      navigate(coworkPathToSegments(file.path));
+      return;
+    }
+    setPreviewFile(file);
+  };
+
+  const sidebarControls = (
+    <CoworkSidebarControls
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
+      groupMode={groupMode}
+      onGroupModeChange={setGroupMode}
+      hiddenPathCount={hiddenPaths.length}
+      showHiddenPaths={showHiddenPaths}
+      onShowHiddenPathsChange={setShowHiddenPaths}
+    />
+  );
 
   const filesColumn = (() => {
     if (pathSegments.length === 0) {
@@ -287,9 +476,7 @@ export function CoworkPage() {
             <Icon name="Folder" size="lg" />
           </div>
           <div style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Escolha uma origem para organizar</div>
-          <div>
-            Use Locais, Favoritos ou Pastas inteligentes para abrir uma pasta. Depois selecione arquivos para comparar, favoritar ou enviar contexto ao chat.
-          </div>
+          <div>Use Favoritos para abrir uma pasta. Depois selecione arquivos para comparar, favoritar, pré-visualizar ou enviar contexto ao chat.</div>
         </div>
       );
     }
@@ -305,44 +492,24 @@ export function CoworkPage() {
     }
     if (!enriched.data) return null;
 
-    const showEmptySmartFolder = activeSmartFolder && buckets.length === 0 && !searchQuery;
-
     return (
       <>
-        {activeSmartFolder && (
-          <SmartFolderBanner
-            kind={activeSmartFolder}
-            count={filteredFiles.length}
-            onClear={() => {
-              setActiveSmartFolder(null);
-              setSelectedPath(null);
-            }}
-          />
-        )}
-
-        {showEmptySmartFolder ? (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{smartFolderEmptyMessage(activeSmartFolder)}</div>
-        ) : (
-          <FileGrid
-            buckets={buckets}
-            selectedPath={selectedPath}
-            favoritePaths={visibleFavoritePaths}
-            iconForFile={iconForFile}
-            resolvedIconForFile={resolvedIconForFile}
-            onSelect={(path) => {
-              // Single click selects (so the chat panel context chip and
-              // the duplicate-diff affordance update). Folders are opened
-              // on double-click below — matches Finder/Explorer muscle
-              // memory.
-              setSelectedPath(path);
-            }}
-            onOpen={(path) => {
-              const entry = enriched.data?.files.find((f) => f.path === path);
-              if (entry?.isDirectory) navigate([...pathSegments, entry.name]);
-            }}
-            onFolderContextMenu={openFolderMenu}
-          />
-        )}
+        <FileGrid
+          buckets={buckets}
+          selectedPath={selectedPath}
+          favoritePaths={visibleFavoritePaths}
+          iconForFile={iconForFile}
+          resolvedIconForFile={resolvedIconForFile}
+          gitStatusForFile={gitStatusForFile}
+          onSelect={(path) => {
+            setSelectedPath(path);
+          }}
+          onOpen={(path) => {
+            const entry = allFiles.find((f) => f.path === path);
+            if (entry) openFileEntry(entry);
+          }}
+          onFileContextMenu={openFileMenu}
+        />
 
         {duplicateCandidate && selectedFile && (
           <div style={{ marginTop: 16, textAlign: 'center' }}>
@@ -358,31 +525,28 @@ export function CoworkPage() {
   return (
     <div className="lk-cowork-root" style={rootStyle}>
       <PlacesRail
-        smartFolders={smartFolders.data?.folders ?? []}
         activePathSegments={pathSegments}
         onNavigate={navigate}
         favorites={favorites}
         favoriteIconFor={iconForFavorite}
-        onSmartFolderSelect={handleSmartFolderSelect}
-        activeSmartFolderKind={activeSmartFolder}
+        favoriteResolvedIconFor={resolvedIconForFavorite}
+        headerAccessory={sidebarControls}
+        onFavoriteContextMenu={openFavoriteMenu}
       />
 
       <div className="lk-cowork-main" style={mainColumnStyle}>
         <CoworkHeader
           pathSegments={pathSegments}
           onNavigate={navigate}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
-          chatOpen={chatOpen}
-          onToggleChat={() => setChatOpen((o) => !o)}
           canGoBack={historyIdx > 0}
           canGoForward={historyIdx < history.length - 1}
           onGoBack={goBack}
           onGoForward={goForward}
-          groupMode={groupMode}
-          onGroupModeChange={setGroupMode}
+          canReload={pathSegments.length > 0}
+          isReloading={enriched.isFetching}
+          onReload={reloadFolder}
         />
 
         <div className="lk-cowork-body" style={bodyStyle}>
@@ -397,47 +561,239 @@ export function CoworkPage() {
                 favoritePaths={visibleFavoritePaths}
                 iconForFile={iconForFile}
                 resolvedIconForFile={resolvedIconForFile}
+                gitStatusForFile={gitStatusForFile}
                 onSelect={(file) => setSelectedPath(file.path)}
                 onOpenDirectory={(file) => {
-                  if (file.isDirectory) navigate([...pathSegments, file.name]);
+                  if (file.isDirectory) navigate(coworkPathToSegments(file.path));
                 }}
-                onFolderContextMenu={openFolderMenu}
+                onOpenFile={(file) => setPreviewFile(file)}
+                onFileContextMenu={openFileMenu}
               />
             )}
           </div>
         </div>
       </div>
 
-      {chatOpen && (
-        <CoworkChatPanel selectedFilePath={selectedFile?.path ?? null} selectedFileName={selectedFile?.name ?? null} onClose={() => setChatOpen(false)} />
+      {chatOpen ? (
+        <CoworkChatPanel fileCandidates={chatFileCandidates} onClose={() => setChatOpen(false)} onActionSettled={reloadFolder} />
+      ) : (
+        <CoworkChatCollapsedRail onOpen={() => setChatOpen(true)} />
       )}
 
-      {folderMenu && (
-        <FolderContextMenu
-          favorite={isFavoriteFile(folderMenu.file)}
-          x={folderMenu.x}
-          y={folderMenu.y}
-          onToggleFavorite={() => toggleFavorite(folderMenu.file)}
+      {contextMenu?.kind === 'file' && (
+        <WorkspaceFileContextMenu
+          label={`Ações de ${contextMenu.file.name}`}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          actions={coworkFileMenuActions({
+            file: contextMenu.file,
+            favorite: contextMenu.file.isDirectory && isFavoriteFile(contextMenu.file),
+            hidden: isCoworkPathHidden(contextMenu.file.path, hiddenPathSet),
+            relativePath: workspaceRelativePath(fullPath, contextMenu.file.path),
+            fileActions,
+            onToggleFavorite: () => toggleFavorite(contextMenu.file),
+            onHide: () => hideFile(contextMenu.file),
+            onUnhide: () => unhideFile(contextMenu.file),
+          })}
+          onClose={() => setContextMenu(null)}
         />
       )}
 
+      {contextMenu?.kind === 'favorite' && (
+        <FavoriteContextMenu favorite={contextMenu.favorite} x={contextMenu.x} y={contextMenu.y} onRemove={() => removeFavorite(contextMenu.favorite)} />
+      )}
+
       {diffPair && <DiffPreview pathA={diffPair.a} pathB={diffPair.b} onClose={() => setDiffPair(null)} />}
+      {previewFile && <FilePreview file={previewFile} onClose={() => setPreviewFile(null)} />}
     </div>
   );
 }
 
-interface FolderContextMenuProps {
+type CoworkContextMenuState =
+  | { kind: 'file'; file: EnrichedFile; x: number; y: number }
+  | { kind: 'favorite'; favorite: CoworkFolderFavorite; x: number; y: number };
+
+interface CoworkFileMenuOptions {
+  file: EnrichedFile;
   favorite: boolean;
-  x: number;
-  y: number;
+  hidden: boolean;
+  relativePath: string;
+  fileActions: ReturnType<typeof useWorkspaceFileActions>;
   onToggleFavorite: () => void;
+  onHide: () => void;
+  onUnhide: () => void;
 }
 
-function FolderContextMenu({ favorite, x, y, onToggleFavorite }: FolderContextMenuProps) {
+function coworkFileMenuActions({
+  file,
+  favorite,
+  hidden,
+  relativePath,
+  fileActions,
+  onToggleFavorite,
+  onHide,
+  onUnhide,
+}: CoworkFileMenuOptions): WorkspaceFileContextMenuAction[] {
+  const actions: WorkspaceFileContextMenuAction[] = [];
+  if (file.isDirectory) {
+    actions.push(
+      { id: 'new-file', label: 'Novo arquivo', icon: 'File', onSelect: () => void fileActions.createFile(file) },
+      { id: 'new-folder', label: 'Nova pasta', icon: 'Folder', onSelect: () => void fileActions.createFolder(file) },
+    );
+  }
+  actions.push(
+    { id: 'rename', label: 'Renomear', icon: 'File', separatorBefore: actions.length > 0, onSelect: () => void fileActions.rename(file) },
+    { id: 'duplicate', label: 'Duplicar', icon: 'Copy', onSelect: () => void fileActions.duplicate(file) },
+    {
+      id: hidden ? 'unhide' : 'hide',
+      label: hidden ? 'Mostrar no explorer' : 'Ocultar do explorer',
+      icon: hidden ? 'Eye' : 'EyeOff',
+      onSelect: hidden ? onUnhide : onHide,
+    },
+  );
+  if (file.isDirectory) {
+    actions.push({
+      id: 'favorite',
+      label: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+      icon: favorite ? 'StarF' : 'Star',
+      onSelect: onToggleFavorite,
+    });
+  }
+  actions.push(
+    { id: 'copy-path', label: 'Copiar caminho', icon: 'Copy', separatorBefore: true, onSelect: () => void fileActions.copyPath(file.path) },
+    {
+      id: 'copy-relative-path',
+      label: 'Copiar caminho relativo',
+      icon: 'Copy',
+      disabled: !relativePath,
+      onSelect: () => void fileActions.copyPath(relativePath),
+    },
+    { id: 'delete', label: 'Excluir', icon: 'Trash', danger: true, separatorBefore: true, onSelect: () => void fileActions.deleteEntry(file) },
+  );
+  return actions;
+}
+
+interface CoworkSidebarControlsProps {
+  viewMode: CoworkViewMode;
+  onViewModeChange: (mode: CoworkViewMode) => void;
+  groupMode: CoworkGroupMode;
+  onGroupModeChange: (mode: CoworkGroupMode) => void;
+  hiddenPathCount: number;
+  showHiddenPaths: boolean;
+  onShowHiddenPathsChange: (show: boolean) => void;
+}
+
+const sidebarControlGroupStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 4,
+};
+
+const viewToggleGroupStyle: CSSProperties = {
+  display: 'flex',
+  gap: 1,
+  background: 'var(--lk-bg-2)',
+  padding: 1,
+  borderRadius: 6,
+  border: '1px solid var(--lk-border)',
+};
+
+const collapsedChatRailStyle: CSSProperties = {
+  width: 48,
+  flexShrink: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+  background: 'var(--lk-panel)',
+  borderLeft: '1px solid var(--lk-border)',
+};
+
+const collapsedChatHeaderStyle: CSSProperties = {
+  minHeight: 52,
+  display: 'grid',
+  placeItems: 'center',
+  borderBottom: '1px solid var(--lk-border)',
+  boxSizing: 'border-box',
+};
+
+function CoworkChatCollapsedRail({ onOpen }: { onOpen: () => void }) {
+  return (
+    <aside className="lk-cowork-chat-panel" style={collapsedChatRailStyle} aria-label="Chat Cowork recolhido">
+      <div style={collapsedChatHeaderStyle}>
+        <button type="button" className="lk-btn lk-default lk-sm lk-icon" onClick={onOpen} aria-label="Mostrar chat lateral" title="Mostrar chat">
+          <Icon name="PanelRightOpen" size="sm" />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function CoworkSidebarControls({
+  viewMode,
+  onViewModeChange,
+  groupMode,
+  onGroupModeChange,
+  hiddenPathCount,
+  showHiddenPaths,
+  onShowHiddenPathsChange,
+}: CoworkSidebarControlsProps) {
+  return (
+    <div style={sidebarControlGroupStyle}>
+      <div style={viewToggleGroupStyle}>
+        <button
+          type="button"
+          onClick={() => onViewModeChange('grid')}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          style={{ background: viewMode === 'grid' ? 'var(--lk-panel)' : 'transparent' }}
+          aria-pressed={viewMode === 'grid'}
+          aria-label="Visualização em grade"
+          title="Grade"
+        >
+          <Icon name="Grid" size="sm" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onViewModeChange('list')}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
+          aria-pressed={viewMode === 'list'}
+          aria-label="Visualização em lista"
+          title="Lista"
+        >
+          <Icon name="List" size="sm" />
+        </button>
+      </div>
+      <GroupToggleButton value={groupMode} onChange={onGroupModeChange} compact />
+      {hiddenPathCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onShowHiddenPathsChange(!showHiddenPaths)}
+          className="lk-btn lk-ghost lk-sm lk-icon"
+          aria-pressed={showHiddenPaths}
+          aria-label={showHiddenPaths ? 'Ocultar itens ocultos' : 'Mostrar itens ocultos'}
+          title={showHiddenPaths ? 'Ocultar itens ocultos' : 'Mostrar itens ocultos'}
+        >
+          <Icon name={showHiddenPaths ? 'Eye' : 'EyeOff'} size="sm" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface FavoriteContextMenuProps {
+  favorite: CoworkFolderFavorite;
+  x: number;
+  y: number;
+  onRemove: () => void;
+}
+
+function FavoriteContextMenu({ favorite, x, y, onRemove }: FavoriteContextMenuProps) {
+  const locked = isLockedCoworkFavorite(favorite);
   return (
     <div
       role="menu"
-      aria-label="Ações da pasta"
+      aria-label="Ações do favorito"
       style={{
         position: 'fixed',
         top: y,
@@ -455,7 +811,8 @@ function FolderContextMenu({ favorite, x, y, onToggleFavorite }: FolderContextMe
       <button
         type="button"
         role="menuitem"
-        onClick={onToggleFavorite}
+        disabled={locked}
+        onClick={onRemove}
         style={{
           width: '100%',
           display: 'flex',
@@ -465,60 +822,15 @@ function FolderContextMenu({ favorite, x, y, onToggleFavorite }: FolderContextMe
           border: 0,
           borderRadius: 6,
           background: 'transparent',
-          color: 'var(--lk-fg-2)',
-          cursor: 'pointer',
+          color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)',
+          cursor: locked ? 'default' : 'pointer',
           fontFamily: 'inherit',
           fontSize: 12,
           textAlign: 'left',
         }}
       >
-        <span style={{ display: 'inline-flex', color: favorite ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}>
-          <Icon name={favorite ? 'StarF' : 'Star'} size="sm" fill={favorite ? 'currentColor' : 'none'} />
-        </span>
-        {favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-      </button>
-    </div>
-  );
-}
-
-const SMART_FOLDER_LABEL: Record<SmartFolderKind, string> = {
-  'to-organize': 'Para organizar',
-  duplicates: 'Duplicados',
-  screenshots: 'Screenshots',
-  receipts: 'Recibos',
-};
-
-interface SmartFolderBannerProps {
-  kind: SmartFolderKind;
-  count: number;
-  onClear: () => void;
-}
-
-/**
- * SmartFolderBanner — thin header shown above the grid whenever a smart
- * folder filter is active. Makes the virtual view explicit and gives the
- * user a single click to return to the flat listing.
- */
-function SmartFolderBanner({ kind, count, onClear }: SmartFolderBannerProps) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: 10,
-        marginBottom: 16,
-        background: 'var(--lk-bg-2)',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-      }}
-      role="status"
-    >
-      <div style={{ flex: 1, fontSize: 12, color: 'var(--lk-fg-2)' }}>
-        Exibindo <strong style={{ color: 'var(--lk-fg)' }}>{SMART_FOLDER_LABEL[kind]}</strong> · {count} item{count === 1 ? '' : 's'}
-      </div>
-      <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onClear}>
-        Limpar
+        <Icon name={locked ? 'Lock' : 'Trash'} size="sm" style={{ color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-3)' }} />
+        {locked ? 'Raiz fixa' : 'Remover dos favoritos'}
       </button>
     </div>
   );

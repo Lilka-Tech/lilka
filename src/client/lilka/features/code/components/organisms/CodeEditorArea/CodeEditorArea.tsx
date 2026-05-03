@@ -1,10 +1,12 @@
-import { useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
+import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, useCallback, useEffect } from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { getCodiconForFile } from '@/client/lilka/features/appearance/vscode-icons';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
+import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
-import { trpcClient } from '@/client/lilka/service';
+import { trpc, trpcClient } from '@/client/lilka/service';
+import { createCodeEditorTabIconTargets } from './codeEditorTabIconTargets';
 
 const containerStyle: CSSProperties = {
   flex: 1,
@@ -32,9 +34,17 @@ function basename(path: string): string {
   return idx >= 0 ? path.slice(idx + 1) : path;
 }
 
+function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+}
+
+export interface CodeWorkspaceChange {
+  version: number;
+  changedPaths: string[];
+}
+
 interface CodeEditorAreaProps {
-  /** Cursor-position reporter — wired to the Status bar `Ln X, Col Y` cell. */
-  onCursorChange?: (line: number, col: number) => void;
+  workspaceChange?: CodeWorkspaceChange | null;
 }
 
 /**
@@ -43,9 +53,27 @@ interface CodeEditorAreaProps {
  * intact; only the tabs bar is restyled to the mock (34px, accent
  * top-border on active, Sparkles on AI spec files).
  */
-export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
-  const { openFiles, activeFilePath, setActiveFile, closeFile, markDirty } = useEditorTabs();
+export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) {
+  const utils = trpc.useUtils();
+  const { openFiles, activeFilePath, setActiveFile, closeFiles, markDirty, markChangedOnDisk } = useEditorTabs();
   const { projectRoot } = useProject();
+  const processedWorkspaceVersionRef = useRef<number | null>(null);
+  const closeAllChordPendingRef = useRef(false);
+  const closeAllChordTimerRef = useRef<number | null>(null);
+  const fileIconFor = useFileSystemIconResolver('code');
+  const tabIconTargets = useMemo<FileSystemIconTarget[]>(() => createCodeEditorTabIconTargets(openFiles, projectRoot), [openFiles, projectRoot]);
+  const resolvedTabIcons = useResolvedFileSystemIcons('code', tabIconTargets);
+  const breadcrumbParts = useMemo(
+    () =>
+      activeFilePath
+        ? activeFilePath
+            .replace(projectRoot ? `${projectRoot}/` : '', '')
+            .replace(/^\/+/, '')
+            .split('/')
+            .filter(Boolean)
+        : [],
+    [activeFilePath, projectRoot],
+  );
 
   const onContentChange = useCallback(
     (path: string) => {
@@ -59,8 +87,8 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
     openFile: monacoOpen,
     closeFile: monacoClose,
     getContent,
+    replaceFileContent,
   } = useMonacoEditor({
-    onCursorChange,
     onContentChange,
   });
 
@@ -80,17 +108,161 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
     });
   }, [activeFilePath, getContent, monacoOpen, openFiles]);
 
+  useEffect(() => {
+    if (!workspaceChange) return;
+    if (processedWorkspaceVersionRef.current === workspaceChange.version) return;
+    processedWorkspaceVersionRef.current = workspaceChange.version;
+    const changedPaths = new Set(workspaceChange.changedPaths);
+    for (const file of openFiles) {
+      if (changedPaths.size > 0 && !changedPaths.has(file.path)) continue;
+      if (file.isDirty) {
+        if (!file.changedOnDisk) markChangedOnDisk(file.path, true);
+        continue;
+      }
+      trpcClient.filesystemRouter.readFile
+        .query({ path: file.path })
+        .then((content) => {
+          replaceFileContent(file.path, content ?? '', file.language);
+          markDirty(file.path, false);
+          markChangedOnDisk(file.path, false);
+        })
+        .catch(() => {
+          markChangedOnDisk(file.path, true);
+        });
+    }
+  }, [markChangedOnDisk, markDirty, openFiles, replaceFileContent, workspaceChange]);
+
+  const handleReloadFromDisk = useCallback(
+    (e: MouseEvent, path: string, language: string) => {
+      e.stopPropagation();
+      trpcClient.filesystemRouter.readFile.query({ path }).then((content) => {
+        replaceFileContent(path, content ?? '', language);
+        markDirty(path, false);
+        markChangedOnDisk(path, false);
+      });
+    },
+    [markChangedOnDisk, markDirty, replaceFileContent],
+  );
+
+  const confirmCloseFiles = useCallback((filesToClose: typeof openFiles) => {
+    const dirtyFiles = filesToClose.filter((file) => file.isDirty);
+    if (dirtyFiles.length === 0) return true;
+    if (dirtyFiles.length === 1) {
+      return window.confirm(`Fechar ${basename(dirtyFiles[0].path)} sem salvar?`);
+    }
+    return window.confirm(`Fechar ${dirtyFiles.length} abas com alterações não salvas?`);
+  }, []);
+
+  const closeEditorFiles = useCallback(
+    (paths: string[]) => {
+      if (paths.length === 0) return;
+      for (const path of paths) monacoClose(path);
+      closeFiles(paths);
+    },
+    [closeFiles, monacoClose],
+  );
+
+  const handleSaveActiveFile = useCallback(async () => {
+    if (!activeFilePath) return;
+    const activeFile = openFiles.find((file) => file.path === activeFilePath);
+    const content = getContent(activeFilePath);
+    if (!activeFile || content === null) return;
+
+    try {
+      await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content });
+      markDirty(activeFile.path, false);
+      markChangedOnDisk(activeFile.path, false);
+      void utils.gitRouter.status.invalidate();
+    } catch (error) {
+      console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
+      window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
+    }
+  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitRouter.status]);
+
+  const handleClosePaths = useCallback(
+    (paths: string[]) => {
+      const filesToClose = openFiles.filter((file) => paths.includes(file.path));
+      if (!confirmCloseFiles(filesToClose)) return;
+      closeEditorFiles(paths);
+    },
+    [closeEditorFiles, confirmCloseFiles, openFiles],
+  );
+
+  const resetCloseAllChord = useCallback(() => {
+    closeAllChordPendingRef.current = false;
+    if (closeAllChordTimerRef.current !== null) {
+      window.clearTimeout(closeAllChordTimerRef.current);
+      closeAllChordTimerRef.current = null;
+    }
+  }, []);
+
+  const primeCloseAllChord = useCallback(() => {
+    resetCloseAllChord();
+    closeAllChordPendingRef.current = true;
+    closeAllChordTimerRef.current = window.setTimeout(resetCloseAllChord, 1500);
+  }, [resetCloseAllChord]);
+
+  useEffect(() => {
+    return () => resetCloseAllChord();
+  }, [resetCloseAllChord]);
+
+  useEffect(() => {
+    const handleEditorShortcut = (event: globalThis.KeyboardEvent) => {
+      if (isCodeEditorShortcutTargetBlocked(event.target)) {
+        resetCloseAllChord();
+        return;
+      }
+
+      const action = resolveEditorShortcutAction(event, {
+        closeAllChordPending: closeAllChordPendingRef.current,
+        hasActiveTab: !!activeFilePath,
+        hasOpenTabs: openFiles.length > 0,
+        isMac: isMacPlatform(),
+      });
+
+      if (!action) {
+        if (closeAllChordPendingRef.current && (event.ctrlKey || event.metaKey)) resetCloseAllChord();
+        return;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if (action !== 'primeCloseAllTabsChord') resetCloseAllChord();
+
+      if (action === 'saveActiveFile') {
+        void handleSaveActiveFile();
+        return;
+      }
+
+      if (action === 'closeActiveTab') {
+        const pathToClose = activeFilePath ?? openFiles[0]?.path;
+        if (pathToClose) handleClosePaths([pathToClose]);
+        return;
+      }
+
+      if (action === 'primeCloseAllTabsChord') {
+        primeCloseAllChord();
+        return;
+      }
+
+      handleClosePaths(openFiles.map((file) => file.path));
+    };
+
+    window.addEventListener('keydown', handleEditorShortcut, true);
+    return () => window.removeEventListener('keydown', handleEditorShortcut, true);
+  }, [activeFilePath, handleClosePaths, handleSaveActiveFile, openFiles, primeCloseAllChord, resetCloseAllChord]);
+
   const handleCloseTab = useCallback(
     (e: MouseEvent, path: string) => {
       e.stopPropagation();
-      monacoClose(path);
-      closeFile(path);
+      handleClosePaths([path]);
     },
-    [closeFile, monacoClose],
+    [handleClosePaths],
   );
 
   const handleTabKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>, path: string) => {
+    (e: ReactKeyboardEvent<HTMLDivElement>, path: string) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         setActiveFile(path);
@@ -129,12 +301,35 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
                 outline: 'none',
               }}
             >
-              <i
-                className={`codicon ${getCodiconForFile(basename(tab.path), false, false)}`}
-                style={{ fontSize: 13, color: ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)', flexShrink: 0 }}
+              <FileSystemIconGlyph
+                icon={fileIconFor(basename(tab.path), false, false)}
+                resolvedIcon={resolvedTabIcons.get(tab.path)}
+                isDirectory={false}
+                color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
               />
               <span>{basename(tab.path)}</span>
               {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)' }} />}
+              {tab.changedOnDisk && (
+                <button
+                  type="button"
+                  aria-label={`Reload ${basename(tab.path)} from disk`}
+                  title="Recarregar do disco"
+                  onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
+                  style={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 14,
+                    height: 14,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--lk-run)',
+                    cursor: 'pointer',
+                    borderRadius: 3,
+                  }}
+                >
+                  <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
+                </button>
+              )}
               {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10 }} />}
               <button
                 type="button"
@@ -177,17 +372,12 @@ export function CodeEditorArea({ onCursorChange }: CodeEditorAreaProps) {
           flexShrink: 0,
         }}
       >
-        {activeFilePath &&
-          activeFilePath
-            .replace(projectRoot ? `${projectRoot}/` : '', '')
-            .replace(/^\/+/, '')
-            .split('/')
-            .map((part, i, arr) => (
-              <span key={`${part}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ color: i === arr.length - 1 ? 'var(--lk-fg)' : 'inherit' }}>{part}</span>
-                {i < arr.length - 1 && <Icon name="ChevR" size="sm" style={{ width: 10, height: 10, opacity: 0.5 }} />}
-              </span>
-            ))}
+        {breadcrumbParts.map((part, i, arr) => (
+          <span key={arr.slice(0, i + 1).join('/')} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ color: i === arr.length - 1 ? 'var(--lk-fg)' : 'inherit' }}>{part}</span>
+            {i < arr.length - 1 && <Icon name="ChevR" size="sm" style={{ width: 10, height: 10, opacity: 0.5 }} />}
+          </span>
+        ))}
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
         <div ref={containerRef} style={{ flex: 1, minHeight: 0, display: openFiles.length === 0 ? 'none' : undefined }} />

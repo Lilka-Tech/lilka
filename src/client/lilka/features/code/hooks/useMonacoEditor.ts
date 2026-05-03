@@ -4,7 +4,15 @@ import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
 import htmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
 import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTheme } from '@/client/lilka/contexts/ThemeContext';
+import {
+  LILKA_MONACO_THEME_ID,
+  monacoColorWithAlpha,
+  monacoTokenColor,
+  readWorkbenchThemeSnapshot,
+  type WorkbenchThemeMode,
+} from '@/client/lilka/features/appearance/workbenchTheme';
 
 self.MonacoEnvironment = {
   getWorker(_: unknown, label: string) {
@@ -55,26 +63,97 @@ function toVirtualUri(path: string): monaco.Uri {
   return monaco.Uri.file(path);
 }
 
+function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
+  const colors = readWorkbenchThemeSnapshot(mode);
+  const accentSelection = monacoColorWithAlpha(colors.accent, 0.28, mode === 'light' ? '#8f46c738' : '#bd93f942');
+  const accentHighlight = monacoColorWithAlpha(colors.accent, 0.16, mode === 'light' ? '#8f46c724' : '#bd93f929');
+  const fg3Ghost = monacoColorWithAlpha(colors.fg3, 0.42, mode === 'light' ? '#7c74856b' : '#a1a1a36b');
+
+  monaco.editor.defineTheme(LILKA_MONACO_THEME_ID, {
+    base: mode === 'light' ? 'vs' : 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: monacoTokenColor(colors.fg4, mode === 'light' ? 'a79faf' : '7f8185') },
+      { token: 'keyword', foreground: monacoTokenColor(colors.accent, mode === 'light' ? '8f46c7' : 'bd93f9') },
+      { token: 'string', foreground: monacoTokenColor(colors.ok, mode === 'light' ? '2f8a50' : '50fa7b') },
+      { token: 'number', foreground: monacoTokenColor(colors.run, mode === 'light' ? '9a6a12' : 'f1fa8c') },
+    ],
+    colors: {
+      'editor.background': colors.bg,
+      'editor.foreground': colors.fg,
+      'editorLineNumber.foreground': colors.fg4,
+      'editorLineNumber.activeForeground': colors.fg2,
+      'editorCursor.foreground': colors.accent,
+      'editor.selectionBackground': accentSelection,
+      'editor.inactiveSelectionBackground': accentHighlight,
+      'editor.wordHighlightBackground': accentHighlight,
+      'editor.lineHighlightBackground': monacoColorWithAlpha(colors.bg3, 0.72, colors.bg3),
+      'editor.lineHighlightBorder': colors.border,
+      'editorIndentGuide.background1': colors.border,
+      'editorIndentGuide.activeBackground1': colors.borderStrong,
+      'editorGutter.background': colors.bg,
+      'editorWidget.background': colors.panel,
+      'editorWidget.border': colors.border,
+      'editorHoverWidget.background': colors.panel,
+      'editorHoverWidget.border': colors.border,
+      'editorSuggestWidget.background': colors.panel,
+      'editorSuggestWidget.border': colors.border,
+      'editorSuggestWidget.foreground': colors.fg,
+      'editorSuggestWidget.highlightForeground': colors.accent,
+      'editorGroup.border': colors.border,
+      'editorGroupHeader.tabsBackground': colors.bg2,
+      'tab.activeBackground': colors.bg,
+      'tab.activeForeground': colors.fg,
+      'tab.inactiveBackground': colors.bg2,
+      'tab.inactiveForeground': colors.fg3,
+      'scrollbarSlider.background': fg3Ghost,
+      'scrollbarSlider.hoverBackground': monacoColorWithAlpha(colors.fg3, 0.56, fg3Ghost),
+      'scrollbarSlider.activeBackground': monacoColorWithAlpha(colors.fg3, 0.72, fg3Ghost),
+      'minimap.background': colors.bg,
+      'minimapSlider.background': monacoColorWithAlpha(colors.fg3, 0.22, fg3Ghost),
+      'minimapSlider.hoverBackground': monacoColorWithAlpha(colors.fg3, 0.32, fg3Ghost),
+      'minimapSlider.activeBackground': monacoColorWithAlpha(colors.fg3, 0.46, fg3Ghost),
+      'editorOverviewRuler.border': colors.border,
+      focusBorder: colors.accent,
+      errorForeground: colors.err,
+    },
+  });
+}
+
 interface UseMonacoEditorOptions {
   onCursorChange?: (line: number, col: number) => void;
   onContentChange?: (path: string, content: string) => void;
 }
 
 export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
+  const { effectiveTheme, colorTheme, themeTokens } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
+  const suppressedChangePathsRef = useRef<Set<string>>(new Set());
+  const latestThemeRef = useRef<WorkbenchThemeMode>(effectiveTheme);
   const [isReady, setIsReady] = useState(false);
+  latestThemeRef.current = effectiveTheme;
+  const themeSignature = useMemo(
+    () =>
+      `${colorTheme?.id ?? 'builtin'}:${effectiveTheme}:${Object.entries(themeTokens)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, value]) => `${key}:${value}`)
+        .join('|')}`,
+    [colorTheme?.id, effectiveTheme, themeTokens],
+  );
 
   useEffect(() => {
     if (!containerRef.current) return;
+    defineLilkaMonacoTheme(latestThemeRef.current);
 
     const editor = monaco.editor.create(containerRef.current, {
-      theme: 'vs-dark',
+      theme: LILKA_MONACO_THEME_ID,
       automaticLayout: true,
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-      minimap: { enabled: true, scale: 0.75 },
+      minimap: { enabled: false },
+      fixedOverflowWidgets: true,
       scrollBeyondLastLine: false,
       renderWhitespace: 'selection',
       tabSize: 2,
@@ -122,23 +201,55 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
     };
   }, [options.onCursorChange]);
 
-  const openFile = useCallback(
-    (path: string, content: string, language: string) => {
-      if (!editorRef.current) return;
+  useEffect(() => {
+    void themeSignature;
+    const frame = requestAnimationFrame(() => {
+      defineLilkaMonacoTheme(effectiveTheme);
+      monaco.editor.setTheme(LILKA_MONACO_THEME_ID);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [effectiveTheme, themeSignature]);
 
+  const getOrCreateModel = useCallback(
+    (path: string, content: string, language: string): monaco.editor.ITextModel => {
       let model = modelsRef.current.get(path);
       if (!model) {
         const uri = toVirtualUri(path);
         model = monaco.editor.createModel(content, language, uri);
         model.onDidChangeContent(() => {
+          if (suppressedChangePathsRef.current.has(path)) return;
           options.onContentChange?.(path, model?.getValue() ?? '');
         });
         modelsRef.current.set(path, model);
       }
+      return model;
+    },
+    [options.onContentChange],
+  );
+
+  const openFile = useCallback(
+    (path: string, content: string, language: string) => {
+      if (!editorRef.current) return;
+
+      const model = getOrCreateModel(path, content, language);
 
       editorRef.current.setModel(model);
     },
-    [options.onContentChange],
+    [getOrCreateModel],
+  );
+
+  const replaceFileContent = useCallback(
+    (path: string, content: string, language: string) => {
+      const model = getOrCreateModel(path, content, language);
+      if (model.getValue() === content) return;
+      suppressedChangePathsRef.current.add(path);
+      try {
+        model.setValue(content);
+      } finally {
+        suppressedChangePathsRef.current.delete(path);
+      }
+    },
+    [getOrCreateModel],
   );
 
   const closeFile = useCallback((path: string) => {
@@ -153,5 +264,5 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
     return modelsRef.current.get(path)?.getValue() ?? null;
   }, []);
 
-  return { containerRef, editorRef, isReady, openFile, closeFile, getContent };
+  return { containerRef, editorRef, isReady, openFile, closeFile, getContent, replaceFileContent };
 }

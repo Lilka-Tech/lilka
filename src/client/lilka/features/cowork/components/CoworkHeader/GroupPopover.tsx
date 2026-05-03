@@ -8,6 +8,7 @@ export const DEFAULT_GROUP_MODE: CoworkGroupMode = 'date';
 export interface GroupToggleButtonProps {
   value: CoworkGroupMode;
   onChange: (next: CoworkGroupMode) => void;
+  compact?: boolean;
 }
 
 const popoverStyle: CSSProperties = {
@@ -45,7 +46,7 @@ const GROUP_OPTIONS: Array<{ value: CoworkGroupMode; label: string }> = [
   { value: 'none', label: 'Sem agrupamento' },
 ];
 
-export function GroupToggleButton({ value, onChange }: GroupToggleButtonProps) {
+export function GroupToggleButton({ value, onChange, compact = false }: GroupToggleButtonProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -70,9 +71,17 @@ export function GroupToggleButton({ value, onChange }: GroupToggleButtonProps) {
 
   return (
     <div ref={wrapperRef} style={{ position: 'relative' }}>
-      <button type="button" className="lk-btn lk-default lk-sm" onClick={() => setOpen((current) => !current)} aria-expanded={open} aria-haspopup="menu">
+      <button
+        type="button"
+        className={`lk-btn lk-default lk-sm${compact ? ' lk-icon' : ''}`}
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`Agrupar arquivos: ${label}`}
+        title={`Agrupar: ${label}`}
+      >
         <Icon name="Layers" size="sm" />
-        Agrupar: {label}
+        {!compact && <>Agrupar: {label}</>}
       </button>
       {open && (
         <div style={popoverStyle} role="menu" aria-label="Agrupar arquivos">

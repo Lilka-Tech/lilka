@@ -2,7 +2,6 @@ import { type CSSProperties, Fragment } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { type CoworkGroupMode, GroupToggleButton } from './GroupPopover';
 
 export type CoworkViewMode = 'grid' | 'list';
 
@@ -11,79 +10,43 @@ export interface CoworkHeaderProps {
   pathSegments: string[];
   /** Called when the user clicks a breadcrumb segment; receives segments up to (and including) that index. */
   onNavigate: (segments: string[]) => void;
-  viewMode: CoworkViewMode;
-  onViewModeChange: (mode: CoworkViewMode) => void;
   searchQuery: string;
   onSearchQueryChange: (next: string) => void;
-  /** Whether the right-side chat panel is visible. When false, render the open-chat CTA. */
-  chatOpen: boolean;
-  onToggleChat: () => void;
   /** History navigation stubs — UI renders but can be wired later by the page. */
   canGoBack?: boolean;
   canGoForward?: boolean;
   onGoBack?: () => void;
   onGoForward?: () => void;
-  groupMode: CoworkGroupMode;
-  onGroupModeChange: (next: CoworkGroupMode) => void;
+  canReload?: boolean;
+  isReloading?: boolean;
+  onReload?: () => void;
 }
 
 const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'space-between',
   gap: 12,
-  padding: '10px 12px',
+  padding: '8px 12px',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
   flexShrink: 0,
   minWidth: 0,
-  minHeight: 58,
-  flexWrap: 'wrap',
-};
-
-const identityStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  minWidth: 220,
-  flex: '1 1 280px',
-};
-
-const productIconStyle: CSSProperties = {
-  width: 32,
-  height: 32,
-  borderRadius: 8,
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-accent)',
-  display: 'grid',
-  placeItems: 'center',
-  flexShrink: 0,
+  minHeight: 52,
+  boxSizing: 'border-box',
 };
 
 const toolbarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
+  justifyContent: 'space-between',
   gap: 8,
-  flex: '1 1 520px',
+  flex: 1,
   minWidth: 0,
-  flexWrap: 'wrap',
-};
-
-const toggleGroupStyle: CSSProperties = {
-  display: 'flex',
-  gap: 2,
-  background: 'var(--lk-bg-2)',
-  padding: 2,
-  borderRadius: 6,
-  border: '1px solid var(--lk-border)',
 };
 
 /**
  * CoworkHeader — Finder-style header with back/forward arrows, a clickable
- * breadcrumb, view-mode toggle (grid/list), search input and an open-chat
- * CTA when the chat panel is collapsed.
+ * breadcrumb and search input.
  *
  * The breadcrumb is inlined (not the shared `Breadcrumb` molecule) because
  * this variant needs per-segment click handlers — the molecule renders
@@ -93,33 +56,18 @@ const toggleGroupStyle: CSSProperties = {
 export function CoworkHeader({
   pathSegments,
   onNavigate,
-  viewMode,
-  onViewModeChange,
   searchQuery,
   onSearchQueryChange,
-  chatOpen,
-  onToggleChat,
   canGoBack = false,
   canGoForward = false,
   onGoBack,
   onGoForward,
-  groupMode,
-  onGroupModeChange,
+  canReload = false,
+  isReloading = false,
+  onReload,
 }: CoworkHeaderProps) {
   return (
     <div style={headerStyle}>
-      <div style={identityStyle}>
-        <div style={productIconStyle}>
-          <Icon name="Folder" size="md" />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--lk-fg)' }}>Cowork</div>
-          <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
-            Organize arquivos, compare duplicados e peça ajuda ao chat no mesmo espaço.
-          </div>
-        </div>
-      </div>
-
       <div style={toolbarStyle}>
         <Button variant="ghost" size="sm" iconOnly disabled={!canGoBack} onClick={onGoBack} aria-label="Voltar">
           <Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />
@@ -127,33 +75,19 @@ export function CoworkHeader({
         <Button variant="ghost" size="sm" iconOnly disabled={!canGoForward} onClick={onGoForward} aria-label="Avançar">
           <Icon name="ChevR" size="sm" />
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          disabled={!canReload || isReloading}
+          onClick={onReload}
+          aria-label="Recarregar pasta"
+          title="Recarregar pasta"
+        >
+          <Icon name="Refresh" size="sm" />
+        </Button>
 
         <ClickableBreadcrumb segments={pathSegments} onNavigate={onNavigate} />
-
-        <div style={toggleGroupStyle}>
-          <button
-            type="button"
-            onClick={() => onViewModeChange('grid')}
-            className="lk-btn lk-ghost lk-sm lk-icon"
-            style={{ background: viewMode === 'grid' ? 'var(--lk-panel)' : 'transparent' }}
-            aria-pressed={viewMode === 'grid'}
-            aria-label="Grade"
-          >
-            <Icon name="Grid" size="sm" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange('list')}
-            className="lk-btn lk-ghost lk-sm lk-icon"
-            style={{ background: viewMode === 'list' ? 'var(--lk-panel)' : 'transparent' }}
-            aria-pressed={viewMode === 'list'}
-            aria-label="Lista"
-          >
-            <Icon name="Menu" size="sm" />
-          </button>
-        </div>
-
-        <GroupToggleButton value={groupMode} onChange={onGroupModeChange} />
 
         <div style={{ position: 'relative', minWidth: 150, width: 'clamp(160px, 22vw, 360px)', flex: '1 1 180px', maxWidth: 360 }}>
           <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
@@ -165,12 +99,6 @@ export function CoworkHeader({
             aria-label="Buscar arquivos"
           />
         </div>
-
-        {!chatOpen && (
-          <Button variant="accent" size="sm" onClick={onToggleChat} leftIcon={<Icon name="Sparkles" size="sm" />}>
-            Abrir chat
-          </Button>
-        )}
       </div>
     </div>
   );

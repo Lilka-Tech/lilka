@@ -1,10 +1,10 @@
 /** biome-ignore-all lint/style/useNamingConvention: PascalCase keys mirror the iconMap vocabulary intentionally */
-import type { CSSProperties, ReactNode } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import type { CoworkFolderFavorite } from '../../coworkPreferences';
-import type { SmartFolder } from '../../types';
 
 export interface PlaceItem {
   /** Display name. */
@@ -13,25 +13,25 @@ export interface PlaceItem {
   icon: IconName;
   /** Optional count badge rendered in monospace. */
   count?: number;
-  /** Accent tint — used for the "Por organizar" smart folder. */
+  /** Accent tint for highlighted places. */
   accent?: boolean;
   /** When true, rendered as the selected place. */
   active?: boolean;
+  resolvedIcon?: ResolvedIcon;
   onSelect?: () => void;
+  onContextMenu?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
 export interface PlacesRailProps {
-  smartFolders: SmartFolder[];
   /** Segments of the folder currently open (for highlighting the matching favorite). */
   activePathSegments: string[];
   /** Called with a leading-segment set when the user picks a favorite. */
   onNavigate: (segments: string[]) => void;
   favorites: CoworkFolderFavorite[];
-  /** Called when the user picks a smart-folder entry. Receives the raw DTO `kind` (e.g. `duplicates`). */
-  onSmartFolderSelect?: (kind: string) => void;
-  /** Currently active smart-folder kind, if any (for highlighting). */
-  activeSmartFolderKind?: string | null;
-  favoriteIconFor?: (favorite: CoworkFolderFavorite) => IconName;
+  favoriteIconFor?: (favorite: CoworkFolderFavorite, isOpen: boolean) => IconName;
+  favoriteResolvedIconFor?: (favorite: CoworkFolderFavorite) => ResolvedIcon | undefined;
+  headerAccessory?: ReactNode;
+  onFavoriteContextMenu?: (favorite: CoworkFolderFavorite, event: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
 const asideStyle: CSSProperties = {
@@ -59,92 +59,39 @@ function segmentsEqual(a: string[], b: string[]): boolean {
 }
 
 /**
- * Map a backend smart-folder icon hint (free-form string) to an `IconName`.
- * Unknown names fall back to `Folder`. The SmartFolder DTO lets the backend
- * nudge the icon without forcing it through the iconMap vocabulary.
- */
-function resolveSmartIcon(hint: string | undefined): IconName {
-  if (!hint) return 'Folder';
-  // Try exact match first (DTO authors may already ship iconMap keys).
-  if (hint in iconMapKeys) return hint as IconName;
-  const lc = hint.toLowerCase();
-  if (lc.includes('dup')) return 'Copy';
-  if (lc.includes('screen')) return 'Eye';
-  if (lc.includes('receipt') || lc.includes('recibo') || lc.includes('dinheiro') || lc.includes('money')) return 'Dollar';
-  if (lc.includes('spark') || lc.includes('ia') || lc.includes('ai')) return 'Sparkles';
-  if (lc.includes('clock') || lc.includes('recent')) return 'Clock';
-  if (lc.includes('download')) return 'Download';
-  if (lc.includes('image') || lc.includes('photo') || lc.includes('foto')) return 'Eye';
-  return 'Folder';
-}
-
-// Tiny runtime mirror of `iconMap` keys — avoids importing the whole registry
-// just to run a `hint in` check. The iconMap keys are added here as needed.
-// (Kept as a set-like record of booleans so it tree-shakes cleanly.)
-const iconMapKeys: Readonly<Partial<Record<IconName, true>>> = {
-  Folder: true,
-  Download: true,
-  Sparkles: true,
-  Copy: true,
-  Eye: true,
-  Dollar: true,
-  Clock: true,
-  File: true,
-  Box: true,
-};
-
-/**
- * PlacesRail — 180px Finder-like left rail with Favoritos + "Smart folders ·
- * IA" groups. Favorites are hard-coded; smart folders come from
- * `coworkRouter.smartFolders`.
- * Mirrors mock cowork-mode.jsx:52-66 + `PlaceGroup` (160-182).
+ * PlacesRail — Finder-like left rail with pinned places and user-managed
+ * favorites.
  */
 export function PlacesRail({
-  smartFolders,
   activePathSegments,
   onNavigate,
   favorites,
-  onSmartFolderSelect,
-  activeSmartFolderKind = null,
   favoriteIconFor,
+  favoriteResolvedIconFor,
+  headerAccessory,
+  onFavoriteContextMenu,
 }: PlacesRailProps) {
   return (
-    <WorkspaceSidebar title="Cowork" icon="Cowork" ariaLabel="Lugares">
+    <WorkspaceSidebar title="Cowork" icon="Cowork" ariaLabel="Lugares" width={260} minWidth={232} headerAccessory={headerAccessory}>
       <div style={asideStyle}>
         <PlaceGroup label="Favoritos">
-          {favorites.map((fav) => (
-            <PlaceButton
-              key={fav.segments.join('/')}
-              item={{
-                name: fav.name,
-                icon: favoriteIconFor?.(fav) ?? fav.icon,
-                active: activeSmartFolderKind == null && segmentsEqual(fav.segments, activePathSegments),
-                onSelect: () => onNavigate(fav.segments),
-              }}
-            />
-          ))}
-        </PlaceGroup>
-
-        {smartFolders.length > 0 && (
-          <PlaceGroup label="Smart folders · IA">
-            {smartFolders.map((sf) => (
+          {favorites.map((fav) => {
+            const active = segmentsEqual(fav.segments, activePathSegments);
+            return (
               <PlaceButton
-                key={sf.name}
+                key={fav.segments.join('/')}
                 item={{
-                  name: sf.name,
-                  icon: resolveSmartIcon(sf.icon),
-                  // Suppress badge when the count is zero — a "0" next to a
-                  // smart folder reads as "we checked and found nothing",
-                  // which is not what we mean for stub filters.
-                  count: sf.count > 0 ? sf.count : undefined,
-                  accent: sf.kind === 'unorganized' || sf.kind === 'to-organize',
-                  active: activeSmartFolderKind === sf.kind,
-                  onSelect: onSmartFolderSelect ? () => onSmartFolderSelect(sf.kind) : undefined,
+                  name: fav.name,
+                  icon: favoriteIconFor?.(fav, active) ?? fav.icon,
+                  resolvedIcon: favoriteResolvedIconFor?.(fav),
+                  active,
+                  onSelect: () => onNavigate(fav.segments),
+                  onContextMenu: onFavoriteContextMenu ? (event) => onFavoriteContextMenu(fav, event) : undefined,
                 }}
               />
-            ))}
-          </PlaceGroup>
-        )}
+            );
+          })}
+        </PlaceGroup>
       </div>
     </WorkspaceSidebar>
   );
@@ -165,6 +112,7 @@ function PlaceButton({ item }: { item: PlaceItem }) {
     <button
       type="button"
       onClick={item.onSelect}
+      onContextMenu={item.onContextMenu}
       disabled={!item.onSelect}
       style={{
         width: '100%',
@@ -204,7 +152,12 @@ function PlaceButton({ item }: { item: PlaceItem }) {
       }}
       aria-current={item.active ? 'page' : undefined}
     >
-      <Icon name={item.icon} size="sm" style={{ color: item.accent ? 'var(--lk-accent)' : item.active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+      <FileSystemIconGlyph
+        icon={item.icon}
+        resolvedIcon={item.resolvedIcon}
+        isDirectory
+        color={item.accent ? 'var(--lk-accent)' : item.active ? 'var(--lk-accent)' : 'var(--lk-fg-3)'}
+      />
       <span style={{ flex: 1 }}>{item.name}</span>
       {item.count != null && <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)' }}>{item.count}</span>}
     </button>

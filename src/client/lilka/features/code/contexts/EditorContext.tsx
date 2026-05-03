@@ -1,9 +1,10 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 export interface OpenFile {
   path: string;
   language: string;
   isDirty: boolean;
+  changedOnDisk?: boolean;
 }
 
 interface EditorContextValue {
@@ -11,8 +12,10 @@ interface EditorContextValue {
   activeFilePath: string | null;
   openFile: (path: string) => void;
   closeFile: (path: string) => void;
+  closeFiles: (paths: string[]) => void;
   setActiveFile: (path: string) => void;
   markDirty: (path: string, dirty: boolean) => void;
+  markChangedOnDisk: (path: string, changed: boolean) => void;
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
@@ -54,7 +57,7 @@ function readStoredEditorState(): StoredEditorState {
     const openFiles = Array.isArray(parsed.openFiles)
       ? parsed.openFiles
           .filter((file) => typeof file.path === 'string')
-          .map((file) => ({ ...file, language: file.language || detectLanguage(file.path), isDirty: false }))
+          .map((file) => ({ ...file, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
     const activeFilePath =
       typeof parsed.activeFilePath === 'string' && openFiles.some((file) => file.path === parsed.activeFilePath) ? parsed.activeFilePath : null;
@@ -69,7 +72,7 @@ function writeStoredEditorState(state: StoredEditorState): void {
     localStorage.setItem(
       CODE_EDITOR_STATE_KEY,
       JSON.stringify({
-        openFiles: state.openFiles.map((file) => ({ path: file.path, language: file.language, isDirty: false })),
+        openFiles: state.openFiles.map((file) => ({ path: file.path, language: file.language, isDirty: false, changedOnDisk: false })),
         activeFilePath: state.activeFilePath,
       }),
     );
@@ -81,6 +84,11 @@ function writeStoredEditorState(state: StoredEditorState): void {
 export function EditorProvider({ children }: { children: ReactNode }) {
   const [openFiles, setOpenFiles] = useState<OpenFile[]>(() => readStoredEditorState().openFiles);
   const [activeFilePath, setActiveFilePath] = useState<string | null>(() => readStoredEditorState().activeFilePath);
+  const openFilesRef = useRef(openFiles);
+  const activeFilePathRef = useRef(activeFilePath);
+
+  openFilesRef.current = openFiles;
+  activeFilePathRef.current = activeFilePath;
 
   useEffect(() => {
     writeStoredEditorState({ openFiles, activeFilePath });
@@ -94,18 +102,49 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     setActiveFilePath(path);
   }, []);
 
-  const closeFile = useCallback((path: string) => {
-    setOpenFiles((prev) => prev.filter((f) => f.path !== path));
-    setActiveFilePath((prev) => (prev === path ? null : prev));
+  const closeFiles = useCallback((paths: string[]) => {
+    if (paths.length === 0) return;
+    const pathsToClose = new Set(paths);
+    const currentOpenFiles = openFilesRef.current;
+    const nextOpenFiles = currentOpenFiles.filter((file) => !pathsToClose.has(file.path));
+    const currentActiveFilePath = activeFilePathRef.current;
+    const nextActiveFilePath =
+      currentActiveFilePath && nextOpenFiles.some((file) => file.path === currentActiveFilePath)
+        ? currentActiveFilePath
+        : (() => {
+            if (!currentActiveFilePath) return nextOpenFiles[0]?.path ?? null;
+            const previousActiveIndex = currentOpenFiles.findIndex((file) => file.path === currentActiveFilePath);
+            return nextOpenFiles[previousActiveIndex]?.path ?? nextOpenFiles[previousActiveIndex - 1]?.path ?? nextOpenFiles[0]?.path ?? null;
+          })();
+
+    setOpenFiles(nextOpenFiles);
+    setActiveFilePath(nextActiveFilePath);
   }, []);
+
+  const closeFile = useCallback((path: string) => closeFiles([path]), [closeFiles]);
 
   const setActiveFile = useCallback((path: string) => setActiveFilePath(path), []);
 
   const markDirty = useCallback((path: string, dirty: boolean) => {
-    setOpenFiles((prev) => prev.map((f) => (f.path === path ? { ...f, isDirty: dirty } : f)));
+    setOpenFiles((prev) =>
+      prev.map((f) => {
+        if (f.path !== path) return f;
+        const changedOnDisk = dirty ? f.changedOnDisk : false;
+        if (f.isDirty === dirty && f.changedOnDisk === changedOnDisk) return f;
+        return { ...f, isDirty: dirty, changedOnDisk };
+      }),
+    );
   }, []);
 
-  return <EditorContext.Provider value={{ openFiles, activeFilePath, openFile, closeFile, setActiveFile, markDirty }}>{children}</EditorContext.Provider>;
+  const markChangedOnDisk = useCallback((path: string, changed: boolean) => {
+    setOpenFiles((prev) => prev.map((f) => (f.path === path && f.changedOnDisk !== changed ? { ...f, changedOnDisk: changed } : f)));
+  }, []);
+
+  return (
+    <EditorContext.Provider value={{ openFiles, activeFilePath, openFile, closeFile, closeFiles, setActiveFile, markDirty, markChangedOnDisk }}>
+      {children}
+    </EditorContext.Provider>
+  );
 }
 
 export function useEditor() {
