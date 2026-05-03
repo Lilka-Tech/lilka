@@ -1,0 +1,45 @@
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+
+@Entity()
+export class ProjectEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ length: 100 })
+  name!: string;
+
+  @Column({ nullable: true })
+  emoji?: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  description?: string | null;
+
+  @Column({ nullable: true })
+  linkedAgencyId?: string | null;
+
+  @Column({ nullable: true })
+  linkedAgentId?: string | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  linkedAgentIds?: string[] | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  linkedAgencyIds?: string[] | null;
+
+  // --- Novos campos (projeto privado) ---
+
+  @Column({ type: 'varchar', default: 'private' })
+  visibility!: 'private' | 'shared';
+
+  @Column({ nullable: true })
+  ownerId?: string | null;
+
+  @Column({ nullable: true, unique: true })
+  inviteCode?: string | null;
+
+  @CreateDateColumn()
+  createdAt!: Date;
+
+  @UpdateDateColumn()
+  updatedAt!: Date;
+}

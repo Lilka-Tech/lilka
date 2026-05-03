@@ -1,0 +1,35 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
+import { ConversationProjectContract } from '../contracts/conversation-project.contract';
+import type { ProjectEntity } from '../entities/project.entity';
+import { ProjectRepository } from '../repositories/project.repository';
+
+export interface ProjectWithConversations {
+  project: ProjectEntity;
+  conversationIds: string[];
+}
+
+@Injectable()
+export class QueryProjectByIdUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly projectRepository: ProjectRepository,
+    private readonly conversationProjectContract: ConversationProjectContract,
+  ) {
+    this.logger.setContext(QueryProjectByIdUseCase.name);
+  }
+
+  async execute(id: string): Promise<Result<ProjectWithConversations | null>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, async () => {
+      const project = await this.projectRepository.findById(id);
+      if (!project) {
+        return null;
+      }
+
+      const conversationIds = await this.conversationProjectContract.findConversationIdsByProjectId(id);
+      return { project, conversationIds };
+    });
+  }
+}
