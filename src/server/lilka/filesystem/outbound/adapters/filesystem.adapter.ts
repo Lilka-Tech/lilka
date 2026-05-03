@@ -29,7 +29,7 @@ export class FilesystemAdapter implements FilesystemServiceContract {
 
   async listDirectory(dirPath: string): Promise<Result<DirectoryEntry[]>> {
     this.logger.info({ dirPath }, 'Listing directory');
-    return ResultHelper.wrap(this.listDirectoryUseCase.execute(dirPath));
+    return this.listDirectoryUseCase.execute(dirPath);
   }
 
   async readFile(filePath: string): Promise<Result<string>> {
@@ -39,12 +39,12 @@ export class FilesystemAdapter implements FilesystemServiceContract {
 
   async readFileBinary(filePath: string): Promise<Result<{ base64: string; mimeType: string }>> {
     this.logger.info({ filePath }, 'Reading binary file');
-    return ResultHelper.wrap(this.readFileBinaryUseCase.execute(filePath));
+    return this.readFileBinaryUseCase.execute(filePath);
   }
 
   async getFileStat(filePath: string): Promise<Result<FileStat>> {
     this.logger.info({ filePath }, 'Getting file stat');
-    return ResultHelper.wrap(this.getFileStatUseCase.execute(filePath));
+    return this.getFileStatUseCase.execute(filePath);
   }
 
   async writeFile(filePath: string, content: string): Promise<Result<{ success: boolean }>> {

@@ -22,7 +22,10 @@ export class FilesystemAdapter implements FilesystemContract {
 
   async listDirectory(dirPath: string): Promise<FileMeta[]> {
     this.logger.info({ dirPath }, 'cowork.listDirectory');
-    const entries = await this.listDirectoryUseCase.execute(dirPath);
+    const [entries, error] = await this.listDirectoryUseCase.execute(dirPath);
+    if (error) throw error;
+    if (!entries) throw new Error('ListDirectoryUseCase returned no entries');
+
     return entries.map((entry) => ({
       path: join(dirPath, entry.name),
       name: entry.name,
@@ -34,24 +37,28 @@ export class FilesystemAdapter implements FilesystemContract {
 
   async readFile(filePath: string): Promise<Buffer> {
     this.logger.info({ filePath }, 'cowork.readFile');
-    const result = await this.readFileBinaryUseCase.execute(filePath);
+    const [result, error] = await this.readFileBinaryUseCase.execute(filePath);
+    if (error) throw error;
+    if (!result) throw new Error('ReadFileBinaryUseCase returned no file content');
+
     return Buffer.from(result.base64, 'base64');
   }
 
   async stat(filePath: string): Promise<{ size: number; mtime: string; isDirectory: boolean }> {
     this.logger.info({ filePath }, 'cowork.stat');
-    const stat = await this.getFileStatUseCase.execute(filePath);
+    const [stat, error] = await this.getFileStatUseCase.execute(filePath);
+    if (error) throw error;
+    if (!stat) throw new Error('GetFileStatUseCase returned no stat');
+
     return { size: stat.size, mtime: stat.modified, isDirectory: stat.isDirectory };
   }
 
   async ensureDirectory(dirPath: string): Promise<void> {
     this.logger.info({ dirPath }, 'cowork.ensureDirectory');
-    try {
-      const stat = await this.getFileStatUseCase.execute(dirPath);
-      if (stat.isDirectory) return;
-    } catch {
-      // does not exist yet — fall through to create
-    }
+    const [stat, error] = await this.getFileStatUseCase.execute(dirPath);
+
+    if (!error && stat?.isDirectory) return;
+
     await this.createDirectoryUseCase.execute(dirPath);
   }
 
