@@ -1,0 +1,99 @@
+import { useMemo } from 'react';
+import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { trpc } from '@/client/lilka/service';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+
+export interface UseAgencyKanbanReturn {
+  columns: RunColumnData[];
+  tasks: TaskLike[];
+  steps: StepResponse[];
+  running: number;
+  done: number;
+  errored: number;
+  isLoading: boolean;
+  refetch: () => void;
+  retryTask: (taskId: string) => void;
+  cancelTask: (taskId: string) => void;
+  isActionPending: boolean;
+  currentVersionLabel: string;
+  agencyName: string;
+  agencyEmoji: string | null;
+}
+
+export function useAgencyKanban(agencyId: string): UseAgencyKanbanReturn {
+  const utils = trpc.useUtils();
+
+  // --- Queries ---
+  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId });
+  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId);
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
+  const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId });
+
+  // --- Mutations ---
+  const retryMutation = trpc.tasksRouter.retryTask.useMutation({
+    onSuccess: (task) => {
+      if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
+    },
+  });
+  const cancelMutation = trpc.tasksRouter.cancelTask.useMutation({
+    onSuccess: (task) => {
+      if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
+    },
+  });
+
+  // --- Subscription for real-time updates ---
+  trpc.tasksRouter.subscribeToTasks.useSubscription(
+    { agencyId },
+    {
+      onData: (raw: unknown) => {
+        const task = raw as TaskLike | null;
+        if (!task?.id || (task.agencyId && task.agencyId !== agencyId)) return;
+        upsertTaskCache(utils, agencyId, task);
+      },
+    },
+  );
+
+  // --- Derived data ---
+  const agentMap = useMemo(() => {
+    const map = new Map<string, AgentResponse>();
+    for (const agent of agentsQuery.data ?? []) map.set(agent.id, agent);
+    return map;
+  }, [agentsQuery.data]);
+
+  const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
+  const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort((a, b) => a.order - b.order), [stepsQuery.data]);
+
+  const agency = agencyQuery.data ?? null;
+  const agencyName = agency?.name ?? '';
+  const agencyEmoji = agency?.emoji ?? null;
+
+  const versions = versionsQuery.data ?? [];
+  const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
+  const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
+
+  const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName), [tasks, steps, agentMap, agencyName]);
+
+  const { running, done, errored } = useMemo(() => computeMetrics(tasks), [tasks]);
+
+  const isLoading = tasksQuery.isLoading || stepsQuery.isLoading || agentsQuery.isLoading || agencyQuery.isLoading;
+
+  return {
+    columns,
+    tasks,
+    steps,
+    running,
+    done,
+    errored,
+    isLoading,
+    refetch: () => tasksQuery.refetch(),
+    retryTask: (taskId: string) => retryMutation.mutate({ id: taskId }),
+    cancelTask: (taskId: string) => cancelMutation.mutate({ id: taskId }),
+    isActionPending: retryMutation.isPending || cancelMutation.isPending,
+    currentVersionLabel,
+    agencyName,
+    agencyEmoji,
+  };
+}
