@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import type { INestApplication } from '@nestjs/common';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
+import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
+import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
+import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
+import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { createTestApp, modules } from '../setup';
+
+class ScenarioAiContract extends AiContract {
+  readonly calls: Array<{ agentName: string; mcpNames: string[] }> = [];
+  private readonly counts = new Map<string, number>();
+
+  async *generateStream(data: any): AsyncGenerator<any, string, unknown> {
+    const agentName = data.agent.name as string;
+    const count = (this.counts.get(agentName) ?? 0) + 1;
+    this.counts.set(agentName, count);
+    this.calls.push({
+      agentName,
+      mcpNames: (data.agent.mcpPermissions ?? []).map((permission: any) => permission.mcp?.name).filter(Boolean),
+    });
+
+    yield { type: 'reasoning-delta', textDelta: `think:${agentName}:${count}` };
+    yield { type: 'tool-call', toolName: 'execute_mcp', input: { mcpName: 'scenario-mcp', agentName } };
+    yield { type: 'tool-result', toolName: 'execute_mcp', output: { ok: true, agentName } };
+
+    const output =
+      agentName === 'Validator'
+        ? JSON.stringify(count === 1 ? { passed: false, feedback: 'volte para o paralelo' } : { passed: true, feedback: 'ok' })
+        : `${agentName} output ${count}`;
+    yield { type: 'text-delta', textDelta: output };
+    return output;
+  }
+}
+
+describe('Task execution flow integration', () => {
+  let app: INestApplication;
+  let executeTask: ExecuteTaskUseCase;
+  let taskRepository: TaskRepository;
+  let taskStream: TaskStreamService;
+  let ai: ScenarioAiContract;
+
+  beforeAll(async () => {
+    ({ app } = await createTestApp([
+      modules.providers,
+      modules.models,
+      modules.tools,
+      modules.skills,
+      modules.commands,
+      modules.agents,
+      modules.steps,
+      modules.agencies,
+      modules.mcp,
+      modules['user-settings'],
+      modules.filesystem,
+      modules.tasks,
+      modules.messages,
+    ]));
+    ai = new ScenarioAiContract();
+    (app.get(GenerateStreamUseCase) as unknown as { aiContract: AiContract }).aiContract = ai;
+    executeTask = app.get(ExecuteTaskUseCase);
+    taskRepository = app.get(TaskRepository);
+    taskStream = app.get(TaskStreamService);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('executes a real agency with loop, parallel agents, sub-agency, validator return, and MCP-enabled agent context', async () => {
+    const provider = await app.get<Repository<ProviderEntity>>(getRepositoryToken(ProviderEntity)).save({
+      name: ProviderName.OLLAMA,
+      baseUrl: 'http://localhost:11434',
+      apiKey: 'test-key',
+    });
+    const model = await app.get<Repository<ModelEntity>>(getRepositoryToken(ModelEntity)).save({
+      name: 'scenario-model',
+      provider,
+      supportsTools: true,
+      supportsStreaming: true,
+    });
+    const mcp = await app.get<Repository<McpEntity>>(getRepositoryToken(McpEntity)).save({
+      name: 'scenario-mcp',
+      transport: 'stdio',
+      command: 'scenario-mcp',
+    });
+
+    const createAgent = app.get(CreateAgentUseCase);
+    const [refiner, refinerErr] = await createAgent.execute({
+      name: 'Refiner',
+      description: 'Refines an idea three times',
+      systemPrompt: 'Refine.',
+      modelId: model.id,
+      mcpPermissions: [{ mcpId: mcp.id }],
+    });
+    expect(refinerErr).toBeNull();
+    const [branchA, branchAErr] = await createAgent.execute({ name: 'Branch A', description: 'Parallel A', systemPrompt: 'A.', modelId: model.id });
+    expect(branchAErr).toBeNull();
+    const [branchB, branchBErr] = await createAgent.execute({ name: 'Branch B', description: 'Parallel B', systemPrompt: 'B.', modelId: model.id });
+    expect(branchBErr).toBeNull();
+    const [subAgent, subAgentErr] = await createAgent.execute({ name: 'Sub Agent', description: 'Sub agency worker', systemPrompt: 'Sub.', modelId: model.id });
+    expect(subAgentErr).toBeNull();
+    const [validator, validatorErr] = await createAgent.execute({
+      name: 'Validator',
+      description: 'Validates and can request return',
+      systemPrompt: 'Validate.',
+      modelId: model.id,
+    });
+    expect(validatorErr).toBeNull();
+
+    const createAgency = app.get(CreateAgencyUseCase);
+    const createStep = app.get(CreateStepUseCase);
+    const [subAgency, subAgencyErr] = await createAgency.execute({
+      name: 'Scenario Sub Agency',
+      description: 'Nested flow',
+      outputFormat: 'md',
+    });
+    expect(subAgencyErr).toBeNull();
+    await createStep.execute({ agencyId: subAgency!.id, name: 'Sub agency worker', order: 0, agentId: subAgent!.id });
+
+    const [agency, agencyErr] = await createAgency.execute({
+      name: 'Scenario Runtime Agency',
+      description: 'Loop, parallel, subagency and validator',
+      outputFormat: 'md',
+    });
+    expect(agencyErr).toBeNull();
+    const refineStep = await createStep.execute({ agencyId: agency!.id, name: 'Refine idea', order: 0, agentId: refiner!.id, numberOfReexecutions: 3 });
+    const parallelStep = await createStep.execute({ agencyId: agency!.id, name: 'Parallel review', order: 1 });
+    await createStep.execute({ agencyId: agency!.id, name: 'Branch A', order: 0, parentId: parallelStep.id, agentId: branchA!.id });
+    await createStep.execute({ agencyId: agency!.id, name: 'Branch B', order: 1, parentId: parallelStep.id, agentId: branchB!.id });
+    await createStep.execute({ agencyId: agency!.id, name: 'Nested agency', order: 2, subAgencyId: subAgency!.id });
+    await createStep.execute({
+      agencyId: agency!.id,
+      name: 'Validator',
+      order: 3,
+      agentId: validator!.id,
+      isQualityGate: true,
+      returnToStepId: parallelStep.id,
+      maxRetries: 2,
+    });
+
+    const task = await taskRepository.create({ type: 'agency', agencyId: agency!.id, input: 'ideia base' });
+    const progress: any[] = [];
+    const collectProgress = (async () => {
+      for await (const chunk of taskStream.subscribeToProgress(task!.id)) {
+        progress.push(chunk);
+        if (chunk.type === 'done' || chunk.type === 'error') break;
+      }
+    })();
+
+    await executeTask.execute(task!.id);
+    await collectProgress;
+
+    const saved = await taskRepository.findById(task!.id);
+    expect(saved?.status).toBe('completed');
+    expect(saved?.output).toContain('"passed":true');
+    expect(saved?.stepExecutions?.filter((record) => record.stepId === refineStep.id)).toHaveLength(3);
+    expect(saved?.stepExecutions?.filter((record) => record.stepId === parallelStep.id)).toHaveLength(2);
+    expect(saved?.stepExecutions?.some((record) => record.stepName === 'Sub agency worker')).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'reasoning')).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'execute_mcp')).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'tool-result' && chunk.toolName === 'execute_mcp')).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === parallelStep.id)).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
+    expect(ai.calls.find((call) => call.agentName === 'Refiner')?.mcpNames).toContain('scenario-mcp');
+  });
+});

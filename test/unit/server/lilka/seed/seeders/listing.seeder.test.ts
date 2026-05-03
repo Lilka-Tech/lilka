@@ -64,7 +64,7 @@ describe('ListingSeeder', () => {
       seller as any,
       query as any,
       { execute: async () => makeAllAgents() } as any,
-      { execute: async () => makeAllAgencies() } as any,
+      { execute: async () => [makeAllAgencies(), null] } as any,
       create as any,
       noopLogger as any,
     );

@@ -112,7 +112,6 @@ describe('Package Roundtrip', () => {
       name: 'Roundtrip Agency',
       description: 'Test agency',
       outputFormat: 'md',
-      enableDirectChat: false,
     });
     const savedAgency = await agencyRepo.save(agency);
 

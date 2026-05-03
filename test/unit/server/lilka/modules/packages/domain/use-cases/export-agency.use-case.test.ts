@@ -15,7 +15,6 @@ function makePackage(): LilkaPackage {
       name: 'My Agency',
       description: 'A workflow',
       outputFormat: 'md',
-      enableDirectChat: false,
       steps: [],
     },
     agents: [],

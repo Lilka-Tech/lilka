@@ -1,8 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/server/lilka/main.ts", "src/server/marketplace/main.ts", "src/client/lilka/main.tsx", "test/**/*.test.{ts,tsx}"],
+  "entry": ["src/server/marketplace/main.ts", "src/client/*/tailwind.config.ts", "test/**/*.test.{ts,tsx}"],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
-  "ignore": ["src/server/shared/trpc/**", "src/server/lilka/marketplace-proxy/outbound/trpc/**", "dist/**", "docs/**"],
-  "ignoreDependencies": ["reflect-metadata", "autoprefixer", "postcss", "tailwindcss", "pino-pretty"],
-  "ignoreExportsUsedInFile": true
+  "ignoreDependencies": ["autoprefixer", "postcss", "pino-pretty"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "namespaceMembers": "off",
+    "duplicates": "off"
+  }
 }

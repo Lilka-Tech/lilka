@@ -11,7 +11,23 @@ export const AppearanceColorUiThemeSchema = z.enum(['vs-dark', 'vs-light', 'hc-b
 export const WorkspaceNavPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeActivityPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeChatPlacementSchema = z.enum(['right', 'left', 'bottom']);
-export const CodePanelPlacementSchema = z.enum(['bottom', 'right']);
+export const DEFAULT_CODE_HIDDEN_FILE_PATTERNS = [
+  '.git',
+  '.DS_Store',
+  'Thumbs.db',
+  'desktop.ini',
+  'ehthumbs.db',
+  '.env',
+  '.env.*',
+  '*.pem',
+  '*.key',
+  '*.crt',
+  '.npmrc',
+  '.pypirc',
+  '.netrc',
+  'id_rsa',
+  'id_ed25519',
+] as const;
 
 export const BUILTIN_APPEARANCE_EXTENSION_ID = 'lilka.builtin';
 export const BUILTIN_COLOR_THEME_ID = 'lilka.default-color';
@@ -393,7 +409,12 @@ export const AppearanceWorkspacePreferencesSchema = z.object({
   workspaceNavPlacement: WorkspaceNavPlacementSchema.default('left'),
   codeActivityPlacement: CodeActivityPlacementSchema.default('left'),
   codeChatPlacement: CodeChatPlacementSchema.default('right'),
-  codePanelPlacement: CodePanelPlacementSchema.default('bottom'),
+  codeHideConfiguredFiles: z.boolean().default(true),
+  codeShowGitIgnoredFiles: z.boolean().default(false),
+  codeHiddenFilePatterns: z
+    .array(z.string().trim().min(1).max(120))
+    .max(80)
+    .default([...DEFAULT_CODE_HIDDEN_FILE_PATTERNS]),
 });
 
 export const AppearanceSettingsSchema = z.object({

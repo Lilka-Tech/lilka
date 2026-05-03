@@ -223,6 +223,57 @@ describe('OpenVsxAppearanceMarketplaceCatalogAdapter', () => {
     expect(candidate?.installedExtension?.iconThemes[0]?.sourceExtensionId).toBe('open-vsx.miguelsolorio.symbols');
   });
 
+  test('keeps known visual extensions in text search results', async () => {
+    const installer = { installLocalPackage: async () => ({ extension: createInstalledExtension(), warnings: [] }) };
+    installFetchMock((url) => {
+      if (url.includes('/-/search')) {
+        return {
+          extensions: [
+            {
+              namespace: 'castrogusttavo',
+              name: 'symbols',
+              displayName: 'Symbols',
+              version: '0.0.18',
+              categories: null,
+              files: { manifest: 'https://cdn.test/castro-symbols/package.json', download: 'https://cdn.test/castro-symbols.vsix' },
+            },
+          ],
+          totalSize: 1,
+        };
+      }
+
+      if (url === 'https://openvsx.eclipsecontent.org/miguelsolorio/symbols/0.0.25/package.json') {
+        return {
+          publisher: 'miguelsolorio',
+          name: 'symbols',
+          displayName: 'Symbols',
+          version: '0.0.25',
+          contributes: {
+            iconThemes: [{ id: 'symbols', label: 'Symbol Icons', path: './src/symbol-icon-theme.modified.json' }],
+          },
+        };
+      }
+
+      if (url === 'https://cdn.test/castro-symbols/package.json') {
+        return {
+          publisher: 'castrogusttavo',
+          name: 'symbols',
+          displayName: 'Symbols',
+          version: '0.0.18',
+          contributes: {
+            iconThemes: [{ id: 'symbols', label: 'Symbols', path: './icons/symbols.json' }],
+          },
+        };
+      }
+
+      return new Response('Not found', { status: 404 });
+    });
+
+    const extensions = await createAdapter(installer as never).listAppearanceExtensions({ query: 'symbols', source: 'open-vsx', limit: 5 });
+
+    expect(extensions.map((extension) => extension.id)).toEqual(['open-vsx.miguelsolorio.symbols', 'open-vsx.castrogusttavo.symbols']);
+  });
+
   test('falls back to known visual extensions when Open VSX search is unavailable', async () => {
     const installer = { installLocalPackage: async () => ({ extension: createInstalledExtension(), warnings: [] }) };
     installFetchMock((url) => {

@@ -24,9 +24,10 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
       },
     } as any;
     const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const user = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
-    expect(user.auth0Id).toBe('auth0|1');
-    expect(user.displayName).toBe('Name');
+    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
+    expect(error).toBeNull();
+    expect(user!.auth0Id).toBe('auth0|1');
+    expect(user!.displayName).toBe('Name');
   });
 
   it('returns existing user without creating', async () => {
@@ -41,7 +42,8 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
       save: async (e: any) => e,
     } as any;
     const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const user = await useCase.execute('auth0|1', 'Other', 'x@y.com', null);
+    const [user, error] = await useCase.execute('auth0|1', 'Other', 'x@y.com', null);
+    expect(error).toBeNull();
     expect(user).toBe(existing);
     expect(created).toBe(false);
   });
@@ -60,7 +62,8 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
       },
     } as any;
     const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const user = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
+    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
+    expect(error).toBeNull();
     expect(user).toBe(eventualUser);
     expect(findCalls).toBe(2);
   });
@@ -74,6 +77,9 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
       },
     } as any;
     const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    await expect(useCase.execute('auth0|1', 'Name', 'a@b.com', null)).rejects.toThrow('boom');
+    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
+    expect(user).toBeNull();
+    expect(error).toBeInstanceOf(Error);
+    expect(error!.message).toBe('boom');
   });
 });

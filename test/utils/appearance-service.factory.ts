@@ -57,7 +57,6 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
     workspaceNavPlacement: 'left' as const,
     codeActivityPlacement: 'left' as const,
     codeChatPlacement: 'right' as const,
-    codePanelPlacement: 'bottom' as const,
   };
 
   const repository = {

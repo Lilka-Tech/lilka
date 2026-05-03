@@ -14,21 +14,23 @@ describe('WriteAgencyOutputUseCase', () => {
     } as any;
 
     const queryById = {
-      execute: async (id: string) => ({ id, name: 'A', outputPath: '/out' }),
+      execute: async (id: string) => [{ id, name: 'A', outputPath: '/out' }, null],
     } as any;
 
     const useCase = new WriteAgencyOutputUseCase(createPinoLoggerMock() as any, outputWriter, queryById);
-    await useCase.execute('a1', 'Hello');
+    const [, error] = await useCase.execute('a1', 'Hello');
 
+    expect(error).toBeNull();
     expect(writerArgs.agency.id).toBe('a1');
     expect(writerArgs.output).toBe('Hello');
   });
 
   it('throws NotFoundException when agency not found', async () => {
     const outputWriter = { writeOutputFile: async () => {} } as any;
-    const queryById = { execute: async () => null } as any;
+    const queryById = { execute: async () => [null, null] } as any;
 
     const useCase = new WriteAgencyOutputUseCase(createPinoLoggerMock() as any, outputWriter, queryById);
-    await expect(useCase.execute('missing', 'x')).rejects.toBeInstanceOf(NotFoundException);
+    const [, error] = await useCase.execute('missing', 'x');
+    expect(error).toBeInstanceOf(NotFoundException);
   });
 });

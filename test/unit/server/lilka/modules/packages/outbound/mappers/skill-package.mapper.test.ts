@@ -15,6 +15,7 @@ describe('SkillPackageMapper', () => {
       files: [
         { id: 'file-1', path: 'SKILL.md', content: '# My Skill', skill: {} },
         { id: 'file-2', path: 'manifest.json', content: '{}', skill: {} },
+        { id: 'file-3', path: '.DS_Store', content: 'metadata', skill: {} },
       ],
     } as any;
 
@@ -24,6 +25,7 @@ describe('SkillPackageMapper', () => {
     expect(result.description).toBe('A great skill');
     expect(result.groupName).toBe('Automation');
     expect(result.files).toHaveLength(2);
+    expect(result.files.map((file) => file.path)).not.toContain('.DS_Store');
     expect(result.files[0].path).toBe('SKILL.md');
     expect(result.files[0].content).toBe('# My Skill');
     expect(result).not.toHaveProperty('id');

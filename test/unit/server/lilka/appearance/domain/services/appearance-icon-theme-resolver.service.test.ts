@@ -16,8 +16,13 @@ const baseTheme: IconThemeManifest = {
       typescript: { iconPath: './ts.svg' },
       packageJson: { iconPath: './npm.svg' },
       docker: { iconPath: './docker.svg' },
+      clientIndex: { iconPath: './client-index.svg' },
+      serverIndex: { iconPath: './server-index.svg' },
+      clientComponent: { iconPath: './client-component.svg' },
       src: { iconPath: './src.svg' },
       srcOpen: { iconPath: './src-open.svg' },
+      clientComponents: { iconPath: './client-components.svg' },
+      serverComponents: { iconPath: './server-components.svg' },
       fontIcon: { fontCharacter: '\\ea60', fontId: 'test-font' },
       inlineSvg: { iconPath: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' },
       inlinePng: { iconPath: 'data:image/png;base64,iVBORw0KGgo=' },
@@ -33,9 +38,13 @@ const baseTheme: IconThemeManifest = {
     },
     fileNames: {
       'package.json': 'packageJson',
+      'src/client/components/index.ts': 'clientIndex',
+      'src/server/components/index.ts': 'serverIndex',
     },
     folderNames: {
       src: 'src',
+      'src/client/components': 'clientComponents',
+      'src/server/components': 'serverComponents',
     },
     folderNamesExpanded: {
       src: 'srcOpen',
@@ -76,6 +85,22 @@ describe('AppearanceIconThemeResolverService', () => {
     expect(result.type).toBe('svg');
     expect(result.label).toBe('packageJson');
     expect(result.src).toEndWith('/npm.svg');
+  });
+
+  test('uses the full relative path before basename for same-name files in different folders', () => {
+    const client = resolve({ kind: 'file', name: 'index.ts', path: 'src/client/components/index.ts', extension: 'ts' });
+    const server = resolve({ kind: 'file', name: 'index.ts', path: 'src/server/components/index.ts', extension: 'ts' });
+
+    expect(client.label).toBe('clientIndex');
+    expect(server.label).toBe('serverIndex');
+  });
+
+  test('uses the full relative path before folder basename for same-name folders in different branches', () => {
+    const client = resolve({ kind: 'folder', name: 'components', path: 'src/client/components', expanded: false });
+    const server = resolve({ kind: 'folder', name: 'components', path: 'src/server/components', expanded: false });
+
+    expect(client.label).toBe('clientComponents');
+    expect(server.label).toBe('serverComponents');
   });
 
   test('resolves language ids', () => {

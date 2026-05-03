@@ -129,15 +129,17 @@ describe('Listing lifecycle integration', () => {
     if (pkg.type !== 'agent') throw new Error('Expected agent package');
     expect(pkg.agent?.name).toBe('Integration Agent');
 
-    const listing = await getListingById.execute(listingId);
-    expect(listing.downloadCount).toBe(1);
+    const [listing, listingError] = await getListingById.execute(listingId);
+    if (listingError) throw listingError;
+    expect(listing!.downloadCount).toBe(1);
   });
 
   it('downloads again — counter increments to 2', async () => {
     await downloadPackage.execute(listingId);
 
-    const listing = await getListingById.execute(listingId);
-    expect(listing.downloadCount).toBe(2);
+    const [listing, listingError] = await getListingById.execute(listingId);
+    if (listingError) throw listingError;
+    expect(listing!.downloadCount).toBe(2);
   });
 
   it('rejects delete of published listing', async () => {
@@ -155,7 +157,10 @@ describe('Listing lifecycle integration', () => {
   it('deletes the unlisted listing', async () => {
     await deleteListing.execute(sellerId, listingId);
 
-    await expect(getListingById.execute(listingId)).rejects.toThrow('not found');
+    const [deleted, deleteError] = await getListingById.execute(listingId);
+    expect(deleted).toBeNull();
+    expect(deleteError).toBeDefined();
+    expect(deleteError!.message).toContain('not found');
   });
 
   it('seller profile shows correct listing count', async () => {

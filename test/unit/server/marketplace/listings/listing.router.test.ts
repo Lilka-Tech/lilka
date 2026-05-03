@@ -63,7 +63,7 @@ function buildRouter(overrides: UseCaseOverrides = {}) {
   const browse = overrides.browse ?? {
     execute: async () => ({ listings: [mockListing], total: 1, page: 1 }),
   };
-  const getById = overrides.getById ?? { execute: async () => mockListing };
+  const getById = overrides.getById ?? { execute: async () => [mockListing, null] };
   const getMy = overrides.getMy ?? { execute: async () => [mockListing] };
   const create = overrides.create ?? { execute: async () => mockListing };
   const update = overrides.update ?? { execute: async () => mockListing };

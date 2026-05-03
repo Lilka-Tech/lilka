@@ -23,16 +23,17 @@ describe('AgencyRouter integration', () => {
       name: 'Test Agency',
       description: 'Test agency description',
       outputFormat: 'md',
-      enableDirectChat: false,
     });
-    expect(agency.id).toBeDefined();
-    agencyId = agency.id;
+    expect(agency).not.toBeNull();
+    expect(agency!.id).toBeDefined();
+    agencyId = agency!.id;
   });
 
   it('queries agencies through router', async () => {
     const agencies = await agencyRouter.queryAgencies();
-    expect(agencies.length).toBeGreaterThanOrEqual(1);
-    expect(agencies.some((a) => a.id === agencyId)).toBe(true);
+    expect(agencies).not.toBeNull();
+    expect(agencies!.length).toBeGreaterThanOrEqual(1);
+    expect(agencies!.some((a) => a.id === agencyId)).toBe(true);
   });
 
   it('queries agency by id through router', async () => {
@@ -43,6 +44,7 @@ describe('AgencyRouter integration', () => {
 
   it('updates agency through router', async () => {
     const updated = await agencyRouter.updateAgency({ id: agencyId, name: 'Updated Agency' });
+    expect(updated).not.toBeNull();
     expect(updated!.name).toBe('Updated Agency');
   });
 

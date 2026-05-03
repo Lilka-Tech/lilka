@@ -6,7 +6,6 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { MarketplaceUserEntity } from '@/server/marketplace/users/domain/entities/marketplace-user.entity';
 import { MarketplaceTrpcContext } from '@/server/marketplace/users/inbound/middlewares/marketplace-trpc.context';
-import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 
 const entitiesPath = path.join(__dirname, '../../../src/server/marketplace/**/*.entity{.ts,.js}');
 
@@ -22,7 +21,6 @@ export async function createMarketplaceE2EApp(modules: any[] = []) {
       }),
       TRPCModule.forRoot({
         context: MarketplaceTrpcContext,
-        logger: new DeferredTrpcLogger(),
       }),
       LoggerModule.forRoot(),
       TypeOrmModule.forFeature([MarketplaceUserEntity]),

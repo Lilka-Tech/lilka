@@ -10,21 +10,20 @@ interface CapturedCreateAgencyCall {
   name: string;
   description: string;
   outputFormat?: string;
-  enableDirectChat?: boolean;
 }
 
 class FakeQueryAgencies {
   existing: StoredAgency[] = [];
-  async execute(): Promise<StoredAgency[]> {
-    return this.existing;
+  async execute(): Promise<[StoredAgency[], null]> {
+    return [this.existing, null];
   }
 }
 
 class FakeCreateAgency {
   created: CapturedCreateAgencyCall[] = [];
-  async execute(data: CapturedCreateAgencyCall): Promise<StoredAgency> {
+  async execute(data: CapturedCreateAgencyCall): Promise<[StoredAgency, null]> {
     this.created.push(data);
-    return { id: `agency-${this.created.length}`, name: data.name };
+    return [{ id: `agency-${this.created.length}`, name: data.name }, null];
   }
 }
 
@@ -108,7 +107,6 @@ describe('AgencySeeder', () => {
     expect(first.name).toBe(AGENCY_FIXTURES[0].name);
     expect(first.description).toBe(AGENCY_FIXTURES[0].description);
     expect(first.outputFormat).toBe('md');
-    expect(first.enableDirectChat).toBe(false);
   });
 
   it('clear() is a safe no-op', async () => {

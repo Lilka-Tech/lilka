@@ -1,5 +1,4 @@
 import * as path from 'node:path';
-import type { INestApplication } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -99,5 +98,3 @@ export const modules = {
   filesystem: FilesystemModule,
   terminal: TerminalModule,
 };
-
-export type { INestApplication };

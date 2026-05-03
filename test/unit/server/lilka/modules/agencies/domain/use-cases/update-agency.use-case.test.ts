@@ -15,17 +15,18 @@ describe('UpdateAgencyUseCase', () => {
     } as any;
 
     const queryById = {
-      execute: async (id: string) => ({ id, name: 'Updated' }),
+      execute: async (id: string) => [{ id, name: 'Updated' }, null],
     } as any;
 
     const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, queryById);
 
-    const result = await useCase.execute({
+    const [result, err] = await useCase.execute({
       id: 'a1',
       name: 'Updated',
       description: undefined,
     });
 
+    expect(err).toBeNull();
     expect(updatedId).toBe('a1');
     expect(updatedData).toEqual({ name: 'Updated' });
     expect(result?.id).toBe('a1');
@@ -33,11 +34,12 @@ describe('UpdateAgencyUseCase', () => {
 
   it('returns null when reload not found', async () => {
     const repo = { update: async () => {} } as any;
-    const queryById = { execute: async () => null } as any;
+    const queryById = { execute: async () => [null, null] } as any;
 
     const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, queryById);
-    const result = await useCase.execute({ id: 'missing', name: 'X' });
+    const [result, err] = await useCase.execute({ id: 'missing', name: 'X' });
 
+    expect(err).toBeNull();
     expect(result).toBeNull();
   });
 });

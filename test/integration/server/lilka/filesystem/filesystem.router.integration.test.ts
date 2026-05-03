@@ -37,6 +37,7 @@ describe('FilesystemRouter integration', () => {
 
   it('lists directory through router', async () => {
     const result = await filesystemRouter.listDirectory({ path: testDir });
+    expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThanOrEqual(1);
     expect(result.some((c) => c.name === 'test.txt')).toBe(true);
   });
@@ -57,6 +58,18 @@ describe('FilesystemRouter integration', () => {
 
     const checkNew = await filesystemRouter.getFileStat({ path: newPath });
     expect(checkNew.isFile).toBe(true);
+  });
+
+  it('copies a file through router', async () => {
+    const source = path.join(testDir, 'copy-source.txt');
+    const destination = path.join(testDir, 'copy-target.txt');
+    await filesystemRouter.writeFile({ path: source, content: 'copy me' });
+
+    const copyResult = await filesystemRouter.copyPath({ source, destination });
+    expect(copyResult.success).toBe(true);
+
+    const copied = await filesystemRouter.readFile({ path: destination });
+    expect(copied).toBe('copy me');
   });
 
   it('deletes a file through router', async () => {

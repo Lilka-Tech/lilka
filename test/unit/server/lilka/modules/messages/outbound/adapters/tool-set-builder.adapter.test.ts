@@ -34,12 +34,13 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('does not include original tool names in the toolset', () => {
       const adapter = createAdapter();
-      const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }];
+      const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }, { tool: { name: 'search_skills' } }];
 
       const tools = adapter.buildToolSet(permissions) as Record<string, unknown>;
 
       expect(tools.file_read).toBeUndefined();
       expect(tools.git_status).toBeUndefined();
+      expect(tools.search_skills).toBeUndefined();
     });
 
     it('handles empty permissions — still returns the meta-tools', () => {
@@ -70,6 +71,20 @@ describe('ToolSetBuilderAdapter', () => {
       expect(Object.keys(tools)).toContain('execute_tool');
       expect(Object.keys(tools)).toContain('find_mcp');
       expect(Object.keys(tools)).toContain('execute_mcp');
+    });
+
+    it('accepts args, arguments and parameters aliases for executable discovery tools', () => {
+      const discoveryService: any = {
+        search: () => [],
+        execute: async () => ({}),
+        findMcp: () => [],
+        executeMcp: async () => ({}),
+      };
+      const builder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService) as any;
+
+      expect(builder.extractToolArgs({ args: { query: 'args' } })).toEqual({ query: 'args' });
+      expect(builder.extractToolArgs({ arguments: { query: 'arguments' } })).toEqual({ query: 'arguments' });
+      expect(builder.extractToolArgs({ parameters: { query: 'parameters' } })).toEqual({ query: 'parameters' });
     });
   });
 });

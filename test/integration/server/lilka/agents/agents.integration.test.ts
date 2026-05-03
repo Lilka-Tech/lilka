@@ -45,14 +45,15 @@ describe('AgentService integration', () => {
   let agentId: string;
 
   it('creates an agent', async () => {
-    const agent = await createAgent.execute({
+    const [agent, createErr] = await createAgent.execute({
       name: 'TestAgent',
       description: 'A test agent',
       systemPrompt: 'You are a helper',
     });
-    expect(agent.id).toBeDefined();
-    expect(agent.name).toBe('TestAgent');
-    agentId = agent.id;
+    expect(createErr).toBeNull();
+    expect(agent!.id).toBeDefined();
+    expect(agent!.name).toBe('TestAgent');
+    agentId = agent!.id;
   });
 
   it('queries agents', async () => {
@@ -61,7 +62,8 @@ describe('AgentService integration', () => {
   });
 
   it('queries agent by id with relations', async () => {
-    const found = await queryAgentById.execute(agentId);
+    const [found, findErr] = await queryAgentById.execute(agentId);
+    expect(findErr).toBeNull();
     expect(found).not.toBeNull();
     expect(found!.name).toBe('TestAgent');
   });
@@ -74,7 +76,8 @@ describe('AgentService integration', () => {
 
   it('deletes an agent', async () => {
     await deleteAgent.execute(agentId);
-    const found = await queryAgentById.execute(agentId);
+    const [found, findErr] = await queryAgentById.execute(agentId);
+    expect(findErr).toBeNull();
     expect(found).toBeNull();
   });
 });

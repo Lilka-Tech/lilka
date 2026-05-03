@@ -30,41 +30,45 @@ describe('AgencyService integration', () => {
   let agencyId: string;
 
   it('creates an agency', async () => {
-    const agency = await createAgency.execute({
+    const [agency, createErr] = await createAgency.execute({
       name: 'IntegrationAgency',
       description: 'An integration test agency',
       outputPath: '/tmp/output',
       outputFormat: 'md',
-      enableDirectChat: false,
     });
-    expect(agency.id).toBeDefined();
-    expect(agency.name).toBe('IntegrationAgency');
-    agencyId = agency.id;
+    expect(createErr).toBeNull();
+    expect(agency!.id).toBeDefined();
+    expect(agency!.name).toBe('IntegrationAgency');
+    agencyId = agency!.id;
   });
 
   it('queries agencies', async () => {
-    const all = await queryAgencies.execute();
-    expect(all.length).toBeGreaterThanOrEqual(1);
+    const [all, queryErr] = await queryAgencies.execute();
+    expect(queryErr).toBeNull();
+    expect(all!.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries agency by id', async () => {
-    const found = await queryAgencyById.execute(agencyId);
+    const [found, findErr] = await queryAgencyById.execute(agencyId);
+    expect(findErr).toBeNull();
     expect(found).not.toBeNull();
     expect(found!.name).toBe('IntegrationAgency');
   });
 
   it('updates an agency', async () => {
-    const updated = await updateAgency.execute({
+    const [updated, updateErr] = await updateAgency.execute({
       id: agencyId,
       name: 'UpdatedAgency',
     });
+    expect(updateErr).toBeNull();
     expect(updated).not.toBeNull();
     expect(updated!.name).toBe('UpdatedAgency');
   });
 
   it('deletes an agency', async () => {
     await deleteAgency.execute(agencyId);
-    const found = await queryAgencyById.execute(agencyId);
+    const [found, findErr] = await queryAgencyById.execute(agencyId);
+    expect(findErr).toBeNull();
     expect(found).toBeNull();
   });
 });

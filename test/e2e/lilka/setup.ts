@@ -1,5 +1,4 @@
 import * as path from 'node:path';
-import type { INestApplication } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -31,7 +30,6 @@ class NoOpSeed {
 }
 
 import { TRPCModule } from 'nestjs-trpc';
-import { DeferredTrpcLogger } from '@/server/shared/helpers/deferred-trpc-log.helper';
 
 export async function createE2EApp(modules: any[] = []) {
   const builder = Test.createTestingModule({
@@ -43,10 +41,9 @@ export async function createE2EApp(modules: any[] = []) {
         synchronize: true,
         autoLoadEntities: true,
       }),
-      TRPCModule.forRoot({
-        logger: new DeferredTrpcLogger(),
-      }),
+      TRPCModule.forRoot({}),
       EventEmitterModule.forRoot(),
+      // HttpModule,
       HttpModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
@@ -93,5 +90,3 @@ export const e2eModules = {
   agencies: AgencyModule,
   tasks: TasksModule,
 };
-
-export type { INestApplication };
