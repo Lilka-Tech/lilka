@@ -1,0 +1,58 @@
+import { Injectable } from '@nestjs/common';
+import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
+import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
+
+@Injectable()
+export class TaskCancellationHandler {
+  constructor(private readonly abortRegistry: TaskAbortRegistryService) {}
+
+  throwIfCancelled(taskId: string, abortSignal: AbortSignal): void {
+    if (abortSignal.aborted) {
+      if (this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason)) {
+        throw new Error('Task execution timed out');
+      }
+      throw new Error('Task cancelled by user');
+    }
+  }
+
+  async nextWithAbort(
+    iterator: AsyncIterator<DomainStreamChunk, string, unknown>,
+    taskId: string,
+    abortSignal: AbortSignal,
+  ): Promise<IteratorResult<DomainStreamChunk, string>> {
+    return Promise.race([iterator.next(), this.rejectOnAbort(taskId, abortSignal)]) as Promise<IteratorResult<DomainStreamChunk, string>>;
+  }
+
+  async returnWithAbort(
+    iterator: AsyncIterator<DomainStreamChunk, string, unknown>,
+    taskId: string,
+    value: string,
+    abortSignal: AbortSignal,
+  ): Promise<void> {
+    if (!iterator.return) return;
+    await Promise.race([
+      iterator.return(value),
+      this.rejectOnAbort(taskId, abortSignal).catch(() => undefined),
+      new Promise<undefined>((resolve) => setTimeout(resolve, 1_000)),
+    ]);
+  }
+
+  private rejectOnAbort(taskId: string, abortSignal: AbortSignal): Promise<never> {
+    if (abortSignal.aborted) return Promise.reject(this.toAbortError(taskId, abortSignal));
+    return new Promise((_, reject) => {
+      abortSignal.addEventListener('abort', () => reject(this.toAbortError(taskId, abortSignal)), { once: true });
+    });
+  }
+
+  private toAbortError(taskId: string, abortSignal: AbortSignal): Error {
+    return this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason) ? new Error('Task execution timed out') : new Error('Task cancelled by user');
+  }
+
+  isTaskTimedOut(taskId: string): boolean {
+    return this.abortRegistry.isTimedOut(taskId);
+  }
+
+  isTimeoutAbort(reason: unknown): boolean {
+    return reason instanceof DOMException ? reason.name === 'TimeoutError' : reason instanceof Error && /timeout/i.test(reason.message);
+  }
+}

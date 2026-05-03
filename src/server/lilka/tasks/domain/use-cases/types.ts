@@ -1,0 +1,44 @@
+import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
+import type { StepExecutionRecord, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
+import type { TaskEntity } from '../entities/task.entity';
+
+export type ExecutableAgencyStep = SharedAgencyStep & {
+  agent?: { id: string; name?: string | null } | null;
+  subAgency?: { id: string; name?: string | null } | null;
+  parentId?: string | null;
+  numberOfReexecutions?: number | null;
+  parallelChildren?: ExecutableAgencyStep[];
+};
+
+export type QualityGateResult = {
+  passed: boolean;
+  feedback: string;
+};
+
+export type QualityGateBypass = {
+  stepName: string;
+  attempt: number;
+  maxRetries: number;
+  feedback: string;
+};
+
+export type StepRunResult = {
+  output: string;
+  attempt: number;
+};
+
+export type ParallelBranchResult =
+  | { ok: true; step: ExecutableAgencyStep; output: string }
+  | { ok: false; step: ExecutableAgencyStep; error: unknown };
+
+export type ExecutionRuntime = {
+  task: TaskEntity;
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
+  abortSignal: AbortSignal;
+  abortTask: () => void;
+  completedStepIds: Set<string>;
+  stepExecutions: StepExecutionRecord[];
+  attemptsByStep: Map<string, number>;
+  persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
+  agencyStack: string[];
+};
