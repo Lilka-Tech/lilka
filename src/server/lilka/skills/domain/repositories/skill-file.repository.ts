@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SkillFileEntity } from '../entities/skill-file.entity';
+import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
 
 @Injectable()
 export class SkillFileRepository {
@@ -10,8 +11,9 @@ export class SkillFileRepository {
     private readonly repo: Repository<SkillFileEntity>,
   ) {}
 
-  findBySkillId(skillId: string) {
-    return this.repo.find({ where: { skill: { id: skillId as string } } });
+  async findBySkillId(skillId: string) {
+    const files = await this.repo.find({ where: { skill: { id: skillId as string } } });
+    return SkillFilePathPolicy.filterSkillFiles(files);
   }
 
   findById(id: string) {

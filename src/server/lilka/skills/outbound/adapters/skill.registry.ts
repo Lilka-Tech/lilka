@@ -4,6 +4,7 @@ import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } f
 import * as chokidar from 'chokidar';
 import { PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
+import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
@@ -66,7 +67,8 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
    * Safe to remove once all skills have been migrated to SkillFileEntity.
    */
   private async migrateExistingSkills() {
-    const allSkills = await this.querySkillsUseCase.execute({ includeInvalid: true });
+    const [allSkills, migrateError] = await this.querySkillsUseCase.execute({ includeInvalid: true });
+    if (migrateError || !allSkills) return;
     let migrated = 0;
     for (const skill of allSkills) {
       if (!skill.files || skill.files.length === 0) {
@@ -102,6 +104,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
 
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
+        if (SkillFilePathPolicy.isSystemFilePath(entry.name)) continue;
 
         if (entry.isDirectory()) {
           const skillMdPath = path.join(fullPath, 'SKILL.md');
@@ -121,7 +124,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
   private startWatchingSkillDirectories() {
     const watchPaths = this.directoryScanner.getSkillDirectories();
     this.watcher = chokidar.watch(watchPaths, {
-      ignored: /(^|[/\\])\../,
+      ignored: (filePath) => SkillFilePathPolicy.isSystemFilePath(filePath),
       persistent: true,
       ignoreInitial: true,
       depth: 2,
@@ -132,6 +135,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
   }
 
   private async onSkillFileChanged(filePath: string) {
+    if (SkillFilePathPolicy.isSystemFilePath(filePath)) return;
     const basename = path.basename(filePath);
     if (basename === 'SKILL.md') {
       const dirPath = path.dirname(filePath);
@@ -195,22 +199,23 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
     const existingSkill = await this.querySkillByNameUseCase.execute(data.name);
 
     if (existingSkill) {
-      const updated = await this.updateSkillUseCase.execute({
+      const [updated, updateError] = await this.updateSkillUseCase.execute({
         id: existingSkill.id,
         description: data.description,
         promptTemplate: data.content,
       });
+      if (updateError) throw updateError;
       return updated ?? existingSkill;
     }
 
-    const createdSkill = await this.createSkillUseCase.execute({
+    const [createdSkill, createError] = await this.createSkillUseCase.execute({
       name: data.name,
       description: data.description,
       promptTemplate: data.content,
     });
 
-    if (!createdSkill) {
-      throw new Error(`Failed to create skill "${data.name}"`);
+    if (createError || !createdSkill) {
+      throw createError ?? new Error(`Failed to create skill "${data.name}"`);
     }
 
     return createdSkill;

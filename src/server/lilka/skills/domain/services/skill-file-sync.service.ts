@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
+import { SkillFilePathPolicy } from './skill-file-path.policy';
 
 @Injectable()
 export class SkillFileSyncService {
@@ -18,6 +19,7 @@ export class SkillFileSyncService {
     if (relativePath.includes('..')) {
       throw new Error('File path cannot contain ".."');
     }
+    SkillFilePathPolicy.assertSkillFilePath(relativePath);
   }
 
   async createDefaultFiles(skill: { id: string; name: string; description?: string | null }): Promise<void> {
@@ -66,7 +68,7 @@ export class SkillFileSyncService {
    * Will be removed once the `promptTemplate` column is dropped.
    */
   async syncPromptTemplate(skillId: string): Promise<void> {
-    const files = await this.fileRepo.findBySkillId(skillId);
+    const files = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.findBySkillId(skillId));
     const skillMd = files.find((file) => file.path === 'SKILL.md');
     if (skillMd) {
       this.logger.info(`Syncing prompt template from SKILL.md for skill: ${skillId}`);
@@ -78,7 +80,7 @@ export class SkillFileSyncService {
     const skill = await this.repo.findById(skillId);
     if (!skill) return;
 
-    const files = await this.fileRepo.findBySkillId(skillId);
+    const files = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.findBySkillId(skillId));
     await this.filesystemService.syncSkillToFilesystem(
       skill.name,
       files.map((file) => ({ path: file.path, content: file.content })),
@@ -87,10 +89,11 @@ export class SkillFileSyncService {
 
   async syncFiles(skillId: string, files: Array<{ path: string; content: string }>): Promise<void> {
     this.logger.info(`Syncing files for skill: ${skillId}, count=${files.length}`);
+    const allowedFiles = SkillFilePathPolicy.filterSkillFiles(files);
     const existingFiles = await this.fileRepo.findBySkillId(skillId);
     const existingByPath = new Map(existingFiles.map((file) => [file.path, file]));
 
-    for (const file of files) {
+    for (const file of allowedFiles) {
       const existing = existingByPath.get(file.path);
       if (existing) {
         await this.fileRepo.update(existing.id, { content: file.content, path: file.path });

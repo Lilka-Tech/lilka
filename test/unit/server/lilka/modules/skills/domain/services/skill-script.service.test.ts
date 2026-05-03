@@ -30,4 +30,23 @@ describe('SkillScriptService', () => {
 
     expect(await service.getSkillScripts('skill-1')).toEqual([]);
   });
+
+  it('rejects scripts not declared in manifest.json', async () => {
+    const service = new SkillScriptService(
+      createPinoLoggerMock() as any,
+      { findById: async () => ({ id: 'skill-1', name: 'my-skill' }) } as any,
+      {
+        findBySkillId: async () => [
+          {
+            path: 'manifest.json',
+            content: '{"scripts":[{"name":"allowed","description":"","entrypoint":"scripts/allowed.sh","arguments":[]}]}',
+          },
+        ],
+      } as any,
+      {} as any,
+      {} as any,
+    );
+
+    await expect(service.executeScript('skill-1', 'scripts/allowed.sh', {})).rejects.toThrow('Script "scripts/allowed.sh" not found');
+  });
 });

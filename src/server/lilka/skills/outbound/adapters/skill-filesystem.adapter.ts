@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
+import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 
 @Injectable()
 export class SkillFilesystemAdapter implements SkillFilesystemContract {
@@ -17,6 +18,7 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     await fs.promises.rm(skillDir, { recursive: true, force: true });
 
     for (const file of files) {
+      if (SkillFilePathPolicy.isSystemFilePath(file.path)) continue;
       const filePath = this.validateRelativePath(skillDir, file.path);
       const dir = path.dirname(filePath);
       await fs.promises.mkdir(dir, { recursive: true });
@@ -57,9 +59,12 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     for (const entry of entries) {
       const fullPath = path.join(currentPath, entry.name);
       if (entry.isDirectory()) {
+        const relativePath = path.relative(basePath, fullPath);
+        if (SkillFilePathPolicy.isSystemFilePath(relativePath)) continue;
         await this.walkDirectory(basePath, fullPath, files);
       } else {
         const relativePath = path.relative(basePath, fullPath);
+        if (SkillFilePathPolicy.isSystemFilePath(relativePath)) continue;
         const content = await fs.promises.readFile(fullPath, 'utf-8');
         files.push({ path: relativePath, content });
       }

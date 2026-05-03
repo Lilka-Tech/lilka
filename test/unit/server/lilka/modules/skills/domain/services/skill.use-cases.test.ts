@@ -23,9 +23,10 @@ describe('QuerySkillsUseCase', () => {
       makeValidator(),
     );
 
-    const result = await useCase.execute();
+    const [result, error] = await useCase.execute();
+    expect(error).toBeNull();
     expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('ValidSkill');
+    expect(result![0].name).toBe('ValidSkill');
   });
 
   it('returns all rows when includeInvalid is true', async () => {
@@ -42,7 +43,8 @@ describe('QuerySkillsUseCase', () => {
       makeValidator(),
     );
 
-    const result = await useCase.execute({ includeInvalid: true });
+    const [result, error2] = await useCase.execute({ includeInvalid: true });
+    expect(error2).toBeNull();
     expect(result).toHaveLength(2);
   });
 });

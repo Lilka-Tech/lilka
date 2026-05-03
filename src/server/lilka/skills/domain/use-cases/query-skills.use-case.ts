@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { Result } from '@/server/shared/types/result-helper.type';
 import { SkillRepository, type SkillWithFiles } from '../repositories/skill.repository';
 import { SkillValidatorService } from '../services/skill-validator.service';
 
@@ -16,16 +18,10 @@ export class QuerySkillsUseCase {
     private readonly validator: SkillValidatorService,
   ) {}
 
-  async execute(options: QuerySkillsOptions = {}): Promise<SkillWithFiles[]> {
-    this.logger.info(`input=${JSON.stringify(options)}`);
-    try {
+  async execute(options: QuerySkillsOptions = {}): Promise<Result<SkillWithFiles[]>> {
+    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(options)}`, async () => {
       const skills = await this.skillRepository.findAll();
-      const filtered = options.includeInvalid ? skills : skills.filter((s) => !this.validator.isInvalid(s));
-      this.logger.info(`completed hidden=${skills.length - filtered.length}`);
-      return filtered;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+      return options.includeInvalid ? skills : skills.filter((s) => !this.validator.isInvalid(s));
+    });
   }
 }
