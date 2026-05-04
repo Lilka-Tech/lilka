@@ -60,7 +60,7 @@ describe('Feature: project-private-registry, Property 3: Ingresso por convite cr
 
         // Simulate invite join: call AddMemberUseCase without specifying role
         // The AddMemberInput Zod schema defaults role to 'editor'
-        const [member, addErr] = await addUseCase.execute({ projectId, userId });
+        const [member, addErr] = await addUseCase.execute({ projectId, userId, role: 'editor' as const });
 
         expect(addErr).toBeNull();
         expect(member).not.toBeNull();

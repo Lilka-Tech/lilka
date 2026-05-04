@@ -93,10 +93,7 @@ describe('Feature: chat-projects-agency-view, Property 10: Projeto tem no máxim
 
         const agencyAId = crypto.randomUUID();
         const agencyBId = crypto.randomUUID();
-        const agencyLookup = createInMemoryAgencyLookupContract([
-          { id: agencyAId },
-          { id: agencyBId },
-        ]);
+        const agencyLookup = createInMemoryAgencyLookupContract([{ id: agencyAId }, { id: agencyBId }]);
 
         const linkUseCase = new LinkAgencyToProjectUseCase(makeLogger(), repo, agencyLookup);
 

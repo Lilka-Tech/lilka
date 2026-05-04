@@ -1,8 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  ProjectMemberLookupContract,
-  type ProjectMemberInfo,
-} from '@/server/lilka/project-authorization/domain/contracts/project-member-lookup.contract';
+import { type ProjectMemberInfo, ProjectMemberLookupContract } from '@/server/lilka/project-authorization/domain/contracts/project-member-lookup.contract';
 import { ProjectMemberRepository } from '../../domain/repositories/project-member.repository';
 
 @Injectable()

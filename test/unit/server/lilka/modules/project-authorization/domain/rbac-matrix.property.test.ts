@@ -1,8 +1,8 @@
 // Feature: project-private-registry, Property 4: Matriz de autorização RBAC
 
 import { describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
 import { ForbiddenException } from '@nestjs/common';
+import fc from 'fast-check';
 import type { ProjectMemberInfo } from '@/server/lilka/project-authorization/domain/contracts/project-member-lookup.contract';
 import { ProjectMemberLookupContract } from '@/server/lilka/project-authorization/domain/contracts/project-member-lookup.contract';
 import { ProjectAuthorizationService } from '@/server/lilka/project-authorization/domain/services/project-authorization.service';
@@ -28,14 +28,7 @@ const ROLE_HIERARCHY: Record<MemberRole, number> = {
   owner: 3,
 };
 
-type Operation =
-  | 'read'
-  | 'write_assets'
-  | 'write_documents'
-  | 'manage_members'
-  | 'manage_settings'
-  | 'delete_project'
-  | 'transfer_ownership';
+type Operation = 'read' | 'write_assets' | 'write_documents' | 'manage_members' | 'manage_settings' | 'delete_project' | 'transfer_ownership';
 
 const OPERATION_REQUIRED_ROLE: Record<Operation, MemberRole> = {
   read: 'viewer',
@@ -47,20 +40,11 @@ const OPERATION_REQUIRED_ROLE: Record<Operation, MemberRole> = {
   transfer_ownership: 'owner',
 };
 
-const ALL_OPERATIONS: Operation[] = [
-  'read',
-  'write_assets',
-  'write_documents',
-  'manage_members',
-  'manage_settings',
-  'delete_project',
-  'transfer_ownership',
-];
+const ALL_OPERATIONS: Operation[] = ['read', 'write_assets', 'write_documents', 'manage_members', 'manage_settings', 'delete_project', 'transfer_ownership'];
 
 function createMockLookup(member: ProjectMemberInfo): ProjectMemberLookupContract {
   return {
-    findMember: async (projectId: string, userId: string) =>
-      member.projectId === projectId && member.userId === userId ? member : null,
+    findMember: async (projectId: string, userId: string) => (member.projectId === projectId && member.userId === userId ? member : null),
     findMembersByProject: async (projectId: string) => (member.projectId === projectId ? [member] : []),
   } as ProjectMemberLookupContract;
 }

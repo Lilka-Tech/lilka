@@ -1,8 +1,8 @@
 // Feature: project-private-registry, Property 7: Não-membro recebe acesso negado
 
 import { describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
 import { ForbiddenException } from '@nestjs/common';
+import fc from 'fast-check';
 import { ProjectMemberLookupContract } from '@/server/lilka/project-authorization/domain/contracts/project-member-lookup.contract';
 import { ProjectAuthorizationService } from '@/server/lilka/project-authorization/domain/services/project-authorization.service';
 import type { MemberRole } from '@/server/lilka/project-authorization/domain/types/member-role.type';
