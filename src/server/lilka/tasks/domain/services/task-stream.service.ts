@@ -22,13 +22,15 @@ export class TaskStreamService {
     this.emitter.emit(`task.progress.${chunk.taskId}`, chunk);
   }
 
-  async *subscribe(filter?: { agencyId?: string }): AsyncIterable<TaskEntity> {
-    this.logger.info(`subscribing to task stream filter=${JSON.stringify(filter ?? {})}`);
+  async *subscribe(filter: { agencyId: string; taskIds?: string[] }): AsyncIterable<TaskEntity> {
+    this.logger.info(`subscribing to task stream filter=${JSON.stringify(filter)}`);
     const iterator = on(this.emitter, 'task.stream') as AsyncIterableIterator<[TaskEntity]>;
+    const taskIds = filter.taskIds ? new Set(filter.taskIds) : null;
 
     try {
       for await (const [task] of iterator) {
-        if (filter?.agencyId && task.agencyId !== filter.agencyId) continue;
+        if (task.agencyId !== filter.agencyId) continue;
+        if (taskIds && !taskIds.has(task.id)) continue;
         yield task as TaskEntity;
       }
     } finally {

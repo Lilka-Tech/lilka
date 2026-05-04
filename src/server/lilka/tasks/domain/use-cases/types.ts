@@ -1,5 +1,5 @@
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
-import type { StepExecutionRecord, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
+import type { StepExecutionRecord, TaskUpdatePayload } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
@@ -27,9 +27,7 @@ export type StepRunResult = {
   attempt: number;
 };
 
-export type ParallelBranchResult =
-  | { ok: true; step: ExecutableAgencyStep; output: string }
-  | { ok: false; step: ExecutableAgencyStep; error: unknown };
+export type ParallelBranchResult = { ok: true; step: ExecutableAgencyStep; output: string } | { ok: false; step: ExecutableAgencyStep; error: unknown };
 
 export type ExecutionRuntime = {
   task: TaskEntity;
@@ -41,4 +39,5 @@ export type ExecutionRuntime = {
   attemptsByStep: Map<string, number>;
   persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
   agencyStack: string[];
+  messageService: { generateStream: unknown };
 };

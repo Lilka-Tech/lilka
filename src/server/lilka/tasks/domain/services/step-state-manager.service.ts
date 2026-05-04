@@ -7,13 +7,7 @@ import { TaskProgressPublisher } from './task-progress-publisher.service';
 export class StepStateManager {
   constructor(private readonly progressPublisher: TaskProgressPublisher) {}
 
-  async completeStep(
-    runtime: ExecutionRuntime,
-    step: ExecutableAgencyStep,
-    input: string,
-    output: string,
-    attempt: number,
-  ): Promise<void> {
+  async completeStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, output: string, attempt: number): Promise<void> {
     runtime.completedStepIds.add(step.id);
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     this.upsertStepExecution(runtime.stepExecutions, {
@@ -30,13 +24,7 @@ export class StepStateManager {
     });
   }
 
-  async failStep(
-    runtime: ExecutionRuntime,
-    step: ExecutableAgencyStep,
-    input: string,
-    attempt: number,
-    error: unknown,
-  ): Promise<void> {
+  async failStep(runtime: ExecutionRuntime, step: ExecutableAgencyStep, input: string, attempt: number, error: unknown): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     this.upsertStepExecution(runtime.stepExecutions, {
       ...(existing ?? this.toRunningStepExecution(step, input, attempt)),
@@ -47,13 +35,7 @@ export class StepStateManager {
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
   }
 
-  async markQualityGateValidation(
-    runtime: ExecutionRuntime,
-    step: ExecutableAgencyStep,
-    attempt: number,
-    passed: boolean,
-    feedback: string,
-  ): Promise<void> {
+  async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, passed: boolean, feedback: string): Promise<void> {
     const existing = this.findStepExecution(runtime.stepExecutions, step.id, attempt);
     if (!existing) return;
     existing.validation = {

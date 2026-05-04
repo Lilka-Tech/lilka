@@ -20,6 +20,7 @@ import {
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/domain/dtos/task.dto';
 import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
+import { HandleTRPCRoute } from '../../../../shared/helpers/handle-trpc-route.decorator';
 import type { QueryTasksFilter } from '../../domain/dtos/task.dto';
 import { TaskStreamService } from '../../domain/services/task-stream.service';
 import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
@@ -60,222 +61,134 @@ export class TaskRouter {
     input: QueryTasksInput,
     output: TaskResponseDto.QueryTasksOutput,
   })
+  @HandleTRPCRoute()
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
-    this.logger.info(`input=${JSON.stringify({ filter })}`);
-    try {
-      const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
-      const result = this.taskFormatter.toTaskListResponse(tasks);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTaskByIdInput,
     output: TaskResponseDto.QueryTaskByIdOutput,
   })
+  @HandleTRPCRoute()
   async queryTaskById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.queryTaskByIdUseCase.execute(data.id);
-      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const task = await this.queryTaskByIdUseCase.execute(data.id);
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Query({
     input: QueryTasksByAgencyInput,
     output: TaskResponseDto.QueryTasksByAgencyOutput,
   })
+  @HandleTRPCRoute()
   async queryTasksByAgency(@Input() data: { agencyId: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
-      const result = this.taskFormatter.toTaskListResponse(tasks);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTasksByStatusInput,
     output: TaskResponseDto.QueryTasksByStatusOutput,
   })
+  @HandleTRPCRoute()
   async queryTasksByStatus(
     @Input()
     data: { status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' },
   ) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const tasks = await this.queryTasksByStatusUseCase.execute(data.status);
-      const result = this.taskFormatter.toTaskListResponse(tasks);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const tasks = await this.queryTasksByStatusUseCase.execute(data.status);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationCreateTaskInput,
     output: TaskResponseDto.MutationCreateTaskOutput,
   })
+  @HandleTRPCRoute()
   async createTask(@Input() data: CreateTaskInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.createTaskUseCase.execute(data);
-      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const task = await this.createTaskUseCase.execute(data);
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationCreateTasksInput,
     output: TaskResponseDto.MutationCreateTasksOutput,
   })
+  @HandleTRPCRoute()
   async createTasks(@Input() data: CreateTaskInput[]) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const tasks = await this.createTasksUseCase.execute(data);
-      const result = this.taskFormatter.toTaskListResponse(tasks);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const tasks = await this.createTasksUseCase.execute(data);
+    return this.taskFormatter.toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationUpdateTaskInput,
     output: TaskResponseDto.MutationUpdateTaskOutput,
   })
+  @HandleTRPCRoute()
   async updateTask(@Input() data: UpdateTaskInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.updateTaskUseCase.execute(data);
-      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const task = await this.updateTaskUseCase.execute(data);
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationDeleteTaskInput,
     output: TaskResponseDto.MutationDeleteTaskOutput,
   })
+  @HandleTRPCRoute()
   async deleteTask(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.deleteTaskUseCase.execute(data.id);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    return this.deleteTaskUseCase.execute(data.id);
   }
 
   @Mutation({
     input: MutationRetryTaskInput,
     output: TaskResponseDto.MutationRetryTaskOutput,
   })
+  @HandleTRPCRoute()
   async retryTask(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.retryTaskUseCase.execute(data.id);
-      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const task = await this.retryTaskUseCase.execute(data.id);
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationCancelTaskInput,
     output: TaskResponseDto.MutationCancelTaskOutput,
   })
+  @HandleTRPCRoute()
   async cancelTask(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.cancelTaskUseCase.execute(data.id);
-      const result = task ? this.taskFormatter.toTaskResponse(task) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    const task = await this.cancelTaskUseCase.execute(data.id);
+    return task ? this.taskFormatter.toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationStartTaskInput,
     output: TaskResponseDto.MutationStartTaskOutput,
   })
+  @HandleTRPCRoute()
   async startTask(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const task = await this.queryTaskByIdUseCase.execute(data.id);
-      if (!task) {
-        this.logger.info(`completed`);
-        return null;
-      }
-      if (task.status === 'pending') {
-        this.executeTaskUseCase.execute(task.id).catch((err) => {
-          const stack = err instanceof Error ? err.stack || err.message : String(err);
-          this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
-        });
-      }
-      const result = this.taskFormatter.toTaskResponse(task);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
+    const task = await this.queryTaskByIdUseCase.execute(data.id);
+    if (!task) return null;
+    if (task.status === 'pending') {
+      this.executeTaskUseCase.execute(task.id).catch((err) => {
+        const stack = err instanceof Error ? err.stack || err.message : String(err);
+        this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
+      });
     }
+    return this.taskFormatter.toTaskResponse(task);
   }
 
   @Query({
     input: QueryAgentUsageInput,
     output: QueryAgentUsageOutput,
   })
+  @HandleTRPCRoute()
   async queryAgentUsage(@Input() data: { agentId: string; days?: number }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.queryAgentUsageUseCase.execute(data.agentId, data.days ?? 7);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    return this.queryAgentUsageUseCase.execute(data.agentId, data.days ?? 7);
   }
 
   @Subscription({
     input: SubscriptionTasksUpdatedInput,
-    output: TaskResponseDto.TaskResponse,
   })
-  async *subscribeToTasks(@Input() input: { agencyId?: string }) {
+  async *subscribeToTasks(@Input() input: { agencyId: string; taskIds?: string[] }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
     for await (const task of this.stream.subscribe(input)) {
       yield this.taskFormatter.toTaskResponse(task);
@@ -284,7 +197,6 @@ export class TaskRouter {
 
   @Subscription({
     input: SubscriptionTaskProgressInput,
-    output: TaskResponseDto.TaskProgressResponse,
   })
   subscribeToTaskProgress(
     @Input()

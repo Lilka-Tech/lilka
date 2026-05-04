@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { EventPublisherContract } from '../contracts/event-publisher.contract';
@@ -8,12 +7,12 @@ import { MessageContract } from '../contracts/message.contract';
 import type { AgentVersionSnapshot, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
-import { TaskStreamService } from '../services/task-stream.service';
-import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { StepRunner } from '../services/step-runner.service';
+import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
+import { TaskStreamService } from '../services/task-stream.service';
+import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 class TaskCancelledError extends Error {
   constructor() {
@@ -32,11 +31,10 @@ export class ExecuteTaskUseCase {
     private readonly eventPublisher: EventPublisherContract,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly stream: TaskStreamService,
-    private readonly taskProgressSerializer: TaskProgressSerializerContract,
-    private readonly agencyVersionQuery?: AgencyVersionQueryContract,
-    private readonly qualityGateEvaluator?: QualityGateEvaluator,
-    private readonly stepPrep?: StepPreparationService,
-    private readonly stepRunner?: StepRunner,
+    private readonly agencyVersionQuery: AgencyVersionQueryContract,
+    private readonly qualityGateEvaluator: QualityGateEvaluator,
+    private readonly stepPrep: StepPreparationService,
+    private readonly stepRunner: StepRunner,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -140,9 +138,9 @@ export class ExecuteTaskUseCase {
       return next;
     };
 
-    const steps = this.stepPrep!.prepareExecutableSteps(agency.steps ?? []);
-    const rootSteps = this.stepPrep!.rootExecutableSteps(steps);
-    await this.persistVersionSnapshot(task.id, agency.id, this.stepPrep!.flattenSteps(rootSteps));
+    const steps = this.stepPrep.prepareExecutableSteps(agency.steps ?? []);
+    const rootSteps = this.stepPrep.rootExecutableSteps(steps);
+    await this.persistVersionSnapshot(task.id, agency.id, this.stepPrep.flattenSteps(rootSteps));
 
     const runtime: ExecutionRuntime = {
       task,
@@ -151,16 +149,17 @@ export class ExecuteTaskUseCase {
       abortTask: () => this.abortRegistry.abort(task.id),
       completedStepIds,
       stepExecutions,
-      attemptsByStep: this.stepPrep!.initializeAttemptCounters(stepExecutions),
+      attemptsByStep: this.stepPrep.initializeAttemptCounters(stepExecutions),
       persist,
       agencyStack: [agency.id],
+      messageService: this.messageService,
     };
 
-    const { output, bypasses } = await this.stepRunner!.executeStepSequence(runtime, rootSteps, task.input, task.input);
+    const { output, bypasses } = await this.stepRunner.executeStepSequence(runtime, rootSteps, task.input, task.input);
 
-    const finalOutput = this.qualityGateEvaluator!.appendBypassSummary(output, bypasses);
+    const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
     if (bypasses.length > 0) {
-      this.qualityGateEvaluator!.updateLastCompletedStepOutput(stepExecutions, finalOutput);
+      this.qualityGateEvaluator.updateLastCompletedStepOutput(stepExecutions, finalOutput);
       await persist({ stepExecutions });
     }
     return finalOutput;
@@ -188,7 +187,7 @@ export class ExecuteTaskUseCase {
   }
 
   private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
-    const versions = this.agencyVersionQuery ? await this.agencyVersionQuery.queryByAgency(agencyId) : [];
+    const versions = await this.agencyVersionQuery.queryByAgency(agencyId);
     const current = versions.find((version) => version.isCurrent) ?? versions[0] ?? null;
     const agentVersions: AgentVersionSnapshot[] = steps.map((step) => ({
       stepId: step.id,

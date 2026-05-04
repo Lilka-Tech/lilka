@@ -82,7 +82,8 @@ export namespace TaskDto {
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
   export const SubscriptionTaskProgressInput = z.object({ taskId: z.uuid() });
   export const SubscriptionTasksUpdatedInput = z.object({
-    agencyId: z.uuid().optional(),
+    agencyId: z.uuid(),
+    taskIds: z.array(z.uuid()).optional(),
   });
 
   export const QueryAgentUsageInput = z.object({

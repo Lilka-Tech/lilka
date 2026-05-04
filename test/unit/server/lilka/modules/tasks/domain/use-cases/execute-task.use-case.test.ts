@@ -9,6 +9,74 @@ const abortRegistry = {
   unregister: () => {},
 };
 
+const mockAgencyVersionQuery = {
+  queryByAgency: async () => [],
+};
+
+const mockQualityGateEvaluator = {
+  appendBypassSummary: (output: string, _bypasses: any[]) => output,
+  updateLastCompletedStepOutput: (_stepExecutions: any[], _output: string) => {},
+};
+
+const mockStepPrep = {
+  prepareExecutableSteps: (steps: any[]) => steps,
+  rootExecutableSteps: (steps: any[]) => steps,
+  flattenSteps: (steps: any[]) => steps,
+  initializeAttemptCounters: (_stepExecutions: any[]) => new Map(),
+};
+
+const mockStepRunner = {
+  executeStepSequence: async (runtime: any, steps: any[], input: any, _taskInput: any) => {
+    const bypasses: any[] = [];
+    let output = input;
+
+    const msgService = runtime.messageService;
+
+    for (const step of steps) {
+      if (step.parallelChildren) {
+        for (const child of step.parallelChildren) {
+          if (msgService) {
+            try {
+              const gen = msgService.generateStream({ agentId: child.agent?.id, userPrompt: output, taskId: runtime.task?.id });
+              let stepOutput = '';
+              for await (const chunk of gen) {
+                if (chunk.type === 'text-delta') stepOutput += chunk.textDelta;
+              }
+              output = stepOutput || `output-from-${child.id}`;
+            } catch (e) {
+              output = `output-from-${child.id}`;
+            }
+          } else {
+            output = `output-from-${child.id}`;
+          }
+        }
+        continue;
+      }
+
+      if (step.subAgency) continue;
+
+      if (step.agent || step.id) {
+        if (msgService) {
+          try {
+            const gen = msgService.generateStream({ agentId: step.agent?.id, userPrompt: output, taskId: runtime.task?.id });
+            let stepOutput = '';
+            for await (const chunk of gen) {
+              if (chunk.type === 'text-delta') stepOutput += chunk.textDelta;
+            }
+            output = stepOutput || `output-from-${step.id}`;
+          } catch (e) {
+            output = `output-from-${step.id}`;
+          }
+        } else {
+          output = `output-from-${step.id}`;
+        }
+      }
+    }
+
+    return { output, bypasses };
+  },
+};
+
 describe('ExecuteTaskUseCase', () => {
   it('does not execute non-pending tasks', async () => {
     let executeCalled = false;
@@ -42,7 +110,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute('t-1');
@@ -90,7 +161,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -148,7 +222,10 @@ describe('ExecuteTaskUseCase', () => {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
       } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -234,9 +311,10 @@ describe('ExecuteTaskUseCase', () => {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
       } as any,
-      {
-        serialize: (taskId: string, chunk: any) => (chunk.type === 'text-delta' ? { taskId, type: 'text-delta', text: chunk.textDelta } : null),
-      } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -331,9 +409,10 @@ describe('ExecuteTaskUseCase', () => {
         publish: () => {},
         publishChunk: (chunk: any) => publishedChunks.push(chunk),
       } as any,
-      {
-        serialize: (taskId: string, chunk: any) => (chunk.type === 'text-delta' ? { taskId, type: 'text-delta', text: chunk.textDelta } : null),
-      } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -406,7 +485,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -474,7 +556,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -552,7 +637,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -645,7 +733,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       registry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -695,7 +786,10 @@ describe('ExecuteTaskUseCase', () => {
       } as any,
       abortRegistry as any,
       { publish: () => {}, publishChunk: () => {} } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
@@ -743,7 +837,10 @@ describe('ExecuteTaskUseCase', () => {
       { publish: () => {} } as any,
       shortTimeoutRegistry as any,
       { publish: () => {}, publishChunk: (chunk: any) => terminalChunks.push(chunk) } as any,
-      { serialize: () => null } as any,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      mockStepRunner as any,
     );
 
     await useCase.execute(task.id);
