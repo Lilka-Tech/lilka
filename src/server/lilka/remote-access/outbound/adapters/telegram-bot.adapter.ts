@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Injectable } from '@nestjs/common';
 import { request } from 'undici';
 import { TelegramBotContract, type TelegramIncomingMessage } from '../../domain/contracts/telegram-bot.contract';
@@ -21,6 +22,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
   private onMessage: ((message: TelegramIncomingMessage) => Promise<void>) | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private fetchJson: FetchJson = TelegramBotAdapter.defaultFetchJson;
+  private readonly emitter = new EventEmitter();
 
   setFetchJsonForTest(fetchJson: FetchJson): void {
     this.fetchJson = fetchJson;
@@ -29,6 +31,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
   async start(settings: RemoteAccessSettingsEntity, onMessage: (message: TelegramIncomingMessage) => Promise<void>): Promise<TelegramBotStatusEntity> {
     if (!settings.telegramBotToken) {
       this.status.lastError = 'Telegram bot token is required';
+      this.emitStatusChange();
       return this.status;
     }
     this.settings = settings;
@@ -36,6 +39,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
     this.status.running = true;
     this.status.startedAt = new Date();
     this.status.lastError = null;
+    this.emitStatusChange();
     this.schedulePoll(0);
     return this.status;
   }
@@ -44,6 +48,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
     this.status.running = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.emitStatusChange();
     return this.status;
   }
 
@@ -51,9 +56,15 @@ export class TelegramBotAdapter extends TelegramBotContract {
     return this.status;
   }
 
+  onStatusChange(listener: () => void): () => void {
+    this.emitter.on('status-change', listener);
+    return () => this.emitter.off('status-change', listener);
+  }
+
   async sendMessage(chatId: string, text: string): Promise<void> {
     if (!this.settings?.telegramBotToken) {
       this.status.lastError = 'Telegram bot token is required';
+      this.emitStatusChange();
       return;
     }
     // biome-ignore lint/complexity/useLiteralKeys: Telegram Bot API expects chat_id.
@@ -71,6 +82,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
     for (const update of result.result) {
       // biome-ignore lint/complexity/useLiteralKeys: Telegram Bot API returns update_id.
       this.status.lastUpdateId = Number(update['update_id']);
+      this.emitStatusChange();
       const chatId = update.message?.chat?.id == null ? null : String(update.message.chat.id);
       const text = update.message?.text;
       if (!chatId || !text || !this.isAllowedChat(chatId)) continue;
@@ -85,6 +97,7 @@ export class TelegramBotAdapter extends TelegramBotContract {
       this.pollOnce()
         .catch((error) => {
           this.status.lastError = error instanceof Error ? error.message : String(error);
+          this.emitStatusChange();
         })
         .finally(() => this.schedulePoll(this.settings?.telegramPollingIntervalMs ?? 1500));
     }, delay);
@@ -105,5 +118,9 @@ export class TelegramBotAdapter extends TelegramBotContract {
       body: JSON.stringify(body ?? {}),
     });
     return response.body.json();
+  }
+
+  private emitStatusChange(): void {
+    this.emitter.emit('status-change');
   }
 }

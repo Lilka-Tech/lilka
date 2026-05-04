@@ -11,4 +11,5 @@ export abstract class TelegramBotContract {
   abstract stop(): Promise<TelegramBotStatusEntity>;
   abstract getStatus(): TelegramBotStatusEntity;
   abstract sendMessage(chatId: string, text: string): Promise<void>;
+  abstract onStatusChange(listener: () => void): () => void;
 }

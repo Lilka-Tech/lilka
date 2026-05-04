@@ -5,6 +5,7 @@ import { TunnelProviderContract } from '../contracts/tunnel-provider.contract';
 import type { SendTelegramTestMessage, UpdateRemoteAccessSettings } from '../dtos/remote-access.dto';
 import { RemoteAccessSettingsEntity } from '../entities/remote-access-settings.entity';
 import { RemoteAccessStatusEntity } from '../entities/remote-access-status.entity';
+import { RemoteAccessStatusStreamService } from './remote-access-status-stream.service';
 
 @Injectable()
 export class RemoteAccessService {
@@ -14,7 +15,11 @@ export class RemoteAccessService {
     private readonly tunnelProvider: TunnelProviderContract,
     private readonly telegramBot: TelegramBotContract,
     private readonly remoteConversation: RemoteConversationContract,
-  ) {}
+    private readonly statusStream: RemoteAccessStatusStreamService,
+  ) {
+    this.tunnelProvider.onStatusChange(() => this.publishStatus());
+    this.telegramBot.onStatusChange(() => this.publishStatus());
+  }
 
   getSettings(): RemoteAccessSettingsEntity {
     return { ...this.settings, telegramAllowedChatIds: [...this.settings.telegramAllowedChatIds] };
@@ -33,20 +38,32 @@ export class RemoteAccessService {
     return status;
   }
 
+  subscribeStatus() {
+    return this.statusStream.subscribe(this.getStatus());
+  }
+
   async startTunnel() {
-    return this.tunnelProvider.start(this.settings);
+    const status = await this.tunnelProvider.start(this.settings);
+    this.publishStatus();
+    return status;
   }
 
   async stopTunnel() {
-    return this.tunnelProvider.stop();
+    const status = await this.tunnelProvider.stop();
+    this.publishStatus();
+    return status;
   }
 
   async startTelegramBot() {
-    return this.telegramBot.start(this.settings, (message) => this.handleTelegramMessage(message));
+    const status = await this.telegramBot.start(this.settings, (message) => this.handleTelegramMessage(message));
+    this.publishStatus();
+    return status;
   }
 
   async stopTelegramBot() {
-    return this.telegramBot.stop();
+    const status = await this.telegramBot.stop();
+    this.publishStatus();
+    return status;
   }
 
   async sendTelegramTestMessage(input: SendTelegramTestMessage) {
@@ -104,5 +121,9 @@ export class RemoteAccessService {
 
     const response = await this.remoteConversation.sendMessage(this.settings.telegramTargetConversationId, prompt);
     await this.telegramBot.sendMessage(chatId, response || 'Mensagem enviada.');
+  }
+
+  private publishStatus(): void {
+    this.statusStream.publish(this.getStatus());
   }
 }
