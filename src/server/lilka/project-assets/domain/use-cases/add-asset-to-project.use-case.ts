@@ -2,10 +2,9 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
-
+import { AssetResolverContract } from '../contracts/asset-resolver.contract';
 import { type AddAssetInput, ProjectAssetDto } from '../dtos/project-asset.dto';
 import type { ProjectAssetEntity } from '../entities/project-asset.entity';
-import { AssetResolverContract } from '../contracts/asset-resolver.contract';
 import { ProjectAssetRepository } from '../repositories/project-asset.repository';
 
 export type { AddAssetInput };

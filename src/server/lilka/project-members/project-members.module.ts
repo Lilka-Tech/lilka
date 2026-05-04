@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { ProjectAuthorizationModule } from '../project-authorization/project-authorization.module';
 import { ProjectMemberLookupContract } from '../project-authorization/domain/contracts/project-member-lookup.contract';
+import { ProjectAuthorizationModule } from '../project-authorization/project-authorization.module';
 import { UserProfileModule } from '../user-profile/user-profile.module';
 import { UserProfileLookupContract } from './domain/contracts/user-profile-lookup.contract';
 import { ProjectMemberEntity } from './domain/entities/project-member.entity';
@@ -32,13 +32,6 @@ import { UserProfileLookupAdapter } from './outbound/adapters/user-profile-looku
     { provide: UserProfileLookupContract, useClass: UserProfileLookupAdapter },
     { provide: ProjectMemberLookupContract, useClass: ProjectMemberLookupAdapter },
   ],
-  exports: [
-    AddMemberUseCase,
-    RemoveMemberUseCase,
-    ChangeMemberRoleUseCase,
-    QueryProjectMembersUseCase,
-    FindMemberUseCase,
-    ProjectMemberLookupContract,
-  ],
+  exports: [AddMemberUseCase, RemoveMemberUseCase, ChangeMemberRoleUseCase, QueryProjectMembersUseCase, FindMemberUseCase, ProjectMemberLookupContract],
 })
 export class ProjectMembersModule {}

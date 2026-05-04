@@ -57,7 +57,7 @@ describe('Feature: project-private-registry, Property 8: Rejeição de membro du
         const addUseCase = new AddMemberUseCase(makeLogger(), repo);
 
         // First addition — should succeed
-        const [member, addErr] = await addUseCase.execute({ projectId, userId });
+        const [member, addErr] = await addUseCase.execute({ projectId, userId, role: 'editor' as const });
         expect(addErr).toBeNull();
         expect(member).not.toBeNull();
 
@@ -65,7 +65,7 @@ describe('Feature: project-private-registry, Property 8: Rejeição de membro du
         expect(countAfterFirst).toBe(1);
 
         // Second addition of the same (projectId, userId) — should be rejected
-        const [duplicate, dupErr] = await addUseCase.execute({ projectId, userId });
+        const [duplicate, dupErr] = await addUseCase.execute({ projectId, userId, role: 'editor' as const });
 
         // SHALL be rejected with a descriptive error
         expect(duplicate).toBeNull();

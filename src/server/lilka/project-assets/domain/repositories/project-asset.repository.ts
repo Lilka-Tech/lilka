@@ -51,11 +51,7 @@ export class ProjectAssetRepository {
     return result;
   }
 
-  async findByProjectAndAsset(
-    projectId: string,
-    assetType: AssetType,
-    assetId: string,
-  ): Promise<ProjectAssetEntity | null> {
+  async findByProjectAndAsset(projectId: string, assetType: AssetType, assetId: string): Promise<ProjectAssetEntity | null> {
     this.logger.info(`input=${JSON.stringify({ projectId, assetType, assetId })}`);
     const result = await this.repo.findOne({
       where: { projectId, assetType, assetId },

@@ -16,11 +16,7 @@ const ROLE_HIERARCHY: Record<MemberRole, number> = {
 export class ProjectAuthorizationService {
   constructor(private readonly memberLookup: ProjectMemberLookupContract) {}
 
-  async checkPermission(
-    projectId: string,
-    userId: string,
-    requiredRole: MemberRole,
-  ): Promise<Result<ProjectMemberInfo>> {
+  async checkPermission(projectId: string, userId: string, requiredRole: MemberRole): Promise<Result<ProjectMemberInfo>> {
     const member = await this.memberLookup.findMember(projectId, userId);
 
     if (!member) {

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import type { AssetType } from '../../domain/entities/project-asset.entity';
 import { AssetResolverContract } from '../../domain/contracts/asset-resolver.contract';
+import type { AssetType } from '../../domain/entities/project-asset.entity';
 
 @Injectable()
 export class AssetResolverAdapter implements AssetResolverContract {

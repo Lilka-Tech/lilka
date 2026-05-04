@@ -7,8 +7,7 @@ import type { MemberRole } from '@/server/lilka/project-authorization/domain/typ
 
 function createMockLookup(members: ProjectMemberInfo[]): ProjectMemberLookupContract {
   return {
-    findMember: async (projectId: string, userId: string) =>
-      members.find((m) => m.projectId === projectId && m.userId === userId) ?? null,
+    findMember: async (projectId: string, userId: string) => members.find((m) => m.projectId === projectId && m.userId === userId) ?? null,
     findMembersByProject: async (projectId: string) => members.filter((m) => m.projectId === projectId),
   } as ProjectMemberLookupContract;
 }

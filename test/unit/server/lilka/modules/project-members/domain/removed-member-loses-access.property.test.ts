@@ -72,35 +72,30 @@ function createMemberLookupFromRepo(repo: ReturnType<typeof createInMemoryProjec
 describe('Feature: project-private-registry, Property 6: Membro removido perde acesso', () => {
   it('after removal, the ex-member is denied access by ProjectAuthorizationService', () => {
     fc.assert(
-      fc.asyncProperty(
-        fc.uuid(),
-        fc.uuid(),
-        fc.constantFrom('editor' as const, 'admin' as const, 'viewer' as const),
-        async (projectId, userId, role) => {
-          const repo = createInMemoryProjectMemberRepository();
-          const memberLookup = createMemberLookupFromRepo(repo);
-          const authService = new ProjectAuthorizationService(memberLookup);
-          const removeUseCase = new RemoveMemberUseCase(makeLogger(), repo);
+      fc.asyncProperty(fc.uuid(), fc.uuid(), fc.constantFrom('editor' as const, 'admin' as const, 'viewer' as const), async (projectId, userId, role) => {
+        const repo = createInMemoryProjectMemberRepository();
+        const memberLookup = createMemberLookupFromRepo(repo);
+        const authService = new ProjectAuthorizationService(memberLookup);
+        const removeUseCase = new RemoveMemberUseCase(makeLogger(), repo);
 
-          // Pre-populate the repository with a non-owner member
-          await repo.create({ projectId, userId, role });
+        // Pre-populate the repository with a non-owner member
+        await repo.create({ projectId, userId, role });
 
-          // Verify the member initially has access (checkPermission returns ok)
-          const [memberBefore, errBefore] = await authService.checkPermission(projectId, userId, 'viewer');
-          expect(errBefore).toBeNull();
-          expect(memberBefore).not.toBeNull();
+        // Verify the member initially has access (checkPermission returns ok)
+        const [memberBefore, errBefore] = await authService.checkPermission(projectId, userId, 'viewer');
+        expect(errBefore).toBeNull();
+        expect(memberBefore).not.toBeNull();
 
-          // Remove the member via RemoveMemberUseCase
-          const [, removeErr] = await removeUseCase.execute({ projectId, userId });
-          expect(removeErr).toBeNull();
+        // Remove the member via RemoveMemberUseCase
+        const [, removeErr] = await removeUseCase.execute({ projectId, userId });
+        expect(removeErr).toBeNull();
 
-          // Verify the member no longer has access (checkPermission returns ForbiddenException)
-          const [memberAfter, errAfter] = await authService.checkPermission(projectId, userId, 'viewer');
-          expect(memberAfter).toBeNull();
-          expect(errAfter).not.toBeNull();
-          expect(errAfter).toBeInstanceOf(ForbiddenException);
-        },
-      ),
+        // Verify the member no longer has access (checkPermission returns ForbiddenException)
+        const [memberAfter, errAfter] = await authService.checkPermission(projectId, userId, 'viewer');
+        expect(memberAfter).toBeNull();
+        expect(errAfter).not.toBeNull();
+        expect(errAfter).toBeInstanceOf(ForbiddenException);
+      }),
       { numRuns: 100 },
     );
   });
