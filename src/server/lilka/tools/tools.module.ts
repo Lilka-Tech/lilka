@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HttpModule } from '@/server/shared/common/http.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
@@ -43,7 +44,7 @@ import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule, HttpModule],
   providers: [
     ToolRepository,
     ToolRouter,
