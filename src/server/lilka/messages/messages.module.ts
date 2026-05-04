@@ -1,4 +1,4 @@
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
@@ -7,7 +7,6 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { AiPort } from '@/server/shared/ports/ai.port';
-import { TasksModule } from '../tasks/tasks.module';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
@@ -47,18 +46,8 @@ import { ModelSnapshotMapper } from './outbound/mappers/model-snapshot.mapper';
 import { TaskSnapshotMapper } from './outbound/mappers/task-snapshot.mapper';
 import { UserSettingsSnapshotMapper } from './outbound/mappers/user-settings-snapshot.mapper';
 
-@Global()
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([MessageEntity]),
-    UserSettingsModule,
-    ToolsModule,
-    AgentsModule,
-    CommandsModule,
-    SkillsModule,
-    FilesystemModule,
-    TasksModule,
-  ],
+  imports: [TypeOrmModule.forFeature([MessageEntity]), UserSettingsModule, ToolsModule, AgentsModule, CommandsModule, SkillsModule, FilesystemModule],
   providers: [
     AiPort,
     MessagesRepository,

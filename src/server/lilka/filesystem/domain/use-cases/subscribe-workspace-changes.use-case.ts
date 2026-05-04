@@ -11,10 +11,10 @@ export class SubscribeWorkspaceChangesUseCase {
   ) {}
 
   async *execute(rootPath: string): AsyncGenerator<WorkspaceChangeEvent> {
-    this.logger.info(`input=${JSON.stringify({ rootPath })}`);
+    this.logger.debug(`input=${JSON.stringify({ rootPath })}`);
     try {
       yield* this.filesystemWatch.subscribe(rootPath);
-      this.logger.info('completed');
+      this.logger.debug('completed');
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

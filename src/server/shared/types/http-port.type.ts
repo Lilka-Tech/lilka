@@ -4,6 +4,7 @@ export interface HttpRequestOptions {
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean>;
   timeout?: number;
+  failureLogLevel?: 'error' | 'debug';
 }
 
 export interface HttpResponse<T> {

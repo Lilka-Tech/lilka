@@ -5,7 +5,7 @@ import { ListLspSessionsUseCase } from '../../domain/use-cases/list-lsp-sessions
 import { SendLspMessageUseCase } from '../../domain/use-cases/send-lsp-message.use-case';
 import { StartLspSessionUseCase } from '../../domain/use-cases/start-lsp-session.use-case';
 import { SubscribeLspMessagesUseCase } from '../../domain/use-cases/subscribe-lsp-messages.use-case';
-import { LspMessageOutput, LspSendInput, LspSessionOutput, StartLspSessionInput } from '../dtos/lsp.dtos';
+import { LspSendInput, LspSessionOutput, StartLspSessionInput } from '../dtos/lsp.dtos';
 import { LspFormatter } from '../formatters/lsp.formatter';
 
 export const LspDestroyInput = z.object({ sessionId: z.string() });
@@ -46,7 +46,7 @@ export class LspRouter {
     return { success: true };
   }
 
-  @Subscription({ input: LspSubscribeInput, output: LspMessageOutput })
+  @Subscription({ input: LspSubscribeInput })
   async *subscribe(@Input() data: { sessionId: string }) {
     yield* this.subscribeLspMessagesUseCase.execute(data.sessionId);
   }

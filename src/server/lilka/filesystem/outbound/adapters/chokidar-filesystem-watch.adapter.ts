@@ -1,4 +1,4 @@
-import { relative } from 'node:path';
+import { extname, relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import * as chokidar from 'chokidar';
 import { PinoLogger } from 'nestjs-pino';
@@ -23,7 +23,25 @@ type WatchedWorkspace = {
 };
 
 const WORKSPACE_WATCH_DEBOUNCE_MS = 120;
-const IGNORED_SEGMENTS = new Set(['.git', 'node_modules', 'dist', 'build', '.cache', '.turbo', '.next', 'coverage']);
+const IGNORED_SEGMENTS = new Set([
+  '.git',
+  '.cache',
+  '.codex',
+  '.kiro',
+  '.lilka',
+  '.next',
+  '.playwright-mcp',
+  '.tmp',
+  '.turbo',
+  '.vite',
+  'build',
+  'coverage',
+  'dist',
+  'logs',
+  'node_modules',
+  'tmp',
+]);
+const IGNORED_EXTENSIONS = new Set(['.db', '.db-shm', '.db-wal', '.log', '.sqlite', '.sqlite3', '.tmp']);
 
 @Injectable()
 export class ChokidarFilesystemWatchAdapter extends FilesystemWatchContract {
@@ -67,14 +85,15 @@ export class ChokidarFilesystemWatchAdapter extends FilesystemWatchContract {
     entry.watcher.on('all', (_event, changedPath) => this.handleWorkspaceEvent(entry, changedPath));
     entry.watcher.on('error', (error) => this.handleWatcherError(entry, error));
     this.watchedWorkspaces.set(rootPath, entry);
-    this.logger.info({ rootPath }, 'Code workspace watcher started');
+    this.logger.debug({ rootPath }, 'Code workspace watcher started');
     return entry;
   }
 
   private isIgnoredPath(rootPath: string, path: string): boolean {
     const relativePath = relative(rootPath, path);
     if (!relativePath || relativePath.startsWith('..')) return false;
-    return relativePath.split(/[\\/]/).some((segment) => IGNORED_SEGMENTS.has(segment));
+    if (relativePath.split(/[\\/]/).some((segment) => IGNORED_SEGMENTS.has(segment))) return true;
+    return IGNORED_EXTENSIONS.has(extname(relativePath));
   }
 
   private createIterator(rootPath: string, subscriber: WorkspaceSubscriber): AsyncGenerator<WorkspaceChangeEvent> {
@@ -184,6 +203,6 @@ export class ChokidarFilesystemWatchAdapter extends FilesystemWatchContract {
     }
     this.watchedWorkspaces.delete(rootPath);
     await entry.watcher.close();
-    this.logger.info({ rootPath }, 'Code workspace watcher stopped');
+    this.logger.debug({ rootPath }, 'Code workspace watcher stopped');
   }
 }

@@ -52,7 +52,6 @@ export class CoworkRouter {
 
   @Subscription({
     input: SubscribeFolderChangesInput,
-    output: CoworkResponseDto.FolderChangeEvent,
   })
   async *subscribeFolderChanges(@Input() input: { path: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);

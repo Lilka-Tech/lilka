@@ -75,7 +75,7 @@ export class TerminalRouter {
     }
   }
 
-  @Subscription({ output: TerminalResponseDto.TerminalSessionListResponse })
+  @Subscription()
   async *subscribeSessions() {
     this.logger.info('input={}');
     try {
