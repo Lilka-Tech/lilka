@@ -2,8 +2,9 @@ import { FolderBrowser } from '@client/lilka/features/code/components/organisms/
 import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
-import { type CSSProperties, useCallback, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
+import { useWorkspaceChrome } from '../../contexts/WorkspaceChromeContext';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
 import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { trpc } from '../../service';
@@ -216,6 +217,7 @@ function Landing() {
 function CodePageInner() {
   const { projectRoot, setProjectRoot } = useProject();
   const { activeFilePath } = useEditor();
+  const { sidebarCollapsed } = useWorkspaceChrome();
   const { preferences } = useWorkspacePreferences();
   const [activePanel, setActivePanel] = useState<CodeActivityPanel>(readStoredPanel);
   const [terminalOpen, setTerminalOpen] = useState(readStoredTerminalOpen);
@@ -226,6 +228,7 @@ function CodePageInner() {
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
   const [explorerRefreshToken, setExplorerRefreshToken] = useState(0);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
+  const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'));
 
   const toggleTerminal = useCallback(() => {
     setTerminalOpen((current) => {
@@ -267,19 +270,27 @@ function CodePageInner() {
     writeCodeWorkspaceState(activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen);
   }, [activePanel, terminalOpen, leftSidebarOpen, chatSidebarOpen]);
 
-  (trpc.filesystemRouter as unknown as FilesystemRouterWithWorkspaceSubscription).subscribeWorkspaceChanges.useSubscription(
-    { path: projectRoot || '/' },
-    {
-      enabled: !!projectRoot,
-      onData: (event) => {
-        setExplorerRefreshToken((value) => value + 1);
-        setWorkspaceChange({ version: event.version, changedPaths: event.changedPaths ?? [] });
-      },
-      onError: (err) => {
-        console.warn(`[code] workspace watch failed: ${err.message}`);
-      },
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      setPageVisible(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '' }), [projectRoot]);
+  const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
+
+  (trpc.filesystemRouter as unknown as FilesystemRouterWithWorkspaceSubscription).subscribeWorkspaceChanges.useSubscription(workspaceWatcherInput, {
+    enabled: workspaceWatcherEnabled,
+    onData: (event) => {
+      setExplorerRefreshToken((value) => value + 1);
+      setWorkspaceChange({ version: event.version, changedPaths: event.changedPaths ?? [] });
     },
-  );
+    onError: (err) => {
+      console.warn(`[code] workspace watch failed: ${err.message}`);
+    },
+  });
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

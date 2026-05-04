@@ -62,6 +62,17 @@ const backdropButtonStyle: CSSProperties = {
  * Requirements: 2.3, 2.4
  */
 export function AgencyConfigDrawer({ agencyId, onClose, onSaved }: AgencyConfigDrawerProps) {
+  return (
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar configuração" onClick={onClose} style={backdropButtonStyle} />
+      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Configuração da agência">
+        <AgencyConfigPanel agencyId={agencyId} onSaved={onSaved} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+export function AgencyConfigPanel({ agencyId, onClose, onSaved }: AgencyConfigDrawerProps) {
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
   const agency = agencyQuery.data ?? null;
 
@@ -129,59 +140,53 @@ export function AgencyConfigDrawer({ agencyId, onClose, onSaved }: AgencyConfigD
   };
 
   return (
-    <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar configuração" onClick={onClose} style={backdropButtonStyle} />
-      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Configuração da agência">
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name="Settings" size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Configuração</div>
-          <div style={{ flex: 1 }} />
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
-        </div>
-
-        {/* Body */}
-        <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando…</div>}
-
-          {agency && (
-            <>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
-                <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
-                <textarea
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
-                />
-              </label>
-
-              {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
-              {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button size="sm" disabled={updateAgency.isPending} onClick={handleDiscard}>
-            Descartar
-          </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending}>
-            {updateAgency.isPending ? 'Salvando…' : 'Salvar'}
-          </Button>
-        </div>
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+        <Icon name="Settings" size="sm" />
+        <div style={{ fontWeight: 600, fontSize: 13 }}>Configuração</div>
+        <div style={{ flex: 1 }} />
+        {onClose && <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />}
       </div>
-    </div>
+
+      <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando…</div>}
+
+        {agency && (
+          <>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
+              <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
+              <textarea
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
+              />
+            </label>
+
+            {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
+            {savedMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12 }}>{savedMessage}</div>}
+          </>
+        )}
+      </div>
+
+      <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <Button size="sm" disabled={updateAgency.isPending} onClick={handleDiscard}>
+          Descartar
+        </Button>
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending}>
+          {updateAgency.isPending ? 'Salvando…' : 'Salvar'}
+        </Button>
+      </div>
+    </>
   );
 }

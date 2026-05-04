@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryTaskByIdUseCase } from '@/server/lilka/tasks/domain/use-cases/query-task-by-id.use-case';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
@@ -11,14 +12,15 @@ import { TaskSnapshotMapper } from '../mappers/task-snapshot.mapper';
 export class TaskAdapter implements TaskContract {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
+    private readonly moduleRef: ModuleRef,
     private readonly taskSnapshotMapper: TaskSnapshotMapper,
   ) {}
 
   async findById(id: string): Promise<Result<TaskSnapshot>> {
     this.logger.info(`id=${id}`);
     try {
-      const task = await this.queryTaskByIdUseCase.execute(id);
+      const queryTaskByIdUseCase = this.moduleRef.get(QueryTaskByIdUseCase, { strict: false });
+      const task = await queryTaskByIdUseCase.execute(id);
       if (!task) {
         this.logger.info(`completed (not found)`);
         return ResultHelper.fail(new Error(`Task ${id} not found`));

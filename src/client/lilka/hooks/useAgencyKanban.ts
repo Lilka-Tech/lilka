@@ -5,6 +5,12 @@ import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 
+const LIVE_TASK_STATUSES = new Set(['pending', 'running']);
+
+interface UseAgencyKanbanOptions {
+  subscribeToVisibleTasks?: boolean;
+}
+
 export interface UseAgencyKanbanReturn {
   columns: RunColumnData[];
   tasks: TaskLike[];
@@ -22,8 +28,9 @@ export interface UseAgencyKanbanReturn {
   agencyEmoji: string | null;
 }
 
-export function useAgencyKanban(agencyId: string): UseAgencyKanbanReturn {
+export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
   const utils = trpc.useUtils();
+  const subscribeToVisibleTasks = options.subscribeToVisibleTasks ?? false;
 
   // --- Queries ---
   const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId });
@@ -44,10 +51,14 @@ export function useAgencyKanban(agencyId: string): UseAgencyKanbanReturn {
     },
   });
 
-  // --- Subscription for real-time updates ---
+  const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
+  const liveTaskIds = useMemo(() => tasks.filter((task) => LIVE_TASK_STATUSES.has(task.status)).map((task) => task.id), [tasks]);
+
+  // --- Subscription for visible non-terminal tasks only ---
   trpc.tasksRouter.subscribeToTasks.useSubscription(
-    { agencyId },
+    { agencyId, taskIds: liveTaskIds },
     {
+      enabled: subscribeToVisibleTasks && liveTaskIds.length > 0,
       onData: (raw: unknown) => {
         const task = raw as TaskLike | null;
         if (!task?.id || (task.agencyId && task.agencyId !== agencyId)) return;
@@ -63,7 +74,6 @@ export function useAgencyKanban(agencyId: string): UseAgencyKanbanReturn {
     return map;
   }, [agentsQuery.data]);
 
-  const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort((a, b) => a.order - b.order), [stepsQuery.data]);
 
   const agency = agencyQuery.data ?? null;

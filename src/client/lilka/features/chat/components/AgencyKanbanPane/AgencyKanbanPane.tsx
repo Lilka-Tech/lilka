@@ -1,12 +1,11 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { AgencyTaskCreateForm } from '@/client/lilka/components/molecules/AgencyTaskCreateForm';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import { AgencyConfigDrawer } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
-import { type AgencyConfigAction, AgencyConfigMenu } from '@/client/lilka/features/chat/components/AgencyConfigMenu';
-import { AgencyVersionsDrawer } from '@/client/lilka/features/chat/components/AgencyVersionsDrawer';
+import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { EditorTab } from '@/client/lilka/features/console/views/AgenciesView/EditorTab';
 import {
   latestRecordForStep,
@@ -16,7 +15,7 @@ import {
   upsertTaskCache,
   type ValidationStatus,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { JsonDrawer } from '@/client/lilka/features/console/views/AgenciesView/JsonDrawer';
+import { JsonPanel } from '@/client/lilka/features/console/views/AgenciesView/JsonDrawer';
 import {
   appendLiveProgressLine,
   LiveProgress,
@@ -24,6 +23,7 @@ import {
   toLiveProgressLine,
 } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { RunColumn, type StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
+import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
 
@@ -91,6 +91,13 @@ const drawerStyle: CSSProperties = {
   zIndex: 1,
 };
 
+const paneBodyStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  background: 'var(--lk-bg)',
+};
+
 const backdropButtonStyle: CSSProperties = {
   position: 'absolute',
   inset: 0,
@@ -149,11 +156,15 @@ const paneTabBtnBase: CSSProperties = {
 /*  AgencyPaneTab type + persistence                                   */
 /* ------------------------------------------------------------------ */
 
-export type AgencyPaneTab = 'kanban' | 'flow';
+export type AgencyPaneTab = 'kanban' | 'flow' | 'task' | 'versions' | 'config' | 'json';
 
 const PANE_TABS: { id: AgencyPaneTab; label: string }[] = [
   { id: 'kanban', label: 'Kanban' },
   { id: 'flow', label: 'Fluxograma' },
+  { id: 'task', label: 'Nova task' },
+  { id: 'versions', label: 'Versões' },
+  { id: 'config', label: 'Configuração' },
+  { id: 'json', label: 'JSON' },
 ];
 
 function paneTabStorageKey(agencyId: string): string {
@@ -163,7 +174,7 @@ function paneTabStorageKey(agencyId: string): string {
 export function readStoredPaneTab(agencyId: string): AgencyPaneTab {
   try {
     const raw = sessionStorage.getItem(paneTabStorageKey(agencyId));
-    if (raw === 'kanban' || raw === 'flow') return raw;
+    if (raw === 'kanban' || raw === 'flow' || raw === 'task' || raw === 'versions' || raw === 'config' || raw === 'json') return raw;
   } catch {
     /* sessionStorage unavailable */
   }
@@ -224,16 +235,10 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
     currentVersionLabel,
     agencyName,
     agencyEmoji,
-  } = useAgencyKanban(agencyId);
+  } = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true });
 
   const [open, setOpen] = useState<OpenExecutionContext | null>(null);
-  const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [paneTab, setPaneTab] = useState<AgencyPaneTab>(() => readStoredPaneTab(agencyId));
-
-  /* Config menu drawer/dialog state */
-  const [configDrawerOpen, setConfigDrawerOpen] = useState(false);
-  const [versionsDrawerOpen, setVersionsDrawerOpen] = useState(false);
-  const [jsonOpen, setJsonOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -249,17 +254,9 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
     },
   });
 
-  /* Config menu action handler */
-  const handleConfigAction = useCallback((action: AgencyConfigAction) => {
-    switch (action) {
-      case 'config':
-        setConfigDrawerOpen(true);
-        break;
-      case 'delete':
-        setDeleteError(null);
-        setPendingDelete(true);
-        break;
-    }
+  const handleDeleteRequest = useCallback(() => {
+    setDeleteError(null);
+    setPendingDelete(true);
   }, []);
 
   const handleConfirmDelete = useCallback(() => {
@@ -320,11 +317,6 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
     updateTaskMutation.mutate({ id: task.id, stepExecutions: existing });
   };
 
-  const handleTaskCreated = () => {
-    setNewTaskOpen(false);
-    refetch();
-  };
-
   return (
     <div style={rootStyle}>
       {/* Header */}
@@ -367,12 +359,8 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           );
         })}
         <div style={{ flex: 1 }} />
-        <Button size="sm" onClick={() => setVersionsDrawerOpen(true)}>
-          Versão
-        </Button>
-        <AgencyConfigMenu onAction={handleConfigAction} />
-        <Button size="sm" onClick={() => setJsonOpen(true)}>
-          JSON
+        <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={handleDeleteRequest}>
+          Excluir
         </Button>
       </div>
 
@@ -386,7 +374,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Metric label="Erros" value={errored} dot="err" />
             <Metric label="Passos" value={steps.length} />
             <div style={{ flex: 1 }} />
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setNewTaskOpen(true)}>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => handlePaneTabChange('task')}>
               Nova task
             </Button>
           </div>
@@ -416,6 +404,28 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {/* Flow editor content */}
       {paneTab === 'flow' && <EditorTab agencyId={agencyId} />}
 
+      {paneTab === 'task' && (
+        <div style={{ ...paneBodyStyle, padding: 20 }}>
+          <div style={{ maxWidth: 760, margin: '0 auto' }}>
+            <AgencyTaskCreateForm agencyId={agencyId} onCreated={() => refetch()} />
+          </div>
+        </div>
+      )}
+
+      {paneTab === 'versions' && <VersionsTab agencyId={agencyId} />}
+
+      {paneTab === 'config' && (
+        <div style={paneBodyStyle}>
+          <AgencyConfigPanel agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
+        </div>
+      )}
+
+      {paneTab === 'json' && (
+        <div style={paneBodyStyle}>
+          <JsonPanel agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
+        </div>
+      )}
+
       {/* Step execution details drawer */}
       {openContext && (
         <StepExecutionDrawer
@@ -426,18 +436,6 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           onClose={() => setOpen(null)}
         />
       )}
-
-      {/* New task drawer */}
-      {newTaskOpen && <NewTaskDrawer agencyId={agencyId} onCreated={handleTaskCreated} onClose={() => setNewTaskOpen(false)} />}
-
-      {/* Agency config drawer */}
-      {configDrawerOpen && <AgencyConfigDrawer agencyId={agencyId} onClose={() => setConfigDrawerOpen(false)} />}
-
-      {/* Agency versions drawer */}
-      {versionsDrawerOpen && <AgencyVersionsDrawer agencyId={agencyId} onClose={() => setVersionsDrawerOpen(false)} />}
-
-      {/* JSON drawer */}
-      {jsonOpen && <JsonDrawer agencyId={agencyId} onClose={() => setJsonOpen(false)} />}
 
       {/* Delete confirmation dialog */}
       <ConfirmDialog
@@ -485,86 +483,6 @@ function Metric({ label, value, dot, mono }: MetricProps) {
         >
           {value}
         </span>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  NewTaskDrawer                                                      */
-/* ------------------------------------------------------------------ */
-
-interface NewTaskDrawerProps {
-  agencyId: string;
-  onCreated: () => void;
-  onClose: () => void;
-}
-
-function NewTaskDrawer({ agencyId, onCreated, onClose }: NewTaskDrawerProps) {
-  const [input, setInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const createTask = trpc.tasksRouter.createTask.useMutation({
-    onSuccess: () => onCreated(),
-    onError: (err) => setError(err.message ?? 'Erro ao criar task'),
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const handleSubmit = () => {
-    setError(null);
-    createTask.mutate({
-      type: 'agency',
-      agencyId,
-      input: input.trim() || undefined,
-    });
-  };
-
-  return (
-    <div style={drawerBackdropStyle}>
-      <button type="button" aria-label="Fechar formulário de nova task" onClick={onClose} style={backdropButtonStyle} />
-      <div style={{ ...drawerStyle, width: 420 }} role="dialog" aria-modal="true" aria-label="Nova task">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name="Plus" size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Nova task</div>
-          <div style={{ flex: 1 }} />
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
-        </div>
-
-        <div style={{ flex: 1, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-4)', fontWeight: 600 }}>Input (opcional)</span>
-            <textarea
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Descreva o que esta task deve processar…"
-              style={{
-                ...inputStyle,
-                minHeight: 120,
-                height: 'auto',
-                padding: '10px 12px',
-                resize: 'vertical',
-                lineHeight: 1.45,
-              }}
-            />
-          </label>
-          {error && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{error}</div>}
-        </div>
-
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Play" size="sm" />} disabled={createTask.isPending} onClick={handleSubmit}>
-            {createTask.isPending ? 'Criando…' : 'Criar task'}
-          </Button>
-        </div>
       </div>
     </div>
   );

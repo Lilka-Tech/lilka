@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'r
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { AgencyTaskCreateForm } from '@/client/lilka/components/molecules/AgencyTaskCreateForm';
 import {
   displayChatAgentName,
   findDefaultChatAgent,
@@ -349,10 +350,10 @@ export function ChatPage() {
   );
 
   const handleStartProjectConversation = useCallback(
-    async ({ kind, targetId, title }: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => {
+    async ({ targetId, title }: { targetId: string; title?: string }) => {
       if (!activeProjectId) return;
       const next = await create.mutateAsync({
-        kind,
+        kind: 'agent',
         surface: 'chat',
         targetId,
         title: title ?? 'Nova conversa',
@@ -364,6 +365,14 @@ export function ChatPage() {
     },
     [activeProjectId, create],
   );
+
+  const handleOpenAgencyTasks = useCallback((agencyId: string) => {
+    setIsDraftOpen(false);
+    setActiveConversationId(null);
+    setActiveAgencyId(agencyId);
+    setSidebarView('agencies');
+    writeStoredSidebarView('agencies');
+  }, []);
 
   const handleLinkProjectAgent = useCallback(
     (agentId: string) => {
@@ -571,6 +580,7 @@ export function ChatPage() {
           onExpandSidebar={() => setSidebarCollapsed(false)}
           onSelectProject={handleSelectProject}
           onStartConversation={handleStartProjectConversation}
+          onOpenAgencyTasks={handleOpenAgencyTasks}
           onLinkAgent={handleLinkProjectAgent}
           onUnlinkAgent={handleUnlinkProjectAgent}
           onLinkAgency={handleLinkProjectAgency}
@@ -626,6 +636,7 @@ export function ChatPage() {
           turboAgent={turboAgent}
           pendingInitialSend={pendingInitialSend}
           onInitialSendConsumed={handleInitialSendConsumed}
+          onNewChat={handleStartDraft}
         />
       );
     }
@@ -701,15 +712,14 @@ interface ActiveChatPaneProps {
   turboAgent: AgentResponse | null | undefined;
   pendingInitialSend: PendingInitialSend | null;
   onInitialSendConsumed: (conversationId: string) => void;
+  onNewChat: () => void;
 }
 
 /**
  * ActiveChatPane — header (with agent/agency name + ConversationKindBadge +
- * Compartilhar + kebab) + MessagesList + ChatComposer. Delegates streaming to
- * `useConversationStream`, which calls `conversationRouter.streamAssistantReply`.
- * That use case now branches on `conversation.kind`: for `agent` it streams
- * directly via AiPort; for `agency` it creates a task of type='agency' and
- * proxies progress chunks.
+ * Compartilhar + kebab) + MessagesList + composer. Agent conversations stream
+ * through `useConversationStream`; agency conversations expose task creation
+ * instead of accepting direct messages.
  */
 function ActiveChatPane({
   conversation,
@@ -726,6 +736,7 @@ function ActiveChatPane({
   turboAgent,
   pendingInitialSend,
   onInitialSendConsumed,
+  onNewChat,
 }: ActiveChatPaneProps) {
   // Stable taskId per conversation (client-synthesized until backend exposes one).
   const taskId = useMemo(() => {
@@ -858,6 +869,9 @@ function ActiveChatPane({
             Gerenciar
           </Button>
         )}
+        <Button variant="primary" size="sm" onClick={onNewChat}>
+          <Icon name="Plus" size="sm" /> Nova conversa
+        </Button>
         <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}>
           <Icon name="Copy" size="sm" /> Compartilhar
         </Button>
@@ -887,27 +901,35 @@ function ActiveChatPane({
         </div>
       )}
 
-      <ChatComposer
-        onSend={async (text, attachments) => {
-          const uploaded = await uploadAttachments(attachments, onToastError);
-          if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
-            // Every upload failed AND there's no text — nothing to send.
-            return;
-          }
-          if (uploaded.length < attachments.length) {
-            onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
-          }
-          if (conversation.kind === 'agent' && selectedAssistant && conversation.targetId !== selectedAssistant.id) {
-            await update.mutateAsync({ id: conversation.id, targetId: selectedAssistant.id });
-          }
-          await send(text, uploaded.length > 0 ? uploaded : undefined);
-        }}
-        disabled={isLoading || streaming !== null}
-        fileCandidates={promptFileCandidates}
-        assistantMode={conversation.kind === 'agent' ? assistantMode : undefined}
-        onAssistantModeChange={conversation.kind === 'agent' ? onAssistantModeChange : undefined}
-        turboAvailable={assistantModeAvailable}
-      />
+      {conversation.kind === 'agency' ? (
+        <AgencyTaskComposer
+          agencyId={conversation.targetId}
+          disabled={isLoading || streaming !== null}
+          onCreated={() => onToastSuccess('Task criada')}
+          onError={onToastError}
+        />
+      ) : (
+        <ChatComposer
+          onSend={async (text, attachments) => {
+            const uploaded = await uploadAttachments(attachments, onToastError);
+            if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
+              return;
+            }
+            if (uploaded.length < attachments.length) {
+              onToastInfo(`${attachments.length - uploaded.length} anexo(s) com falha no upload`);
+            }
+            if (selectedAssistant && conversation.targetId !== selectedAssistant.id) {
+              await update.mutateAsync({ id: conversation.id, targetId: selectedAssistant.id });
+            }
+            await send(text, uploaded.length > 0 ? uploaded : undefined);
+          }}
+          disabled={isLoading || streaming !== null}
+          fileCandidates={promptFileCandidates}
+          assistantMode={assistantMode}
+          onAssistantModeChange={onAssistantModeChange}
+          turboAvailable={assistantModeAvailable}
+        />
+      )}
 
       <ShareDialog isOpen={shareOpen} onClose={() => setShareOpen(false)} conversationId={conversation.id} onToast={onToastSuccess} />
       <RenameDialog
@@ -919,6 +941,26 @@ function ActiveChatPane({
         onConfirm={handleRenameConfirm}
       />
     </>
+  );
+}
+
+function AgencyTaskComposer({
+  agencyId,
+  disabled,
+  onCreated,
+  onError,
+}: {
+  agencyId: string;
+  disabled?: boolean;
+  onCreated: () => void;
+  onError: (message: string) => void;
+}) {
+  return (
+    <div style={{ width: '100%', padding: '12px 20px 20px', display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: '100%', maxWidth: 720 }}>
+        <AgencyTaskCreateForm agencyId={agencyId} disabled={disabled} compact onCreated={() => onCreated()} onError={onError} />
+      </div>
+    </div>
   );
 }
 

@@ -11,25 +11,34 @@ import {
 } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
-import { AgentAgencyPicker, type AgentAgencyPickerValue, type PickerKind } from '@/client/lilka/components/molecules/AgentAgencyPicker';
+import { AgencyTaskWorkspace } from '@/client/lilka/components/molecules/AgencyTaskWorkspace';
+import { type PickerKind } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
 import { BlinkDots } from '@/client/lilka/components/molecules/BlinkDots';
+import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { getFileContextsFromDataTransfer, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 
 export interface CoworkChatPanelProps {
   fileCandidates?: PromptFileCandidate[];
   onClose: () => void;
   onActionSettled?: () => void;
 }
+
+type CoworkTarget = {
+  kind: PickerKind;
+  id: string;
+};
 
 const COWORK_CONVERSATION_TITLE = 'Organizar pasta';
 const LEGACY_COWORK_CONVERSATION_TITLES = ['Organizar Downloads'];
@@ -81,13 +90,24 @@ const composerRow: CSSProperties = {
   padding: 6,
 };
 
+function titleFromPrompt(text: string): string {
+  const firstLine = text
+    .trim()
+    .split('\n')
+    .find((line) => line.trim().length > 0)
+    ?.trim();
+  if (!firstLine) return COWORK_CONVERSATION_TITLE;
+  return firstLine.length > 64 ? `${firstLine.slice(0, 61)}...` : firstLine;
+}
+
 /**
- * CoworkChatPanel — 380px right-rail chat bound to a single Cowork
- * conversation per selected agent/agency. Workflow:
+ * CoworkChatPanel — 380px right-rail chat bound to Cowork conversations for
+ * selected agents. Agency selections create tasks instead of sending messages.
+ * Workflow:
  *
  *  1. On mount, pick the first available agent.
- *  2. Locate (don't create) an existing `kind + title + targetId`
- *     conversation in `useConversations`.
+ *  2. Locate (don't create) an existing `kind + targetId` conversation in
+ *     `useConversations`.
  *     Conversation is created lazily on the first `send()` so we don't spam
  *     empty threads on every page load.
  *  3. Render messages via the persisted-history aggregator in
@@ -103,37 +123,48 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   const resizeStartRef = useRef<{ x: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [isDraftOpen, setIsDraftOpen] = useState(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   // 1. Default agent: first available agent, else null.
-  const defaultAgentId = useMemo(() => {
+  const defaultAgent = useMemo(() => {
     const agents = agentsQuery.data ?? [];
-    return agents[0]?.id ?? null;
+    return agents[0] ?? null;
   }, [agentsQuery.data]);
 
-  const [pickerValue, setPickerValue] = useState<AgentAgencyPickerValue | null>(null);
+  const [pickerValue, setPickerValue] = useState<CoworkTarget | null>(null);
 
   // Seed the picker with the default agent once it arrives.
   useEffect(() => {
-    if (!pickerValue && defaultAgentId) {
-      setPickerValue({ kind: 'agent', id: defaultAgentId });
+    if (!pickerValue && defaultAgent) {
+      setPickerValue({ kind: 'agent', id: defaultAgent.id });
     }
-  }, [defaultAgentId, pickerValue]);
+  }, [defaultAgent, pickerValue]);
 
   const effectiveTargetId = pickerValue?.id ?? null;
   const effectiveKind = pickerValue?.kind ?? null;
+  const selectedTarget = useMemo(() => {
+    if (!pickerValue) return null;
+    const source = pickerValue.kind === 'agent' ? agentsQuery.data : agenciesQuery.data;
+    return source?.find((item) => item.id === pickerValue.id) ?? null;
+  }, [agenciesQuery.data, agentsQuery.data, pickerValue]);
 
   // 2. Locate existing conversation (don't create on mount).
-  const conversation = useMemo(() => {
+  const targetConversations = useMemo(() => {
     if (!effectiveTargetId || !effectiveKind) return null;
-    return (
-      conversations.find(
-        (c) =>
-          c.kind === effectiveKind &&
-          c.targetId === effectiveTargetId &&
-          (c.title === COWORK_CONVERSATION_TITLE || LEGACY_COWORK_CONVERSATION_TITLES.includes(c.title)),
-      ) ?? null
-    );
+    return conversations.filter((c) => c.kind === effectiveKind && c.targetId === effectiveTargetId);
   }, [conversations, effectiveKind, effectiveTargetId]);
+
+  const conversation = useMemo(() => {
+    if (isDraftOpen || !targetConversations) return null;
+    if (activeConversationId) return targetConversations.find((c) => c.id === activeConversationId) ?? null;
+    return (
+      targetConversations.find((c) => c.title === COWORK_CONVERSATION_TITLE || LEGACY_COWORK_CONVERSATION_TITLES.includes(c.title)) ??
+      targetConversations[0] ??
+      null
+    );
+  }, [activeConversationId, isDraftOpen, targetConversations]);
 
   const [composerText, setComposerText] = useState('');
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
@@ -146,6 +177,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
     const raw = composerText.trim();
     const prompt = serializeAttachments(raw).trim();
     if (!prompt || !effectiveTargetId || !effectiveKind) return;
+    if (effectiveKind !== 'agent') return;
 
     // Lazy-create conversation on first send.
     let convoId = conversation?.id;
@@ -154,14 +186,40 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
         kind: effectiveKind,
         surface: 'cowork',
         targetId: effectiveTargetId,
-        title: COWORK_CONVERSATION_TITLE,
+        title: titleFromPrompt(raw),
       });
       convoId = next.id;
     }
+    setActiveConversationId(convoId);
+    setIsDraftOpen(false);
     setComposerText('');
     clearAttachments();
     setPendingSend({ conversationId: convoId, prompt, nonce: Date.now() });
   };
+
+  const startChat = useCallback(
+    (agent: AgentResponse) => {
+      setPickerValue({ kind: 'agent', id: agent.id });
+      setActiveConversationId(null);
+      setIsDraftOpen(true);
+      setPendingSend(null);
+      setComposerText('');
+      clearAttachments();
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+    },
+    [clearAttachments],
+  );
+
+  const startTask = useCallback(
+    (agency: AgencyResponse) => {
+      setPickerValue({ kind: 'agency', id: agency.id });
+      setActiveConversationId(null);
+      setPendingSend(null);
+      setComposerText('');
+      clearAttachments();
+    },
+    [clearAttachments],
+  );
 
   useEffect(() => {
     if (!resizing) return;
@@ -251,6 +309,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
     }
   };
 
+  const isAgencyTarget = effectiveKind === 'agency';
   const composerDisabled = !effectiveTargetId || agentsQuery.isLoading;
 
   return (
@@ -289,20 +348,23 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
       />
       <div style={headerStyle}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <AgentAgencyPicker value={pickerValue} onChange={setPickerValue} compact fullWidth />
+          <TargetSummary kind={effectiveKind} name={selectedTarget?.name ?? null} emoji={selectedTarget?.emoji ?? null} />
         </div>
+        <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} />
         <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Ocultar chat lateral" title="Ocultar chat">
           <Icon name="PanelRightClose" size="sm" />
         </Button>
       </div>
 
-      {conversation ? (
+      {isAgencyTarget && effectiveTargetId ? (
+        <AgencyTaskWorkspace agencyId={effectiveTargetId} />
+      ) : conversation ? (
         <ActiveStream
           key={conversation.id}
           conversationId={conversation.id}
           targetKind={conversation.kind}
           targetId={conversation.targetId}
-          targetName={conversation.targetName ?? (conversation.kind === 'agency' ? 'Agência' : 'Assistente')}
+          targetName={selectedTarget?.name ?? conversation.targetName ?? 'Assistente'}
           pendingSend={pendingSend}
           onPendingSendConsumed={() => setPendingSend(null)}
           onSettled={onActionSettled}
@@ -311,54 +373,56 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
         <EmptyStream />
       )}
 
-      <div style={{ ...composerWrap, position: 'relative' }}>
-        {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
-        {attachments.length > 0 && (
-          <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-            {attachments.map((attachment) => (
-              <FileAttachmentChip
-                key={attachment.id}
-                name={attachment.name}
-                extension={attachment.extension}
-                onRemove={() => removeAttachment(attachment.id)}
-              />
-            ))}
+      {!isAgencyTarget && (
+        <div style={{ ...composerWrap, position: 'relative' }}>
+          {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
+          {attachments.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+              {attachments.map((attachment) => (
+                <FileAttachmentChip
+                  key={attachment.id}
+                  name={attachment.name}
+                  extension={attachment.extension}
+                  onRemove={() => removeAttachment(attachment.id)}
+                />
+              ))}
+            </div>
+          )}
+          <div style={composerRow}>
+            <input
+              ref={inputRef}
+              value={composerText}
+              onChange={(e) => {
+                setComposerText(e.target.value);
+                setAssistIndex(0);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Pergunte ou arraste um arquivo..."
+              disabled={composerDisabled}
+              style={{
+                flex: 1,
+                border: 0,
+                background: 'transparent',
+                outline: 'none',
+                fontSize: 12.5,
+                padding: '4px 2px',
+                color: 'var(--lk-fg)',
+              }}
+              aria-label="Mensagem"
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              iconOnly
+              onClick={() => void handleSend()}
+              disabled={composerDisabled || (composerText.trim().length === 0 && attachments.length === 0)}
+              aria-label="Enviar"
+            >
+              <Icon name="Send" size="sm" />
+            </Button>
           </div>
-        )}
-        <div style={composerRow}>
-          <input
-            ref={inputRef}
-            value={composerText}
-            onChange={(e) => {
-              setComposerText(e.target.value);
-              setAssistIndex(0);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="Pergunte ou arraste um arquivo…"
-            disabled={composerDisabled}
-            style={{
-              flex: 1,
-              border: 0,
-              background: 'transparent',
-              outline: 'none',
-              fontSize: 12.5,
-              padding: '4px 2px',
-              color: 'var(--lk-fg)',
-            }}
-            aria-label="Mensagem"
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            iconOnly
-            onClick={() => void handleSend()}
-            disabled={composerDisabled || (composerText.trim().length === 0 && attachments.length === 0)}
-            aria-label="Enviar"
-          >
-            <Icon name="Send" size="sm" />
-          </Button>
         </div>
-      </div>
+      )}
     </aside>
   );
 }
@@ -441,18 +505,6 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
 
       {streaming && (
         <div>
-          {targetKind === 'agency' && streaming.agencySteps.length > 0 && (
-            <div style={{ marginBottom: 10 }}>
-              <AgencyFlowInline
-                agencyName={assistantEntry.name}
-                agents={streaming.agencySteps.map((step) => step.name)}
-                activeIdx={Math.max(
-                  streaming.agencySteps.findIndex((step) => step.status === 'run'),
-                  streaming.agencySteps.filter((step) => step.status === 'done').length,
-                )}
-              />
-            </div>
-          )}
           <AgentMsg
             agentName={assistantEntry.name}
             agentColor={assistantEntry.color}
@@ -482,6 +534,26 @@ function EmptyStream() {
       <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>Chat de organização</div>
       <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.5 }}>
         Arraste arquivos para adicionar contexto ou peça uma ação para a pasta aberta.
+      </div>
+    </div>
+  );
+}
+
+function TargetSummary({ kind, name, emoji }: { kind: PickerKind | null; name: string | null; emoji?: string | null }) {
+  if (!kind || !name) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
+        <Icon name="Chat" size="sm" />
+        <span>Sem alvo selecionado</span>
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <EntityIdentityBadge kind={kind} name={name} emoji={emoji} size="sm" />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{kind === 'agency' ? 'Task workflow' : 'Chat com agente'}</div>
       </div>
     </div>
   );
