@@ -15,7 +15,8 @@ export interface ProjectsMainPaneProps {
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onSelectProject: (projectId: string) => void;
-  onStartConversation: (input: { kind: 'agent' | 'agency'; targetId: string; title?: string }) => void | Promise<void>;
+  onStartConversation: (input: { targetId: string; title?: string }) => void | Promise<void>;
+  onOpenAgencyTasks: (agencyId: string) => void;
   onLinkAgent: (agentId: string) => void;
   onUnlinkAgent: (agentId: string) => void;
   onLinkAgency: (agencyId: string) => void;
@@ -117,6 +118,7 @@ export function ProjectsMainPane({
   onExpandSidebar,
   onSelectProject,
   onStartConversation,
+  onOpenAgencyTasks,
   onLinkAgent,
   onUnlinkAgent,
   onLinkAgency,
@@ -251,7 +253,7 @@ export function ProjectsMainPane({
                 emoji={agent.emoji}
                 name={agent.name}
                 description={agent.description}
-                onChat={() => void onStartConversation({ kind: 'agent', targetId: agent.id, title: `Chat com ${agent.name}` })}
+                onChat={() => void onStartConversation({ targetId: agent.id, title: `Chat com ${agent.name}` })}
                 onRemove={() => onUnlinkAgent(agent.id)}
               />
             ))}
@@ -293,7 +295,7 @@ export function ProjectsMainPane({
                 emoji={agency.emoji}
                 name={agency.name}
                 description={agency.description}
-                onChat={() => void onStartConversation({ kind: 'agency', targetId: agency.id, title: `Chat com ${agency.name}` })}
+                onChat={() => onOpenAgencyTasks(agency.id)}
                 onRemove={() => onUnlinkAgency(agency.id)}
               />
             ))}

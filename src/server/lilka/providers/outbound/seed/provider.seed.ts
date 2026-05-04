@@ -1,9 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-capability.seed';
-import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { ProviderService } from '../../domain/services/provider.service';
-import { ProviderClassifier } from '../../domain/services/provider-classifier.service';
 import { ALL_PROVIDER_CONFIGS } from './providers.config';
 
 @Injectable()
@@ -11,8 +8,6 @@ export class ProvidersSeed implements OnApplicationBootstrap {
   constructor(
     private readonly logger: PinoLogger,
     private readonly providersService: ProviderService,
-    private readonly modelsSeed: ModelsSeed,
-    private readonly modelCapabilitySeed: ModelCapabilitySeed,
   ) {}
 
   onApplicationBootstrap() {
@@ -26,24 +21,15 @@ export class ProvidersSeed implements OnApplicationBootstrap {
       this.logger.info(`Seeding ${config.name} provider`);
       const existingProvider = existingProviders.find((p) => p.name === config.name);
 
-      let providerId: string;
       if (existingProvider) {
         this.logger.info(`Provider '${config.name}' already exists, skipping creation.`);
-        providerId = existingProvider.id;
       } else {
         const provider = await this.providersService.createProvider({
           name: config.name,
           baseUrl: config.baseUrl,
         });
         this.logger.info(`Created provider '${provider.name}' with ID: ${provider.id}`);
-        providerId = provider.id;
-      }
-
-      if (ProviderClassifier.isUnauthenticated(config.name)) {
-        await this.modelsSeed.seedModels(providerId, config);
       }
     }
-
-    await this.modelCapabilitySeed.syncCapabilities();
   }
 }

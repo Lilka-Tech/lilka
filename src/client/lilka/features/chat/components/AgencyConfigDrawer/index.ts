@@ -1,1 +1,1 @@
-export { AgencyConfigDrawer, type AgencyConfigDrawerProps } from './AgencyConfigDrawer';
+export { AgencyConfigDrawer, type AgencyConfigDrawerProps, AgencyConfigPanel } from './AgencyConfigDrawer';

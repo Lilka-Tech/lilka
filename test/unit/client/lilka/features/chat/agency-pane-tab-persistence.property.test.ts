@@ -6,7 +6,7 @@ import fc from 'fast-check';
  *
  * **Validates: Requirements 1.5**
  *
- * For any valid `AgencyPaneTab` value (`'kanban' | 'flow'`) and any agency ID,
+ * For any valid `AgencyPaneTab` value and any agency ID,
  * writing the tab to session storage via `writeStoredPaneTab` and reading it back
  * via `readStoredPaneTab` should return the same value.
  */
@@ -51,7 +51,7 @@ import { readStoredPaneTab, writeStoredPaneTab } from '@/client/lilka/features/c
 // ---------------------------------------------------------------------------
 
 /** Generates a random valid AgencyPaneTab value. */
-const agencyPaneTabArb: fc.Arbitrary<AgencyPaneTab> = fc.oneof(fc.constant('kanban' as const), fc.constant('flow' as const));
+const agencyPaneTabArb: fc.Arbitrary<AgencyPaneTab> = fc.constantFrom('kanban', 'flow', 'task', 'versions', 'config', 'json');
 
 /** Generates a random agency ID (non-empty string). */
 const agencyIdArb = fc.string({ minLength: 1, maxLength: 50 });
@@ -93,7 +93,8 @@ describe('Property 2: Agency pane tab persistence round-trip', () => {
   });
 
   it('readStoredPaneTab returns "kanban" for any invalid stored value', () => {
-    const invalidValueArb = fc.string({ minLength: 1, maxLength: 50 }).filter((s) => s !== 'kanban' && s !== 'flow');
+    const validTabs = new Set<AgencyPaneTab>(['kanban', 'flow', 'task', 'versions', 'config', 'json']);
+    const invalidValueArb = fc.string({ minLength: 1, maxLength: 50 }).filter((s) => !validTabs.has(s as AgencyPaneTab));
 
     fc.assert(
       fc.property(agencyIdArb, invalidValueArb, (agencyId, invalidValue) => {

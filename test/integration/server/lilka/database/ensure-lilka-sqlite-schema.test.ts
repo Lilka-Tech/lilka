@@ -113,9 +113,7 @@ describe('ensureLilkaSqliteSchema — migration smoke tests', () => {
     const ds = await createVerificationDataSource(dbPath);
     try {
       // Verify table exists
-      const tables = (await ds.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_member_entity'",
-      )) as SqliteMasterRow[];
+      const tables = (await ds.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_member_entity'")) as SqliteMasterRow[];
       expect(tables.length).toBe(1);
 
       // Verify columns
@@ -162,9 +160,7 @@ describe('ensureLilkaSqliteSchema — migration smoke tests', () => {
     const ds = await createVerificationDataSource(dbPath);
     try {
       // Verify table exists
-      const tables = (await ds.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_asset_entity'",
-      )) as SqliteMasterRow[];
+      const tables = (await ds.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_asset_entity'")) as SqliteMasterRow[];
       expect(tables.length).toBe(1);
 
       // Verify columns
@@ -224,14 +220,10 @@ describe('ensureLilkaSqliteSchema — migration smoke tests', () => {
       expect(projectColNames).toContain('ownerId');
       expect(projectColNames).toContain('inviteCode');
 
-      const memberTables = (await ds.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_member_entity'",
-      )) as SqliteMasterRow[];
+      const memberTables = (await ds.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_member_entity'")) as SqliteMasterRow[];
       expect(memberTables.length).toBe(1);
 
-      const assetTables = (await ds.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_asset_entity'",
-      )) as SqliteMasterRow[];
+      const assetTables = (await ds.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'project_asset_entity'")) as SqliteMasterRow[];
       expect(assetTables.length).toBe(1);
     } finally {
       await ds.destroy();

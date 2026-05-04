@@ -46,6 +46,17 @@ const backdropButtonStyle: CSSProperties = {
  * Fetches the same queries the editor already uses so React Query dedupes.
  */
 export function JsonDrawer({ agencyId, onClose }: JsonDrawerProps) {
+  return (
+    <div style={backdropStyle}>
+      <button type="button" aria-label="Fechar snapshot JSON" onClick={onClose} style={backdropButtonStyle} />
+      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Snapshot JSON da agência">
+        <JsonPanel agencyId={agencyId} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+export function JsonPanel({ agencyId, onClose }: JsonDrawerProps) {
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId);
   const [copied, setCopied] = useState(false);
@@ -79,37 +90,34 @@ export function JsonDrawer({ agencyId, onClose }: JsonDrawerProps) {
   };
 
   return (
-    <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar snapshot JSON" onClick={onClose} style={backdropButtonStyle} />
-      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Snapshot JSON da agência">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name="Code" size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Snapshot JSON</div>
-          <div style={{ flex: 1 }} />
-          <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />} onClick={handleCopy} disabled={!json}>
-            {copied ? 'Copiado' : 'Copiar'}
-          </Button>
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
-        </div>
-        <div style={{ flex: 1, overflow: 'auto', padding: 16, background: 'var(--lk-bg-2)' }}>
-          {(agencyQuery.isLoading || stepsQuery.isLoading) && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando snapshot…</div>}
-          {json && (
-            <pre
-              style={{
-                margin: 0,
-                fontFamily: 'var(--lk-ff-mono)',
-                fontSize: 12,
-                lineHeight: 1.55,
-                color: 'var(--lk-fg)',
-                whiteSpace: 'pre',
-                overflow: 'auto',
-              }}
-            >
-              {json}
-            </pre>
-          )}
-        </div>
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+        <Icon name="Code" size="sm" />
+        <div style={{ fontWeight: 600, fontSize: 13 }}>Snapshot JSON</div>
+        <div style={{ flex: 1 }} />
+        <Button size="sm" leftIcon={<Icon name="Copy" size="sm" />} onClick={handleCopy} disabled={!json}>
+          {copied ? 'Copiado' : 'Copiar'}
+        </Button>
+        {onClose && <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />}
       </div>
-    </div>
+      <div style={{ flex: 1, overflow: 'auto', padding: 16, background: 'var(--lk-bg-2)' }}>
+        {(agencyQuery.isLoading || stepsQuery.isLoading) && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando snapshot…</div>}
+        {json && (
+          <pre
+            style={{
+              margin: 0,
+              fontFamily: 'var(--lk-ff-mono)',
+              fontSize: 12,
+              lineHeight: 1.55,
+              color: 'var(--lk-fg)',
+              whiteSpace: 'pre',
+              overflow: 'auto',
+            }}
+          >
+            {json}
+          </pre>
+        )}
+      </div>
+    </>
   );
 }

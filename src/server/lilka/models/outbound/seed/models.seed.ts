@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
@@ -119,6 +120,7 @@ export class ModelsSeed {
     headers: Record<string, string>,
     query?: Record<string, string>,
   ): Promise<T | null> {
+    const isLocalProvider = ProviderClassifier.isLocal(providerName);
     const [response, error] = await RetryHelper.withBackoff(
       () =>
         this.httpPort.get<T>({
@@ -126,21 +128,32 @@ export class ModelsSeed {
           query,
           headers,
           timeout: 10000,
+          failureLogLevel: isLocalProvider ? 'debug' : 'error',
         }),
-      { retries: 2, initialMs: 500 },
+      { retries: isLocalProvider ? 0 : 2, initialMs: 500 },
     );
 
     if (error || !response) {
-      this.logger.warn(`Failed to fetch from ${providerName} API. Error: ${error?.message ?? 'unknown'}`);
+      this.logProviderFetchFailure(providerName, `Error: ${error?.message ?? 'unknown'}`);
       return null;
     }
 
     if (response.statusCode !== 200) {
-      this.logger.warn(`Failed to fetch from ${providerName} API. Status: ${response.statusCode}`);
+      this.logProviderFetchFailure(providerName, `Status: ${response.statusCode}`);
       return null;
     }
 
     return response.body;
+  }
+
+  private logProviderFetchFailure(providerName: string, reason: string): void {
+    const message = `Failed to fetch from ${providerName} API. ${reason}`;
+    if (ProviderClassifier.isLocal(providerName)) {
+      this.logger.debug(message);
+      return;
+    }
+
+    this.logger.warn(message);
   }
 
   private formatReplicateModelName(model: { owner?: string; name?: string }): string | null {
