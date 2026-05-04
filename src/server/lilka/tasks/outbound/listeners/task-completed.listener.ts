@@ -16,4 +16,9 @@ export class TaskCompletedListener {
   async handle(): Promise<void> {
     await this.taskDependencyService.tryRunPending();
   }
+
+  @OnEvent('task.updated')
+  async handleUpdated(): Promise<void> {
+    await this.taskDependencyService.tryRunPending();
+  }
 }

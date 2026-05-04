@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import type { ExecutableAgencyStep, QualityGateResult } from '../../domain/use-cases/types';
-import type { TaskProgressChunk } from '../dtos/task.dto';
 import { TaskProgressSerializerContract } from '../contracts/task-progress-serializer.contract';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import type { TaskProgressChunk } from '../dtos/task.dto';
 import { TaskStreamService } from '../services/task-stream.service';
 
 @Injectable()
@@ -11,7 +10,6 @@ export class TaskProgressPublisher {
   constructor(
     private readonly stream: TaskStreamService,
     private readonly taskProgressSerializer: TaskProgressSerializerContract,
-    private readonly eventPublisher: EventPublisherContract,
   ) {}
 
   forwardChunk(taskId: string, chunk: DomainStreamChunk, step: ExecutableAgencyStep): void {

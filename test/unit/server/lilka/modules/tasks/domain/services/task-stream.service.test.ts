@@ -5,9 +5,9 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 describe('TaskStreamService', () => {
   it('publishes and subscribes to task updates', async () => {
     const service = new TaskStreamService(createPinoLoggerMock() as any);
-    const task = { id: 't-1', status: 'running' } as any;
+    const task = { id: 't-1', status: 'running', agencyId: 'agency-a' } as any;
 
-    const iterator = service.subscribe();
+    const iterator = service.subscribe({ agencyId: 'agency-a' });
 
     setTimeout(() => service.publish(task), 10);
 
@@ -26,6 +26,19 @@ describe('TaskStreamService', () => {
 
     const { value } = await (iterator as any).next();
     expect((value as any).id).toBe('t-match');
+  });
+
+  it('filters task updates by visible task ids', async () => {
+    const service = new TaskStreamService(createPinoLoggerMock() as any);
+    const iterator = service.subscribe({ agencyId: 'agency-a', taskIds: ['t-visible'] });
+
+    setTimeout(() => {
+      service.publish({ id: 't-hidden', status: 'running', agencyId: 'agency-a' } as any);
+      service.publish({ id: 't-visible', status: 'completed', agencyId: 'agency-a' } as any);
+    }, 10);
+
+    const { value } = await (iterator as any).next();
+    expect((value as any).id).toBe('t-visible');
   });
 
   it('closes progress subscriptions after terminal chunks', async () => {

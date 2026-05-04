@@ -23,12 +23,7 @@ export class TaskCancellationHandler {
     return Promise.race([iterator.next(), this.rejectOnAbort(taskId, abortSignal)]) as Promise<IteratorResult<DomainStreamChunk, string>>;
   }
 
-  async returnWithAbort(
-    iterator: AsyncIterator<DomainStreamChunk, string, unknown>,
-    taskId: string,
-    value: string,
-    abortSignal: AbortSignal,
-  ): Promise<void> {
+  async returnWithAbort(iterator: AsyncIterator<DomainStreamChunk, string, unknown>, taskId: string, value: string, abortSignal: AbortSignal): Promise<void> {
     if (!iterator.return) return;
     await Promise.race([
       iterator.return(value),

@@ -54,7 +54,8 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     for (const task of pending) {
       if (task.dependsOnTaskId) {
         const dep = await this.repo.findById(task.dependsOnTaskId);
-        if (!dep || dep.status !== 'completed') continue;
+        const ready = task.targetStepId ? dep?.completedStepIds?.includes(task.targetStepId) : dep?.status === 'completed';
+        if (!ready) continue;
       }
       this.logger.info(`re-dispatching orphaned pending task ${task.id}`);
       this.executeTaskUseCase.execute(task.id).catch((err) => {

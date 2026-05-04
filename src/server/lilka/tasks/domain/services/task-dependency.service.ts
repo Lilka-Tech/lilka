@@ -21,7 +21,7 @@ export class TaskDependencyService {
       const dependency = await this.repo.findById(task.dependsOnTaskId);
       if (!dependency) continue;
 
-      const ready = dependency.status === 'completed' || (task.targetStepId && dependency.completedStepIds?.includes(task.targetStepId));
+      const ready = task.targetStepId ? dependency.completedStepIds?.includes(task.targetStepId) : dependency.status === 'completed';
 
       if (ready) {
         this.executeTaskUseCase.execute(task.id).catch((err) => {

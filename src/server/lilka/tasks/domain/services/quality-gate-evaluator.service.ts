@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ExecutableAgencyStep, QualityGateBypass, QualityGateResult } from '../../domain/use-cases/types';
+import type { QualityGateBypass, QualityGateResult } from '../../domain/use-cases/types';
 import type { StepExecutionRecord } from '../dtos/task.dto';
 
 @Injectable()
