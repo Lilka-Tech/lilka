@@ -30,7 +30,7 @@ export class HttpPort {
   }
 
   private async makeRequest<T>(method: RequestMethod, options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
-    const { url, body, headers, query, timeout } = options;
+    const { url, body, headers, query, timeout, failureLogLevel = 'error' } = options;
 
     const urlWithQuery = this.buildUrlWithQuery(url, query);
     const signal = timeout ? AbortSignal.timeout(timeout) : undefined;
@@ -50,7 +50,7 @@ export class HttpPort {
     );
 
     if (error || !response) {
-      this.logger.error({ error, urlWithQuery }, 'HTTP request failed');
+      this.logger[failureLogLevel]({ error, urlWithQuery }, 'HTTP request failed');
       return [null, error || new Error('HTTP request failed')];
     }
 

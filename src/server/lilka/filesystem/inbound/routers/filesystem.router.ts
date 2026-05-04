@@ -231,13 +231,12 @@ export class FilesystemRouter {
 
   @Subscription({
     input: SubscribeWorkspaceChangesInput,
-    output: FilesystemResponseDto.WorkspaceChangeEventResponse,
   })
   async *subscribeWorkspaceChanges(@Input() input: { path: string }) {
-    this.logger.info(`input=${JSON.stringify(input)}`);
+    this.logger.debug(`input=${JSON.stringify(input)}`);
     try {
       yield* this.subscribeWorkspaceChangesUseCase.execute(input.path);
-      this.logger.info(`completed`);
+      this.logger.debug(`completed`);
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
