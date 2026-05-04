@@ -1,4 +1,4 @@
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type SendTelegramTestMessage,
   SendTelegramTestMessageInput,
@@ -12,6 +12,7 @@ import { StartTelegramBotUseCase } from '../../domain/use-cases/start-telegram-b
 import { StartTunnelUseCase } from '../../domain/use-cases/start-tunnel.use-case';
 import { StopTelegramBotUseCase } from '../../domain/use-cases/stop-telegram-bot.use-case';
 import { StopTunnelUseCase } from '../../domain/use-cases/stop-tunnel.use-case';
+import { SubscribeRemoteAccessStatusUseCase } from '../../domain/use-cases/subscribe-remote-access-status.use-case';
 import { UpdateRemoteAccessSettingsUseCase } from '../../domain/use-cases/update-remote-access-settings.use-case';
 import { RemoteAccessFormatter } from '../formatters/remote-access.formatter';
 import { RemoteAccessResponseDto } from '../response-dtos/remote-access.response-dto';
@@ -26,6 +27,7 @@ export class RemoteAccessRouter {
     private readonly stopTunnelUseCase: StopTunnelUseCase,
     private readonly startTelegramBotUseCase: StartTelegramBotUseCase,
     private readonly stopTelegramBotUseCase: StopTelegramBotUseCase,
+    private readonly subscribeStatusUseCase: SubscribeRemoteAccessStatusUseCase,
     private readonly sendTelegramTestMessageUseCase: SendTelegramTestMessageUseCase,
     private readonly formatter: RemoteAccessFormatter,
   ) {}
@@ -33,6 +35,13 @@ export class RemoteAccessRouter {
   @Query({ output: RemoteAccessResponseDto.Status })
   getStatus() {
     return this.formatter.toStatusResponse(this.getStatusUseCase.execute());
+  }
+
+  @Subscription()
+  async *subscribeStatus() {
+    for await (const status of this.subscribeStatusUseCase.execute()) {
+      yield this.formatter.toStatusResponse(status);
+    }
   }
 
   @Query({ output: RemoteAccessResponseDto.Settings })

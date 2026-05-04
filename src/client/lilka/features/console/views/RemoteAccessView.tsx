@@ -93,9 +93,23 @@ const defaultForm: SettingsForm = {
 export function RemoteAccessView() {
   const utils = trpc.useUtils();
   const settingsQuery = trpc.remoteAccessRouter.getSettings.useQuery();
-  const statusQuery = trpc.remoteAccessRouter.getStatus.useQuery(undefined, { refetchInterval: 2500 });
+  const statusQuery = trpc.remoteAccessRouter.getStatus.useQuery(undefined, { staleTime: Infinity });
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({});
   const [form, setForm] = useState<SettingsForm>(defaultForm);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible');
+
+  useEffect(() => {
+    const handleVisibilityChange = () => setPageVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  trpc.remoteAccessRouter.subscribeStatus.useSubscription(undefined, {
+    enabled: pageVisible,
+    onData: (status: unknown) => {
+      utils.remoteAccessRouter.getStatus.setData(undefined, status as NonNullable<typeof statusQuery.data>);
+    },
+  });
 
   useEffect(() => {
     const settings = settingsQuery.data;
@@ -114,16 +128,15 @@ export function RemoteAccessView() {
     }));
   }, [settingsQuery.data]);
 
-  const invalidate = () => {
+  const invalidateSettings = () => {
     void utils.remoteAccessRouter.getSettings.invalidate();
-    void utils.remoteAccessRouter.getStatus.invalidate();
   };
 
-  const updateSettings = trpc.remoteAccessRouter.updateSettings.useMutation({ onSuccess: invalidate });
-  const startTunnel = trpc.remoteAccessRouter.startTunnel.useMutation({ onSuccess: invalidate });
-  const stopTunnel = trpc.remoteAccessRouter.stopTunnel.useMutation({ onSuccess: invalidate });
-  const startTelegram = trpc.remoteAccessRouter.startTelegramBot.useMutation({ onSuccess: invalidate });
-  const stopTelegram = trpc.remoteAccessRouter.stopTelegramBot.useMutation({ onSuccess: invalidate });
+  const updateSettings = trpc.remoteAccessRouter.updateSettings.useMutation({ onSuccess: invalidateSettings });
+  const startTunnel = trpc.remoteAccessRouter.startTunnel.useMutation();
+  const stopTunnel = trpc.remoteAccessRouter.stopTunnel.useMutation();
+  const startTelegram = trpc.remoteAccessRouter.startTelegramBot.useMutation();
+  const stopTelegram = trpc.remoteAccessRouter.stopTelegramBot.useMutation();
   const sendTelegramTest = trpc.remoteAccessRouter.sendTelegramTestMessage.useMutation();
 
   const tunnel = statusQuery.data?.tunnel;

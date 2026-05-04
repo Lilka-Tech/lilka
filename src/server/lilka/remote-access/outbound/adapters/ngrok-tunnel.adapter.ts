@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { Injectable } from '@nestjs/common';
 import { request } from 'undici';
 import { TunnelProviderContract } from '../../domain/contracts/tunnel-provider.contract';
@@ -12,6 +13,7 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
   private process: ChildProcessWithoutNullStreams | null = null;
   private status = new TunnelStatusEntity();
   private spawnProcess: SpawnProcess = spawn;
+  private readonly emitter = new EventEmitter();
 
   setSpawnProcessForTest(spawnProcess: SpawnProcess): void {
     this.spawnProcess = spawnProcess;
@@ -24,6 +26,7 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
     this.status.localUrl = `http://localhost:${settings.localPort}`;
     this.status.startedAt = new Date();
     this.status.running = true;
+    this.emitStatusChange();
 
     const args = ['http', String(settings.localPort), '--log=stdout'];
     if (settings.ngrokRegion) args.push('--region', settings.ngrokRegion);
@@ -41,14 +44,17 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
     this.process.once('exit', () => {
       this.process = null;
       this.status.running = false;
+      this.emitStatusChange();
     });
     this.process.once('error', (error) => {
       this.status.lastError = error.message;
       this.status.running = false;
       this.process = null;
+      this.emitStatusChange();
     });
 
     await this.waitForPublicUrl();
+    this.emitStatusChange();
     return this.status;
   }
 
@@ -58,11 +64,17 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
       this.process = null;
     }
     this.status.running = false;
+    this.emitStatusChange();
     return this.status;
   }
 
   getStatus(): TunnelStatusEntity {
     return this.status;
+  }
+
+  onStatusChange(listener: () => void): () => void {
+    this.emitter.on('status-change', listener);
+    return () => this.emitter.off('status-change', listener);
   }
 
   extractPublicUrl(output: string): string | null {
@@ -72,8 +84,19 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
 
   private captureOutput(output: string): void {
     const publicUrl = this.extractPublicUrl(output);
-    if (publicUrl) this.status.publicUrl = publicUrl;
-    if (/error|failed/i.test(output)) this.status.lastError = output.trim().slice(0, 500);
+    let changed = false;
+    if (publicUrl && publicUrl !== this.status.publicUrl) {
+      this.status.publicUrl = publicUrl;
+      changed = true;
+    }
+    if (/error|failed/i.test(output)) {
+      const lastError = output.trim().slice(0, 500);
+      if (lastError !== this.status.lastError) {
+        this.status.lastError = lastError;
+        changed = true;
+      }
+    }
+    if (changed) this.emitStatusChange();
   }
 
   private async waitForPublicUrl(): Promise<void> {
@@ -91,9 +114,16 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
       const body = (await response.body.json()) as { tunnels?: Array<Record<string, string | undefined>> };
       // biome-ignore lint/complexity/useLiteralKeys: ngrok local API returns public_url.
       const publicUrl = body.tunnels?.find((tunnel) => tunnel['public_url']?.startsWith('https://'))?.['public_url'] ?? null;
-      if (publicUrl) this.status.publicUrl = publicUrl;
+      if (publicUrl && publicUrl !== this.status.publicUrl) {
+        this.status.publicUrl = publicUrl;
+        this.emitStatusChange();
+      }
     } catch {
       return;
     }
+  }
+
+  private emitStatusChange(): void {
+    this.emitter.emit('status-change');
   }
 }
