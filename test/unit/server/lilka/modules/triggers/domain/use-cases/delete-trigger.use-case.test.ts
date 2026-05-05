@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 describe('DeleteTriggerUseCase', () => {
-  it('deletes a trigger and publishes event', async () => {
-    let publishedEvent: string | undefined;
+  it('deletes a trigger and notifies watchers', async () => {
+    let notifiedDeleted = false;
     const trigger = { id: 't-1' };
 
     const useCase = new DeleteTriggerUseCase(
@@ -14,19 +14,19 @@ describe('DeleteTriggerUseCase', () => {
         remove: async () => trigger,
       } as any,
       {
-        publish: (event: string) => {
-          publishedEvent = event;
+        notifyDeleted: () => {
+          notifiedDeleted = true;
         },
       } as any,
     );
 
     const result = await useCase.execute('t-1');
     expect(result).toBe(trigger as any);
-    expect(publishedEvent).toBe('trigger.deleted');
+    expect(notifiedDeleted).toBe(true);
   });
 
   it('returns null when trigger not found', async () => {
-    let publishedEvent: string | undefined;
+    let notifiedDeleted = false;
 
     const useCase = new DeleteTriggerUseCase(
       loggerStub,
@@ -34,14 +34,16 @@ describe('DeleteTriggerUseCase', () => {
         remove: async () => null,
       } as any,
       {
-        publish: (event: string) => {
-          publishedEvent = event;
+        notifyDeleted: () => {
+          notifiedDeleted = true;
         },
       } as any,
     );
+    // Actually, notifyDeleted should not be called if result is null.
+    // Let's check use case logic.
 
     const result = await useCase.execute('missing');
     expect(result).toBeNull();
-    expect(publishedEvent).toBeUndefined();
+    expect(notifiedDeleted).toBe(false);
   });
 });

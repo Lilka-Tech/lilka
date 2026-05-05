@@ -70,6 +70,7 @@ export type ToolSetBuildOptions = {
   maxDepth?: number;
   subagentToolNames?: string[];
   mcpPermissions?: McpPermissionInput[];
+  abortSignal?: AbortSignal;
 };
 
 export type AgentSnapshot = {
@@ -139,6 +140,7 @@ export type ExecuteSubagentParams = {
   prompt: string;
   systemPrompt: string;
   depth: number;
+  abortSignal?: AbortSignal;
 };
 
 export type ExecuteTeamParams = {
@@ -148,6 +150,7 @@ export type ExecuteTeamParams = {
   suggestedTasks: string[];
   leaderSystemPrompt: string;
   depth: number;
+  abortSignal?: AbortSignal;
 };
 
 export type SubagentToolCallArgs = {

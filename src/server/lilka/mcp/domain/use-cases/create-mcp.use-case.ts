@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import type { McpConnectResult, McpCreateData } from '../dtos/mcp.dto';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
@@ -11,7 +11,7 @@ export class CreateMcpUseCase {
   constructor(
     private readonly mcpRepository: McpRepository,
     private readonly tryConnectMcpUseCase: TryConnectMcpUseCase,
-    private readonly eventPublisher: EventPublisherContract,
+
     private readonly logger: PinoLogger,
   ) {}
 
@@ -20,7 +20,7 @@ export class CreateMcpUseCase {
     const draft = this.mcpRepository.createDraft(data);
     const saved = await this.mcpRepository.save(draft);
     const connect = await this.tryConnectMcpUseCase.execute(saved);
-    this.eventPublisher.publish('mcp.created', saved);
+
     this.logger.info(`Completed creating MCP: ${data.name}`);
     return { mcp: saved, connect };
   }

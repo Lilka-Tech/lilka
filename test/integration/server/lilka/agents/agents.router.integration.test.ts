@@ -4,7 +4,7 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
@@ -17,10 +17,10 @@ beforeAll(async () => {
   ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
   agentRouter = app.get(AgentRouter);
 
-  const providerService = app.get(ProviderService);
+  const createProvider = app.get(CreateProviderUseCase);
   const createModelUc = app.get(CreateModelUseCase);
 
-  const provider = await providerService.createProvider({
+  const provider = await createProvider.execute({
     name: 'TestProvider',
     baseUrl: 'https://api.test.com',
   });

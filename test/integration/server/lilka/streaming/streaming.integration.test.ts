@@ -88,7 +88,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   // We re-use createTestApp but need to override AiContract.
   // Since createTestApp already builds, we replicate the pattern with override.
   const path = require('node:path');
-  const { EventEmitterModule } = require('@nestjs/event-emitter');
+
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
   const { HttpModule } = require('@/server/shared/common/http.module');
@@ -130,7 +130,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
         synchronize: true,
         autoLoadEntities: true,
       }),
-      EventEmitterModule.forRoot(),
+
       HttpModule,
       LoggerModule.forRoot({
         pinoHttp: {

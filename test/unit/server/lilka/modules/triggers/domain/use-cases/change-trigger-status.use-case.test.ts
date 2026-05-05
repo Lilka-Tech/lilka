@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 
-const loggerStub = { info: () => {}, error: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 describe('ChangeTriggerStatusUseCase', () => {
-  it('activates a trigger and publishes update event', async () => {
+  it('activates a trigger and notifies watchers', async () => {
     let updatePayload: any;
-    let publishedEvent: string | undefined;
+    let notifiedUpdated = false;
     const trigger = { id: 't-1', isActive: true };
 
     const useCase = new ChangeTriggerStatusUseCase(
@@ -18,8 +18,8 @@ describe('ChangeTriggerStatusUseCase', () => {
         },
       } as any,
       {
-        publish: (event: string) => {
-          publishedEvent = event;
+        notifyUpdated: () => {
+          notifiedUpdated = true;
         },
       } as any,
       { execute: async () => trigger } as any,
@@ -27,12 +27,12 @@ describe('ChangeTriggerStatusUseCase', () => {
 
     await useCase.execute('t-1', true);
     expect(updatePayload).toEqual({ id: 't-1', isActive: true });
-    expect(publishedEvent).toBe('trigger.updated');
+    expect(notifiedUpdated).toBe(true);
   });
 
-  it('deactivates a trigger and publishes update event', async () => {
+  it('deactivates a trigger and notifies watchers', async () => {
     let updatePayload: any;
-    let publishedEvent: string | undefined;
+    let notifiedUpdated = false;
     const trigger = { id: 't-1', isActive: false };
 
     const useCase = new ChangeTriggerStatusUseCase(
@@ -44,8 +44,8 @@ describe('ChangeTriggerStatusUseCase', () => {
         },
       } as any,
       {
-        publish: (event: string) => {
-          publishedEvent = event;
+        notifyUpdated: () => {
+          notifiedUpdated = true;
         },
       } as any,
       { execute: async () => trigger } as any,
@@ -53,6 +53,6 @@ describe('ChangeTriggerStatusUseCase', () => {
 
     await useCase.execute('t-1', false);
     expect(updatePayload).toEqual({ id: 't-1', isActive: false });
-    expect(publishedEvent).toBe('trigger.updated');
+    expect(notifiedUpdated).toBe(true);
   });
 });

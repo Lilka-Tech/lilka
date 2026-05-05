@@ -4,7 +4,6 @@ import { CreateMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/create-mcp
 describe('CreateMcpUseCase', () => {
   it('creates and connects an MCP', async () => {
     let connectedMcp: any;
-    const publishedEvents: Array<{ type: string; payload: unknown }> = [];
 
     const useCase = new CreateMcpUseCase(
       {
@@ -17,11 +16,7 @@ describe('CreateMcpUseCase', () => {
           return { success: true };
         },
       } as any,
-      {
-        publish: (type: string, payload: unknown) => {
-          publishedEvents.push({ type, payload });
-        },
-      } as any,
+
       { info: () => {} } as any,
     );
 
@@ -34,6 +29,5 @@ describe('CreateMcpUseCase', () => {
     expect(connectedMcp.name).toBe('Test');
     expect(result.mcp.id).toBe('mcp-1');
     expect(result.connect.success).toBe(true);
-    expect(publishedEvents[0].type).toBe('mcp.created');
   });
 });

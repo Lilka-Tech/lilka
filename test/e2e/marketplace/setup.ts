@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
@@ -24,7 +24,7 @@ export async function createMarketplaceE2EApp(modules: any[] = []) {
       }),
       LoggerModule.forRoot(),
       TypeOrmModule.forFeature([MarketplaceUserEntity]),
-      EventEmitterModule.forRoot(),
+
       ...modules,
     ],
     providers: [MarketplaceTrpcContext],

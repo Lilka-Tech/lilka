@@ -5,7 +5,7 @@ import { ModelSyncContract } from './domain/contracts/model-sync.contract';
 import { ProviderServiceContract } from './domain/contracts/provider-service.contract';
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
-import { ProviderService } from './domain/services/provider.service';
+
 import { CreateProviderUseCase } from './domain/use-cases/create-provider.use-case';
 import { DeleteProviderUseCase } from './domain/use-cases/delete-provider.use-case';
 import { QueryProviderByIdUseCase } from './domain/use-cases/query-provider-by-id.use-case';
@@ -23,7 +23,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
   providers: [
     ProvidersRepository,
     ProviderRouter,
-    ProviderService,
+
     ProviderFormatter,
     ProvidersSeed,
     ProviderAdapter,
@@ -44,7 +44,6 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     },
   ],
   exports: [
-    ProviderService,
     ProviderServiceContract,
     QueryProvidersUseCase,
     QueryProviderByIdUseCase,

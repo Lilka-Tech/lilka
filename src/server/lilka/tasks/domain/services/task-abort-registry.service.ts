@@ -45,6 +45,10 @@ export class TaskAbortRegistryService {
     this.logger.info('completed');
   }
 
+  getSignal(taskId: string): AbortSignal | undefined {
+    return this.registrations.get(taskId)?.controller.signal;
+  }
+
   isTimedOut(taskId: string): boolean {
     return this.registrations.get(taskId)?.timedOut === true;
   }

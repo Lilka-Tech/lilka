@@ -9,7 +9,6 @@ describe('WriteFileUseCase', () => {
   let testDir: string;
 
   beforeAll(async () => {
-    const noopPublisher = { publish: () => {} };
     const noopLogger = {
       info: () => {},
       warn: () => {},
@@ -19,7 +18,7 @@ describe('WriteFileUseCase', () => {
       fatal: () => {},
     } as any;
     const fileValidator = new FileValidationService(noopLogger);
-    useCase = new WriteFileUseCase(noopLogger, fileValidator, noopPublisher);
+    useCase = new WriteFileUseCase(noopLogger, fileValidator);
     testDir = join(process.cwd(), '.test-tmp-write-file');
     await fs.mkdir(testDir, { recursive: true });
   });

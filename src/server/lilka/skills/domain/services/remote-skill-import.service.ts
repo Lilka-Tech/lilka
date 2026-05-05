@@ -1,17 +1,15 @@
-import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 import { CreateSkillUseCase } from '../use-cases/create-skill.use-case';
 import { QuerySkillByNameUseCase } from '../use-cases/query-skill-by-name.use-case';
 import { UpdateSkillUseCase } from '../use-cases/update-skill.use-case';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
 import { SkillFileSyncService } from './skill-file-sync.service';
 
-const execFileAsync = promisify(execFile);
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -53,7 +51,7 @@ export class RemoteSkillImportService {
     const workspace = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-'));
     try {
       const repoUrl = RemoteSkillImportService.toGitHubUrl(input.repo);
-      await execFileAsync('git', ['clone', '--depth=1', repoUrl, workspace], { timeout: 60_000 });
+      await ExecHelper.execFile('git', ['clone', '--depth=1', repoUrl, workspace], { timeout: 60_000 });
       const skillDir = await this.resolveSkillDirectory(workspace, input.skillName);
       const files = await this.readSkillFiles(skillDir);
       const skillMd = files.find((file) => file.path === 'SKILL.md');

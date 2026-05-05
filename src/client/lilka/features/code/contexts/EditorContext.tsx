@@ -91,7 +91,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   activeFilePathRef.current = activeFilePath;
 
   useEffect(() => {
-    writeStoredEditorState({ openFiles, activeFilePath });
+    const timeoutId = window.setTimeout(() => {
+      writeStoredEditorState({ openFiles, activeFilePath });
+    }, 250);
+
+    return () => window.clearTimeout(timeoutId);
   }, [activeFilePath, openFiles]);
 
   const openFile = useCallback((path: string) => {

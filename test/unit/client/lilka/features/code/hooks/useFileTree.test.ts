@@ -35,7 +35,8 @@ describe('isCodeExplorerVisibleEntryName', () => {
     expect(isCodeExplorerVisibleEntryName('Thumbs.db', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('desktop.ini', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('.env', options)).toBe(false);
-    expect(isCodeExplorerVisibleEntryName('.gitignore', options)).toBe(true);
+    expect(isCodeExplorerVisibleEntryName('.gitignore', options)).toBe(false);
+    expect(isCodeExplorerVisibleEntryName('.specs', options)).toBe(true);
     expect(isCodeExplorerVisibleEntryName('.npmrc', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('deploy.pem', options)).toBe(false);
     expect(isCodeExplorerVisibleEntryName('id_ed25519', options)).toBe(false);

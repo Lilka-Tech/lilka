@@ -12,6 +12,8 @@ export const WorkspaceNavPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeActivityPlacementSchema = z.enum(['left', 'top', 'bottom']);
 export const CodeChatPlacementSchema = z.enum(['right', 'left', 'bottom']);
 export const DEFAULT_CODE_HIDDEN_FILE_PATTERNS = [
+  '.*',
+  '!.specs',
   '.git',
   '.DS_Store',
   'Thumbs.db',

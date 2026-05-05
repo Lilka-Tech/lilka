@@ -10,7 +10,9 @@ export type { TaskProgressChunk };
 export class TaskStreamService {
   private readonly emitter = new EventEmitter();
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(private readonly logger: PinoLogger) {
+    this.emitter.setMaxListeners(100);
+  }
 
   publish(task: TaskEntity) {
     this.logger.info(`taskId="${task.id}", status="${task.status}"`);
@@ -41,10 +43,19 @@ export class TaskStreamService {
     }
   }
 
-  async *subscribeToProgress(taskId: string): AsyncIterable<TaskProgressChunk> {
+  async *subscribeToProgress(
+    taskId: string,
+    signal?: AbortSignal
+  ): AsyncIterable<TaskProgressChunk> {
     this.logger.info(`taskId="${taskId}"`);
     const eventName = `task.progress.${taskId}`;
     const iterator = on(this.emitter, eventName) as AsyncIterableIterator<[TaskProgressChunk]>;
+
+    const abortCleanup = () => {
+      iterator.return?.();
+    };
+
+    signal?.addEventListener('abort', abortCleanup);
 
     try {
       for await (const [chunk] of iterator) {
@@ -52,6 +63,7 @@ export class TaskStreamService {
         if (chunk.type === 'done' || chunk.type === 'error') break;
       }
     } finally {
+      signal?.removeEventListener('abort', abortCleanup);
       await iterator.return?.(undefined);
     }
   }

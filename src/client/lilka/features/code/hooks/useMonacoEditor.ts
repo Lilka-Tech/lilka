@@ -164,7 +164,9 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
       padding: { top: 16, bottom: 16 },
     });
 
-    editor.onDidChangeCursorPosition((e) => {
+    let cursorChangeDisposable: monaco.IDisposable | null = null;
+
+    cursorChangeDisposable = editor.onDidChangeCursorPosition((e) => {
       options.onCursorChange?.(e.position.lineNumber, e.position.column);
     });
 
@@ -195,6 +197,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
     setIsReady(true);
 
     return () => {
+      cursorChangeDisposable?.dispose();
       editor.dispose();
       for (const model of modelsRef.current.values()) model.dispose();
       modelsRef.current.clear();

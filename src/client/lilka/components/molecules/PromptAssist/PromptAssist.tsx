@@ -1,11 +1,16 @@
 import { type CSSProperties, useMemo } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { trpc } from '@/client/lilka/service';
+import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 export interface PromptFileCandidate {
   path: string;
   name: string;
+  isDirectory?: boolean;
+  icon?: IconName;
+  resolvedIcon?: ResolvedIcon;
 }
 
 export interface PromptAssistOption {
@@ -13,6 +18,9 @@ export interface PromptAssistOption {
   label: string;
   description?: string;
   replacement: string;
+  isDirectory?: boolean;
+  icon?: IconName;
+  resolvedIcon?: ResolvedIcon;
 }
 
 export interface PromptAssistState {
@@ -145,6 +153,9 @@ export function usePromptAssist({ value, fileCandidates = [], limit = 8 }: UsePr
         label: file.name,
         description: file.path,
         replacement: formatFileReplacement(file.path),
+        isDirectory: file.isDirectory,
+        icon: file.icon,
+        resolvedIcon: file.resolvedIcon,
       }));
   }, [commandsQuery.data, fileCandidates, limit, skillsQuery.data, trigger]);
 
@@ -185,7 +196,16 @@ export function PromptAssistPanel({
             background: index === activeIndex ? 'var(--lk-accent-soft)' : 'transparent',
           }}
         >
-          <Icon name={iconForKind(option.kind)} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+          {option.kind === 'file' ? (
+            <FileSystemIconGlyph
+              icon={option.icon}
+              resolvedIcon={option.resolvedIcon}
+              isDirectory={option.isDirectory ?? false}
+              style={{ color: 'var(--lk-accent)' }}
+            />
+          ) : (
+            <Icon name={iconForKind(option.kind)} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />
+          )}
           <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
             <span style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{option.label}</span>
             {option.description && (

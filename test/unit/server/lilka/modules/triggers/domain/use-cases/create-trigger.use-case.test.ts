@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 
-const loggerStub = { info: () => {} } as any;
+const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 describe('CreateTriggerUseCase', () => {
-  it('creates a trigger and publishes event', async () => {
+  it('creates a trigger and notifies watchers', async () => {
     let savedData: any;
-    let publishedEvent: string | undefined;
+    let notifiedCreated = false;
 
     const useCase = new CreateTriggerUseCase(
       loggerStub,
@@ -17,8 +17,8 @@ describe('CreateTriggerUseCase', () => {
         },
       } as any,
       {
-        publish: (event: string) => {
-          publishedEvent = event;
+        notifyCreated: () => {
+          notifiedCreated = true;
         },
       } as any,
     );
@@ -32,6 +32,6 @@ describe('CreateTriggerUseCase', () => {
 
     expect(savedData.folderPath).toBe('/tmp/x');
     expect(result.id).toBe('t-1');
-    expect(publishedEvent).toBe('trigger.created');
+    expect(notifiedCreated).toBe(true);
   });
 });

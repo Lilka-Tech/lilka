@@ -321,14 +321,6 @@ export function CoworkPage() {
     [allFiles, hiddenPathSet, isGitIgnoredFile, showHiddenPaths],
   );
   const filteredFiles = useMemo(() => filterBySearch(visibleFiles, searchQuery), [searchQuery, visibleFiles]);
-  const chatFileCandidates = useMemo(
-    () =>
-      filteredFiles
-        .filter((file) => !file.isDirectory)
-        .slice(0, 100)
-        .map((file) => ({ path: file.path, name: file.name })),
-    [filteredFiles],
-  );
   const buckets = useMemo(() => bucketFilesByMode(filteredFiles, groupMode, Date.now()), [filteredFiles, groupMode]);
   const favoritePaths = useMemo(() => new Set(favorites.map(coworkFavoriteKey)), [favorites]);
   const iconTargets = useMemo<FileSystemIconTarget[]>(
@@ -357,6 +349,20 @@ export function CoworkPage() {
   const resolvedIcons = useResolvedFileSystemIcons('cowork', iconTargets);
   const iconForFile = useCallback((file: EnrichedFile): IconName => fileIconFor(file.name, file.isDirectory), [fileIconFor]);
   const resolvedIconForFile = useCallback((file: EnrichedFile): ResolvedIcon | undefined => resolvedIcons.get(file.path), [resolvedIcons]);
+  const chatFileCandidates = useMemo(
+    () =>
+      filteredFiles
+        .filter((file) => !file.isDirectory)
+        .slice(0, 100)
+        .map((file) => ({
+          path: file.path,
+          name: file.name,
+          isDirectory: file.isDirectory,
+          icon: iconForFile(file),
+          resolvedIcon: resolvedIconForFile(file),
+        })),
+    [filteredFiles, iconForFile, resolvedIconForFile],
+  );
   const gitStatusForFile = useCallback((file: EnrichedFile): GitTreeStatus | null => statusForPath(file.path, file.isDirectory), [statusForPath]);
   const iconForFavorite = useCallback((favorite: CoworkFolderFavorite, active: boolean): IconName => fileIconFor(favorite.name, true, active), [fileIconFor]);
   const resolvedIconForFavorite = useCallback(

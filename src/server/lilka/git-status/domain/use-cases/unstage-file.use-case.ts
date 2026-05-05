@@ -9,7 +9,10 @@ export class UnstageFileUseCase {
   async execute(cwd: string, path: string): Promise<{ success: boolean }> {
     this.logger.info(`input=${JSON.stringify({ cwd, path })}`);
     try {
-      await ExecHelper.execFileAsync('git', ['restore', '--staged', '--', path], { cwd, timeout: 8000 });
+      const result = await ExecHelper.execFile('git', ['restore', '--staged', '--', path], { cwd, timeout: 8000 });
+      if (result.exitCode !== null && result.exitCode !== 0) {
+        throw new Error(`Git exited with code ${result.exitCode}: ${result.stderr || result.stdout}`);
+      }
       this.logger.info(`completed`);
       return { success: true };
     } catch (error) {

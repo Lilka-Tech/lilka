@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 
 @Injectable()
 export class TaskCancellationHandler {
-  constructor(private readonly abortRegistry: TaskAbortRegistryService) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly abortRegistry: TaskAbortRegistryService,
+  ) {}
 
   throwIfCancelled(taskId: string, abortSignal: AbortSignal): void {
     if (abortSignal.aborted) {
@@ -23,13 +27,23 @@ export class TaskCancellationHandler {
     return Promise.race([iterator.next(), this.rejectOnAbort(taskId, abortSignal)]) as Promise<IteratorResult<DomainStreamChunk, string>>;
   }
 
-  async returnWithAbort(iterator: AsyncIterator<DomainStreamChunk, string, unknown>, taskId: string, value: string, abortSignal: AbortSignal): Promise<void> {
+  async returnWithAbort(iterator: AsyncIterator<DomainStreamChunk, string, unknown>, taskId: string, value: string, _abortSignal: AbortSignal): Promise<void> {
     if (!iterator.return) return;
-    await Promise.race([
-      iterator.return(value),
-      this.rejectOnAbort(taskId, abortSignal).catch(() => undefined),
-      new Promise<undefined>((resolve) => setTimeout(resolve, 1_000)),
-    ]);
+    try {
+      let timeoutId: number | NodeJS.Timeout | null = null;
+      try {
+        await Promise.race([
+          iterator.return(value),
+          new Promise<undefined>((resolve) => {
+            timeoutId = setTimeout(resolve, 1_000);
+          }),
+        ]);
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+    } catch (error) {
+      this.logger.warn(`Error during iterator cleanup for task ${taskId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private rejectOnAbort(taskId: string, abortSignal: AbortSignal): Promise<never> {

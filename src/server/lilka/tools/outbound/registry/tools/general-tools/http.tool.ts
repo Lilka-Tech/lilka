@@ -39,17 +39,20 @@ export class HttpToolsProvider {
           },
           required: ['url'],
         },
-        async execute({ url, method = 'GET', headers = {}, body }) {
+        async execute({ url, method = 'GET', headers = {}, body }, abortSignal?: AbortSignal) {
           const validatedUrl = httpValidator.validateUrl(url);
           httpValidator.validateHeaders(headers);
 
-          const result = await httpFetch.fetch({
-            url: validatedUrl.toString(),
-            method,
-            headers,
-            body: body || undefined,
-            timeoutMs: HTTP_REQUEST_TIMEOUT_MS,
-          });
+          const result = await httpFetch.fetch(
+            {
+              url: validatedUrl.toString(),
+              method,
+              headers,
+              body: body || undefined,
+              timeoutMs: HTTP_REQUEST_TIMEOUT_MS,
+            },
+            abortSignal,
+          );
 
           const [response, error] = result;
           if (error !== null || response === null) {

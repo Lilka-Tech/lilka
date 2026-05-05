@@ -1,0 +1,713 @@
+
+File: src/server/lilka/tasks/domain/services/task-dependency.service.ts
+Class: TaskDependencyService
+Methods:
+  - tryRunPending
+  - for
+  - if
+  - if
+  - if
+
+File: src/server/lilka/tasks/domain/services/task-bootstrap.service.ts
+Class: TaskBootstrapService
+Methods:
+  - onApplicationBootstrap
+  - for
+  - if
+  - for
+  - if
+  - if
+  - failRunningStepExecutions
+  - if
+
+File: src/server/lilka/tasks/domain/services/task-stream.service.ts
+Class: TaskStreamService
+Methods:
+  - publish
+  - publishChunk
+  - if
+  - if
+  - if
+
+File: src/server/lilka/tasks/domain/services/task-abort-registry.service.ts
+Class: TaskAbortRegistryService
+Methods:
+  - register
+  - if
+  - abort
+  - if
+  - if
+  - isTimedOut
+  - unregister
+  - if
+  - if
+
+File: src/server/lilka/tasks/domain/services/step-preparation.service.ts
+Class: StepPreparationService
+Methods:
+  - prepareExecutableSteps
+  - if
+  - for
+  - for
+  - if
+  - for
+  - if
+  - if
+  - if
+  - rootExecutableSteps
+  - flattenSteps
+  - for
+  - for
+  - isExecutableStep
+  - initializeAttemptCounters
+  - for
+  - nextAttempt
+  - executionCount
+  - combineParallelOutputs
+
+File: src/server/lilka/tools/domain/services/tool-discovery.service.ts
+Class: ToolDiscoveryService
+Methods:
+  - search
+  - if
+  - if
+  - if
+  - execute
+  - if
+  - if
+  - if
+  - if
+  - if
+  - findMcp
+  - if
+  - executeMcp
+  - if
+  - if
+  - if
+  - resolve
+  - if
+  - validate
+  - if
+  - if
+  - getAllPermittedTools
+  - for
+  - if
+  - for
+  - if
+  - getAllPermittedMcpTools
+  - for
+  - if
+  - resolveMcpTool
+  - if
+  - if
+  - isMcpToolPermitted
+  - if
+  - for
+  - if
+  - normalizeMcpName
+  - extractMcpSearchTerms
+  - scoreMatch
+  - for
+  - if
+  - if
+  - if
+
+File: src/server/lilka/tools/domain/services/http-validation.service.ts
+Class: HttpValidationService
+Methods:
+  - validateUrl
+  - if
+  - if
+  - if
+  - if
+  - if
+  - if
+  - if
+  - validateHeaders
+  - if
+  - if
+  - if
+  - if
+  - truncateResponse
+
+File: src/server/lilka/tools/domain/services/tool.service.ts
+Class: ToolService
+Methods:
+  - queryTools
+  - if
+  - if
+  - queryToolById
+  - createTool
+  - updateTool
+  - deleteTool
+
+File: src/server/lilka/tools/domain/services/git-validation.service.ts
+Class: GitValidationService
+Methods:
+  - validateFilePaths
+  - for
+  - if
+  - if
+  - sanitizeBranchName
+  - if
+  - if
+  - sanitizeCommitMessage
+  - if
+  - sanitizeRemoteName
+  - if
+
+File: src/server/lilka/messages/domain/services/tool-set-builder.service.ts
+Class: ToolSetBuilderService
+Methods:
+  - extractPermittedNames
+  - for
+  - if
+  - if
+  - extractPermittedMcpNames
+  - for
+  - if
+  - shouldSkipSubagentTool
+  - if
+  - if
+  - if
+
+File: src/server/lilka/messages/domain/services/user-prompt-parser.service.ts
+Class: UserPromptParserService
+Methods:
+  - parse
+  - parseImpl
+  - if
+  - getTextWithoutAttachments
+  - getMediaType
+  - if
+  - isUrl
+  - extractUrls
+  - for
+  - extractFiles
+  - for
+  - if
+  - sortAttachmentsByTextPosition
+  - generateParts
+  - for
+  - if
+  - if
+  - if
+  - if
+
+File: src/server/lilka/messages/domain/services/prompt-directive-resolver.service.ts
+Class: PromptDirectiveResolverService
+Methods:
+  - resolve
+  - if
+  - resolveCommand
+  - if
+  - if
+  - if
+  - if
+  - extractLeadingSlashCommand
+  - if
+  - applyCommandTemplate
+  - if
+  - resolveExplicitSkills
+  - if
+  - if
+  - if
+  - for
+  - if
+  - resolveFileMentions
+  - if
+  - if
+  - for
+  - if
+  - while
+  - if
+  - if
+  - if
+  - for
+  - for
+  - if
+  - if
+  - nameVariants
+  - findFileMentionRanges
+  - for
+  - if
+  - for
+  - if
+  - if
+  - findSkillMd
+  - removeRanges
+  - if
+  - for
+  - if
+  - isMarkerBoundary
+  - getMediaType
+  - unescapeQuotedPath
+  - truncate
+  - if
+  - formatAgentSkillDescriptions
+  - if
+
+File: src/server/lilka/agency-versions/domain/services/version-label.service.ts
+Class: VersionLabelService
+Methods:
+  - generateNext
+  - if
+  - for
+  - if
+  - if
+  - if
+
+File: src/server/lilka/agency-versions/domain/services/snapshot-diff.service.ts
+Class: SnapshotDiffService
+Methods:
+  - diff
+  - for
+  - if
+  - for
+  - if
+  - for
+  - if
+  - if
+  - compareSteps
+  - for
+  - if
+  - compareMetadata
+  - for
+  - if
+  - stringify
+  - if
+
+File: src/server/lilka/appearance/domain/use-cases/appearance.service.ts
+Class: AppearanceService
+Methods:
+  - listThemes
+  - listIconThemes
+  - listInstalledAppearanceExtensions
+  - listMarketplaceAppearanceExtensions
+  - upsertInstalledAppearanceExtension
+  - listAvailableIconThemes
+  - listAvailableColorThemes
+  - listAvailableProductIconThemes
+  - getActiveAppearance
+  - createTheme
+  - updateTheme
+  - deleteTheme
+  - createIconTheme
+  - updateIconTheme
+  - deleteIconTheme
+  - applyTheme
+  - resetTheme
+  - applyIconTheme
+  - resetIconTheme
+  - updateWorkspacePreferences
+  - getAppearanceSettings
+  - updateAppearanceSettings
+  - resetAppearanceSettings
+  - getEffectiveIconThemeForSpace
+  - getEffectiveColorTheme
+  - getEffectiveProductIconTheme
+  - resolveIcon
+  - resolveIcons
+  - exportTheme
+  - exportIconTheme
+  - importMarketplaceArtifact
+  - importLocalAppearanceExtension
+  - installMarketplaceAppearanceExtension
+
+File: src/server/lilka/appearance/domain/services/appearance-icon-theme-safety.service.ts
+Class: AppearanceIconThemeSafetyService
+Methods:
+  - assertSafeInlineIconThemeDefinition
+  - if
+  - for
+  - if
+  - assertSafeInlineImageDataUri
+  - if
+  - if
+  - if
+  - if
+  - for
+  - if
+  - if
+  - isSafeSvgDataUri
+  - isSafeImageDataUri
+
+File: src/server/lilka/appearance/domain/services/appearance-built-in-registry.service.ts
+Class: AppearanceBuiltInRegistryService
+Methods:
+  - listInstalledExtensions
+  - listIconThemes
+  - listColorThemes
+
+File: src/server/lilka/appearance/domain/services/appearance-manifest.service.ts
+Class: AppearanceManifestService
+Methods:
+  - if
+
+File: src/server/lilka/appearance/domain/services/appearance-icon-theme-resolver.service.ts
+Class: AppearanceIconThemeResolverService
+Methods:
+  - resolve
+  - if
+  - if
+  - if
+  - resolveFolderDefinitionId
+  - if
+  - if
+  - if
+  - resolveFileDefinitionId
+  - if
+  - if
+  - if
+  - if
+  - resolveDefinition
+  - if
+  - if
+  - if
+  - findByCandidates
+  - for
+  - if
+  - nameCandidates
+  - extensionCandidates
+  - pathSuffixCandidates
+  - if
+  - for
+  - parentPathSuffixCandidates
+  - normalizeLookupPath
+  - if
+  - safeAssetPath
+  - if
+  - if
+  - assetBasePath
+  - if
+  - if
+  - safeRelativePath
+  - if
+  - if
+  - isSafeImageDataUri
+  - iconAssetType
+  - fallback
+
+File: src/server/lilka/appearance/domain/services/appearance-color-theme-resolver.service.ts
+Class: AppearanceColorThemeResolverService
+Methods:
+  - resolve
+  - if
+  - resolveVsCodeDefinition
+  - for
+  - if
+  - assignColor
+  - if
+  - if
+  - assignTokenColor
+  - if
+  - assignDerivedUiColors
+  - if
+  - for
+  - if
+  - findTokenColor
+  - scopeMatches
+  - defaultsForManifest
+  - isSupportedColor
+  - firstSupportedColor
+  - draculaAccent
+  - mixHex
+  - if
+  - hexToRgb
+  - if
+  - rgbToHex
+
+File: src/server/lilka/providers/domain/services/provider.service.ts
+Class: ProviderService
+Methods:
+  - queryProviders
+  - queryProviderById
+  - createProvider
+  - updateProvider
+  - deleteProvider
+  - if
+  - syncAllModels
+
+File: src/server/lilka/terminal/domain/services/terminal.service.ts
+Class: TerminalService
+Methods:
+  - create
+  - write
+  - if
+  - resize
+  - if
+  - if
+  - onData
+  - if
+  - for
+  - callback
+  - offData
+  - if
+  - get
+  - list
+  - destroy
+  - if
+  - for
+  - destroyAll
+  - for
+  - resolveCwd
+  - if
+  - if
+  - appendOutput
+  - while
+  - broadcast
+  - for
+  - listener
+  - publishSessions
+
+File: src/server/lilka/filesystem/domain/services/file-validation.service.ts
+Class: FileValidationService
+Methods:
+  - validatePath
+  - if
+  - if
+  - if
+  - formatDirEntry
+  - handleFileError
+
+File: src/server/lilka/remote-access/domain/services/remote-access-status-stream.service.ts
+Class: RemoteAccessStatusStreamService
+Methods:
+  - publish
+
+File: src/server/lilka/remote-access/domain/services/remote-access.service.ts
+Class: RemoteAccessService
+Methods:
+  - getSettings
+  - updateSettings
+  - if
+  - getStatus
+  - subscribeStatus
+  - startTunnel
+  - stopTunnel
+  - startTelegramBot
+  - stopTelegramBot
+  - sendTelegramTestMessage
+  - handleTelegramMessage
+  - if
+  - if
+  - if
+  - if
+  - if
+  - if
+  - routeChatMessage
+  - if
+  - if
+  - publishStatus
+
+File: src/server/lilka/steps/domain/services/step-boundary.service.ts
+Class: StepBoundaryService
+Methods:
+
+File: src/server/lilka/user-profile/outbound/services/user-profile-scope-backfill.service.ts
+Class: UserProfileScopeBackfillService
+Methods:
+  - onModuleInit
+  - backfill
+  - if
+
+File: src/server/lilka/user-profile/domain/services/user-profile.service.ts
+Class: UserProfileService
+Methods:
+  - getOrCreateProfile
+  - linkProfile
+  - unlinkProfile
+
+File: src/server/lilka/packages/domain/services/package-validator.service.ts
+Class: PackageValidatorService
+Methods:
+  - validate
+  - if
+  - for
+  - if
+  - if
+  - validateAgentRefs
+  - for
+  - if
+  - validateAgencyRefs
+  - for
+  - validateStepRefs
+  - if
+  - if
+  - if
+  - for
+  - collectStepNames
+  - for
+  - for
+  - resolveExternalRefs
+  - for
+  - if
+  - if
+  - for
+  - if
+
+File: src/server/lilka/packages/domain/services/name-resolver.service.ts
+Class: NameResolverService
+Methods:
+  - resolveUniqueName
+  - if
+  - while
+
+File: src/server/lilka/project-authorization/domain/services/project-authorization.service.ts
+Class: ProjectAuthorizationService
+Methods:
+  - checkPermission
+  - if
+  - if
+  - requireRole
+  - if
+
+File: src/server/lilka/skills/domain/services/skill-file-sync.service.ts
+Class: SkillFileSyncService
+Methods:
+  - assertSafeRelativePath
+  - if
+  - createDefaultFiles
+  - removeSkillDirectory
+  - syncPromptTemplateAndFilesystem
+  - syncPromptTemplate
+  - if
+  - syncToFilesystem
+  - if
+  - syncFiles
+  - for
+  - if
+
+File: src/server/lilka/skills/domain/services/skill-validator.service.ts
+Class: SkillValidatorService
+Methods:
+  - isInvalid
+  - if
+  - if
+  - if
+  - for
+  - if
+
+File: src/server/lilka/skills/domain/services/remote-skill-import.service.ts
+Class: RemoteSkillImportService
+Methods:
+  - importFromGitHub
+  - if
+  - if
+  - importFiles
+  - if
+  - if
+  - if
+  - resolveSkillDirectory
+  - if
+  - if
+  - if
+  - for
+  - if
+  - findSkillDirectories
+  - if
+  - if
+  - readSkillFiles
+  - if
+  - if
+  - if
+  - walk
+  - for
+  - if
+  - isTextFile
+  - normalizeName
+  - extractDescription
+  - if
+  - extractFrontmatterField
+  - if
+  - if
+  - return
+
+File: src/server/lilka/skills/domain/services/skill-catalog.service.ts
+Class: SkillCatalogService
+Methods:
+  - search
+  - install
+  - read
+  - if
+  - if
+  - if
+  - if
+  - executeScript
+  - if
+  - ensureInstalled
+  - if
+  - dedupe
+  - if
+  - assertReadablePath
+  - if
+  - parseScripts
+
+File: src/server/lilka/skills/domain/services/skill-script.service.ts
+Class: SkillScriptService
+Methods:
+  - getSkillScripts
+  - if
+  - executeScript
+  - if
+  - if
+  - if
+
+File: src/server/lilka/skills/domain/services/skill-cli.service.ts
+Class: SkillCliService
+Methods:
+  - find
+  - if
+  - install
+  - if
+  - if
+  - remove
+  - if
+  - if
+  - if
+  - if
+  - parseFindOutput
+  - for
+  - if
+  - if
+  - if
+
+File: src/server/lilka/skills/domain/services/skill-catalog-ref.service.ts
+Class: SkillCatalogRefService
+Methods:
+  - if
+  - if
+  - if
+
+File: src/server/lilka/skills/domain/services/skill-group.service.ts
+Class: SkillGroupService
+Methods:
+  - findAll
+  - findById
+  - create
+  - if
+  - update
+  - if
+  - if
+  - for
+  - if
+  - if
+  - delete
+  - if
+
+File: src/server/lilka/attachments/domain/services/attachment-reader.service.ts
+Class: AttachmentReaderService
+Methods:
+  - readMany
+  - for
+  - if
+  - toTextPreview
+  - if
+
+File: src/server/marketplace/users/domain/services/marketplace-user.service.ts
+Class: MarketplaceUserService
+Methods:
+  - getOrCreateUser
+  - if
+  - updateProfile
+  - getSellerProfile

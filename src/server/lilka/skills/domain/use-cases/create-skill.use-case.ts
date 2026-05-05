@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { Result } from '@/server/shared/types/result-helper.type';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import type { SkillCreateData } from '../dtos/skill.dto';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepository } from '../repositories/skill.repository';
@@ -16,7 +16,6 @@ export class CreateSkillUseCase {
     private readonly logger: PinoLogger,
     private readonly skillRepository: SkillRepository,
     private readonly fileSyncService: SkillFileSyncService,
-    private readonly eventPublisher: EventPublisherContract,
   ) {}
 
   async execute(data: SkillCreateData): Promise<Result<SkillEntity | null>> {
@@ -31,7 +30,7 @@ export class CreateSkillUseCase {
       await this.fileSyncService.createDefaultFiles(skill);
 
       const result = await this.skillRepository.findById(skill.id);
-      this.eventPublisher.publish('skill.created', result);
+
       return result;
     });
   }

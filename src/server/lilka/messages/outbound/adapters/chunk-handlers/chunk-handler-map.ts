@@ -12,10 +12,16 @@ import { ToolHandler } from './tool.handler';
 
 @Injectable()
 export class ChunkHandlerMapFactory {
-  createMap(subagentExecutor: SubagentExecutorContract, agent: AgentSnapshot, model: ModelSnapshot, subagentToolNames: string[]): Map<string, ChunkHandler> {
+  createMap(
+    subagentExecutor: SubagentExecutorContract,
+    agent: AgentSnapshot,
+    model: ModelSnapshot,
+    subagentToolNames: string[],
+    abortSignal?: AbortSignal,
+  ): Map<string, ChunkHandler> {
     const reasoning = new ReasoningHandler();
     const step = new StepHandler();
-    const subagentTool = new SubagentToolHandler(subagentExecutor, agent, model);
+    const subagentTool = new SubagentToolHandler(subagentExecutor, agent, model, abortSignal);
 
     const map = new Map<string, ChunkHandler>();
     map.set('text-delta', new TextDeltaHandler());

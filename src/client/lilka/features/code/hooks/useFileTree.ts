@@ -18,6 +18,8 @@ export interface CodeExplorerVisibilityOptions {
 }
 
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
+  '.*',
+  '!.specs',
   '.git',
   '.DS_Store',
   'Thumbs.db',

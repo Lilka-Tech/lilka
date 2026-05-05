@@ -6,6 +6,7 @@ import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 
 const LIVE_TASK_STATUSES = new Set(['pending', 'running']);
+const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 
 interface UseAgencyKanbanOptions {
   subscribeToVisibleTasks?: boolean;
@@ -33,11 +34,11 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const subscribeToVisibleTasks = options.subscribeToVisibleTasks ?? false;
 
   // --- Queries ---
-  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId });
-  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId);
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
-  const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId });
+  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
 
   // --- Mutations ---
   const retryMutation = trpc.tasksRouter.retryTask.useMutation({

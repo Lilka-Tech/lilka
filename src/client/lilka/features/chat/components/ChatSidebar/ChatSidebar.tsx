@@ -6,7 +6,6 @@ import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { type SidebarView, SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
-import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
 
 export interface ChatSidebarProps {
@@ -19,6 +18,7 @@ export interface ChatSidebarProps {
   activeProjectId?: string | null;
   onClearProject?: () => void;
   viewCounts?: Partial<Record<SidebarView, number>>;
+  targetIdentity: TargetIdentityMap;
 }
 
 type TargetIdentityMap = Map<string, { name: string; emoji?: string | null }>;
@@ -131,17 +131,9 @@ export function ChatSidebar({
   activeProjectId,
   onClearProject,
   viewCounts,
+  targetIdentity,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
-  const targetIdentity = useMemo(() => {
-    const map = new Map<string, { name: string; emoji?: string | null }>();
-    for (const agent of agentsQuery.data ?? []) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
-    for (const agency of agenciesQuery.data ?? []) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
-    return map;
-  }, [agenciesQuery.data, agentsQuery.data]);
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();

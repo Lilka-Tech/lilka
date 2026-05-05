@@ -1,16 +1,13 @@
-import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ExecHelper } from '../../../../../shared/helpers/exec.helper';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import type { SkillCatalogResult } from '../../../domain/dtos/skill-catalog.dto';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
-
-const execFileAsync = promisify(execFile);
 
 type SkillRegistryApiSkill = {
   id?: string;
@@ -59,7 +56,7 @@ export class SkillRegistryCatalogSourceAdapter implements SkillCatalogSourceCont
       const skillDir = path.join(workspace, parsed.id);
       const skillPath = path.join(skillDir, 'SKILL.md');
       await fs.promises.mkdir(skillDir, { recursive: true });
-      await execFileAsync('bunx', ['skill-registry-cli', 'install', parsed.id, '--path', skillPath], { timeout: 60_000 });
+      await ExecHelper.execFile('bunx', ['skill-registry-cli', 'install', parsed.id, '--path', skillPath], { timeout: 60_000 });
       const content = await fs.promises.readFile(skillPath, 'utf-8');
       const result = await this.remoteSkillImportService.importFiles({
         name: parsed.id,

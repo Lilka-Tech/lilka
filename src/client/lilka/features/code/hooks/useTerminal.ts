@@ -125,14 +125,14 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
       },
     );
 
-    terminal.onData((data) => {
+    const dataDisposable = terminal.onData((data) => {
       trpcClient.terminalRouter.write.mutate({ sessionId: currentSessionId, data }).catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
         console.warn(`[terminal] write failed: ${message}`);
       });
     });
 
-    terminal.onResize(({ cols, rows }) => {
+    const resizeDisposable = terminal.onResize(({ cols, rows }) => {
       const lastSize = lastSizeRef.current;
       if (lastSize?.cols === cols && lastSize.rows === rows) return;
       lastSizeRef.current = { cols, rows };
@@ -151,6 +151,8 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
     return () => {
       resizeObserver.disconnect();
       container?.removeEventListener('mousedown', focusTerminal);
+      dataDisposable.dispose();
+      resizeDisposable.dispose();
       subscription.unsubscribe();
       terminalRef.current = null;
       fitAddonRef.current = null;

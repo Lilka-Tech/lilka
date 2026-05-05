@@ -103,9 +103,13 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       return;
     }
 
-    trpcClient.filesystemRouter.readFile.query({ path: activeFilePath }).then((content) => {
-      monacoOpen(activeFilePath, content ?? '', file.language);
-    });
+    trpcClient.filesystemRouter.readFile.query({ path: activeFilePath })
+      .then((content) => {
+        monacoOpen(activeFilePath, content ?? '', file.language);
+      })
+      .catch((error) => {
+        console.error('Failed to read file:', error);
+      });
   }, [activeFilePath, getContent, monacoOpen, openFiles]);
 
   useEffect(() => {
@@ -135,11 +139,15 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
-      trpcClient.filesystemRouter.readFile.query({ path }).then((content) => {
-        replaceFileContent(path, content ?? '', language);
-        markDirty(path, false);
-        markChangedOnDisk(path, false);
-      });
+      trpcClient.filesystemRouter.readFile.query({ path })
+        .then((content) => {
+          replaceFileContent(path, content ?? '', language);
+          markDirty(path, false);
+          markChangedOnDisk(path, false);
+        })
+        .catch((error) => {
+          console.error('Failed to reload file from disk:', error);
+        });
     },
     [markChangedOnDisk, markDirty, replaceFileContent],
   );

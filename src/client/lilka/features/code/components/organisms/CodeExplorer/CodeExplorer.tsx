@@ -7,7 +7,7 @@ import {
   isCodeExplorerVisiblePath,
   useFileTree,
 } from '@client/lilka/features/code/hooks/useFileTree';
-import { type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
+import { type GitStatusEntry, type GitTreeStatus, toRelativePath, useGitStatusDecorations } from '@client/lilka/features/code/hooks/useGitStatusDecorations';
 import { type CSSProperties, type DragEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
@@ -21,7 +21,7 @@ import {
   workspaceRelativePath,
 } from '@/client/lilka/features/workspace-files';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
-import { trpc } from '@/client/lilka/service';
+import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
 const asideStyle: CSSProperties = {
@@ -64,6 +64,12 @@ const TREE_FILE_ICON_OFFSET = 10;
 
 interface CodeExplorerProps {
   refreshToken?: number;
+}
+
+interface CodeGitStatusSnapshot {
+  root: string;
+  entries: GitStatusEntry[];
+  ignoredPaths: string[];
 }
 
 function isSpecsNode(node: FileNode): boolean {
@@ -278,10 +284,22 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   const { tree, loadRoot, toggleDirectory } = useFileTree(projectRoot, visibilityOptions);
   const lastStatusRefreshTokenRef = useRef(refreshToken);
   const fileIconFor = useFileSystemIconResolver('code');
-  const statusQuery = trpc.gitRouter.status.useQuery({ cwd: projectRoot }, { enabled: !!projectRoot });
-  const gitRoot = statusQuery.data?.root || projectRoot;
-  const statusEntries = useMemo(() => statusQuery.data?.entries ?? [], [statusQuery.data?.entries]);
-  const ignoredPaths = useMemo(() => statusQuery.data?.ignoredPaths ?? [], [statusQuery.data?.ignoredPaths]);
+  const [gitStatusSnapshot, setGitStatusSnapshot] = useState<CodeGitStatusSnapshot | null>(null);
+  const refreshGitStatus = useCallback(async () => {
+    if (!projectRoot) {
+      setGitStatusSnapshot(null);
+      return;
+    }
+    const status = await trpcClient.gitRouter.status.query({ cwd: projectRoot });
+    setGitStatusSnapshot({
+      root: status.root,
+      entries: status.entries,
+      ignoredPaths: status.ignoredPaths,
+    });
+  }, [projectRoot]);
+  const gitRoot = gitStatusSnapshot?.root || projectRoot;
+  const statusEntries = gitStatusSnapshot?.entries ?? [];
+  const ignoredPaths = gitStatusSnapshot?.ignoredPaths ?? [];
   const gitVisibilityOptions = useMemo(
     () => ({
       ...visibilityOptions,
@@ -307,7 +325,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
     onActionSettled: () => {
       setContextMenu(null);
       void loadRoot();
-      void statusQuery.refetch();
+      void refreshGitStatus();
     },
     onPathMoved: (source, destination, isDirectory) => {
       for (const file of openFiles) {
@@ -331,11 +349,15 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
   }, [loadRoot, refreshToken]);
 
   useEffect(() => {
+    void refreshGitStatus();
+  }, [refreshGitStatus]);
+
+  useEffect(() => {
     if (lastStatusRefreshTokenRef.current === refreshToken) return;
     lastStatusRefreshTokenRef.current = refreshToken;
     if (refreshToken < 0) return;
-    void statusQuery.refetch();
-  }, [refreshToken, statusQuery.refetch]);
+    void refreshGitStatus();
+  }, [refreshGitStatus, refreshToken]);
 
   const handleToggle = (path: string) => {
     void toggleDirectory(path);
@@ -365,6 +387,13 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
     },
     [preferences.codeHiddenFilePatterns, relativePatternForNode, updatePreferences],
   );
+
+  const toggleProtectedFilesVisibility = useCallback(() => {
+    updatePreferences({
+      codeHideConfiguredFiles: showProtectedFiles,
+    });
+    if (showProtectedFiles) void refreshGitStatus();
+  }, [refreshGitStatus, showProtectedFiles, updatePreferences]);
 
   const unhideNode = useCallback(
     (node: FileNode) => {
@@ -412,11 +441,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
             aria-pressed={!showProtectedFiles}
             aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
             title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
-            onClick={() =>
-              updatePreferences({
-                codeHideConfiguredFiles: showProtectedFiles,
-              })
-            }
+            onClick={toggleProtectedFilesVisibility}
             style={{ width: 24, height: 24 }}
           >
             <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />

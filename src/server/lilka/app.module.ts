@@ -1,7 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Module } from '@nestjs/common';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
@@ -89,7 +89,7 @@ const DomainModules = [
 @Module({
   imports: [
     TRPCModule.forRoot({}),
-    EventEmitterModule.forRoot(),
+
     EnvModule,
     // HttpModule,
     LogModule,

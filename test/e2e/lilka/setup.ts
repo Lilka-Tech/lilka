@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
@@ -42,7 +42,7 @@ export async function createE2EApp(modules: any[] = []) {
         autoLoadEntities: true,
       }),
       TRPCModule.forRoot({}),
-      EventEmitterModule.forRoot(),
+
       // HttpModule,
       HttpModule,
       LoggerModule.forRoot({

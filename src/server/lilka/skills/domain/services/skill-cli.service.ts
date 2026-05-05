@@ -1,9 +1,6 @@
-import { exec } from 'node:child_process';
-import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-
-const execAsync = promisify(exec);
+import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 @Injectable()
 export class SkillCliService {
@@ -20,10 +17,10 @@ export class SkillCliService {
     }[]
   > {
     try {
-      const { stdout, stderr } = await execAsync(`bunx skills find "${query}" 2>&1`, {
+      const { stdout, stderr } = await ExecHelper.execFile('bunx', ['skills', 'find', query], {
         timeout: 30000,
         // biome-ignore lint/style/useNamingConvention: standard POSIX environment variable names
-        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } as Record<string, string | undefined>,
       });
       const output = SkillCliService.stripAnsi(stdout + (stderr || ''));
       return this.parseFindOutput(output);
@@ -39,12 +36,11 @@ export class SkillCliService {
   }
 
   async install(repo: string, skillName?: string): Promise<void> {
-    let cmd = `bunx skills add ${repo}`;
-    if (skillName) cmd += ` --skill "${skillName}"`;
-    cmd += ' --dir ~/.agents/skills';
+    const args = ['skills', 'add', repo, '--dir', '~/.agents/skills'];
+    if (skillName) args.push('--skill', skillName);
 
     try {
-      await execAsync(cmd, { timeout: 60000 });
+      await ExecHelper.execFile('bunx', args, { timeout: 60000 });
     } catch (error) {
       const out = SkillCliService.getExecOutput(error);
 
@@ -57,9 +53,7 @@ export class SkillCliService {
 
   async remove(skillName: string): Promise<void> {
     try {
-      await execAsync(`bunx skills remove "${skillName}" --dir ~/.agents/skills 2>&1`, {
-        timeout: 30000,
-      });
+      await ExecHelper.execFile('bunx', ['skills', 'remove', skillName, '--dir', '~/.agents/skills'], { timeout: 30000 });
     } catch (error) {
       const out = SkillCliService.getExecOutput(error);
 

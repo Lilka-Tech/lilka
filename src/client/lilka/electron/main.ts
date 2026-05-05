@@ -43,6 +43,11 @@ app.whenReady().then(() => {
 
   createWindow();
 
+  app.on('before-quit', () => {
+    ipcMain.removeHandler('get-app-version');
+    ipcMain.removeHandler('open-path');
+  });
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

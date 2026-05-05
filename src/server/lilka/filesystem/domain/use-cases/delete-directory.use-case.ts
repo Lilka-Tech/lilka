@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { parse, relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import { ALLOWED_BASE_PATHS, FileValidationService } from '../services/file-validation.service';
 
 @Injectable()
@@ -11,7 +11,6 @@ export class DeleteDirectoryUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly fileValidator: FileValidationService,
-    private readonly eventPublisher: EventPublisherContract,
   ) {}
 
   async execute(dirPath: string): Promise<{ success: boolean }> {
@@ -31,7 +30,7 @@ export class DeleteDirectoryUseCase {
       assertWithinAllowedBases(resolvedReal);
 
       await rm(validatedPath, { recursive: true, force: true });
-      this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
+
       this.logger.info(`completed`);
       return { success: true };
     } catch (error) {

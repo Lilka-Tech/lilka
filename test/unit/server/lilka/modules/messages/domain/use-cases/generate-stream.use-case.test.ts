@@ -46,12 +46,16 @@ describe('GenerateStreamUseCase', () => {
       {
         findById: async () => [{ id: 'task-1', commandId: null }, null],
       } as any,
-      { publish: () => {} } as any,
+      {
+        persistUserMessage: async () => {},
+        persistAssistantMessage: async () => {},
+      } as any,
       new MessageValidationService(),
       {
         resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
         withAgentSkillDescriptions: (agent: any) => agent,
       } as any,
+      { getSignal: () => undefined } as any,
       logger,
     );
 
@@ -139,9 +143,13 @@ describe('GenerateStreamUseCase', () => {
       {
         findById: async () => [{ id: 'task-1', commandId: null }, null],
       } as any,
-      { publish: () => {} } as any,
+      {
+        persistUserMessage: async () => {},
+        persistAssistantMessage: async () => {},
+      } as any,
       new MessageValidationService(),
       resolver,
+      { getSignal: () => undefined } as any,
       logger,
     );
 
@@ -189,9 +197,13 @@ describe('GenerateStreamUseCase', () => {
       {} as any,
       {} as any,
       { findById: async () => [null, new Error('not found')] } as any,
-      { publish: () => {} } as any,
+      {
+        persistUserMessage: async () => {},
+        persistAssistantMessage: async () => {},
+      } as any,
       new MessageValidationService(),
       {} as any,
+      { getSignal: () => undefined } as any,
       logger,
     );
 

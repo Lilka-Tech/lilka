@@ -1,13 +1,15 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ProviderService } from '../../domain/services/provider.service';
+import { CreateProviderUseCase } from '../../domain/use-cases/create-provider.use-case';
+import { QueryProvidersUseCase } from '../../domain/use-cases/query-providers.use-case';
 import { ALL_PROVIDER_CONFIGS } from './providers.config';
 
 @Injectable()
 export class ProvidersSeed implements OnApplicationBootstrap {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly providersService: ProviderService,
+    private readonly queryProvidersUseCase: QueryProvidersUseCase,
+    private readonly createProviderUseCase: CreateProviderUseCase,
   ) {}
 
   onApplicationBootstrap() {
@@ -15,7 +17,7 @@ export class ProvidersSeed implements OnApplicationBootstrap {
   }
 
   async seed(): Promise<void> {
-    const existingProviders = await this.providersService.queryProviders();
+    const existingProviders = await this.queryProvidersUseCase.execute();
 
     for (const config of ALL_PROVIDER_CONFIGS) {
       this.logger.info(`Seeding ${config.name} provider`);
@@ -24,7 +26,7 @@ export class ProvidersSeed implements OnApplicationBootstrap {
       if (existingProvider) {
         this.logger.info(`Provider '${config.name}' already exists, skipping creation.`);
       } else {
-        const provider = await this.providersService.createProvider({
+        const provider = await this.createProviderUseCase.execute({
           name: config.name,
           baseUrl: config.baseUrl,
         });

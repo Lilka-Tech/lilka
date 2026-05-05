@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { request } from 'undici';
 import { TunnelProviderContract } from '../../domain/contracts/tunnel-provider.contract';
 import { RemoteAccessSettingsEntity } from '../../domain/entities/remote-access-settings.entity';
@@ -9,11 +9,13 @@ import { TunnelStatusEntity } from '../../domain/entities/remote-access-status.e
 type SpawnProcess = typeof spawn;
 
 @Injectable()
-export class NgrokTunnelAdapter extends TunnelProviderContract {
+export class NgrokTunnelAdapter extends TunnelProviderContract implements OnApplicationShutdown {
   private process: ChildProcessWithoutNullStreams | null = null;
   private status = new TunnelStatusEntity();
   private spawnProcess: SpawnProcess = spawn;
   private readonly emitter = new EventEmitter();
+  private stdoutListener: ((chunk: Buffer) => void) | null = null;
+  private stderrListener: ((chunk: Buffer) => void) | null = null;
 
   setSpawnProcessForTest(spawnProcess: SpawnProcess): void {
     this.spawnProcess = spawnProcess;
@@ -39,14 +41,19 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
       },
     });
 
-    this.process.stdout.on('data', (chunk) => this.captureOutput(String(chunk)));
-    this.process.stderr.on('data', (chunk) => this.captureOutput(String(chunk)));
+    this.stdoutListener = (chunk: Buffer) => this.captureOutput(String(chunk));
+    this.stderrListener = (chunk: Buffer) => this.captureOutput(String(chunk));
+    this.process.stdout.on('data', this.stdoutListener);
+    this.process.stderr.on('data', this.stderrListener);
+
     this.process.once('exit', () => {
+      this.removeListeners();
       this.process = null;
       this.status.running = false;
       this.emitStatusChange();
     });
     this.process.once('error', (error) => {
+      this.removeListeners();
       this.status.lastError = error.message;
       this.status.running = false;
       this.process = null;
@@ -60,6 +67,7 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
 
   async stop(): Promise<TunnelStatusEntity> {
     if (this.process) {
+      this.removeListeners();
       this.process.kill();
       this.process = null;
     }
@@ -75,6 +83,10 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
   onStatusChange(listener: () => void): () => void {
     this.emitter.on('status-change', listener);
     return () => this.emitter.off('status-change', listener);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.stop();
   }
 
   extractPublicUrl(output: string): string | null {
@@ -125,5 +137,18 @@ export class NgrokTunnelAdapter extends TunnelProviderContract {
 
   private emitStatusChange(): void {
     this.emitter.emit('status-change');
+  }
+
+  private removeListeners(): void {
+    if (this.process) {
+      if (this.stdoutListener) {
+        this.process.stdout.off('data', this.stdoutListener);
+        this.stdoutListener = null;
+      }
+      if (this.stderrListener) {
+        this.process.stderr.off('data', this.stderrListener);
+        this.stderrListener = null;
+      }
+    }
   }
 }

@@ -27,14 +27,27 @@ export class AiSdkMapper {
   }
 
   toModelMessages(currentPrompt: ParsedUserPrompt[], history: MessageEntity[]): ModelMessage[] {
-    const historyMessages = history.map(
-      (msg) =>
-        ({
-          role: msg.role === 'tool' ? 'assistant' : msg.role,
-          content: msg.content,
-          ...(msg.providerOptions ? { providerOptions: msg.providerOptions } : {}),
-        }) as ModelMessage,
-    );
+    const historyMessages = history.map((msg) => {
+      const content = Array.isArray(msg.content)
+        ? msg.content.map((part) => {
+            if (part.type === 'file') {
+              const p = part as any;
+              return {
+                ...p,
+                dataUrl: p.dataUrl ? '[Imagem omitida do histórico]' : undefined,
+                textPreview: p.textPreview ? this.truncateHistoryText(p.textPreview) : undefined,
+              };
+            }
+            return part;
+          })
+        : msg.content;
+
+      return {
+        role: msg.role === 'tool' ? 'assistant' : msg.role,
+        content: content as string | ModelMessage['content'],
+        ...(msg.providerOptions ? { providerOptions: msg.providerOptions } : {}),
+      } as ModelMessage;
+    });
 
     const currentMessage = {
       role: 'user',
@@ -49,5 +62,10 @@ export class AiSdkMapper {
     } as ModelMessage;
 
     return [...historyMessages, currentMessage];
+  }
+
+  private truncateHistoryText(text: string, limit = 2000): string {
+    if (text.length <= limit) return text;
+    return `${text.slice(0, limit)}\n\n[Texto truncado no histórico]`;
   }
 }

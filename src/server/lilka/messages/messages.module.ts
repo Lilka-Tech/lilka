@@ -1,17 +1,18 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
+import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { AiPort } from '@/server/shared/ports/ai.port';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
+import { MessagePersistenceContract } from './domain/contracts/message-persistence.contract';
 import { SkillContract } from './domain/contracts/skill.contract';
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
 import { TaskContract } from './domain/contracts/task.contract';
@@ -31,14 +32,14 @@ import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { ChunkHandlerMapFactory } from './outbound/adapters/chunk-handlers/chunk-handler-map';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
+import { MessagePersistenceAdapter } from './outbound/adapters/message-persistence.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
-import { MessageSentListener } from './outbound/listeners/message-sent.listener';
+
 import { AgentSnapshotMapper } from './outbound/mappers/agent-snapshot.mapper';
 import { AiSdkMapper } from './outbound/mappers/ai-sdk.mapper';
 import { CommandSnapshotMapper } from './outbound/mappers/command-snapshot.mapper';
@@ -47,7 +48,16 @@ import { TaskSnapshotMapper } from './outbound/mappers/task-snapshot.mapper';
 import { UserSettingsSnapshotMapper } from './outbound/mappers/user-settings-snapshot.mapper';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MessageEntity]), UserSettingsModule, ToolsModule, AgentsModule, CommandsModule, SkillsModule, FilesystemModule],
+  imports: [
+    TypeOrmModule.forFeature([MessageEntity]),
+    UserSettingsModule,
+    ToolsModule,
+    AgentsModule,
+    CommandsModule,
+    SkillsModule,
+    FilesystemModule,
+    forwardRef(() => TasksModule),
+  ],
   providers: [
     AiPort,
     MessagesRepository,
@@ -66,7 +76,7 @@ import { UserSettingsSnapshotMapper } from './outbound/mappers/user-settings-sna
     UserSettingsSnapshotMapper,
     ChunkHandlerMapFactory,
     MessageRouter,
-    MessageSentListener,
+
     { provide: AiContract, useClass: AiAdapter },
     { provide: AgentContract, useClass: AgentAdapter },
     { provide: CommandContract, useClass: CommandAdapter },
@@ -76,7 +86,7 @@ import { UserSettingsSnapshotMapper } from './outbound/mappers/user-settings-sna
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
-    { provide: EventPublisherContract, useClass: EventPublisherAdapter },
+    { provide: MessagePersistenceContract, useClass: MessagePersistenceAdapter },
   ],
   exports: [GenerateStreamUseCase, UpdateMessageUseCase, GetMessagesByTaskUseCase, SubagentExecutorContract, AiPort],
 })

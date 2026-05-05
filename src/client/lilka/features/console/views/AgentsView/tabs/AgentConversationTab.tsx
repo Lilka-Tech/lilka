@@ -3,9 +3,9 @@ import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityI
 import { ChatComposer } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
+import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
-import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
 
@@ -146,16 +146,7 @@ export function AgentConversationTab({ agent, selectedConversationId, onSelectCo
 function AgentConversationThread({ conversation, agent }: { conversation: ConversationListItemResponse; agent: AgentResponse }) {
   const { messages, streaming, send, error, isLoading } = useConversationStream({ conversationId: conversation.id, agentId: agent.id });
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery({ path: '.' }, { staleTime: 30_000 });
-
-  const promptFileCandidates = useMemo(
-    () =>
-      (rootFilesQuery.data ?? [])
-        .filter((file) => !file.isDirectory)
-        .slice(0, 100)
-        .map((file) => ({ path: file.name, name: file.name })),
-    [rootFilesQuery.data],
-  );
+  const promptFileCandidates = useRootPromptFileCandidates('code');
 
   const fullConversation = useMemo<ConversationResponse>(
     () => ({
