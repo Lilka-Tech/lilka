@@ -7,7 +7,6 @@ const loggerStub = { info: () => {} } as any;
 describe('UpdateCommandUseCase', () => {
   it('updates a command and publishes event', async () => {
     let updatedId: string | undefined;
-    let publishedEvent: string | undefined;
 
     const repository = {
       update: async (id: string) => {
@@ -21,23 +20,16 @@ describe('UpdateCommandUseCase', () => {
     const useCase = new UpdateCommandUseCase(
       loggerStub,
       repository,
-      {
-        publish: (event: string) => {
-          publishedEvent = event;
-        },
-      } as any,
+
       queryByIdUseCase,
     );
 
     const result = await useCase.execute({ id: 'cmd-1', name: 'new' });
     expect(updatedId).toBe('cmd-1');
     expect(result?.id).toBe('cmd-1');
-    expect(publishedEvent).toBe('command.updated');
   });
 
   it('does not publish when command not found', async () => {
-    let publishedEvent: string | undefined;
-
     const repository = {
       update: async () => {},
       findById: async () => null,
@@ -48,16 +40,11 @@ describe('UpdateCommandUseCase', () => {
     const useCase = new UpdateCommandUseCase(
       loggerStub,
       repository,
-      {
-        publish: (event: string) => {
-          publishedEvent = event;
-        },
-      } as any,
+
       queryByIdUseCase,
     );
 
     const result = await useCase.execute({ id: 'missing', name: 'x' });
     expect(result).toBeNull();
-    expect(publishedEvent).toBeUndefined();
   });
 });

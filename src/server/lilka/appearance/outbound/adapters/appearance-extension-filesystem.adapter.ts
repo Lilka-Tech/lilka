@@ -1,17 +1,14 @@
-import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { VsCodeColorThemeDefinitionSchema, type VsCodeIconThemeDefinition, VsCodeIconThemeDefinitionSchema } from '@/server/shared/schemas/appearance-schemas';
+import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 import { AppearanceExtensionPackageInstallerContract } from '../../domain/contracts/appearance-extension-package-installer.contract';
 import type { InstallAppearanceExtensionPackageInput } from '../../domain/dtos/appearance.dto';
 import { AppearanceExtensionPackageMapper } from '../mappers/appearance-extension-package.mapper';
 import { VsCodeExtensionManifestSchema, type VsCodeThemeContribution } from '../types/vscode-extension-manifest.type';
-
-const execFileAsync = promisify(execFile);
 export const APPEARANCE_EXTENSIONS_ROOT = path.join(homedir(), '.lilka', 'appearance', 'extensions');
 const BLOCKED_MANIFEST_FIELDS = ['browser', 'module', 'exports', 'bin', 'extensionDependencies', 'extensionPack'];
 const ALLOWED_EXTENSIONS = new Set(['.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ttf', '.otf', '.woff', '.woff2']);
@@ -95,7 +92,7 @@ export class AppearanceExtensionFilesystemAdapter implements AppearanceExtension
   private async prepareArchivePackage(archivePath: string, cleanupPath?: string): Promise<{ rootPath: string; cleanupPath?: string }> {
     this.validateArchiveEntries(await this.listArchiveEntries(archivePath));
     const tempPath = cleanupPath ?? (await mkdtemp(path.join(tmpdir(), 'lilka-appearance-extension-')));
-    await execFileAsync('unzip', ['-q', archivePath, '-d', tempPath], { maxBuffer: 1024 * 1024 });
+    await ExecHelper.execFile('unzip', ['-q', archivePath, '-d', tempPath], { maxBuffer: 1024 * 1024 });
     if (await this.exists(path.join(tempPath, 'package.json'))) return { rootPath: tempPath, cleanupPath: tempPath };
     if (await this.exists(path.join(tempPath, 'extension', 'package.json'))) return { rootPath: path.join(tempPath, 'extension'), cleanupPath: tempPath };
     throw new BadRequestException('VSIX rejected: package.json was not found');
@@ -103,10 +100,10 @@ export class AppearanceExtensionFilesystemAdapter implements AppearanceExtension
 
   private async listArchiveEntries(archivePath: string): Promise<string[]> {
     try {
-      const { stdout } = await execFileAsync('unzip', ['-Z1', archivePath], { maxBuffer: 1024 * 1024 });
+      const { stdout } = await ExecHelper.execFile('unzip', ['-Z1', archivePath], { maxBuffer: 1024 * 1024 });
       return stdout
         .split('\n')
-        .map((entry) => entry.trim())
+        .map((entry: string) => entry.trim())
         .filter(Boolean);
     } catch {
       throw new BadRequestException('VSIX rejected: archive could not be read');

@@ -37,13 +37,13 @@ export class WorkspaceToolDispatcher {
     return result ?? null;
   }
 
-  async execute(name: string, args: Record<string, unknown>): Promise<unknown> {
+  async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
     this.logger.info(`WorkspaceToolDispatcher.execute name="${name}"`);
     const tool = this.getMap().get(name);
     if (!tool || !tool.execute) {
       throw new Error(`Workspace tool "${name}" not found or has no execute handler`);
     }
-    return tool.execute(args);
+    return tool.execute(args, abortSignal);
   }
 
   listAll(): ToolDefinition[] {

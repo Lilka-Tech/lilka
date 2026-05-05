@@ -5,8 +5,8 @@ import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-vers
 import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { MessageContract } from './domain/contracts/message.contract';
+import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
 import { TaskProgressSerializerContract } from './domain/contracts/task-progress-serializer.contract';
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
@@ -38,12 +38,12 @@ import { TaskFormatter } from './inbound/formatters/task.formatter';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
+import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { TaskProgressSerializerAdapter } from './outbound/adapters/task-progress-serializer.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
-import { TaskCompletedListener } from './outbound/listeners/task-completed.listener';
+
 import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.mapper';
 
 @Module({
@@ -70,7 +70,7 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     CancelTaskUseCase,
     TaskBootstrapService,
     TaskAdapter,
-    TaskCompletedListener,
+
     TaskProgressChunkMapper,
     TaskProgressSerializerAdapter,
     AgencyVersionQueryAdapter,
@@ -86,8 +86,8 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
       useClass: TaskAdapter,
     },
     {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
+      provide: TaskLifecycleNotifierContract,
+      useClass: TaskLifecycleNotifierAdapter,
     },
     {
       provide: AgencyContract,

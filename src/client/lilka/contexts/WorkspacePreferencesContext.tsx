@@ -76,7 +76,26 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     void utils.appearanceRouter.listIconThemes.invalidate();
   }, [utils]);
   const updatePreferencesMutation = trpc.appearanceRouter.updateWorkspacePreferences.useMutation({
-    onSuccess: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
+    onMutate: async (nextPreferences) => {
+      await utils.appearanceRouter.getActiveAppearance.cancel();
+      const previousActiveAppearance = utils.appearanceRouter.getActiveAppearance.getData();
+      utils.appearanceRouter.getActiveAppearance.setData(undefined, (current) =>
+        current
+          ? {
+              ...current,
+              preferences: {
+                ...current.preferences,
+                ...nextPreferences,
+              },
+            }
+          : current,
+      );
+      return { previousActiveAppearance };
+    },
+    onError: (_error, _nextPreferences, context) => {
+      if (context?.previousActiveAppearance) utils.appearanceRouter.getActiveAppearance.setData(undefined, context.previousActiveAppearance);
+    },
+    onSettled: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
   });
   const updateAppearanceSettingsMutation = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
     onSuccess: invalidateAppearanceTheme,

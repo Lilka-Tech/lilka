@@ -56,6 +56,8 @@ export function ChatComposer({
     setAttachments([]);
     try {
       await onSend(trimmed, attachments);
+    } catch (error) {
+      console.error('Failed to send message:', error);
     } finally {
       setIsSubmitting(false);
     }

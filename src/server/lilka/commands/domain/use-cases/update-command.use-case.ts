@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import type { CommandUpdateData } from '../dtos/command.dto';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
@@ -13,7 +13,7 @@ export class UpdateCommandUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly commandsRepository: CommandRepository,
-    private readonly eventPublisher: EventPublisherContract,
+
     private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
   ) {}
 
@@ -23,7 +23,7 @@ export class UpdateCommandUseCase {
       const { id, ...payload } = data;
       await this.commandsRepository.update(id, payload as Partial<CommandEntity>);
       const result = await this.queryCommandByIdUseCase.execute(id);
-      if (result) this.eventPublisher.publish('command.updated', result);
+
       this.logger.info(`completed`);
       return result;
     } catch (error) {

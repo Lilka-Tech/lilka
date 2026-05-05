@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
 import { MessageContract } from '../contracts/message.contract';
+import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import type { AgentVersionSnapshot, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -28,7 +28,7 @@ export class ExecuteTaskUseCase {
     private readonly repo: TaskRepository,
     private readonly messageService: MessageContract,
     private readonly agencyService: AgencyContract,
-    private readonly eventPublisher: EventPublisherContract,
+    private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly stream: TaskStreamService,
     private readonly agencyVersionQuery: AgencyVersionQueryContract,
@@ -62,15 +62,12 @@ export class ExecuteTaskUseCase {
         durationMs: Date.now() - startedAt,
       });
 
-      this.eventPublisher.publish('task.completed', {
-        taskId: task.id,
-        agencyId: task.agencyId,
-      });
+      this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
     } catch (err) {
       if (err instanceof TaskCancelledError) {
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) {
-          this.eventPublisher.publish('task.updated', refreshed);
+          this.taskLifecycleNotifier.notifyUpdated(refreshed);
           this.stream.publish(refreshed);
         }
         this.logger.info(`Task ${task.id} cancelled`);
@@ -85,10 +82,6 @@ export class ExecuteTaskUseCase {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
 
-        this.eventPublisher.publish('task.failed', {
-          taskId: task.id,
-          error: String(err),
-        });
         terminalChunk = {
           taskId: task.id,
           type: 'error',
@@ -112,7 +105,7 @@ export class ExecuteTaskUseCase {
 
     const refreshed = await this.repo.findById(task.id);
     if (refreshed) {
-      this.eventPublisher.publish('task.updated', refreshed);
+      this.taskLifecycleNotifier.notifyUpdated(refreshed);
       this.stream.publish(refreshed);
     }
     this.logger.info(`completed`);
@@ -180,7 +173,7 @@ export class ExecuteTaskUseCase {
   private async persistTaskUpdate(input: TaskUpdatePayload): Promise<TaskEntity | null> {
     const refreshed = await this.repo.update(input);
     if (refreshed) {
-      this.eventPublisher.publish('task.updated', refreshed);
+      this.taskLifecycleNotifier.notifyUpdated(refreshed);
       this.stream.publish(refreshed);
     }
     return refreshed;

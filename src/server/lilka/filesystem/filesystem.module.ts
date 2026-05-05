@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+
 import { FilesystemServiceContract } from './domain/contracts/filesystem-service.contract';
 import { FilesystemWatchContract } from './domain/contracts/filesystem-watch.contract';
 import { FileValidationService } from './domain/services/file-validation.service';
@@ -17,7 +17,7 @@ import { SubscribeWorkspaceChangesUseCase } from './domain/use-cases/subscribe-w
 import { WriteFileUseCase } from './domain/use-cases/write-file.use-case';
 import { FilesystemRouter } from './inbound/routers/filesystem.router';
 import { ChokidarFilesystemWatchAdapter } from './outbound/adapters/chokidar-filesystem-watch.adapter';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
+
 import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
 
 @Module({
@@ -46,10 +46,6 @@ import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
     {
       provide: FilesystemWatchContract,
       useClass: ChokidarFilesystemWatchAdapter,
-    },
-    {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
     },
   ],
   exports: [

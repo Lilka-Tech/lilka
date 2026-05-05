@@ -17,7 +17,7 @@ export class DiscoveryToolSetBuilder {
     private readonly discoveryService: ToolDiscoveryService,
   ) {}
 
-  build(permittedNames: string[], permittedMcpNames: string[] = []): ToolSet {
+  build(permittedNames: string[], permittedMcpNames: string[] = [], abortSignal?: AbortSignal): ToolSet {
     this.logger.info(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     return {
       // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
@@ -30,7 +30,7 @@ export class DiscoveryToolSetBuilder {
       execute_tool: tool({
         description: DiscoveryTools.execute_tool.description,
         inputSchema: jsonSchema(EXECUTE_TOOL_SCHEMA),
-        execute: async (input) => this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames),
+        execute: async (input) => this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames, abortSignal),
       }),
       // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
       find_mcp: tool({
@@ -42,7 +42,7 @@ export class DiscoveryToolSetBuilder {
       execute_mcp: tool({
         description: DiscoveryTools.execute_mcp.description,
         inputSchema: jsonSchema(EXECUTE_MCP_SCHEMA),
-        execute: async (input) => this.discoveryService.executeMcp(input.name, this.extractToolArgs(input), permittedMcpNames),
+        execute: async (input) => this.discoveryService.executeMcp(input.name, this.extractToolArgs(input), permittedMcpNames, abortSignal),
       }),
     };
   }

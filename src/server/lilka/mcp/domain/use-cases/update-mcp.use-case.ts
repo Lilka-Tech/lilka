@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import type { McpConnectResult, McpUpdateData } from '../dtos/mcp.dto';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
@@ -15,7 +15,7 @@ export class UpdateMcpUseCase {
     private readonly mcpRegistry: McpRegistry,
     private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,
     private readonly tryConnectMcpUseCase: TryConnectMcpUseCase,
-    private readonly eventPublisher: EventPublisherContract,
+
     private readonly logger: PinoLogger,
   ) {}
 
@@ -29,7 +29,7 @@ export class UpdateMcpUseCase {
     }
     this.mcpRegistry.disconnectMcp(updated.id);
     const connect = await this.tryConnectMcpUseCase.execute(updated);
-    this.eventPublisher.publish('mcp.updated', updated);
+
     this.logger.info(`Completed updating MCP ${id}`);
     return { mcp: updated, connect };
   }

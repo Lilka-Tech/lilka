@@ -7,15 +7,17 @@ describe('ProvidersSeed', () => {
 
   it('seeds provider records without proactive model discovery on bootstrap', async () => {
     const created: string[] = [];
-    const providersService = {
-      queryProviders: async () => [{ id: 'existing-ollama', name: ProviderName.OLLAMA, baseUrl: 'http://localhost:11434/v1' }],
-      createProvider: async (data: { name: string; baseUrl: string }) => {
+    const queryProvidersUseCase = {
+      execute: async () => [{ id: 'existing-ollama', name: ProviderName.OLLAMA, baseUrl: 'http://localhost:11434/v1' }],
+    };
+    const createProviderUseCase = {
+      execute: async (data: { name: string; baseUrl: string }) => {
         created.push(data.name);
         return { id: `provider-${data.name}`, ...data };
       },
     };
 
-    const seed = new ProvidersSeed(loggerMock as any, providersService as any);
+    const seed = new ProvidersSeed(loggerMock as any, queryProvidersUseCase as any, createProviderUseCase as any);
 
     await seed.seed();
 

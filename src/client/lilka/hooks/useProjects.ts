@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
 
+const PROJECTS_STALE_TIME_MS = 30_000;
+
 /**
  * useProjects — bridge hook around `projectRouter`.
  * Exposes the project list and CRUD / link / conversation mutations
@@ -9,7 +11,7 @@ import { trpc } from '@/client/lilka/service';
  */
 export function useProjects() {
   const utils = trpc.useUtils();
-  const list = trpc.projectRouter.queryProjects.useQuery();
+  const list = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: PROJECTS_STALE_TIME_MS });
 
   const invalidate = () => utils.projectRouter.queryProjects.invalidate();
 

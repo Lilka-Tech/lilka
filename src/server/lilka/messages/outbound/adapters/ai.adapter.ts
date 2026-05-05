@@ -63,6 +63,7 @@ export class AiAdapter implements AiContract {
     const tools = this.toolSetBuilderContract.buildToolSet(agent.toolPermissions ?? [], {
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
       mcpPermissions: agent.mcpPermissions ?? [],
+      abortSignal: params.abortSignal,
     }) as ToolSet;
 
     const result = this.buildStreamResult(agent, settings, message, model, tools, params.context);
@@ -71,7 +72,7 @@ export class AiAdapter implements AiContract {
 
     const state: StreamState = { accumulatedText: '', insideThinkTag: false };
 
-    yield* this.processChunkStream(agent, model, result, state);
+    yield* this.processChunkStream(agent, model, result, state, params.abortSignal);
     yield* this.tryFallbackText(result, state);
     this.emitEmptyResponseWarning(agent, state);
 
@@ -84,8 +85,9 @@ export class AiAdapter implements AiContract {
     model: ModelSnapshot,
     result: ReturnType<typeof streamText>,
     state: StreamState,
+    abortSignal?: AbortSignal,
   ): AsyncGenerator<TextStreamPart<ToolSet> | SubagentStreamEvent> {
-    const handlers = this.chunkHandlerMapFactory.createMap(this.subagentExecutor, agent, model, [...SUBAGENT_TOOL_NAMES]);
+    const handlers = this.chunkHandlerMapFactory.createMap(this.subagentExecutor, agent, model, [...SUBAGENT_TOOL_NAMES], abortSignal);
 
     for await (const chunk of result.fullStream) {
       yield* this.handleStreamChunk(chunk, handlers, state);

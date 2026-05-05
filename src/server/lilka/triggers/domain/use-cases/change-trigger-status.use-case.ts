@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
@@ -9,7 +9,7 @@ export class ChangeTriggerStatusUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
-    private readonly eventPublisher: EventPublisherContract,
+    private readonly triggerWatcherNotifier: TriggerWatcherNotifierContract,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
   ) {}
 
@@ -18,7 +18,7 @@ export class ChangeTriggerStatusUseCase {
     try {
       await this.triggerRepository.update({ id, isActive });
       const trigger = await this.queryTriggerByIdUseCase.execute(id);
-      if (trigger) this.eventPublisher.publish('trigger.updated', trigger);
+      if (trigger) this.triggerWatcherNotifier.notifyUpdated(trigger);
       this.logger.info(`completed`);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);

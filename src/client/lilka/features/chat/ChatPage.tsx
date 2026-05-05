@@ -12,7 +12,6 @@ import {
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
@@ -20,6 +19,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsView/AgentConfigView';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
@@ -91,6 +91,8 @@ type PendingInitialSend = {
   text: string;
   attachments?: UploadedChatAttachment[];
 };
+
+const CHAT_REFERENCE_DATA_STALE_TIME_MS = 30_000;
 
 function resolveAssistantForMode(
   mode: ChatAssistantMode,
@@ -175,13 +177,19 @@ export function ChatPage() {
   const { conversations: projectConversations } = useProjectConversations(activeProjectId);
   const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS });
   const defaultAgent = useMemo(() => findDefaultChatAgent(agentsQuery.data ?? []), [agentsQuery.data]);
   const turboAgent = useMemo(() => findTurboAgent(agentsQuery.data ?? []), [agentsQuery.data]);
   const editableAgents = useMemo(() => (agentsQuery.data ?? []).filter((agent) => !isBuiltInChatAgent(agent)), [agentsQuery.data]);
 
   // Query agencies to feed AgenciesSidebar
-  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
+  const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS });
+  const targetIdentity = useMemo(() => {
+    const map = new Map<string, { name: string; emoji?: string | null }>();
+    for (const agent of agentsQuery.data ?? []) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
+    for (const agency of agenciesQuery.data ?? []) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
+    return map;
+  }, [agenciesQuery.data, agentsQuery.data]);
 
   // Agent delete state management (Req 5.5)
   const [pendingDeleteAgent, setPendingDeleteAgent] = useState(false);
@@ -562,6 +570,7 @@ export function ChatPage() {
         activeProjectId={activeProjectId}
         onClearProject={handleClearProject}
         viewCounts={sidebarCounts}
+        targetIdentity={targetIdentity}
       />
     );
   };
@@ -762,16 +771,7 @@ function ActiveChatPane({
   const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: conversation.targetId }, { enabled: conversation.kind === 'agent' });
   const resolvedAgentName = agentQuery.data?.name ?? conversation.targetName ?? null;
   const canManageAgent = conversation.kind === 'agent' && agentQuery.data ? !isBuiltInChatAgent(agentQuery.data) : false;
-  const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery({ path: '.' }, { staleTime: 30_000 });
-  const promptFileCandidates = useMemo<PromptFileCandidate[]>(() => {
-    return (rootFilesQuery.data ?? [])
-      .filter((file) => !file.isDirectory)
-      .slice(0, 100)
-      .map((file) => ({
-        path: file.name,
-        name: file.name,
-      }));
-  }, [rootFilesQuery.data]);
+  const promptFileCandidates = useRootPromptFileCandidates('code');
 
   // Fetch agency steps (names only) when this is an agency conversation, to
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.

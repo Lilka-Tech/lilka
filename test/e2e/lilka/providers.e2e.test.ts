@@ -1,13 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { DeleteProviderUseCase } from '@/server/lilka/providers/domain/use-cases/delete-provider.use-case';
+import { QueryProviderByIdUseCase } from '@/server/lilka/providers/domain/use-cases/query-provider-by-id.use-case';
+import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
+import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
-let service: ProviderService;
+let createProvider: CreateProviderUseCase;
+let queryProviders: QueryProvidersUseCase;
+let queryProviderById: QueryProviderByIdUseCase;
+let updateProvider: UpdateProviderUseCase;
+let deleteProvider: DeleteProviderUseCase;
 
 beforeAll(async () => {
   ({ app } = await createE2EApp([e2eModules.providers, e2eModules.models]));
-  service = app.get(ProviderService);
+  createProvider = app.get(CreateProviderUseCase);
+  queryProviders = app.get(QueryProvidersUseCase);
+  queryProviderById = app.get(QueryProviderByIdUseCase);
+  updateProvider = app.get(UpdateProviderUseCase);
+  deleteProvider = app.get(DeleteProviderUseCase);
 });
 
 afterAll(async () => {
@@ -18,7 +30,7 @@ describe('Providers E2E', () => {
   let providerId: string;
 
   it('creates a provider', async () => {
-    const provider = await service.createProvider({
+    const provider = await createProvider.execute({
       name: 'custom-test-provider',
       baseUrl: 'https://api.custom.com/v1',
     });
@@ -27,23 +39,23 @@ describe('Providers E2E', () => {
   });
 
   it('queries providers', async () => {
-    const all = await service.queryProviders();
+    const all = await queryProviders.execute();
     expect(all.length).toBeGreaterThanOrEqual(1);
   });
 
   it('queries by id', async () => {
-    const found = await service.queryProviderById(providerId);
+    const found = await queryProviderById.execute(providerId);
     expect(found).not.toBeNull();
   });
 
   it('updates provider', async () => {
-    const updated = await service.updateProvider({ id: providerId, name: 'custom-test-provider-updated' });
+    const updated = await updateProvider.execute({ id: providerId, name: 'custom-test-provider-updated' });
     expect(updated!.name).toBe('custom-test-provider-updated');
   });
 
   it('deletes provider', async () => {
-    await service.deleteProvider(providerId);
-    const found = await service.queryProviderById(providerId);
+    await deleteProvider.execute(providerId);
+    const found = await queryProviderById.execute(providerId);
     expect(found).toBeNull();
   });
 });

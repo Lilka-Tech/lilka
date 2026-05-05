@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
 import { SkillServiceContract } from './domain/contracts/skill-service.contract';
@@ -46,7 +46,7 @@ import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/
 import { LilkaMarketplaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/lilka-marketplace-skill-catalog-source.adapter';
 import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
+
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
@@ -130,10 +130,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     {
       provide: SkillFilesystemContract,
       useClass: SkillFilesystemAdapter,
-    },
-    {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
     },
   ],
   exports: [

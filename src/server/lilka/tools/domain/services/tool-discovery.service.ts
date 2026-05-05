@@ -51,7 +51,7 @@ export class ToolDiscoveryService {
     return result;
   }
 
-  async execute(name: string, args: Record<string, unknown>, permissions: string[]): Promise<unknown> {
+  async execute(name: string, args: Record<string, unknown>, permissions: string[], abortSignal?: AbortSignal): Promise<unknown> {
     this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permissions=${permissions.length}`);
     const tool = this.resolve(name);
     if (!tool) {
@@ -78,9 +78,9 @@ export class ToolDiscoveryService {
     try {
       let result: unknown;
       if (this.workspaceDispatcher.has(name)) {
-        result = await this.workspaceDispatcher.execute(name, args);
+        result = await this.workspaceDispatcher.execute(name, args, abortSignal);
       } else if (tool.execute) {
-        result = await tool.execute(args);
+        result = await tool.execute(args, abortSignal);
       } else {
         result = { error: `Tool "${name}" has no execute handler` };
       }
@@ -117,7 +117,7 @@ export class ToolDiscoveryService {
     return result;
   }
 
-  async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[]): Promise<unknown> {
+  async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<unknown> {
     this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permittedMcpNames=${permittedMcpNames.length}`);
     const mcpSet = new Set(permittedMcpNames.map((mcpName) => this.normalizeMcpName(mcpName)));
     const tool = this.resolveMcpTool(name);
@@ -138,7 +138,7 @@ export class ToolDiscoveryService {
     }
 
     try {
-      const result = tool.execute ? await tool.execute(args) : { error: `MCP tool "${tool.name}" has no execute handler` };
+      const result = tool.execute ? await tool.execute(args, abortSignal) : { error: `MCP tool "${tool.name}" has no execute handler` };
       this.logger.info(`completed`);
       return result;
     } catch (err) {

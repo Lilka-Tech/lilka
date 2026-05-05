@@ -9,10 +9,13 @@ export class GetCurrentBranchUseCase {
   async execute(cwd: string): Promise<{ branch: string; detached: boolean }> {
     this.logger.info(`input=${JSON.stringify({ cwd })}`);
     try {
-      const { stdout } = await ExecHelper.execFileAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      const { stdout, exitCode } = await ExecHelper.execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
         cwd,
         timeout: 5000,
       });
+      if (exitCode !== null && exitCode !== 0) {
+        throw new Error(`Git exited with code ${exitCode}`);
+      }
       const branch = stdout.trim();
       this.logger.info(`completed`);
       return { branch, detached: branch === 'HEAD' };

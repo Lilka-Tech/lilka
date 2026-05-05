@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { TaskAbortRegistryService } from '@/server/lilka/tasks/domain/services/task-abort-registry.service';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import { MessagePersistenceContract } from '../contracts/message-persistence.contract';
 import { TaskContract } from '../contracts/task.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import type { StreamInput, SubagentStreamEvent } from '../dtos/messages.dto';
@@ -21,14 +22,19 @@ export class GenerateStreamUseCase {
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
     private readonly taskService: TaskContract,
-    private readonly eventPublisher: EventPublisherContract,
+    private readonly messagePersistence: MessagePersistenceContract,
     private readonly validationService: MessageValidationService,
     private readonly promptDirectiveResolver: PromptDirectiveResolverService,
+    private readonly taskAbortRegistry: TaskAbortRegistryService,
     private readonly logger: PinoLogger,
   ) {}
 
   async *execute(input: StreamInput): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent, string, unknown> {
     this.logger.info(`input=${JSON.stringify({ taskId: input.taskId, agentId: input.agentId })}`);
+    const abortSignal = input.abortSignal ?? this.taskAbortRegistry.getSignal(input.taskId);
+
+    let resultStream: AsyncGenerator<DomainStreamChunk | SubagentStreamEvent, string, unknown> | undefined;
+
     try {
       const [task] = await this.taskService.findById(input.taskId);
       this.validationService.validateTaskExists(task, input.taskId);
@@ -47,13 +53,11 @@ export class GenerateStreamUseCase {
       this.validationService.validateInputModalities(parsedPrompt, model);
       const agentWithSkillDescriptions = this.promptDirectiveResolver.withAgentSkillDescriptions(agent);
 
-      const history = await this.messagesRepository.findHistoryByTaskId(input.taskId);
-      this.eventPublisher.publish('message.user-sent', {
-        taskId: input.taskId,
-        prompt: parsedPrompt,
-      });
+      const historyAll = await this.messagesRepository.findHistoryByTaskId(input.taskId);
+      const history = historyAll.slice(-30); // Limit to last 30 messages
+      this.messagePersistence.persistUserMessage(input.taskId, parsedPrompt);
 
-      const resultStream = this.aiContract.generateStream({
+      resultStream = this.aiContract.generateStream({
         agent: agentWithSkillDescriptions,
         userSettings,
         parsedPrompt,
@@ -61,21 +65,22 @@ export class GenerateStreamUseCase {
         model,
         context: input.context,
         taskId: input.taskId,
-        abortSignal: input.abortSignal,
+        abortSignal,
       });
 
       const accumulatedText = yield* resultStream;
 
-      this.eventPublisher.publish('message.assistant-sent', {
-        taskId: input.taskId,
-        content: accumulatedText,
-      });
+      this.messagePersistence.persistAssistantMessage(input.taskId, accumulatedText);
 
       this.logger.info(`completed`);
       return accumulatedText;
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
+    } finally {
+      if (resultStream?.return) {
+        await resultStream.return('');
+      }
     }
   }
 

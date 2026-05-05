@@ -13,7 +13,7 @@ export class HttpFetchAdapter implements HttpFetchContract {
     private readonly httpPort: HttpPort,
   ) {}
 
-  async fetch(options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
+  async fetch(options: HttpFetchOptions, abortSignal?: AbortSignal): Promise<Result<HttpFetchResponse>> {
     const { url, method = 'GET', headers, body, timeoutMs } = options;
 
     this.logger.info(`url=${url} method=${method}`);
@@ -25,6 +25,7 @@ export class HttpFetchAdapter implements HttpFetchContract {
         body: parsedBody,
         headers,
         timeout: timeoutMs,
+        signal: abortSignal,
       };
 
       let result: Awaited<ReturnType<HttpPort['get']>>;

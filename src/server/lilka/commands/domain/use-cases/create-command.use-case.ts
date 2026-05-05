@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import type { CommandCreateData } from '../dtos/command.dto';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
@@ -13,7 +13,6 @@ export class CreateCommandUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly commandsRepository: CommandRepository,
-    private readonly eventPublisher: EventPublisherContract,
   ) {}
 
   async execute(data: CommandCreateData): Promise<CommandEntity> {
@@ -27,7 +26,7 @@ export class CreateCommandUseCase {
       };
 
       const saved = await this.commandsRepository.create(payload);
-      this.eventPublisher.publish('command.created', saved);
+
       this.logger.info(`completed`);
       return saved;
     } catch (error) {

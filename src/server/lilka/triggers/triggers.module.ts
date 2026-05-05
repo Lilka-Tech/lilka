@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
 import { TriggerServiceContract } from './domain/contracts/trigger-service.contract';
+import { TriggerWatcherNotifierContract } from './domain/contracts/trigger-watcher-notifier.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
 import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
@@ -15,11 +15,11 @@ import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
 import { TriggerFormatter } from './inbound/formatters/trigger.formatter';
 import { TriggerRouter } from './inbound/routers/trigger.router';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
 import { TriggerAdapter } from './outbound/adapters/trigger.adapter';
 import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
 import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapter';
+import { TriggerWatcherNotifierAdapter } from './outbound/adapters/trigger-watcher-notifier.adapter';
 
 import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
 
@@ -46,8 +46,8 @@ import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
       useClass: TriggerAdapter,
     },
     {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
+      provide: TriggerWatcherNotifierContract,
+      useClass: TriggerWatcherNotifierAdapter,
     },
     {
       provide: TaskExecutionContract,

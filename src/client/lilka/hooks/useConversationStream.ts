@@ -78,20 +78,30 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
 
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
+  const subscriptionRef = useRef<{ id: number; unsubscribe: () => void; resolve: () => void } | null>(null);
+  const streamIdRef = useRef(0);
 
   useEffect(() => {
-    return () => subscriptionRef.current?.unsubscribe();
+    return () => {
+      subscriptionRef.current?.unsubscribe();
+      subscriptionRef.current?.resolve();
+      subscriptionRef.current = null;
+    };
   }, []);
 
   const cancel = useCallback(() => {
-    subscriptionRef.current?.unsubscribe();
+    const current = subscriptionRef.current;
+    current?.unsubscribe();
+    current?.resolve();
     subscriptionRef.current = null;
     setStreaming(null);
   }, []);
 
   const send = useCallback(
     (userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>) => {
+      cancel();
+      const streamId = streamIdRef.current + 1;
+      streamIdRef.current = streamId;
       const trimmed = userPrompt.trim();
       if (!trimmed) {
         setError(new Error('Prompt vazio: digite uma mensagem antes de enviar.'));
@@ -113,12 +123,14 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
         const settle = () => {
           if (settled) return;
           settled = true;
-          subscriptionRef.current = null;
+          if (subscriptionRef.current?.id === streamId) {
+            subscriptionRef.current = null;
+          }
           void Promise.all([
             utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
             utils.conversationRouter.queryConversations.invalidate(),
           ]).finally(() => {
-            setStreaming(null);
+            if (streamIdRef.current === streamId) setStreaming(null);
             resolve();
           });
         };
@@ -227,7 +239,11 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
             },
           },
         );
-        subscriptionRef.current = sub;
+        if (settled) {
+          sub.unsubscribe();
+        } else {
+          subscriptionRef.current = { id: streamId, unsubscribe: () => sub.unsubscribe(), resolve: settle };
+        }
 
         function appendTextPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
           if (!text) return;
@@ -300,7 +316,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
         }
       });
     },
-    [agentId, conversationId, utils],
+    [agentId, cancel, conversationId, utils],
   );
 
   return {

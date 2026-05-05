@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -18,7 +18,7 @@ export async function createTestApp(modules: any[] = []) {
         autoLoadEntities: false,
       }),
       LoggerModule.forRoot(),
-      EventEmitterModule.forRoot(),
+
       ...modules,
     ],
   });

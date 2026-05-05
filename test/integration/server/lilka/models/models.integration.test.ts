@@ -5,7 +5,7 @@ import { QueryModelByIdUseCase } from '@/server/lilka/models/domain/use-cases/qu
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
 import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProviderName } from '@/server/shared/enums/provider-name.enum';
 import { createTestApp, modules } from '../setup';
 
@@ -16,7 +16,7 @@ let queryModelByIdUc: QueryModelByIdUseCase;
 let queryModelsUc: QueryModelsUseCase;
 let queryModelsByProviderUc: QueryModelsByProviderUseCase;
 let syncProviderModelsUc: SyncProviderModelsUseCase;
-let providerService: ProviderService;
+let createProvider: CreateProviderUseCase;
 let providerId: string;
 
 beforeAll(async () => {
@@ -27,9 +27,9 @@ beforeAll(async () => {
   queryModelsUc = app.get(QueryModelsUseCase);
   queryModelsByProviderUc = app.get(QueryModelsByProviderUseCase);
   syncProviderModelsUc = app.get(SyncProviderModelsUseCase);
-  providerService = app.get(ProviderService);
+  createProvider = app.get(CreateProviderUseCase);
 
-  const provider = await providerService.createProvider({
+  const provider = await createProvider.execute({
     name: ProviderName.OPENAI,
     baseUrl: 'https://api.test.com',
   });

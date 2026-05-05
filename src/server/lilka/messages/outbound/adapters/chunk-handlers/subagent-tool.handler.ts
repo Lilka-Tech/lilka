@@ -23,6 +23,7 @@ export class SubagentToolHandler implements ChunkHandler {
     private readonly subagentExecutor: SubagentExecutorContract,
     private readonly agent: AgentSnapshot,
     private readonly model: ModelSnapshot,
+    private readonly abortSignal?: AbortSignal,
   ) {}
 
   async *handle(chunk: StreamChunkInput, state: StreamState): AsyncGenerator<StreamYield> {
@@ -36,6 +37,7 @@ export class SubagentToolHandler implements ChunkHandler {
         prompt: args.prompt ?? '',
         systemPrompt: args.systemPrompt ?? '',
         depth: 1,
+        abortSignal: this.abortSignal,
       });
       let subResult = '';
       for await (const subEvent of subStream) {
@@ -51,6 +53,7 @@ export class SubagentToolHandler implements ChunkHandler {
         suggestedTasks: args.suggestedTasks ?? [],
         leaderSystemPrompt: args.leaderSystemPrompt ?? '',
         depth: 1,
+        abortSignal: this.abortSignal,
       });
       let teamResult = '';
       for await (const subEvent of teamStream) {

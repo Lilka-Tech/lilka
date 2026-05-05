@@ -40,15 +40,15 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
-    const result = await this.startStream(model, systemPrompt, prompt, parentAgent);
-    const accumulatedText = yield* this.processStream(result, subagentId, depth, parentAgent, model);
+    const result = await this.startStream(model, systemPrompt, prompt, parentAgent, params.abortSignal);
+    const accumulatedText = yield* this.processStream(result, subagentId, depth, parentAgent, model, params.abortSignal);
 
     yield { type: 'subagent-done', subagentId, depth, result: accumulatedText };
     return accumulatedText;
   }
 
   async *executeTeamStream(params: ExecuteTeamParams): AsyncGenerator<SubagentStreamEvent, string, unknown> {
-    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth } = params;
+    const { parentAgent, model, objective, suggestedTasks, leaderSystemPrompt, depth, abortSignal } = params;
     const tasksFormatted = suggestedTasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
     const prompt = `## Objective\n${objective}\n\n## Suggested Tasks\n${tasksFormatted}`;
 
@@ -58,30 +58,36 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       prompt,
       systemPrompt: leaderSystemPrompt,
       depth,
+      abortSignal,
     });
   }
 
-  private buildToolsForDepth(parentAgent: AgentSnapshot, depth: number): ToolSet {
+  private buildToolsForDepth(parentAgent: AgentSnapshot, depth: number, abortSignal?: AbortSignal): ToolSet {
     return this.toolSetBuilder.buildToolSet(parentAgent.toolPermissions ?? [], {
       currentDepth: depth,
       maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
+      abortSignal,
     }) as ToolSet;
   }
 
-  private async startStream(model: ModelSnapshot, systemPrompt: string, prompt: string, parentAgent: AgentSnapshot) {
-    const tools = this.buildToolsForDepth(parentAgent, 0);
+  private async startStream(model: ModelSnapshot, systemPrompt: string, prompt: string, parentAgent: AgentSnapshot, abortSignal?: AbortSignal) {
+    const tools = this.buildToolsForDepth(parentAgent, 0, abortSignal);
     const [userSettings, settingsErr] = await this.userSettingsService.getOrCreateDefault();
     if (settingsErr || !userSettings) {
       throw settingsErr ?? new Error('Failed to load user settings');
     }
+
+    const timeoutSignal = AbortSignal.timeout(userSettings?.defaultTimeout);
+    const combinedSignal = abortSignal ? (AbortSignal as any).any([abortSignal, timeoutSignal]) : timeoutSignal;
+
     return streamText({
       temperature: parentAgent?.temperature ?? userSettings?.defaultTemperature,
       maxOutputTokens: parentAgent?.maxTokens ?? userSettings?.defaultMaxTokens,
       topP: parentAgent?.topP ?? userSettings?.defaultTopP,
       presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
       frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
-      abortSignal: AbortSignal.timeout(userSettings?.defaultTimeout),
+      abortSignal: combinedSignal,
       model: this.aiPort.getModelInstance(model),
       system: systemPrompt,
       messages: [{ role: 'user', content: prompt }],
@@ -95,6 +101,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number,
     parentAgent: AgentSnapshot,
     model: ModelSnapshot,
+    abortSignal?: AbortSignal,
   ): AsyncGenerator<SubagentStreamEvent, string> {
     let accumulatedText = '';
 
@@ -103,7 +110,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         accumulatedText += chunk.text;
         yield { type: 'subagent-text-delta', subagentId, depth, text: chunk.text };
       } else if (chunk.type === 'tool-call' && (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
-        const childResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, parentAgent, model, depth);
+        const childResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, parentAgent, model, depth, abortSignal);
         accumulatedText += `\n[Subagent result]: ${childResult}\n`;
       } else if (chunk.type === 'tool-call') {
         yield {
@@ -125,6 +132,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     parentAgent: AgentSnapshot,
     model: ModelSnapshot,
     currentDepth: number,
+    abortSignal?: AbortSignal,
   ): AsyncGenerator<SubagentStreamEvent, string, unknown> {
     const typedArgs = args as SubagentToolCallArgs;
 
@@ -136,6 +144,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         prompt: typedArgs.prompt,
         systemPrompt: typedArgs.systemPrompt,
         depth: currentDepth + 1,
+        abortSignal,
       });
     }
 
@@ -148,6 +157,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         suggestedTasks: typedArgs.suggestedTasks,
         leaderSystemPrompt: typedArgs.leaderSystemPrompt,
         depth: currentDepth + 1,
+        abortSignal,
       });
     }
 

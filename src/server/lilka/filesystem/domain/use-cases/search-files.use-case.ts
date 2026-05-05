@@ -59,19 +59,23 @@ export class SearchFilesUseCase {
 
       try {
         const args = this.buildGrepArgs(query, validatedPath);
-        const { stdout } = await ExecHelper.execFileAsync('grep', args, {
+        const { stdout, exitCode } = await ExecHelper.execFile('grep', args, {
           maxBuffer: 10 * 1024 * 1024,
           timeout: 15000,
         });
+        if (exitCode === 1) {
+          this.logger.info(`completed`);
+          return [];
+        }
+        if (exitCode !== null && exitCode !== 0) {
+          this.logger.info(`completed`);
+          return [];
+        }
         const results = this.parseGrepOutput(stdout);
         this.logger.info(`completed`);
         return results;
       } catch (error: unknown) {
         const err = toNodeErrno(error);
-        if (err?.code === 1 || err?.code === '1') {
-          this.logger.info(`completed`);
-          return [];
-        }
         if (err?.killed) {
           this.logger.info(`completed`);
           return [];

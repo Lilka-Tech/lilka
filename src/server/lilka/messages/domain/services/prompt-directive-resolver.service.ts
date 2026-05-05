@@ -7,7 +7,7 @@ import { SkillContract } from '../contracts/skill.contract';
 import type { CommandSnapshot, ParsedUserPrompt, SkillSnapshot, SkillSnapshotSummary } from '../dtos/messages.dto';
 import { DEFAULT_MEDIA_TYPE, MEDIA_TYPE_MAP } from '../helpers/file-content.helper';
 
-const MAX_INLINE_FILE_CHARS = 20_000;
+const MAX_INLINE_FILE_CHARS = 5000;
 const DIRECTIVE_BOUNDARY_REGEX = /[\s,.;:!?()[\]{}"'`]/;
 
 export interface ResolvedPromptDirectives {

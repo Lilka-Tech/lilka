@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ToolsModule } from '../tools/tools.module';
-import { EventPublisherContract } from './domain/contracts/event-publisher.contract';
+
 import { McpServiceContract } from './domain/contracts/mcp-service.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
 import { McpEntity } from './domain/entities/mcp.entity';
@@ -16,7 +16,7 @@ import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { WarmupMcpConnectionsUseCase } from './domain/use-cases/warmup-mcp-connections.use-case';
 import { McpFormatter } from './inbound/formatters/mcp.formatter';
 import { McpRouter } from './inbound/routers/mcp.router';
-import { EventPublisherAdapter } from './outbound/adapters/event-publisher.adapter';
+
 import { McpAdapter } from './outbound/adapters/mcp.adapter';
 import { McpLifecycleAdapter } from './outbound/adapters/mcp-lifecycle.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
@@ -42,10 +42,7 @@ import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
       provide: McpServiceContract,
       useClass: McpAdapter,
     },
-    {
-      provide: EventPublisherContract,
-      useClass: EventPublisherAdapter,
-    },
+
     {
       provide: ToolRegistryContract,
       useClass: ToolRegistryAdapter,

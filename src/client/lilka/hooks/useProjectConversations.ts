@@ -1,18 +1,23 @@
 import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
 
+const PROJECT_CONVERSATIONS_STALE_TIME_MS = 15_000;
+
 /**
  * useProjectConversations — bridge hook that fetches conversations
  * filtered by `projectId` via `conversationRouter.queryConversations`.
  *
  * When `projectId` is provided, only conversations belonging to that
- * project are returned (server-side filter). When `projectId` is
- * undefined or null, all conversations are returned.
+ * project are returned (server-side filter). Without an active project,
+ * the query stays disabled to avoid duplicating the global chat sidebar fetch.
  */
 export function useProjectConversations(projectId?: string | null) {
-  const list = trpc.conversationRouter.queryConversations.useQuery(projectId ? { projectId } : {});
+  const list = trpc.conversationRouter.queryConversations.useQuery(
+    { projectId: projectId ?? '' },
+    { enabled: Boolean(projectId), staleTime: PROJECT_CONVERSATIONS_STALE_TIME_MS },
+  );
 
-  const conversations = useMemo(() => list.data ?? [], [list.data]);
+  const conversations = useMemo(() => (projectId ? (list.data ?? []) : []), [list.data, projectId]);
 
   return {
     conversations,

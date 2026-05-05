@@ -4,7 +4,7 @@ import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delet
 import { QueryModelByIdUseCase } from '@/server/lilka/models/domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-cases/query-models-by-provider.use-case';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { createE2EApp, e2eModules } from './setup';
 
 let app: any;
@@ -22,8 +22,8 @@ beforeAll(async () => {
   queryModelByIdUc = app.get(QueryModelByIdUseCase);
   queryModelsUc = app.get(QueryModelsUseCase);
   queryModelsByProviderUc = app.get(QueryModelsByProviderUseCase);
-  const providerService = app.get(ProviderService);
-  const provider = await providerService.createProvider({
+  const createProvider = app.get(CreateProviderUseCase);
+  const provider = await createProvider.execute({
     name: 'Provider',
     baseUrl: 'https://test.com',
   });

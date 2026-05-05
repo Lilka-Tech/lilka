@@ -45,7 +45,10 @@ describe('RetryTaskUseCase', () => {
   it('returns null when task is not failed', async () => {
     const useCase = new RetryTaskUseCase(
       { findById: async () => ({ id: 't-1', status: 'completed' }) } as any,
-      { publish: () => {} } as any,
+      {
+        publish: () => {},
+        publishChunk: () => {},
+      } as any,
       { execute: async () => {} } as any,
       { info: () => {}, warn: () => {}, error: () => {} } as any,
     );
@@ -57,7 +60,10 @@ describe('RetryTaskUseCase', () => {
   it('returns null when task does not exist', async () => {
     const useCase = new RetryTaskUseCase(
       { findById: async () => null } as any,
-      { publish: () => {} } as any,
+      {
+        publish: () => {},
+        publishChunk: () => {},
+      } as any,
       { execute: async () => {} } as any,
       { info: () => {}, warn: () => {}, error: () => {} } as any,
     );

@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { Module } from '@nestjs/common';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
@@ -35,7 +35,7 @@ const LogModule = LoggerModule.forRoot({
     TRPCModule.forRoot({
       context: MarketplaceTrpcContext,
     }),
-    EventEmitterModule.forRoot(),
+
     LogModule,
     OrmModule,
     UsersModule,

@@ -58,7 +58,6 @@
     "@modelcontextprotocol/sdk": "^1.27.1",
     "@nestjs/common": "^11.1.17",
     "@nestjs/core": "^11.1.17",
-    "@nestjs/event-emitter": "^3.0.1",
     "@nestjs/platform-fastify": "^11.1.17",
     "@nestjs/typeorm": "^11.0.0",
     "@openrouter/ai-sdk-provider": "^2.3.3",

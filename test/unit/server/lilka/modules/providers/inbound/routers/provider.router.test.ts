@@ -18,10 +18,15 @@ describe('ProviderRouter', () => {
     const formatter = new ProviderFormatter();
     const router = new ProviderRouter(
       createPinoLoggerMock() as any,
-      {
-        queryProviders: async () => providers,
-      } as any,
       formatter,
+      null as any,
+      null as any,
+      null as any,
+      {
+        execute: async () => providers,
+      } as any,
+      null as any,
+      null as any,
     );
 
     const result = await router.queryProviders();

@@ -14,6 +14,13 @@ export {
   toRelativePath,
   useGitStatusDecorations,
 } from './hooks/useGitStatusDecorations';
+export {
+  createPromptFileCandidate,
+  isHiddenPromptFileCandidateName,
+  isPromptFileCandidateVisible,
+  type PromptDirectoryEntry,
+  useRootPromptFileCandidates,
+} from './hooks/usePromptFileCandidates';
 export { useWorkspaceFileActions } from './hooks/useWorkspaceFileActions';
 export type { WorkspaceFileActionSettledHandler, WorkspaceFileEntry } from './types';
 export { joinWorkspacePath, suggestedDuplicatePath, workspaceFileName, workspaceFileParentPath, workspaceRelativePath } from './workspaceFilePath.helpers';

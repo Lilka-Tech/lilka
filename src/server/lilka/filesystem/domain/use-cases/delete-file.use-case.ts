@@ -2,7 +2,7 @@ import { realpath, rm, stat } from 'node:fs/promises';
 import { relative } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+
 import { ALLOWED_BASE_PATHS, FileValidationService } from '../services/file-validation.service';
 
 @Injectable()
@@ -10,7 +10,6 @@ export class DeleteFileUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly fileValidator: FileValidationService,
-    private readonly eventPublisher: EventPublisherContract,
   ) {}
 
   async execute(filePath: string): Promise<{ success: boolean }> {
@@ -37,7 +36,7 @@ export class DeleteFileUseCase {
       }
 
       await rm(validatedPath);
-      this.eventPublisher.publish('filesystem.deleted', { path: validatedPath });
+
       this.logger.info(`completed`);
       return { success: true };
     } catch (error) {

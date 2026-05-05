@@ -29,6 +29,37 @@ function parseGitPathList(raw: string): string[] {
     .filter(Boolean);
 }
 
+const GIT_STATUS_MAX_BUFFER = 16 * 1024 * 1024;
+const GIT_EXECUTABLE_CANDIDATES = Array.from(
+  new Set(
+    [process.env.LILKA_GIT_BINARY, process.env.GIT_BINARY, 'git', '/opt/homebrew/bin/git', '/usr/bin/git'].filter((executable): executable is string =>
+      Boolean(executable),
+    ),
+  ),
+);
+
+type GitExecOptions = {
+  cwd: string;
+  maxBuffer?: number;
+  timeout: number;
+};
+
+async function execGit(args: string[], options: GitExecOptions): Promise<{ stdout: string }> {
+  let lastError: unknown;
+  for (const executable of GIT_EXECUTABLE_CANDIDATES) {
+    try {
+      const result = await ExecHelper.execFile(executable, args, options);
+      if (result.exitCode !== null && result.exitCode !== 0) {
+        throw new Error(`Git exited with code ${result.exitCode}: ${result.stderr || result.stdout}`);
+      }
+      return { stdout: String(result.stdout) };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 function expandUserHome(inputPath: string): string {
   if (inputPath === '~') return homedir();
   if (inputPath.startsWith('~/') || inputPath.startsWith('~\\')) return path.join(homedir(), inputPath.slice(2));
@@ -128,24 +159,23 @@ export class GetStatusUseCase {
     try {
       const gitCwd = await resolveGitCwd(cwd);
       const [statusResult, branchResult, rootResult] = await Promise.all([
-        ExecHelper.execFileAsync('git', ['status', '--porcelain=v1', '--ignored=matching', '-z'], { cwd: gitCwd, timeout: 8000 }).catch(() =>
-          ExecHelper.execFileAsync('git', ['status', '--porcelain=v1', '--ignored=matching'], { cwd: gitCwd, timeout: 8000 }),
+        execGit(['status', '--porcelain=v1', '-z'], { cwd: gitCwd, maxBuffer: GIT_STATUS_MAX_BUFFER, timeout: 8000 }).catch(() =>
+          execGit(['status', '--porcelain=v1'], { cwd: gitCwd, maxBuffer: GIT_STATUS_MAX_BUFFER, timeout: 8000 }).catch(() => ({
+            stdout: '',
+          })),
         ),
-        ExecHelper.execFileAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
-        ExecHelper.execFileAsync('git', ['rev-parse', '--show-toplevel'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
+        execGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
+        execGit(['rev-parse', '--show-toplevel'], { cwd: gitCwd, timeout: 5000 }).catch(() => ({ stdout: '' })),
       ]);
 
       const entries = GitStatusPorcelainParser.parse(statusResult.stdout);
       const branch = branchResult.stdout.trim();
       const rawRoot = rootResult.stdout.trim() || gitCwd;
-      const ignoredResult = await ExecHelper.execFileAsync(
-        'git',
-        ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'],
-        {
-          cwd: rawRoot,
-          timeout: 8000,
-        },
-      ).catch(() => ({
+      const ignoredResult = await execGit(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--full-name', '-z'], {
+        cwd: rawRoot,
+        maxBuffer: GIT_STATUS_MAX_BUFFER,
+        timeout: 8000,
+      }).catch(() => ({
         stdout: '',
       }));
       const root = await resolveWorkspaceRootAlias(cwd, gitCwd, rawRoot);

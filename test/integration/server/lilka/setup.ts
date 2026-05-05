@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
@@ -41,7 +41,7 @@ export async function createTestApp(modules: any[] = []) {
         synchronize: true,
         autoLoadEntities: true,
       }),
-      EventEmitterModule.forRoot(),
+
       HttpModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },

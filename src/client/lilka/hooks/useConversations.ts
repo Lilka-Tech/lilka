@@ -5,6 +5,7 @@ import type { ConversationListItemResponse } from '@/server/lilka/conversations/
 
 const CODE_CONVERSATION_TITLE = 'Code workspace';
 const COWORK_CONVERSATION_TITLES = new Set(['Organizar pasta', 'Organizar Downloads']);
+const CONVERSATIONS_STALE_TIME_MS = 15_000;
 
 type ConversationSurfaceFilter = ConversationSurfaceInput | 'all';
 
@@ -22,7 +23,7 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
  */
 export function useConversations(options: { surface?: ConversationSurfaceFilter } = {}) {
   const utils = trpc.useUtils();
-  const list = trpc.conversationRouter.queryConversations.useQuery({});
+  const list = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: CONVERSATIONS_STALE_TIME_MS });
   const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();

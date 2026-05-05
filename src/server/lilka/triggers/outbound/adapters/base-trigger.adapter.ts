@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+
 import { PinoLogger } from 'nestjs-pino';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 import type { TriggerEntity } from '../../domain/entities/trigger.entity';
@@ -45,7 +45,6 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
     this.logger.info('Trigger watchers stopped');
   }
 
-  @OnEvent('trigger.created')
   onTriggerCreated(trigger: TriggerEntity): void {
     if (!this.supports(trigger) || !trigger.isActive) return;
     this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Trigger created, starting watcher');
@@ -53,7 +52,6 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
     this.active.add(trigger.id);
   }
 
-  @OnEvent('trigger.updated')
   onTriggerUpdated(trigger: TriggerEntity): void {
     if (this.active.has(trigger.id)) {
       this.logger.info({ triggerId: trigger.id }, 'Trigger updated, stopping watcher');
@@ -67,7 +65,6 @@ export abstract class BaseTriggerAdapter implements OnApplicationBootstrap, OnAp
     }
   }
 
-  @OnEvent('trigger.deleted')
   onTriggerDeleted(trigger: TriggerEntity): void {
     if (this.active.has(trigger.id)) {
       this.logger.info({ triggerId: trigger.id }, 'Trigger deleted, stopping watcher');

@@ -5,11 +5,11 @@ type WithLogger = {
 export function HandleTRPCRoute() {
   return (_target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const originalMethod = descriptor.value;
+    const methodName = String(propertyKey);
 
     descriptor.value = async function (input: unknown) {
       const self = this as WithLogger;
       const logger = self.logger;
-      const methodName = String(propertyKey);
 
       try {
         logger?.info({ input }, methodName);
@@ -21,6 +21,7 @@ export function HandleTRPCRoute() {
         throw error;
       }
     };
+    Object.defineProperty(descriptor.value, 'name', { value: methodName });
 
     return descriptor;
   };

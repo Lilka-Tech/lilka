@@ -5,7 +5,7 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
-import { ProviderService } from '@/server/lilka/providers/domain/services/provider.service';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
@@ -25,10 +25,10 @@ beforeAll(async () => {
   updateAgent = app.get(UpdateAgentUseCase);
   deleteAgent = app.get(DeleteAgentUseCase);
 
-  const providerService = app.get(ProviderService);
+  const createProvider = app.get(CreateProviderUseCase);
   const createModelUc = app.get(CreateModelUseCase);
 
-  const provider = await providerService.createProvider({
+  const provider = await createProvider.execute({
     name: 'TestProvider',
     baseUrl: 'https://api.test.com',
   });

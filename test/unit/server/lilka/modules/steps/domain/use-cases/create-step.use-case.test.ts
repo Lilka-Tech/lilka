@@ -12,7 +12,7 @@ function createUseCase(stepsMap: Record<string, any>) {
     create: async (data: any) => ({ id: 'new-step', ...data }),
   } as any;
   const validator = new QualityGateValidator(makeLogger(), mockRepo);
-  return new CreateStepUseCase(makeLogger(), mockRepo, { publish: () => {} } as any, validator);
+  return new CreateStepUseCase(makeLogger(), mockRepo, validator);
 }
 
 describe('CreateStepUseCase quality-gate validations', () => {

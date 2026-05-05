@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 interface CommandParseResult {
   executable: string;
@@ -18,8 +17,6 @@ interface TokenizeState {
 
 @Injectable()
 export class BashAdapter {
-  static readonly execAsync = promisify(execFile);
-
   static readonly ALLOWED_COMMANDS = new Set(['git', 'ls', 'cat', 'find', 'grep', 'mkdir', 'rm', 'cp', 'mv', 'touch', 'chmod', 'node', 'bun', 'bunx']);
 
   static readonly DANGEROUS_PATTERNS = [/[;&|`$]/, /\brm\s+-rf\b/i, />\s*\/dev\//i, /\|\s*sh\b/i, /\$\(/, /`/];
@@ -29,15 +26,22 @@ export class BashAdapter {
 
   constructor(private readonly logger: PinoLogger) {}
 
-  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
+  async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
     this.logger.info(`command=${command.slice(0, 50)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
 
       const { executable, args } = this.parseCommand(command);
-      const { stdout } = await BashAdapter.execAsync(executable, args, { timeout, shell: false });
+      const result = await ExecHelper.execFile(executable, args, {
+        timeout,
+        abortSignal,
+        shell: false,
+      });
+      if (result.exitCode !== null && result.exitCode !== 0) {
+        throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);
+      }
       this.logger.info(`completed`);
-      return stdout;
+      return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.logger.error(`error=${err.message}`);
@@ -45,14 +49,21 @@ export class BashAdapter {
     }
   }
 
-  async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT): Promise<string> {
+  async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
     this.logger.info(`command=${command} args=${args.length} timeout=${timeout}`);
     try {
       this.validateCommand(command);
 
-      const { stdout } = await BashAdapter.execAsync(command, args, { timeout, shell: false });
+      const result = await ExecHelper.execFile(command, args, {
+        timeout,
+        abortSignal,
+        shell: false,
+      });
+      if (result.exitCode !== null && result.exitCode !== 0) {
+        throw new Error(result.stderr || result.stdout || `Process exited with code ${result.exitCode}`);
+      }
       this.logger.info(`completed`);
-      return stdout;
+      return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.logger.error(`error=${err.message}`);

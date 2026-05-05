@@ -16,7 +16,7 @@ export type ToolDefinition = {
   group: string;
   parametersSchema: ToolParametersSchema;
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
-  execute?: (args: any) => Promise<unknown>;
+  execute?: (args: any, abortSignal?: AbortSignal) => Promise<unknown>;
 };
 
 export const ToolQueryFilterSchema = z.object({

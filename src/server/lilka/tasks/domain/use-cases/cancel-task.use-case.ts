@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { EventPublisherContract } from '../contracts/event-publisher.contract';
+import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
@@ -19,7 +19,7 @@ export class CancelTaskUseCase {
     private readonly repo: TaskRepository,
     private readonly stream: TaskStreamService,
     private readonly abortRegistry: TaskAbortRegistryService,
-    private readonly eventPublisher: EventPublisherContract,
+    private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -43,7 +43,7 @@ export class CancelTaskUseCase {
       if (refreshed) {
         this.stream.publish(refreshed);
         this.stream.publishChunk({ taskId: task.id, type: 'done' });
-        this.eventPublisher.publish('task.updated', refreshed);
+        this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }
       this.logger.info(`completed`);
       return refreshed;
