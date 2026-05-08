@@ -1,39 +1,103 @@
-import { Injectable } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { DeepPartial, Repository } from 'typeorm';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 @Injectable()
 export class AgencyVersionRepository {
   constructor(
-    private readonly logger: PinoLogger,
     @InjectRepository(AgencyVersionEntity)
-    private readonly repo: Repository<AgencyVersionEntity>,
+    private readonly repository: Repository<AgencyVersionEntity>,
+    private readonly logger: PinoLogger,
   ) {}
 
-  async findByAgency(agencyId: string): Promise<AgencyVersionEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
-    const result = await this.repo.find({
+  async findVersionsByAgency(agencyId: UUID): Promise<AgencyVersionEntity[]> {
+    this.logger.info(`Querying all versions for agency: ${agencyId}`);
+
+    const result = await this.repository.find({
       where: { agencyId },
-      order: { createdAt: 'DESC' },
+      order: { version: 'DESC' },
     });
-    this.logger.info('completed');
+
+    this.logger.info(`Found ${result.length} versions for agency: ${agencyId}`);
+
     return result;
   }
 
-  async findById(id: string): Promise<AgencyVersionEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    const result = await this.repo.findOne({ where: { id } });
-    this.logger.info('completed');
+  async findVersionById(id: UUID): Promise<AgencyVersionEntity> {
+    this.logger.info(`Querying version by id: ${id}`);
+
+    const result = await this.repository.findOne({ where: { id } });
+
+    if (!result) {
+      this.logger.error(`Version with id ${id} not found`);
+      throw new NotFoundException(`Version with id ${id} not found`);
+    }
+
+    this.logger.info(`Version with id ${id} found`);
+
     return result;
   }
 
-  async create(data: Partial<AgencyVersionEntity>): Promise<AgencyVersionEntity> {
-    this.logger.info(`input=${JSON.stringify({ agencyId: data.agencyId, versionLabel: data.versionLabel })}`);
-    const entity = this.repo.create(data);
-    const result = await this.repo.save(entity);
-    this.logger.info('completed');
+  async saveVersion(data: DeepPartial<AgencyVersionEntity>): Promise<AgencyVersionEntity> {
+    this.logger.info(`Saving version for agency: ${data.agencyId}`);
+
+    const result = await this.repository.save(data);
+
+    this.logger.info(`Version with id ${result.id} saved`);
+
+    return result;
+  }
+
+  async markVersionAsCurrent(agencyId: UUID, versionId: UUID): Promise<AgencyVersionEntity> {
+    this.logger.info(`Marking version ${versionId} as current for agency ${agencyId}`);
+
+    return await this.repository.manager.transaction(async (manager) => {
+      await manager.update(AgencyVersionEntity, { agencyId }, { isCurrent: false });
+
+      await manager.update(AgencyVersionEntity, { id: versionId }, { isCurrent: true });
+
+      const version = await this.findVersionById(versionId);
+
+      await manager.update(AgencyEntity, agencyId, version.snapshotJson);
+
+      return version;
+    });
+  }
+
+  async updateVersion(id: UUID, data: DeepPartial<AgencyVersionEntity>): Promise<AgencyVersionEntity> {
+    this.logger.info(`Updating version ${id}`);
+
+    const { id: _id, version: _version, ...updateData } = data;
+
+    await this.repository.update(
+      id,
+      updateData as QueryDeepPartialEntity<AgencyVersionEntity>
+    );
+
+    this.logger.info(`Version ${id} updated`);
+
+    return this.findVersionById(id);
+  }
+
+  async getCurrentVersionByAgencyId(agencyId: UUID): Promise<AgencyVersionEntity> {
+    this.logger.info(`Querying current version for agency: ${agencyId}`);
+
+    const result = await this.repository.findOne({
+      where: { agencyId, isCurrent: true },
+    });
+
+    if (!result) {
+      this.logger.error(`Current version with agency id ${agencyId} not found`);
+      throw new NotFoundException(`Current version with agency id ${agencyId} not found`);
+    }
+
+    this.logger.info(`Current version with agency id ${agencyId} found`);
+
     return result;
   }
 }

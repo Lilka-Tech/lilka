@@ -2,7 +2,7 @@ import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { DeepPartial, Repository } from 'typeorm';
+import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AgencyEntity } from '../entities/agency.entity';
 
 @Injectable()
@@ -54,7 +54,7 @@ export class AgencyRepository {
   async update(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
 
-    await this.repository.update(id, data);
+    await this.repository.update(id, data as QueryDeepPartialEntity<AgencyEntity>);
 
     this.logger.info(`Agency with id ${id} updated`);
 

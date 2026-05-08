@@ -35,11 +35,11 @@ export const DeleteAgencyResponseSchema = z.object({
   success: z.boolean(),
 });
 
-const AgencyShallowResponseSchema = AgencySchemas.full;
+const FullAgencySchema = AgencySchemas.full;
 
 export const AgencyResponseSchema = AgencySchemas.full.extend({
-  parentAgency: z.lazy(() => AgencyShallowResponseSchema).nullable().optional(),
-  childAgencies: z.array(z.lazy(() => AgencyShallowResponseSchema)).optional(),
+  parentAgency: z.lazy(() => FullAgencySchema).nullable().optional(),
+  childAgencies: z.array(z.lazy(() => FullAgencySchema)).optional(),
   steps: z
     .array(z.lazy(() => StepResponseSchema.omit({ agency: true, subAgency: true })))
     .optional(),
@@ -60,3 +60,4 @@ export type DeleteAgencyInput = z.infer<typeof DeleteAgencySchema>;
 export type AgencyResponse = z.infer<typeof AgencyResponseSchema>;
 export type AgencyListResponse = z.infer<typeof AgencyListResponseSchema>;
 export type DeleteAgencyResponse = z.infer<typeof DeleteAgencyResponseSchema>;
+export type FullAgency = z.infer<typeof FullAgencySchema>;
