@@ -1,34 +1,51 @@
-import { Column, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod-compat';
+import {
+  Entity,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 
+const NullableStringSchema = z.string().nullable().optional();
+
+// TODO: CHANGE EMOJI TO ICON AND ADD AGENCY IMAGE - AS NOTION HAS COVER FOR EACH PAGE
 @Entity()
 export class AgencyEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
-  @Column()
+  @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @Column('text')
+  @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
 
-  @Column({ nullable: true })
+  @ZodColumn({ nullable: true }, NullableStringSchema)
   emoji?: string | null;
 
-  @Column({ nullable: true })
-  outputPath?: string;
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  outputPath?: string | null;
 
-  @Column({ default: 'md' })
-  outputFormat!: string;
+  @ZodColumn({ default: OutputFormat.MD }, z.enum(OutputFormat).default(OutputFormat.MD))
+  outputFormat!: OutputFormat;
 
-  @Column({ nullable: true })
-  parentAgencyId?: string;
+  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  parentAgencyId?: UUID | null;
 
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.childAgencies,
     { nullable: true },
   )
-  parentAgency?: Relation<AgencyEntity>;
+  parentAgency?: Relation<AgencyEntity> | null;
 
   @OneToMany(
     () => AgencyEntity,
@@ -36,6 +53,13 @@ export class AgencyEntity {
   )
   childAgencies!: Relation<AgencyEntity[]>;
 
-  @Column({ nullable: true })
-  triggerFolder?: string;
+  @OneToMany(
+    () => StepEntity,
+    (step) => step.agency,
+    { cascade: true },
+  )
+  steps!: Relation<StepEntity[]>;
+
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  triggerFolder?: string | null;
 }
