@@ -20,6 +20,7 @@ export class AgencyVersionAdapter implements AgencyVersionContract {
       agencyId: data.id,
       snapshotJson: Object.fromEntries(Object.entries(data)),
       isCurrent: true,
+      version: 0,
     };
 
     await this.createVersionUseCase.execute(input);

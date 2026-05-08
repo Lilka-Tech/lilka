@@ -9,6 +9,7 @@ import { AgencyVersionRouter } from './inbound/routers/agency-version.router';
 import { SetCurrentVersionUseCase } from './domain/use-cases/set-current-version.use-case';
 import { GetCurrentVersionUseCase } from './domain/use-cases/get-current-version.use-case';
 import { UpdateVersionUseCase } from './domain/use-cases/update-version.use-case';
+import { SaveAsNewVersionUseCase } from './domain/use-cases/save-as-new-version.use-case';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgencyVersionEntity])],
@@ -21,6 +22,7 @@ import { UpdateVersionUseCase } from './domain/use-cases/update-version.use-case
     GetCurrentVersionUseCase,
     SetCurrentVersionUseCase,
     UpdateVersionUseCase,
+    SaveAsNewVersionUseCase,
   ],
   exports: [UpdateVersionUseCase, GetCurrentVersionUseCase, CreateVersionUseCase],
 })

@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, ManyToOne, PrimaryGeneratedColumn, Relation, VersionColumn } from 'typeorm';
+import { Entity, ManyToOne, PrimaryGeneratedColumn, Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -16,7 +16,7 @@ export class AgencyVersionEntity {
   @ZodColumn({ type: 'uuid' }, UuidSchema)
   agencyId!: UUID;
 
-  @VersionColumn()
+  @ZodColumn({ default: 0 }, z.number().int().default(0))
   @ZodProperty(z.number().int())
   version!: number;
 
