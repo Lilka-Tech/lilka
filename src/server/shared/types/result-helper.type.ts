@@ -1,1 +1,1 @@
-export type Result<T, E = Error> = [T | null, E | null];
+export type Result<T, E = Error> = [T, null] | [null, E];

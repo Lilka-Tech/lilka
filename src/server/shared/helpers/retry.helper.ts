@@ -1,26 +1,49 @@
-import { Result } from '../types/result-helper.type';
-import { RetryOptions } from '../types/retry-options.type';
+import { setTimeout } from 'node:timers/promises';
+import type { Result } from '../types/result-helper.type';
+import type { RetryOptions } from '../types/retry-options.type';
+import { DEFAULT_FACTOR, DEFAULT_MAX_RETRIES } from '../types/retry.type';
 import { ResultHelper } from './result.helper';
+import { InternalServerErrorException } from '@nestjs/common';
 
 export class RetryHelper {
-  static async withBackoff<T>(fn: () => Promise<Result<T>>, options: RetryOptions): Promise<Result<T>> {
-    let lastError: Error | null = null;
+  static async withBackoff<T>(
+    fn: () => T | Promise<T>,
+    options: RetryOptions,
+  ): Promise<Result<T>> {
+    const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
+    const factor = options.factor ?? DEFAULT_FACTOR;
 
-    for (let attempt = 0; attempt <= options.retries; attempt++) {
-      const [data, error] = await fn();
+    for (const attempt of this.createAttempts(maxRetries)) {
+      const [data, error] = await ResultHelper.execute(fn);
 
       if (!error) {
-        return ResultHelper.ok(data as T);
+        return [data, null];
       }
 
-      lastError = error;
-
-      if (attempt < options.retries) {
-        const delay = options.initialMs * 2 ** attempt;
-        await new Promise((resolve) => setTimeout(resolve, delay));
+      if (this.isLastAttempt(attempt, maxRetries)) {
+        return [null, error];
       }
+
+      await setTimeout(this.calculateDelay(options.initialDelayMs, factor, attempt));
     }
 
-    return ResultHelper.fail(lastError ?? new Error('Retry failed'));
+    throw new InternalServerErrorException('Retry failed after maximum attempts');
+  }
+
+  private static createAttempts(maxRetries: number): number[] {
+    const totalAttempts = maxRetries + 1;
+    return Array.from({ length: totalAttempts }, (_originalArrayValue, attempt) => attempt);
+  }
+
+  private static isLastAttempt(attempt: number, maxRetries: number): boolean {
+    return attempt === maxRetries;
+  }
+
+  private static calculateDelay(
+    initialDelayMs: number,
+    factor: number,
+    attempt: number,
+  ): number {
+    return initialDelayMs * Math.pow(factor, attempt);
   }
 }

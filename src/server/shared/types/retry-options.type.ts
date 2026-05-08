@@ -1,4 +1,5 @@
 export interface RetryOptions {
-  retries: number;
-  initialMs: number;
+  initialDelayMs: number;
+  maxRetries?: number;
+  factor?: number;
 }
