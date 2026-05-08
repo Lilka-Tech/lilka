@@ -1,8 +1,8 @@
+import type { UUID } from "node:crypto";
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
 import { AgencyRepository } from '../repositories/agency.repository';
+import { AgencyEntity } from '../entities/agency.entity';
 
 @Injectable()
 export class DeleteAgencyUseCase {
@@ -11,7 +11,13 @@ export class DeleteAgencyUseCase {
     private readonly agencyRepository: AgencyRepository,
   ) {}
 
-  async execute(id: string): Promise<Result<void>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, () => this.agencyRepository.delete(id));
+  async execute(id: UUID): Promise<AgencyEntity> {
+    this.logger.info(`Deleting agency with id ${id}`);
+
+    const deleted = await this.agencyRepository.delete(id);
+
+    this.logger.info(`Agency with id ${id} deleted`);
+
+    return deleted;
   }
 }

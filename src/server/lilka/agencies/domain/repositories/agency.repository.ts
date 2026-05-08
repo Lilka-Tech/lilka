@@ -1,80 +1,75 @@
-import { Injectable } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { StepLookupContract } from '../contracts/step-lookup.contract';
-import type { AgencyStepView } from '../dtos/agency.dto';
+import { DeepPartial, Repository } from 'typeorm';
 import { AgencyEntity } from '../entities/agency.entity';
-
-export type AgencyWithSteps = AgencyEntity & { steps: AgencyStepView[] };
 
 @Injectable()
 export class AgencyRepository {
   constructor(
-    private readonly logger: PinoLogger,
     @InjectRepository(AgencyEntity)
-    private readonly repo: Repository<AgencyEntity>,
-    private readonly stepLookup: StepLookupContract,
+    private readonly repository: Repository<AgencyEntity>,
+    private readonly logger: PinoLogger,
   ) {}
 
-  private async hydrateSteps(agency: AgencyEntity, options: { deep: boolean }): Promise<AgencyWithSteps> {
-    const steps = await this.stepLookup.findByAgencyId(agency.id, { deep: options.deep });
-    return Object.assign(agency, { steps });
+  async findAll(): Promise<AgencyEntity[]> {
+    this.logger.info('Querying all agencies');
+
+    const agencies = await this.repository.find({ relations: ['parentAgency', 'childAgencies', 'steps'] });
+
+    this.logger.info(`Found ${agencies.length} agencies`);
+
+    return agencies;
   }
 
-  async findAll(): Promise<AgencyWithSteps[]> {
-    this.logger.info('input={}');
-    const agencies = await this.repo.find({ relations: ['parentAgency'] });
-    if (agencies.length === 0) {
-      this.logger.info('completed');
-      return agencies.map((agency) => Object.assign(agency, { steps: [] as AgencyStepView[] }));
-    }
-    const bucket = await this.stepLookup.findByAgencyIds(agencies.map((a) => a.id));
-    const result = agencies.map((agency) => Object.assign(agency, { steps: bucket.get(agency.id) ?? [] }));
-    this.logger.info('completed');
-    return result;
-  }
+  async findById(id: UUID): Promise<AgencyEntity> {
+    this.logger.info(`Querying agency with id ${id}`);
 
-  async findById(id: string): Promise<AgencyWithSteps | null> {
-    this.logger.info(`input=${id}`);
-    const agency = await this.repo.findOne({
-      where: { id: id as string },
-      relations: ['parentAgency', 'childAgencies'],
+    const agency = await this.repository.findOne({
+      where: { id },
+      relations: ['parentAgency', 'childAgencies', 'steps'],
     });
+
     if (!agency) {
-      this.logger.info('completed');
-      return null;
+      this.logger.error(`Agency with id ${id} not found`);
+      throw new NotFoundException(`Agency with id ${id} not found`);
     }
-    const result = await this.hydrateSteps(agency, { deep: true });
-    this.logger.info('completed');
+
+    this.logger.info(`Agency with id ${id} found`);
+
+    return agency;
+  }
+
+  async create(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
+    this.logger.info(`Creating agency with data ${JSON.stringify(data)}`);
+
+    const result = await this.repository.save(data);
+
+    this.logger.info(`Agency with id ${result.id} created`);
+
     return result;
   }
 
-  async create(data: Partial<AgencyEntity>): Promise<AgencyEntity> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    const entity = this.repo.create(data);
-    const result = this.repo.save(entity);
-    this.logger.info('completed');
-    return result;
+  async update(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
+    this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
+
+    await this.repository.update(id, data);
+
+    this.logger.info(`Agency with id ${id} updated`);
+
+    return await this.findById(id);
   }
 
-  async update(id: string, data: Partial<AgencyEntity>): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id, data })}`);
-    // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
-    await this.repo.update(id as string, data as any);
-    this.logger.info('completed');
-  }
+  async delete(id: UUID): Promise<AgencyEntity> {
+    this.logger.info(`Deleting agency with id ${id}`);
 
-  async delete(id: string): Promise<void> {
-    this.logger.info(`input=${id}`);
-    await this.repo.delete(id as string);
-    this.logger.info('completed');
-  }
+    const agency = await this.findById(id);
 
-  async findByIdBare(id: string): Promise<AgencyEntity | null> {
-    this.logger.info(`input=${id}`);
-    const result = await this.repo.findOne({ where: { id } });
-    this.logger.info(`completed`);
-    return result;
+    await this.repository.delete(id);
+
+    this.logger.info(`Agency with id ${id} deleted`);
+
+    return agency;
   }
 }

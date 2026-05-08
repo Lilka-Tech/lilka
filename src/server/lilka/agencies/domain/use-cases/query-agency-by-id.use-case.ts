@@ -1,8 +1,8 @@
+import type { UUID } from "node:crypto";
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
-import { AgencyRepository, type AgencyWithSteps } from '../repositories/agency.repository';
+import { AgencyRepository } from '../repositories/agency.repository';
+import { AgencyEntity } from "../entities/agency.entity";
 
 @Injectable()
 export class QueryAgencyByIdUseCase {
@@ -11,7 +11,13 @@ export class QueryAgencyByIdUseCase {
     private readonly agencyRepository: AgencyRepository,
   ) {}
 
-  async execute(id: string): Promise<Result<AgencyWithSteps | null>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, () => this.agencyRepository.findById(id));
+  async execute(id: UUID): Promise<AgencyEntity> {
+    this.logger.info(`Querying agency with id ${id}`);
+
+    const agency = await this.agencyRepository.findById(id);
+
+    this.logger.info(`Agency with id ${id} found`);
+
+    return agency;
   }
 }
