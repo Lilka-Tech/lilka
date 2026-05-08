@@ -12,10 +12,13 @@ import {
   QueryAgencyVersionsByAgencyIdSchema,
   SetCurrentAgencyVersionInput,
   SetCurrentAgencyVersionSchema,
+  SaveAsNewAgencyVersionInput,
+  SaveAsNewAgencyVersionSchema,
 } from '../dtos/agency-version.dto';
 import { QueryVersionByIdUseCase } from '../../domain/use-cases/query-version-by-id.use-case';
 import { QueryVersionsByAgencyUseCase } from '../../domain/use-cases/query-versions-by-agency.use-case';
 import { SetCurrentVersionUseCase } from '../../domain/use-cases/set-current-version.use-case';
+import { SaveAsNewVersionUseCase } from '../../domain/use-cases/save-as-new-version.use-case';
 
 @Router()
 export class AgencyVersionRouter {
@@ -24,6 +27,7 @@ export class AgencyVersionRouter {
     private readonly queryVersionsByAgencyUseCase: QueryVersionsByAgencyUseCase,
     private readonly queryVersionByIdUseCase: QueryVersionByIdUseCase,
     private readonly setCurrentVersionUseCase: SetCurrentVersionUseCase,
+    private readonly saveAsNewVersionUseCase: SaveAsNewVersionUseCase,
   ) {}
 
   @Query({
@@ -60,5 +64,17 @@ export class AgencyVersionRouter {
     this.logger.info(`Setting current agency version with id ${data.id}`);
 
     return await this.setCurrentVersionUseCase.execute(data.id, data.agencyId);
+  }
+
+  @Mutation({
+    input: SaveAsNewAgencyVersionSchema,
+    output: AgencyVersionResponseSchema,
+  })
+  async saveAsNewVersion(
+    @Input() data: SaveAsNewAgencyVersionInput,
+  ): Promise<AgencyVersionEntity> {
+    this.logger.info(`Saving as new version for agency id ${data.agencyId}`);
+
+    return await this.saveAsNewVersionUseCase.execute(data.agencyId);
   }
 }

@@ -100,4 +100,35 @@ export class AgencyVersionRepository {
 
     return result;
   }
+  async saveAsNewVersion(agencyId: UUID): Promise<AgencyVersionEntity> {
+    this.logger.info(`Saving as new version for agency: ${agencyId}`);
+
+    return await this.repository.manager.transaction(async (manager) => {
+      const agency = await manager.findOne(AgencyEntity, { where: { id: agencyId } });
+
+      if (!agency) {
+        throw new NotFoundException(`Agency with id ${agencyId} not found`);
+      }
+
+      const currentHighest = await manager.findOne(AgencyVersionEntity, {
+        where: { agencyId },
+        order: { version: 'DESC' },
+      });
+
+      const nextVersion = currentHighest ? currentHighest.version + 1 : 0;
+
+      await manager.update(AgencyVersionEntity, { agencyId }, { isCurrent: false });
+
+      const newVersion = manager.create(AgencyVersionEntity, {
+        agencyId,
+        version: nextVersion,
+        snapshotJson: Object.fromEntries(Object.entries(agency)),
+        isCurrent: true,
+      });
+
+      const savedVersion = await manager.save(AgencyVersionEntity, newVersion);
+
+      return savedVersion;
+    });
+  }
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgencyVersionQueryContract } from '../../domain/contracts/agency-version-query.contract';
 import type { AgencyVersionRecord } from '../../domain/dtos/task.dto';
 
@@ -13,10 +14,10 @@ export class AgencyVersionQueryAdapter implements AgencyVersionQueryContract {
 
   async queryByAgency(agencyId: string): Promise<AgencyVersionRecord[]> {
     this.logger.info(`input=${JSON.stringify({ agencyId })}`);
-    const versions = await this.queryVersionsByAgencyUseCase.execute(agencyId);
+    const versions = await this.queryVersionsByAgencyUseCase.execute(UuidSchema.parse(agencyId));
     const result = versions.map((version) => ({
       id: version.id,
-      versionLabel: version.versionLabel,
+      versionLabel: `v${version.version}`,
       isCurrent: version.isCurrent,
     }));
     this.logger.info(`completed count=${result.length}`);

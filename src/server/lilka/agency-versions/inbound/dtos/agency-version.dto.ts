@@ -31,6 +31,10 @@ export const SetCurrentAgencyVersionSchema = z.object({
   agencyId: UuidSchema,
 });
 
+export const SaveAsNewAgencyVersionSchema = z.object({
+  agencyId: UuidSchema,
+});
+
 export const QueryAgencyVersionByIdSchema = z.object({
   id: UuidSchema,
 });
@@ -73,3 +77,4 @@ export type DeleteAgencyVersionResponse = z.infer<typeof DeleteAgencyVersionResp
 
 export type FullAgencyVersion = z.infer<typeof AgencyVersionShallowResponseSchema>;
 export type SetCurrentAgencyVersionInput = z.infer<typeof SetCurrentAgencyVersionSchema>;
+export type SaveAsNewAgencyVersionInput = z.infer<typeof SaveAsNewAgencyVersionSchema>;
