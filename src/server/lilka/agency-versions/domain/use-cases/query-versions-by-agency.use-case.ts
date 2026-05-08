@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
@@ -10,15 +11,13 @@ export class QueryVersionsByAgencyUseCase {
     private readonly repository: AgencyVersionRepository,
   ) {}
 
-  async execute(agencyId: string): Promise<AgencyVersionEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ agencyId })}`);
-    try {
-      const versions = await this.repository.findByAgency(agencyId);
-      this.logger.info(`completed count=${versions.length}`);
-      return versions;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(agencyId: UUID): Promise<AgencyVersionEntity[]> {
+    this.logger.info(`Querying versions for agency ${agencyId}`);
+
+    const versions = await this.repository.findVersionsByAgency(agencyId);
+
+    this.logger.info(`Querying versions for agency ${agencyId}: ${JSON.stringify(versions, null, 2)}`);
+
+    return versions;
   }
 }

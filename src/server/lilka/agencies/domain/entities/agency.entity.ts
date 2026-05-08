@@ -1,5 +1,5 @@
 import type { UUID } from 'node:crypto';
-import '@/server/shared/zod/typeorm-zod-compat';
+import '@/server/shared/zod/typeorm-zod.schema';
 import {
   Entity,
   ManyToOne,
@@ -12,8 +12,8 @@ import { z } from 'zod';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
-
-const NullableStringSchema = z.string().nullable().optional();
+import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 
 // TODO: CHANGE EMOJI TO ICON AND ADD AGENCY IMAGE - AS NOTION HAS COVER FOR EACH PAGE
 @Entity()
@@ -37,7 +37,7 @@ export class AgencyEntity {
   @ZodColumn({ default: OutputFormat.MD }, z.enum(OutputFormat).default(OutputFormat.MD))
   outputFormat!: OutputFormat;
 
-  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  @ZodColumn({ nullable: true }, NullableUuidSchema)
   parentAgencyId?: UUID | null;
 
   @ManyToOne(
@@ -62,4 +62,11 @@ export class AgencyEntity {
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   triggerFolder?: string | null;
+
+  @OneToMany(
+    () => AgencyVersionEntity,
+    (agencyVersion) => agencyVersion.agency,
+    { cascade: true, onDelete: 'CASCADE' },
+  )
+  versions!: Relation<AgencyVersionEntity[]>;
 }

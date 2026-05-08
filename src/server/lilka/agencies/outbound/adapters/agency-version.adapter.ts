@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
+import { UpdateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/update-version.use-case';
+import { DeepPartial } from 'typeorm';
+import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
+import { AgencyEntity } from '../../domain/entities/agency.entity';
+import { GetCurrentVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/get-current-version.use-case';
+import { AgencyVersionContract } from '../../domain/contracts/agency-version.contract';
+
+@Injectable()
+export class AgencyVersionAdapter implements AgencyVersionContract {
+  constructor(
+    private readonly createVersionUseCase: CreateVersionUseCase,
+    private readonly updateVersionUseCase: UpdateVersionUseCase,
+    private readonly getCurrentVersionUseCase: GetCurrentVersionUseCase,
+  ) {}
+
+  async createVersion(data: AgencyEntity): Promise<void> {
+    const input: DeepPartial<AgencyVersionEntity> = {
+      agencyId: data.id,
+      snapshotJson: Object.fromEntries(Object.entries(data)),
+      isCurrent: true,
+    };
+
+    await this.createVersionUseCase.execute(input);
+  }
+
+  async updateVersion(data: AgencyEntity): Promise<void> {
+    const currentVersion = await this.getCurrentVersionUseCase.execute(data.id);
+
+    const input: DeepPartial<AgencyVersionEntity> = {
+      id: data.id,
+      snapshotJson: Object.fromEntries(Object.entries(data)),
+    };
+
+    await this.updateVersionUseCase.execute(currentVersion.id, input);
+  }
+}

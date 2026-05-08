@@ -1,31 +1,35 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod.schema';
+import { Entity, ManyToOne, PrimaryGeneratedColumn, Relation, VersionColumn } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { CreateAgencySchema, FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 
 @Entity()
 export class AgencyVersionEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
-  @Column()
-  agencyId!: string;
+  @ZodColumn({ type: 'uuid' }, UuidSchema)
+  agencyId!: UUID;
 
-  @Column()
-  versionLabel!: string;
+  @VersionColumn()
+  @ZodProperty(z.number().int())
+  version!: number;
 
-  @Column()
-  message!: string;
+  @ZodColumn({ type: 'json' }, CreateAgencySchema)
+  snapshotJson!: FullAgency;
 
-  @Column()
-  authorName!: string;
-
-  @Column({ type: 'text' })
-  snapshotJson!: string;
-
-  @Column({ type: 'integer', default: 0 })
-  runCount!: number;
-
-  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
-  createdAt!: Date;
-
-  @Column({ default: false })
+  @ZodColumn({ default: false }, z.boolean().default(false))
   isCurrent!: boolean;
+
+  @ManyToOne(
+    () => AgencyEntity,
+    (agency) => agency.versions,
+    { nullable: true },
+  )
+  agency?: Relation<AgencyEntity> | null;
 }

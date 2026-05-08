@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UuidSchema } from './zod/uuid.schema';
+import { UuidSchema } from './uuid.schema';
 
 export const NullableUuidSchema = UuidSchema.nullable().optional();
 export const NullableStringSchema = z.string().nullable().optional();
