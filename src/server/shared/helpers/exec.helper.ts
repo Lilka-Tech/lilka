@@ -1,143 +1,227 @@
-import { spawn } from 'node:child_process';
-
-export interface ExecFileOptions {
-  timeout?: number;
-  abortSignal?: AbortSignal;
-  maxBuffer?: number;
-  cwd?: string;
-  env?: Record<string, string | undefined>;
-  shell?: boolean | string;
-}
-
-export interface ExecFileResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number | null;
-  signal: string | null;
-}
+import { spawn, type ChildProcess } from 'node:child_process';
+import { ExecFileOptions, ExecFileResult, ExecFileErrorCode, ExecContext, DEFAULT_MAX_BUFFER, OutputBuffer, ExecFileError } from '../types/exec-file.type';
+import { StreamType } from '../enums/system/stream-type.enum';
 
 export class ExecHelper {
-  static async execFile(command: string, args: string[] = [], options: ExecFileOptions = {}): Promise<ExecFileResult> {
+  static execFile(
+    command: string,
+    args: string[] = [],
+    options: ExecFileOptions = {},
+  ): Promise<ExecFileResult> {
+    this.throwIfAlreadyAborted(options.abortSignal);
+
     return new Promise((resolve, reject) => {
-      if (options.abortSignal?.aborted) {
-        const err = new Error('The operation was aborted');
-        Object.assign(err, { code: 'ABORT_ERR', stdout: '', stderr: '' });
-        reject(err);
-        return;
+      const context = this.createContext(command, args, options);
+
+      const rejectWithError = (code: ExecFileErrorCode, message: string): void => {
+        this.finish(context, options, () => {
+          reject(this.createError(code, message, context.output));
+        });
+      };
+
+      const killAndReject = (code: ExecFileErrorCode, message: string): void => {
+        this.kill(context.child);
+        rejectWithError(code, message);
+      };
+
+      this.bindOutputHandlers(context, killAndReject);
+      this.bindProcessHandlers(context, options, resolve, reject);
+      this.bindAbortHandler(context, options, killAndReject);
+      this.bindTimeoutHandler(context, options, killAndReject);
+    });
+  }
+
+  private static createContext(
+    command: string,
+    args: string[],
+    options: ExecFileOptions,
+  ): ExecContext {
+    return {
+      child: this.spawn(command, args, options),
+      output: this.createOutputBuffer(),
+      maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
+      settled: false,
+    };
+  }
+
+  private static spawn(
+    command: string,
+    args: string[],
+    options: ExecFileOptions,
+  ): ChildProcess {
+    return spawn(command, args, {
+      cwd: options.cwd,
+      env: options.env,
+      shell: options.shell ?? false,
+      detached: process.platform !== 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  }
+
+  private static bindOutputHandlers(
+    context: ExecContext,
+    onFailure: (code: ExecFileErrorCode, message: string) => void,
+  ): void {
+    context.child.stdout?.on('data', (chunk: Buffer) => {
+      this.collectOutput(StreamType.STDOUT, chunk, context.output);
+
+      if (context.output.stdoutBytes > context.maxBuffer) {
+        onFailure(
+          ExecFileErrorCode.MaxBuffer,
+          `stdout exceeded ${context.maxBuffer} bytes`,
+        );
       }
+    });
 
-      const child = spawn(command, args, {
-        shell: options.shell ?? false,
-        cwd: options.cwd,
-        env: options.env,
-        detached: process.platform !== 'win32',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+    context.child.stderr?.on('data', (chunk: Buffer) => {
+      this.collectOutput(StreamType.STDERR, chunk, context.output);
 
-      let stdout = '';
-      let stderr = '';
-      let timedOut = false;
-      let bufferExceeded = false;
-      let aborted = false;
-      let settled = false;
-      let timeoutId: ReturnType<typeof setTimeout> | null = null;
-      let abortHandler: (() => void) | null = null;
-      const maxBuffer = options.maxBuffer ?? 1024 * 1024;
-
-      const killProcessTree = (signal: NodeJS.Signals) => {
-        if (!child.pid) return;
-        try {
-          if (process.platform !== 'win32') {
-            process.kill(-child.pid, signal);
-            return;
-          }
-        } catch (error: unknown) {
-          if ((error as NodeJS.ErrnoException).code === 'ESRCH') return;
-        }
-        child.kill(signal);
-      };
-
-      const onStdout = (data: Buffer) => {
-        stdout += data.toString('utf8');
-        if (stdout.length > maxBuffer) {
-          bufferExceeded = true;
-          killProcessTree('SIGKILL');
-        }
-      };
-
-      const onStderr = (data: Buffer) => {
-        stderr += data.toString('utf8');
-        if (stderr.length > maxBuffer) {
-          bufferExceeded = true;
-          killProcessTree('SIGKILL');
-        }
-      };
-
-      const cleanup = () => {
-        if (timeoutId) clearTimeout(timeoutId);
-        if (abortHandler && options.abortSignal) options.abortSignal.removeEventListener('abort', abortHandler);
-        child.stdout.off('data', onStdout);
-        child.stderr.off('data', onStderr);
-      };
-
-      const rejectWithProcessError = (message: string, code: string) => {
-        const err = new Error(message);
-        Object.assign(err, { code, stdout, stderr });
-        reject(err);
-      };
-
-      child.stdout.on('data', onStdout);
-      child.stderr.on('data', onStderr);
-
-      if (options.timeout && options.timeout > 0) {
-        timeoutId = setTimeout(() => {
-          timedOut = true;
-          killProcessTree('SIGKILL');
-        }, options.timeout);
+      if (context.output.stderrBytes > context.maxBuffer) {
+        onFailure(
+          ExecFileErrorCode.MaxBuffer,
+          `stderr exceeded ${context.maxBuffer} bytes`,
+        );
       }
+    });
+  }
 
-      if (options.abortSignal) {
-        if (options.abortSignal.aborted) {
-          aborted = true;
-          killProcessTree('SIGKILL');
-        } else {
-          abortHandler = () => {
-            aborted = true;
-            killProcessTree('SIGKILL');
-          };
-          options.abortSignal.addEventListener('abort', abortHandler, { once: true });
-        }
-      }
+  private static bindProcessHandlers(
+    context: ExecContext,
+    options: ExecFileOptions,
+    resolve: (result: ExecFileResult) => void,
+    reject: (error: unknown) => void,
+  ): void {
+    context.child.once('error', (error) => {
+      this.finish(context, options, () => reject(error));
+    });
 
-      child.once('error', (err) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(err);
-      });
-
-      child.once('exit', (code, signal) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-
-        if (timedOut) {
-          rejectWithProcessError(`Process timed out after ${options.timeout}ms`, 'ETIMEDOUT');
-          return;
-        }
-
-        if (aborted) {
-          rejectWithProcessError('The operation was aborted', 'ABORT_ERR');
-          return;
-        }
-
-        if (bufferExceeded) {
-          rejectWithProcessError(`Process output exceeded ${maxBuffer} bytes`, 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
-          return;
-        }
-
-        resolve({ stdout, stderr, exitCode: code, signal });
+    context.child.once('exit', (exitCode, signal) => {
+      this.finish(context, options, () => {
+        resolve({
+          stdout: this.readOutput(context.output.stdout),
+          stderr: this.readOutput(context.output.stderr),
+          exitCode,
+          signal,
+        });
       });
     });
+  }
+
+  private static bindAbortHandler(
+    context: ExecContext,
+    options: ExecFileOptions,
+    onFailure: (code: ExecFileErrorCode, message: string) => void,
+  ): void {
+    options.abortSignal?.addEventListener(
+      'abort',
+      () => {
+        onFailure(ExecFileErrorCode.Abort, 'The operation was aborted');
+      },
+      { once: true },
+    );
+  }
+
+  private static bindTimeoutHandler(
+    context: ExecContext,
+    options: ExecFileOptions,
+    onFailure: (code: ExecFileErrorCode, message: string) => void,
+  ): void {
+    if (!options.timeout || options.timeout <= 0) return;
+
+    context.timeoutId = setTimeout(() => {
+      onFailure(
+        ExecFileErrorCode.Timeout,
+        `Process timed out after ${options.timeout}ms`,
+      );
+    }, options.timeout);
+  }
+
+  private static finish(
+    context: ExecContext,
+    options: ExecFileOptions,
+    callback: () => void,
+  ): void {
+    if (context.settled) return;
+
+    context.settled = true;
+    this.cleanup(context, options);
+    callback();
+  }
+
+  private static cleanup(context: ExecContext, options: ExecFileOptions): void {
+    if (context.timeoutId) {
+      clearTimeout(context.timeoutId);
+    }
+
+    options.abortSignal?.removeEventListener('abort', () => {});
+    context.child.stdout?.removeAllListeners('data');
+    context.child.stderr?.removeAllListeners('data');
+  }
+
+  private static collectOutput(
+    stream: StreamType,
+    chunk: Buffer,
+    output: OutputBuffer,
+  ): void {
+    output[stream].push(chunk);
+
+    if (stream === StreamType.STDOUT) {
+      output.stdoutBytes += chunk.byteLength;
+      return;
+    }
+
+    output.stderrBytes += chunk.byteLength;
+  }
+
+  private static createOutputBuffer(): OutputBuffer {
+    return {
+      stdout: [],
+      stderr: [],
+      stdoutBytes: 0,
+      stderrBytes: 0,
+    };
+  }
+
+  private static kill(child: ChildProcess): void {
+    if (!child.pid || child.killed) return;
+
+    if (process.platform === 'win32') {
+      child.kill('SIGKILL');
+      return;
+    }
+
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      child.kill('SIGKILL');
+    }
+  }
+
+  private static throwIfAlreadyAborted(abortSignal?: AbortSignal): void {
+    if (!abortSignal?.aborted) return;
+
+    throw this.createError(
+      ExecFileErrorCode.Abort,
+      'The operation was aborted',
+      this.createOutputBuffer(),
+    );
+  }
+
+  private static createError(
+    code: ExecFileErrorCode,
+    message: string,
+    output: OutputBuffer,
+  ): ExecFileError {
+    const error = new Error(message) as ExecFileError;
+
+    error.code = code;
+    error.stdout = this.readOutput(output.stdout);
+    error.stderr = this.readOutput(output.stderr);
+
+    return error;
+  }
+
+  private static readOutput(chunks: Buffer[]): string {
+    return Buffer.concat(chunks).toString('utf8');
   }
 }

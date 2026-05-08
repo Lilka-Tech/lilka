@@ -3,40 +3,26 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import rawBody from 'fastify-raw-body';
 import { Logger } from 'nestjs-pino';
-import type { CreateNestAppOptions } from '../types/nest-options.type';
 
 export class CreateNestAppHelper {
-  static async create<TModule>(module: TModule, options: CreateNestAppOptions = {}): Promise<NestFastifyApplication> {
+  static async create<TModule>(module: TModule): Promise<NestFastifyApplication> {
     const app = await NestFactory.create<NestFastifyApplication>(module as Parameters<typeof NestFactory.create>[0], new FastifyAdapter(), {
-      bufferLogs: options.bufferLogs ?? true,
+      bufferLogs: true,
     });
 
     await app.register(rawBody, {
       field: 'rawBody',
       global: false,
       routes: ['/webhook/stripe'],
-      runFirst: true,
     });
 
-    app.useLogger(options.logLevels ?? app.get(Logger));
+    app.useLogger(app.get(Logger));
 
     app.enableCors({
       origin: true,
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
       credentials: true,
     });
-
-    if (!options.disableValidationPipe) {
-      app.useGlobalPipes(
-        new ValidationPipe({
-          whitelist: true,
-          transform: true,
-          forbidNonWhitelisted: false,
-        }),
-      );
-    }
-
-    await options.configure?.(app);
 
     return app;
   }
