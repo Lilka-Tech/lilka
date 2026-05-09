@@ -1,92 +1,85 @@
 import type { UUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
-
-const AGENT_RELATIONS = ['model', 'model.provider', 'skills'] as const;
-const AGENT_EXPORT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group'] as const;
 
 @Injectable()
 export class AgentRepository {
+  private readonly AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group', 'toolCallPermissions', 'toolCallPermissions.tool'] as const;
+
   constructor(
     @InjectRepository(AgentEntity)
     private readonly repository: Repository<AgentEntity>,
     private readonly logger: PinoLogger,
   ) {}
 
-  async findAll(): Promise<AgentEntity[]> {
+  async findAllAgents(): Promise<AgentEntity[]> {
     this.logger.info('Querying all agents');
 
-    const agents = await this.repository.find({ relations: [...AGENT_RELATIONS] });
+    const agents = await this.repository.find({ relations: [...this.AGENT_RELATIONS] });
 
     this.logger.info(`Found ${agents.length} agents`);
 
     return agents;
   }
 
-  async findById(id: string): Promise<AgentEntity | null> {
+  async findAgentById(id: string): Promise<AgentEntity> {
     this.logger.info(`Querying agent with id ${id}`);
 
     const agent = await this.repository.findOne({
       where: { id: id as UUID },
-      relations: [...AGENT_RELATIONS],
+      relations: [...this.AGENT_RELATIONS],
     });
 
-    this.logger.info(`Agent with id ${id} ${agent ? 'found' : 'not found'}`);
+    if (!agent) {
+      this.logger.info(`Agent with id ${id} not found`);
+      throw new NotFoundException(`Agent with id ${id} not found`);
+    }
+
+    this.logger.info(`Agent with id ${id} found`);
 
     return agent;
   }
 
-  async findByIdBare(id: string): Promise<AgentEntity | null> {
-    this.logger.info(`Querying bare agent with id ${id}`);
-
-    const agent = await this.repository.findOne({ where: { id: id as UUID } });
-
-    this.logger.info(`Bare agent with id ${id} ${agent ? 'found' : 'not found'}`);
-
-    return agent;
-  }
-
-  async findByIdWithExportRelations(id: string): Promise<AgentEntity | null> {
-    this.logger.info(`Querying export agent with id ${id}`);
-
-    const agent = await this.repository.findOne({
-      where: { id: id as UUID },
-      relations: [...AGENT_EXPORT_RELATIONS],
-    });
-
-    this.logger.info(`Export agent with id ${id} ${agent ? 'found' : 'not found'}`);
-
-    return agent;
-  }
-
-  create(data: Partial<AgentEntity>): AgentEntity {
-    this.logger.info(`Creating agent draft with data ${JSON.stringify(data)}`);
-
-    const agent = this.repository.create(data);
-
-    this.logger.info(`Agent draft for ${data.name ?? 'unknown'} created`);
-
-    return agent;
-  }
-
-  async save(agent: AgentEntity): Promise<AgentEntity> {
-    this.logger.info(`Saving agent ${agent.id ?? agent.name}`);
+  async createAgent(agent: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+    this.logger.info(`Creating agent with data ${JSON.stringify(agent)}`);
 
     const result = await this.repository.save(agent);
 
-    this.logger.info(`Agent ${result.id} saved`);
+    this.logger.info(`Agent ${result.id} created`);
 
     return result;
   }
 
-  async remove(agent: AgentEntity): Promise<void> {
-    this.logger.info(`Removing agent ${agent.id}`);
+  async deleteAgent(id: UUID): Promise<AgentEntity> {
+    this.logger.info(`Deleting agent with id ${id}`);
 
-    await this.repository.remove(agent);
+    const agent = await this.findAgentById(id);
 
-    this.logger.info(`Agent ${agent.id} removed`);
+    if (!agent) {
+      this.logger.info(`Agent with id ${id} not found`);
+      throw new NotFoundException(`Agent with id ${id} not found`);
+    }
+
+    await this.repository.delete(id);
+
+    this.logger.info(`Agent with id ${id} deleted`);
+
+    return agent;
+  }
+
+  async updateAgent(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
+    this.logger.info(`Updating agent with id ${id}`);
+
+    await this.repository.update(
+      id,
+      data as QueryDeepPartialEntity<AgentEntity>
+    );
+
+    this.logger.info(`Agent ${id} updated`);
+
+    return await this.findAgentById(id);
   }
 }

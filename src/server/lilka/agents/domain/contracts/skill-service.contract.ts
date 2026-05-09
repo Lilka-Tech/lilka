@@ -1,5 +1,6 @@
-import type { AgentEntity } from '../entities/agent.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { UUID } from 'node:crypto';
 
 export abstract class SkillServiceContract {
-  abstract findByIds(ids: string[]): Promise<AgentEntity[]>;
+  abstract findByIds(ids: UUID[]): Promise<SkillEntity[]>;
 }

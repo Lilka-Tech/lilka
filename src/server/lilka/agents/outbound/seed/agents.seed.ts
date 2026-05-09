@@ -4,11 +4,11 @@ import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { DEFAULT_SYSTEM_PROMPT, TURBO_SYSTEM_PROMPT } from './agent-system.prompts';
 
-export const DEFAULT_AGENT_NAME = 'General Assistant';
-export const TURBO_AGENT_NAME = 'Turbo';
-
 @Injectable()
 export class AgentSeed implements OnApplicationBootstrap {
+  private readonly DEFAULT_AGENT_NAME = 'Lilka';
+  private readonly TURBO_AGENT_NAME = 'Turbo';
+
   constructor(
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly createAgentUseCase: CreateAgentUseCase,
@@ -22,7 +22,7 @@ export class AgentSeed implements OnApplicationBootstrap {
 
   private async seedDefaultAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === DEFAULT_AGENT_NAME);
+    const existing = agents.find((a) => a.name === this.DEFAULT_AGENT_NAME);
 
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
@@ -32,7 +32,7 @@ export class AgentSeed implements OnApplicationBootstrap {
     }
 
     await this.createAgentUseCase.execute({
-      name: DEFAULT_AGENT_NAME,
+      name: this.DEFAULT_AGENT_NAME,
       description: 'General-purpose assistant agent. Answers questions, helps with tasks, and runs commands.',
       systemPrompt: DEFAULT_SYSTEM_PROMPT,
       temperature: 0.7,
@@ -41,7 +41,7 @@ export class AgentSeed implements OnApplicationBootstrap {
 
   private async seedTurboAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === TURBO_AGENT_NAME);
+    const existing = agents.find((a) => a.name === this.TURBO_AGENT_NAME);
 
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
@@ -51,7 +51,7 @@ export class AgentSeed implements OnApplicationBootstrap {
     }
 
     await this.createAgentUseCase.execute({
-      name: TURBO_AGENT_NAME,
+      name: this.TURBO_AGENT_NAME,
       description: 'Middleware agent that interacts with the main assistant like a human expert would, iterating until reaching the best result.',
       systemPrompt: TURBO_SYSTEM_PROMPT,
       temperature: 0.4,
