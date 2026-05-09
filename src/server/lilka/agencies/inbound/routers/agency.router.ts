@@ -1,14 +1,17 @@
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { PinoLogger } from 'nestjs-pino';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { AgencyEntity } from '../../domain/entities/agency.entity';
+import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
+import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
+import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
+import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
+import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
 import {
-  AgencyListResponse,
   AgencyListResponseSchema,
-  AgencyResponse,
   AgencyResponseSchema,
   CreateAgencyInput,
   CreateAgencySchema,
   DeleteAgencyInput,
-  DeleteAgencyResponse,
   DeleteAgencyResponseSchema,
   DeleteAgencySchema,
   QueryAgencyByIdInput,
@@ -16,12 +19,6 @@ import {
   UpdateAgencyInput,
   UpdateAgencySchema,
 } from '../dtos/agency.dto';
-import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
-import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
-import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
-import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
-import { UpdateAgencyUseCase } from '../../domain/use-cases/update-agency.use-case';
-import { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Router()
 export class AgencyRouter {

@@ -25,8 +25,7 @@ export class AgentSeed implements OnApplicationBootstrap {
     const existing = agents.find((a) => a.name === DEFAULT_AGENT_NAME);
 
     if (existing) {
-      await this.updateAgentUseCase.execute({
-        id: existing.id,
+      await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: DEFAULT_SYSTEM_PROMPT,
       });
       return;
@@ -45,8 +44,7 @@ export class AgentSeed implements OnApplicationBootstrap {
     const existing = agents.find((a) => a.name === TURBO_AGENT_NAME);
 
     if (existing) {
-      await this.updateAgentUseCase.execute({
-        id: existing.id,
+      await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: TURBO_SYSTEM_PROMPT,
       });
       return;

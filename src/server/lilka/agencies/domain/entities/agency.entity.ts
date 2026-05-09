@@ -1,19 +1,13 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import {
-  Entity,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  type Relation,
-} from 'typeorm';
+import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
-import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
 // TODO: CHANGE EMOJI TO ICON AND ADD AGENCY IMAGE - AS NOTION HAS COVER FOR EACH PAGE
 @Entity()

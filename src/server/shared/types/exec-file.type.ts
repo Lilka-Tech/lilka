@@ -1,4 +1,4 @@
-import { ChildProcess } from "node:child_process";
+import { ChildProcess } from 'node:child_process';
 
 export interface ExecFileOptions {
   timeout?: number;
@@ -22,8 +22,7 @@ export const ExecFileErrorCode = {
   MaxBuffer: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
 } as const;
 
-export type ExecFileErrorCode =
-  typeof ExecFileErrorCode[keyof typeof ExecFileErrorCode];
+export type ExecFileErrorCode = (typeof ExecFileErrorCode)[keyof typeof ExecFileErrorCode];
 
 export type ExecFileError = Error & {
   code: ExecFileErrorCode;

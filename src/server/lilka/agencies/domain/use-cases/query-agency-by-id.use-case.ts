@@ -1,8 +1,8 @@
-import type { UUID } from "node:crypto";
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
-import { AgencyEntity } from "../entities/agency.entity";
 
 @Injectable()
 export class QueryAgencyByIdUseCase {

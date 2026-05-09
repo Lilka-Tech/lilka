@@ -1,17 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
-import { AgentRepository, type AgentWithToolPermissions } from '../repositories/agent.repository';
+import { AgentRepository } from '../repositories/agent.repository';
+import { AgentPermissionRepository, type AgentWithPermissions } from '../repositories/agent-permission.repository';
 
 @Injectable()
 export class QueryAgentByIdUseCase {
   constructor(
-    private readonly agentsRepository: AgentRepository,
     private readonly logger: PinoLogger,
+    private readonly agentRepository: AgentRepository,
+    private readonly agentPermissionRepository: AgentPermissionRepository,
   ) {}
 
-  async execute(id: string): Promise<Result<AgentWithToolPermissions | null>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, () => this.agentsRepository.findById(id));
+  async execute(id: string): Promise<AgentWithPermissions | null> {
+    this.logger.info(`Querying agent with id ${id}`);
+
+    const agent = await this.agentRepository.findById(id);
+    if (!agent) {
+      this.logger.info(`Agent with id ${id} not found`);
+      return null;
+    }
+
+    const [result] = await this.agentPermissionRepository.hydratePermissions([agent]);
+
+    this.logger.info(`Agent with id ${id} found`);
+
+    return result;
   }
 }

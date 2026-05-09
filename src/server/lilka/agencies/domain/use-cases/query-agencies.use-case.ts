@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgencyRepository } from '../repositories/agency.repository';
 import { AgencyEntity } from '../entities/agency.entity';
+import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
 export class QueryAgenciesUseCase {

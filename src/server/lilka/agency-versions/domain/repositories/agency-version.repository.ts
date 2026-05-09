@@ -3,9 +3,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial, Repository } from 'typeorm';
-import { AgencyVersionEntity } from '../entities/agency-version.entity';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { AgencyVersionEntity } from '../entities/agency-version.entity';
 
 @Injectable()
 export class AgencyVersionRepository {
@@ -74,10 +74,7 @@ export class AgencyVersionRepository {
 
     const { id: _id, version: _version, ...updateData } = data;
 
-    await this.repository.update(
-      id,
-      updateData as QueryDeepPartialEntity<AgencyVersionEntity>
-    );
+    await this.repository.update(id, updateData as QueryDeepPartialEntity<AgencyVersionEntity>);
 
     this.logger.info(`Version ${id} updated`);
 

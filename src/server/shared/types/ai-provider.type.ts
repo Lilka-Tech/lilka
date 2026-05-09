@@ -25,8 +25,4 @@ export type AiModelConfig = {
   };
 };
 
-export type ProviderFactory = (
-  modelName: string,
-  apiKey: string,
-  baseUrl: string,
-) => LanguageModel;
+export type ProviderFactory = (modelName: string, apiKey: string, baseUrl: string) => LanguageModel;

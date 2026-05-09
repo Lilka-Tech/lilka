@@ -2,8 +2,8 @@ import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { StepResponseSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { StepResponseSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const AgencySchemas = createEntitySchemas(AgencyEntity, {
@@ -38,11 +38,12 @@ export const DeleteAgencyResponseSchema = z.object({
 const FullAgencySchema = AgencySchemas.full;
 
 export const AgencyResponseSchema = AgencySchemas.full.extend({
-  parentAgency: z.lazy(() => FullAgencySchema).nullable().optional(),
-  childAgencies: z.array(z.lazy(() => FullAgencySchema)).optional(),
-  steps: z
-    .array(z.lazy(() => StepResponseSchema.omit({ agency: true, subAgency: true })))
+  parentAgency: z
+    .lazy(() => FullAgencySchema)
+    .nullable()
     .optional(),
+  childAgencies: z.array(z.lazy(() => FullAgencySchema)).optional(),
+  steps: z.array(z.lazy(() => StepResponseSchema.omit({ agency: true, subAgency: true }))).optional(),
 });
 
 export const AgencyListResponseSchema = z.array(AgencyResponseSchema);

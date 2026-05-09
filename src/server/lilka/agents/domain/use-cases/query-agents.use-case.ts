@@ -1,24 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
+import { AgentPermissionRepository, type AgentWithPermissions } from '../repositories/agent-permission.repository';
 
 @Injectable()
 export class QueryAgentsUseCase {
   constructor(
-    private readonly agentsRepository: AgentRepository,
     private readonly logger: PinoLogger,
+    private readonly agentRepository: AgentRepository,
+    private readonly agentPermissionRepository: AgentPermissionRepository,
   ) {}
 
-  async execute(): Promise<AgentEntity[]> {
-    this.logger.info(`input=${JSON.stringify({})}`);
-    try {
-      const agents = await this.agentsRepository.findAll();
-      this.logger.info(`completed`);
-      return agents;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(): Promise<AgentWithPermissions[]> {
+    this.logger.info('Querying agents');
+
+    const agents = await this.agentRepository.findAll();
+    const result = await this.agentPermissionRepository.hydratePermissions(agents);
+
+    this.logger.info(`Agents found: ${result.length}`);
+
+    return result;
   }
 }

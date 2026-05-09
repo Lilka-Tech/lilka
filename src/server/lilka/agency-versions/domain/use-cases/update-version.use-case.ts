@@ -1,9 +1,9 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { DeepPartial } from 'typeorm';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
 import { AgencyVersionRepository } from '../repositories/agency-version.repository';
-import { DeepPartial } from 'typeorm';
 
 @Injectable()
 export class UpdateVersionUseCase {

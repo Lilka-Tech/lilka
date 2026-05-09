@@ -1,4 +1,4 @@
-import { Dispatcher } from "undici";
+import { Dispatcher } from 'undici';
 
 export interface HttpRequestOptions {
   url: string;
@@ -15,8 +15,4 @@ export interface HttpResponse<T> {
   body: T;
 }
 
-export type UndiciRequestOptions = Omit<
-  Dispatcher.RequestOptions,
-  'origin' | 'path' | 'method'
-> &
-  Partial<Pick<Dispatcher.RequestOptions, 'method'>>;
+export type UndiciRequestOptions = Omit<Dispatcher.RequestOptions, 'origin' | 'path' | 'method'> & Partial<Pick<Dispatcher.RequestOptions, 'method'>>;

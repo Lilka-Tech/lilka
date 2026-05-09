@@ -16,7 +16,9 @@ export class AgencyRepository {
   async findAll(): Promise<AgencyEntity[]> {
     this.logger.info('Querying all agencies');
 
-    const agencies = await this.repository.find({ relations: ['parentAgency', 'childAgencies', 'steps'] });
+    const agencies = await this.repository.find({
+      relations: ['parentAgency', 'childAgencies', 'steps'],
+    });
 
     this.logger.info(`Found ${agencies.length} agencies`);
 
