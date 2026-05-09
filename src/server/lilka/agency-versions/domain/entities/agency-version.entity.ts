@@ -3,9 +3,9 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, ManyToOne, PrimaryGeneratedColumn, Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { CreateAgencySchema, FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { CreateAgencySchema, FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 @Entity()
 export class AgencyVersionEntity {

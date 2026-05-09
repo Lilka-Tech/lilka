@@ -1,6 +1,6 @@
-import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 
 @Injectable()
 export class EnvAdapter {

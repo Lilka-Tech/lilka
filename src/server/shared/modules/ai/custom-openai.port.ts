@@ -1,18 +1,12 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { Injectable } from '@nestjs/common';
+import { LanguageModel } from 'ai';
 import { AuthFieldTarget } from '../../enums/auth/auth-field-target.enum';
 import { CustomProviderAuth, ProviderAuthField } from '../../types/ai-provider.type';
-import { LanguageModel } from 'ai';
-import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class CustomOpenAiCompatibleProviderFactory {
-  create(params: {
-    modelName: string;
-    providerName: string;
-    baseUrl: string;
-    apiKey: string;
-    authFields: ProviderAuthField[];
-  }): LanguageModel {
+  create(params: { modelName: string; providerName: string; baseUrl: string; apiKey: string; authFields: ProviderAuthField[] }): LanguageModel {
     const auth = this.buildAuth(params.authFields, params.apiKey);
 
     return createOpenAICompatible({
@@ -28,10 +22,7 @@ export class CustomOpenAiCompatibleProviderFactory {
     }).chatModel(params.modelName);
   }
 
-  private buildAuth(
-    authFields: ProviderAuthField[],
-    apiKey: string,
-  ): CustomProviderAuth {
+  private buildAuth(authFields: ProviderAuthField[], apiKey: string): CustomProviderAuth {
     const auth = this.createEmptyAuth(authFields.length === 0 && Boolean(apiKey));
 
     for (const field of authFields) {
@@ -50,19 +41,13 @@ export class CustomOpenAiCompatibleProviderFactory {
     };
   }
 
-  private applyAuthField(
-    auth: CustomProviderAuth,
-    field: ProviderAuthField,
-  ): void {
+  private applyAuthField(auth: CustomProviderAuth, field: ProviderAuthField): void {
     const target = this.getAuthTarget(auth, field.target);
 
     target[field.name] = `${field.prefix ?? ''}${field.value}`;
   }
 
-  private getAuthTarget(
-    auth: CustomProviderAuth,
-    target: AuthFieldTarget,
-  ): Record<string, string> {
+  private getAuthTarget(auth: CustomProviderAuth, target: AuthFieldTarget): Record<string, string> {
     return {
       [AuthFieldTarget.HEADER]: auth.headers,
       [AuthFieldTarget.QUERY]: auth.queryParams,

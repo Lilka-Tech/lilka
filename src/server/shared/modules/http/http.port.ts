@@ -1,9 +1,9 @@
 import { Injectable, RequestMethod } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type Dispatcher, request } from 'undici';
+import { ResultHelper } from '../../helpers/result.helper';
 import { HttpRequestOptions, HttpResponse, UndiciRequestOptions } from '../../types/http-port.type';
 import { Result } from '../../types/result-helper.type';
-import { ResultHelper } from '../../helpers/result.helper';
 
 @Injectable()
 export class HttpPort {
@@ -29,17 +29,12 @@ export class HttpPort {
     return this.makeRequest<T>(RequestMethod.DELETE, options);
   }
 
-  private async makeRequest<T>(
-    method: RequestMethod,
-    options: HttpRequestOptions,
-  ): Promise<Result<HttpResponse<T>>> {
+  private async makeRequest<T>(method: RequestMethod, options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
     const url = this.buildUrlWithQuery(options.url, options.query);
 
     this.logRequest(method, url, options);
 
-    const [response, error] = await ResultHelper.execute(() =>
-      request(url, this.buildRequestOptions(method, options)),
-    );
+    const [response, error] = await ResultHelper.execute(() => request(url, this.buildRequestOptions(method, options)));
 
     if (error || !response) {
       return this.handleFailure<T>(url, options, error);
@@ -48,10 +43,7 @@ export class HttpPort {
     return this.handleSuccess<T>(response);
   }
 
-  private buildRequestOptions(
-    method: RequestMethod,
-    options: HttpRequestOptions,
-  ): UndiciRequestOptions {
+  private buildRequestOptions(method: RequestMethod, options: HttpRequestOptions): UndiciRequestOptions {
     return {
       method: this.getHttpMethodName(method),
       headers: {
@@ -67,15 +59,10 @@ export class HttpPort {
     return RequestMethod[method];
   }
 
-  private async handleSuccess<T>(
-    response: Dispatcher.ResponseData,
-  ): Promise<Result<HttpResponse<T>>> {
+  private async handleSuccess<T>(response: Dispatcher.ResponseData): Promise<Result<HttpResponse<T>>> {
     const body = await this.parseResponseBody<T>(response);
 
-    this.logger.debug(
-      { statusCode: response.statusCode },
-      'HTTP response',
-    );
+    this.logger.debug({ statusCode: response.statusCode }, 'HTTP response');
 
     const result: HttpResponse<T> = {
       statusCode: response.statusCode,
@@ -88,25 +75,15 @@ export class HttpPort {
     return [result, null];
   }
 
-  private handleFailure<T>(
-    url: string,
-    options: HttpRequestOptions,
-    error: Error | null,
-  ): Result<HttpResponse<T>> {
+  private handleFailure<T>(url: string, options: HttpRequestOptions, error: Error | null): Result<HttpResponse<T>> {
     const failure = error ?? new Error('HTTP request failed');
 
-    this.logger[options.failureLogLevel ?? 'error'](
-      { error: failure, url },
-      'HTTP request failed',
-    );
+    this.logger[options.failureLogLevel ?? 'error']({ error: failure, url }, 'HTTP request failed');
 
     return [null, failure];
   }
 
-  private buildUrlWithQuery(
-    baseUrl: string,
-    query?: Record<string, string | number | boolean>,
-  ): string {
+  private buildUrlWithQuery(baseUrl: string, query?: Record<string, string | number | boolean>): string {
     if (!query || Object.keys(query).length === 0) {
       return baseUrl;
     }
@@ -120,9 +97,7 @@ export class HttpPort {
     return url.toString();
   }
 
-  private async parseResponseBody<T>(
-    response: Dispatcher.ResponseData,
-  ): Promise<T> {
+  private async parseResponseBody<T>(response: Dispatcher.ResponseData): Promise<T> {
     const text = await response.body.text();
 
     if (!text) {
@@ -152,11 +127,7 @@ export class HttpPort {
     return AbortSignal.timeout(timeout);
   }
 
-  private logRequest(
-    method: RequestMethod,
-    url: string,
-    options: HttpRequestOptions,
-  ): void {
+  private logRequest(method: RequestMethod, url: string, options: HttpRequestOptions): void {
     this.logger.debug(
       {
         method: this.getHttpMethodName(method),
@@ -170,9 +141,7 @@ export class HttpPort {
     );
   }
 
-  private logResponse<T>(
-    response: HttpResponse<T>,
-  ): void {
+  private logResponse<T>(response: HttpResponse<T>): void {
     this.logger.debug(
       {
         statusCode: response.statusCode,

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgencyEntity } from '../entities/agency.entity';
-import { AgencyRepository } from '../repositories/agency.repository';
 import { DeepPartial } from 'typeorm';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
+import { AgencyEntity } from '../entities/agency.entity';
+import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
 export class CreateAgencyUseCase {

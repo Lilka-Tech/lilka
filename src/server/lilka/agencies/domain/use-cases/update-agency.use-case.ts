@@ -1,10 +1,10 @@
+import { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgencyEntity } from '../entities/agency.entity';
-import { AgencyRepository } from '../repositories/agency.repository';
-import { UUID } from 'node:crypto';
 import { DeepPartial } from 'typeorm';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
+import { AgencyEntity } from '../entities/agency.entity';
+import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
 export class UpdateAgencyUseCase {
@@ -15,7 +15,6 @@ export class UpdateAgencyUseCase {
   ) {}
 
   async execute(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
-
     this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
 
     const agency = await this.agencyRepository.update(id, data);

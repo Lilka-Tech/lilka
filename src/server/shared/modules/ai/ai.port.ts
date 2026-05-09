@@ -39,17 +39,10 @@ export class AiPort {
       return this.createCustomModel(model, providerName);
     }
 
-    return factory(
-      model.name,
-      model.provider.apiKey,
-      model.provider.baseUrl,
-    );
+    return factory(model.name, model.provider.apiKey, model.provider.baseUrl);
   }
 
-  private createCustomModel(
-    model: AiModelConfig,
-    providerName: string,
-  ): LanguageModel {
+  private createCustomModel(model: AiModelConfig, providerName: string): LanguageModel {
     return this.customOpenAiCompatibleProviderFactory.create({
       modelName: model.name,
       providerName,
@@ -64,59 +57,41 @@ export class AiPort {
   }
 
   private readonly providerFactories: Record<string, ProviderFactory> = {
-    [ProviderName.OPENAI]: (modelName, apiKey) =>
-      createOpenAI({ apiKey })(modelName),
+    [ProviderName.OPENAI]: (modelName, apiKey) => createOpenAI({ apiKey })(modelName),
 
-    [ProviderName.ANTHROPIC]: (modelName, apiKey) =>
-      createAnthropic({ apiKey })(modelName),
+    [ProviderName.ANTHROPIC]: (modelName, apiKey) => createAnthropic({ apiKey })(modelName),
 
-    [ProviderName.GOOGLE]: (modelName, apiKey) =>
-      createGoogleGenerativeAI({ apiKey })(modelName),
+    [ProviderName.GOOGLE]: (modelName, apiKey) => createGoogleGenerativeAI({ apiKey })(modelName),
 
-    [ProviderName.TOGETHER]: (modelName, apiKey) =>
-      createTogetherAI({ apiKey })(modelName),
+    [ProviderName.TOGETHER]: (modelName, apiKey) => createTogetherAI({ apiKey })(modelName),
 
-    [ProviderName.REPLICATE]: (modelName, apiKey) =>
-      createReplicate({ apiToken: apiKey }).languageModel(modelName),
+    [ProviderName.REPLICATE]: (modelName, apiKey) => createReplicate({ apiToken: apiKey }).languageModel(modelName),
 
-    [ProviderName.GROQ]: (modelName, apiKey) =>
-      createGroq({ apiKey })(modelName),
+    [ProviderName.GROQ]: (modelName, apiKey) => createGroq({ apiKey })(modelName),
 
-    [ProviderName.MISTRAL]: (modelName, apiKey) =>
-      createMistral({ apiKey })(modelName),
+    [ProviderName.MISTRAL]: (modelName, apiKey) => createMistral({ apiKey })(modelName),
 
-    [ProviderName.COHERE]: (modelName, apiKey) =>
-      createCohere({ apiKey })(modelName),
+    [ProviderName.COHERE]: (modelName, apiKey) => createCohere({ apiKey })(modelName),
 
-    [ProviderName.HUGGINGFACE]: (modelName, apiKey) =>
-      createHuggingFace({ apiKey })(modelName),
+    [ProviderName.HUGGINGFACE]: (modelName, apiKey) => createHuggingFace({ apiKey })(modelName),
 
-    [ProviderName.OLLAMA]: (modelName, _apiKey, baseUrl) =>
-      createOllama({ baseURL: baseUrl })(modelName),
+    [ProviderName.OLLAMA]: (modelName, _apiKey, baseUrl) => createOllama({ baseURL: baseUrl })(modelName),
 
-    [ProviderName.LMSTUDIO]: (modelName, apiKey, baseUrl) =>
-      createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
+    [ProviderName.LMSTUDIO]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
 
-    [ProviderName.LLAMACPP]: (modelName, apiKey, baseUrl) =>
-      createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
+    [ProviderName.LLAMACPP]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
 
-    [ProviderName.VLLM]: (modelName, apiKey, baseUrl) =>
-      createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
+    [ProviderName.VLLM]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
 
-    [ProviderName.GROK]: (modelName, apiKey) =>
-      createXai({ apiKey })(modelName),
+    [ProviderName.GROK]: (modelName, apiKey) => createXai({ apiKey })(modelName),
 
-    [ProviderName.DEEPSEEK]: (modelName, apiKey) =>
-      createDeepSeek({ apiKey })(modelName),
+    [ProviderName.DEEPSEEK]: (modelName, apiKey) => createDeepSeek({ apiKey })(modelName),
 
-    [ProviderName.PERPLEXITY]: (modelName, apiKey) =>
-      createPerplexity({ apiKey })(modelName),
+    [ProviderName.PERPLEXITY]: (modelName, apiKey) => createPerplexity({ apiKey })(modelName),
 
-    [ProviderName.FIREWORKS]: (modelName, apiKey) =>
-      createFireworks({ apiKey })(modelName),
+    [ProviderName.FIREWORKS]: (modelName, apiKey) => createFireworks({ apiKey })(modelName),
 
-    [ProviderName.CEREBRAS]: (modelName, apiKey) =>
-      createCerebras({ apiKey })(modelName),
+    [ProviderName.CEREBRAS]: (modelName, apiKey) => createCerebras({ apiKey })(modelName),
 
     [ProviderName.SAMBANOVA]: (modelName, apiKey, baseUrl) =>
       createOpenAICompatible({
@@ -125,10 +100,8 @@ export class AiPort {
         baseURL: baseUrl,
       }).chatModel(modelName),
 
-    [ProviderName.OPENROUTER]: (modelName, apiKey) =>
-      createOpenRouter({ apiKey })(modelName),
+    [ProviderName.OPENROUTER]: (modelName, apiKey) => createOpenRouter({ apiKey })(modelName),
 
-    [ProviderName.OPENCODE]: (modelName, apiKey, baseUrl) =>
-      createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
+    [ProviderName.OPENCODE]: (modelName, apiKey, baseUrl) => createOpenAI({ apiKey, baseURL: baseUrl }).chat(modelName),
   };
 }

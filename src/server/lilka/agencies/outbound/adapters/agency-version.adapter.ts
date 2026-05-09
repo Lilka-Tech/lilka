@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
-import { UpdateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/update-version.use-case';
 import { DeepPartial } from 'typeorm';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { AgencyEntity } from '../../domain/entities/agency.entity';
+import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { GetCurrentVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/get-current-version.use-case';
+import { UpdateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/update-version.use-case';
 import { AgencyVersionContract } from '../../domain/contracts/agency-version.contract';
+import { AgencyEntity } from '../../domain/entities/agency.entity';
 
 @Injectable()
 export class AgencyVersionAdapter implements AgencyVersionContract {

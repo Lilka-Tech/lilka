@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
+import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
 import { AgencyEntity } from './domain/entities/agency.entity';
 import { AgencyRepository } from './domain/repositories/agency.repository';
 import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
@@ -9,8 +11,6 @@ import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.us
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
 import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
-import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
-import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgencyEntity]), AgencyVersionsModule],
@@ -25,7 +25,7 @@ import { AgencyVersionsModule } from '../agency-versions/agency-versions.module'
     {
       provide: AgencyVersionContract,
       useClass: AgencyVersionAdapter,
-    }
+    },
   ],
 })
 export class AgencyModule {}

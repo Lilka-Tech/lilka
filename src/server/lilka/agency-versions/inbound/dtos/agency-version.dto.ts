@@ -56,7 +56,10 @@ const AgencyVersionShallowResponseSchema = AgencyVersionSchemas.full.omit({
 });
 
 export const AgencyVersionResponseSchema = AgencyVersionSchemas.full.extend({
-  parentAgency: z.lazy(() => AgencyResponseSchema).nullable().optional(),
+  parentAgency: z
+    .lazy(() => AgencyResponseSchema)
+    .nullable()
+    .optional(),
 });
 
 export const AgencyVersionListResponseSchema = z.array(AgencyVersionResponseSchema);

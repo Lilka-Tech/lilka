@@ -1,26 +1,33 @@
-import { Column, Entity, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod.schema';
+import { Entity, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class AgentEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
-  @Column()
+  @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @Column('text')
+  @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
 
-  @Column({ nullable: true })
+  @ZodColumn({ nullable: true }, NullableStringSchema)
   emoji?: string | null;
 
-  @Column('text')
+  @ZodColumn({ type: 'text' }, z.string().min(1))
   systemPrompt!: string;
 
   @ManyToOne(() => ModelEntity, { nullable: true })
-  model?: Relation<ModelEntity>;
+  model?: Relation<ModelEntity> | null;
 
   @ManyToMany(() => SkillEntity)
   @JoinTable({
@@ -30,18 +37,18 @@ export class AgentEntity {
   })
   skills!: Relation<SkillEntity>[];
 
-  @Column({ type: 'float', nullable: true })
-  temperature?: number;
+  @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
+  temperature?: number | null;
 
-  @Column({ nullable: true })
-  maxTokens?: number;
+  @ZodColumn({ nullable: true }, z.number().int().positive().nullable().optional())
+  maxTokens?: number | null;
 
-  @Column({ type: 'float', nullable: true })
-  topP?: number;
+  @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
+  topP?: number | null;
 
-  @Column({ type: 'float', nullable: true })
-  presencePenalty?: number;
+  @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
+  presencePenalty?: number | null;
 
-  @Column({ type: 'float', nullable: true })
-  frequencyPenalty?: number;
+  @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
+  frequencyPenalty?: number | null;
 }

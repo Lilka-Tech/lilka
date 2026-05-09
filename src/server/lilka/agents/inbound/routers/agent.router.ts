@@ -1,20 +1,28 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { z } from 'zod';
-import {
-  type CreateAgentInput,
-  MutationCreateAgentInput,
-  MutationUpdateAgentInput,
-  QueryAgentByIdInput,
-  type UpdateAgentInput,
-} from '@/server/lilka/agents/domain/dtos/agent.dto';
-import { AgentResponseDto } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
+import {
+  AgentListResponse,
+  AgentListResponseSchema,
+  AgentResponse,
+  AgentResponseSchema,
+  CreateAgentInput,
+  CreateAgentSchema,
+  DeleteAgentInput,
+  DeleteAgentResponse,
+  DeleteAgentResponseSchema,
+  DeleteAgentSchema,
+  QueryAgentByIdInput,
+  QueryAgentByIdResponseSchema,
+  QueryAgentByIdSchema,
+  UpdateAgentInput,
+  UpdateAgentResponseSchema,
+  UpdateAgentSchema,
+} from '../dtos/agent.dto';
 import { AgentFormatter } from '../formatters/agent.formatter';
 
 @Router({ alias: 'agentRouter' })
@@ -27,91 +35,64 @@ export class AgentRouter {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly agentFormatter: AgentFormatter,
-    private readonly domainErrorMapper: DomainErrorMapper,
   ) {}
 
   @Query({
-    output: AgentResponseDto.QueryAgentsOutput,
+    output: AgentListResponseSchema,
   })
-  async queryAgents() {
-    this.logger.info(`input={}`);
-    try {
-      const agents = await this.queryAgentsUseCase.execute();
-      const result = this.agentFormatter.toAgentListResponse(agents);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryAgents(): Promise<AgentListResponse> {
+    this.logger.info('Querying agents');
+
+    const agents = await this.queryAgentsUseCase.execute();
+
+    return this.agentFormatter.toAgentListResponse(agents);
   }
 
   @Query({
-    input: QueryAgentByIdInput,
-    output: AgentResponseDto.QueryAgentByIdOutput,
+    input: QueryAgentByIdSchema,
+    output: QueryAgentByIdResponseSchema,
   })
-  async queryAgentById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const [agent, err] = await this.queryAgentByIdUseCase.execute(data.id);
-      if (err) throw err;
-      const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryAgentById(@Input() data: QueryAgentByIdInput): Promise<AgentResponse | null> {
+    this.logger.info(`Querying agent with id ${data.id}`);
+
+    const agent = await this.queryAgentByIdUseCase.execute(data.id);
+
+    return agent ? this.agentFormatter.toAgentResponse(agent) : null;
   }
 
   @Mutation({
-    input: MutationCreateAgentInput,
-    output: AgentResponseDto.MutationCreateAgentOutput,
+    input: CreateAgentSchema,
+    output: AgentResponseSchema,
   })
-  async createAgent(@Input() data: CreateAgentInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const [agent, agentErr] = await this.domainErrorMapper.runMapped(() => this.createAgentUseCase.execute(data));
-      if (agentErr || !agent) throw agentErr || new Error('Failed to create agent');
-      const result = this.agentFormatter.toAgentResponse(agent);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async createAgent(@Input() data: CreateAgentInput): Promise<AgentResponse> {
+    this.logger.info(`Creating agent with name ${data.name}`);
+
+    const agent = await this.createAgentUseCase.execute(data);
+
+    return this.agentFormatter.toAgentResponse(agent);
   }
 
   @Mutation({
-    input: MutationUpdateAgentInput,
-    output: AgentResponseDto.MutationUpdateAgentOutput,
+    input: UpdateAgentSchema,
+    output: UpdateAgentResponseSchema,
   })
-  async updateAgent(@Input() data: UpdateAgentInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const agent = await this.domainErrorMapper.runMapped(() => this.updateAgentUseCase.execute(data));
-      const result = agent ? this.agentFormatter.toAgentResponse(agent) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async updateAgent(@Input() data: UpdateAgentInput): Promise<AgentResponse | null> {
+    this.logger.info(`Updating agent with id ${data.id}`);
+
+    const agent = await this.updateAgentUseCase.execute(data.id, data);
+
+    return agent ? this.agentFormatter.toAgentResponse(agent) : null;
   }
 
   @Mutation({
-    input: z.object({ id: z.string() }),
-    output: z.object({ success: z.boolean() }),
+    input: DeleteAgentSchema,
+    output: DeleteAgentResponseSchema,
   })
-  async deleteAgent(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      await this.deleteAgentUseCase.execute(data.id);
-      this.logger.info(`completed`);
-      return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async deleteAgent(@Input() data: DeleteAgentInput): Promise<DeleteAgentResponse> {
+    this.logger.info(`Deleting agent with id ${data.id}`);
+
+    await this.deleteAgentUseCase.execute(data.id);
+
+    return { success: true };
   }
 }
