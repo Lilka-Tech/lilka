@@ -1,10 +1,11 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
@@ -51,4 +52,7 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
   frequencyPenalty?: number | null;
+
+  @OneToMany(() => ToolCallPermissionEntity, (permission) => permission.agent)
+  toolCallPermissions!: Relation<ToolCallPermissionEntity>[];
 }
