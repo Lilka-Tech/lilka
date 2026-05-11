@@ -1,22 +1,26 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import {
-  type CreateCommandInput,
-  MutationCreateCommandInput,
-  MutationDeleteCommandInput,
-  MutationUpdateCommandInput,
-  QueryCommandByIdInput,
-  QueryCommandsByAgentInput,
-  type UpdateCommandInput,
-} from '@/server/lilka/commands/domain/dtos/command.dto';
-import { CommandResponseDto } from '@/server/lilka/commands/inbound/response-dtos/command.response-dto';
+import { CommandEntity } from '../../domain/entities/command.entity';
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from '../../domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from '../../domain/use-cases/query-command-by-id.use-case';
 import { QueryCommandsUseCase } from '../../domain/use-cases/query-commands.use-case';
-import { QueryCommandsByAgentUseCase } from '../../domain/use-cases/query-commands-by-agent.use-case';
+import { QueryCommandsByAgentIdUseCase } from '../../domain/use-cases/query-commands-by-agent-id.use-case';
 import { UpdateCommandUseCase } from '../../domain/use-cases/update-command.use-case';
-import { CommandFormatter } from '../formatters/command.formatter';
+import {
+  CommandListResponseSchema,
+  CommandResponseSchema,
+  type CreateCommandInput,
+  CreateCommandSchema,
+  type DeleteCommandInput,
+  DeleteCommandSchema,
+  type QueryCommandByIdInput,
+  QueryCommandByIdSchema,
+  type QueryCommandsByAgentInput,
+  QueryCommandsByAgentSchema,
+  type UpdateCommandInput,
+  UpdateCommandSchema,
+} from '../dtos/command.dto';
 
 @Router({ alias: 'commandRouter' })
 export class CommandRouter {
@@ -24,109 +28,69 @@ export class CommandRouter {
     private readonly logger: PinoLogger,
     private readonly queryCommandsUseCase: QueryCommandsUseCase,
     private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
-    private readonly queryCommandsByAgentUseCase: QueryCommandsByAgentUseCase,
+    private readonly queryCommandsByAgentIdUseCase: QueryCommandsByAgentIdUseCase,
     private readonly createCommandUseCase: CreateCommandUseCase,
     private readonly updateCommandUseCase: UpdateCommandUseCase,
     private readonly deleteCommandUseCase: DeleteCommandUseCase,
-    private readonly commandFormatter: CommandFormatter,
   ) {}
 
   @Query({
-    output: CommandResponseDto.QueryCommandsOutput,
+    output: CommandListResponseSchema,
   })
-  async queryCommands() {
-    this.logger.info(`input={}`);
-    try {
-      const commands = await this.queryCommandsUseCase.execute();
-      const result = this.commandFormatter.toCommandListResponse(commands);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryCommands(): Promise<CommandEntity[]> {
+    this.logger.info('Querying commands');
+
+    return await this.queryCommandsUseCase.execute();
   }
 
   @Query({
-    input: QueryCommandByIdInput,
-    output: CommandResponseDto.QueryCommandByIdOutput,
+    input: QueryCommandByIdSchema,
+    output: CommandResponseSchema,
   })
-  async queryCommandById(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      const command = await this.queryCommandByIdUseCase.execute(id);
-      const result = command ? this.commandFormatter.toCommandResponse(command) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryCommandById(@Input() input: QueryCommandByIdInput): Promise<CommandEntity> {
+    this.logger.info(`Querying command with id ${input.id}`);
+
+    return await this.queryCommandByIdUseCase.execute(input.id);
   }
 
   @Query({
-    input: QueryCommandsByAgentInput,
-    output: CommandResponseDto.QueryCommandsByAgentOutput,
+    input: QueryCommandsByAgentSchema,
+    output: CommandListResponseSchema,
   })
-  async queryCommandsByAgent(@Input() agentId: string) {
-    this.logger.info(`input=${JSON.stringify({ agentId })}`);
-    try {
-      const commands = await this.queryCommandsByAgentUseCase.execute(agentId);
-      const result = this.commandFormatter.toCommandListResponse(commands);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryCommandsByAgent(@Input() input: QueryCommandsByAgentInput): Promise<CommandEntity[]> {
+    this.logger.info(`Querying commands with agent id ${input.agentId}`);
+
+    return await this.queryCommandsByAgentIdUseCase.execute(input.agentId);
   }
 
   @Mutation({
-    input: MutationCreateCommandInput,
-    output: CommandResponseDto.MutationCreateCommandOutput,
+    input: CreateCommandSchema,
+    output: CommandResponseSchema,
   })
-  async createCommand(@Input() data: CreateCommandInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const command = await this.createCommandUseCase.execute(data);
-      const result = this.commandFormatter.toCommandResponse(command);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async createCommand(@Input() input: CreateCommandInput): Promise<CommandEntity> {
+    this.logger.info(`Creating command with name ${input.name}`);
+
+    return await this.createCommandUseCase.execute(input);
   }
 
   @Mutation({
-    input: MutationUpdateCommandInput,
-    output: CommandResponseDto.MutationUpdateCommandOutput,
+    input: UpdateCommandSchema,
+    output: CommandResponseSchema,
   })
-  async updateCommand(@Input() data: UpdateCommandInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const command = await this.updateCommandUseCase.execute(data);
-      const result = command ? this.commandFormatter.toCommandResponse(command) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async updateCommand(@Input() input: UpdateCommandInput): Promise<CommandEntity> {
+    this.logger.info(`Updating command with id ${input.id}`);
+
+    const { id, ...data } = input;
+    return await this.updateCommandUseCase.execute(id, data);
   }
 
   @Mutation({
-    input: MutationDeleteCommandInput,
-    output: CommandResponseDto.MutationDeleteCommandOutput,
+    input: DeleteCommandSchema,
+    output: CommandResponseSchema,
   })
-  async deleteCommand(@Input() id: string) {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      await this.deleteCommandUseCase.execute(id);
-      this.logger.info(`completed`);
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async deleteCommand(@Input() input: DeleteCommandInput): Promise<CommandEntity> {
+    this.logger.info(`Deleting command with id ${input.id}`);
+
+    return await this.deleteCommandUseCase.execute(input.id);
   }
 }

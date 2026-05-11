@@ -1,48 +1,29 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CommandServiceContract } from './domain/contracts/command-service.contract';
-
 import { CommandEntity } from './domain/entities/command.entity';
 import { CommandRepository } from './domain/repositories/command.repository';
 import { CreateCommandUseCase } from './domain/use-cases/create-command.use-case';
 import { DeleteCommandUseCase } from './domain/use-cases/delete-command.use-case';
 import { QueryCommandByIdUseCase } from './domain/use-cases/query-command-by-id.use-case';
 import { QueryCommandsUseCase } from './domain/use-cases/query-commands.use-case';
-import { QueryCommandsByAgentUseCase } from './domain/use-cases/query-commands-by-agent.use-case';
+import { QueryCommandsByAgentIdUseCase } from './domain/use-cases/query-commands-by-agent-id.use-case';
+import { QueryCommandsByAgentNamesUseCase } from './domain/use-cases/query-commands-by-agent-names.use-case';
 import { UpdateCommandUseCase } from './domain/use-cases/update-command.use-case';
-import { CommandFormatter } from './inbound/formatters/command.formatter';
 import { CommandRouter } from './inbound/routers/command.router';
-import { CommandAdapter } from './outbound/adapters/command.adapter';
 
 @Module({
   imports: [TypeOrmModule.forFeature([CommandEntity])],
-
   providers: [
     CommandRouter,
     CommandRepository,
     QueryCommandsUseCase,
     QueryCommandByIdUseCase,
-    QueryCommandsByAgentUseCase,
+    QueryCommandsByAgentIdUseCase,
+    QueryCommandsByAgentNamesUseCase,
     CreateCommandUseCase,
     UpdateCommandUseCase,
     DeleteCommandUseCase,
-    CommandFormatter,
-    CommandAdapter,
-
-    {
-      provide: CommandServiceContract,
-      useClass: CommandAdapter,
-    },
   ],
-  exports: [
-    QueryCommandsUseCase,
-    QueryCommandByIdUseCase,
-    QueryCommandsByAgentUseCase,
-    CreateCommandUseCase,
-    UpdateCommandUseCase,
-    DeleteCommandUseCase,
-    CommandServiceContract,
-    CommandRepository,
-  ],
+  exports: [QueryCommandsUseCase, QueryCommandByIdUseCase, QueryCommandsByAgentIdUseCase, QueryCommandsByAgentNamesUseCase, CreateCommandUseCase],
 })
 export class CommandsModule {}

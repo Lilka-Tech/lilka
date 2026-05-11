@@ -10,15 +10,13 @@ export class QueryCommandByIdUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(id: string): Promise<CommandEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      const command = await this.commandsRepository.findById(id);
-      this.logger.info(`completed`);
-      return command;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(id: string): Promise<CommandEntity> {
+    this.logger.info(`Querying command with id ${id}`);
+
+    const command = await this.commandsRepository.findCommandById(id);
+
+    this.logger.info(`Command with id ${id} found`);
+
+    return command;
   }
 }

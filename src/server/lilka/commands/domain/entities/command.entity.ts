@@ -1,30 +1,31 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-
-/**
- * Minimal structural reference to an Agent required by this module and its
- * downstream consumers (packages export reads cmd.agent.name). Avoids a
- * cross-module domain import of AgentEntity — TypeORM resolves the relation
- * by entity-name string at runtime.
- */
-interface AgentRef {
-  id: string;
-  name: string;
-}
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod.schema';
+import { Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class CommandEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
-  @Column()
+  @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @Column('text')
+  @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
 
-  @ManyToOne('AgentEntity')
-  agent!: Relation<AgentRef>;
+  @ZodColumn({ type: 'uuid' }, UuidSchema)
+  agentId!: UUID;
 
-  @Column('text', { nullable: true })
-  inputTemplate?: string;
+  @ManyToOne(() => AgentEntity)
+  @JoinColumn({ name: 'agentId' })
+  agent!: Relation<AgentEntity>;
+
+  @ZodColumn({ type: 'text', nullable: true }, NullableStringSchema)
+  inputTemplate?: string | null;
 }

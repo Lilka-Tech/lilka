@@ -11,14 +11,12 @@ export class QueryCommandsUseCase {
   ) {}
 
   async execute(): Promise<CommandEntity[]> {
-    this.logger.info(`input=${JSON.stringify({})}`);
-    try {
-      const commands = await this.commandsRepository.findAll();
-      this.logger.info(`completed`);
-      return commands;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    this.logger.info('Querying commands');
+
+    const commands = await this.commandsRepository.findAllCommands();
+
+    this.logger.info(`Commands queried count=${commands.length}`);
+
+    return commands;
   }
 }

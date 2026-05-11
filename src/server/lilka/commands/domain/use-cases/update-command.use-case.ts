@@ -1,34 +1,29 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-
-import type { CommandUpdateData } from '../dtos/command.dto';
-import { CommandEntity } from '../entities/command.entity';
+import type { DeepPartial } from 'typeorm';
+import type { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
-import { QueryCommandByIdUseCase } from './query-command-by-id.use-case';
-
-export type { CommandUpdateData };
 
 @Injectable()
 export class UpdateCommandUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly commandsRepository: CommandRepository,
-
-    private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,
   ) {}
 
-  async execute(data: CommandUpdateData): Promise<CommandEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
-    try {
-      const { id, ...payload } = data;
-      await this.commandsRepository.update(id, payload as Partial<CommandEntity>);
-      const result = await this.queryCommandByIdUseCase.execute(id);
+  async execute(id: string, data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
+    this.logger.info(`Updating command with id ${id}`);
 
-      this.logger.info(`completed`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    const payload: DeepPartial<CommandEntity> = {
+      ...data,
+      agentId: data.agentId as UUID | undefined,
+    };
+
+    const command = await this.commandsRepository.updateCommand(id, payload);
+
+    this.logger.info(`Command with id ${id} updated`);
+
+    return command;
   }
 }

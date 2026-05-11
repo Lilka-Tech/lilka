@@ -1,12 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
-
-import type { CommandCreateData } from '../dtos/command.dto';
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
-
-export type { CommandCreateData };
 
 @Injectable()
 export class CreateCommandUseCase {
@@ -15,23 +11,13 @@ export class CreateCommandUseCase {
     private readonly commandsRepository: CommandRepository,
   ) {}
 
-  async execute(data: CommandCreateData): Promise<CommandEntity> {
-    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
-    try {
-      const payload: DeepPartial<CommandEntity> = {
-        name: data.name,
-        description: data.description,
-        agent: { id: data.agentId },
-        inputTemplate: data.inputTemplate,
-      };
+  async execute(data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
+    this.logger.info(`Creating command with name ${data.name}`);
 
-      const saved = await this.commandsRepository.create(payload);
+    const command = await this.commandsRepository.createCommand(data);
 
-      this.logger.info(`completed`);
-      return saved;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    this.logger.info(`Command with id ${command.id} created`);
+
+    return command;
   }
 }
