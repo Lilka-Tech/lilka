@@ -1,13 +1,13 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { ConversationMessage } from '../dtos/conversation.dto';
-
-export type ConversationKind = 'agent' | 'agency';
-export type ConversationSurface = 'chat' | 'code' | 'cowork' | 'playground';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { UUID } from 'node:crypto';
 
 @Entity()
 export class ConversationEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  id!: UUID;
 
   @Column()
   title!: string;
@@ -15,20 +15,18 @@ export class ConversationEntity {
   @Column({ type: 'varchar' })
   kind!: ConversationKind;
 
-  @Column({ type: 'varchar', default: 'chat' })
+  @Column({ type: 'varchar', default: ConversationSurface.CHAT })
   surface!: ConversationSurface;
 
-  @Column()
-  targetId!: string;
-
-  @Column({ type: 'simple-json', nullable: true })
-  messages?: ConversationMessage[];
-
-  @Column({ default: false })
-  pinned!: boolean;
+  @OneToMany(
+    () => MessageEntity,
+    (message) => message.conversation,
+    { cascade: ['insert'], onDelete: 'CASCADE' },
+  )
+  messages?: Relation<MessageEntity[]>;
 
   @Column({ nullable: true })
-  projectId?: string | null;
+  projectId?: UUID | null;
 
   @CreateDateColumn()
   createdAt!: Date;

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
+import { UUID } from 'node:crypto';
 
 @Injectable()
 export class QueryConversationsUseCase {
@@ -9,18 +10,17 @@ export class QueryConversationsUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
   ) {
-    this.logger.setContext(QueryConversationsUseCase.name);
   }
 
-  async execute(options?: { projectId?: string }): Promise<ConversationEntity[]> {
-    this.logger.info(`input=${JSON.stringify(options ?? {})}`);
-    try {
-      const conversations = await this.conversationRepository.findAll(options?.projectId ? { projectId: options.projectId } : undefined);
-      this.logger.info(`completed count=${conversations.length}`);
-      return conversations;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(options?: { projectId?: UUID }): Promise<ConversationEntity[]> {
+    this.logger.info(`Querying conversations with options ${JSON.stringify(options ?? {})}`);
+
+    const conversations = options?.projectId
+      ? await this.conversationRepository.findAllByProjectId(options.projectId)
+      : await this.conversationRepository.findAll();
+
+    this.logger.info(`Conversations queried count=${conversations.length}`);
+
+    return conversations;
   }
 }

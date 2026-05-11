@@ -1,35 +1,28 @@
 import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
-import {
-  type AppendMessageInput,
-  type CreateConversationInput,
-  MutationAppendMessageInput,
-  MutationCreateConversationInput,
-  MutationCreateShareLinkInput,
-  MutationDeleteConversationInput,
-  MutationForkFromShareInput,
-  MutationUpdateConversationInput,
-  QueryConversationByIdInput,
-  QueryConversationsInput,
-  QueryResolveShareLinkInput,
-  type StreamAssistantReplyInput,
-  SubscriptionStreamAssistantReplyInput,
-  type UpdateConversationInput,
-} from '@/server/lilka/conversations/domain/dtos/conversation.dto';
-import { ConversationResponseDto } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
-import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { HandleTRPCRoute } from '../../../../shared/helpers/handle-trpc-route.decorator';
-import { AppendMessageUseCase } from '../../domain/use-cases/append-message.use-case';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { AppendConversationMessageUseCase } from '../../domain/use-cases/append-conversation-message.use-case';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
-import { CreateShareLinkUseCase } from '../../domain/use-cases/create-share-link.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
-import { ForkFromShareUseCase } from '../../domain/use-cases/fork-from-share.use-case';
 import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
-import { ResolveShareLinkUseCase } from '../../domain/use-cases/resolve-share-link.use-case';
-import { StreamAssistantReplyUseCase } from '../../domain/use-cases/stream-assistant-reply.use-case';
 import { UpdateConversationUseCase } from '../../domain/use-cases/update-conversation.use-case';
-import { ConversationFormatter } from '../formatters/conversation.formatter';
+import {
+  type AppendConversationMessageInput,
+  AppendConversationMessageSchema,
+  ConversationListResponseSchema,
+  ConversationResponseSchema,
+  type CreateConversationInput,
+  CreateConversationSchema,
+  type DeleteConversationInput,
+  DeleteConversationResponseSchema,
+  DeleteConversationSchema,
+  type QueryConversationByIdInput,
+  QueryConversationByIdSchema,
+  type QueryConversationsInput,
+  QueryConversationsSchema,
+  type UpdateConversationInput,
+  UpdateConversationSchema,
+} from '../dtos/conversation.dto';
 
 @Router({ alias: 'conversationRouter' })
 export class ConversationRouter {
@@ -40,124 +33,70 @@ export class ConversationRouter {
     private readonly createConversationUseCase: CreateConversationUseCase,
     private readonly updateConversationUseCase: UpdateConversationUseCase,
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
-    private readonly appendMessageUseCase: AppendMessageUseCase,
-    private readonly streamAssistantReplyUseCase: StreamAssistantReplyUseCase,
-    private readonly createShareLinkUseCase: CreateShareLinkUseCase,
-    private readonly resolveShareLinkUseCase: ResolveShareLinkUseCase,
-    private readonly forkFromShareUseCase: ForkFromShareUseCase,
-    private readonly conversationFormatter: ConversationFormatter,
-    private readonly domainErrorMapper: DomainErrorMapper,
+    private readonly appendConversationMessageUseCase: AppendConversationMessageUseCase,
   ) {
     this.logger.setContext(ConversationRouter.name);
   }
 
   @Query({
-    input: QueryConversationsInput,
-    output: ConversationResponseDto.QueryConversationsOutput,
+    input: QueryConversationsSchema,
+    output: ConversationListResponseSchema,
   })
-  @HandleTRPCRoute()
-  async queryConversations(@Input() data: { projectId?: string }) {
-    const conversations = await this.queryConversationsUseCase.execute(data.projectId ? { projectId: data.projectId } : undefined);
-    return this.conversationFormatter.toListResponse(conversations);
+  async queryConversations(@Input() input: QueryConversationsInput) {
+    this.logger.info(`Querying conversations with options ${JSON.stringify(input)}`);
+
+    return this.queryConversationsUseCase.execute(input.projectId ? { projectId: input.projectId } : undefined);
   }
 
   @Query({
-    input: QueryConversationByIdInput,
-    output: ConversationResponseDto.QueryConversationByIdOutput,
+    input: QueryConversationByIdSchema,
+    output: ConversationResponseSchema,
   })
-  @HandleTRPCRoute()
-  async queryConversationById(@Input() data: { id: string }) {
-    const [conversation, convErr] = await this.queryConversationByIdUseCase.execute(data.id);
-    if (convErr) throw convErr;
-    return conversation ? this.conversationFormatter.toItemResponse(conversation) : null;
+  async queryConversationById(@Input() input: QueryConversationByIdInput) {
+    this.logger.info(`Querying conversation with id ${input.id}`);
+
+    return this.queryConversationByIdUseCase.execute(input.id);
   }
 
   @Mutation({
-    input: MutationCreateConversationInput,
-    output: ConversationResponseDto.MutationCreateConversationOutput,
+    input: CreateConversationSchema,
+    output: ConversationResponseSchema,
   })
-  @HandleTRPCRoute()
-  async createConversation(@Input() data: CreateConversationInput) {
-    const [conversation, convErr] = await this.domainErrorMapper.runMapped(() => this.createConversationUseCase.execute(data));
-    if (convErr || !conversation) throw convErr || new Error('Failed to create conversation');
-    return this.conversationFormatter.toItemResponse(conversation);
+  async createConversation(@Input() input: CreateConversationInput) {
+    this.logger.info(`Creating conversation with title ${input.title}`);
+
+    return this.createConversationUseCase.execute(input);
   }
 
   @Mutation({
-    input: MutationUpdateConversationInput,
-    output: ConversationResponseDto.MutationUpdateConversationOutput,
+    input: UpdateConversationSchema,
+    output: ConversationResponseSchema,
   })
-  @HandleTRPCRoute()
-  async updateConversation(@Input() data: UpdateConversationInput) {
-    const conversation = await this.domainErrorMapper.runMapped(() => this.updateConversationUseCase.execute(data));
-    return conversation ? this.conversationFormatter.toItemResponse(conversation) : null;
+  async updateConversation(@Input() input: UpdateConversationInput) {
+    this.logger.info(`Updating conversation with id ${input.id}`);
+
+    return this.updateConversationUseCase.execute(input);
   }
 
   @Mutation({
-    input: MutationDeleteConversationInput,
-    output: ConversationResponseDto.MutationDeleteConversationOutput,
+    input: DeleteConversationSchema,
+    output: DeleteConversationResponseSchema,
   })
-  @HandleTRPCRoute()
-  async deleteConversation(@Input() data: { id: string }) {
-    await this.domainErrorMapper.runMapped(() => this.deleteConversationUseCase.execute(data.id));
+  async deleteConversation(@Input() input: DeleteConversationInput) {
+    this.logger.info(`Deleting conversation with id ${input.id}`);
+
+    await this.deleteConversationUseCase.execute(input.id);
+
     return { success: true };
   }
 
   @Mutation({
-    input: MutationAppendMessageInput,
-    output: ConversationResponseDto.MutationAppendMessageOutput,
+    input: AppendConversationMessageSchema,
+    output: ConversationResponseSchema,
   })
-  @HandleTRPCRoute()
-  async appendMessage(@Input() data: AppendMessageInput) {
-    const conversation = await this.domainErrorMapper.runMapped(() => this.appendMessageUseCase.execute(data));
-    return this.conversationFormatter.toItemResponse(conversation);
-  }
+  async appendConversationMessage(@Input() input: AppendConversationMessageInput) {
+    this.logger.info(`Appending message to conversation ${input.conversationId}`);
 
-  @Mutation({
-    input: MutationCreateShareLinkInput,
-    output: ConversationResponseDto.MutationCreateShareLinkOutput,
-  })
-  @HandleTRPCRoute()
-  async createShareLink(@Input() data: { conversationId: string; ttlDays?: number }) {
-    return this.domainErrorMapper.runMapped(() => this.createShareLinkUseCase.execute(data));
-  }
-
-  @Query({
-    input: QueryResolveShareLinkInput,
-    output: ConversationResponseDto.QueryResolveShareLinkOutput,
-  })
-  @HandleTRPCRoute()
-  async resolveShareLink(@Input() data: { token: string; cursor?: number; limit?: number }) {
-    const share = await this.resolveShareLinkUseCase.execute(data.token);
-    const cursor = data.cursor ?? 0;
-    const limit = data.limit ?? 100;
-    const messages = share.messagesSnapshot.slice(cursor, cursor + limit);
-    return {
-      title: share.title,
-      kind: share.kind,
-      targetId: share.targetId,
-      messages,
-      nextCursor: cursor + limit < share.messagesSnapshot.length ? cursor + limit : null,
-      totalMessages: share.messagesSnapshot.length,
-      expiresAt: share.expiresAt,
-    };
-  }
-
-  @Mutation({
-    input: MutationForkFromShareInput,
-    output: ConversationResponseDto.MutationForkFromShareOutput,
-  })
-  @HandleTRPCRoute()
-  async forkFromShare(@Input() data: { token: string; requesterIp?: string }) {
-    return this.forkFromShareUseCase.execute(data.token, data.requesterIp);
-  }
-
-  @Subscription({
-    input: SubscriptionStreamAssistantReplyInput,
-  })
-  async *streamAssistantReply(@Input() data: StreamAssistantReplyInput) {
-    this.logger.info(`input=${JSON.stringify({ conversationId: data.conversationId })}`);
-    yield* this.streamAssistantReplyUseCase.execute(data);
-    this.logger.info('completed');
+    return this.appendConversationMessageUseCase.execute(input.conversationId, input.input, input.output);
   }
 }
