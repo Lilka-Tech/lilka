@@ -10,7 +10,6 @@ export class AppendConversationMessageUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
   ) {
-    this.logger.setContext(AppendConversationMessageUseCase.name);
   }
 
   async execute(conversationId: UUID, input: string, output: string): Promise<ConversationEntity> {
