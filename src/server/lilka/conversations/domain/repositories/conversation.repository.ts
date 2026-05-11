@@ -1,66 +1,122 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { ConversationMessageContent, ConversationMessageSchema } from '../dtos/conversation.dto';
+import { type DeepPartial, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ConversationEntity } from '../entities/conversation.entity';
+import { UUID } from 'node:crypto';
 
 @Injectable()
 export class ConversationRepository {
   constructor(
-    private readonly logger: PinoLogger,
     @InjectRepository(ConversationEntity)
-    private readonly repo: Repository<ConversationEntity>,
-  ) {
-    this.logger.setContext(ConversationRepository.name);
-  }
+    private readonly repository: Repository<ConversationEntity>,
+    private readonly logger: PinoLogger,
+  ) {}
 
-  async findAll(options?: { projectId?: string }): Promise<ConversationEntity[]> {
-    this.logger.info(`input=${JSON.stringify(options ?? {})}`);
-    const where = options?.projectId ? { projectId: options.projectId } : {};
-    const result = await this.repo.find({
-      where,
-      order: { pinned: 'DESC', updatedAt: 'DESC' },
+  async findAll(): Promise<ConversationEntity[]> {
+    this.logger.info('Finding all conversations');
+
+    const conversations = await this.repository.find({
+      order: { updatedAt: 'DESC' },
     });
-    const normalized = result.map((entity) => this.normalize(entity));
-    this.logger.info('completed');
-    return normalized;
+
+    this.logger.info(`Found ${conversations.length} conversations`);
+
+    return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
-  async findById(id: string): Promise<ConversationEntity | null> {
-    this.logger.info(`input=${id}`);
-    const result = await this.repo.findOne({ where: { id: id as string } });
-    const normalized = result ? this.normalize(result) : null;
-    this.logger.info('completed');
-    return normalized;
+  async findAllByProjectId(projectId: UUID): Promise<ConversationEntity[]> {
+    this.logger.info(`Finding conversations for project ${projectId}`);
+
+    const conversations = await this.repository.find({
+      where: { projectId },
+      order: { updatedAt: 'DESC' },
+    });
+
+    this.logger.info(`Found ${conversations.length} conversations for project ${projectId}`);
+
+    return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
-  async create(data: Partial<ConversationEntity>): Promise<ConversationEntity> {
-    this.logger.info(`input=${JSON.stringify({ title: data.title, kind: data.kind, surface: data.surface, targetId: data.targetId })}`);
-    const entity = this.repo.create({ ...data, messages: data.messages?.map((message) => ConversationMessageSchema.parse(message)) });
-    const result = await this.repo.save(entity);
-    this.logger.info('completed');
-    return this.normalize(result);
+  async findConversationById(id: UUID): Promise<ConversationEntity> {
+    this.logger.info(`Finding conversation with id ${id}`);
+
+    const conversation = await this.repository.findOne({
+      where: { id },
+      relations: ['messages'],
+    });
+
+    if (!conversation) {
+      this.logger.warn(`Conversation with id ${id} not found`);
+      throw new NotFoundException(`Conversation with id ${id} not found`);
+    }
+
+    this.logger.info(`Conversation with id ${id} found`);
+
+    return this.orderByCreationDate(conversation);
   }
 
-  async update(id: string, data: Partial<ConversationEntity>): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
-    await this.repo.update(id as string, data as any);
-    this.logger.info('completed');
+  async createConversation(data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
+    this.logger.info(`Creating conversation with title ${data.title}`);
+
+    const conversation = await this.repository.save(this.repository.create(data));
+
+    this.logger.info(`Conversation with id ${conversation.id} created`);
+
+    return this.orderByCreationDate(conversation);
   }
 
-  async delete(id: string): Promise<void> {
-    this.logger.info(`input=${id}`);
-    await this.repo.delete(id as string);
-    this.logger.info('completed');
+  async updateConversation(id: UUID, data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
+    this.logger.info(`Updating conversation with id ${id}`);
+
+    await this.findConversationById(id);
+    await this.repository.update(id, data as QueryDeepPartialEntity<ConversationEntity>);
+
+    this.logger.info(`Conversation with id ${id} updated`);
+
+    return await this.findConversationById(id);
   }
 
-  private normalize(entity: ConversationEntity): ConversationEntity {
-    entity.messages = (entity.messages ?? []).map((message) => ({
-      ...message,
-      content: ConversationMessageContent.normalize(message.content),
-    }));
+  async deleteConversation(id: UUID): Promise<ConversationEntity> {
+    this.logger.info(`Deleting conversation with id ${id}`);
+
+    const conversation = await this.findConversationById(id);
+    await this.repository.delete(id);
+
+    this.logger.info(`Conversation with id ${id} deleted`);
+
+    return conversation;
+  }
+
+  async appendConversationMessage(conversationId: UUID, input: string, output: string): Promise<ConversationEntity> {
+    this.logger.info(`Appending message to conversation ${conversationId}`);
+
+    const conversation = await this.findConversationById(conversationId);
+
+    const message = new MessageEntity();
+
+    message.role = MessageRole.ASSISTANT;
+    message.content = output;
+    message.input = input;
+    message.output = output;
+    message.conversation = { id: conversationId } as MessageEntity['conversation'];
+
+    conversation.messages = [...(conversation.messages ?? []), message];
+
+    await this.repository.save(conversation);
+
+    this.logger.info(`Message appended to conversation ${conversationId}`);
+
+    return await this.findConversationById(conversationId);
+  }
+
+  private orderByCreationDate(entity: ConversationEntity): ConversationEntity {
+    entity.messages = entity.messages ?? [];
+
+    entity.messages.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+
     return entity;
   }
 }
