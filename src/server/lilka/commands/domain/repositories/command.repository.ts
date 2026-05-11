@@ -1,67 +1,108 @@
-import { Injectable } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, In, Repository } from 'typeorm';
+import { type DeepPartial, In, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { CommandEntity } from '../entities/command.entity';
 
 @Injectable()
 export class CommandRepository {
+  private readonly commandRelations = ['agent'] as const;
+
   constructor(
-    private readonly logger: PinoLogger,
     @InjectRepository(CommandEntity)
-    private readonly repo: Repository<CommandEntity>,
+    private readonly repository: Repository<CommandEntity>,
+    private readonly logger: PinoLogger,
   ) {}
 
-  async findAll(): Promise<CommandEntity[]> {
-    this.logger.info('input={}');
-    const result = this.repo.find({ relations: ['agent'] });
-    this.logger.info('completed');
-    return result;
+  async findAllCommands(): Promise<CommandEntity[]> {
+    this.logger.info('Querying all commands');
+
+    const commands = await this.repository.find({ relations: [...this.commandRelations] });
+
+    this.logger.info(`Found ${commands.length} commands`);
+
+    return commands;
   }
 
-  async findById(id: string): Promise<CommandEntity | null> {
-    this.logger.info(`input=${id}`);
-    const result = this.repo.findOne({ where: { id: id as string }, relations: ['agent'] });
-    this.logger.info('completed');
-    return result;
-  }
+  async findCommandById(id: string): Promise<CommandEntity> {
+    this.logger.info(`Querying command with id ${id}`);
 
-  async findByAgentId(agentId: string): Promise<CommandEntity[]> {
-    this.logger.info(`input=${agentId}`);
-    const result = this.repo.find({ where: { agent: { id: agentId as string } } });
-    this.logger.info('completed');
-    return result;
-  }
-
-  async create(data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    const entity = this.repo.create(data);
-    const result = this.repo.save(entity);
-    this.logger.info('completed');
-    return result;
-  }
-
-  async update(id: string, data: Partial<CommandEntity>): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id, data })}`);
-    // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
-    await this.repo.update(id as string, data as any);
-    this.logger.info('completed');
-  }
-
-  async delete(id: string): Promise<void> {
-    this.logger.info(`input=${id}`);
-    await this.repo.delete(id as string);
-    this.logger.info('completed');
-  }
-
-  async findByAgentNames(names: string[]): Promise<CommandEntity[]> {
-    this.logger.info(`input=${names.length} names`);
-    if (names.length === 0) return [];
-    const result = await this.repo.find({
-      where: { agent: { name: In(names) } },
-      relations: ['agent'],
+    const command = await this.repository.findOne({
+      where: { id: id as UUID },
+      relations: [...this.commandRelations],
     });
-    this.logger.info(`completed`);
-    return result;
+
+    if (!command) {
+      this.logger.info(`Command with id ${id} not found`);
+      throw new NotFoundException(`Command with id ${id} not found`);
+    }
+
+    this.logger.info(`Command with id ${id} found`);
+
+    return command;
+  }
+
+  async findCommandsByAgentId(agentId: string): Promise<CommandEntity[]> {
+    this.logger.info(`Querying commands with agent id ${agentId}`);
+
+    const commands = await this.repository.find({
+      where: { agentId: agentId as UUID },
+      relations: [...this.commandRelations],
+    });
+
+    this.logger.info(`Found ${commands.length} commands for agent id ${agentId}`);
+
+    return commands;
+  }
+
+  async findCommandsByAgentNames(names: string[]): Promise<CommandEntity[]> {
+    this.logger.info(`Querying commands with ${names.length} agent names`);
+
+    if (names.length === 0) {
+      this.logger.info('Found 0 commands for agent names');
+      return [];
+    }
+
+    const commands = await this.repository.find({
+      where: { agent: { name: In(names) } },
+      relations: [...this.commandRelations],
+    });
+
+    this.logger.info(`Found ${commands.length} commands for agent names`);
+
+    return commands;
+  }
+
+  async createCommand(data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
+    this.logger.info(`Creating command with name ${data.name}`);
+
+    const command = await this.repository.save(this.repository.create(data));
+
+    this.logger.info(`Command with id ${command.id} created`);
+
+    return command;
+  }
+
+  async updateCommand(id: string, data: DeepPartial<CommandEntity>): Promise<CommandEntity> {
+    this.logger.info(`Updating command with id ${id}`);
+
+    await this.repository.update(id as UUID, data as QueryDeepPartialEntity<CommandEntity>);
+
+    this.logger.info(`Command with id ${id} updated`);
+
+    return await this.findCommandById(id);
+  }
+
+  async deleteCommand(id: string): Promise<CommandEntity> {
+    this.logger.info(`Deleting command with id ${id}`);
+
+    const command = await this.findCommandById(id);
+
+    await this.repository.delete(id as UUID);
+
+    this.logger.info(`Command with id ${id} deleted`);
+
+    return command;
   }
 }
