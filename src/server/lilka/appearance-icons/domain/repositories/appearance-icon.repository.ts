@@ -1,0 +1,113 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
+import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
+import { UUID } from 'node:crypto';
+
+@Injectable()
+export class AppearanceIconRepository {
+  constructor(
+    @InjectRepository(AppearanceIconEntity)
+    private readonly iconRepository: Repository<AppearanceIconEntity>,
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async listAppearanceIcons(): Promise<AppearanceIconEntity[]> {
+    this.logger.info('Listing appearance icons');
+
+    const icons = await this.iconRepository.find({ order: { updatedAt: 'DESC' } });
+
+    this.logger.info(`Found ${icons.length} appearance icons`);
+
+    return icons;
+  }
+
+  async findAppearanceIconById(id: UUID): Promise<AppearanceIconEntity> {
+    this.logger.info(`Querying appearance icon with id ${id}`);
+
+    const icon = await this.iconRepository.findOne({ where: { id } });
+
+    if (!icon) throw new NotFoundException(`Appearance icon with id ${id} not found`);
+
+    this.logger.info(`Appearance icon with id ${id} found`);
+
+    return icon;
+  }
+
+  async findAppearanceIconByMarketplaceId(marketplaceId: UUID): Promise<AppearanceIconEntity> {
+    this.logger.info(`Querying appearance icon with marketplace id ${marketplaceId}`);
+
+    const icon = await this.iconRepository.findOne({ where: { marketplaceId } });
+
+    if (!icon) throw new NotFoundException(`Appearance icon with marketplace id ${marketplaceId} not found`);
+
+    this.logger.info(`Appearance icon with marketplace id ${marketplaceId} found`);
+
+    return icon;
+  }
+
+  async findAppearanceIconByName(name: string): Promise<AppearanceIconEntity | null> {
+    this.logger.info(`Querying appearance icon with name ${name}`);
+
+    const icon = await this.iconRepository.findOne({ where: { name } });
+
+    this.logger.info(icon ? `Appearance icon with name ${name} found` : `Appearance icon with name ${name} not found`);
+
+    return icon;
+  }
+
+  async findActiveAppearanceIcon(): Promise<AppearanceIconEntity> {
+    this.logger.info('Querying active appearance icon');
+
+    const icon = await this.iconRepository.findOne({ where: { isActive: true } });
+
+    if (!icon) throw new NotFoundException(`Active appearance icon not found`);
+
+    this.logger.info(`Active appearance icon with id ${icon.id} found`);
+
+    return icon;
+  }
+
+  async createAppearanceIcon(icon: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
+    this.logger.info(`Creating appearance icon ${icon.name}`);
+
+    const result = await this.iconRepository.save(this.iconRepository.create(icon));
+
+    this.logger.info(`Appearance icon with id ${result.id} created`);
+
+    return result;
+  }
+
+  async updateAppearanceIcon(id: UUID, icon: DeepPartial<AppearanceIconEntity>): Promise<AppearanceIconEntity> {
+    this.logger.info(`Updating appearance icon with id ${id}`);
+
+    await this.iconRepository.update(id, icon as QueryDeepPartialEntity<AppearanceIconEntity>);
+
+    const updated = await this.findAppearanceIconById(id);
+
+    this.logger.info(`Appearance icon with id ${id} updated`);
+
+    return updated;
+  }
+
+  async deactivateAllAppearanceIcons(): Promise<void> {
+    this.logger.info('Deactivating appearance icons');
+
+    const result = await this.iconRepository.update({ isActive: true }, { isActive: false });
+
+    this.logger.info(`Deactivated ${result.affected} appearance icons`);
+  }
+
+  async deleteAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
+    this.logger.info(`Deleting appearance icon with id ${id}`);
+
+    const deleted = await this.findAppearanceIconById(id);
+
+    await this.iconRepository.delete(id);
+
+    this.logger.info(`Appearance icon with id ${id} deleted`);
+
+    return deleted;
+  }
+}
