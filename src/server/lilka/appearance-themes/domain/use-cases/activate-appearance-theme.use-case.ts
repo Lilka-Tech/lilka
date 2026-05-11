@@ -1,0 +1,25 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
+import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
+import { UUID } from 'node:crypto';
+
+@Injectable()
+export class ActivateAppearanceThemeUseCase {
+  constructor(
+    private readonly themeRepository: AppearanceThemeRepository,
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async execute(id: UUID): Promise<AppearanceThemeEntity> {
+    this.logger.info(`Activating appearance theme with id ${id}`);
+
+    await this.themeRepository.deactivateAllAppearanceThemes();
+
+    const activatedTheme = await this.themeRepository.updateAppearanceTheme(id, { isActive: true });
+
+    this.logger.info(`Appearance theme activated with id ${activatedTheme.id}`);
+
+    return activatedTheme;
+  }
+}
