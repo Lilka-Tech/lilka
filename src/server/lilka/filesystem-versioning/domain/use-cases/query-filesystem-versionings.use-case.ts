@@ -1,0 +1,22 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { FilesystemSnapshotStorageContract } from '../contracts/filesystem-snapshot-storage.contract';
+import { FilesystemVersioningEntity } from '../entities/filesystem-versioning.entity';
+import { FilesystemVersioningRepository } from '../repositories/filesystem-versioning.repository';
+
+@Injectable()
+export class QueryFilesystemVersioningsUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly repository: FilesystemVersioningRepository,
+    private readonly snapshotStorage: FilesystemSnapshotStorageContract,
+  ) {}
+
+  async execute(query: Partial<FilesystemVersioningEntity> = {}): Promise<FilesystemVersioningEntity[]> {
+    this.logger.info({ query }, 'Querying filesystem versioning records');
+
+    const versionings = await this.repository.findAll(query);
+
+    return this.snapshotStorage.hydrateSnapshotsList(versionings);
+  }
+}
