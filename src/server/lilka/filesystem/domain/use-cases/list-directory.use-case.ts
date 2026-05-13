@@ -13,15 +13,10 @@ export class ListDirectoryUseCase {
   async execute(dirPath: string): Promise<FilesystemSnapshotEntity[]> {
     this.logger.info(`Listing directory ${dirPath}`);
 
-    try {
-      const entries = await this.localFilesystem.listDirectory(dirPath);
+    const entries = await this.localFilesystem.listDirectory(dirPath);
 
-      this.logger.info(`Directory ${dirPath} listed with ${entries.length} entries`);
+    this.logger.info(`Directory ${dirPath} listed with ${entries.length} entries`);
 
-      return entries;
-    } catch (error) {
-      this.logger.error(`Directory ${dirPath} listing failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    return entries;
   }
 }
