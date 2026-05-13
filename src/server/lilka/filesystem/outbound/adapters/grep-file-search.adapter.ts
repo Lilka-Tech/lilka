@@ -1,4 +1,3 @@
-import { homedir } from 'node:os';
 import { Injectable } from '@nestjs/common';
 import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PinoLogger } from 'nestjs-pino';

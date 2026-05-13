@@ -1,8 +1,7 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
-import { FilesystemVersioningEntity } from '@/server/lilka/filesystem-versioning/domain/entities/filesystem-versioning.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -13,11 +12,7 @@ export class FilesystemSnapshotEntity {
   id!: UUID;
 
   @ZodColumn({ type: 'text', nullable: true }, NullableUuidSchema)
-  versioningId!: UUID | null;
-
-  @ManyToOne(() => FilesystemVersioningEntity, { onDelete: 'CASCADE', nullable: true })
-  @JoinColumn({ name: 'versioningId' })
-  versioning!: Relation<FilesystemVersioningEntity> | null;
+  snapshotGroupId!: UUID | null;
 
   @Column({ type: 'text', nullable: true })
   operation!: string;

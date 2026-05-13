@@ -38,10 +38,7 @@ export class FileValidationService {
     }
   }
 
-  formatDirEntry(entry: Pick<
-    FilesystemSnapshotEntity,
-    'name' | 'isDirectory' | 'size' | 'mtime' | 'updatedAt' | 'createdAt' | 'mode'
-  >) {
+  formatDirEntry(entry: Pick<FilesystemSnapshotEntity, 'name' | 'isDirectory' | 'size' | 'mtime' | 'updatedAt' | 'createdAt' | 'mode'>) {
     this.logger.debug({ name: entry.name }, 'Formatting directory entry to JSON');
 
     return {
@@ -56,7 +53,7 @@ export class FileValidationService {
       permissions: {
         readable: this.parseUnixPermissions(entry.mode),
         octal: (entry.mode & 0o777).toString(8),
-      }
+      },
     };
   }
 
@@ -82,6 +79,6 @@ export class FileValidationService {
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
 
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+    return `${parseFloat((bytes / k ** i).toFixed(dm))} ${sizes[i]}`;
   }
 }

@@ -13,40 +13,50 @@ export class FilesystemSnapshotRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  async createSnapshots(versioningId: UUID, snapshots: DeepPartial<FilesystemSnapshotEntity>[]): Promise<FilesystemSnapshotEntity[]> {
-    this.logger.info({ versioningId, count: snapshots.length }, 'Creating filesystem snapshots');
+  async createSnapshots(snapshotGroupId: UUID, snapshots: DeepPartial<FilesystemSnapshotEntity>[]): Promise<FilesystemSnapshotEntity[]> {
+    this.logger.info({ snapshotGroupId, count: snapshots.length }, 'Creating filesystem snapshots');
 
-    const entities = snapshots.map((snapshot) => this.repository.create({ ...snapshot, versioningId }));
+    const entities = snapshots.map((snapshot) => this.repository.create({ ...snapshot, snapshotGroupId }));
     const result = await this.repository.save(entities);
 
-    this.logger.info({ versioningId, count: result.length }, 'Filesystem snapshots created');
+    this.logger.info({ snapshotGroupId, count: result.length }, 'Filesystem snapshots created');
 
     return result;
   }
 
-  async findByVersioningId(versioningId: UUID): Promise<FilesystemSnapshotEntity[]> {
-    this.logger.info({ versioningId }, 'Querying filesystem snapshots by versioning id');
+  async createSnapshot(snapshot: DeepPartial<FilesystemSnapshotEntity>): Promise<FilesystemSnapshotEntity> {
+    this.logger.info({ path: snapshot.path }, 'Creating filesystem snapshot');
+
+    const result = await this.repository.save(this.repository.create(snapshot));
+
+    this.logger.info({ snapshotId: result.id, path: result.path }, 'Filesystem snapshot created');
+
+    return result;
+  }
+
+  async findBySnapshotGroupId(snapshotGroupId: UUID): Promise<FilesystemSnapshotEntity[]> {
+    this.logger.info({ snapshotGroupId }, 'Querying filesystem snapshots by group id');
 
     const snapshots = await this.repository.find({
-      where: { versioningId },
+      where: { snapshotGroupId },
       order: { path: 'DESC' },
     });
 
-    this.logger.info({ versioningId, count: snapshots.length }, 'Filesystem snapshots by versioning id queried');
+    this.logger.info({ snapshotGroupId, count: snapshots.length }, 'Filesystem snapshots by group id queried');
 
     return snapshots;
   }
 
-  async findByVersioningIds(versioningIds: UUID[]): Promise<FilesystemSnapshotEntity[]> {
-    this.logger.info({ count: versioningIds.length }, 'Querying filesystem snapshots by versioning ids');
-    if (versioningIds.length === 0) return [];
+  async findBySnapshotGroupIds(snapshotGroupIds: UUID[]): Promise<FilesystemSnapshotEntity[]> {
+    this.logger.info({ count: snapshotGroupIds.length }, 'Querying filesystem snapshots by group ids');
+    if (snapshotGroupIds.length === 0) return [];
 
     const snapshots = await this.repository.find({
-      where: { versioningId: In(versioningIds) },
+      where: { snapshotGroupId: In(snapshotGroupIds) },
       order: { path: 'DESC' },
     });
 
-    this.logger.info({ count: snapshots.length }, 'Filesystem snapshots by versioning ids queried');
+    this.logger.info({ count: snapshots.length }, 'Filesystem snapshots by group ids queried');
 
     return snapshots;
   }

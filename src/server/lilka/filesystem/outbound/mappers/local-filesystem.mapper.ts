@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
-import { MimeHelper } from '../../../../shared/helpers/mime.helper';
 import { Stats } from 'node:fs';
 import { basename, extname } from 'node:path';
+import { Injectable } from '@nestjs/common';
+import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FileHashHelper } from '../../../../shared/helpers/file-hash.helper';
+import { MimeHelper } from '../../../../shared/helpers/mime.helper';
 
 @Injectable()
 export class LocalFilesystemMapper {
@@ -53,6 +54,8 @@ export class LocalFilesystemMapper {
 
   private mapContent(entity: FilesystemSnapshotEntity, content: Buffer | string): void {
     entity.content = content;
+    const contentBuffer = Buffer.isBuffer(content) ? content : Buffer.from(content);
+    entity.contentHash = FileHashHelper.hash(contentBuffer);
 
     if (Buffer.isBuffer(content)) {
       entity.base64 = content.toString('base64');
