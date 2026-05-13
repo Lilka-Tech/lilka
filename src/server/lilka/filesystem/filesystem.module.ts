@@ -1,68 +1,53 @@
 import { Module } from '@nestjs/common';
-
-import { FilesystemServiceContract } from './domain/contracts/filesystem-service.contract';
-import { FilesystemWatchContract } from './domain/contracts/filesystem-watch.contract';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { FileSearchContract } from './domain/contracts/file-search.contract';
+import { LocalFilesystemContract } from './domain/contracts/local-filesystem.contract';
+import { FilesystemSnapshotEntity } from './domain/entities/filesystem-snapshot.entity';
+import { FilesystemSnapshotRepository } from './domain/repositories/filesystem-snapshot.repository';
 import { FileValidationService } from './domain/services/file-validation.service';
-import { CopyPathUseCase } from './domain/use-cases/copy-path.use-case';
-import { CreateDirectoryUseCase } from './domain/use-cases/create-directory.use-case';
-import { DeleteDirectoryUseCase } from './domain/use-cases/delete-directory.use-case';
-import { DeleteFileUseCase } from './domain/use-cases/delete-file.use-case';
+import { DiffFilesUseCase } from './domain/use-cases/diff-files.use-case';
 import { GetFileStatUseCase } from './domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from './domain/use-cases/list-directory.use-case';
-import { MoveFileUseCase } from './domain/use-cases/move-file.use-case';
 import { ReadFileUseCase } from './domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from './domain/use-cases/read-file-binary.use-case';
 import { SearchFilesUseCase } from './domain/use-cases/search-files.use-case';
-import { SubscribeWorkspaceChangesUseCase } from './domain/use-cases/subscribe-workspace-changes.use-case';
-import { WriteFileUseCase } from './domain/use-cases/write-file.use-case';
-import { FilesystemRouter } from './inbound/routers/filesystem.router';
-import { ChokidarFilesystemWatchAdapter } from './outbound/adapters/chokidar-filesystem-watch.adapter';
-
-import { FilesystemAdapter } from './outbound/adapters/filesystem.adapter';
+import { GrepFileSearchAdapter } from './outbound/adapters/grep-file-search.adapter';
+import { LocalFilesystemAdapter } from './outbound/adapters/local-filesystem.adapter';
+import { FileSearchMapper } from './outbound/mappers/file-search.mapper';
+import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mapper';
 
 @Module({
-  imports: [],
+  imports: [TypeOrmModule.forFeature([FilesystemSnapshotEntity])],
   providers: [
-    FilesystemRouter,
     FileValidationService,
-    FilesystemAdapter,
+    FilesystemSnapshotRepository,
+    LocalFilesystemMapper,
+    FileSearchMapper,
     ListDirectoryUseCase,
     ReadFileUseCase,
     ReadFileBinaryUseCase,
     GetFileStatUseCase,
-    WriteFileUseCase,
-    DeleteFileUseCase,
-    DeleteDirectoryUseCase,
-    CreateDirectoryUseCase,
-    MoveFileUseCase,
-    CopyPathUseCase,
+    DiffFilesUseCase,
     SearchFilesUseCase,
-    SubscribeWorkspaceChangesUseCase,
-    ChokidarFilesystemWatchAdapter,
     {
-      provide: FilesystemServiceContract,
-      useClass: FilesystemAdapter,
+      provide: LocalFilesystemContract,
+      useClass: LocalFilesystemAdapter,
     },
     {
-      provide: FilesystemWatchContract,
-      useClass: ChokidarFilesystemWatchAdapter,
+      provide: FileSearchContract,
+      useClass: GrepFileSearchAdapter,
     },
   ],
   exports: [
-    FilesystemServiceContract,
     FileValidationService,
+    FilesystemSnapshotRepository,
+    LocalFilesystemContract,
     ListDirectoryUseCase,
     ReadFileUseCase,
     ReadFileBinaryUseCase,
     GetFileStatUseCase,
-    WriteFileUseCase,
-    DeleteFileUseCase,
-    DeleteDirectoryUseCase,
-    CreateDirectoryUseCase,
-    MoveFileUseCase,
-    CopyPathUseCase,
+    DiffFilesUseCase,
     SearchFilesUseCase,
-    SubscribeWorkspaceChangesUseCase,
   ],
 })
 export class FilesystemModule {}

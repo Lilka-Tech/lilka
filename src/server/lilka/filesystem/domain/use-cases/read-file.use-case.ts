@@ -1,24 +1,25 @@
-import { readFile } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { FileValidationService } from '../services/file-validation.service';
+import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
 
 @Injectable()
 export class ReadFileUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly fileValidator: FileValidationService,
+    private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
   async execute(filePath: string): Promise<string> {
-    this.logger.info(`input=${JSON.stringify({ filePath })}`);
+    this.logger.info(`Reading file ${filePath}`);
+
     try {
-      const validatedPath = this.fileValidator.validatePath(filePath);
-      const content = await readFile(validatedPath, 'utf-8');
-      this.logger.info(`completed`);
+      const content = await this.localFilesystem.readFile(filePath);
+
+      this.logger.info(`File ${filePath} read`);
+
       return content;
     } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`File ${filePath} read failed: ${error instanceof Error ? error.message : String(error)}`);
       throw error;
     }
   }

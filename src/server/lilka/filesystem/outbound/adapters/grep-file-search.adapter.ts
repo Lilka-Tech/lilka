@@ -1,0 +1,37 @@
+import { homedir } from 'node:os';
+import { Injectable } from '@nestjs/common';
+import { ExecHelper } from '@server/shared/helpers/exec.helper';
+import { PinoLogger } from 'nestjs-pino';
+import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FileSearchContract } from '../../domain/contracts/file-search.contract';
+import { FileValidationService } from '../../domain/services/file-validation.service';
+import { FileSearchMapper } from '../mappers/file-search.mapper';
+
+@Injectable()
+export class GrepFileSearchAdapter implements FileSearchContract {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly fileValidation: FileValidationService,
+    private readonly mapper: FileSearchMapper,
+  ) {}
+
+  async searchFiles(dirPath: string, query: string): Promise<FilesystemSnapshotEntity[]> {
+    this.logger.info(`Searching files in ${dirPath}`);
+
+    const validatedPath = await this.fileValidation.validatePath(dirPath);
+
+    const args = this.buildGrepArgs(query, validatedPath);
+
+    const { stdout } = await ExecHelper.execFile('grep', args);
+
+    const results = this.mapper.toSearchResults(stdout);
+
+    this.logger.info(`Search completed in ${validatedPath} with ${results.length} results`);
+
+    return results;
+  }
+
+  private buildGrepArgs(query: string, searchPath: string): string[] {
+    return ['-rn', '-I', '--', query, searchPath];
+  }
+}
