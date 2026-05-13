@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
+import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
 
 @Injectable()
 export class ReadFileUseCase {
@@ -9,18 +10,13 @@ export class ReadFileUseCase {
     private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<string> {
+  async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
     this.logger.info(`Reading file ${filePath}`);
 
-    try {
-      const content = await this.localFilesystem.readFile(filePath);
+    const content = await this.localFilesystem.readFile(filePath);
 
-      this.logger.info(`File ${filePath} read`);
+    this.logger.info(`File ${filePath} read`);
 
-      return content;
-    } catch (error) {
-      this.logger.error(`File ${filePath} read failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    return content;
   }
 }

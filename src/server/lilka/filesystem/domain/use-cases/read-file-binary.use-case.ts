@@ -13,15 +13,10 @@ export class ReadFileBinaryUseCase {
   async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
     this.logger.info(`Reading binary file ${filePath}`);
 
-    try {
-      const file = await this.localFilesystem.readFileBinary(filePath);
+    const file = await this.localFilesystem.readFileBinary(filePath);
 
-      this.logger.info(`Binary file ${filePath} read`);
+    this.logger.info(`Binary file ${filePath} read`);
 
-      return file;
-    } catch (error) {
-      this.logger.error(`Binary file ${filePath} read failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    return file;
   }
 }

@@ -13,19 +13,14 @@ export class SearchFilesUseCase {
   async execute(dirPath: string, query: string): Promise<FilesystemSnapshotEntity[]> {
     this.logger.info(`Searching files in ${dirPath}`);
 
-    try {
-      if (!query.trim()) {
-        throw new BadRequestException('Search query cannot be empty');
-      }
-
-      const results = await this.fileSearch.searchFiles(dirPath, query);
-
-      this.logger.info(`Search in ${dirPath} completed with ${results.length} results`);
-
-      return results;
-    } catch (error) {
-      this.logger.error(`Search in ${dirPath} failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
+    if (!query.trim()) {
+      throw new BadRequestException('Search query cannot be empty');
     }
+
+    const results = await this.fileSearch.searchFiles(dirPath, query);
+
+    this.logger.info(`Search in ${dirPath} completed with ${results.length} results`);
+
+    return results;
   }
 }

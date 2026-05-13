@@ -16,30 +16,25 @@ export class DiffFilesUseCase {
   async execute(input: { pathA: string; pathB: string }): Promise<FilesystemSnapshotEntity> {
     this.logger.info(`Diffing files ${input.pathA} and ${input.pathB}`);
 
-    try {
-      const [fileA, fileB, statA, statB] = await Promise.all([
-        this.readFileBinaryUseCase.execute(input.pathA),
-        this.readFileBinaryUseCase.execute(input.pathB),
-        this.getFileStatUseCase.execute(input.pathA),
-        this.getFileStatUseCase.execute(input.pathB),
-      ]);
+    const [fileA, fileB, statA, statB] = await Promise.all([
+      this.readFileBinaryUseCase.execute(input.pathA),
+      this.readFileBinaryUseCase.execute(input.pathB),
+      this.getFileStatUseCase.execute(input.pathA),
+      this.getFileStatUseCase.execute(input.pathB),
+    ]);
 
-      const hashA = FileHashHelper.hash(Buffer.from(fileA.base64 ?? '', 'base64'));
-      const hashB = FileHashHelper.hash(Buffer.from(fileB.base64 ?? '', 'base64'));
-      const diff = new FilesystemSnapshotEntity();
+    const hashA = FileHashHelper.hash(Buffer.from(fileA.base64 ?? '', 'base64'));
+    const hashB = FileHashHelper.hash(Buffer.from(fileB.base64 ?? '', 'base64'));
+    const diff = new FilesystemSnapshotEntity();
 
-      diff.identical = hashA === hashB;
-      diff.hashA = hashA;
-      diff.hashB = hashB;
-      diff.sizeA = statA.size ?? 0;
-      diff.sizeB = statB.size ?? 0;
+    diff.identical = hashA === hashB;
+    diff.hashA = hashA;
+    diff.hashB = hashB;
+    diff.sizeA = statA.size ?? 0;
+    diff.sizeB = statB.size ?? 0;
 
-      this.logger.info(`Files ${input.pathA} and ${input.pathB} diffed`);
+    this.logger.info(`Files ${input.pathA} and ${input.pathB} diffed`);
 
-      return diff;
-    } catch (error) {
-      this.logger.error(`File diff failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    return diff;
   }
 }

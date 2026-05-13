@@ -13,15 +13,10 @@ export class GetFileStatUseCase {
   async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
     this.logger.info(`Getting file stat for ${filePath}`);
 
-    try {
-      const stat = await this.localFilesystem.getFileStat(filePath);
+    const stat = await this.localFilesystem.getFileStat(filePath);
 
-      this.logger.info(`File stat for ${filePath} loaded`);
+    this.logger.info(`File stat for ${filePath} loaded`);
 
-      return stat;
-    } catch (error) {
-      this.logger.error(`File stat for ${filePath} failed: ${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    return stat;
   }
 }
