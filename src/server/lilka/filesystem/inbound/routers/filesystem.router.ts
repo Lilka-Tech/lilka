@@ -1,12 +1,27 @@
-import { PinoLogger } from 'nestjs-pino';
-import { Input, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { FilesystemSnapshotEntity } from '../../domain/entities/filesystem-snapshot.entity';
+import { CopyPathUseCase } from '../../domain/use-cases/copy-path.use-case';
+import { CreateDirectoryUseCase } from '../../domain/use-cases/create-directory.use-case';
+import { DeleteDirectoryUseCase } from '../../domain/use-cases/delete-directory.use-case';
+import { DeleteFileUseCase } from '../../domain/use-cases/delete-file.use-case';
 import { DiffFilesUseCase } from '../../domain/use-cases/diff-files.use-case';
 import { GetFileStatUseCase } from '../../domain/use-cases/get-file-stat.use-case';
 import { ListDirectoryUseCase } from '../../domain/use-cases/list-directory.use-case';
-import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
+import { MovePathUseCase } from '../../domain/use-cases/move-path.use-case';
 import { ReadFileUseCase } from '../../domain/use-cases/read-file.use-case';
+import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.use-case';
+import { RestoreFilesystemStateUseCase } from '../../domain/use-cases/restore-filesystem-state.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
+import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
 import {
+  CopyPathInput,
+  CopyPathSchema,
+  CreateDirectoryInput,
+  CreateDirectorySchema,
+  DeleteDirectoryInput,
+  DeleteDirectorySchema,
+  DeleteFileInput,
+  DeleteFileSchema,
   DiffFilesInput,
   DiffFilesSchema,
   FilesystemListResponseSchema,
@@ -15,75 +30,98 @@ import {
   GetFileStatSchema,
   ListDirectoryInput,
   ListDirectorySchema,
+  MovePathInput,
+  MovePathSchema,
   ReadFileInput,
   ReadFileSchema,
+  RestoreFilesystemStateInput,
+  RestoreFilesystemStateSchema,
   SearchFilesInput,
   SearchFilesSchema,
+  WriteFileInput,
+  WriteFileSchema,
 } from '../dtos/filesystem.dto';
 
 @Router()
 export class FilesystemRouter {
   constructor(
-    private readonly logger: PinoLogger,
     private readonly listDirectoryUseCase: ListDirectoryUseCase,
     private readonly readFileUseCase: ReadFileUseCase,
     private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
     private readonly getFileStatUseCase: GetFileStatUseCase,
     private readonly searchFilesUseCase: SearchFilesUseCase,
     private readonly diffFilesUseCase: DiffFilesUseCase,
+    private readonly writeFileUseCase: WriteFileUseCase,
+    private readonly deleteFileUseCase: DeleteFileUseCase,
+    private readonly createDirectoryUseCase: CreateDirectoryUseCase,
+    private readonly deleteDirectoryUseCase: DeleteDirectoryUseCase,
+    private readonly movePathUseCase: MovePathUseCase,
+    private readonly copyPathUseCase: CopyPathUseCase,
+    private readonly restoreFilesystemStateUseCase: RestoreFilesystemStateUseCase,
   ) {}
 
-  @Query({
-    input: ListDirectorySchema,
-    output: FilesystemListResponseSchema,
-  })
+  @Query({ input: ListDirectorySchema, output: FilesystemListResponseSchema })
   async listDirectory(@Input() data: ListDirectoryInput) {
-    this.logger.info(`Listing directory ${data.path}`);
     return this.listDirectoryUseCase.execute(data.path);
   }
 
-  @Query({
-    input: ReadFileSchema,
-    output: FilesystemResponseSchema,
-  })
+  @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFile(@Input() data: ReadFileInput) {
-    this.logger.info(`Reading file ${data.path}`);
     return this.readFileUseCase.execute(data.path);
   }
 
-  @Query({
-    input: ReadFileSchema,
-    output: FilesystemResponseSchema,
-  })
+  @Query({ input: ReadFileSchema, output: FilesystemResponseSchema })
   async readFileBinary(@Input() data: ReadFileInput) {
-    this.logger.info(`Reading binary file ${data.path}`);
     return this.readFileBinaryUseCase.execute(data.path);
   }
 
-  @Query({
-    input: GetFileStatSchema,
-    output: FilesystemResponseSchema,
-  })
+  @Query({ input: GetFileStatSchema, output: FilesystemResponseSchema })
   async getFileStat(@Input() data: GetFileStatInput) {
-    this.logger.info(`Getting file stat for ${data.path}`);
     return this.getFileStatUseCase.execute(data.path);
   }
 
-  @Query({
-    input: SearchFilesSchema,
-    output: FilesystemListResponseSchema,
-  })
+  @Query({ input: SearchFilesSchema, output: FilesystemListResponseSchema })
   async searchFiles(@Input() data: SearchFilesInput) {
-    this.logger.info(`Searching files in ${data.path} with query ${data.query}`);
     return this.searchFilesUseCase.execute(data.path, data.query);
   }
 
-  @Query({
-    input: DiffFilesSchema,
-    output: FilesystemResponseSchema,
-  })
+  @Query({ input: DiffFilesSchema, output: FilesystemResponseSchema })
   async diffFiles(@Input() data: DiffFilesInput) {
-    this.logger.info(`Diffing files ${data.pathA} and ${data.pathB}`);
     return this.diffFilesUseCase.execute(data);
+  }
+
+  @Mutation({ input: WriteFileSchema })
+  async writeFile(@Input() data: WriteFileInput) {
+    return this.writeFileUseCase.execute(data.path, data.content);
+  }
+
+  @Mutation({ input: DeleteFileSchema })
+  async deleteFile(@Input() data: DeleteFileInput) {
+    return this.deleteFileUseCase.execute(data.path);
+  }
+
+  @Mutation({ input: CreateDirectorySchema })
+  async createDirectory(@Input() data: CreateDirectoryInput) {
+    return this.createDirectoryUseCase.execute(data.path);
+  }
+
+  @Mutation({ input: DeleteDirectorySchema })
+  async deleteDirectory(@Input() data: DeleteDirectoryInput) {
+    return this.deleteDirectoryUseCase.execute(data.path);
+  }
+
+  @Mutation({ input: MovePathSchema })
+  async movePath(@Input() data: MovePathInput) {
+    return this.movePathUseCase.execute(data.sourcePath, data.destinationPath);
+  }
+
+  @Mutation({ input: CopyPathSchema })
+  async copyPath(@Input() data: CopyPathInput) {
+    return this.copyPathUseCase.execute(data.sourcePath, data.destinationPath);
+  }
+
+  @Mutation({ input: RestoreFilesystemStateSchema, output: FilesystemResponseSchema })
+  async restoreFilesystemState(@Input() data: RestoreFilesystemStateInput) {
+    return this.restoreFilesystemStateUseCase.execute(data.snapshots as unknown as FilesystemSnapshotEntity[]);
   }
 }

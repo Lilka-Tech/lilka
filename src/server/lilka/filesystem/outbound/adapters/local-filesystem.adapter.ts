@@ -1,12 +1,20 @@
 import { cp, mkdir, opendir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { dirname, join } from 'node:path';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { LocalFilesystemContract } from '../../domain/contracts/local-filesystem.contract';
 import { FileValidationService } from '../../domain/services/file-validation.service';
 import { LocalFilesystemMapper } from '../mappers/local-filesystem.mapper';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
 
 @Injectable()
 export class LocalFilesystemAdapter implements LocalFilesystemContract {
@@ -52,7 +60,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
 
     if (readError) {
       this.handleFilesystemError(`read file ${filePath}`, readError);
-    };
+    }
 
     const entity = await this.getPopulatedEntity(validatedPath, content);
     this.logger.info(`File ${validatedPath} read successfully`);
@@ -67,7 +75,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
 
     if (readError) {
       this.handleFilesystemError(`read binary file ${filePath}`, readError);
-    };
+    }
 
     const entity = await this.getPopulatedEntity(validatedPath, buffer);
     this.logger.info(`Binary file ${validatedPath} read successfully`);
@@ -82,7 +90,7 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
 
     if (error) {
       this.handleFilesystemError(`read raw file ${filePath}`, error);
-    };
+    }
 
     this.logger.info(`Raw file ${validatedPath} read successfully`);
     return buffer;
@@ -255,6 +263,42 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
 
     this.logger.info(`Path copied from ${sourcePath} to ${destinationPath} successfully`);
     return entity;
+  }
+
+  async restore(snapshots: FilesystemSnapshotEntity[]): Promise<FilesystemSnapshotEntity> {
+    this.logger.info({ count: snapshots.length }, 'Restoring filesystem state from snapshots');
+
+    for (const snapshot of snapshots) {
+      await ResultHelper.execute(async () => {
+        const validatedPath = await this.fileValidation.validatePath(snapshot.path);
+
+        if (snapshot.isDirectory) {
+          if (snapshot.existedBefore) {
+            await mkdir(validatedPath, { recursive: true });
+          } else {
+            await rm(validatedPath, { recursive: true, force: true }).catch(() => {});
+          }
+        } else {
+          if (snapshot.content) {
+            await this.ensureDirectoryExists(dirname(validatedPath));
+            await writeFile(validatedPath, snapshot.content as string, 'utf-8');
+          } else if (!snapshot.existedBefore) {
+            await rm(validatedPath, { force: true }).catch(() => {});
+          }
+        }
+      });
+    }
+
+    const result = new FilesystemSnapshotEntity();
+    result.success = true;
+    result.path = snapshots[0]?.path ?? '';
+    result.operation = 'restore';
+    result.size = snapshots.length;
+    result.existedBefore = true;
+    result.isDirectory = snapshots.some((snapshot) => snapshot.isDirectory);
+
+    this.logger.info({ count: snapshots.length }, 'Filesystem state restored from snapshots');
+    return result;
   }
 
   private async getPopulatedEntity(path: string, content?: Buffer | string): Promise<FilesystemSnapshotEntity> {

@@ -1,0 +1,22 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { LocalFilesystemContract } from '@/server/lilka/filesystem/domain/contracts/local-filesystem.contract';
+import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
+
+@Injectable()
+export class DeleteFileUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly localFs: LocalFilesystemContract,
+  ) {}
+
+  async execute(path: string): Promise<FilesystemSnapshotEntity> {
+    this.logger.info({ path }, 'Deleting file');
+
+    const result = await this.localFs.deleteFile(path);
+
+    this.logger.info({ path }, 'File deleted');
+
+    return result;
+  }
+}

@@ -12,4 +12,5 @@ export abstract class LocalFilesystemContract {
   abstract createDirectory(dirPath: string): Promise<FilesystemSnapshotEntity>;
   abstract movePath(sourcePath: string, destinationPath: string): Promise<FilesystemSnapshotEntity>;
   abstract copyPath(sourcePath: string, destinationPath: string): Promise<FilesystemSnapshotEntity>;
+  abstract restore(snapshots: FilesystemSnapshotEntity[]): Promise<FilesystemSnapshotEntity>;
 }
