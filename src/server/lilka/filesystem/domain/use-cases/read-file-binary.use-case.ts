@@ -1,26 +1,27 @@
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
-import { MimeHelper } from '../helpers/mime.helper';
-import { FileValidationService } from '../services/file-validation.service';
+import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
 
 @Injectable()
 export class ReadFileBinaryUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly fileValidator: FileValidationService,
+    private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<Result<{ base64: string; mimeType: string }>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ filePath })}`, async () => {
-      const validatedPath = this.fileValidator.validatePath(filePath);
-      const ext = extname(validatedPath).toLowerCase();
-      const mimeType = MimeHelper.resolve(ext);
-      const buffer = await readFile(validatedPath);
-      return { base64: buffer.toString('base64'), mimeType };
-    });
+  async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
+    this.logger.info(`Reading binary file ${filePath}`);
+
+    try {
+      const file = await this.localFilesystem.readFileBinary(filePath);
+
+      this.logger.info(`Binary file ${filePath} read`);
+
+      return file;
+    } catch (error) {
+      this.logger.error(`Binary file ${filePath} read failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

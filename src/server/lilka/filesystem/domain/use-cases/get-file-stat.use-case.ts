@@ -1,30 +1,27 @@
-import { stat } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
-import type { FileStat } from '../dtos/filesystem.dto';
-import { FileValidationService } from '../services/file-validation.service';
+import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { LocalFilesystemContract } from '../contracts/local-filesystem.contract';
 
 @Injectable()
 export class GetFileStatUseCase {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly fileValidator: FileValidationService,
+    private readonly localFilesystem: LocalFilesystemContract,
   ) {}
 
-  async execute(filePath: string): Promise<Result<FileStat>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ filePath })}`, async () => {
-      const validatedPath = this.fileValidator.validatePath(filePath);
-      const stats = await stat(validatedPath);
-      return {
-        size: stats.size,
-        created: stats.birthtime?.toISOString() || 'N/A',
-        modified: stats.mtime.toISOString(),
-        accessed: stats.atime.toISOString(),
-        isDirectory: stats.isDirectory(),
-        isFile: stats.isFile(),
-      };
-    });
+  async execute(filePath: string): Promise<FilesystemSnapshotEntity> {
+    this.logger.info(`Getting file stat for ${filePath}`);
+
+    try {
+      const stat = await this.localFilesystem.getFileStat(filePath);
+
+      this.logger.info(`File stat for ${filePath} loaded`);
+
+      return stat;
+    } catch (error) {
+      this.logger.error(`File stat for ${filePath} failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
   }
 }

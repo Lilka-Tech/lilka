@@ -1,0 +1,65 @@
+import { Injectable } from '@nestjs/common';
+import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { MimeHelper } from '../../../../shared/helpers/mime.helper';
+import { Stats } from 'node:fs';
+import { basename, extname } from 'node:path';
+
+@Injectable()
+export class LocalFilesystemMapper {
+  toEntity(path: string, stats: Stats, content?: Buffer | string): FilesystemSnapshotEntity {
+    const entity = new FilesystemSnapshotEntity();
+
+    this.mapMetadata(entity, path, stats);
+
+    if (content !== undefined) {
+      this.mapContent(entity, content);
+    }
+
+    return entity;
+  }
+
+  private mapMetadata(entity: FilesystemSnapshotEntity, path: string, stats: Stats): void {
+    const extension = extname(path).toLowerCase();
+
+    entity.path = path;
+    entity.name = basename(path);
+    entity.extension = extension;
+    entity.size = stats.size;
+    entity.mode = stats.mode;
+    entity.uid = stats.uid;
+    entity.gid = stats.gid;
+
+    entity.isDirectory = stats.isDirectory();
+    entity.isFile = stats.isFile();
+    entity.isSymbolicLink = stats.isSymbolicLink();
+
+    const atime = stats.atime.toISOString();
+    const mtime = stats.mtime.toISOString();
+    const ctime = stats.ctime.toISOString();
+    const birthtime = stats.birthtime?.toISOString() ?? ctime;
+
+    entity.atime = atime;
+    entity.mtime = mtime;
+    entity.ctime = ctime;
+    entity.birthtime = birthtime;
+
+    entity.accessed = atime;
+    entity.modified = mtime;
+    entity.created = birthtime;
+
+    entity.mtimeMs = stats.mtimeMs;
+    entity.permissions = (stats.mode & 0o777).toString(8);
+  }
+
+  private mapContent(entity: FilesystemSnapshotEntity, content: Buffer | string): void {
+    entity.content = content;
+
+    if (Buffer.isBuffer(content)) {
+      entity.base64 = content.toString('base64');
+    } else {
+      entity.stringContent = content;
+    }
+
+    entity.mimeType = MimeHelper.resolve(entity.extension ?? '');
+  }
+}
