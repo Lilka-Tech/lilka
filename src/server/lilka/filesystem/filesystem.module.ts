@@ -15,10 +15,12 @@ import { GrepFileSearchAdapter } from './outbound/adapters/grep-file-search.adap
 import { LocalFilesystemAdapter } from './outbound/adapters/local-filesystem.adapter';
 import { FileSearchMapper } from './outbound/mappers/file-search.mapper';
 import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mapper';
+import { FilesystemRouter } from './inbound/routers/filesystem.router';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FilesystemSnapshotEntity])],
   providers: [
+    FilesystemRouter,
     FileValidationService,
     FilesystemSnapshotRepository,
     LocalFilesystemMapper,
