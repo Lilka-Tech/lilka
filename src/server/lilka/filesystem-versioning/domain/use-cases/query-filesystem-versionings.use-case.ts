@@ -16,7 +16,10 @@ export class QueryFilesystemVersioningsUseCase {
     this.logger.info({ query }, 'Querying filesystem versioning records');
 
     const versionings = await this.repository.findAll(query);
+    const hydrated = await this.snapshotStorage.hydrateSnapshotsList(versionings);
 
-    return this.snapshotStorage.hydrateSnapshotsList(versionings);
+    this.logger.info({ count: hydrated.length }, 'Filesystem versioning records queried');
+
+    return hydrated;
   }
 }

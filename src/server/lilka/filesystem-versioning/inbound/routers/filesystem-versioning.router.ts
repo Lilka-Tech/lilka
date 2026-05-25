@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { FilesystemVersioningEntity } from '../../domain/entities/filesystem-versioning.entity';
 import { CreateVersioningUseCase } from '../../domain/use-cases/create-versioning.use-case';
@@ -14,9 +15,10 @@ import {
   VersioningResponseSchema,
 } from '../dtos/filesystem-versioning.dto';
 
-@Router({ alias: 'filesystemVersioning' })
+@Router()
 export class FilesystemVersioningRouter {
   constructor(
+    private readonly logger: PinoLogger,
     private readonly createVersioningUseCase: CreateVersioningUseCase,
     private readonly queryFilesystemVersioningsUseCase: QueryFilesystemVersioningsUseCase,
     private readonly queryFilesystemVersioningByIdUseCase: QueryFilesystemVersioningByIdUseCase,
@@ -26,7 +28,9 @@ export class FilesystemVersioningRouter {
     input: CreateVersioningSchema,
     output: VersioningResponseSchema,
   })
-  async createVersion(@Input() input: CreateVersioningInput) {
+  async createVersion(@Input() input: CreateVersioningInput): Promise<FilesystemVersioningEntity> {
+    this.logger.info(`Creating filesystem version with operation ${input.operation}`);
+
     return this.createVersioningUseCase.execute(input as Partial<FilesystemVersioningEntity>);
   }
 
@@ -34,15 +38,19 @@ export class FilesystemVersioningRouter {
     input: ListVersionsSchema,
     output: VersioningListResponseSchema,
   })
-  async listVersions(@Input() input: ListVersionsInput) {
-    return this.queryFilesystemVersioningsUseCase.execute(input);
+  async listVersions(@Input() input: ListVersionsInput): Promise<FilesystemVersioningEntity[]> {
+    this.logger.info(`Listing filesystem versions with filters ${JSON.stringify(input ?? {})}`);
+
+    return this.queryFilesystemVersioningsUseCase.execute(input ?? {});
   }
 
   @Query({
     input: GetVersionSchema,
     output: VersioningResponseSchema,
   })
-  async getVersion(@Input() input: GetVersionInput) {
+  async getVersion(@Input() input: GetVersionInput): Promise<FilesystemVersioningEntity> {
+    this.logger.info(`Querying filesystem version with id ${input.id}`);
+
     return this.queryFilesystemVersioningByIdUseCase.execute(input.id);
   }
 }

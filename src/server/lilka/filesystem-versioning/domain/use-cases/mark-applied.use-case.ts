@@ -14,6 +14,10 @@ export class MarkAppliedUseCase {
   async execute(id: UUID): Promise<FilesystemVersioningEntity> {
     this.logger.info({ id }, 'Marking versioning as applied');
 
-    return this.repository.markApplied(id);
+    const versioning = await this.repository.markApplied(id);
+
+    this.logger.info({ id }, 'Versioning marked as applied');
+
+    return versioning;
   }
 }
