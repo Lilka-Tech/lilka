@@ -14,6 +14,10 @@ export class MarkRolledBackUseCase {
   async execute(id: UUID): Promise<FilesystemVersioningEntity> {
     this.logger.info({ id }, 'Marking versioning as rolled back');
 
-    return this.repository.markRolledBack(id);
+    const versioning = await this.repository.markRolledBack(id);
+
+    this.logger.info({ id }, 'Versioning marked as rolled back');
+
+    return versioning;
   }
 }

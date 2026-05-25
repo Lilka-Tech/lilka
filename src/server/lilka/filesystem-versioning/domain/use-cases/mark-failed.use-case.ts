@@ -14,6 +14,10 @@ export class MarkFailedUseCase {
   async execute(id: UUID, error: string): Promise<FilesystemVersioningEntity> {
     this.logger.info({ id, error }, 'Marking versioning as failed');
 
-    return this.repository.markFailed(id, error);
+    const versioning = await this.repository.markFailed(id, error);
+
+    this.logger.info({ id }, 'Versioning marked as failed');
+
+    return versioning;
   }
 }

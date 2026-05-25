@@ -17,7 +17,10 @@ export class GetRollbackDataUseCase {
     this.logger.info({ id }, 'Fetching rollback data');
 
     const versioning = await this.repository.findById(id);
+    const hydrated = await this.snapshotStorage.hydrateSnapshots(versioning);
 
-    return this.snapshotStorage.hydrateSnapshots(versioning);
+    this.logger.info({ id }, 'Rollback data fetched');
+
+    return hydrated;
   }
 }

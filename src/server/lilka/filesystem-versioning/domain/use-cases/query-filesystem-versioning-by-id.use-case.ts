@@ -17,7 +17,10 @@ export class QueryFilesystemVersioningByIdUseCase {
     this.logger.info({ id }, 'Querying filesystem versioning record by id');
 
     const versioning = await this.repository.findById(id);
+    const hydrated = await this.snapshotStorage.hydrateSnapshots(versioning);
 
-    return this.snapshotStorage.hydrateSnapshots(versioning);
+    this.logger.info({ id }, 'Filesystem versioning record queried');
+
+    return hydrated;
   }
 }
