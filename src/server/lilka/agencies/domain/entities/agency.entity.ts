@@ -8,6 +8,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';
 
 // TODO: CHANGE EMOJI TO ICON AND ADD AGENCY IMAGE - AS NOTION HAS COVER FOR EACH PAGE
 @Entity()
@@ -54,13 +55,17 @@ export class AgencyEntity {
   )
   steps!: Relation<StepEntity[]>;
 
-  @ZodColumn({ nullable: true }, NullableStringSchema)
-  triggerFolder?: string | null;
-
   @OneToMany(
     () => AgencyVersionEntity,
     (agencyVersion) => agencyVersion.agency,
     { cascade: true, onDelete: 'CASCADE' },
   )
   versions!: Relation<AgencyVersionEntity[]>;
+
+  @OneToMany(
+    () => FilesystemWatcherEntity,
+    (watcher) => watcher.agency,
+    { cascade: true },
+  )
+  watchers!: Relation<FilesystemWatcherEntity[]>;
 }
