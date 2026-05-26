@@ -1,0 +1,72 @@
+import type { UUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
+import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { McpEntity } from '../entities/mcp.entity';
+
+@Injectable()
+export class McpRepository {
+  constructor(
+    @InjectRepository(McpEntity)
+    private readonly repository: Repository<McpEntity>,
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async findAll(): Promise<McpEntity[]> {
+    this.logger.info('Querying all MCPs');
+
+    const mcps = await this.repository.find({ order: { createdAt: 'DESC' } });
+
+    this.logger.info(`Found ${mcps.length} MCPs`);
+
+    return mcps;
+  }
+
+  async findById(id: UUID): Promise<McpEntity> {
+    this.logger.info(`Querying MCP with id ${id}`);
+
+    const mcp = await this.repository.findOne({ where: { id } });
+
+    if (!mcp) {
+      this.logger.info(`MCP with id ${id} not found`);
+      throw new NotFoundException(`MCP with id ${id} not found`);
+    }
+
+    this.logger.info(`MCP with id ${id} found`);
+
+    return mcp;
+  }
+
+  async create(data: DeepPartial<McpEntity>): Promise<McpEntity> {
+    this.logger.info(`Creating MCP with data ${JSON.stringify(data)}`);
+
+    const result = await this.repository.save(data);
+
+    this.logger.info(`MCP ${result.id} created`);
+
+    return this.findById(result.id);
+  }
+
+  async update(id: UUID, data: DeepPartial<McpEntity>): Promise<McpEntity> {
+    this.logger.info(`Updating MCP with id ${id}`);
+
+    await this.repository.update(id, data as QueryDeepPartialEntity<McpEntity>);
+
+    this.logger.info(`MCP ${id} updated`);
+
+    return this.findById(id);
+  }
+
+  async delete(id: UUID): Promise<McpEntity> {
+    this.logger.info(`Deleting MCP with id ${id}`);
+
+    const mcp = await this.findById(id);
+
+    await this.repository.delete(id);
+
+    this.logger.info(`MCP with id ${id} deleted`);
+
+    return mcp;
+  }
+}

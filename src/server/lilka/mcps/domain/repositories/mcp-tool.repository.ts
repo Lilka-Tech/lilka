@@ -1,0 +1,81 @@
+import type { UUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
+import { In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { McpToolMapper } from '../../outbound/mappers/mcp-tool.mapper';
+import type { McpDiscoveredTool } from '../contracts/mcp-connection.contract';
+import { McpEntity, type McpTool } from '../entities/mcp.entity';
+
+@Injectable()
+export class McpToolRepository {
+  constructor(
+    @InjectRepository(McpEntity)
+    private readonly repository: Repository<McpEntity>,
+    private readonly logger: PinoLogger,
+    private readonly mapper: McpToolMapper,
+  ) {}
+
+  async findByMcpNames(mcpNames: string[]): Promise<McpTool[]> {
+    this.logger.info({ count: mcpNames.length }, 'Querying MCP tools by server names');
+
+    if (mcpNames.length === 0) {
+      return [];
+    }
+
+    const normalizedNames = mcpNames.map((name) => this.mapper.normalizeMcpName(name));
+    const mcps = await this.repository.find();
+    const tools = mcps.flatMap((mcp) => mcp.tools ?? []);
+    const filtered = tools.filter((tool) => normalizedNames.some((name) => tool.name.startsWith(`${name}_`)));
+
+    this.logger.info({ count: filtered.length }, 'MCP tools queried by server names');
+
+    return filtered;
+  }
+
+  async findByName(name: string): Promise<McpTool | null> {
+    this.logger.info({ name }, 'Querying MCP tool by name');
+
+    const mcps = await this.repository.find();
+    const tool = mcps.flatMap((mcp) => mcp.tools ?? []).find((item) => item.name === name) ?? null;
+
+    this.logger.info({ name, found: Boolean(tool) }, 'MCP tool query completed');
+
+    return tool;
+  }
+
+  async replaceForMcp(mcp: McpEntity, discoveredTools: McpDiscoveredTool[]): Promise<McpTool[]> {
+    this.logger.info({ mcpId: mcp.id, count: discoveredTools.length }, 'Replacing MCP tools');
+
+    if (discoveredTools.length === 0) {
+      await this.repository.update(mcp.id, { tools: [] } as QueryDeepPartialEntity<McpEntity>);
+      this.logger.info({ mcpId: mcp.id }, 'No MCP tools to persist');
+      return [];
+    }
+
+    const tools = discoveredTools.map((discovered) => this.mapper.toEntity(mcp, discovered));
+    await this.repository.update(mcp.id, { tools } as QueryDeepPartialEntity<McpEntity>);
+
+    this.logger.info({ mcpId: mcp.id, count: tools.length }, 'MCP tools replaced');
+
+    return tools;
+  }
+
+  async deleteByMcpId(mcpId: UUID): Promise<void> {
+    this.logger.info({ mcpId }, 'Deleting MCP tools');
+
+    await this.repository.update(mcpId, { tools: [] } as QueryDeepPartialEntity<McpEntity>);
+
+    this.logger.info({ mcpId }, 'MCP tools deleted');
+  }
+
+  async deleteByMcpIds(mcpIds: UUID[]): Promise<void> {
+    if (mcpIds.length === 0) return;
+
+    this.logger.info({ count: mcpIds.length }, 'Deleting MCP tools for multiple servers');
+
+    await this.repository.update({ id: In(mcpIds) }, { tools: [] } as QueryDeepPartialEntity<McpEntity>);
+
+    this.logger.info({ count: mcpIds.length }, 'MCP tools deleted for multiple servers');
+  }
+}

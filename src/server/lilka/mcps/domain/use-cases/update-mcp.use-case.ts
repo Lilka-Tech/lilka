@@ -1,0 +1,33 @@
+import type { UUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import type { DeepPartial } from 'typeorm';
+import { McpConnectionContract } from '../contracts/mcp-connection.contract';
+import { McpEntity } from '../entities/mcp.entity';
+import { McpRepository } from '../repositories/mcp.repository';
+import { McpToolRepository } from '../repositories/mcp-tool.repository';
+
+@Injectable()
+export class UpdateMcpUseCase {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly mcpRepository: McpRepository,
+    private readonly mcpToolRepository: McpToolRepository,
+    private readonly mcpConnection: McpConnectionContract,
+  ) {}
+
+  async execute(id: UUID, data: DeepPartial<McpEntity>): Promise<McpEntity> {
+    this.logger.info(`Updating MCP with id ${id}`);
+
+    if (this.mcpConnection.isConnected(id)) {
+      await this.mcpConnection.disconnect(id);
+      await this.mcpToolRepository.deleteByMcpId(id);
+    }
+
+    const updated = await this.mcpRepository.update(id, data);
+
+    this.logger.info(`MCP with id ${id} updated`);
+
+    return updated;
+  }
+}

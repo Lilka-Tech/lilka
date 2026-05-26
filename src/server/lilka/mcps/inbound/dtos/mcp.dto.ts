@@ -1,0 +1,61 @@
+import type { UUID } from 'node:crypto';
+import type { DeepPartial } from 'typeorm';
+import { createEntitySchemas } from 'typeorm-zod';
+import { z } from 'zod';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { McpEntity, McpToolSchema } from '../../domain/entities/mcp.entity';
+
+export const McpSchemas = createEntitySchemas(McpEntity, {
+  omitFromCreate: ['id', 'tools', 'createdAt', 'updatedAt'],
+  omitFromUpdate: ['id', 'tools', 'createdAt', 'updatedAt'],
+});
+
+export const CreateMcpSchema = z.object({
+  name: z.string().min(1),
+  transport: z.nativeEnum(McpTransport),
+  command: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  url: z.string().url().optional(),
+  envData: z.record(z.string(), z.string()).optional(),
+});
+
+export const UpdateMcpSchema = z
+  .object({
+    id: UuidSchema,
+  })
+  .and(CreateMcpSchema.partial());
+
+export const QueryMcpByIdSchema = z.object({
+  id: UuidSchema,
+});
+
+export const DeleteMcpSchema = z.object({
+  id: UuidSchema,
+});
+
+export const ConnectMcpSchema = z.object({
+  id: UuidSchema,
+});
+
+export const DisconnectMcpSchema = z.object({
+  id: UuidSchema,
+});
+
+export const McpToolResponseSchema = McpToolSchema;
+export const McpResponseSchema = McpSchemas.full.extend({
+  tools: z.array(McpToolResponseSchema).optional(),
+});
+export const McpListResponseSchema = z.array(McpResponseSchema);
+
+export type CreateMcpInput = z.infer<typeof CreateMcpSchema>;
+export type UpdateMcpInput = z.infer<typeof UpdateMcpSchema> &
+  DeepPartial<McpEntity> & {
+    id: UUID;
+  };
+export type QueryMcpByIdInput = z.infer<typeof QueryMcpByIdSchema>;
+export type DeleteMcpInput = z.infer<typeof DeleteMcpSchema>;
+export type ConnectMcpInput = z.infer<typeof ConnectMcpSchema>;
+export type DisconnectMcpInput = z.infer<typeof DisconnectMcpSchema>;
+export type McpResponse = z.infer<typeof McpResponseSchema>;
+export type McpListResponse = z.infer<typeof McpListResponseSchema>;
