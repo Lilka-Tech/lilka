@@ -1,24 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { LanguageServerContract } from '../contracts/language-server.contract';
-import type { LspMessage } from '../dtos/lsp.dto';
+import { LspContract } from '../contracts/lsp.contract';
+import { LspEntity } from '../entities/lsp.entity';
 
 @Injectable()
 export class SubscribeLspMessagesUseCase {
   constructor(
-    private readonly languageServer: LanguageServerContract,
+    private readonly lsp: LspContract,
     private readonly logger: PinoLogger,
   ) {}
 
-  async *execute(sessionId: string): AsyncGenerator<LspMessage, void, unknown> {
-    this.logger.info(`input=${JSON.stringify({ sessionId })}`);
+  async *execute(input: LspEntity, signal?: AbortSignal): AsyncGenerator<LspEntity, void, unknown> {
+    this.logger.info(`input=${JSON.stringify({ rootPath: input.rootPath, languageId: input.languageId })}`);
     try {
-      yield* this.languageServer.subscribe(sessionId);
+      yield* this.lsp.subscribeLsp(input, signal);
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;
     } finally {
-      this.logger.info(`completed sessionId=${sessionId}`);
+      this.logger.info(`completed languageId=${input.languageId}`);
     }
   }
 }
