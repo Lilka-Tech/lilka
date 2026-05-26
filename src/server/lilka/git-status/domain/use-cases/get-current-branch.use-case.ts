@@ -1,27 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PinoLogger } from 'nestjs-pino';
+import { GitServiceContract } from '../../domain/contracts/git-service.contract';
 
 @Injectable()
 export class GetCurrentBranchUseCase {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly gitService: GitServiceContract,
+  ) {}
 
-  async execute(cwd: string): Promise<{ branch: string; detached: boolean }> {
-    this.logger.info(`input=${JSON.stringify({ cwd })}`);
-    try {
-      const { stdout, exitCode } = await ExecHelper.execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-        cwd,
-        timeout: 5000,
-      });
-      if (exitCode !== null && exitCode !== 0) {
-        throw new Error(`Git exited with code ${exitCode}`);
-      }
-      const branch = stdout.trim();
-      this.logger.info(`completed`);
-      return { branch, detached: branch === 'HEAD' };
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      return { branch: '', detached: false };
-    }
+  async execute(data: { cwd: string }): Promise<{ branch: string; detached: boolean }> {
+    this.logger.info(`Getting current branch for ${data.cwd}`);
+
+    const result = await this.gitService.getCurrentBranch(data.cwd);
+
+    this.logger.info(`Current branch: ${result.branch}, detached: ${result.detached}`);
+
+    return result;
   }
 }
