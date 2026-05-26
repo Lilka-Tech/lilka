@@ -25,26 +25,22 @@ afterAll(async () => {
 });
 
 describe('LspRouter integration', () => {
-  it('lists sessions (initially empty)', async () => {
-    const sessions = await lspRouter.listSessions();
-    expect(sessions).toBeArray();
-  });
-
-  it('manages lsp session lifecycle', async () => {
+  it('subscribes to lsp and aborts through the tRPC signal', async () => {
     if (!hasTypescriptLanguageServer()) return;
 
-    const session = await lspRouter.startSession({
-      rootPath: '/tmp/test-lsp',
-      languageId: 'typescript',
-    });
-    expect(session.sessionId).toBeDefined();
+    const abortController = new AbortController();
+    const subscription = lspRouter.subscribeLsp(
+      {
+        rootPath: '/tmp/test-lsp',
+        languageId: 'typescript',
+      },
+      { signal: abortController.signal } as any,
+    );
+    const next = subscription.next();
 
-    const sessions = await lspRouter.listSessions();
-    expect(sessions.some((s) => s.sessionId === session.sessionId)).toBe(true);
+    abortController.abort();
+    const result = await next;
 
-    const deleteResult = await lspRouter.destroySession({ sessionId: session.sessionId });
-    expect(deleteResult.success).toBe(true);
-    const finalSessions = await lspRouter.listSessions();
-    expect(finalSessions.some((s) => s.sessionId === session.sessionId)).toBe(false);
+    expect(result.done).toBe(true);
   });
 });
