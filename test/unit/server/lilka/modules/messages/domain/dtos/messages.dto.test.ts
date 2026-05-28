@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'bun:test';
-import { MessagesDto } from '@/server/lilka/messages/domain/dtos/messages.dto';
+import { ConversationStreamInputSchema, SubscribeTaskMessagesInputSchema } from '@/server/lilka/messages/inbound/dtos/message.dto';
 
 describe('Messages DTOs', () => {
-  it('validates StreamInput with valid payload', () => {
-    const result = MessagesDto.StreamInput.safeParse({
+  it('validates task message subscription input with valid payload', () => {
+    const result = SubscribeTaskMessagesInputSchema.safeParse({
+      taskId: '550e8400-e29b-41d4-a716-446655440000',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects non-uuid taskId', () => {
+    const result = SubscribeTaskMessagesInputSchema.safeParse({
+      taskId: 'not-a-uuid',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('validates conversation stream input with valid payload', () => {
+    const result = ConversationStreamInputSchema.safeParse({
       taskId: '550e8400-e29b-41d4-a716-446655440000',
       agentId: '550e8400-e29b-41d4-a716-446655440001',
       userPrompt: 'hello',
@@ -11,21 +25,21 @@ describe('Messages DTOs', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects empty userPrompt', () => {
-    const result = MessagesDto.StreamInput.safeParse({
-      taskId: '550e8400-e29b-41d4-a716-446655440000',
+  it('rejects empty conversation userPrompt', () => {
+    const result = ConversationStreamInputSchema.safeParse({
       agentId: '550e8400-e29b-41d4-a716-446655440001',
       userPrompt: '',
     });
     expect(result.success).toBe(false);
   });
 
-  it('rejects non-uuid taskId', () => {
-    const result = MessagesDto.StreamInput.safeParse({
-      taskId: 'not-a-uuid',
+  it('accepts conversation attachments by uploaded id metadata', () => {
+    const result = ConversationStreamInputSchema.safeParse({
+      conversationId: '550e8400-e29b-41d4-a716-446655440000',
       agentId: '550e8400-e29b-41d4-a716-446655440001',
-      userPrompt: 'hi',
+      userPrompt: 'read this',
+      attachments: [{ id: 'attachment-1', name: 'notes.txt', mimeType: 'text/plain', size: 128 }],
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 });

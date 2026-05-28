@@ -14,9 +14,9 @@ describe('GetMessagesByTaskUseCase', () => {
     const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
 
     const useCase = new GetMessagesByTaskUseCase(repository, logger);
-    const result = await useCase.execute('task-123');
+    const result = await useCase.execute('550e8400-e29b-41d4-a716-446655440000');
 
-    expect(capturedTaskId).toBe('task-123');
+    expect(capturedTaskId).toBe('550e8400-e29b-41d4-a716-446655440000');
     expect(result).toEqual(messages as any);
   });
 });

@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -31,7 +32,7 @@ export class StepRepository {
   async findById(id: string): Promise<StepEntity | null> {
     this.logger.info(`input=${id}`);
     const result = this.repository.findOne({
-      where: { id: id as string },
+      where: { id: id as UUID },
       relations: ['agency', 'agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
     this.logger.info('completed');
@@ -41,7 +42,7 @@ export class StepRepository {
   async findByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId}`);
     const result = this.repository.find({
-      where: { agency: { id: agencyId as string } },
+      where: { agencyId: agencyId as UUID },
       relations: ['agent', 'subAgency', 'parent', 'parallelChildren', 'returnToStep'],
     });
     this.logger.info('completed');
@@ -51,7 +52,7 @@ export class StepRepository {
   async findSequenceByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId}`);
     const result = this.repository.find({
-      where: { agency: { id: agencyId as string }, parent: IsNull() },
+      where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: [
         'agent',
         'agent.model',
@@ -73,16 +74,16 @@ export class StepRepository {
   async create(data: StepCreateData): Promise<StepEntity> {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const step = this.repository.create({
-      agencyId: data.agencyId as string,
-      agentId: data.agentId as string,
-      subAgencyId: data.subAgencyId as string,
+      agencyId: data.agencyId as UUID,
+      agentId: data.agentId as UUID | undefined,
+      subAgencyId: data.subAgencyId as UUID | undefined,
       name: data.name,
       description: data.description,
       order: data.order ?? 0,
-      parentId: data.parentId as string,
+      parentId: data.parentId as UUID | undefined,
       numberOfReexecutions: data.numberOfReexecutions,
       isQualityGate: data.isQualityGate,
-      returnToStepId: data.returnToStepId as string,
+      returnToStepId: data.returnToStepId as UUID | undefined,
       maxRetries: data.maxRetries,
     });
     const result = this.repository.save(step);
@@ -99,7 +100,7 @@ export class StepRepository {
       if (value !== undefined) updatePayload[key] = value;
     }
 
-    await this.repository.update(id as string, updatePayload);
+    await this.repository.update(id as UUID, updatePayload);
     const result = await this.findById(id);
     this.logger.info('completed');
     return result;
@@ -107,7 +108,7 @@ export class StepRepository {
 
   async delete(id: string) {
     this.logger.info(`input=${id}`);
-    const result = this.repository.delete(id as string);
+    const result = this.repository.delete(id as UUID);
     this.logger.info('completed');
     return result;
   }
@@ -115,7 +116,7 @@ export class StepRepository {
   async findByAgencyIdOrdered(agencyId: string, deep: boolean): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId} deep=${deep}`);
     const result = await this.repository.find({
-      where: { agencyId },
+      where: { agencyId: agencyId as UUID },
       relations: deep ? ['agent', 'subAgency', 'parallelChildren', 'parallelChildren.agent', 'parallelChildren.subAgency'] : [],
       order: { order: 'ASC' },
     });
@@ -127,7 +128,7 @@ export class StepRepository {
     this.logger.info(`input=${agencyIds.length} ids`);
     if (agencyIds.length === 0) return [];
     const result = await this.repository.find({
-      where: { agencyId: In(agencyIds) },
+      where: { agencyId: In(agencyIds as UUID[]) },
       order: { order: 'ASC' },
     });
     this.logger.info('completed');
@@ -137,7 +138,7 @@ export class StepRepository {
   async findRootStepsByAgency(agencyId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${agencyId}`);
     const result = await this.repository.find({
-      where: { agencyId, parentId: IsNull() },
+      where: { agencyId: agencyId as UUID, parentId: IsNull() },
       relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
       order: { order: 'ASC' },
     });
@@ -148,7 +149,7 @@ export class StepRepository {
   async findChildrenByParentId(parentId: string): Promise<StepEntity[]> {
     this.logger.info(`input=${parentId}`);
     const result = await this.repository.find({
-      where: { parentId },
+      where: { parentId: parentId as UUID },
       relations: ['agent', 'subAgency', 'returnToStep', 'parent'],
       order: { order: 'ASC' },
     });

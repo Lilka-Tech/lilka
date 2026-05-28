@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ProviderServiceContract } from '../../domain/contracts/provider-service.contract';
 import { SyncAllModelsUseCase } from '../../domain/use-cases/sync-all-models.use-case';
@@ -17,11 +16,11 @@ export class ProviderAdapter implements ProviderServiceContract {
     try {
       const result = await this.syncAllModelsUseCase.execute();
       this.logger.info(`completed`);
-      return ResultHelper.ok(result);
+      return [result, null];
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
+      return [null, error];
     }
   }
 }

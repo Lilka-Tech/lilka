@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
+import type { Result } from '@/server/shared/types/result-helper.type';
 
 import { type CreateProjectInput, ProjectDto } from '../dtos/project.dto';
 import type { ProjectEntity } from '../entities/project.entity';
@@ -19,7 +19,8 @@ export class CreateProjectUseCase {
   }
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ name: data.name })}`, async () => {
+    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    const result = await ResultHelper.execute(async () => {
       const parseResult = ProjectDto.CreateInput.safeParse(data);
       if (!parseResult.success) {
         throw new BadRequestException(parseResult.error.message);
@@ -31,5 +32,7 @@ export class CreateProjectUseCase {
         description: parseResult.data.description ?? null,
       });
     });
+    this.logger.info('completed');
+    return result;
   }
 }

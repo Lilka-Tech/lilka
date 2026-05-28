@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
+import type { PackageSkill } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { SkillFilePathPolicy } from '@/server/lilka/skills/domain/services/skill-file-path.policy';
 import { SkillImporterContract } from '../../domain/contracts/skill-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { PackageSkill } from '../../domain/dtos/package.dto';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
 
 @Injectable()

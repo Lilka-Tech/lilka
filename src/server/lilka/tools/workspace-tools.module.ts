@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
-import { McpModule } from '@/server/lilka/mcp/mcp.module';
+import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/tool-call-permissions.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { AgencyWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/agency-workspace-tools.provider';
 import { AgentWorkspaceTools } from './outbound/registry/tools/lilka-workspace-tools/providers/agent-workspace-tools.provider';
@@ -20,6 +21,7 @@ import { TriggerWorkspaceTools } from './outbound/registry/tools/lilka-workspace
 import { WorkspaceSeedTools } from './outbound/registry/tools/lilka-workspace-tools/providers/workspace-seed-tools.provider';
 import { WorkspaceToolsMappers } from './outbound/registry/tools/lilka-workspace-tools/workspace-tools.mappers';
 import { WorkspaceToolsProvider } from './outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
+import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
 import { ToolsModule } from './tools.module';
 
 /**
@@ -51,7 +53,19 @@ import { ToolsModule } from './tools.module';
  * entry tracking this exception.
  */
 @Module({
-  imports: [ToolsModule, AgencyModule, AgentsModule, StepsModule, CommandsModule, SkillsModule, McpModule, TriggersModule, TasksModule, ProjectsModule],
+  imports: [
+    ToolsModule,
+    AgencyModule,
+    AgentsModule,
+    StepsModule,
+    CommandsModule,
+    SkillsModule,
+    McpsModule,
+    TriggersModule,
+    TasksModule,
+    ProjectsModule,
+    ToolCallPermissionsModule,
+  ],
   providers: [
     WorkspaceToolsProvider,
     AgencyWorkspaceTools,
@@ -65,6 +79,7 @@ import { ToolsModule } from './tools.module';
     TaskWorkspaceTools,
     WorkspaceSeedTools,
     WorkspaceToolsMappers,
+    WorkspaceToolsPermissionsSeed,
   ],
 })
 export class WorkspaceToolsModule {}

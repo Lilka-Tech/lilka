@@ -1,38 +1,42 @@
-import { Injectable } from '@nestjs/common';
-import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
+import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
+import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
 import { ConversationProjectContract } from '../../domain/contracts/conversation-project.contract';
 
 @Injectable()
 export class ConversationProjectAdapter implements ConversationProjectContract {
-  constructor(private readonly conversationRepository: ConversationRepository) {}
+  constructor(
+    private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
+    private readonly queryConversationsUseCase: QueryConversationsUseCase,
+    private readonly updateConversationUseCase: UpdateConversationUseCase,
+  ) {}
 
   async updateProjectId(conversationId: string, projectId: string | null): Promise<void> {
-    // biome-ignore lint/suspicious/noExplicitAny: projectId field added to ConversationEntity in task 4.1
-    await this.conversationRepository.update(conversationId, { projectId } as any);
+    await this.updateConversationUseCase.execute({ id: conversationId, projectId });
   }
 
   async findConversationById(conversationId: string): Promise<{ id: string; projectId?: string | null } | null> {
-    const conversation = await this.conversationRepository.findById(conversationId);
-    if (!conversation) {
-      return null;
+    try {
+      const conversation = await this.queryConversationByIdUseCase.execute(conversationId);
+      return { id: conversation.id, projectId: conversation.projectId };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        return null;
+      }
+      throw error;
     }
-    // biome-ignore lint/suspicious/noExplicitAny: projectId field added to ConversationEntity in task 4.1
-    return { id: conversation.id, projectId: (conversation as any).projectId };
   }
 
   async clearProjectIdByProject(projectId: string): Promise<void> {
-    const conversations = await this.conversationRepository.findAll();
-    // biome-ignore lint/suspicious/noExplicitAny: projectId field added to ConversationEntity in task 4.1
-    const associated = conversations.filter((c) => (c as any).projectId === projectId);
-    for (const conversation of associated) {
-      // biome-ignore lint/suspicious/noExplicitAny: projectId field added to ConversationEntity in task 4.1
-      await this.conversationRepository.update(conversation.id, { projectId: null } as any);
+    const conversations = await this.queryConversationsUseCase.execute({ projectId });
+    for (const conversation of conversations) {
+      await this.updateConversationUseCase.execute({ id: conversation.id, projectId: null });
     }
   }
 
   async findConversationIdsByProjectId(projectId: string): Promise<string[]> {
-    const conversations = await this.conversationRepository.findAll();
-    // biome-ignore lint/suspicious/noExplicitAny: projectId field added to ConversationEntity in task 4.1
-    return conversations.filter((c) => (c as any).projectId === projectId).map((c) => c.id);
+    const conversations = await this.queryConversationsUseCase.execute({ projectId });
+    return conversations.map((conversation) => conversation.id);
   }
 }

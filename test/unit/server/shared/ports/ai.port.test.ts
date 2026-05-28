@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
-import { AiPort } from '@/server/shared/ports/ai.port';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 describe('AiPort', () => {

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 export class ProviderResponseDto {
   static ProviderAuthFieldResponse = z.object({
-    target: z.enum(['header', 'query', 'body']),
+    target: z.nativeEnum(AuthFieldTarget),
     name: z.string(),
     prefix: z.string().nullable().optional(),
     configured: z.boolean(),

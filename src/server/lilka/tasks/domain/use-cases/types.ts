@@ -1,4 +1,5 @@
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
+import type { MessageContract } from '../contracts/message.contract';
 import type { StepExecutionRecord, TaskUpdatePayload } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 
@@ -39,5 +40,5 @@ export type ExecutionRuntime = {
   attemptsByStep: Map<string, number>;
   persist: (input: Omit<TaskUpdatePayload, 'id'>) => Promise<TaskEntity | null>;
   agencyStack: string[];
-  messageService: { generateStream: unknown };
+  messageService: MessageContract;
 };

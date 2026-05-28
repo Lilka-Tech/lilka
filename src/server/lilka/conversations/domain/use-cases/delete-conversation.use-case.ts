@@ -1,8 +1,8 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class DeleteConversationUseCase {

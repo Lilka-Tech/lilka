@@ -1,0 +1,82 @@
+import { createEntitySchemas } from 'typeorm-zod';
+import { z } from 'zod';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+
+export const ModelSchemas = createEntitySchemas(ModelEntity, {
+  omitFromCreate: ['id'],
+  omitFromUpdate: ['id'],
+});
+
+export const CreateModelSchema = z.object({
+  providerId: UuidSchema,
+  name: z.string().min(1),
+  supportsTools: z.boolean().optional(),
+  supportsStreaming: z.boolean().optional(),
+  contextWindow: z.number().optional(),
+  pricePerMTokensIn: z.number().nonnegative().optional(),
+  pricePerMTokensOut: z.number().nonnegative().optional(),
+});
+
+export const UpdateModelSchema = z.object({
+  id: UuidSchema,
+  name: z.string().min(1).optional(),
+  pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
+  pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
+});
+
+export const QueryModelByIdSchema = z.object({
+  id: UuidSchema,
+});
+
+export const QueryModelsByProviderSchema = z.object({
+  providerId: UuidSchema,
+});
+
+export const QueryModelsByIdsSchema = z.object({
+  ids: z.array(UuidSchema),
+});
+
+export const DeleteModelSchema = z.object({
+  id: UuidSchema,
+});
+
+export const SyncProviderModelsSchema = z.object({
+  providerId: UuidSchema,
+  remoteModelNames: z.array(z.string()),
+});
+
+export const UpdateCapabilitiesSchema = z.object({
+  id: UuidSchema,
+  openRouterId: z.string(),
+  inputModalities: z.array(z.string()),
+  outputModalities: z.array(z.string()),
+});
+
+export const BulkUpdateCapabilitiesSchema = z.object({
+  updates: z.array(UpdateCapabilitiesSchema),
+});
+
+const ProviderResponseSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+  })
+  .nullable()
+  .optional();
+
+export const ModelResponseSchema = ModelSchemas.full.extend({
+  provider: ProviderResponseSchema,
+});
+
+export const ModelListResponseSchema = z.array(ModelResponseSchema);
+
+export type CreateModelInput = z.infer<typeof CreateModelSchema>;
+export type UpdateModelInput = z.infer<typeof UpdateModelSchema>;
+export type QueryModelByIdInput = z.infer<typeof QueryModelByIdSchema>;
+export type QueryModelsByProviderInput = z.infer<typeof QueryModelsByProviderSchema>;
+export type QueryModelsByIdsInput = z.infer<typeof QueryModelsByIdsSchema>;
+export type DeleteModelInput = z.infer<typeof DeleteModelSchema>;
+export type SyncProviderModelsInput = z.infer<typeof SyncProviderModelsSchema>;
+export type UpdateCapabilitiesInput = z.infer<typeof UpdateCapabilitiesSchema>;
+export type BulkUpdateCapabilitiesInput = z.infer<typeof BulkUpdateCapabilitiesSchema>;

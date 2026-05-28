@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { SyncAllModelsUseCase } from '@/server/lilka/providers/domain/use-cases/sync-all-models.use-case';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('SyncAllModelsUseCase', () => {
   const loggerMock = { setContext: () => {}, info: () => {} };

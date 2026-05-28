@@ -1,9 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { AgentExportView, PackageAgent } from '../../domain/dtos/package.dto';
+import type { PackageAgent } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { AgentExportView } from '../../domain/contracts/package-resource.contract';
+
+type LegacyAgentToolPermission = {
+  tool?: { name: string } | null;
+};
 
 @Injectable()
 export class AgentPackageMapper {
   toPackageAgent(agent: AgentExportView): PackageAgent {
+    const toolPermissions = agent.toolCallPermissions ?? (agent as unknown as { toolPermissions?: LegacyAgentToolPermission[] }).toolPermissions ?? [];
+
     return {
       name: agent.name,
       description: agent.description,
@@ -14,9 +21,7 @@ export class AgentPackageMapper {
       presencePenalty: agent.presencePenalty ?? null,
       frequencyPenalty: agent.frequencyPenalty ?? null,
       modelRef: agent.model ? { providerName: agent.model.provider.name, modelName: agent.model.name } : null,
-      toolRefs: (agent.toolPermissions ?? []).map((tp) => ({
-        toolName: tp.tool.name,
-      })),
+      toolRefs: toolPermissions.flatMap((permission) => (permission.tool?.name ? [{ toolName: permission.tool.name }] : [])),
       skillRefs: (agent.skills ?? []).map((s) => s.name),
     };
   }

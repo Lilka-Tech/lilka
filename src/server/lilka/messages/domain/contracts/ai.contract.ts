@@ -1,16 +1,26 @@
-import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
-import type { AgentSnapshot, ModelSnapshot, ParsedUserPrompt, SubagentStreamEvent, UserSettingsSnapshot, WorkspaceContext } from '../dtos/messages.dto';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 
 export abstract class AiContract {
   abstract generateStream(data: {
-    agent: AgentSnapshot;
-    userSettings: UserSettingsSnapshot;
+    agent: AgentEntity;
+    userSettings: UserSettingsEntity;
     parsedPrompt: ParsedUserPrompt[];
     history: MessageEntity[];
-    model: ModelSnapshot;
+    model: ModelEntity;
     context?: WorkspaceContext;
-    taskId: string;
+    taskId?: string;
     abortSignal?: AbortSignal;
-  }): AsyncGenerator<DomainStreamChunk | SubagentStreamEvent, string, unknown>;
+  }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
+
+  abstract generateConversationTitle(data: {
+    agent: AgentEntity;
+    userSettings: UserSettingsEntity;
+    model: ModelEntity;
+    userPrompt: string;
+    abortSignal?: AbortSignal;
+  }): Promise<string>;
 }

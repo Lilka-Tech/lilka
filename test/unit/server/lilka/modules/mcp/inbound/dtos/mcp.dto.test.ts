@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateMcpSchema } from '@/server/lilka/mcp/domain/dtos/mcp.dto';
+import { CreateMcpSchema } from '@/server/lilka/mcps/inbound/dtos/mcp.dto';
 
 describe('MCP DTOs', () => {
   it('validates CreateMcpSchema for stdio transport', () => {

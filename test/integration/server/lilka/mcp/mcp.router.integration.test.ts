@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { McpRouter } from '@/server/lilka/mcp/inbound/routers/mcp.router';
+import { NotFoundException } from '@nestjs/common';
+import { McpRouter } from '@/server/lilka/mcps/inbound/routers/mcp.router';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
 let mcpRouter: McpRouter;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.mcp, modules.tools]));
+  ({ app } = await createTestApp([modules.mcps, modules.tools]));
   mcpRouter = app.get(McpRouter);
 });
 
@@ -23,9 +24,9 @@ describe('McpRouter integration', () => {
       transport: 'stdio',
       command: 'echo "hello"',
     });
-    expect(result.mcp.id).toBeDefined();
-    expect(result.mcp.name).toBe('TestMCP');
-    mcpId = result.mcp.id;
+    expect(result.id).toBeDefined();
+    expect(result.name).toBe('TestMCP');
+    mcpId = result.id;
   });
 
   it('queries mcps through router', async () => {
@@ -36,8 +37,7 @@ describe('McpRouter integration', () => {
 
   it('queries mcp by id through router', async () => {
     const found = await mcpRouter.queryMcpById({ id: mcpId });
-    expect(found).not.toBeNull();
-    expect(found!.id).toBe(mcpId);
+    expect(found.id).toBe(mcpId);
   });
 
   it('updates mcp through router', async () => {
@@ -45,12 +45,12 @@ describe('McpRouter integration', () => {
       id: mcpId,
       name: 'UpdatedMCP',
     });
-    expect(result.mcp?.name).toBe('UpdatedMCP');
+    expect(result.name).toBe('UpdatedMCP');
   });
 
   it('deletes mcp through router', async () => {
-    await mcpRouter.deleteMcp({ id: mcpId });
-    const found = await mcpRouter.queryMcpById({ id: mcpId });
-    expect(found).toBeNull();
+    const deleted = await mcpRouter.deleteMcp({ id: mcpId });
+    expect(deleted.id).toBe(mcpId);
+    await expect(mcpRouter.queryMcpById({ id: mcpId })).rejects.toBeInstanceOf(NotFoundException);
   });
 });

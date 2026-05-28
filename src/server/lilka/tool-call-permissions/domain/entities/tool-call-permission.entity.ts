@@ -4,7 +4,7 @@ import { Check, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation, Unique
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';

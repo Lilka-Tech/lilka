@@ -1,4 +1,4 @@
-import { UUID } from 'node:crypto';
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';

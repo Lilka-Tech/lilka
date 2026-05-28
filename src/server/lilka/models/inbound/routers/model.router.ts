@@ -1,22 +1,27 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import {
-  type CreateModelInput,
-  MutationCreateModelInput,
-  MutationUpdateModelInput,
-  QueryModelByIdInput,
-  QueryModelsByProviderInput,
-} from '@/server/lilka/models/domain/dtos/model.dto';
-import { ModelType } from '@/server/shared/enums/model-type.enum';
+import { ModelEntity } from '../../domain/entities/model.entity';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
 import { QueryModelByIdUseCase } from '../../domain/use-cases/query-model-by-id.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { QueryModelsByProviderUseCase } from '../../domain/use-cases/query-models-by-provider.use-case';
 import { UpdateModelUseCase } from '../../domain/use-cases/update-model.use-case';
-import { ModelFormatter } from '../formatters/model.formatter';
-import { ModelResponseDto } from '../response-dtos/model.response-dto';
+import {
+  type CreateModelInput,
+  CreateModelSchema,
+  type DeleteModelInput,
+  DeleteModelSchema,
+  ModelListResponseSchema,
+  ModelResponseSchema,
+  type QueryModelByIdInput,
+  QueryModelByIdSchema,
+  type QueryModelsByProviderInput,
+  QueryModelsByProviderSchema,
+  type UpdateModelInput,
+  UpdateModelSchema,
+} from '../dtos/model.dto';
 
 @Router({ alias: 'modelRouter' })
 export class ModelRouter {
@@ -28,106 +33,77 @@ export class ModelRouter {
     private readonly createModelUseCase: CreateModelUseCase,
     private readonly updateModelUseCase: UpdateModelUseCase,
     private readonly deleteModelUseCase: DeleteModelUseCase,
-    private readonly modelFormatter: ModelFormatter,
   ) {}
 
   @Query({
-    output: ModelResponseDto.QueryModelsResponse,
+    output: ModelListResponseSchema,
   })
-  async queryModels() {
-    this.logger.info(`input={}`);
-    try {
-      const models = await this.queryModelsUseCase.execute();
-      const result = this.modelFormatter.toModelListResponse(models);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryModels(): Promise<ModelEntity[]> {
+    this.logger.info('Querying models');
+
+    const models = await this.queryModelsUseCase.execute();
+
+    return models;
   }
 
   @Query({
-    input: QueryModelByIdInput,
-    output: ModelResponseDto.QueryModelByIdResponse,
+    input: QueryModelByIdSchema,
+    output: ModelResponseSchema.nullable(),
   })
-  async queryModelById(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const model = await this.queryModelByIdUseCase.execute(data.id);
-      const result = model ? this.modelFormatter.toModelResponse(model) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryModelById(@Input() data: QueryModelByIdInput): Promise<ModelEntity | null> {
+    this.logger.info(`Querying model with id ${data.id}`);
+
+    const model = await this.queryModelByIdUseCase.execute(data.id);
+
+    return model;
   }
 
   @Query({
-    input: QueryModelsByProviderInput,
-    output: ModelResponseDto.QueryModelsByProviderResponse,
+    input: QueryModelsByProviderSchema,
+    output: ModelListResponseSchema,
   })
-  async queryModelsByProvider(@Input() providerId: string) {
-    this.logger.info(`input=${JSON.stringify({ providerId })}`);
-    try {
-      const models = await this.queryModelsByProviderUseCase.execute(providerId);
-      const result = this.modelFormatter.toModelListResponse(models);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async queryModelsByProvider(@Input() data: QueryModelsByProviderInput): Promise<ModelEntity[]> {
+    this.logger.info(`Querying models by provider ${data.providerId}`);
+
+    const models = await this.queryModelsByProviderUseCase.execute(data.providerId);
+
+    return models;
   }
 
   @Mutation({
-    input: MutationCreateModelInput,
-    output: ModelResponseDto.MutationCreateModelResponse,
+    input: CreateModelSchema,
+    output: ModelResponseSchema,
   })
-  async createModel(@Input() data: CreateModelInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const model = await this.createModelUseCase.execute(data);
-      const result = this.modelFormatter.toModelResponse(model);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async createModel(@Input() data: CreateModelInput): Promise<ModelEntity> {
+    this.logger.info(`Creating model with name ${data.name}`);
+
+    const model = await this.createModelUseCase.execute(data);
+
+    return model;
   }
 
   @Mutation({
-    input: MutationUpdateModelInput,
-    output: ModelResponseDto.MutationUpdateModelResponse,
+    input: UpdateModelSchema,
+    output: ModelResponseSchema.nullable(),
   })
-  async updateModel(@Input() data: { id: string; name?: string; type?: ModelType }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const model = await this.updateModelUseCase.execute(data.id, data);
-      const result = model ? this.modelFormatter.toModelResponse(model) : null;
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async updateModel(@Input() data: UpdateModelInput): Promise<ModelEntity | null> {
+    this.logger.info(`Updating model with id ${data.id}`);
+
+    const { id, ...updateData } = data;
+    const model = await this.updateModelUseCase.execute(id, updateData);
+
+    return model;
   }
 
   @Mutation({
-    input: z.object({ id: z.string() }),
+    input: DeleteModelSchema,
     output: z.object({ success: z.boolean() }),
   })
-  async deleteModel(@Input() data: { id: string }) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      await this.deleteModelUseCase.execute(data.id);
-      this.logger.info(`completed`);
-      return { success: true };
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+  async deleteModel(@Input() data: DeleteModelInput): Promise<{ success: boolean }> {
+    this.logger.info(`Deleting model with id ${data.id}`);
+
+    await this.deleteModelUseCase.execute(data.id);
+
+    return { success: true };
   }
 }

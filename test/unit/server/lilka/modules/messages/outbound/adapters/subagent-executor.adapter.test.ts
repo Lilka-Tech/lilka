@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { SUBAGENT_TOOL_NAMES } from '@/server/lilka/messages/domain/dtos/messages.dto';
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
+import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SubagentExecutorAdapter', () => {
@@ -9,20 +9,19 @@ describe('SubagentExecutorAdapter', () => {
     buildToolSet: () => ({}),
   } as any;
   const mockUserSettings = {
-    getOrCreateDefault: async () => [
-      {
-        defaultTemperature: 0.7,
-        defaultMaxTokens: 1000,
-        defaultTopP: 1,
-        defaultPresencePenalty: 0,
-        defaultFrequencyPenalty: 0,
-        defaultTimeout: 30000,
-      },
-      null,
-    ],
+    defaultTemperature: 0.7,
+    defaultMaxTokens: 1000,
+    defaultTopP: 1,
+    defaultPresencePenalty: 0,
+    defaultFrequencyPenalty: 0,
+    defaultTimeout: 30000,
+  } as any;
+  const mockProgressiveInstructions = {
+    queryToolInstructions: async () => 'progressive tool instructions',
+    querySkillInstructions: async () => 'progressive skill instructions',
   } as any;
 
-  const createService = () => new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockUserSettings);
+  const createService = () => new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, mockToolSetBuilder, mockProgressiveInstructions);
 
   describe('static properties', () => {
     it('has MAX_DEPTH of 3', () => {
@@ -49,6 +48,7 @@ describe('SubagentExecutorAdapter', () => {
         prompt: 'test',
         systemPrompt: 'You are a test assistant',
         depth: 3,
+        userSettings: mockUserSettings,
       });
 
       const events: any[] = [];
@@ -77,6 +77,7 @@ describe('SubagentExecutorAdapter', () => {
         prompt: 'test task',
         systemPrompt: 'You are a researcher',
         depth: 0,
+        userSettings: mockUserSettings,
       });
 
       const first = await stream.next();
@@ -91,7 +92,7 @@ describe('SubagentExecutorAdapter', () => {
       // Clean up - the stream will fail at streamText since model is mocked
       // This is expected in unit tests
       try {
-        await stream.return('');
+        await stream.return({ text: '' } as any);
       } catch {
         // Expected
       }

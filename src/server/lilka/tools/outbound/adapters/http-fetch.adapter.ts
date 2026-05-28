@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { HttpPort } from '@/server/shared/ports/http.port';
+import { HttpPort } from '@/server/shared/modules/http/http.port';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
 import type { HttpFetchOptions, HttpFetchResponse } from '../../domain/dtos/tool.dto';
@@ -48,26 +47,29 @@ export class HttpFetchAdapter implements HttpFetchContract {
           break;
         default:
           this.logger.info(`completed (unsupported method)`);
-          return ResultHelper.fail(new Error(`Unsupported HTTP method: ${String(method)}`));
+          return [null, new Error(`Unsupported HTTP method: ${String(method)}`)];
       }
 
       const [response, error] = result;
       if (error !== null || response === null) {
         this.logger.info(`completed (error)`);
-        return ResultHelper.fail(error ?? new Error('HTTP request failed'));
+        return [null, error ?? new Error('HTTP request failed')];
       }
 
       const responseBody = typeof response.body === 'string' ? response.body : JSON.stringify(response.body);
 
       this.logger.info(`completed`);
-      return ResultHelper.ok({
-        status: response.statusCode,
-        body: responseBody,
-      });
+      return [
+        {
+          status: response.statusCode,
+          body: responseBody,
+        },
+        null,
+      ];
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
+      return [null, error];
     }
   }
 

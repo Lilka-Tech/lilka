@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 import { ListingsModule } from './listings/listings.module';
 import { MarketplaceUserEntity } from './users/domain/entities/marketplace-user.entity';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
@@ -15,7 +16,7 @@ const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
   database: process.env.DATABASE_URL ?? ':memory:',
   entities: [entitiesPath],
-  synchronize: process.env.NODE_ENV !== 'production',
+  synchronize: process.env.NODE_ENV !== AppEnv.PRD,
   autoLoadEntities: true,
   logging: false,
 });

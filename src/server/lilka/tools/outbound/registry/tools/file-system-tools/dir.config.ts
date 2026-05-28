@@ -9,6 +9,7 @@ export class DirToolsProvider {
 
   build(): Record<string, ToolDefinition> {
     const fileValidator = this.fileValidator;
+    const handleFileError = (error: unknown) => this.handleFileError(error);
 
     return {
       dir_create: {
@@ -26,10 +27,14 @@ export class DirToolsProvider {
             await mkdir(validatedPath, { recursive: true });
             return `Created directory: ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
     };
+  }
+
+  private handleFileError(error: unknown): never {
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }

@@ -1,5 +1,8 @@
 import { MarketplaceUserEntity } from '@server/marketplace/users/domain/entities/marketplace-user.entity';
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { BillingCurrency } from '@/server/shared/enums/billing-currency.enum';
+import { ListingStatus } from '@/server/shared/enums/marketplace/listing-status.enum';
+import { ListingType } from '@/server/shared/enums/marketplace/listing-type.enum';
 
 @Entity()
 export class ListingEntity {
@@ -13,7 +16,7 @@ export class ListingEntity {
   sellerId!: string;
 
   @Column()
-  type!: 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
+  type!: ListingType;
 
   @Column()
   title!: string;
@@ -27,11 +30,11 @@ export class ListingEntity {
   @Column({ default: 0 })
   price!: number;
 
-  @Column({ default: 'usd' })
-  currency!: string;
+  @Column({ default: BillingCurrency.USD })
+  currency!: BillingCurrency;
 
-  @Column({ default: 'draft' })
-  status!: 'draft' | 'published' | 'unlisted';
+  @Column({ default: ListingStatus.DRAFT })
+  status!: ListingStatus;
 
   @Column({ type: 'simple-json' })
   packageJson!: Record<string, unknown>;

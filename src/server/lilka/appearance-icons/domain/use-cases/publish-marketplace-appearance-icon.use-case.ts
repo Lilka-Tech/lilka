@@ -1,9 +1,9 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AppearanceIconMarketplaceContract } from '../contracts/appearance-icon-marketplace.contract';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class PublishMarketplaceAppearanceIconUseCase {

@@ -1,6 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 import { trpcClient } from '@/client/lilka/service';
-import type { StreamInput, SubagentStreamEvent } from '@/server/lilka/messages/domain/dtos/messages.dto';
+import type { ConversationStreamInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import type { SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
@@ -11,8 +12,13 @@ export type StreamEvent = TextStreamPart<ToolSet>;
 export type SubagentEventCallback = (event: SubagentStreamEvent) => void;
 export type StreamEventCallback = (event: StreamEvent) => void;
 
+type ExecuteStreamInput = Omit<ConversationStreamInput, 'agentId'> & {
+  agentId?: string;
+  taskId?: string;
+};
+
 interface ExecuteStreamOptions {
-  input: StreamInput;
+  input: ExecuteStreamInput;
   onChunk?: StreamCallback;
   onError?: ErrorCallback;
   onSubagentEvent?: SubagentEventCallback;
@@ -117,7 +123,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   }
 
   try {
-    subscription = trpcClient.messageRouter.stream.subscribe(input, {
+    subscription = trpcClient.messageRouter.generateConversationStream.subscribe(input as ConversationStreamInput, {
       onData: (streamPart) => {
         if (!streamPart || typeof streamPart !== 'object') return;
         const part = streamPart as { type?: string } & Record<string, unknown>;

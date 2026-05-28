@@ -1,4 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
@@ -27,6 +28,8 @@ export class AgentSeed implements OnApplicationBootstrap {
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
       });
       return;
     }
@@ -36,6 +39,8 @@ export class AgentSeed implements OnApplicationBootstrap {
       description: 'General-purpose assistant agent. Answers questions, helps with tasks, and runs commands.',
       systemPrompt: DEFAULT_SYSTEM_PROMPT,
       temperature: 0.7,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
     });
   }
 
@@ -46,6 +51,8 @@ export class AgentSeed implements OnApplicationBootstrap {
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: TURBO_SYSTEM_PROMPT,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
       });
       return;
     }
@@ -55,6 +62,8 @@ export class AgentSeed implements OnApplicationBootstrap {
       description: 'Middleware agent that interacts with the main assistant like a human expert would, iterating until reaching the best result.',
       systemPrompt: TURBO_SYSTEM_PROMPT,
       temperature: 0.4,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
     });
   }
 }

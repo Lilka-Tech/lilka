@@ -1,174 +1,168 @@
 import { describe, expect, it } from 'bun:test';
-import { MessageValidationService } from '@/server/lilka/messages/domain/services/message.validation';
+import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
 import { PromptDirectiveResolverService } from '@/server/lilka/messages/domain/services/prompt-directive-resolver.service';
-import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
-import { collectGeneratorResult } from '../../../../../../../utils/collect-generator-result';
+import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 
 function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {} } as any;
 }
 
-describe('GenerateStreamUseCase', () => {
-  it('builds model context without duplicating the current user prompt', async () => {
-    const callOrder: string[] = [];
+function createMessageStream() {
+  return { publishTaskMessageChunk: () => {} } as any;
+}
 
-    const history = [{ role: 'assistant', content: 'previous answer' }];
+function createStreamCollector() {
+  return new AssistantStreamCollectorService();
+}
 
+function createStepContext(step: Partial<{ id: string; name: string; description: string | null; agentId: string }> = {}) {
+  return {
+    queryTaskStepContext: async () => ({
+      id: step.id ?? 'step-1',
+      name: step.name ?? 'Draft',
+      description: step.description ?? 'Write the response',
+      agentId: step.agentId ?? 'agent-1',
+      agentName: 'Agent',
+    }),
+  } as any;
+}
+
+describe('GenerateTaskStepMessageUseCase', () => {
+  it('builds model context from the step description and current input', async () => {
     let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
-
     const logger = createLogger();
 
-    const useCase = new GenerateStreamUseCase(
+    const useCase = new GenerateTaskStepMessageUseCase(
       {
-        parse: () => [{ type: 'text', text: 'new prompt' }],
+        parse: (prompt: string) => [{ type: 'text', text: prompt }],
       } as any,
       {
         generateStream: async function* (data: any) {
           capturedParsedPrompt = data.parsedPrompt;
           capturedHistory = data.history;
-          yield { type: 'text-delta', textDelta: '' } as any;
-          return 'assistant output';
+          yield { type: 'text-delta', text: '' } as any;
+          return { text: 'assistant output', streamParts: [] };
         },
       } as any,
       {
-        getOrCreateDefault: async () => [{ defaultTemperature: 0 }, null],
+        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
       } as any,
       {
-        findHistoryByTaskId: async () => {
-          callOrder.push('findHistoryByTaskId');
-          return history as any;
-        },
+        createUserTaskMessage: async () => ({}),
+        createAssistantTaskMessage: async () => ({ id: 'message-1' }),
       } as any,
       {
-        queryAgentById: async () => [{ id: 'agent-1', model: { name: 'test-model' } }, null],
+        queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
       } as any,
-      {
-        findById: async () => [{ id: 'task-1', commandId: null }, null],
-      } as any,
-      {
-        persistUserMessage: async () => {},
-        persistAssistantMessage: async () => {},
-      } as any,
-      new MessageValidationService(),
+      createStepContext(),
+      createMessageStream(),
       {
         resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
-        withAgentSkillDescriptions: (agent: any) => agent,
       } as any,
-      { getSignal: () => undefined } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
       logger,
     );
 
-    const { result } = await collectGeneratorResult(
-      useCase.execute({
-        taskId: 'task-1',
-        userPrompt: 'new prompt',
-        agentId: 'agent-1',
-      }),
-    );
+    const result = await useCase.execute({
+      taskId: 'task-1',
+      stepId: 'step-1',
+      input: 'new prompt',
+      inputSource: 'user-input',
+    });
 
-    expect(result).toBe('assistant output');
-    expect(capturedParsedPrompt).toEqual([{ type: 'text', text: 'new prompt' }]);
-    expect(capturedHistory).toEqual(history);
-    expect(callOrder[0]).toBe('findHistoryByTaskId');
+    expect(result.output).toBe('assistant output');
+    expect(capturedParsedPrompt[0].text).toContain('Task step:\nDraft');
+    expect(capturedParsedPrompt[0].text).toContain('Step description:\nWrite the response');
+    expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
+    expect(capturedHistory).toEqual([]);
   });
 
-  it('sends slash commands, explicit SKILL.md, agent skill descriptions and file mentions to the LLM payload', async () => {
+  it('sends slash commands, explicit SKILL.md and file mentions to the LLM payload', async () => {
     const logger = createLogger();
     const resolver = new PromptDirectiveResolverService(
       logger,
       {
-        queryCommandById: async () => [null, null],
+        queryCommandById: async () => null,
         queryCommands: async () => [
-          [
-            {
-              id: 'cmd-1',
-              name: 'Summarize',
-              description: 'Summarizes user input',
-              inputTemplate: 'Summarize this:\n{{input}}',
-              agentId: 'agent-1',
-            },
-          ],
-          null,
+          {
+            id: 'cmd-1',
+            name: 'Summarize',
+            description: 'Summarizes user input',
+            inputTemplate: 'Summarize this:\n{{input}}',
+            agentId: 'agent-1',
+          },
         ],
       } as any,
       {
         querySkills: async () => [
-          [
-            {
-              id: 'skill-explicit',
-              name: 'Deep Review',
-              description: 'Runs a deep review',
-              files: [{ id: 'file-1', path: 'SKILL.md', content: '# Deep Review\nFull SKILL.md instructions' }],
-            },
-          ],
-          null,
+          {
+            id: 'skill-explicit',
+            name: 'Deep Review',
+            description: 'Runs a deep review',
+            files: [{ id: 'file-1', path: 'SKILL.md', content: '# Deep Review\nFull SKILL.md instructions' }],
+          },
         ],
       } as any,
       {
-        readText: async (path: string) => [path.includes('My File') ? 'quoted path content' : 'export const marked = true;', null],
+        readText: async (path: string) => (path.includes('My File') ? 'quoted path content' : 'export const marked = true;'),
       } as any,
     );
 
     let captured: any = null;
-    const useCase = new GenerateStreamUseCase(
+    const useCase = new GenerateTaskStepMessageUseCase(
       {
         parse: (prompt: string) => [{ type: 'text', text: prompt }],
       } as any,
       {
         generateStream: async function* (data: any) {
           captured = data;
-          yield { type: 'text-delta', textDelta: 'ok' } as any;
-          return 'ok';
+          yield { type: 'text-delta', text: 'ok' } as any;
+          return { text: 'ok', streamParts: [] };
         },
       } as any,
       {
-        getOrCreateDefault: async () => [{ defaultTemperature: 0 }, null],
+        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
       } as any,
       {
-        findHistoryByTaskId: async () => [],
+        createUserTaskMessage: async () => ({}),
+        createAssistantTaskMessage: async () => ({ id: 'message-1' }),
       } as any,
       {
-        queryAgentById: async () => [
-          {
-            id: 'agent-1',
-            name: 'Agent',
-            systemPrompt: 'Base system prompt',
-            model: { name: 'test-model' },
-            skills: [{ id: 'skill-agent', name: 'Agent Skill', description: 'Description only for the agent skill' }],
-          },
-          null,
-        ],
+        queryAgentById: async () => ({
+          id: 'agent-1',
+          name: 'Agent',
+          systemPrompt: 'Base system prompt',
+          model: { name: 'test-model' },
+          skills: [{ id: 'skill-agent', name: 'Agent Skill', description: 'Description only for the agent skill' }],
+        }),
       } as any,
-      {
-        findById: async () => [{ id: 'task-1', commandId: null }, null],
-      } as any,
-      {
-        persistUserMessage: async () => {},
-        persistAssistantMessage: async () => {},
-      } as any,
-      new MessageValidationService(),
+      createStepContext(),
+      createMessageStream(),
       resolver,
-      { getSignal: () => undefined } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
       logger,
     );
 
-    const { result } = await collectGeneratorResult(
-      useCase.execute({
-        taskId: 'task-1',
-        userPrompt: '/Summarize //Deep Review @./src/example.ts @"./src/My File.ts" keep this concise',
-        agentId: 'agent-1',
-      }),
-    );
+    const result = await useCase.execute({
+      taskId: 'task-1',
+      stepId: 'step-1',
+      input: '/Summarize //Deep Review @./src/example.ts @"./src/My File.ts" keep this concise',
+      inputSource: 'user-input',
+    });
 
-    expect(result).toBe('ok');
-    expect(captured.parsedPrompt).toContainEqual({ type: 'text', text: 'Summarize this:\nkeep this concise' });
+    expect(result.output).toBe('ok');
+    expect(captured.parsedPrompt[0].text).toContain('Task step:\nDraft');
+    expect(captured.parsedPrompt[0].text).toContain('Input:\nSummarize this:\nkeep this concise');
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
       mediaType: 'text/markdown',
       url: 'skill://skill-explicit/SKILL.md',
       name: 'Deep Review/SKILL.md',
       textPreview: '# Deep Review\nFull SKILL.md instructions',
+      delivery: 'text',
     });
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
@@ -176,6 +170,7 @@ describe('GenerateStreamUseCase', () => {
       url: 'file://./src/example.ts',
       name: 'example.ts',
       textPreview: 'export const marked = true;',
+      delivery: 'text',
     });
     expect(captured.parsedPrompt).toContainEqual({
       type: 'file',
@@ -183,38 +178,41 @@ describe('GenerateStreamUseCase', () => {
       url: 'file://./src/My File.ts',
       name: 'My File.ts',
       textPreview: 'quoted path content',
+      delivery: 'text',
     });
-    expect(captured.agent.systemPrompt).toContain('Agent Skill: Description only for the agent skill');
+    expect(captured.agent.systemPrompt).toBe('Base system prompt');
     expect(captured.agent.systemPrompt).not.toContain('Full SKILL.md instructions');
   });
 
-  it('throws when task is not found', async () => {
+  it('throws when agent is not found', async () => {
     const logger = createLogger();
-    const useCase = new GenerateStreamUseCase(
+    const useCase = new GenerateTaskStepMessageUseCase(
+      { parse: () => [] } as any,
       {} as any,
       {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      { findById: async () => [null, new Error('not found')] } as any,
       {
-        persistUserMessage: async () => {},
-        persistAssistantMessage: async () => {},
+        createUserTaskMessage: async () => ({}),
+        createAssistantTaskMessage: async () => ({}),
       } as any,
-      new MessageValidationService(),
-      {} as any,
-      { getSignal: () => undefined } as any,
+      {
+        queryAgentById: async () => {
+          throw new Error('Agent a not found');
+        },
+      } as any,
+      createStepContext({ agentId: 'a' }),
+      createMessageStream(),
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
       logger,
     );
 
-    const generator = useCase.execute({
-      taskId: 'missing',
-      userPrompt: 'p',
-      agentId: 'a',
-    });
-
-    expect(async () => {
-      await generator.next();
-    }).toThrow('Task missing not found');
+    expect(
+      useCase.execute({
+        taskId: 'missing',
+        stepId: 'step-1',
+        input: 'p',
+      }),
+    ).rejects.toThrow('Agent a not found');
   });
 });

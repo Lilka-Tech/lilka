@@ -1,15 +1,22 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { type LilkaPackage, MutationImportPackageInput, MutationValidatePackageInput, QueryExportInput } from '../../domain/dtos/package.dto';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
 import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-case';
 import { ExportAgentUseCase } from '../../domain/use-cases/export-agent.use-case';
 import { ExportSkillUseCase } from '../../domain/use-cases/export-skill.use-case';
 import { ImportPackageUseCase } from '../../domain/use-cases/import-package.use-case';
-import { PackageFormatter } from '../formatters/package.formatter';
-import { PackageResponseDto } from '../response-dtos/package.response-dto';
+import {
+  MutationImportPackageInput,
+  MutationImportPackageOutput,
+  MutationValidatePackageInput,
+  MutationValidatePackageOutput,
+  QueryExportInput,
+  type QueryExportInputType,
+  QueryExportOutput,
+} from '../dtos/package.dto';
 
-function normalizeExportInput(input: string | { id: string; semver?: string }): { id: string; semver: string | undefined } {
+function normalizeExportInput(input: QueryExportInputType): { id: string; semver: string | undefined } {
   if (typeof input === 'string') return { id: input, semver: undefined };
   return { id: input.id, semver: input.semver };
 }
@@ -23,85 +30,49 @@ export class PackageRouter {
     private readonly exportSkillUseCase: ExportSkillUseCase,
     private readonly importPackageUseCase: ImportPackageUseCase,
     private readonly validatorService: PackageValidatorService,
-    private readonly packageFormatter: PackageFormatter,
   ) {}
 
-  @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportAgency(@Input() input: string | { id: string; semver?: string }) {
+  @Query({ input: QueryExportInput, output: QueryExportOutput })
+  async exportAgency(@Input() input: QueryExportInputType): Promise<LilkaPackage> {
     const { id, semver } = normalizeExportInput(input);
-    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
-    try {
-      const pkg = await this.exportAgencyUseCase.execute(id, semver);
-      const result = this.packageFormatter.toPackageExportResponse(pkg);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    this.logger.info({ id, semver }, 'Exporting agency package');
+
+    return await this.exportAgencyUseCase.execute(id, semver);
   }
 
-  @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportAgent(@Input() input: string | { id: string; semver?: string }) {
+  @Query({ input: QueryExportInput, output: QueryExportOutput })
+  async exportAgent(@Input() input: QueryExportInputType): Promise<LilkaPackage> {
     const { id, semver } = normalizeExportInput(input);
-    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
-    try {
-      const pkg = await this.exportAgentUseCase.execute(id, semver);
-      const result = this.packageFormatter.toPackageExportResponse(pkg);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    this.logger.info({ id, semver }, 'Exporting agent package');
+
+    return await this.exportAgentUseCase.execute(id, semver);
   }
 
-  @Query({ input: QueryExportInput, output: PackageResponseDto.QueryExportResponse })
-  async exportSkill(@Input() input: string | { id: string; semver?: string }) {
+  @Query({ input: QueryExportInput, output: QueryExportOutput })
+  async exportSkill(@Input() input: QueryExportInputType): Promise<LilkaPackage> {
     const { id, semver } = normalizeExportInput(input);
-    this.logger.info(`input=${JSON.stringify({ id, semver })}`);
-    try {
-      const pkg = await this.exportSkillUseCase.execute(id, semver);
-      const result = this.packageFormatter.toPackageExportResponse(pkg);
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    this.logger.info({ id, semver }, 'Exporting skill package');
+
+    return await this.exportSkillUseCase.execute(id, semver);
   }
 
   @Mutation({
     input: MutationImportPackageInput,
-    output: PackageResponseDto.MutationImportPackageResponse,
+    output: MutationImportPackageOutput,
   })
   async importPackage(@Input() data: LilkaPackage) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.importPackageUseCase.execute(data);
-      const response = this.packageFormatter.toPackageImportResponse(result);
-      this.logger.info(`completed`);
-      return response;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    this.logger.info({ type: data.type }, 'Importing package');
+
+    return await this.importPackageUseCase.execute(data);
   }
 
   @Mutation({
     input: MutationValidatePackageInput,
-    output: PackageResponseDto.MutationValidatePackageResponse,
+    output: MutationValidatePackageOutput,
   })
   async validatePackage(@Input() data: LilkaPackage) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      const result = await this.validatorService.validate(data);
-      const response = this.packageFormatter.toPackageValidateResponse(result);
-      this.logger.info(`completed`);
-      return response;
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    this.logger.info({ type: data.type }, 'Validating package');
+
+    return await this.validatorService.validate(data);
   }
 }

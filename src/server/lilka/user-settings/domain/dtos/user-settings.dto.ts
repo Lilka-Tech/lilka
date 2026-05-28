@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 export class UserSettingsDtoHelper {
   static UpdateUserSettingsSchema = z.object({
     id: z.uuid(),
-    toolExecutionMode: z.enum(['auto', 'manual']).optional(),
+    toolExecutionMode: z.nativeEnum(ToolExecutionMode).optional(),
     enableStreaming: z.boolean().optional(),
     defaultTemperature: z.number().min(0).max(2).optional(),
     defaultMaxTokens: z.number().int().positive().optional(),
@@ -15,7 +17,7 @@ export class UserSettingsDtoHelper {
 
   static AddModelPreferenceSchema = z.object({
     settingsId: z.uuid(),
-    purpose: z.string().min(1),
+    purpose: z.nativeEnum(ModelPurpose),
     modelId: z.uuid(),
   });
 
@@ -47,7 +49,7 @@ export type RemoveModelPreferenceInput = z.infer<typeof UserSettingsDtoHelper.Re
 
 export const AddModelPreferenceDataSchema = z.object({
   settingsId: z.string(),
-  purpose: z.string(),
+  purpose: z.nativeEnum(ModelPurpose),
   modelId: z.string(),
 });
 export type AddModelPreferenceData = z.infer<typeof AddModelPreferenceDataSchema>;
@@ -61,7 +63,7 @@ export const RemoveModelPreferenceDataSchema = z.object({
 export type RemoveModelPreferenceData = z.infer<typeof RemoveModelPreferenceDataSchema>;
 
 export const UserSettingsUpdatePayloadSchema = z.object({
-  toolExecutionMode: z.enum(['auto', 'manual']).optional(),
+  toolExecutionMode: z.nativeEnum(ToolExecutionMode).optional(),
   enableStreaming: z.boolean().optional(),
   defaultTemperature: z.number().optional(),
   defaultMaxTokens: z.number().optional(),

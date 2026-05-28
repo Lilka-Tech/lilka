@@ -1,0 +1,48 @@
+import type { UUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
+import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
+import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
+import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { ConversationContract } from '../../domain/contracts/conversation.contract';
+
+@Injectable()
+export class ConversationAdapter implements ConversationContract {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly createConversationUseCase: CreateConversationUseCase,
+    private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
+    private readonly updateConversationUseCase: UpdateConversationUseCase,
+  ) {}
+
+  async create(input: { title: string; kind: ConversationKind; surface?: ConversationSurface; projectId?: UUID | null }): Promise<ConversationEntity> {
+    this.logger.info(`input=${JSON.stringify({ title: input.title, kind: input.kind, surface: input.surface, projectId: input.projectId })}`);
+    const conversation = await this.createConversationUseCase.execute(input);
+    this.logger.info(`completed id=${conversation.id}`);
+    return conversation;
+  }
+
+  async queryById(id: UUID): Promise<ConversationEntity> {
+    this.logger.info(`id=${id}`);
+    const conversation = await this.queryConversationByIdUseCase.execute(id);
+    this.logger.info(`completed`);
+    return conversation;
+  }
+
+  async touch(id: UUID): Promise<ConversationEntity> {
+    this.logger.info(`id=${id}`);
+    const conversation = await this.updateConversationUseCase.execute({ id, updatedAt: new Date() });
+    this.logger.info(`completed`);
+    return conversation;
+  }
+
+  async updateTitle(id: UUID, title: string): Promise<ConversationEntity> {
+    this.logger.info(`input=${JSON.stringify({ id, titleLength: title.length })}`);
+    const conversation = await this.updateConversationUseCase.execute({ id, title });
+    this.logger.info(`completed`);
+    return conversation;
+  }
+}

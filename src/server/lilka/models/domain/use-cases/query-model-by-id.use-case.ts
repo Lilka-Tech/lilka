@@ -6,19 +6,17 @@ import { ModelsRepository } from '../repositories/models.repository';
 @Injectable()
 export class QueryModelByIdUseCase {
   constructor(
-    private readonly modelsRepository: ModelsRepository,
     private readonly logger: PinoLogger,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
   async execute(id: string): Promise<ModelEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      const model = await this.modelsRepository.findById(id);
-      this.logger.info(`completed`);
-      return model;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    this.logger.info(`Querying model with id ${id}`);
+
+    const model = await this.modelsRepository.findById(id);
+
+    this.logger.info(`Model with id ${id} ${model ? 'found' : 'not found'}`);
+
+    return model;
   }
 }

@@ -172,7 +172,7 @@ export function CoworkPage() {
   const fullPath = coworkSegmentsToPath(pathSegments);
   const folderWatchInput = useMemo(() => ({ path: fullPath }), [fullPath]);
 
-  const enriched = trpc.coworkRouter.listFolderEnriched.useQuery({ path: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
+  const folderEntries = trpc.filesystemRouter.listDirectory.useQuery({ path: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
   const gitStatus = trpc.gitRouter.status.useQuery({ cwd: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
   const gitRoot = gitStatus.data?.root || fullPath;
   const statusEntries = useMemo(() => gitStatus.data?.entries ?? [], [gitStatus.data?.entries]);
@@ -188,9 +188,9 @@ export function CoworkPage() {
   const reloadFolder = useCallback(() => {
     if (pathSegments.length === 0) return;
     clearScheduledReload();
-    void enriched.refetch();
+    void folderEntries.refetch();
     void gitStatus.refetch();
-  }, [clearScheduledReload, enriched.refetch, gitStatus.refetch, pathSegments.length]);
+  }, [clearScheduledReload, folderEntries.refetch, gitStatus.refetch, pathSegments.length]);
 
   const fileActions = useWorkspaceFileActions({
     onActionSettled: reloadFolder,
@@ -221,12 +221,12 @@ export function CoworkPage() {
     if (pathSegments.length === 0 || reloadTimerRef.current !== null) return;
     reloadTimerRef.current = window.setTimeout(() => {
       reloadTimerRef.current = null;
-      void enriched.refetch();
+      void folderEntries.refetch();
       void gitStatus.refetch();
     }, 120);
-  }, [enriched.refetch, gitStatus.refetch, pathSegments.length]);
+  }, [folderEntries.refetch, gitStatus.refetch, pathSegments.length]);
 
-  trpc.coworkRouter.subscribeFolderChanges.useSubscription(folderWatchInput, {
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(folderWatchInput, {
     enabled: pathSegments.length > 0,
     onData: () => scheduleFolderReload(),
     onError: (err) => {
@@ -300,7 +300,7 @@ export function CoworkPage() {
   };
 
   // Derived view data: raw listing → search box → selected grouping.
-  const listedFiles = enriched.data?.files ?? [];
+  const listedFiles = folderEntries.data ?? [];
   const deletedFiles = useMemo<EnrichedFile[]>(
     () =>
       deletedChildrenForPath(fullPath).map((node) => ({
@@ -486,17 +486,17 @@ export function CoworkPage() {
         </div>
       );
     }
-    if (enriched.isLoading) {
+    if (folderEntries.isLoading) {
       return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>;
     }
-    if (enriched.isError) {
+    if (folderEntries.isError) {
       return (
         <div role="alert" style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-          Não foi possível abrir <code>{fullPath}</code>: {enriched.error?.message ?? 'erro desconhecido'}
+          Não foi possível abrir <code>{fullPath}</code>: {folderEntries.error?.message ?? 'erro desconhecido'}
         </div>
       );
     }
-    if (!enriched.data) return null;
+    if (!folderEntries.data) return null;
 
     return (
       <>
@@ -551,7 +551,7 @@ export function CoworkPage() {
           onGoBack={goBack}
           onGoForward={goForward}
           canReload={pathSegments.length > 0}
-          isReloading={enriched.isFetching}
+          isReloading={folderEntries.isFetching}
           onReload={reloadFolder}
         />
 

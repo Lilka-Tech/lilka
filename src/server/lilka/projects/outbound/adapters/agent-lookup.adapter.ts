@@ -7,8 +7,8 @@ export class AgentLookupAdapter implements AgentLookupContract {
   constructor(private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase) {}
 
   async findAgentById(id: string): Promise<{ id: string } | null> {
-    const [agent, error] = await this.queryAgentByIdUseCase.execute(id);
-    if (error || !agent) {
+    const agent = await this.queryAgentByIdUseCase.execute(id);
+    if (!agent) {
       return null;
     }
     return { id: agent.id };

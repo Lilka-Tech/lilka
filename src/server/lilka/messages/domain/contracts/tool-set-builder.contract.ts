@@ -1,17 +1,6 @@
-import type { ToolPermissionInput, ToolSetBuildOptions } from '../dtos/messages.dto';
-
-// biome-ignore lint/suspicious/noExplicitAny: loose signature keeps this SDK-agnostic; adapters narrow to the real tool type at the SDK boundary.
-type DomainToolExecute = (...args: any[]) => unknown | Promise<unknown>;
-
-export type DomainToolSet = Record<
-  string,
-  {
-    description?: string;
-    inputSchema: unknown;
-    execute?: DomainToolExecute;
-  }
->;
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 
 export abstract class ToolSetBuilderContract {
-  abstract buildToolSet(permissions: ToolPermissionInput[], options?: ToolSetBuildOptions): DomainToolSet;
+  abstract buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet>;
 }

@@ -7,8 +7,8 @@ export const mcpTools: Record<string, Omit<ToolDefinition, 'execute'>> = {
     group: WORKSPACE_TOOL_GROUP,
     description:
       'List all configured MCP (Model Context Protocol) servers. ' +
-      'Returns id, name, transport type (stdio/sse) and connection of each MCP. ' +
-      'MCPs provide external tools that can be used by agents.',
+      'Returns id, name, transport type (stdio/sse) and discovered tools for each MCP. ' +
+      'MCPs provide external tools that can be used by agents after connecting.',
     parametersSchema: {
       type: 'object',
       properties: {},
@@ -19,7 +19,7 @@ export const mcpTools: Record<string, Omit<ToolDefinition, 'execute'>> = {
     name: 'create_mcp',
     group: WORKSPACE_TOOL_GROUP,
     description:
-      'Create and connect a new MCP server. Two transport types: ' +
+      'Create a new MCP server configuration without connecting it. Two transport types: ' +
       '"stdio" (runs a local command, e.g. bunx @modelcontextprotocol/server-filesystem) or ' +
       '"sse" (connects to an HTTP URL). For stdio, provide command and args. For sse, provide url.',
     parametersSchema: {
@@ -60,7 +60,7 @@ export const mcpTools: Record<string, Omit<ToolDefinition, 'execute'>> = {
   update_mcp: {
     name: 'update_mcp',
     group: WORKSPACE_TOOL_GROUP,
-    description: 'Update an existing MCP server. Use list_mcps to find the ID.',
+    description: 'Update an existing MCP server configuration. Use list_mcps to find the ID.',
     parametersSchema: {
       type: 'object',
       properties: {
@@ -88,10 +88,36 @@ export const mcpTools: Record<string, Omit<ToolDefinition, 'execute'>> = {
     },
   },
 
+  connect_mcp: {
+    name: 'connect_mcp',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Connect to an MCP server and discover its tools. Use list_mcps to find the ID.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID of the MCP to connect' },
+      },
+      required: ['id'],
+    },
+  },
+
+  disconnect_mcp: {
+    name: 'disconnect_mcp',
+    group: WORKSPACE_TOOL_GROUP,
+    description: 'Disconnect from an MCP server and remove its discovered tools.',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID of the MCP to disconnect' },
+      },
+      required: ['id'],
+    },
+  },
+
   delete_mcp: {
     name: 'delete_mcp',
     group: WORKSPACE_TOOL_GROUP,
-    description: 'Disconnect and delete an MCP server. Removes every tool registered by the MCP. This action is irreversible.',
+    description: 'Delete an MCP server configuration. Disconnects first if connected. This action is irreversible.',
     parametersSchema: {
       type: 'object',
       properties: {

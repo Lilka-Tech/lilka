@@ -1,31 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ModelCapabilityUpdate } from '../dtos/model.dto';
-import { ModelsRepository } from '../repositories/models.repository';
+import { type ModelCapabilityData, ModelsRepository } from '../repositories/models.repository';
+
+export type ModelCapabilityUpdate = ModelCapabilityData & { id: string };
 
 @Injectable()
 export class BulkUpdateCapabilitiesUseCase {
   constructor(
-    private readonly modelsRepository: ModelsRepository,
     private readonly logger: PinoLogger,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
   async execute(updates: ModelCapabilityUpdate[]): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ count: updates.length })}`);
-    try {
-      await Promise.all(
-        updates.map((update) =>
-          this.modelsRepository.updateCapabilities(update.id, {
-            openRouterId: update.openRouterId,
-            inputModalities: update.inputModalities,
-            outputModalities: update.outputModalities,
-          }),
-        ),
-      );
-      this.logger.info(`completed`);
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+    this.logger.info(`Bulk updating capabilities for ${updates.length} models`);
+
+    await Promise.all(
+      updates.map((update) =>
+        this.modelsRepository.updateCapabilities(update.id, {
+          openRouterId: update.openRouterId,
+          inputModalities: update.inputModalities,
+          outputModalities: update.outputModalities,
+        }),
+      ),
+    );
+
+    this.logger.info(`Bulk capabilities update completed for ${updates.length} models`);
   }
 }

@@ -7,7 +7,7 @@ import { AgentEntity } from '../entities/agent.entity';
 
 @Injectable()
 export class AgentRepository {
-  private readonly AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group', 'toolCallPermissions', 'toolCallPermissions.tool'] as const;
+  private readonly AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group', 'toolCallPermissions', 'toolCallPermissions.tool', 'toolCallPermissions.mcp'] as const;
 
   constructor(
     @InjectRepository(AgentEntity)
@@ -73,10 +73,7 @@ export class AgentRepository {
   async updateAgent(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    await this.repository.update(
-      id,
-      data as QueryDeepPartialEntity<AgentEntity>
-    );
+    await this.repository.update(id, data as QueryDeepPartialEntity<AgentEntity>);
 
     this.logger.info(`Agent ${id} updated`);
 

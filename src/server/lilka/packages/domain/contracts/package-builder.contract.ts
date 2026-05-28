@@ -1,4 +1,4 @@
-import type { LilkaPackage } from '../dtos/package.dto';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
 
 export abstract class PackageBuilderContract {
   abstract buildAgencyPackage(id: string, semver: string): Promise<LilkaPackage>;

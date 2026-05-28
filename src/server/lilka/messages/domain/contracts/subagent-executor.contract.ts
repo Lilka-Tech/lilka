@@ -1,6 +1,27 @@
-import type { ExecuteSubagentParams, ExecuteTeamParams, SubagentStreamEvent } from '../dtos/messages.dto';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export abstract class SubagentExecutorContract {
-  abstract executeSubagentStream(params: ExecuteSubagentParams): AsyncGenerator<SubagentStreamEvent, string, unknown>;
-  abstract executeTeamStream(params: ExecuteTeamParams): AsyncGenerator<SubagentStreamEvent, string, unknown>;
+  abstract executeSubagentStream(params: {
+    parentAgent: AgentEntity;
+    model: ModelEntity;
+    prompt: string;
+    systemPrompt: string;
+    depth: number;
+    userSettings: UserSettingsEntity;
+    abortSignal?: AbortSignal;
+  }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
+
+  abstract executeTeamStream(params: {
+    parentAgent: AgentEntity;
+    model: ModelEntity;
+    objective: string;
+    suggestedTasks: string[];
+    leaderSystemPrompt: string;
+    depth: number;
+    userSettings: UserSettingsEntity;
+    abortSignal?: AbortSignal;
+  }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown>;
 }

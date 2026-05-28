@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { PackageBuilderContract } from '../contracts/package-builder.contract';
-import type { LilkaPackage } from '../dtos/package.dto';
 
 @Injectable()
 export class ExportAgencyUseCase {

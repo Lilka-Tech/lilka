@@ -1,34 +1,47 @@
 import { describe, expect, it } from 'bun:test';
+import { BadRequestException } from '@nestjs/common';
 import { UpdateMessageUseCase } from '@/server/lilka/messages/domain/use-cases/update-message.use-case';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 
 describe('UpdateMessageUseCase', () => {
-  it('updates message content and returns the refreshed entity', async () => {
-    const calls: string[] = [];
+  it('deletes the conversation tail from the edited user message and returns the next prompt', async () => {
+    const deletedFrom: string[] = [];
     const repo: any = {
-      updateMessageContent: async (id: string, content: string) => {
-        calls.push(`update:${id}:${content}`);
+      findById: async (id: string) => ({ id, role: MessageRole.USER, conversationId: 'conversation-1' }),
+      deleteConversationMessagesFrom: async (message: { id: string }) => {
+        deletedFrom.push(message.id);
+        return 2;
       },
-      findById: async (id: string) => ({ id, content: 'new content' }),
     };
     const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
 
     const useCase = new UpdateMessageUseCase(repo, logger);
 
-    const result = await useCase.execute({ messageId: 'msg-1', content: 'new content' });
+    const result = await useCase.execute({ messageId: 'msg-1' as any, content: 'new content' });
 
-    expect(calls).toEqual(['update:msg-1:new content']);
-    expect(result).toEqual({ id: 'msg-1', content: 'new content' } as any);
+    expect(deletedFrom).toEqual(['msg-1']);
+    expect(result).toEqual({ conversationId: 'conversation-1', deletedCount: 2, nextContent: 'new content' } as any);
   });
 
-  it('returns null when the message was not found after update', async () => {
+  it('rejects task messages because revision only applies to conversations', async () => {
     const repo: any = {
-      updateMessageContent: async () => {},
-      findById: async () => null,
+      findById: async (id: string) => ({ id, role: MessageRole.USER, conversationId: null }),
+      deleteConversationMessagesFrom: async () => 0,
     };
     const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
 
     const useCase = new UpdateMessageUseCase(repo, logger);
-    const result = await useCase.execute({ messageId: 'missing', content: 'x' });
-    expect(result).toBeNull();
+    await expect(useCase.execute({ messageId: 'msg-1' as any, content: 'x' })).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects assistant messages so only user prompts can be revised', async () => {
+    const repo: any = {
+      findById: async (id: string) => ({ id, role: MessageRole.ASSISTANT, conversationId: 'conversation-1' }),
+      deleteConversationMessagesFrom: async () => 0,
+    };
+    const logger: any = { info: () => {}, warn: () => {}, error: () => {} };
+
+    const useCase = new UpdateMessageUseCase(repo, logger);
+    await expect(useCase.execute({ messageId: 'msg-1' as any, content: 'x' })).rejects.toThrow(BadRequestException);
   });
 });

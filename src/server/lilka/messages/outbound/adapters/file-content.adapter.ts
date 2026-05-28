@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { GetFileStatUseCase } from '@/server/lilka/filesystem/domain/use-cases/get-file-stat.use-case';
 import { ReadFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file.use-case';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import type { Result } from '@/server/shared/types/result-helper.type';
+import { ReadFileBinaryUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file-binary.use-case';
+import { MimeHelper } from '@/server/shared/helpers/mime.helper';
+import type { BinaryFileContent } from '../../domain/contracts/file-content.contract';
 import { FileContentContract } from '../../domain/contracts/file-content.contract';
 
 @Injectable()
@@ -10,18 +12,32 @@ export class FileContentAdapter implements FileContentContract {
   constructor(
     private readonly logger: PinoLogger,
     private readonly readFileUseCase: ReadFileUseCase,
+    private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
+    private readonly getFileStatUseCase: GetFileStatUseCase,
   ) {}
 
-  async readText(path: string): Promise<Result<string>> {
+  async readText(path: string): Promise<string> {
     this.logger.info(`input=${JSON.stringify({ path })}`);
-    try {
-      const content = await this.readFileUseCase.execute(path);
-      this.logger.info('completed');
-      return ResultHelper.ok(content);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.warn(`error=${error.message}`);
-      return ResultHelper.fail(error);
-    }
+    const file = await this.readFileUseCase.execute(path);
+    const result = typeof file.content === 'string' ? file.content : (file.stringContent ?? '');
+    this.logger.info('completed');
+    return result;
+  }
+
+  async readBinary(path: string): Promise<BinaryFileContent> {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    const file = await this.readFileBinaryUseCase.execute(path);
+    const content = Buffer.isBuffer(file.content) ? file.content.toString('base64') : (file.base64 ?? '');
+    const result = { base64: content, mimeType: MimeHelper.normalize(file.mimeType) };
+    this.logger.info('completed');
+    return result;
+  }
+
+  async stat(path: string): Promise<{ size: number; isFile: boolean }> {
+    this.logger.info(`input=${JSON.stringify({ path })}`);
+    const stat = await this.getFileStatUseCase.execute(path);
+    const result = { size: stat.size, isFile: stat.isFile === true };
+    this.logger.info('completed');
+    return result;
   }
 }

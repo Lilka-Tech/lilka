@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TaskRepository', () => {
@@ -43,7 +44,7 @@ describe('TaskRepository', () => {
       } as any,
     );
 
-    await repo.findByStatus('pending');
-    expect(capturedWhere.where.status).toBe('pending');
+    await repo.findByStatus(TaskStatus.PENDING);
+    expect(capturedWhere.where.status).toBe(TaskStatus.PENDING);
   });
 });

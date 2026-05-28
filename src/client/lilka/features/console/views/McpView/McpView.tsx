@@ -19,7 +19,12 @@ type McpServer = {
   args?: string[] | null;
   url?: string | null;
   envData?: Record<string, string> | null;
+  tools?: Array<{ id: string; name: string; description: string }>;
 };
+
+function isMcpConnected(mcp: McpServer): boolean {
+  return (mcp.tools?.length ?? 0) > 0;
+}
 
 type McpDraft = {
   name: string;
@@ -173,28 +178,38 @@ export function McpView() {
   }, [isCreating, selected]);
 
   const createMutation = trpc.mcpRouter.createMcp.useMutation({
-    onSuccess: (result) => {
-      if (!result?.mcp) return;
-      const mcp = result.mcp;
-      setStatuses((prev) => ({
-        ...prev,
-        [mcp.id]: result.connect.success
-          ? { status: 'connected', lastError: null }
-          : { status: 'error', lastError: result.connect.error ?? 'Falha ao conectar' },
-      }));
+    onSuccess: () => {
       void utils.mcpRouter.queryMcps.invalidate();
     },
   });
 
   const updateMutation = trpc.mcpRouter.updateMcp.useMutation({
-    onSuccess: (result) => {
-      if (!result?.mcp) return;
-      const mcp = result.mcp;
+    onSuccess: () => {
+      void utils.mcpRouter.queryMcps.invalidate();
+    },
+  });
+
+  const connectMutation = trpc.mcpRouter.connectMcp.useMutation({
+    onSuccess: (mcp) => {
       setStatuses((prev) => ({
         ...prev,
-        [mcp.id]: result.connect.success
-          ? { status: 'connected', lastError: null }
-          : { status: 'error', lastError: result.connect.error ?? 'Falha ao conectar' },
+        [mcp.id]: { status: 'connected', lastError: null },
+      }));
+      void utils.mcpRouter.queryMcps.invalidate();
+    },
+    onError: (err, variables) => {
+      setStatuses((prev) => ({
+        ...prev,
+        [variables.id]: { status: 'error', lastError: err.message || 'Falha ao conectar' },
+      }));
+    },
+  });
+
+  const disconnectMutation = trpc.mcpRouter.disconnectMcp.useMutation({
+    onSuccess: (mcp) => {
+      setStatuses((prev) => ({
+        ...prev,
+        [mcp.id]: { status: 'disconnected', lastError: null },
       }));
       void utils.mcpRouter.queryMcps.invalidate();
     },
@@ -221,6 +236,7 @@ export function McpView() {
   }, [search, servers]);
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isConnecting = connectMutation.isPending || disconnectMutation.isPending;
   const canSave = draft.name.trim().length > 0 && (draft.transport === 'stdio' ? draft.command.trim().length > 0 : draft.url.trim().length > 0) && !isSaving;
 
   const selectServer = (mcp: McpServer) => {
@@ -258,13 +274,36 @@ export function McpView() {
     };
 
     try {
-      const result = isCreating || !selected ? await createMutation.mutateAsync(payload) : await updateMutation.mutateAsync({ id: selected.id, ...payload });
-      if (result?.mcp) {
-        setSelectedId(result.mcp.id);
-        setDraft(draftFromServer(result.mcp));
-        setIsCreating(false);
-        setStatusMessage(result.connect.success ? 'Servidor MCP salvo e conectado.' : 'Servidor MCP salvo, mas a conexão falhou.');
-      }
+      const result =
+        isCreating || !selected ? await createMutation.mutateAsync(payload) : await updateMutation.mutateAsync({ id: selected.id, ...payload });
+      setSelectedId(result.id);
+      setDraft(draftFromServer(result));
+      setIsCreating(false);
+      setStatusMessage('Servidor MCP salvo.');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const connect = async () => {
+    if (!selected) return;
+    setFormError(null);
+    setStatusMessage(null);
+    try {
+      await connectMutation.mutateAsync({ id: selected.id });
+      setStatusMessage('Servidor MCP conectado.');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const disconnect = async () => {
+    if (!selected) return;
+    setFormError(null);
+    setStatusMessage(null);
+    try {
+      await disconnectMutation.mutateAsync({ id: selected.id });
+      setStatusMessage('Servidor MCP desconectado.');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err));
     }
@@ -300,7 +339,7 @@ export function McpView() {
           <div style={{ display: 'flex', flexDirection: 'column', padding: '0 10px 12px', gap: 6 }}>
             {filteredServers.map((mcp) => {
               const active = !isCreating && mcp.id === selectedId;
-              const status = statuses[mcp.id]?.status ?? 'idle';
+              const status = statuses[mcp.id]?.status ?? (isMcpConnected(mcp) ? 'connected' : 'idle');
               return (
                 <button
                   key={mcp.id}
@@ -364,7 +403,7 @@ export function McpView() {
                   <div style={{ fontWeight: 650, fontSize: 15 }}>{isCreating ? 'Novo servidor MCP' : 'Configuração do MCP'}</div>
                   <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Configure transporte, endpoint e variáveis de ambiente.</div>
                 </div>
-                {selected ? <ConnectionChip status={statuses[selected.id]?.status ?? 'idle'} /> : null}
+                {selected ? <ConnectionChip status={statuses[selected.id]?.status ?? (isMcpConnected(selected) ? 'connected' : 'idle')} /> : null}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 10 }}>
@@ -493,6 +532,17 @@ export function McpView() {
                   <div />
                 )}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  {selected ? (
+                    isMcpConnected(selected) ? (
+                      <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={disconnect}>
+                        {disconnectMutation.isPending ? 'Desconectando...' : 'Desconectar'}
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="sm" disabled={isConnecting || isSaving} onClick={connect}>
+                        {connectMutation.isPending ? 'Conectando...' : 'Conectar'}
+                      </Button>
+                    )
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -505,7 +555,7 @@ export function McpView() {
                     Descartar
                   </Button>
                   <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={!canSave} onClick={save}>
-                    {isSaving ? 'Conectando...' : 'Salvar'}
+                    {isSaving ? 'Salvando...' : 'Salvar'}
                   </Button>
                 </div>
               </div>

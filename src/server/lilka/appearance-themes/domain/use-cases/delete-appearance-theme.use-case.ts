@@ -1,8 +1,8 @@
+import type { UUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class DeleteAppearanceThemeUseCase {

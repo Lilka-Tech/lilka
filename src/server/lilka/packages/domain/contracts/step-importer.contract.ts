@@ -1,5 +1,12 @@
-import type { PackageStep, StepImporterRefs } from '../dtos/package.dto';
+import type { PackageStep } from '@/server/lilka/packages/domain/dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
+
+export type StepImporterRefs = {
+  agencyId: string;
+  agentId: string | null;
+  subAgencyId: string | null;
+  parentId: string | null;
+};
 
 export abstract class StepImporterContract {
   abstract importStep(step: PackageStep, ctx: TransactionContext, refs: StepImporterRefs): Promise<{ id: string }>;

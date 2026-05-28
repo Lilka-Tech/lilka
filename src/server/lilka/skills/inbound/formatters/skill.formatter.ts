@@ -5,6 +5,8 @@ import type { SkillGroupEntity } from '../../domain/entities/skill-group.entity'
 import type { SkillWithFiles } from '../../domain/repositories/skill.repository';
 import type { SkillGroupWithSkills } from '../../domain/repositories/skill-group.repository';
 
+type SkillFileView = Pick<SkillFileEntity, 'id' | 'path' | 'content'>;
+
 @Injectable()
 export class SkillFormatter {
   toSkillResponse(entity: SkillEntity | SkillWithFiles) {
@@ -30,7 +32,7 @@ export class SkillFormatter {
     return entities.map((entity) => this.toSkillResponse(entity));
   }
 
-  toSkillFileResponse(entity: SkillFileEntity) {
+  toSkillFileResponse(entity: SkillFileView) {
     return {
       id: entity.id,
       path: entity.path,
@@ -38,7 +40,7 @@ export class SkillFormatter {
     };
   }
 
-  toSkillFileListResponse(entities: SkillFileEntity[]) {
+  toSkillFileListResponse(entities: SkillFileView[]) {
     return entities.map((entity) => this.toSkillFileResponse(entity));
   }
 

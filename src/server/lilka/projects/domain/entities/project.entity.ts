@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 
 @Entity()
 export class ProjectEntity {
@@ -28,8 +29,8 @@ export class ProjectEntity {
 
   // --- Novos campos (projeto privado) ---
 
-  @Column({ type: 'varchar', default: 'private' })
-  visibility!: 'private' | 'shared';
+  @Column({ type: 'varchar', default: ProjectVisibility.PRIVATE })
+  visibility!: ProjectVisibility;
 
   @Column({ nullable: true })
   ownerId?: string | null;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryTasksUseCase } from '@/server/lilka/tasks/domain/use-cases/query-tasks.use-case';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 
 describe('QueryTasksUseCase', () => {
   it('delegates to TaskRepository.findAll', async () => {
@@ -14,9 +15,9 @@ describe('QueryTasksUseCase', () => {
     const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
 
     const useCase = new QueryTasksUseCase(repositoryMock as any, loggerMock as any);
-    const result = await useCase.execute({ status: 'pending' });
+    const result = await useCase.execute({ status: TaskStatus.PENDING });
 
     expect(result).toEqual([]);
-    expect(receivedFilter).toEqual({ status: 'pending' });
+    expect(receivedFilter).toEqual({ status: TaskStatus.PENDING });
   });
 });

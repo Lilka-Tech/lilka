@@ -4,23 +4,23 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
-import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
-import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
+import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { createTestApp, modules } from '../setup';
 
 class ScenarioAiContract extends AiContract {
   readonly calls: Array<{ agentName: string; mcpNames: string[] }> = [];
   private readonly counts = new Map<string, number>();
 
-  async *generateStream(data: any): AsyncGenerator<any, string, unknown> {
+  async *generateStream(data: any): AsyncGenerator<any, any, unknown> {
     const agentName = data.agent.name as string;
     const count = (this.counts.get(agentName) ?? 0) + 1;
     this.counts.set(agentName, count);
@@ -38,7 +38,7 @@ class ScenarioAiContract extends AiContract {
         ? JSON.stringify(count === 1 ? { passed: false, feedback: 'volte para o paralelo' } : { passed: true, feedback: 'ok' })
         : `${agentName} output ${count}`;
     yield { type: 'text-delta', textDelta: output };
-    return output;
+    return { text: output, streamParts: [] };
   }
 }
 
@@ -66,7 +66,7 @@ describe('Task execution flow integration', () => {
       modules.messages,
     ]));
     ai = new ScenarioAiContract();
-    (app.get(GenerateStreamUseCase) as unknown as { aiContract: AiContract }).aiContract = ai;
+    (app.get(GenerateTaskStepMessageUseCase) as unknown as { aiContract: AiContract }).aiContract = ai;
     executeTask = app.get(ExecuteTaskUseCase);
     taskRepository = app.get(TaskRepository);
     taskStream = app.get(TaskStreamService);

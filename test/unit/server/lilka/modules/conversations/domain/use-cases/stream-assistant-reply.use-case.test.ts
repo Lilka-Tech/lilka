@@ -1,76 +1,149 @@
 import { describe, expect, it } from 'bun:test';
-import { StreamAssistantReplyUseCase } from '@/server/lilka/conversations/domain/use-cases/stream-assistant-reply.use-case';
+import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
+import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { collectGeneratorResult } from '../../../../../../../utils/collect-generator-result';
 
 function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {} } as any;
 }
 
-describe('StreamAssistantReplyUseCase', () => {
-  it('keeps reasoning and tool activity ordered without duplicating cumulative chunks', async () => {
-    const persistedMessages: any[] = [];
+function createStreamCollector() {
+  return new AssistantStreamCollectorService();
+}
 
-    const useCase = new StreamAssistantReplyUseCase(
+function createTitleGenerator() {
+  return { execute: async () => null } as any;
+}
+
+describe('GenerateConversationStreamUseCase', () => {
+  it('sends conversation history and persists user and assistant messages', async () => {
+    let capturedHistory: any[] = [];
+    const persisted: string[] = [];
+
+    const useCase = new GenerateConversationStreamUseCase(
+      {
+        parse: (prompt: string) => [{ type: 'text', text: prompt }],
+      } as any,
+      {
+        generateStream: async function* (data: any) {
+          capturedHistory = data.history;
+          yield { type: 'text-delta', text: 'done' } as any;
+          return { text: 'done', streamParts: [] };
+        },
+      } as any,
+      {
+        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
+      } as any,
+      {
+        findHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
+        createUserConversationMessage: async () => persisted.push('user'),
+        createAssistantConversationMessage: async () => persisted.push('assistant'),
+      } as any,
+      {
+        queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
+      } as any,
+      {
+        queryById: async () => ({ id: 'conversation-1' }),
+        touch: async () => ({ id: 'conversation-1' }),
+      } as any,
+      {
+        resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
+      } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      createTitleGenerator(),
       createLogger(),
-      {
-        findById: async () => ({
-          id: 'conversation-1',
-          kind: 'agent',
-          targetId: 'agent-1',
-        }),
-      } as any,
-      {
-        execute: async ({ message }: any) => {
-          persistedMessages.push(message);
-        },
-      } as any,
-      {
-        queryAgentById: async () => ({
-          id: 'agent-1',
-          model: null,
-        }),
-      } as any,
-      {
-        generateStream: async function* () {
-          yield { type: 'reasoning-start' } as any;
-          yield { type: 'reasoning-delta', text: 'first thought' } as any;
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'find_mcp', input: { query: 'free-web-search' } } as any;
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'find_mcp', output: [{ name: 'free_web_search_search' }] } as any;
-          yield { type: 'reasoning-start' } as any;
-          yield { type: 'reasoning-delta', text: 'first thoughtsecond thought' } as any;
-          yield { type: 'tool-call', toolCallId: 'call-2', toolName: 'execute_mcp', input: { query: 'OpenAI official website' } } as any;
-          yield { type: 'tool-output-available', toolCallId: 'call-2', output: [{ type: 'text', text: '{"results":[{"title":"OpenAI | OpenAI"}]}' }] } as any;
-          yield { type: 'text-delta', textDelta: 'done' } as any;
-          return 'done';
-        },
-      } as any,
-      {
-        createRawTask: async () => ({ id: 'task-1' }),
-        updateTaskExecutionState: async () => {},
-        updateTaskMetrics: async () => {},
-      } as any,
-      {
-        getOrCreate: async () => ({ id: 'user-1' }),
-      } as any,
-      {
-        hydrateContentParts: async (text: string) => [{ type: 'text', text }],
-      } as any,
     );
 
-    await collectGeneratorResult(useCase.execute({ conversationId: 'conversation-1', userPrompt: 'test' }));
+    const { result } = await collectGeneratorResult(
+      useCase.execute({
+        conversationId: 'conversation-1' as any,
+        userPrompt: 'test',
+        agentId: 'agent-1' as any,
+      }),
+    );
 
-    const assistantMessage = persistedMessages.find((message) => message.role === 'assistant');
-    expect(assistantMessage).toBeTruthy();
-    expect(assistantMessage.toolCalls).toHaveLength(2);
-    expect(assistantMessage.toolCalls.map((toolCall: any) => toolCall.name)).toEqual(['find_mcp', 'execute_mcp']);
-    expect(assistantMessage.toolCalls[1].input).toContain('OpenAI official website');
-    expect(assistantMessage.toolCalls[1].output).toContain('OpenAI | OpenAI');
+    expect(result).toBe('done');
+    expect(capturedHistory).toEqual([{ id: 'm-1', role: 'user', content: 'old' }]);
+    expect(persisted).toEqual(['user', 'assistant']);
+  });
 
-    expect(assistantMessage.parts.map((part: any) => part.type)).toEqual(['reasoning', 'tool-call', 'reasoning', 'tool-call', 'text']);
-    expect(assistantMessage.parts[0]).toMatchObject({ type: 'reasoning', text: 'first thought', isActive: false });
-    expect(assistantMessage.parts[2]).toMatchObject({ type: 'reasoning', text: 'second thought', isActive: false });
-    expect(assistantMessage.parts.filter((part: any) => part.type === 'tool-call' && part.name === 'execute_mcp')).toHaveLength(1);
-    expect(assistantMessage.parts[3].input).toContain('OpenAI official website');
-    expect(assistantMessage.parts[3].output).toContain('OpenAI | OpenAI');
+  it('creates a conversation when no conversation id is provided', async () => {
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'created' } as any;
+          return { text: 'created', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({}),
+        createAssistantConversationMessage: async () => ({}),
+      } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      {
+        create: async () => ({ id: 'created-conversation' }),
+        touch: async () => ({ id: 'created-conversation' }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      createTitleGenerator(),
+      createLogger(),
+    );
+
+    const { chunks, result } = await collectGeneratorResult(
+      useCase.execute({
+        userPrompt: 'new conversation',
+        agentId: 'agent-1' as any,
+      }),
+    );
+
+    expect(chunks[0]).toEqual({ type: 'conversation-created', conversationId: 'created-conversation' });
+    expect(result).toBe('created');
+  });
+
+  it('persists partial assistant text when the stream fails after deltas', async () => {
+    const persistedAssistantTexts: string[] = [];
+    const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'partial' } as any;
+          throw new Error('stream failed');
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
+      {
+        findHistoryByConversationId: async () => [],
+        createUserConversationMessage: async () => ({}),
+        createAssistantConversationMessage: async (_conversationId: string, result: any) => persistedAssistantTexts.push(result.text),
+      } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      {
+        queryById: async () => ({ id: 'conversation-1' }),
+        touch: async () => ({ id: 'conversation-1' }),
+      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      createTitleGenerator(),
+      createLogger(),
+    );
+
+    await expect(
+      collectGeneratorResult(
+        useCase.execute({
+          conversationId: 'conversation-1' as any,
+          userPrompt: 'test',
+          agentId: 'agent-1' as any,
+        }),
+      ),
+    ).rejects.toThrow('stream failed');
+
+    expect(persistedAssistantTexts).toEqual(['partial']);
   });
 });

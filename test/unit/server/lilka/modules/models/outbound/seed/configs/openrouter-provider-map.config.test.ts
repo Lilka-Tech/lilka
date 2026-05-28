@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { OPENROUTER_PROVIDER_MAP, OpenRouterProviderMap } from '@/server/lilka/models/outbound/seed/openrouter-provider-map.config';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('OpenRouter Provider Map', () => {
   it('maps openai to openai', () => {

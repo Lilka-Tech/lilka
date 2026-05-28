@@ -1,4 +1,4 @@
-import type { PackageSkill } from '../dtos/package.dto';
+import type { PackageSkill } from '@/server/lilka/packages/domain/dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 /**

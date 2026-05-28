@@ -4,6 +4,7 @@ import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
 import { PinoLogger } from 'nestjs-pino';
 import type { ContextOptions, TRPCContext } from 'nestjs-trpc';
 import { QueryFailedError } from 'typeorm';
+import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 import type { MarketplaceUserEntity } from '../../domain/entities/marketplace-user.entity';
 import { MarketplaceUserRepository } from '../../domain/repositories/marketplace-user.repository';
 
@@ -42,7 +43,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
     private readonly userRepository: MarketplaceUserRepository,
   ) {
     this.auth0Domain = process.env.AUTH0_DOMAIN;
-    this.isProduction = process.env.NODE_ENV === 'production';
+    this.isProduction = process.env.NODE_ENV === AppEnv.PRD;
 
     if (this.auth0Domain) {
       this.jwks = createRemoteJWKSet(new URL(`https://${this.auth0Domain}/.well-known/jwks.json`));

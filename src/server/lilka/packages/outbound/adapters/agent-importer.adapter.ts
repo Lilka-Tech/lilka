@@ -1,12 +1,14 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
+import type { PackageAgent } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { AgentImporterContract } from '../../domain/contracts/agent-importer.contract';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { AgentImporterContract, type AgentImporterRefs } from '../../domain/contracts/agent-importer.contract';
 import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { AgentImporterRefs, PackageAgent } from '../../domain/dtos/package.dto';
 import { NameResolverService } from '../../domain/services/name-resolver.service';
 
 @Injectable()
@@ -20,7 +22,7 @@ export class AgentImporterAdapter implements AgentImporterContract {
   async importAgent(agent: PackageAgent, ctx: TransactionContext, refs: AgentImporterRefs): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: agent.name, skills: refs.skillIds.length, tools: agent.toolRefs.length })}`);
     const agentRepo = ctx.getRepository(AgentEntity);
-    const permissionRepo = ctx.getRepository(AgentToolPermissionEntity);
+    const permissionRepo = ctx.getRepository(ToolCallPermissionEntity);
 
     const name = await this.nameResolver.resolveUniqueName(agent.name, agentRepo);
 
@@ -46,7 +48,9 @@ export class AgentImporterAdapter implements AgentImporterContract {
       await permissionRepo.save(
         permissionRepo.create({
           agentId: saved.id,
-          toolId: tool.id,
+          kind: ToolCallPermissionKind.TOOL,
+          toolId: tool.id as UUID,
+          mcpId: null,
         }),
       );
     }

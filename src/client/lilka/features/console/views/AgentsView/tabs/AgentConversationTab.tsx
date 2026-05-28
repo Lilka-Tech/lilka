@@ -7,7 +7,7 @@ import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-f
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export type AgentManagementTabId = 'config' | 'prompt' | 'skills' | 'runs';
 

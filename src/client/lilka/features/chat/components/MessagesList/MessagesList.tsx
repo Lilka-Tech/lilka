@@ -5,7 +5,7 @@ import { AgentMsg, type AgentMsgPart, type AgentMsgToolCall } from '@/client/lil
 import { BlinkDots } from '@/client/lilka/components/molecules/BlinkDots';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
-import type { ConversationResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -165,7 +165,7 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
     const toolCall: AgentMsgToolCall = {
       id: part.id,
       name: part.name,
-      input: part.input,
+      input: part.input ?? '',
       out: part.output,
       agentName: part.agentName,
       stepName: part.stepName,

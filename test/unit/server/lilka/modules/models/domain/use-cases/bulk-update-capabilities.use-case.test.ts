@@ -8,12 +8,12 @@ describe('BulkUpdateCapabilitiesUseCase', () => {
     const updates: any[] = [];
 
     const useCase = new BulkUpdateCapabilitiesUseCase(
+      loggerMock as any,
       {
         updateCapabilities: async (id: any, data: any) => {
           updates.push({ id, ...data });
         },
       } as any,
-      loggerMock as any,
     );
 
     await useCase.execute([

@@ -1,9 +1,8 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { SharedAgency, SharedAgencyStep } from '@/server/shared/types/agency.type';
-import type { Result } from '@/server/shared/types/result-helper.type';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
 
 type SharedStepSource = {
@@ -28,31 +27,24 @@ export class AgencyAdapter implements AgencyContract {
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {}
 
-  async queryAgencyById(id: string): Promise<Result<SharedAgency>> {
+  async queryAgencyById(id: string): Promise<SharedAgency | null> {
     this.logger.info(`id=${id}`);
-    try {
-      const [agency, err] = await this.queryAgencyByIdUseCase.execute(id);
-      if (err || !agency) {
-        this.logger.info(`completed (not found)`);
-        return ResultHelper.fail(err || new Error(`Agency ${id} not found`));
-      }
-      const shared: SharedAgency = {
-        id: agency.id,
-        name: agency.name,
-        description: agency.description,
-        outputPath: agency.outputPath,
-        outputFormat: agency.outputFormat,
-        parentAgencyId: agency.parentAgencyId,
-        triggerFolder: agency.triggerFolder,
-        steps: (agency.steps ?? []).map((s: SharedStepSource) => this.toSharedStep(s)),
-      };
-      this.logger.info(`completed`);
-      return ResultHelper.ok(shared);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return ResultHelper.fail(error);
+    const agency = await this.queryAgencyByIdUseCase.execute(id as UUID);
+    if (!agency) {
+      this.logger.info(`completed (not found)`);
+      return null;
     }
+    const shared: SharedAgency = {
+      id: agency.id,
+      name: agency.name,
+      description: agency.description,
+      outputPath: agency.outputPath,
+      outputFormat: agency.outputFormat,
+      parentAgencyId: agency.parentAgencyId,
+      steps: (agency.steps ?? []).map((s: SharedStepSource) => this.toSharedStep(s)),
+    };
+    this.logger.info(`completed`);
+    return shared;
   }
 
   private toSharedStep(step: SharedStepSource): SharedAgencyStep {

@@ -38,15 +38,16 @@ export class FileReadToolsProvider {
         } catch {}
       }
       await dir.close();
-      return entries.map((entry) => this.fileValidator.formatDirEntry(entry)).join('\n');
+      return entries.map((entry) => this.formatDirEntry(entry)).join('\n');
     } catch (error) {
-      return this.fileValidator.handleFileError(error);
+      return this.handleFileError(error);
     }
   }
 
   build(): Record<string, ToolDefinition> {
     const fileValidator = this.fileValidator;
     const listDirectoryFormatted = (path: string) => this.listDirectoryFormatted(path);
+    const handleFileError = (error: unknown) => this.handleFileError(error);
 
     return {
       file_read: {
@@ -64,7 +65,7 @@ export class FileReadToolsProvider {
             const content = await readFile(validatedPath, 'utf-8');
             return content;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -85,7 +86,7 @@ export class FileReadToolsProvider {
             const lines = content.split('\n').length;
             return `Line count: ${lines}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -113,7 +114,7 @@ export class FileReadToolsProvider {
               `Is File: ${stats.isFile()}`,
             ].join('\n');
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -142,7 +143,7 @@ export class FileReadToolsProvider {
             const range = lines.slice(start - 1, end);
             return range.join('\n');
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -178,7 +179,7 @@ export class FileReadToolsProvider {
             }
             return diff.length > 0 ? diff.join('\n') : 'Files are identical';
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -211,5 +212,18 @@ export class FileReadToolsProvider {
         },
       },
     };
+  }
+
+  private formatDirEntry(entry: DirEntryInfo): string {
+    const type = entry.isDirectory ? 'd' : '-';
+    const permissions = entry.isDirectory ? 'rwxr-xr-x' : 'rw-r--r--';
+    const size = entry.size.toString().padStart(10);
+    const date = entry.mtime.toISOString().split('T')[0];
+
+    return `${type}${permissions} 1 user group ${size} ${date} ${entry.name}`;
+  }
+
+  private handleFileError(error: unknown): never {
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }

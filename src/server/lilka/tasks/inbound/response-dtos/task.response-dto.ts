@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { TaskDto } from '../../domain/dtos/task.dto';
+import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
+import { TaskDto } from '../dtos/task.dto';
 
 export namespace TaskResponseDto {
   export const TaskResponse = z.object({
@@ -32,11 +33,8 @@ export namespace TaskResponseDto {
     stepId: z.string().optional(),
     stepName: z.string().optional(),
     agentName: z.string().optional(),
-    type: z.enum(['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error', 'done']),
-    text: z.string().optional(),
-    toolName: z.string().optional(),
-    args: z.any().optional(),
-    result: z.any().optional(),
+    type: z.nativeEnum(ConversationMessageType),
+    error: z.string().optional(),
     passed: z.boolean().optional(),
     feedback: z.string().optional(),
     attempt: z.number().optional(),

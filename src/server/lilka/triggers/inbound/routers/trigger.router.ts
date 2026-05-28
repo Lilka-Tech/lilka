@@ -2,7 +2,6 @@ import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
 import { z } from 'zod';
-import { RouterHelper } from '@/server/shared/helpers/router.helper';
 import {
   type CreateTriggerInput,
   MutationCreateTriggerInput,
@@ -35,10 +34,11 @@ export class TriggerRouter {
     output: TriggerResponseDto.QueryTriggersResponse,
   })
   async queryTriggers() {
-    return RouterHelper.executeWithLogs(this.logger, {}, async () => {
-      const triggers = await this.queryTriggersUseCase.execute();
-      return this.triggerFormatter.toTriggerListResponse(triggers);
-    });
+    this.logger.info('Querying triggers');
+
+    const triggers = await this.queryTriggersUseCase.execute();
+
+    return this.triggerFormatter.toTriggerListResponse(triggers);
   }
 
   @Query({
@@ -46,10 +46,11 @@ export class TriggerRouter {
     output: TriggerResponseDto.QueryTriggerByIdResponse,
   })
   async queryTriggerById(@Input() data: { id: string }) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      const trigger = await this.queryTriggerByIdUseCase.execute(data.id);
-      return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
-    });
+    this.logger.info(`Querying trigger with id ${data.id}`);
+
+    const trigger = await this.queryTriggerByIdUseCase.execute(data.id);
+
+    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
   }
 
   @Query({
@@ -68,10 +69,11 @@ export class TriggerRouter {
     output: TriggerResponseDto.MutationCreateTriggerResponse,
   })
   async createTrigger(@Input() data: CreateTriggerInput) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      const trigger = await this.createTriggerUseCase.execute(data);
-      return this.triggerFormatter.toTriggerResponse(trigger);
-    });
+    this.logger.info(`Creating trigger for agency ${data.agencyId}`);
+
+    const trigger = await this.createTriggerUseCase.execute(data);
+
+    return this.triggerFormatter.toTriggerResponse(trigger);
   }
 
   @Mutation({
@@ -79,10 +81,11 @@ export class TriggerRouter {
     output: TriggerResponseDto.MutationUpdateTriggerResponse,
   })
   async updateTrigger(@Input() data: UpdateTriggerInput) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      const trigger = await this.updateTriggerUseCase.execute(data);
-      return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
-    });
+    this.logger.info(`Updating trigger with id ${data.id}`);
+
+    const trigger = await this.updateTriggerUseCase.execute(data);
+
+    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
   }
 
   @Mutation({
@@ -90,9 +93,10 @@ export class TriggerRouter {
     output: z.object({ success: z.boolean() }),
   })
   async deleteTrigger(@Input() data: { id: string }) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      await this.deleteTriggerUseCase.execute(data.id);
-      return { success: true };
-    });
+    this.logger.info(`Deleting trigger with id ${data.id}`);
+
+    await this.deleteTriggerUseCase.execute(data.id);
+
+    return { success: true };
   }
 }

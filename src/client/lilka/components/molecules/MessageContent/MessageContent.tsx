@@ -1,4 +1,4 @@
-import type { ConversationMessageContentPart } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
+import type { ConversationMessageContentPart } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { Icon } from '../../atoms/Icon';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];

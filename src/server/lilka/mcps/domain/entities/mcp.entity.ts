@@ -5,6 +5,7 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { JsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 export const McpToolSchema = z.object({
   id: UuidSchema.optional(),
@@ -13,7 +14,7 @@ export const McpToolSchema = z.object({
   sourceName: z.string().min(1),
   description: z.string(),
   group: z.string().min(1),
-  parametersSchema: z.record(z.string(), z.unknown()),
+  parametersSchema: JsonObjectSchema,
 });
 
 export type McpTool = z.infer<typeof McpToolSchema>;

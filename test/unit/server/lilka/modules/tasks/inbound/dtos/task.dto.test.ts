@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, TaskStatusEnum } from '@/server/lilka/tasks/domain/dtos/task.dto';
+import { CreateTaskSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 
 describe('Task DTOs', () => {

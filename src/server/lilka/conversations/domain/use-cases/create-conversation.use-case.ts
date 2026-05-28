@@ -10,9 +10,7 @@ export class CreateConversationUseCase {
   constructor(
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
-  ) {
-
-  }
+  ) {}
 
   async execute(data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
     this.logger.info(`Creating conversation with title ${data.title}`);

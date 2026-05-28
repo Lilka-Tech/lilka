@@ -1,9 +1,9 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class AppearanceThemeRepository {

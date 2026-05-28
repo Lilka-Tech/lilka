@@ -1,38 +1,45 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod.schema';
+import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableNumberSchema, NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class ModelEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
   @ManyToOne(() => ProviderEntity)
-  provider!: ProviderEntity;
+  provider!: Relation<ProviderEntity>;
 
-  @Column()
+  @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @Column({ default: true })
+  @ZodColumn({ default: true }, z.boolean())
   supportsTools!: boolean;
 
-  @Column({ default: true })
+  @ZodColumn({ default: true }, z.boolean())
   supportsStreaming!: boolean;
 
-  @Column({ nullable: true })
+  @ZodColumn({ nullable: true }, z.number().nullable().optional())
   contextWindow?: number;
 
-  @Column({ type: 'simple-json', nullable: true })
+  @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.string()).nullable().optional())
   inputModalities?: string[];
 
-  @Column({ type: 'simple-json', nullable: true })
+  @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.string()).nullable().optional())
   outputModalities?: string[];
 
-  @Column({ nullable: true })
+  @ZodColumn({ nullable: true }, NullableStringSchema)
   openRouterId?: string;
 
-  @Column('real', { nullable: true })
+  @ZodColumn({ type: 'real', nullable: true }, NullableNumberSchema)
   pricePerMTokensIn?: number | null;
 
-  @Column('real', { nullable: true })
+  @ZodColumn({ type: 'real', nullable: true }, NullableNumberSchema)
   pricePerMTokensOut?: number | null;
 }

@@ -103,7 +103,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       return;
     }
 
-    trpcClient.filesystemRouter.readFile.query({ path: activeFilePath })
+    trpcClient.filesystemRouter.readFile
+      .query({ path: activeFilePath })
       .then((content) => {
         monacoOpen(activeFilePath, content ?? '', file.language);
       })
@@ -139,7 +140,8 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
   const handleReloadFromDisk = useCallback(
     (e: MouseEvent, path: string, language: string) => {
       e.stopPropagation();
-      trpcClient.filesystemRouter.readFile.query({ path })
+      trpcClient.filesystemRouter.readFile
+        .query({ path })
         .then((content) => {
           replaceFileContent(path, content ?? '', language);
           markDirty(path, false);

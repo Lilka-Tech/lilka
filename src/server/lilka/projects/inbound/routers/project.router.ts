@@ -22,8 +22,6 @@ import {
 } from '@/server/lilka/projects/domain/dtos/project.dto';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectResponseDto } from '@/server/lilka/projects/inbound/response-dtos/project.response-dto';
-import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
-import { HandleTRPCRoute } from '../../../../shared/helpers/handle-trpc-route.decorator';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
@@ -53,7 +51,6 @@ export class ProjectRouter {
     private readonly addConversationToProjectUseCase: AddConversationToProjectUseCase,
     private readonly removeConversationFromProjectUseCase: RemoveConversationFromProjectUseCase,
     private readonly projectFormatter: ProjectFormatter,
-    private readonly domainErrorMapper: DomainErrorMapper,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -67,8 +64,8 @@ export class ProjectRouter {
   @Query({
     output: ProjectResponseDto.QueryProjectsOutput,
   })
-  @HandleTRPCRoute()
   async queryProjects() {
+    this.logger.info('Querying projects');
     const projects = await this.queryProjectsUseCase.execute();
     return this.projectFormatter.toListResponse(projects);
   }
@@ -77,8 +74,8 @@ export class ProjectRouter {
     input: QueryProjectByIdInput,
     output: ProjectResponseDto.QueryProjectByIdOutput,
   })
-  @HandleTRPCRoute()
   async queryProjectById(@Input() data: { id: string }) {
+    this.logger.info(`Querying project with id ${data.id}`);
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
@@ -89,10 +86,12 @@ export class ProjectRouter {
     input: MutationCreateProjectInput,
     output: ProjectResponseDto.MutationCreateProjectOutput,
   })
-  @HandleTRPCRoute()
   async createProject(@Input() data: CreateProjectInput) {
-    const [project, createErr] = await this.domainErrorMapper.runMapped(() => this.createProjectUseCase.execute(data));
+    this.logger.info(`Creating project with name ${data.name}`);
+
+    const [project, createErr] = await this.createProjectUseCase.execute(data);
     if (createErr || !project) throw createErr || new Error('Failed to create project');
+
     return this.toProjectDetail(project);
   }
 
@@ -100,9 +99,11 @@ export class ProjectRouter {
     input: MutationUpdateProjectInput,
     output: ProjectResponseDto.MutationUpdateProjectOutput,
   })
-  @HandleTRPCRoute()
   async updateProject(@Input() data: UpdateProjectInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.updateProjectUseCase.execute(data));
+    this.logger.info(`Updating project with id ${data.id}`);
+
+    const project = await this.updateProjectUseCase.execute(data);
+
     return project ? await this.toProjectDetail(project) : null;
   }
 
@@ -110,9 +111,11 @@ export class ProjectRouter {
     input: MutationDeleteProjectInput,
     output: ProjectResponseDto.MutationDeleteProjectOutput,
   })
-  @HandleTRPCRoute()
   async deleteProject(@Input() data: { id: string }) {
-    await this.domainErrorMapper.runMapped(() => this.deleteProjectUseCase.execute(data.id));
+    this.logger.info(`Deleting project with id ${data.id}`);
+
+    await this.deleteProjectUseCase.execute(data.id);
+
     return { success: true };
   }
 
@@ -120,9 +123,11 @@ export class ProjectRouter {
     input: MutationLinkAgentInput,
     output: ProjectResponseDto.MutationLinkAgentOutput,
   })
-  @HandleTRPCRoute()
   async linkAgent(@Input() data: LinkAgentInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.linkAgentToProjectUseCase.execute(data));
+    this.logger.info(`Linking agent ${data.agentId} to project ${data.projectId}`);
+
+    const project = await this.linkAgentToProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 
@@ -130,9 +135,11 @@ export class ProjectRouter {
     input: MutationUnlinkAgentInput,
     output: ProjectResponseDto.MutationUnlinkAgentOutput,
   })
-  @HandleTRPCRoute()
   async unlinkAgent(@Input() data: UnlinkAgentInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.unlinkAgentFromProjectUseCase.execute(data));
+    this.logger.info(`Unlinking agent ${data.agentId} from project ${data.projectId}`);
+
+    const project = await this.unlinkAgentFromProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 
@@ -140,9 +147,11 @@ export class ProjectRouter {
     input: MutationLinkAgencyInput,
     output: ProjectResponseDto.MutationLinkAgencyOutput,
   })
-  @HandleTRPCRoute()
   async linkAgency(@Input() data: LinkAgencyInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.linkAgencyToProjectUseCase.execute(data));
+    this.logger.info(`Linking agency ${data.agencyId} to project ${data.projectId}`);
+
+    const project = await this.linkAgencyToProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 
@@ -150,9 +159,11 @@ export class ProjectRouter {
     input: MutationUnlinkAgencyInput,
     output: ProjectResponseDto.MutationUnlinkAgencyOutput,
   })
-  @HandleTRPCRoute()
   async unlinkAgency(@Input() data: UnlinkAgencyInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.unlinkAgencyFromProjectUseCase.execute(data));
+    this.logger.info(`Unlinking agency ${data.agencyId} from project ${data.projectId}`);
+
+    const project = await this.unlinkAgencyFromProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 
@@ -160,9 +171,11 @@ export class ProjectRouter {
     input: MutationAddConversationInput,
     output: ProjectResponseDto.MutationAddConversationOutput,
   })
-  @HandleTRPCRoute()
   async addConversation(@Input() data: AddConversationInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.addConversationToProjectUseCase.execute(data));
+    this.logger.info(`Adding conversation ${data.conversationId} to project ${data.projectId}`);
+
+    const project = await this.addConversationToProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 
@@ -170,9 +183,11 @@ export class ProjectRouter {
     input: MutationRemoveConversationInput,
     output: ProjectResponseDto.MutationRemoveConversationOutput,
   })
-  @HandleTRPCRoute()
   async removeConversation(@Input() data: RemoveConversationInput) {
-    const project = await this.domainErrorMapper.runMapped(() => this.removeConversationFromProjectUseCase.execute(data));
+    this.logger.info(`Removing conversation ${data.conversationId} from project ${data.projectId}`);
+
+    const project = await this.removeConversationFromProjectUseCase.execute(data);
+
     return this.toProjectDetail(project);
   }
 }

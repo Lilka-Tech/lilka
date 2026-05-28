@@ -201,6 +201,38 @@ describe('ensureLilkaSqliteSchema — migration smoke tests', () => {
     }
   });
 
+  it('should create filesystem snapshot tables with blob content support', async () => {
+    const dbPath = makeTempDbPath();
+    tempFiles.push(dbPath);
+
+    await ensureLilkaSqliteSchema(dbPath);
+
+    const ds = await createVerificationDataSource(dbPath);
+    try {
+      const snapshotTables = (await ds.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'filesystem_snapshot_entity'",
+      )) as SqliteMasterRow[];
+      const entryTables = (await ds.query(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'filesystem_snapshot_entry_entity'",
+      )) as SqliteMasterRow[];
+
+      expect(snapshotTables.length).toBe(1);
+      expect(entryTables.length).toBe(1);
+
+      const entryColumns = (await ds.query('PRAGMA table_info("filesystem_snapshot_entry_entity")')) as TableInfoRow[];
+      const contentColumn = entryColumns.find((column) => column.name === 'content');
+
+      expect(contentColumn).toBeDefined();
+      expect(contentColumn!.type.toLowerCase()).toBe('blob');
+
+      const indexes = (await ds.query('PRAGMA index_list("filesystem_snapshot_entry_entity")')) as IndexListRow[];
+      expect(indexes.some((index) => index.name === 'IDX_filesystem_snapshot_entry_snapshot')).toBe(true);
+      expect(indexes.some((index) => index.name === 'IDX_filesystem_snapshot_entry_path')).toBe(true);
+    } finally {
+      await ds.destroy();
+    }
+  });
+
   it('should be idempotent — running migration twice without errors', async () => {
     const dbPath = makeTempDbPath();
     tempFiles.push(dbPath);

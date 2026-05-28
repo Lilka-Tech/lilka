@@ -2,6 +2,8 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
+import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../dtos/task.dto';
 
 @Entity()
@@ -9,10 +11,10 @@ export class TaskEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column('text', { default: 'raw' })
+  @Column('text', { default: TaskTypeEnum.RAW })
   type!: TaskType;
 
-  @Column('text', { default: 'pending' })
+  @Column('text', { default: TaskStatusEnum.PENDING })
   status!: TaskStatus;
 
   @Column('text', { nullable: true })
@@ -80,7 +82,7 @@ export class TaskEntity {
 
   /**
    * Owner scope — UserProfile.id. Populated by CreateTaskUseCase /
-   * StreamAssistantReplyUseCase via GetOrCreateUserProfile. Nullable
+   * task orchestration via GetOrCreateUserProfile. Nullable
    * today only to keep existing rows importable; new writes should
    * always supply it so `queryAgentUsage` / `queryPlanQuota` aggregate
    * per-owner and not across the whole DB.

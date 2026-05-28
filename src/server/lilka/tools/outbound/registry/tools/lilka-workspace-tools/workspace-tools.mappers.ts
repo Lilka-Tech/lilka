@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { McpEntity } from '@/server/lilka/mcp/domain/entities/mcp.entity';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';

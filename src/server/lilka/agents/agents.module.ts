@@ -12,15 +12,7 @@ import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AgentEntity])],
-  providers: [
-    AgentRouter,
-    AgentRepository,
-    QueryAgentsUseCase,
-    QueryAgentByIdUseCase,
-    CreateAgentUseCase,
-    UpdateAgentUseCase,
-    DeleteAgentUseCase,
-    AgentSeed,
-  ],
+  providers: [AgentRouter, AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, AgentSeed],
+  exports: [QueryAgentByIdUseCase],
 })
 export class AgentsModule {}

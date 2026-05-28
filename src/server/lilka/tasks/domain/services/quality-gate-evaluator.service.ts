@@ -37,12 +37,9 @@ export class QualityGateEvaluator {
     }
   }
 
-  buildRetryInput(originalInput: string, feedback: string, failedReviewOutput: string): string {
+  buildRetryInput(feedback: string, failedReviewOutput: string): string {
     return [
       'A etapa de review reprovou a tentativa anterior.',
-      '',
-      'Solicitação original:',
-      originalInput,
       '',
       'Feedback do review:',
       feedback,
@@ -54,15 +51,12 @@ export class QualityGateEvaluator {
     ].join('\n');
   }
 
-  buildBypassInput(originalInput: string, feedback: string, failedReviewOutput: string, stepName: string, attempt: number, maxRetries: number): string {
+  buildBypassInput(feedback: string, failedReviewOutput: string, stepName: string, attempt: number, maxRetries: number): string {
     return [
       'A etapa de condição atingiu o limite de retries e foi liberada por bypass.',
       '',
       `Step de condição: ${stepName}`,
       `Tentativas: ${attempt}/${maxRetries}`,
-      '',
-      'Solicitação original:',
-      originalInput,
       '',
       'Feedback final da condição:',
       feedback,

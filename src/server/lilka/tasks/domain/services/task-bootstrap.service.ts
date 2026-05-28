@@ -1,5 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import type { StepExecutionRecord } from '../dtos/task.dto';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
@@ -30,19 +32,19 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     this.logger.info(`rescuing orphaned tasks`);
 
     // 1. Running → failed (state didn't survive the restart).
-    const running = await this.repo.findByStatus('running');
+    const running = await this.repo.findByStatus(TaskStatus.RUNNING);
     for (const task of running) {
       try {
         const output = task.output ?? 'Server reiniciou durante execução';
         await this.repo.update({
           id: task.id,
-          status: 'failed',
+          status: TaskStatus.FAILED,
           output,
           stepExecutions: this.failRunningStepExecutions(task.stepExecutions ?? [], output),
         });
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) this.stream.publish(refreshed);
-        this.stream.publishChunk({ taskId: task.id, type: 'error', text: output });
+        this.stream.publishChunk({ taskId: task.id, type: ConversationMessageType.ERROR, error: output });
         this.logger.warn(`rescued running task ${task.id} → failed`);
       } catch (err) {
         this.logger.error(`failed to mark running task ${task.id} as failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -50,11 +52,11 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     }
 
     // 2. Pending → dispatch if no dependency blocks it.
-    const pending = await this.repo.findByStatus('pending');
+    const pending = await this.repo.findByStatus(TaskStatus.PENDING);
     for (const task of pending) {
       if (task.dependsOnTaskId) {
         const dep = await this.repo.findById(task.dependsOnTaskId);
-        const ready = task.targetStepId ? dep?.completedStepIds?.includes(task.targetStepId) : dep?.status === 'completed';
+        const ready = task.targetStepId ? dep?.completedStepIds?.includes(task.targetStepId) : dep?.status === TaskStatus.COMPLETED;
         if (!ready) continue;
       }
       this.logger.info(`re-dispatching orphaned pending task ${task.id}`);

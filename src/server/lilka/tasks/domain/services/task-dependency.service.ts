@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 
@@ -13,7 +14,7 @@ export class TaskDependencyService {
 
   async tryRunPending() {
     this.logger.info(`input=`);
-    const tasks = await this.repo.findByStatus('pending');
+    const tasks = await this.repo.findByStatus(TaskStatus.PENDING);
 
     for (const task of tasks) {
       if (!task.dependsOnTaskId) continue;
@@ -21,7 +22,7 @@ export class TaskDependencyService {
       const dependency = await this.repo.findById(task.dependsOnTaskId);
       if (!dependency) continue;
 
-      const ready = task.targetStepId ? dependency.completedStepIds?.includes(task.targetStepId) : dependency.status === 'completed';
+      const ready = task.targetStepId ? dependency.completedStepIds?.includes(task.targetStepId) : dependency.status === TaskStatus.COMPLETED;
 
       if (ready) {
         this.executeTaskUseCase.execute(task.id).catch((err) => {

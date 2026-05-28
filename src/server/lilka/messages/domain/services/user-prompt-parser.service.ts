@@ -1,121 +1,82 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ParsedUserPrompt } from '../dtos/messages.dto';
-import { DEFAULT_MEDIA_TYPE, FILE_PATH_REGEX, MEDIA_TYPE_MAP, URL_REGEX } from '../helpers/file-content.helper';
-
-interface AttachmentMatch {
-  match: string;
-  index: number;
-}
+import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
+import type { MimeType } from '@/server/shared/helpers/mime.helper';
+import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 
 @Injectable()
 export class UserPromptParserService {
   constructor(private readonly logger: PinoLogger) {}
 
   parse(prompt: string): ParsedUserPrompt[] {
-    this.logger.info(`input=prompt length="${prompt.length}"`);
-    const result = this.parseImpl(prompt);
-    this.logger.info(`completed parts=${result.length}`);
+    this.logger.info(`Parsing user prompt: ${JSON.stringify({ promptLength: prompt.length })}`);
+    const references = this.findInlineReferences(prompt);
+    const result = references.length === 0 ? [{ type: 'text' as const, text: prompt }] : this.toPromptParts(prompt, references);
+    this.logger.info(`Parsed user prompt: ${JSON.stringify({ references: references.length, parts: result.length })}`);
     return result;
   }
 
-  private parseImpl(prompt: string): ParsedUserPrompt[] {
-    const attachments: AttachmentMatch[] = [];
-
-    this.extractUrls(prompt, attachments);
-    this.extractFiles(prompt, attachments);
-    this.sortAttachmentsByTextPosition(attachments);
-
-    if (attachments.length === 0) return [{ type: 'text', text: prompt }];
-
-    const parts = this.generateParts(prompt, attachments);
-
-    return [
-      {
-        type: 'text',
-        text: this.getTextWithoutAttachments(parts),
-      },
-      ...parts.filter((p) => p.type === 'file'),
-    ];
-  }
-
-  private getTextWithoutAttachments(parts: ParsedUserPrompt[]): string {
-    return parts
-      .filter((p) => p.type === 'text')
-      .map((p) => p.text)
-      .join(' ');
-  }
-
-  private getMediaType(pathOrUrl: string): string {
-    const fileExtension = pathOrUrl.split('.').pop()?.toLowerCase();
-    if (fileExtension && MEDIA_TYPE_MAP[`.${fileExtension}`]) {
-      return MEDIA_TYPE_MAP[`.${fileExtension}`];
-    }
-    return DEFAULT_MEDIA_TYPE;
-  }
-
-  private isUrl(str: string): boolean {
-    return str.startsWith('http://') || str.startsWith('https://') || str.startsWith('www.');
-  }
-
-  private extractUrls(prompt: string, attachments: AttachmentMatch[]): void {
-    for (const match of prompt.matchAll(URL_REGEX)) {
-      attachments.push({
-        match: match[0],
-        index: match.index,
-      });
-    }
-  }
-
-  private extractFiles(prompt: string, attachments: AttachmentMatch[]): void {
-    for (const match of prompt.matchAll(FILE_PATH_REGEX)) {
-      const value = match[0];
-
-      if (!this.isUrl(value)) {
-        attachments.push({
-          match: value,
-          index: match.index,
-        });
-      }
-    }
-  }
-
-  private sortAttachmentsByTextPosition(attachments: AttachmentMatch[]): void {
-    attachments.sort((a, b) => a.index - b.index);
-  }
-
-  private generateParts(prompt: string, attachments: AttachmentMatch[]): ParsedUserPrompt[] {
-    const parts: ParsedUserPrompt[] = [];
-    let cursorIndex = 0;
-
-    for (const attachment of attachments) {
-      const startAttachmentIndex = attachment.index;
-      const endAttachmentIndex = startAttachmentIndex + attachment.match.length;
-
-      if (cursorIndex < startAttachmentIndex) {
-        const text = prompt.slice(cursorIndex, startAttachmentIndex).trim();
-
-        if (text) {
-          parts.push({ type: 'text', text });
-        }
-      }
-
-      parts.push({
-        type: 'file',
-        mediaType: this.getMediaType(attachment.match),
-        url: attachment.match,
-      });
-
-      cursorIndex = endAttachmentIndex;
+  private findInlineReferences(prompt: string): InlineReference[] {
+    const references: InlineReference[] = [];
+    for (const match of prompt.matchAll(FileContentHelper.urlRegex)) {
+      references.push(this.toReference(match));
     }
 
-    if (cursorIndex < prompt.length) {
-      const text = prompt.slice(cursorIndex).trim();
-      if (text) {
-        parts.push({ type: 'text', text });
-      }
+    for (const match of prompt.matchAll(FileContentHelper.filePathRegex)) {
+      const reference = this.toReference(match);
+      if (!this.isUrl(reference.value)) references.push(reference);
     }
 
-    return parts;
+    return references.sort((a, b) => a.start - b.start);
+  }
+
+  private toReference(match: RegExpMatchArray): InlineReference {
+    const value = match[0];
+    const start = match.index ?? 0;
+    return { value, start, end: start + value.length };
+  }
+
+  private isUrl(value: string): boolean {
+    return value.startsWith('http://') || value.startsWith('https://') || value.startsWith('www.');
+  }
+
+  private toPromptParts(prompt: string, references: InlineReference[]): ParsedUserPrompt[] {
+    const text = this.textWithoutReferences(prompt, references);
+    const files = references.map((reference) => this.toFilePart(reference.value));
+    return [{ type: 'text', text }, ...files];
+  }
+
+  private textWithoutReferences(prompt: string, references: InlineReference[]): string {
+    let cursor = 0;
+    const chunks: string[] = [];
+
+    for (const reference of references) {
+      const text = prompt.slice(cursor, reference.start).trim();
+      if (text) chunks.push(text);
+      cursor = reference.end;
+    }
+
+    const tail = prompt.slice(cursor).trim();
+    if (tail) chunks.push(tail);
+    return chunks.join(' ');
+  }
+
+  private toFilePart(url: string): Extract<ParsedUserPrompt, { type: 'file' }> {
+    return {
+      type: 'file',
+      mediaType: this.getMediaType(url),
+      url,
+      delivery: 'text',
+    };
+  }
+
+  private getMediaType(pathOrUrl: string): MimeType {
+    return FileContentHelper.getMediaType(pathOrUrl);
   }
 }
+
+type InlineReference = {
+  value: string;
+  start: number;
+  end: number;
+};

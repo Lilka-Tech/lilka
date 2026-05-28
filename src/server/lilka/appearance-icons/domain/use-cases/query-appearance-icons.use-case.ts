@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
+import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
 
 @Injectable()
 export class QueryAppearanceIconsUseCase {

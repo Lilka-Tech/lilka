@@ -1,9 +1,9 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AppearanceIconMarketplaceContract } from '../contracts/appearance-icon-marketplace.contract';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class InstallMarketplaceAppearanceIconUseCase {
@@ -16,7 +16,7 @@ export class InstallMarketplaceAppearanceIconUseCase {
   async execute(input: { marketplaceId: UUID; activate: boolean }): Promise<AppearanceIconEntity> {
     this.logger.info(`Installing marketplace appearance icon ${input.marketplaceId}`);
 
-    const downloadedAppearanceIconTheme = await this.marketplace.download(input.marketplaceId) as AppearanceIconEntity & { marketplaceId: UUID };
+    const downloadedAppearanceIconTheme = (await this.marketplace.download(input.marketplaceId)) as AppearanceIconEntity & { marketplaceId: UUID };
 
     const existingIcon = await this.iconRepository.findAppearanceIconByMarketplaceId(downloadedAppearanceIconTheme.marketplaceId);
 

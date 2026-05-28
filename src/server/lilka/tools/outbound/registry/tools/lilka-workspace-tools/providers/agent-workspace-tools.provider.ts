@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
+import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -10,7 +14,11 @@ import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
 export class AgentWorkspaceTools extends BaseWorkspaceTools {
   constructor(
     protected readonly toolRegistry: ToolRegistry,
-    private readonly agentService: AgentServiceContract,
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
+    private readonly createAgentUseCase: CreateAgentUseCase,
+    private readonly updateAgentUseCase: UpdateAgentUseCase,
+    private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
   ) {
     super(toolRegistry);
@@ -18,18 +26,16 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_agents', async () => {
-      const [agents, err] = await this.agentService.findAll();
-      if (err || !agents) throw err ?? new Error('Failed to list agents');
+      const agents = await this.queryAgentsUseCase.execute();
       return agents.map((agent: AgentEntity) => this.workspaceMappers.mapAgentSummary(agent));
     });
 
     this.register('create_agent', async ({ name, description, systemPrompt }: { name: string; description: string; systemPrompt?: string }) => {
-      const [agent, err] = await this.agentService.create({
+      const agent = await this.createAgentUseCase.execute({
         name,
         description,
         systemPrompt: systemPrompt || '',
       });
-      if (err || !agent) throw err ?? new Error('Failed to create agent');
       return WorkspaceToolResultHelper.build('agent', 'created', {
         id: agent.id,
         name: agent.name,
@@ -40,12 +46,11 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     this.register(
       'update_agent',
       async ({ id, name, description, systemPrompt }: { id: string; name?: string; description?: string; systemPrompt?: string }) => {
-        const [agent, err] = await this.agentService.update(id, {
+        const agent = await this.updateAgentUseCase.execute(id, {
           name,
           description,
           systemPrompt,
         });
-        if (err) throw err;
         return WorkspaceToolResultHelper.build('agent', 'updated', {
           id: agent?.id,
           name: agent?.name,
@@ -55,9 +60,8 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_agent', async ({ id }: { id: string }) => {
-      const [agent] = await this.agentService.findById(id);
-      const [, err] = await this.agentService.delete(id);
-      if (err) throw err;
+      const agent = await this.queryAgentByIdUseCase.execute(id);
+      await this.deleteAgentUseCase.execute(id);
       return WorkspaceToolResultHelper.build('agent', 'deleted', {
         id,
         name: agent?.name,

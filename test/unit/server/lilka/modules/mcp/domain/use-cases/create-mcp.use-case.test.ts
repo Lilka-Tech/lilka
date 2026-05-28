@@ -1,23 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateMcpUseCase } from '@/server/lilka/mcp/domain/use-cases/create-mcp.use-case';
+import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
 
 describe('CreateMcpUseCase', () => {
-  it('creates and connects an MCP', async () => {
-    let connectedMcp: any;
-
+  it('creates an MCP without connecting', async () => {
     const useCase = new CreateMcpUseCase(
-      {
-        createDraft: (data: any) => data,
-        save: async (data: any) => ({ ...data, id: 'mcp-1' }),
-      } as any,
-      {
-        execute: async (mcp: any) => {
-          connectedMcp = mcp;
-          return { success: true };
-        },
-      } as any,
-
       { info: () => {} } as any,
+      {
+        create: async (data: any) => ({ ...data, id: 'mcp-1', tools: [] }),
+      } as any,
     );
 
     const result = await useCase.execute({
@@ -26,8 +16,7 @@ describe('CreateMcpUseCase', () => {
       command: 'echo',
     } as any);
 
-    expect(connectedMcp.name).toBe('Test');
-    expect(result.mcp.id).toBe('mcp-1');
-    expect(result.connect.success).toBe(true);
+    expect(result.id).toBe('mcp-1');
+    expect(result.name).toBe('Test');
   });
 });

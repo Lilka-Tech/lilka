@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 
@@ -17,20 +17,20 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   async createAgencyTask(agencyId: string, input: string): Promise<Result<{ id: string }>> {
     this.logger.info({ agencyId, input }, 'Creating agency task');
     const [task, taskErr] = await this.taskService.create({
-      type: 'agency',
+      type: TaskType.AGENCY,
       agencyId,
       input,
     });
     if (taskErr) {
       this.logger.error({ agencyId, input, error: taskErr.message }, 'Failed to create agency task');
-      return ResultHelper.fail(taskErr);
+      return [null, taskErr];
     }
     if (!task) {
       this.logger.error({ agencyId, input }, 'Failed to create agency task');
-      return ResultHelper.fail(new Error('Failed to create task'));
+      return [null, new Error('Failed to create task')];
     }
     this.logger.info({ taskId: task.id }, 'Agency task created');
-    return ResultHelper.ok({ id: task.id });
+    return [{ id: task.id }, null];
   }
 
   executeSafely(taskId: string): void {

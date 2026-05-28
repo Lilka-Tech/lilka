@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
@@ -8,7 +9,7 @@ import { createTestApp, modules } from '../setup';
 
 let app: any;
 let modelRouter: ModelRouter;
-let providerId: string;
+let providerId: UUID;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.providers, ModelsModule]));
@@ -21,7 +22,7 @@ beforeAll(async () => {
       baseUrl: 'https://api.test.com/v1',
     }),
   );
-  providerId = provider.id;
+  providerId = provider.id as UUID;
 });
 
 afterAll(async () => {
@@ -29,7 +30,7 @@ afterAll(async () => {
 });
 
 describe('ModelRouter integration', () => {
-  let modelId: string;
+  let modelId: UUID;
 
   it('creates a model through router', async () => {
     const model = await modelRouter.createModel({
@@ -39,7 +40,7 @@ describe('ModelRouter integration', () => {
       type: 'chat',
     } as any);
     expect(model.id).toBeDefined();
-    modelId = model.id;
+    modelId = model.id as UUID;
   });
 
   it('queries models through router', async () => {

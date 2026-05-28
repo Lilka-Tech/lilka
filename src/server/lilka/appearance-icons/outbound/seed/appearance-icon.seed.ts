@@ -1,8 +1,8 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../../domain/repositories/appearance-icon.repository';
 import { DefaultAppearanceIconData } from './default-appearance-icon.data';
-import { UUID } from 'node:crypto';
-import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 
 @Injectable()
 export class AppearanceIconSeed implements OnApplicationBootstrap {

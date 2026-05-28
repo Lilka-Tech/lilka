@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import type { LilkaPackage, PackageAgency, PackageStep } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { AgencyImporterContract } from '../contracts/agency-importer.contract';
 import { AgentImporterContract } from '../contracts/agent-importer.contract';
 import { CommandImporterContract } from '../contracts/command-importer.contract';
@@ -8,8 +9,12 @@ import { PackageResourceContract } from '../contracts/package-resource.contract'
 import { SkillImporterContract } from '../contracts/skill-importer.contract';
 import { StepImporterContract } from '../contracts/step-importer.contract';
 import type { TransactionContext } from '../contracts/transaction-context.type';
-import type { LilkaPackage, PackageAgency, PackageImportResult, PackageStep } from '../dtos/package.dto';
 import { PackageValidatorService } from '../services/package-validator.service';
+
+export type PackageImportResult = {
+  createdIds: Record<string, string[]>;
+  warnings: string[];
+};
 
 /**
  * Imports a LilkaPackage atomically. The use case only orchestrates —

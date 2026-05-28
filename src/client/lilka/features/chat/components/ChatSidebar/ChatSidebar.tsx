@@ -6,7 +6,7 @@ import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { type SidebarView, SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
-import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];

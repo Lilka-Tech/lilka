@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -32,17 +34,17 @@ export class CancelTaskUseCase {
         return null;
       }
 
-      if (task.status !== 'pending' && task.status !== 'running') {
+      if (task.status !== TaskStatus.PENDING && task.status !== TaskStatus.RUNNING) {
         this.logger.warn(`error=Task ${id} cannot be cancelled from status ${task.status}`);
         return task;
       }
 
-      await this.repo.updateExecutionState(task.id, 'cancelled', task.output ?? 'Cancelada pelo usuário');
+      await this.repo.updateExecutionState(task.id, TaskStatus.CANCELLED, task.output ?? 'Cancelada pelo usuário');
       this.abortRegistry.abort(task.id);
       const refreshed = await this.repo.findById(task.id);
       if (refreshed) {
         this.stream.publish(refreshed);
-        this.stream.publishChunk({ taskId: task.id, type: 'done' });
+        this.stream.publishChunk({ taskId: task.id, type: ConversationMessageType.DONE });
         this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }
       this.logger.info(`completed`);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
-import type { ConversationMessageInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
+import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
@@ -36,11 +36,7 @@ export interface UseConversationStreamOptions {
    * remains the history container; this controls which assistant answers now.
    */
   agentId?: string;
-  /**
-   * Legacy prop from the task-based `messageRouter.stream` flow. The new
-   * conversation-scoped subscription does not need a task id; kept optional
-   * to avoid breaking call sites while the client rewires.
-   */
+  /** Legacy prop kept optional for older call sites; conversation streams do not use it. */
   taskId?: string;
 }
 
@@ -60,7 +56,7 @@ export interface UseConversationStreamReturn {
 }
 
 /**
- * useConversationStream — consumes `conversationRouter.streamAssistantReply`
+ * useConversationStream — consumes `messageRouter.generateConversationStream`
  * and combines the in-flight assistant text with the persisted conversation
  * history (`conversationRouter.queryConversationById`).
  *
@@ -135,12 +131,15 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
           });
         };
 
-        const sub = trpcClient.conversationRouter.streamAssistantReply.subscribe(
+        const sub = trpcClient.messageRouter.generateConversationStream.subscribe(
           { conversationId, userPrompt: trimmed, attachments, ...(agentId ? { agentId } : {}) },
           {
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
               const p = part as { type?: string } & Record<string, unknown>;
+              if (p.type === 'conversation-created') {
+                return;
+              }
               if (p.type === 'text-delta') {
                 const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
                 if (!text) return;
@@ -320,7 +319,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
   );
 
   return {
-    messages: conversation.data?.messages ?? [],
+    messages: ((conversation.data?.messages ?? []) as unknown) as ConversationMessage[],
     streaming,
     error,
     isLoading: conversation.isLoading,
