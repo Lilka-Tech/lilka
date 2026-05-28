@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
+import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
 
 @Injectable()
 export class QueryAppearanceThemesUseCase {

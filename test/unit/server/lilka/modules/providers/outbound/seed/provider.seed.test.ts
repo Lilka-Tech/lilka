@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('ProvidersSeed', () => {
   const loggerMock = { info: () => {} };

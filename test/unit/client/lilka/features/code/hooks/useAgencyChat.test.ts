@@ -42,10 +42,11 @@ describe('useAgencyChat module internals', () => {
 
   it('creates agency work as deferred tasks before starting execution', () => {
     const source = readFileSync(join(__dirname, '../../../../../../../src/client/lilka/features/code/hooks/useAgencyChat.ts'), 'utf-8');
-    expect(source).toContain("type: 'agency'");
+    expect(source).toContain('type: TaskType.AGENCY');
     expect(source).toContain('autoStart: false');
     expect(source).toContain('startTask.mutate');
     expect(source).toContain('subscribeToTaskProgress.useSubscription');
+    expect(source).toContain('subscribeToTaskMessages.useSubscription');
   });
 
   it('does not stream agencies through direct Code conversations', () => {

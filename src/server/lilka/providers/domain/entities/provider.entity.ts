@@ -1,5 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 @Entity()
 export class ProviderEntity {
@@ -19,7 +20,7 @@ export class ProviderEntity {
   authFields?: ProviderAuthField[];
 }
 
-export type ProviderAuthFieldTarget = 'header' | 'query' | 'body';
+export type ProviderAuthFieldTarget = AuthFieldTarget;
 
 export type ProviderAuthField = {
   target: ProviderAuthFieldTarget;

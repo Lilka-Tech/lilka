@@ -1,41 +1,49 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
-import type { ModelSyncSummary, ModelTransactionalRepository, ProviderModelIndex } from '../dtos/model.dto';
 import { ModelEntity } from '../entities/model.entity';
-import { ModelsRepository } from '../repositories/models.repository';
+import { ModelsRepository, type ModelTransactionalRepository } from '../repositories/models.repository';
+
+export type ModelSyncSummary = {
+  created: number;
+  removed: number;
+  deduplicated: number;
+};
+
+type ProviderModelIndex = {
+  all: ModelEntity[];
+  byName: Map<string, ModelEntity[]>;
+};
 
 @Injectable()
 export class SyncProviderModelsUseCase {
   constructor(
-    private readonly modelsRepository: ModelsRepository,
     private readonly logger: PinoLogger,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
   async execute(providerId: string, remoteModelNames: string[]): Promise<ModelSyncSummary> {
-    this.logger.info(`input=${JSON.stringify({ providerId, remoteModelCount: remoteModelNames.length })}`);
-    try {
-      const desiredModelNames = StringHelper.uniqueNonEmpty(remoteModelNames);
-      const desiredModelNameSet = new Set(desiredModelNames);
+    this.logger.info(`Syncing ${remoteModelNames.length} models for provider ${providerId}`);
 
-      const result = await this.modelsRepository.runInTransaction(async (txRepo) => {
-        const modelIndex = await this.loadProviderModelIndex(txRepo, providerId);
+    const desiredModelNames = StringHelper.uniqueNonEmpty(remoteModelNames);
+    const desiredModelNameSet = new Set(desiredModelNames);
 
-        const createUpdateResult = await this.createOrUpdateDesiredModels(txRepo, providerId, desiredModelNames, modelIndex.byName);
-        const removed = await this.removeStaleModels(txRepo, modelIndex.all, desiredModelNameSet);
+    const result = await this.modelsRepository.runInTransaction(async (txRepo) => {
+      const modelIndex = await this.loadProviderModelIndex(txRepo, providerId);
 
-        return {
-          created: createUpdateResult.created,
-          removed,
-          deduplicated: createUpdateResult.deduplicated,
-        };
-      });
-      this.logger.info(`completed`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+      const createUpdateResult = await this.createOrUpdateDesiredModels(txRepo, providerId, desiredModelNames, modelIndex.byName);
+      const removed = await this.removeStaleModels(txRepo, modelIndex.all, desiredModelNameSet);
+
+      return {
+        created: createUpdateResult.created,
+        removed,
+        deduplicated: createUpdateResult.deduplicated,
+      };
+    });
+
+    this.logger.info(`Sync completed for provider ${providerId}: created=${result.created} removed=${result.removed} deduplicated=${result.deduplicated}`);
+
+    return result;
   }
 
   private async loadProviderModelIndex(txRepo: ModelTransactionalRepository, providerId: string): Promise<ProviderModelIndex> {

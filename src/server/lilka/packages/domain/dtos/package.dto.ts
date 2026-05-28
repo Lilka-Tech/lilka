@@ -1,155 +1,127 @@
 import { z } from 'zod';
-import {
-  LilkaPackageSchema,
-  PackageAgencySchema,
-  PackageAgentSchema,
-  PackageCommandSchema,
-  PackageModelRefSchema,
-  PackageSkillFileSchema,
-  PackageSkillSchema,
-  PackageStepSchema,
-  PackageToolRefSchema,
-  SEMVER_PATTERN,
-} from '@/server/shared/schemas/package-schemas';
 
-export type {
-  LilkaPackage,
-  PackageAgency,
-  PackageAgent,
-  PackageCommand,
-  PackageModelRef,
-  PackageSkill,
-  PackageSkillFile,
-  PackageStep,
-  PackageToolRef,
-} from '@/server/shared/schemas/package-schemas';
-/**
- * Package DTO facade — everything lives in
- * `@/server/shared/schemas/package-schemas` so the manifest stays
- * the single source of truth. This file only re-exports and adds the
- * router-level input/output aliases.
- */
-export {
-  LilkaPackageSchema,
-  PackageAgencySchema,
-  PackageAgentSchema,
-  PackageCommandSchema,
-  PackageModelRefSchema,
-  PackageSkillFileSchema,
-  PackageSkillSchema,
-  PackageStepSchema,
-  PackageToolRefSchema,
-  SEMVER_PATTERN,
-};
+export const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
-export const MutationImportPackageInput = LilkaPackageSchema;
-export const MutationValidatePackageInput = LilkaPackageSchema;
-
-/**
- * Export input accepts either a bare id (legacy) OR a struct carrying the
- * semver that should stamp the resulting package.
- */
-export const QueryExportInput = z.union([z.string(), z.object({ id: z.string(), semver: z.string().optional() })]);
-
-export const MutationImportPackageOutput = z.object({
-  createdIds: z.record(z.string(), z.array(z.string())),
-  warnings: z.array(z.string()),
+export const PackageSkillFileSchema = z.object({
+  path: z.string().min(1),
+  content: z.string(),
 });
+export type PackageSkillFile = z.infer<typeof PackageSkillFileSchema>;
 
-export const MutationValidatePackageOutput = z.object({
-  valid: z.boolean(),
-  compatible: z.boolean(),
-  errors: z.array(z.string()),
-  warnings: z.array(z.string()),
+export const PackageSkillSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  groupName: z.string().nullable(),
+  files: z.array(PackageSkillFileSchema),
 });
+export type PackageSkill = z.infer<typeof PackageSkillSchema>;
 
-export const QueryExportOutput = LilkaPackageSchema;
-
-export const PackageValidationResultSchema = z.object({
-  valid: z.boolean(),
-  compatible: z.boolean(),
-  errors: z.array(z.string()),
-  warnings: z.array(z.string()),
+export const PackageModelRefSchema = z.object({
+  providerName: z.string().min(1),
+  modelName: z.string().min(1),
 });
-export type PackageValidationResult = z.infer<typeof PackageValidationResultSchema>;
+export type PackageModelRef = z.infer<typeof PackageModelRefSchema>;
 
-export const PackageImportResultSchema = z.object({
-  createdIds: z.record(z.string(), z.array(z.string())),
-  warnings: z.array(z.string()),
+export const PackageToolRefSchema = z.object({
+  toolName: z.string().min(1),
 });
-export type PackageImportResult = z.infer<typeof PackageImportResultSchema>;
+export type PackageToolRef = z.infer<typeof PackageToolRefSchema>;
 
-export type SkillFileExportView = { path: string; content: string };
-export type SkillGroupExportView = { name: string };
-export type SkillExportView = {
+export const PackageAgentSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  systemPrompt: z.string(),
+  temperature: z.number().nullable(),
+  maxTokens: z.number().nullable(),
+  topP: z.number().nullable(),
+  presencePenalty: z.number().nullable(),
+  frequencyPenalty: z.number().nullable(),
+  modelRef: PackageModelRefSchema.nullable(),
+  toolRefs: z.array(PackageToolRefSchema),
+  skillRefs: z.array(z.string()),
+});
+export type PackageAgent = z.infer<typeof PackageAgentSchema>;
+
+export const PackageCommandSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  inputTemplate: z.string().nullable(),
+  agentRef: z.string().min(1),
+});
+export type PackageCommand = z.infer<typeof PackageCommandSchema>;
+
+export type PackageAgency = {
   name: string;
   description: string;
-  group: SkillGroupExportView | null;
-  files: SkillFileExportView[];
+  outputFormat: string;
+  steps: PackageStep[];
 };
-export type ModelProviderExportView = { name: string };
-export type ModelExportView = { name: string; provider: ModelProviderExportView };
-export type ToolExportView = { name: string };
-export type AgentToolPermissionExportView = { tool: ToolExportView };
-export type AgentExportView = {
-  name: string;
-  description: string;
-  systemPrompt: string;
-  temperature: number | null;
-  maxTokens: number | null;
-  topP: number | null;
-  presencePenalty: number | null;
-  frequencyPenalty: number | null;
-  model: ModelExportView | null;
-  toolPermissions: AgentToolPermissionExportView[];
-  skills: SkillExportView[];
-};
-export type StepExportView = {
-  id: string;
+
+export type PackageStep = {
   name: string;
   description: string | null;
   order: number;
   isQualityGate: boolean;
   maxRetries: number;
   numberOfReexecutions: number | null;
-  returnToStep: { name: string } | null;
-  parent: { name: string } | null;
-  agent: AgentExportView | null;
-  subAgency: AgencyExportView | null;
-  parallelChildren: StepExportView[];
-};
-export type AgencyExportView = {
-  id: string;
-  name: string;
-  description: string;
-  outputFormat: string;
-  steps: StepExportView[];
-};
-export type CommandExportView = {
-  name: string;
-  description: string;
-  inputTemplate: string | null;
-  agent: { name: string };
+  returnToStepRef: string | null;
+  parentRef: string | null;
+  agentRef: string | null;
+  subAgency: PackageAgency | null;
+  parallelChildren: PackageStep[];
 };
 
-export type AgentImporterRefs = {
-  modelId: string | null;
-  skillIds: string[];
-};
+export const PackageStepSchema: z.ZodType<PackageStep> = z.lazy(() =>
+  z.object({
+    name: z.string().min(1),
+    description: z.string().nullable(),
+    order: z.number().int().min(0),
+    isQualityGate: z.boolean(),
+    maxRetries: z.number().int().min(0),
+    numberOfReexecutions: z.number().nullable(),
+    returnToStepRef: z.string().nullable(),
+    parentRef: z.string().nullable(),
+    agentRef: z.string().nullable(),
+    subAgency: PackageAgencySchema.nullable(),
+    parallelChildren: z.array(PackageStepSchema),
+  }),
+);
 
-export type ModelLookupView = {
-  id: string;
-  provider: { name: string };
-};
+export const PackageAgencySchema: z.ZodType<PackageAgency> = z.lazy(() =>
+  z.object({
+    name: z.string().min(1),
+    description: z.string(),
+    outputFormat: z.string().min(1),
+    steps: z.array(PackageStepSchema),
+  }),
+);
 
-export type ToolLookupView = {
-  id: string;
-  name: string;
-};
-
-export type StepImporterRefs = {
-  agencyId: string;
-  agentId: string | null;
-  subAgencyId: string | null;
-  parentId: string | null;
-};
+export const LilkaPackageSchema = z
+  .object({
+    manifestVersion: z.literal('1.0'),
+    semver: z.string().regex(SEMVER_PATTERN),
+    entrypoint: z.object({
+      kind: z.enum(['agency', 'agent', 'skill', 'flow']),
+      name: z.string().min(1),
+    }),
+    type: z.enum(['agency', 'agent', 'skill']),
+    exportedAt: z.coerce.date(),
+    agency: PackageAgencySchema.optional(),
+    agent: PackageAgentSchema.optional(),
+    skill: PackageSkillSchema.optional(),
+    agents: z.array(PackageAgentSchema),
+    skills: z.array(PackageSkillSchema),
+    commands: z.array(PackageCommandSchema),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === 'agency' && !value.agency) {
+      ctx.addIssue({ code: 'custom', path: ['agency'], message: 'Agency package must include agency' });
+    }
+    if (value.type === 'agent' && !value.agent) {
+      ctx.addIssue({ code: 'custom', path: ['agent'], message: 'Agent package must include agent' });
+    }
+    if (value.type === 'skill' && !value.skill) {
+      ctx.addIssue({ code: 'custom', path: ['skill'], message: 'Skill package must include skill' });
+    }
+  });
+export type LilkaPackage = z.infer<typeof LilkaPackageSchema>;

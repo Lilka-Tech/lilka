@@ -1,4 +1,4 @@
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 const LOCAL_PROVIDERS = new Set([ProviderName.OLLAMA, ProviderName.LMSTUDIO, ProviderName.LLAMACPP, ProviderName.VLLM]);
 const UNAUTHENTICATED_PROVIDERS = new Set([

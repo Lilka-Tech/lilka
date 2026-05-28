@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 describe('MessageRouter integration', () => {
-  it('streams messages (basic iteration)', async () => {
+  it('subscribes to task messages (basic iteration)', async () => {
     const task = await taskRouter.createTask({
       type: 'raw',
       input: 'Stream Test Task',
@@ -26,10 +26,8 @@ describe('MessageRouter integration', () => {
 
     expect(task).not.toBeNull();
 
-    const iterator = messageRouter.stream({
+    const iterator = messageRouter.subscribeToTaskMessages({
       taskId: task!.id,
-      userPrompt: 'Hello world',
-      agentId: 'test-agent-id',
     });
 
     expect(iterator).toBeDefined();

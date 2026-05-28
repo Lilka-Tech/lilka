@@ -1,0 +1,201 @@
+import { Injectable } from '@nestjs/common';
+import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, StepRunResult } from '../../domain/use-cases/types';
+import { AgencyContract } from '../contracts/agency.contract';
+import { MessageContract } from '../contracts/message.contract';
+import { QualityGateEvaluator } from './quality-gate-evaluator.service';
+import { StepPreparationService } from './step-preparation.service';
+import { StepStateManager } from './step-state-manager.service';
+import { TaskCancellationHandler } from './task-cancellation-handler.service';
+import { TaskProgressPublisher } from './task-progress-publisher.service';
+
+@Injectable()
+export class TaskStepTraversalService {
+  constructor(
+    private readonly messageService: MessageContract,
+    private readonly agencyService: AgencyContract,
+    private readonly cancellationHandler: TaskCancellationHandler,
+    private readonly progressPublisher: TaskProgressPublisher,
+    private readonly prep: StepPreparationService,
+    private readonly state: StepStateManager,
+    private readonly qualityGateEvaluator: QualityGateEvaluator,
+  ) {}
+
+  async executePlannedStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    if (step.parallelChildren?.length) return this.executeParallelStep(runtime, input, step);
+    if (step.subAgency?.id) return this.executeSubAgencyStep(runtime, input, step);
+    if (step.agent?.id) return this.executeAgentStepWithRepeats(runtime, input, step);
+    throw new Error(`Step "${step.name}" has no executable agent, sub-agency, or parallel children.`);
+  }
+
+  private async executeParallelStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const attempt = this.nextAttempt(runtime, step.id);
+    this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+    const children = [...(step.parallelChildren ?? [])].filter((child) => this.prep.isExecutableStep(child)).sort((a, b) => a.order - b.order);
+    try {
+      const results = await Promise.all(children.map((child) => this.executeParallelChild(runtime, input, child)));
+      const failed = this.firstParallelFailure(results);
+      if (failed) throw failed.error;
+      const output = this.prep.combineParallelOutputs(step, results);
+      await this.state.completeStep(runtime, step, input, output, attempt);
+      return { output, attempt };
+    } catch (error) {
+      await this.state.failStep(runtime, step, input, attempt, error);
+      throw error;
+    }
+  }
+
+  private async executeParallelChild(runtime: ExecutionRuntime, input: string, child: ExecutableAgencyStep): Promise<ParallelBranchResult> {
+    try {
+      return { ok: true, step: child, output: (await this.executePlannedStep(runtime, input, child)).output };
+    } catch (error) {
+      runtime.abortTask();
+      return { ok: false, step: child, error };
+    }
+  }
+
+  firstParallelFailure(results: ParallelBranchResult[]): Extract<ParallelBranchResult, { ok: false }> | null {
+    return (
+      results.find(
+        (result): result is Extract<ParallelBranchResult, { ok: false }> =>
+          !result.ok && !(result.error instanceof Error && result.error.name === 'TaskCancelledError'),
+      ) ??
+      results.find((result): result is Extract<ParallelBranchResult, { ok: false }> => !result.ok) ??
+      null
+    );
+  }
+
+  private async executeSubAgencyStep(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const subAgencyId = step.subAgency?.id;
+    if (!subAgencyId) throw new Error(`Step "${step.name}" has no sub-agency configured.`);
+    if (runtime.agencyStack.includes(subAgencyId)) throw new Error(`Sub-agency cycle detected while executing "${step.name}".`);
+
+    const attempt = this.nextAttempt(runtime, step.id);
+    this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+
+    try {
+      const agency = await this.agencyService.queryAgencyById(subAgencyId);
+      if (!agency) throw new Error(`Sub-agency ${subAgencyId} not found`);
+      const subSteps = this.prep.rootExecutableSteps(this.prep.prepareExecutableSteps(agency.steps ?? []));
+      runtime.agencyStack.push(subAgencyId);
+      const { output, bypasses } = await this.executeStepSequence(runtime, subSteps, input);
+      runtime.agencyStack.pop();
+      const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
+      await this.state.completeStep(runtime, step, input, finalOutput, attempt);
+      return { output: finalOutput, attempt };
+    } catch (error) {
+      if (runtime.agencyStack.at(-1) === subAgencyId) runtime.agencyStack.pop();
+      await this.state.failStep(runtime, step, input, attempt, error);
+      throw error;
+    }
+  }
+
+  private async executeAgentStepWithRepeats(runtime: ExecutionRuntime, input: string, step: ExecutableAgencyStep): Promise<StepRunResult> {
+    const repeatCount = step.isQualityGate ? 1 : this.prep.executionCount(step);
+    let currentInput = input;
+    let lastAttempt = 0;
+
+    for (let repeat = 0; repeat < repeatCount; repeat += 1) {
+      await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
+      const attempt = this.nextAttempt(runtime, step.id);
+      lastAttempt = attempt;
+      this.progressPublisher.publishStepStart(runtime.task.id, step, attempt);
+      try {
+        const output = await this.executeAgentStep(
+          runtime.task.id,
+          currentInput,
+          step,
+          runtime.usage,
+          runtime.abortSignal,
+          runtime.completedStepIds.size === 0 && repeat === 0 ? 'user-input' : 'previous-step-output',
+        );
+        await this.state.completeStep(runtime, step, currentInput, output, attempt);
+        currentInput = output;
+      } catch (error) {
+        await this.state.failStep(runtime, step, currentInput, attempt, error);
+        throw error;
+      }
+    }
+
+    return { output: currentInput, attempt: lastAttempt };
+  }
+
+  async executeAgentStep(
+    taskId: string,
+    input: string,
+    step: ExecutableAgencyStep,
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    abortSignal: AbortSignal,
+    inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
+  ): Promise<string> {
+    if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
+    const result = await this.cancellationHandler.promiseWithAbort(
+      this.messageService.generateStepMessage({
+        taskId,
+        stepId: step.id,
+        input,
+        inputSource,
+        abortSignal,
+      }),
+      taskId,
+      abortSignal,
+    );
+    this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
+    this.accumulateUsage(result.usage, usage);
+    return result.output;
+  }
+
+  private accumulateUsage(
+    streamUsage: NonNullable<Awaited<ReturnType<MessageContract['generateStepMessage']>>['usage']> | undefined,
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+  ): void {
+    if (!streamUsage) return;
+    usage.tokensIn += streamUsage.inputTokens ?? streamUsage.promptTokens ?? 0;
+    usage.tokensOut += streamUsage.outputTokens ?? streamUsage.completionTokens ?? 0;
+  }
+
+  private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {
+    const next = (runtime.attemptsByStep.get(stepId) ?? 0) + 1;
+    runtime.attemptsByStep.set(stepId, next);
+    return next;
+  }
+
+  async executeStepSequence(
+    runtime: ExecutionRuntime,
+    steps: ExecutableAgencyStep[],
+    initialInput: string,
+  ): Promise<{ output: string; bypasses: import('../../domain/use-cases/types').QualityGateBypass[] }> {
+    const stepIndexById = new Map(steps.map((step, index) => [step.id, index]));
+    const qualityGateBypasses: import('../../domain/use-cases/types').QualityGateBypass[] = [];
+    let currentInput = initialInput;
+    let stepIndex = 0;
+
+    while (stepIndex < steps.length) {
+      const step = steps[stepIndex];
+      await this.cancellationHandler.throwIfCancelled(runtime.task.id, runtime.abortSignal);
+      const result = await this.executePlannedStep(runtime, currentInput, step);
+      currentInput = result.output;
+
+      if (step.isQualityGate) {
+        const gate = this.qualityGateEvaluator.evaluate(currentInput);
+        await this.state.markQualityGateValidation(runtime, step, result.attempt, gate.passed, gate.feedback);
+        this.progressPublisher.publishQualityGateResult(runtime.task.id, step, gate, result.attempt);
+        if (!gate.passed) {
+          const maxRetries = step.maxRetries ?? 3;
+          if (result.attempt >= maxRetries) {
+            qualityGateBypasses.push({ stepName: step.name, attempt: result.attempt, maxRetries, feedback: gate.feedback });
+            currentInput = this.qualityGateEvaluator.buildBypassInput(gate.feedback, currentInput, step.name, result.attempt, maxRetries);
+            stepIndex += 1;
+            continue;
+          }
+          const returnIndex = step.returnToStepId ? stepIndexById.get(step.returnToStepId) : undefined;
+          if (returnIndex === undefined) throw new Error(`Quality gate "${step.name}" failed but has no valid return step configured.`);
+          currentInput = this.qualityGateEvaluator.buildRetryInput(gate.feedback, currentInput);
+          stepIndex = returnIndex;
+          continue;
+        }
+      }
+      stepIndex += 1;
+    }
+    return { output: currentInput, bypasses: qualityGateBypasses };
+  }
+}

@@ -10,6 +10,7 @@ export class FileOpsToolsProvider {
 
   build(): Record<string, ToolDefinition> {
     const fileValidator = this.fileValidator;
+    const handleFileError = (error: unknown) => this.handleFileError(error);
 
     return {
       file_delete: {
@@ -27,7 +28,7 @@ export class FileOpsToolsProvider {
             await rm(validatedPath);
             return `Deleted: ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -51,7 +52,7 @@ export class FileOpsToolsProvider {
             await rename(validatedFrom, validatedTo);
             return `Moved ${from} to ${to}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -76,7 +77,7 @@ export class FileOpsToolsProvider {
             await writeFile(validatedTo, content, 'utf-8');
             return `Copied ${from} to ${to}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -100,7 +101,7 @@ export class FileOpsToolsProvider {
             await rename(validatedFrom, validatedTo);
             return `Renamed ${from} to ${to}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -144,7 +145,7 @@ export class FileOpsToolsProvider {
             await searchInDirectory(validatedPath);
             return results.length > 0 ? results.join('\n') : `No matches for "${query}"`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -183,10 +184,14 @@ export class FileOpsToolsProvider {
             await searchInDirectory(validatedPath);
             return results.length > 0 ? results.join('\n') : `No files matching "${pattern}"`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
     };
+  }
+
+  private handleFileError(error: unknown): never {
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }

@@ -1,7 +1,7 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ModelPurpose } from '../../../../shared/enums/ai/model-purpose.enum';
 import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
-import { ModelPurpose } from '../../domain/enums/model-purpose.enum';
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 
 @Injectable()

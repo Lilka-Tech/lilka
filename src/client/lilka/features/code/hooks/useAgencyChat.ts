@@ -5,10 +5,15 @@ import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { EntitySelection } from '../types';
 
 const CODE_CHAT_STORAGE_KEY = 'lilka:code:chat';
 const DISABLED_TASK_ID = '00000000-0000-0000-0000-000000000000';
+
+type AgencyStepsSource = {
+  steps?: Array<{ id: string; name: string; order?: number; agent?: { id: string; name: string } | null }>;
+};
 
 interface StoredCodeChatState {
   selection: EntitySelection | null;
@@ -149,7 +154,7 @@ export function useAgencyChat() {
       setProgressSteps([]);
       return;
     }
-    setProgressSteps(buildProgressStepsFromAgency(agencyQuery.data));
+    setProgressSteps(buildProgressStepsFromAgency(agencyQuery.data as AgencyStepsSource | null | undefined));
   }, [agencyQuery.data, isStreaming, selection?.type]);
 
   const updateAssistantMessage = useCallback((s: StreamTrackingState) => {
@@ -336,21 +341,37 @@ export function useAgencyChat() {
           setProgressSteps((prev) => prev.map((step) => (step.status === 'run' ? { ...step, status: 'done' } : step)));
           stepContextRef.current = null;
           currentTaskIdRef.current = null;
+          setActiveTaskId(null);
           setIsStreaming(false);
           void activeTaskQuery.refetch();
           return;
         }
 
         if (part.type === 'error') {
-          addErrorMessage(new Error(typeof part.text === 'string' ? part.text : 'Agency execution failed'));
+          addErrorMessage(new Error(typeof part.error === 'string' ? part.error : 'Agency execution failed'));
           stepContextRef.current = null;
           currentTaskIdRef.current = null;
+          setActiveTaskId(null);
           setIsStreaming(false);
           void activeTaskQuery.refetch();
           return;
         }
 
         handleAgencyStreamPart(part);
+      },
+      onError: (err) => {
+        addErrorMessage(err);
+        setIsStreaming(false);
+      },
+    },
+  );
+
+  trpc.messageRouter.subscribeToTaskMessages.useSubscription(
+    { taskId: activeTaskId ?? DISABLED_TASK_ID },
+    {
+      enabled: !!activeTaskId && selection?.type === 'agency',
+      onData: (raw) => {
+        handleAgencyStreamPart(raw as unknown as Record<string, unknown>);
       },
       onError: (err) => {
         addErrorMessage(err);
@@ -369,7 +390,7 @@ export function useAgencyChat() {
 
       if (selection.type === 'agency') {
         try {
-          const progress = buildProgressStepsFromAgency(agencyQuery.data);
+          const progress = buildProgressStepsFromAgency(agencyQuery.data as AgencyStepsSource | null | undefined);
           setProgressSteps(progress);
           setLiveProgressLines([]);
           setActiveAgencyTask(null);
@@ -381,7 +402,7 @@ export function useAgencyChat() {
             return;
           }
           const task = await createTask.mutateAsync({
-            type: 'agency',
+            type: TaskType.AGENCY,
             agencyId: selection.id,
             input: prompt,
             autoStart: false,
@@ -400,7 +421,7 @@ export function useAgencyChat() {
 
       try {
         if (!taskIdRef.current) {
-          const task = await createTask.mutateAsync({ type: 'raw' });
+          const task = await createTask.mutateAsync({ type: TaskType.RAW });
           if (!task) throw new Error('Task creation failed');
           taskIdRef.current = task.id;
         }
@@ -480,9 +501,7 @@ export function useAgencyChat() {
   };
 }
 
-function buildProgressStepsFromAgency(
-  agency: { steps?: Array<{ id: string; name: string; order?: number; agent?: { id: string; name: string } | null }> } | null | undefined,
-): AgencyProgressStep[] {
+function buildProgressStepsFromAgency(agency: AgencyStepsSource | null | undefined): AgencyProgressStep[] {
   return [...(agency?.steps ?? [])]
     .filter((step) => step.agent)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))

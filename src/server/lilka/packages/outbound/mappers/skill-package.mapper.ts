@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { PackageSkill } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { SkillFilePathPolicy } from '@/server/lilka/skills/domain/services/skill-file-path.policy';
-import type { PackageSkill, SkillExportView } from '../../domain/dtos/package.dto';
+import type { SkillExportView } from '../../domain/contracts/package-resource.contract';
 
 @Injectable()
 export class SkillPackageMapper {

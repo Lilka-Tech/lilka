@@ -1,11 +1,9 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, type QueryDeepPartialEntity, Repository } from 'typeorm';
-import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ConversationEntity } from '../entities/conversation.entity';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class ConversationRepository {
@@ -88,28 +86,6 @@ export class ConversationRepository {
     this.logger.info(`Conversation with id ${id} deleted`);
 
     return conversation;
-  }
-
-  async appendConversationMessage(conversationId: UUID, input: string, output: string): Promise<ConversationEntity> {
-    this.logger.info(`Appending message to conversation ${conversationId}`);
-
-    const conversation = await this.findConversationById(conversationId);
-
-    const message = new MessageEntity();
-
-    message.role = MessageRole.ASSISTANT;
-    message.content = output;
-    message.input = input;
-    message.output = output;
-    message.conversation = { id: conversationId } as MessageEntity['conversation'];
-
-    conversation.messages = [...(conversation.messages ?? []), message];
-
-    await this.repository.save(conversation);
-
-    this.logger.info(`Message appended to conversation ${conversationId}`);
-
-    return await this.findConversationById(conversationId);
   }
 
   private orderByCreationDate(entity: ConversationEntity): ConversationEntity {

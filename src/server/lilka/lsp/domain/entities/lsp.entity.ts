@@ -2,6 +2,7 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, PrimaryColumn } from 'typeorm';
 import { ZodColumn } from 'typeorm-zod';
 import { z } from 'zod';
+import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class LspEntity {
@@ -24,7 +25,7 @@ export class LspEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.string()).nullable().optional())
   env?: Record<string, string> | null;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   initializationOptions?: Record<string, unknown> | null;
 
   @ZodColumn({ type: 'simple-json', nullable: true }, z.unknown().nullable().optional())

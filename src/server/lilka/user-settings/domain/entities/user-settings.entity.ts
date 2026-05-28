@@ -1,12 +1,13 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 @Entity()
 export class UserSettingsEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ default: 'auto' })
-  toolExecutionMode!: 'auto' | 'manual';
+  @Column({ default: ToolExecutionMode.AUTO })
+  toolExecutionMode!: ToolExecutionMode;
 
   @Column({ default: true })
   enableStreaming!: boolean;

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -9,8 +11,8 @@ import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
-import { StepRunner } from '../services/step-runner.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
+import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import { TaskStreamService } from '../services/task-stream.service';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
@@ -34,27 +36,27 @@ export class ExecuteTaskUseCase {
     private readonly agencyVersionQuery: AgencyVersionQueryContract,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly stepPrep: StepPreparationService,
-    private readonly stepRunner: StepRunner,
+    private readonly taskStepTraversal: TaskStepTraversalService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
     this.logger.info(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
-    if (!task || task.status !== 'pending') {
+    if (!task || task.status !== TaskStatus.PENDING) {
       this.logger.info(`completed`);
       return;
     }
 
-    await this.updateStatus(task, 'running');
+    await this.updateStatus(task, TaskStatus.RUNNING);
     const abortController = this.abortRegistry.register(task.id);
     const startedAt = Date.now();
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
-    let terminalChunk: TaskProgressChunk = { taskId: task.id, type: 'done' };
+    let terminalChunk: TaskProgressChunk = { taskId: task.id, type: ConversationMessageType.DONE };
 
     try {
       const output = await this.runExecution(task, usage, abortController.signal);
 
-      await this.updateStatus(task, 'completed', output);
+      await this.updateStatus(task, TaskStatus.COMPLETED, output);
       await this.repo.updateExecutionMetrics(task.id, {
         tokensIn: usage.tokensIn || null,
         tokensOut: usage.tokensOut || null,
@@ -71,21 +73,21 @@ export class ExecuteTaskUseCase {
           this.stream.publish(refreshed);
         }
         this.logger.info(`Task ${task.id} cancelled`);
-        terminalChunk = { taskId: task.id, type: 'done' };
+        terminalChunk = { taskId: task.id, type: ConversationMessageType.DONE };
       } else {
         const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
         this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
 
         try {
-          await this.updateStatus(task, 'failed');
+          await this.updateStatus(task, TaskStatus.FAILED);
         } catch (updateErr) {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
 
         terminalChunk = {
           taskId: task.id,
-          type: 'error',
-          text: err instanceof Error ? err.message : String(err),
+          type: ConversationMessageType.ERROR,
+          error: err instanceof Error ? err.message : String(err),
         };
       }
     } finally {
@@ -118,8 +120,8 @@ export class ExecuteTaskUseCase {
   ): Promise<string> {
     if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
 
-    const [agency, agencyErr] = await this.agencyService.queryAgencyById(task.agencyId);
-    if (agencyErr || !agency) throw new Error(`Agency ${task.agencyId} not found`);
+    const agency = await this.agencyService.queryAgencyById(task.agencyId);
+    if (!agency) throw new Error(`Agency ${task.agencyId} not found`);
 
     const completedStepIds = new Set<string>();
     const stepExecutions = [...(task.stepExecutions ?? [])];
@@ -148,7 +150,7 @@ export class ExecuteTaskUseCase {
       messageService: this.messageService,
     };
 
-    const { output, bypasses } = await this.stepRunner.executeStepSequence(runtime, rootSteps, task.input, task.input);
+    const { output, bypasses } = await this.taskStepTraversal.executeStepSequence(runtime, rootSteps, task.input);
 
     const finalOutput = this.qualityGateEvaluator.appendBypassSummary(output, bypasses);
     if (bypasses.length > 0) {

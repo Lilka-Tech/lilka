@@ -1,6 +1,5 @@
-import type { Result } from '@/server/shared/types/result-helper.type';
-import type { UserSettingsSnapshot } from '../dtos/messages.dto';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 
 export abstract class UserSettingsContract {
-  abstract getOrCreateDefault(): Promise<Result<UserSettingsSnapshot>>;
+  abstract getOrCreateDefault(): Promise<UserSettingsEntity>;
 }

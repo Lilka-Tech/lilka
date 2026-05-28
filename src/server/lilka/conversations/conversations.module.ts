@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
-import { AppendConversationMessageUseCase } from './domain/use-cases/append-conversation-message.use-case';
 import { CreateConversationUseCase } from './domain/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from './domain/use-cases/delete-conversation.use-case';
 import { QueryConversationByIdUseCase } from './domain/use-cases/query-conversation-by-id.use-case';
@@ -20,8 +19,7 @@ import { ConversationRouter } from './inbound/routers/conversation.router';
     CreateConversationUseCase,
     UpdateConversationUseCase,
     DeleteConversationUseCase,
-    AppendConversationMessageUseCase,
   ],
-  exports: [QueryConversationsUseCase, QueryConversationByIdUseCase, UpdateConversationUseCase],
+  exports: [CreateConversationUseCase, QueryConversationsUseCase, QueryConversationByIdUseCase, UpdateConversationUseCase],
 })
 export class ConversationsModule {}

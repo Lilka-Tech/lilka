@@ -8,6 +8,28 @@ import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
 import { ToolRegistryAdapter as ToolRegistry } from '../../outbound/adapters/tool-registry.adapter';
 import { ToolGroupsSeed } from './tool-groups.seed';
 
+const PROGRESSIVE_INSTRUCTION_TOOLS = [
+  {
+    name: 'progressive_tool_instructions',
+    description: [
+      'Ferramentas em modo progressive:',
+      '- Use search_tools para descobrir ferramentas operacionais disponíveis e seus schemas.',
+      '- Use execute_tool para executar uma ferramenta operacional descoberta.',
+      '- Use find_mcp para descobrir ferramentas MCP disponíveis e execute_mcp para executá-las.',
+    ].join('\n'),
+  },
+  {
+    name: 'progressive_skill_instructions',
+    description: [
+      'Skills em modo progressive:',
+      '- Use search_tools para descobrir search_skills, read_skill e execute_skill_script quando precisar de skills.',
+      '- Use execute_tool para chamar search_skills, read_skill e execute_skill_script.',
+      '- read_skill lê SKILL.md por padrão quando path não é informado.',
+      '- execute_skill_script só executa scripts declarados no manifest.json da skill.',
+    ].join('\n'),
+  },
+] as const;
+
 @Injectable()
 export class ToolsSeed implements OnApplicationBootstrap {
   constructor(
@@ -27,6 +49,7 @@ export class ToolsSeed implements OnApplicationBootstrap {
 
   private async seedTools(): Promise<void> {
     const groupCache = new Map<string, string>();
+    await this.seedProgressiveInstructionTools(groupCache);
 
     for (const tool of this.toolRegistry.values()) {
       if (tool.group === MCP_TOOL_GROUP) {
@@ -47,6 +70,26 @@ export class ToolsSeed implements OnApplicationBootstrap {
         });
       } else if (!existing[0].groupId && groupId) {
         await this.updateToolUseCase.execute(existing[0].id, { groupId });
+      }
+    }
+  }
+
+  private async seedProgressiveInstructionTools(groupCache: Map<string, string>): Promise<void> {
+    const groupId = await this.resolveGroupId('ai', groupCache);
+    for (const tool of PROGRESSIVE_INSTRUCTION_TOOLS) {
+      const existing = await this.queryToolsUseCase.execute({ name: tool.name });
+      if (existing.length === 0) {
+        await this.createToolUseCase.execute({
+          name: tool.name,
+          description: tool.description,
+          parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
+          source: 'instruction',
+          groupId,
+        });
+        continue;
+      }
+      if (existing[0].description !== tool.description || existing[0].source !== 'instruction' || existing[0].groupId !== groupId) {
+        await this.updateToolUseCase.execute(existing[0].id, { description: tool.description, source: 'instruction', groupId });
       }
     }
   }

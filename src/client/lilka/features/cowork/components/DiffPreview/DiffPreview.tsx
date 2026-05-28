@@ -64,11 +64,11 @@ const hashCell: CSSProperties = {
 
 /**
  * DiffPreview — modal overlay comparing two files via
- * `coworkRouter.diffFiles`. Initial version surfaces the raw hash / size /
+ * `filesystemRouter.diffFiles`. Initial version surfaces the raw hash / size /
  * identical flag returned by the backend; there's no visual-byte diff yet.
  */
 export function DiffPreview({ pathA, pathB, onClose }: DiffPreviewProps) {
-  const { data, isLoading, error } = trpc.coworkRouter.diffFiles.useQuery({ pathA, pathB });
+  const { data, isLoading, error } = trpc.filesystemRouter.diffFiles.useQuery({ pathA, pathB });
 
   return (
     <div style={overlayStyle} role="dialog" aria-modal="true" aria-label="Comparar arquivos">

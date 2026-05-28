@@ -1,5 +1,6 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { AgentEntity } from '../../domain/entities/agent.entity';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
@@ -17,7 +18,6 @@ import {
   UpdateAgentInput,
   UpdateAgentSchema,
 } from '../dtos/agent.dto';
-import { AgentEntity } from '../../domain/entities/agent.entity';
 
 @Router()
 export class AgentRouter {

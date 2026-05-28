@@ -1,0 +1,204 @@
+import type { UUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import type {
+  AssistantGenerationResult,
+  LocalAttachmentRef,
+  ParsedUserPrompt,
+  WorkspaceContext,
+} from '@/server/shared/types/message-generation.type';
+import { AgentContract } from '../contracts/agent.contract';
+import { AiContract } from '../contracts/ai.contract';
+import { StepContextContract } from '../contracts/step-context.contract';
+import { UserSettingsContract } from '../contracts/user-settings.contract';
+import { MessagesRepository } from '../repositories/messages.repository';
+import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
+import { MessageStreamService, type TaskMessageStreamChunk } from '../services/message-stream.service';
+import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
+import { UserPromptParserService } from '../services/user-prompt-parser.service';
+
+@Injectable()
+export class GenerateTaskStepMessageUseCase {
+  constructor(
+    private readonly userPromptParser: UserPromptParserService,
+    private readonly aiContract: AiContract,
+    private readonly userSettingsService: UserSettingsContract,
+    private readonly messagesRepository: MessagesRepository,
+    private readonly agentService: AgentContract,
+    private readonly stepContextService: StepContextContract,
+    private readonly messageStream: MessageStreamService,
+    private readonly promptDirectiveResolver: PromptDirectiveResolverService,
+    private readonly localAttachmentResolver: LocalAttachmentResolverService,
+    private readonly streamCollector: AssistantStreamCollectorService,
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async execute(input: {
+    taskId: string;
+    stepId: string;
+    input: string;
+    inputSource?: 'user-input' | 'previous-step-output';
+    content?: StreamContentPart[];
+    attachments?: LocalAttachmentRef[];
+    context?: WorkspaceContext;
+    abortSignal?: AbortSignal;
+  }): Promise<{ messageId: string; output: string; usage?: AssistantGenerationResult['usage'] }> {
+    this.logger.info(
+      `Generating task message stream: ${JSON.stringify({
+        taskId: input.taskId,
+        stepId: input.stepId,
+        promptLength: input.input.length,
+        contentParts: input.content?.length ?? 0,
+        attachments: input.attachments?.length ?? 0,
+        hasContext: Boolean(input.context),
+      })}`,
+    );
+
+    let resultStream: ReturnType<AiContract['generateStream']> | undefined;
+    let partialText = '';
+    let assistantPersisted = false;
+
+    try {
+      const step = await this.stepContextService.queryTaskStepContext(input.stepId);
+      const agent = await this.agentService.queryAgentById(step.agentId);
+      this.logger.info(`Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`);
+
+      const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.input);
+      const taskPrompt = this.formatTaskPrompt({
+        userPrompt: resolvedPrompt.prompt,
+        stepName: step.name,
+        stepDescription: step.description,
+        inputSource: input.inputSource,
+      });
+      const model = agent.model;
+      const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);
+
+      const userSettings = await this.userSettingsService.getOrCreateDefault();
+      const parsedPrompt = [
+        ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
+        ...resolvedPrompt.parts,
+        ...attachmentParts,
+      ];
+      await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, input.stepId as UUID, parsedPrompt);
+      this.logger.info(
+        `Prepared task prompt: ${JSON.stringify({
+          taskId: input.taskId,
+          stepId: input.stepId,
+          parts: parsedPrompt.length,
+          directiveParts: resolvedPrompt.parts.length,
+          attachmentParts: attachmentParts.length,
+        })}`,
+      );
+
+      resultStream = this.aiContract.generateStream({
+        agent,
+        userSettings,
+        parsedPrompt,
+        history: [],
+        model,
+        context: input.context,
+        taskId: input.taskId,
+        abortSignal: input.abortSignal,
+      });
+
+      const generation = await this.streamCollector.collect(
+        resultStream,
+        (chunk) => this.messageStream.publishTaskMessageChunk(input.taskId, { ...chunk, taskId: input.taskId, stepId: input.stepId }),
+        (text) => {
+          partialText += text;
+        },
+      );
+      const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, generation);
+      assistantPersisted = true;
+      this.messageStream.publishTaskMessageChunk(input.taskId, {
+        type: 'finish',
+        taskId: input.taskId,
+        stepId: input.stepId,
+        messageId: assistantMessage.id,
+        finishReason: generation.finishReason,
+        totalUsage: generation.usage,
+      } as TaskMessageStreamChunk);
+
+      this.logger.info(
+        `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
+      );
+      return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage };
+    } catch (error) {
+      if (!assistantPersisted && partialText.trim().length > 0) {
+        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, { text: partialText, streamParts: [] });
+      }
+      this.messageStream.publishTaskMessageChunk(input.taskId, {
+        type: 'error',
+        taskId: input.taskId,
+        stepId: input.stepId,
+        error: this.errorMessage(error),
+      } as TaskMessageStreamChunk);
+      this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
+      throw error;
+    } finally {
+      if (resultStream?.return) {
+        await resultStream.return(undefined as never);
+      }
+    }
+  }
+
+  private formatTaskPrompt(input: {
+    userPrompt: string;
+    stepName?: string;
+    stepDescription?: string | null;
+    inputSource?: 'user-input' | 'previous-step-output';
+  }): string {
+    const sections = [
+      ['Task step', input.stepName ?? 'Unspecified step'],
+      ['Step description', input.stepDescription?.trim() || 'No step description provided.'],
+      ['Input source', input.inputSource ?? 'previous-step-output'],
+      ['Input', input.userPrompt],
+    ];
+
+    return sections.map(([title, content]) => `${title}:\n${content}`).join('\n\n');
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  private parseContentParts(content: StreamContentPart[], textOverride: string): ParsedUserPrompt[] {
+    let replacedText = false;
+    const parts = content.map((part) => {
+      if (part.type === 'text') {
+        if (!replacedText) {
+          replacedText = true;
+          return { type: 'text' as const, text: textOverride };
+        }
+        return { type: 'text' as const, text: part.text };
+      }
+      return {
+        type: 'file' as const,
+        mediaType: part.mimeType,
+        url: part.type === 'image' ? (part.dataUrl ?? '') : `attachment://${part.attachmentId}`,
+        delivery: 'text' as const,
+        dataUrl: part.type === 'image' ? part.dataUrl : undefined,
+        textPreview: part.type === 'file' ? part.textPreview : undefined,
+        name: part.name,
+        path: part.path,
+        size: part.size,
+      };
+    });
+    return replacedText ? parts : [{ type: 'text' as const, text: textOverride }, ...parts];
+  }
+}
+
+type StreamContentPart =
+  | { type: 'text'; text: string }
+  | {
+      type: 'image' | 'file';
+      attachmentId: string;
+      name: string;
+      mimeType: string;
+      size: number;
+      dataUrl?: string;
+      textPreview?: string;
+      path?: string;
+      delivery?: 'native' | 'text';
+    };

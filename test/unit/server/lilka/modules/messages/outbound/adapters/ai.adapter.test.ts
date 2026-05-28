@@ -3,14 +3,18 @@ import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter'
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AiAdapter', () => {
+  const progressiveInstructions = {
+    queryToolInstructions: async () => 'progressive tool instructions',
+    querySkillInstructions: async () => 'progressive skill instructions',
+  } as any;
+
   it('creates an instance with generateStream method', () => {
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
       { getModelInstance: () => ({}) } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { createMap: () => new Map() } as any,
-      { toCallSettings: () => ({}), toModelMessages: () => [] } as any,
+      progressiveInstructions,
     );
 
     expect(typeof adapter.generateStream).toBe('function');
@@ -44,14 +48,13 @@ describe('AiAdapter', () => {
           }) as any,
       } as any,
       {
-        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] }) => {
+        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[] }) => {
           buildCall = { permissions, options };
           return {};
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { createMap: () => new Map() } as any,
-      { toCallSettings: () => ({}), toModelMessages: () => [{ role: 'user', content: 'hello' }] } as any,
+      progressiveInstructions,
     );
 
     const stream = adapter.generateStream({
@@ -61,16 +64,16 @@ describe('AiAdapter', () => {
       history: [],
       model: { id: 'model-1', name: 'test-model' },
       taskId: 'task-1',
-    });
+    } as any);
 
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toEqual({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'], mcpPermissions: [] });
+    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'] });
   });
 
-  it('passes agent MCP permissions into the executable tool set', async () => {
-    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] } } | undefined;
+  it('passes agent capability options into the executable tool set', async () => {
+    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] } } | undefined;
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
       {
@@ -95,14 +98,16 @@ describe('AiAdapter', () => {
           }) as any,
       } as any,
       {
-        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] }) => {
+        buildToolSet: (
+          permissions: unknown[],
+          options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] },
+        ) => {
           buildCall = { permissions, options };
           return {};
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { createMap: () => new Map() } as any,
-      { toCallSettings: () => ({}), toModelMessages: () => [{ role: 'user', content: 'hello' }] } as any,
+      progressiveInstructions,
     );
 
     const stream = adapter.generateStream({
@@ -110,18 +115,26 @@ describe('AiAdapter', () => {
         id: 'agent-1',
         name: 'Agent',
         systemPrompt: '',
-        toolPermissions: [],
-        mcpPermissions: [{ mcp: { name: 'filesystem-mcp' } }],
+        toolCallPermissions: [{ id: 'permission-1', tool: { name: 'search_tools' } }],
+        toolUseMode: 'progressive',
+        skillUseMode: 'direct',
+        skills: [{ id: 'skill-1', name: 'Research' }],
       },
       userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
       model: { id: 'model-1', name: 'test-model' },
       taskId: 'task-1',
-    });
+    } as any);
 
     await stream.next();
 
-    expect(buildCall?.options?.mcpPermissions).toEqual([{ mcp: { name: 'filesystem-mcp' } }]);
+    expect(buildCall?.permissions).toEqual([{ id: 'permission-1', tool: { name: 'search_tools' } }]);
+    expect(buildCall?.options).toMatchObject({
+      toolUseMode: 'progressive',
+      skillUseMode: 'direct',
+      skillRefs: ['skill-1', 'Research'],
+      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+    });
   });
 });

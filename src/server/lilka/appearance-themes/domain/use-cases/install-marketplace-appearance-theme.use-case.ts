@@ -1,9 +1,9 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AppearanceThemeMarketplaceContract } from '../contracts/appearance-theme-marketplace.contract';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class InstallMarketplaceAppearanceThemeUseCase {
@@ -16,7 +16,7 @@ export class InstallMarketplaceAppearanceThemeUseCase {
   async execute(input: { marketplaceId: UUID; activate: boolean }): Promise<AppearanceThemeEntity> {
     this.logger.info(`Installing marketplace appearance theme with id ${input.marketplaceId}`);
 
-    const downloadedAppearanceTheme = await this.marketplace.download(input.marketplaceId) as AppearanceThemeEntity & { marketplaceId: UUID };
+    const downloadedAppearanceTheme = (await this.marketplace.download(input.marketplaceId)) as AppearanceThemeEntity & { marketplaceId: UUID };
 
     const existingTheme = await this.themeRepository.findAppearanceThemeByMarketplaceId(downloadedAppearanceTheme.marketplaceId);
 

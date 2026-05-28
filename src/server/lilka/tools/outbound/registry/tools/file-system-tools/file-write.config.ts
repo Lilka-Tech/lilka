@@ -9,6 +9,7 @@ export class FileWriteToolsProvider {
 
   build(): Record<string, ToolDefinition> {
     const fileValidator = this.fileValidator;
+    const handleFileError = (error: unknown) => this.handleFileError(error);
 
     return {
       file_write: {
@@ -29,7 +30,7 @@ export class FileWriteToolsProvider {
             await writeFile(validatedPath, content, 'utf-8');
             return `Successfully wrote to ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -49,7 +50,7 @@ export class FileWriteToolsProvider {
             await writeFile(validatedPath, '', 'utf-8');
             return `Created file: ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -72,7 +73,7 @@ export class FileWriteToolsProvider {
             await appendFile(validatedPath, content, 'utf-8');
             return `Appended to ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
@@ -101,10 +102,14 @@ export class FileWriteToolsProvider {
             await writeFile(validatedPath, newContent, 'utf-8');
             return `Replaced all occurrences of "${search}" in ${path}`;
           } catch (error) {
-            fileValidator.handleFileError(error);
+            handleFileError(error);
           }
         },
       },
     };
+  }
+
+  private handleFileError(error: unknown): never {
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }

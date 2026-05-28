@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const FilePatternSchema = z
   .string()
@@ -42,7 +43,7 @@ const WebhookSlugSchema = z
 
 export class TriggerDtoHelper {
   static FileWatchCreateSchema = z.object({
-    type: z.literal('file-watch'),
+    type: z.literal(TriggerType.FILE_WATCH),
     name: z.string().min(1).optional(),
     folderPath: z.string().min(1),
     agencyId: z.uuid(),
@@ -53,7 +54,7 @@ export class TriggerDtoHelper {
   });
 
   static CronCreateSchema = z.object({
-    type: z.literal('cron'),
+    type: z.literal(TriggerType.CRON),
     name: z.string().min(1).optional(),
     cronExpression: z.string().min(1),
     timezone: z.string().optional(),
@@ -62,7 +63,7 @@ export class TriggerDtoHelper {
   });
 
   static WebhookCreateSchema = z.object({
-    type: z.literal('webhook'),
+    type: z.literal(TriggerType.WEBHOOK),
     name: z.string().min(1).optional(),
     webhookSlug: WebhookSlugSchema,
     webhookSecret: z.string().min(1).optional(),
@@ -79,7 +80,7 @@ export class TriggerDtoHelper {
   static UpdateTriggerSchema = z
     .object({
       id: z.uuid(),
-      type: z.enum(['file-watch', 'cron', 'webhook']).optional(),
+      type: z.nativeEnum(TriggerType).optional(),
       name: z.string().min(1).nullable().optional(),
       folderPath: z.string().min(1).nullable().optional(),
       agencyId: z.uuid().optional(),
@@ -93,14 +94,14 @@ export class TriggerDtoHelper {
       webhookSecret: z.string().min(1).nullable().optional(),
     })
     .superRefine((data, ctx) => {
-      if (data.type === 'cron' && data.cronExpression === undefined) {
+      if (data.type === TriggerType.CRON && data.cronExpression === undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'cronExpression is required when type is cron',
           path: ['cronExpression'],
         });
       }
-      if (data.type === 'file-watch' && !data.folderPath) {
+      if (data.type === TriggerType.FILE_WATCH && !data.folderPath) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'folderPath is required when type is file-watch',
@@ -133,7 +134,7 @@ export type CreateTriggerInput = z.infer<typeof TriggerDtoHelper.CreateTriggerSc
 export type UpdateTriggerInput = z.infer<typeof TriggerDtoHelper.UpdateTriggerSchema>;
 
 export const TriggerCreateDataSchema = z.object({
-  type: z.enum(['file-watch', 'cron', 'webhook']),
+  type: z.nativeEnum(TriggerType),
   name: z.string().optional(),
   folderPath: z.string().optional(),
   agencyId: z.string(),
@@ -150,7 +151,7 @@ export type TriggerCreateData = z.infer<typeof TriggerCreateDataSchema>;
 
 export const TriggerUpdateDataSchema = z.object({
   id: z.string(),
-  type: z.enum(['file-watch', 'cron', 'webhook']).optional(),
+  type: z.nativeEnum(TriggerType).optional(),
   name: z.string().nullable().optional(),
   folderPath: z.string().nullable().optional(),
   agencyId: z.string().optional(),

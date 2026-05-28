@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
@@ -26,6 +27,12 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'text' }, z.string().min(1))
   systemPrompt!: string;
+
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  toolUseMode!: AgentCapabilityMode;
+
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  skillUseMode!: AgentCapabilityMode;
 
   @ManyToOne(() => ModelEntity, { nullable: true })
   model?: Relation<ModelEntity> | null;
@@ -53,6 +60,9 @@ export class AgentEntity {
   @ZodColumn({ type: 'float', nullable: true }, z.number().nullable().optional())
   frequencyPenalty?: number | null;
 
-  @OneToMany(() => ToolCallPermissionEntity, (permission) => permission.agent)
+  @OneToMany(
+    () => ToolCallPermissionEntity,
+    (permission) => permission.agent,
+  )
   toolCallPermissions!: Relation<ToolCallPermissionEntity>[];
 }

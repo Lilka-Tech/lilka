@@ -1,4 +1,4 @@
-import { UUID } from 'node:crypto';
+import type { UUID } from 'node:crypto';
 import type { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 
 export abstract class AppearanceThemeMarketplaceContract {

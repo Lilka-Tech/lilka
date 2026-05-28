@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
 export class ToolDtoHelper {
   static QueryToolByIdInput = z.string();
@@ -35,11 +36,11 @@ export const WORKSPACE_TOOL_GROUP = 'workspace';
 export const MCP_TOOL_GROUP = 'mcp';
 export const SKILL_TOOL_GROUP = 'skills';
 
-export type HttpFetchMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+export type HttpFetchMethod = HttpMethod;
 
 export const HttpFetchOptionsSchema = z.object({
   url: z.string(),
-  method: z.enum(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']).optional(),
+  method: z.nativeEnum(HttpMethod).optional(),
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().optional(),
   timeoutMs: z.number().optional(),

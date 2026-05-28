@@ -32,16 +32,18 @@ export const UpdateAgentSchema = z
     id: UuidSchema,
   })
   .and(
-    AgentSchemas.patch.omit({
-      id: true,
-      model: true,
-      skills: true,
-      toolCallPermissions: true,
-    }).extend({
-      modelId: UuidSchema.nullable().optional(),
-      skillIds: z.array(UuidSchema).optional(),
-      toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
-    }),
+    AgentSchemas.patch
+      .omit({
+        id: true,
+        model: true,
+        skills: true,
+        toolCallPermissions: true,
+      })
+      .extend({
+        modelId: UuidSchema.nullable().optional(),
+        skillIds: z.array(UuidSchema).optional(),
+        toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
+      }),
   );
 
 export const QueryAgentByIdSchema = z.object({

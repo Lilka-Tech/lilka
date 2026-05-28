@@ -1,6 +1,5 @@
-import type { Result } from '@/server/shared/types/result-helper.type';
-import type { SkillSnapshot } from '../dtos/messages.dto';
+import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 
 export abstract class SkillContract {
-  abstract querySkills(): Promise<Result<SkillSnapshot[]>>;
+  abstract querySkills(): Promise<SkillEntity[]>;
 }

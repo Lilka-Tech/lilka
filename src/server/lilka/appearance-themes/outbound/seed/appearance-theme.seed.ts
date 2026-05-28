@@ -1,8 +1,8 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
-import { UUID } from 'node:crypto';
-import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 
 @Injectable()
 export class AppearanceThemeSeed implements OnApplicationBootstrap {
@@ -18,9 +18,7 @@ export class AppearanceThemeSeed implements OnApplicationBootstrap {
 
   private async upsertDefaultTheme(): Promise<AppearanceThemeEntity> {
     const existingTheme = await this.findDefaultAppearanceTheme();
-    return existingTheme
-      ? this.updateDefaultAppearanceTheme(existingTheme.id, existingTheme.isActive)
-      : this.createDefaultAppearanceTheme();
+    return existingTheme ? this.updateDefaultAppearanceTheme(existingTheme.id, existingTheme.isActive) : this.createDefaultAppearanceTheme();
   }
 
   private async activateDefaultWhenNoThemeIsActive(defaultThemeId: UUID): Promise<void> {

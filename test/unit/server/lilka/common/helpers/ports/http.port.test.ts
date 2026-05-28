@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { HttpPort } from '@/server/shared/ports/http.port';
+import { HttpPort } from '@/server/shared/modules/http/http.port';
 
 describe('HttpPort', () => {
   it('creates an instance with correct methods', () => {

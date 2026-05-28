@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { McpsModule } from '../mcps/mcps.module';
 import { HttpModule } from '@/server/shared/common/http.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
@@ -41,10 +42,9 @@ import { GitStashToolsProvider } from './outbound/registry/tools/git-tools/git-s
 import { GitTagToolsProvider } from './outbound/registry/tools/git-tools/git-tag.config';
 import { ToolsSeed } from './outbound/seed/tool.seed';
 import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
-import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-permissions.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule, HttpModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule, HttpModule, McpsModule],
   providers: [
     ToolRepository,
     ToolRouter,
@@ -89,7 +89,6 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     DiscoveryToolSetBuilder,
     ToolsSeed,
     ToolGroupsSeed,
-    WorkspaceToolsPermissionsSeed,
     {
       provide: ToolServiceContract,
       useClass: ToolAdapter,
@@ -107,6 +106,7 @@ import { WorkspaceToolsPermissionsSeed } from './outbound/seed/workspace-tools-p
     ToolRegistryAdapter,
     ToolRegistryContract,
     ToolDiscoveryService,
+    WorkspaceToolDispatcher,
     DiscoveryToolSetBuilder,
     ToolServiceContract,
     BashAdapter,

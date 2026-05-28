@@ -8,13 +8,13 @@ describe('QueryModelsByProviderUseCase', () => {
     let capturedProviderId = '';
 
     const useCase = new QueryModelsByProviderUseCase(
+      loggerMock as any,
       {
         findByProvider: async (providerId: string) => {
           capturedProviderId = providerId;
           return [];
         },
       } as any,
-      loggerMock as any,
     );
 
     await useCase.execute('provider-1');

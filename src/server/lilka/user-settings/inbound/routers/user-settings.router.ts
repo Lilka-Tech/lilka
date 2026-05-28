@@ -10,7 +10,6 @@ import {
   type RemoveModelPreferenceInput,
   type UpdateUserSettingsInput,
 } from '@/server/lilka/user-settings/domain/dtos/user-settings.dto';
-import { RouterHelper } from '@/server/shared/helpers/router.helper';
 import { AddModelPreferenceUseCase } from '../../domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '../../domain/use-cases/get-or-create-default-user-settings.use-case';
 import { GetUserSettingsByIdUseCase } from '../../domain/use-cases/get-user-settings-by-id.use-case';
@@ -38,10 +37,11 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.QueryUserSettingsResponse,
   })
   async queryUserSettings(@Input() id?: string) {
-    return RouterHelper.executeWithLogs(this.logger, { id }, async () => {
-      const settings = id ? await this.getUserSettingsByIdUseCase.execute(id) : await this.getOrCreateDefaultUserSettingsUseCase.execute();
-      return this.userSettingsFormatter.toUserSettingsResponse(settings);
-    });
+    this.logger.info(id ? `Querying user settings with id ${id}` : 'Querying default user settings');
+
+    const settings = id ? await this.getUserSettingsByIdUseCase.execute(id) : await this.getOrCreateDefaultUserSettingsUseCase.execute();
+
+    return this.userSettingsFormatter.toUserSettingsResponse(settings);
   }
 
   @Mutation({
@@ -49,10 +49,11 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.MutationUpdateUserSettingsResponse,
   })
   async updateUserSettings(@Input() data: UpdateUserSettingsInput) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      const settings = await this.updateUserSettingsUseCase.execute(data);
-      return settings ? this.userSettingsFormatter.toUserSettingsResponse(settings) : null;
-    });
+    this.logger.info(`Updating user settings with id ${data.id}`);
+
+    const settings = await this.updateUserSettingsUseCase.execute(data);
+
+    return settings ? this.userSettingsFormatter.toUserSettingsResponse(settings) : null;
   }
 
   @Mutation({
@@ -60,10 +61,11 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.MutationAddModelPreferenceResponse,
   })
   async addModelPreference(@Input() data: AddModelPreferenceInput) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      const preference = await this.addModelPreferenceUseCase.execute(data);
-      return this.userSettingsFormatter.toModelPreferenceResponse(preference, data.settingsId);
-    });
+    this.logger.info(`Adding model preference to settings ${data.settingsId}`);
+
+    const preference = await this.addModelPreferenceUseCase.execute(data);
+
+    return this.userSettingsFormatter.toModelPreferenceResponse(preference, data.settingsId);
   }
 
   @Mutation({
@@ -71,9 +73,9 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.MutationRemoveModelPreferenceResponse,
   })
   async removeModelPreference(@Input() data: RemoveModelPreferenceInput) {
-    return RouterHelper.executeWithLogs(this.logger, data, async () => {
-      return this.removeModelPreferenceUseCase.execute(data);
-    });
+    this.logger.info(`Removing model preference ${data.preferenceId}`);
+
+    return this.removeModelPreferenceUseCase.execute(data);
   }
 
   @Query({
@@ -81,9 +83,10 @@ export class UserSettingsRouter {
     output: UserSettingsResponseDto.QueryModelPreferencesResponse,
   })
   async queryModelPreferences(@Input() settingsId: string) {
-    return RouterHelper.executeWithLogs(this.logger, { settingsId }, async () => {
-      const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
-      return this.userSettingsFormatter.toModelPreferenceListResponse(preferences, settingsId);
-    });
+    this.logger.info(`Querying model preferences for settings ${settingsId}`);
+
+    const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
+
+    return this.userSettingsFormatter.toModelPreferenceListResponse(preferences, settingsId);
   }
 }

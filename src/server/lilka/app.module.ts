@@ -5,20 +5,22 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { EnvModule } from '@/server/shared/infrastructure/env/env.module';
+import { EnvModule } from '@/server/shared/modules/env/env.port';
+import { GlobalModule } from '../shared/modules/global.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
-import { AppearanceModule } from './appearance/appearance.module';
-import { AttachmentsModule } from './attachments/attachments.module';
+import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
+import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { BillingModule } from './billing/billing.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConversationsModule } from './conversations/conversations.module';
-import { CoworkModule } from './cowork/cowork.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
+import { FilesystemVersioningModule } from './filesystem-versioning/filesystem-versioning.module';
+import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
 import { MarketplaceProxyModule } from './marketplace-proxy/marketplace-proxy.module';
-import { McpModule } from './mcp/mcp.module';
+import { McpsModule } from './mcps/mcps.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { PackagesModule } from './packages/packages.module';
@@ -29,6 +31,7 @@ import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
+import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
@@ -59,16 +62,17 @@ const DomainModules = [
   AgencyModule,
   AgencyVersionsModule,
   AgentsModule,
-  AppearanceModule,
-  AttachmentsModule,
+  AppearanceIconsModule,
+  AppearanceThemesModule,
   BillingModule,
   CommandsModule,
   ConversationsModule,
-  CoworkModule,
   FilesystemModule,
+  FilesystemVersioningModule,
+  FilesystemWatcherModule,
   GitStatusModule,
   MarketplaceProxyModule,
-  McpModule,
+  McpsModule,
   MessagesModule,
   ModelsModule,
   PackagesModule,
@@ -79,6 +83,7 @@ const DomainModules = [
   StepsModule,
   TasksModule,
   TerminalModule,
+  ToolCallPermissionsModule,
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
@@ -87,14 +92,6 @@ const DomainModules = [
 ];
 
 @Module({
-  imports: [
-    TRPCModule.forRoot({}),
-
-    EnvModule,
-    // HttpModule,
-    LogModule,
-    OrmModule,
-    ...DomainModules,
-  ],
+  imports: [TRPCModule.forRoot({}), GlobalModule, EnvModule, LogModule, OrmModule, ...DomainModules],
 })
 export class AppModule {}

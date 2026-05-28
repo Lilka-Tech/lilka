@@ -1,0 +1,11 @@
+import type { UUID } from 'node:crypto';
+import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+
+export abstract class ConversationContract {
+  abstract create(input: { title: string; kind: ConversationKind; surface?: ConversationSurface; projectId?: UUID | null }): Promise<ConversationEntity>;
+  abstract queryById(id: UUID): Promise<ConversationEntity>;
+  abstract touch(id: UUID): Promise<ConversationEntity>;
+  abstract updateTitle(id: UUID, title: string): Promise<ConversationEntity>;
+}

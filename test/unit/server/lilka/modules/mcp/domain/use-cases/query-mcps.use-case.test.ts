@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { QueryMcpsUseCase } from '@/server/lilka/mcp/domain/use-cases/query-mcps.use-case';
+import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
 
 describe('QueryMcpsUseCase', () => {
   it('queries all MCPs', async () => {
     const useCase = new QueryMcpsUseCase(
+      { info: () => {} } as any,
       {
         findAll: async () => [],
       } as any,
-      { info: () => {} } as any,
     );
 
     const mcps = await useCase.execute();

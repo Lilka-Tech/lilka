@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 export class TriggerResponseDto {
   static TriggerResponse = z.object({
     id: z.uuid(),
-    type: z.enum(['file-watch', 'cron', 'webhook']),
+    type: z.nativeEnum(TriggerType),
     name: z.string().nullable().optional(),
     folderPath: z.string().nullable().optional(),
     agencyId: z.string(),

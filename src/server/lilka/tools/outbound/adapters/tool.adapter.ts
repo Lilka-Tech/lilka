@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { type ToolSet, tool } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
-import type { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ToolServiceContract } from '../../domain/contracts/tool-service.contract';
@@ -24,13 +25,14 @@ export class ToolAdapter implements ToolServiceContract {
     });
   }
 
-  buildTools(agent: { toolPermissions?: AgentToolPermissionEntity[] }): ToolSet | undefined {
-    if (!agent.toolPermissions?.length) return undefined;
-    this.logger.info(`count=${agent.toolPermissions.length}`);
+  buildTools(agent: { toolCallPermissions?: ToolCallPermissionEntity[] }): ToolSet | undefined {
+    const permissions = agent.toolCallPermissions?.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL) ?? [];
+    if (!permissions.length) return undefined;
+    this.logger.info(`count=${permissions.length}`);
 
     const result: ToolSet = {};
 
-    for (const permission of agent.toolPermissions) {
+    for (const permission of permissions) {
       const singleTool = permission.tool;
       if (!singleTool) continue;
 

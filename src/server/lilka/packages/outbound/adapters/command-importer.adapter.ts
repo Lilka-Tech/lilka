@@ -1,10 +1,10 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import type { PackageCommand } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { CommandImporterContract } from '../../domain/contracts/command-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
-import type { PackageCommand } from '../../domain/dtos/package.dto';
 
 @Injectable()
 export class CommandImporterAdapter implements CommandImporterContract {
@@ -18,7 +18,7 @@ export class CommandImporterAdapter implements CommandImporterContract {
         name: command.name,
         description: command.description,
         inputTemplate: command.inputTemplate ?? undefined,
-        agent: { id: refs.agentId } as AgentEntity,
+        agentId: refs.agentId as UUID,
       }),
     );
     this.logger.info(`completed id=${saved.id}`);

@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { MessageEntity } from '../entities/message.entity';
@@ -10,15 +11,10 @@ export class GetMessagesByTaskUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(taskId: string): Promise<MessageEntity[]> {
-    this.logger.info(`input=${JSON.stringify({ taskId })}`);
-    try {
-      const messages = await this.messagesRepository.findHistoryByTaskId(taskId);
-      this.logger.info(`completed`);
-      return messages;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(taskId: UUID): Promise<MessageEntity[]> {
+    this.logger.info(`Querying task message history: ${JSON.stringify({ taskId })}`);
+    const messages = await this.messagesRepository.findHistoryByTaskId(taskId);
+    this.logger.info(`Found task message history: ${JSON.stringify({ taskId, messages: messages.length })}`);
+    return messages;
   }
 }

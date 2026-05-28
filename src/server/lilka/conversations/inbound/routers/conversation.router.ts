@@ -1,14 +1,11 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { AppendConversationMessageUseCase } from '../../domain/use-cases/append-conversation-message.use-case';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
 import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
 import { UpdateConversationUseCase } from '../../domain/use-cases/update-conversation.use-case';
 import {
-  type AppendConversationMessageInput,
-  AppendConversationMessageSchema,
   ConversationListResponseSchema,
   ConversationResponseSchema,
   type CreateConversationInput,
@@ -33,7 +30,6 @@ export class ConversationRouter {
     private readonly createConversationUseCase: CreateConversationUseCase,
     private readonly updateConversationUseCase: UpdateConversationUseCase,
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
-    private readonly appendConversationMessageUseCase: AppendConversationMessageUseCase,
   ) {
     this.logger.setContext(ConversationRouter.name);
   }
@@ -88,15 +84,5 @@ export class ConversationRouter {
     await this.deleteConversationUseCase.execute(input.id);
 
     return { success: true };
-  }
-
-  @Mutation({
-    input: AppendConversationMessageSchema,
-    output: ConversationResponseSchema,
-  })
-  async appendConversationMessage(@Input() input: AppendConversationMessageInput) {
-    this.logger.info(`Appending message to conversation ${input.conversationId}`);
-
-    return this.appendConversationMessageUseCase.execute(input.conversationId, input.input, input.output);
   }
 }

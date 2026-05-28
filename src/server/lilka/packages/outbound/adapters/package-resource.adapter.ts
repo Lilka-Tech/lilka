@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
+import { Repository } from 'typeorm';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
+import { QueryCommandsByAgentNamesUseCase } from '@/server/lilka/commands/domain/use-cases/query-commands-by-agent-names.use-case';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
@@ -12,17 +14,19 @@ import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill
 import { SkillFilePathPolicy } from '@/server/lilka/skills/domain/services/skill-file-path.policy';
 import type { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
-import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
-import type {
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import {
   AgencyExportView,
   AgentExportView,
   CommandExportView,
   ModelLookupView,
+  PackageResourceContract,
   SkillExportView,
   StepExportView,
   ToolLookupView,
-} from '../../domain/dtos/package.dto';
+} from '../../domain/contracts/package-resource.contract';
 
 @Injectable()
 export class PackageResourceAdapter implements PackageResourceContract {
@@ -30,7 +34,9 @@ export class PackageResourceAdapter implements PackageResourceContract {
     private readonly logger: PinoLogger,
     private readonly agencyRepo: AgencyRepository,
     private readonly agentRepo: AgentRepository,
-    private readonly commandRepo: CommandRepository,
+    @InjectRepository(ToolCallPermissionEntity)
+    private readonly toolCallPermissionRepo: Repository<ToolCallPermissionEntity>,
+    private readonly queryCommandsByAgentNamesUseCase: QueryCommandsByAgentNamesUseCase,
     private readonly modelRepo: ModelsRepository,
     private readonly skillRepo: SkillRepository,
     private readonly stepRepo: StepRepository,
@@ -39,7 +45,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findAgencyForExport(id: string): Promise<AgencyExportView | null> {
     this.logger.info(`input=${id}`);
-    const agency = await this.agencyRepo.findByIdBare(id);
+    const agency = await this.findAgencyById(id);
     if (!agency) {
       this.logger.info('completed');
       return null;
@@ -51,7 +57,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findAgentForExport(id: string): Promise<AgentExportView | null> {
     this.logger.info(`input=${id}`);
-    const agent = await this.agentRepo.findByIdWithExportRelations(id);
+    const agent = await this.findAgentById(id);
     if (!agent) {
       this.logger.info('completed');
       return null;
@@ -75,7 +81,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   async findCommandsByAgentNames(agentNames: string[]): Promise<CommandExportView[]> {
     this.logger.info(`input=${JSON.stringify(agentNames)}`);
-    const commands = await this.commandRepo.findByAgentNames(agentNames);
+    const commands = await this.queryCommandsByAgentNamesUseCase.execute(agentNames);
     this.logger.info('completed');
     return commands.map((cmd) => ({
       name: cmd.name,
@@ -125,7 +131,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
   }
 
   private async buildStepExportView(step: StepEntity, visited: Set<string>): Promise<StepExportView> {
-    const agent = step.agent ? await this.agentRepo.findByIdWithExportRelations(step.agent.id) : null;
+    const agent = step.agent ? await this.findAgentById(step.agent.id) : null;
     const subAgency = step.subAgency ? await this.buildAgencyExportView(step.subAgency, visited) : null;
     const parallelChildren = await this.stepRepo.findChildrenByParentId(step.id);
     const parallelChildrenViews = await Promise.all(parallelChildren.map((child) => this.buildStepExportView(child, visited)));
@@ -146,7 +152,11 @@ export class PackageResourceAdapter implements PackageResourceContract {
   }
 
   private async buildAgentExportView(agent: AgentEntity): Promise<AgentExportView> {
-    const toolPermissions = await this.agentRepo.findToolPermissionsByAgentId(agent.id);
+    const toolCallPermissions = await this.toolCallPermissionRepo.find({
+      where: { agentId: agent.id },
+      relations: ['tool', 'mcp'],
+    });
+    const toolCallToolPermissions = toolCallPermissions.filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool);
     const skillsWithFiles = await Promise.all(
       (agent.skills ?? []).map(async (skill) => {
         const files = await this.skillRepo.findFilesBySkillId(skill.id);
@@ -163,7 +173,9 @@ export class PackageResourceAdapter implements PackageResourceContract {
       presencePenalty: agent.presencePenalty ?? null,
       frequencyPenalty: agent.frequencyPenalty ?? null,
       model: agent.model ? { name: agent.model.name, provider: { name: agent.model.provider.name } } : null,
-      toolPermissions: toolPermissions.map((tp) => ({ tool: { name: tp.tool.name } })),
+      toolCallPermissions: toolCallToolPermissions.flatMap((permission) =>
+        permission.tool?.name ? [{ kind: 'tool', tool: { name: permission.tool.name } }] : [],
+      ),
       skills: skillsWithFiles,
     };
   }
@@ -175,5 +187,21 @@ export class PackageResourceAdapter implements PackageResourceContract {
       group: skill.group ? { name: skill.group.name } : null,
       files: SkillFilePathPolicy.filterSkillFiles(files).map((f) => ({ path: f.path, content: f.content })),
     };
+  }
+
+  private async findAgencyById(id: string): Promise<AgencyEntity | null> {
+    try {
+      return await this.agencyRepo.findById(id as never);
+    } catch {
+      return null;
+    }
+  }
+
+  private async findAgentById(id: string): Promise<AgentEntity | null> {
+    try {
+      return await this.agentRepo.findAgentById(id);
+    } catch {
+      return null;
+    }
   }
 }

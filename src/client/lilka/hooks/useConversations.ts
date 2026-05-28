@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type { ConversationSurfaceInput } from '@/server/lilka/conversations/domain/dtos/conversation.dto';
-import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationListItemResponse, ConversationSurfaceInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 const CODE_CONVERSATION_TITLE = 'Code workspace';
 const COWORK_CONVERSATION_TITLES = new Set(['Organizar pasta', 'Organizar Downloads']);

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { PackageBuilderContract } from '../../domain/contracts/package-builder.contract';
-import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
-import type { AgencyExportView, LilkaPackage, PackageAgent, PackageCommand, PackageSkill, StepExportView } from '../../domain/dtos/package.dto';
+import { type AgencyExportView, PackageResourceContract, type StepExportView } from '../../domain/contracts/package-resource.contract';
 import { AgencyPackageMapper } from '../mappers/agency-package.mapper';
 import { AgentPackageMapper } from '../mappers/agent-package.mapper';
 import { SkillPackageMapper } from '../mappers/skill-package.mapper';

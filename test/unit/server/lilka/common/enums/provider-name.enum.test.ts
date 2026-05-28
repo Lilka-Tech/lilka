@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('ProviderName', () => {
   it('has all expected provider names', () => {

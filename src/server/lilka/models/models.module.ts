@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { HttpModule } from '@/server/shared/common/http.module';
 import { ModelServiceContract } from './domain/contracts/model-service.contract';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
@@ -14,17 +13,16 @@ import { QueryModelsByProviderUseCase } from './domain/use-cases/query-models-by
 import { SyncProviderModelsUseCase } from './domain/use-cases/sync-provider-models.use-case';
 import { UpdateCapabilitiesUseCase } from './domain/use-cases/update-capabilities.use-case';
 import { UpdateModelUseCase } from './domain/use-cases/update-model.use-case';
-import { ModelFormatter } from './inbound/formatters/model.formatter';
 import { ModelRouter } from './inbound/routers/model.router';
 import { ModelAdapter } from './outbound/adapters/model.adapter';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ModelEntity]), HttpModule],
+  imports: [TypeOrmModule.forFeature([ModelEntity])],
   providers: [
-    ModelsRepository,
     ModelRouter,
+    ModelsRepository,
     QueryModelsUseCase,
     QueryModelByIdUseCase,
     QueryModelsByProviderUseCase,
@@ -35,8 +33,6 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     UpdateCapabilitiesUseCase,
     BulkUpdateCapabilitiesUseCase,
     SyncProviderModelsUseCase,
-    ModelsRepository,
-    ModelFormatter,
     ModelsSeed,
     ModelCapabilitySeed,
     ModelAdapter,

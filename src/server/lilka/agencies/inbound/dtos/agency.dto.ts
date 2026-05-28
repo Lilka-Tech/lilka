@@ -1,27 +1,30 @@
 import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
-import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { StepResponseSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
-export const AgencySchemas = createEntitySchemas(AgencyEntity, {
-  omitFromCreate: ['id'],
-  omitFromUpdate: ['id'],
-});
-
-export const CreateAgencySchema = AgencySchemas.create;
-
-export const UpdateAgencySchema = z
+const AgencyBaseSchema = z
   .object({
     id: UuidSchema,
+    name: z.string().min(1),
+    description: z.string().min(1),
+    emoji: z.string().nullable().optional(),
+    outputPath: z.string().nullable().optional(),
+    outputFormat: z.enum(OutputFormat).optional(),
+    parentAgencyId: UuidSchema.nullable().optional(),
   })
-  .and(
-    AgencySchemas.patch.omit({
-      id: true,
-    }),
-  );
+  .passthrough();
+
+export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true }).extend({
+  outputFormat: z.enum(OutputFormat).optional(),
+});
+
+export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true }).partial().extend({
+  id: UuidSchema,
+});
 
 export const QueryAgencyByIdSchema = z.object({
   id: UuidSchema,
@@ -35,9 +38,9 @@ export const DeleteAgencyResponseSchema = z.object({
   success: z.boolean(),
 });
 
-const FullAgencySchema = AgencySchemas.full;
+const FullAgencySchema = AgencyBaseSchema;
 
-export const AgencyResponseSchema = AgencySchemas.full.extend({
+export const AgencyResponseSchema = AgencyBaseSchema.extend({
   parentAgency: z
     .lazy(() => FullAgencySchema)
     .nullable()

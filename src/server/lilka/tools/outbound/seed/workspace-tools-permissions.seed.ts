@@ -1,8 +1,11 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
-import { AgentServiceContract } from '@/server/lilka/agents/domain/contracts/agent-service.contract';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 
@@ -11,7 +14,10 @@ const DEFAULT_AGENT_NAME = 'General Assistant';
 @Injectable()
 export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
   constructor(
-    private readonly moduleRef: ModuleRef,
+    private readonly queryAgentsUseCase: QueryAgentsUseCase,
+    @InjectRepository(ToolCallPermissionEntity)
+    private readonly toolCallPermissionRepo: Repository<ToolCallPermissionEntity>,
+    private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
     private readonly queryToolsUseCase: QueryToolsUseCase,
   ) {}
 
@@ -20,11 +26,7 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
   }
 
   private async seedPermissions() {
-    const agentService = this.moduleRef.get(AgentServiceContract, { strict: false });
-    const agentsRepository = this.moduleRef.get(AgentRepository, { strict: false });
-
-    const [agents, agentsErr] = await agentService.findAll();
-    if (agentsErr || !agents) return;
+    const agents = await this.queryAgentsUseCase.execute();
 
     const defaultAgent = agents.find((a: AgentEntity) => a.name === DEFAULT_AGENT_NAME);
     if (!defaultAgent) return;
@@ -36,11 +38,18 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
       const toolEntity = tools[0];
       if (!toolEntity) continue;
 
-      const existing = await agentsRepository.findToolPermission(defaultAgent.id, toolEntity.id);
+      const existing = await this.toolCallPermissionRepo.findOne({
+        where: {
+          agentId: defaultAgent.id as any,
+          kind: ToolCallPermissionKind.TOOL,
+          toolId: toolEntity.id as any,
+        },
+      });
       if (existing) continue;
 
-      await agentsRepository.saveToolPermission({
+      await this.giveToolCallPermissionUseCase.execute({
         agentId: defaultAgent.id,
+        kind: ToolCallPermissionKind.TOOL,
         toolId: toolEntity.id,
       });
     }

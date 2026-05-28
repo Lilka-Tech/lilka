@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ModelServiceContract } from '../../domain/contracts/model-service.contract';
 import { ModelEntity } from '../../domain/entities/model.entity';
@@ -17,7 +16,11 @@ export class ModelAdapter implements ModelServiceContract {
 
   async findById(id: string): Promise<Result<ModelEntity | null>> {
     this.logger.info({ id }, 'Fetching model by id');
-    return ResultHelper.wrap(this.queryModelByIdUseCase.execute(id));
+    try {
+      return [await this.queryModelByIdUseCase.execute(id), null];
+    } catch (error) {
+      return [null, error instanceof Error ? error : new Error(String(error))];
+    }
   }
 
   async findByProvider(providerId: string): Promise<ModelEntity[]> {

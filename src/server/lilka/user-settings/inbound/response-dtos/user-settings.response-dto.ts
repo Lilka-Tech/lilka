@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 export class UserSettingsResponseDto {
   static UserSettingsResponse = z.object({
     id: z.uuid(),
-    toolExecutionMode: z.enum(['auto', 'manual']),
+    toolExecutionMode: z.nativeEnum(ToolExecutionMode),
     enableStreaming: z.boolean(),
     defaultTemperature: z.number().nullable(),
     defaultMaxTokens: z.number().nullable(),
@@ -15,7 +17,7 @@ export class UserSettingsResponseDto {
 
   static ModelPreferenceResponse = z.object({
     id: z.uuid(),
-    purpose: z.string(),
+    purpose: z.nativeEnum(ModelPurpose),
     modelId: z.uuid().nullable(),
     settingsId: z.uuid(),
   });

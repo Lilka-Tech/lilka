@@ -1,0 +1,105 @@
+import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
+
+export type MessageContentPart =
+  | { type: 'text'; text: string }
+  | {
+      type: 'file';
+      mediaType: string;
+      url: string;
+      delivery?: 'native' | 'text';
+      dataUrl?: string;
+      textPreview?: string;
+      name?: string;
+      path?: string;
+      size?: number;
+    }
+  | ({ type: string } & Record<string, unknown>);
+
+export type LocalAttachmentRef = {
+  path: string;
+};
+
+export type WorkspaceContext = {
+  currentPath?: string;
+};
+
+export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' }>;
+
+export type ToolSetBuildOptions = {
+  toolUseMode?: AgentCapabilityMode;
+  skillUseMode?: AgentCapabilityMode;
+  skillRefs?: string[];
+  currentDepth?: number;
+  maxDepth?: number;
+  subagentToolNames?: string[];
+  abortSignal?: AbortSignal;
+};
+
+export type SubagentStreamEvent =
+  | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
+  | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
+  | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
+  | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
+
+export type ConversationStreamEvent = { type: 'conversation-created'; conversationId: string } | { type: 'conversation-title-updated'; conversationId: string; title: string };
+
+export type DomainLanguageModelUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  cachedInputTokens?: number;
+};
+
+export type DomainProviderMetadata = Record<string, unknown>;
+
+export type StoredStreamPart = {
+  type: string;
+  [key: string]: unknown;
+};
+
+export type AssistantDomainStreamChunk =
+  | { type: 'text-delta'; text: string }
+  | { type: 'reasoning-delta'; text: string }
+  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown }
+  | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
+  | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
+  | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
+  | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
+  | { type: 'error'; error: unknown }
+  | { type: 'stream-event'; eventType: string };
+
+export type MessageStreamChunk = AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent;
+
+export type AssistantGenerationResult = {
+  text: string;
+  streamParts: StoredStreamPart[];
+  usage?: DomainLanguageModelUsage;
+  finishReason?: string;
+  providerMetadata?: DomainProviderMetadata;
+};
+
+export type SubagentGenerationResult = {
+  text: string;
+  usage?: DomainLanguageModelUsage;
+  finishReason?: string;
+  providerMetadata?: DomainProviderMetadata;
+};
+
+// biome-ignore lint/suspicious/noExplicitAny: tool executors are adapter-defined SDK boundary functions.
+type DomainToolExecute = (...args: any[]) => unknown | Promise<unknown>;
+
+export type DomainToolSet = Record<
+  string,
+  {
+    description?: string;
+    inputSchema: unknown;
+    execute?: DomainToolExecute;
+  }
+>;
+
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team'] as const;
+export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

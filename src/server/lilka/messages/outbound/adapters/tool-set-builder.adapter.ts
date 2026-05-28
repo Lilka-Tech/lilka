@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { jsonSchema, tool } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
-import { type DomainToolSet, ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
-import type { ToolPermissionInput, ToolSetBuildOptions } from '../../domain/dtos/messages.dto';
+import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
+import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 
 @Injectable()
@@ -11,12 +17,86 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly logger: PinoLogger,
     private readonly domainService: ToolSetBuilderService,
     private readonly discoveryBuilder: DiscoveryToolSetBuilder,
+    private readonly toolRegistry: ToolRegistryAdapter,
+    private readonly workspaceDispatcher: WorkspaceToolDispatcher,
+    private readonly discoveryService: ToolDiscoveryService,
   ) {}
 
-  buildToolSet(permissions: ToolPermissionInput[], options?: ToolSetBuildOptions): DomainToolSet {
+  async buildToolSet(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): Promise<DomainToolSet> {
     this.logger.info(`input=permissions.length=${permissions.length}`);
+    const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
+    const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
-    const permittedMcpNames = this.domainService.extractPermittedMcpNames(options?.mcpPermissions ?? []);
-    return this.discoveryBuilder.build(permittedNames, permittedMcpNames, options?.abortSignal) as DomainToolSet;
+    const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
+    const subagentNames = this.domainService.extractSubagentNames(permissions, options);
+    const skillNames = this.domainService.extractSkillAccessNames(options);
+    const directNames = [
+      ...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []),
+      ...subagentNames,
+    ];
+    const progressiveNames = [
+      ...(toolUseMode === AgentCapabilityMode.PROGRESSIVE ? permittedNames : []),
+      ...(skillUseMode === AgentCapabilityMode.PROGRESSIVE ? skillNames : []),
+    ];
+
+    const tools: DomainToolSet = {};
+    Object.assign(tools, this.buildDirectTools(directNames, options?.abortSignal));
+
+    if (toolUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
+      Object.assign(tools, await this.buildDirectMcpTools(permittedMcpNames, options?.abortSignal));
+    }
+
+    if (progressiveNames.length > 0 || (toolUseMode === AgentCapabilityMode.PROGRESSIVE && permittedMcpNames.length > 0)) {
+      Object.assign(
+        tools,
+        this.discoveryBuilder.build(
+          progressiveNames,
+          toolUseMode === AgentCapabilityMode.PROGRESSIVE ? permittedMcpNames : [],
+          options?.abortSignal,
+          options?.skillRefs ?? [],
+        ) as DomainToolSet,
+      );
+    }
+
+    this.logger.info(`completed tools.length=${Object.keys(tools).length}`);
+    return tools;
+  }
+
+  private buildDirectTools(names: string[], abortSignal?: AbortSignal): DomainToolSet {
+    const tools: DomainToolSet = {};
+    for (const name of Array.from(new Set(names))) {
+      const definition = this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name);
+      if (!definition) continue;
+
+      const execute = definition.execute
+        ? async (input: unknown) => definition.execute?.(this.toToolInput(input), abortSignal)
+        : this.workspaceDispatcher.has(definition.name)
+          ? async (input: unknown) => this.workspaceDispatcher.execute(definition.name, this.toToolInput(input), abortSignal)
+          : undefined;
+
+      tools[definition.name] = tool({
+        description: definition.description,
+        inputSchema: jsonSchema(definition.parametersSchema as never),
+        ...(execute ? { execute } : {}),
+      } as never) as unknown as DomainToolSet[string];
+    }
+    return tools;
+  }
+
+  private async buildDirectMcpTools(permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<DomainToolSet> {
+    const tools: DomainToolSet = {};
+    const mcpTools = await this.discoveryService.findMcp('', true, permittedMcpNames);
+    for (const mcpTool of mcpTools) {
+      tools[mcpTool.name] = tool({
+        description: mcpTool.description,
+        inputSchema: jsonSchema((mcpTool.parameters ?? {}) as never),
+        execute: async (input: unknown) => this.discoveryService.executeMcp(mcpTool.name, this.toToolInput(input), permittedMcpNames, abortSignal),
+      } as never) as unknown as DomainToolSet[string];
+    }
+    return tools;
+  }
+
+  private toToolInput(input: unknown): Record<string, unknown> {
+    return input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   }
 }

@@ -9,13 +9,13 @@ describe('UpdateCapabilitiesUseCase', () => {
     let capturedId: any;
 
     const useCase = new UpdateCapabilitiesUseCase(
+      loggerMock as any,
       {
         updateCapabilities: async (id: any, data: any) => {
           capturedId = id;
           capturedUpdate = data;
         },
       } as any,
-      loggerMock as any,
     );
 
     await useCase.execute('model-1', {

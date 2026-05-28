@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
-import { HttpPort } from '@/server/shared/ports/http.port';
+import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { Result } from '@/server/shared/types/result-helper.type';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
@@ -21,7 +21,9 @@ export class ModelsSeed {
   ) {}
 
   async seedModels(providerId: string, providerConfig: ProviderConfig, apiKey?: string): Promise<Result<void>> {
-    return ResultHelper.executeWithLogs(this.logger, `Fetching models from ${providerConfig.name} API...`, async () => {
+    this.logger.info(`Fetching models from ${providerConfig.name} API...`);
+
+    return ResultHelper.execute(async () => {
       const authConfig = this.buildProviderAuth(providerConfig, apiKey);
       const discoveredModelNames = await this.fetchProviderModelNames(providerConfig, authConfig.headers, authConfig.query, apiKey);
       if (discoveredModelNames === null) {
@@ -122,15 +124,26 @@ export class ModelsSeed {
   ): Promise<T | null> {
     const isLocalProvider = ProviderClassifier.isLocal(providerName);
     const [response, error] = await RetryHelper.withBackoff(
-      () =>
-        this.httpPort.get<T>({
+      async () => {
+        const [httpResponse, httpError] = await this.httpPort.get<T>({
           url,
           query,
           headers,
           timeout: 10000,
           failureLogLevel: isLocalProvider ? 'debug' : 'error',
-        }),
-      { retries: isLocalProvider ? 0 : 2, initialMs: 500 },
+        });
+
+        if (httpError) {
+          throw httpError;
+        }
+
+        if (!httpResponse) {
+          throw new Error('empty response');
+        }
+
+        return httpResponse;
+      },
+      { maxRetries: isLocalProvider ? 0 : 2, initialDelayMs: 500 },
     );
 
     if (error || !response) {

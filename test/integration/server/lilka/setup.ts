@@ -74,7 +74,7 @@ export async function createTestApp(modules: any[] = []) {
 
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { LspModule } from '@/server/lilka/lsp/lsp.module';
-import { McpModule } from '@/server/lilka/mcp/mcp.module';
+import { McpsModule } from '@/server/lilka/mcps/mcps.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 
@@ -94,7 +94,7 @@ export const modules = {
   'user-profile': UserProfileModule,
   messages: MessagesModule,
   lsp: LspModule,
-  mcp: McpModule,
+  mcps: McpsModule,
   filesystem: FilesystemModule,
   terminal: TerminalModule,
 };

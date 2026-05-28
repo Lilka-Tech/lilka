@@ -1,29 +1,33 @@
 import { describe, expect, it } from 'bun:test';
-import { MediaTypeHelper } from '@/server/lilka/messages/domain/helpers/media-type.helper';
+import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 
-describe('MediaTypeHelper.toModality', () => {
+describe('FileContentHelper.toModality', () => {
   it('returns image for image/* types', () => {
-    expect(MediaTypeHelper.toModality('image/png')).toBe('image');
-    expect(MediaTypeHelper.toModality('image/jpeg')).toBe('image');
-    expect(MediaTypeHelper.toModality('image/webp')).toBe('image');
-    expect(MediaTypeHelper.toModality('image/svg+xml')).toBe('image');
+    expect(FileContentHelper.toModality('image/png')).toBe('image');
+    expect(FileContentHelper.toModality('image/jpeg')).toBe('image');
+    expect(FileContentHelper.toModality('image/webp')).toBe('image');
+    expect(FileContentHelper.toModality('image/svg+xml')).toBe('image');
   });
 
   it('returns audio for audio/* types', () => {
-    expect(MediaTypeHelper.toModality('audio/mpeg')).toBe('audio');
-    expect(MediaTypeHelper.toModality('audio/wav')).toBe('audio');
+    expect(FileContentHelper.toModality('audio/mpeg')).toBe('audio');
+    expect(FileContentHelper.toModality('audio/wav')).toBe('audio');
   });
 
   it('returns video for video/* types', () => {
-    expect(MediaTypeHelper.toModality('video/mp4')).toBe('video');
-    expect(MediaTypeHelper.toModality('video/webm')).toBe('video');
+    expect(FileContentHelper.toModality('video/mp4')).toBe('video');
+    expect(FileContentHelper.toModality('video/webm')).toBe('video');
   });
 
-  it('returns null for text and application types', () => {
-    expect(MediaTypeHelper.toModality('text/plain')).toBeNull();
-    expect(MediaTypeHelper.toModality('text/markdown')).toBeNull();
-    expect(MediaTypeHelper.toModality('application/json')).toBeNull();
-    expect(MediaTypeHelper.toModality('application/pdf')).toBeNull();
-    expect(MediaTypeHelper.toModality('application/octet-stream')).toBeNull();
+  it('returns text and application modalities', () => {
+    expect(FileContentHelper.toModality('text/plain')).toBe('text');
+    expect(FileContentHelper.toModality('text/markdown')).toBe('text');
+    expect(FileContentHelper.toModality('application/json')).toBe('application');
+    expect(FileContentHelper.toModality('application/pdf')).toBe('application');
+    expect(FileContentHelper.toModality('application/octet-stream')).toBe('application');
+  });
+
+  it('throws for unsupported MIME families', () => {
+    expect(() => FileContentHelper.toModality('model/gltf+json')).toThrow('Unsupported MIME type');
   });
 });

@@ -1,4 +1,4 @@
-import type { PackageAgency } from '../dtos/package.dto';
+import type { PackageAgency } from '@/server/lilka/packages/domain/dtos/package.dto';
 import type { TransactionContext } from './transaction-context.type';
 
 /**

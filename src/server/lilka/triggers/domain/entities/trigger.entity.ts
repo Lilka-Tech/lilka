@@ -1,12 +1,13 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 @Entity()
 export class TriggerEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ default: 'file-watch' })
-  type!: 'file-watch' | 'cron' | 'webhook';
+  @Column({ default: TriggerType.FILE_WATCH })
+  type!: TriggerType;
 
   @Column({ nullable: true })
   name!: string | null;

@@ -1,28 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ModelUpdateData } from '../dtos/model.dto';
 import { ModelEntity } from '../entities/model.entity';
-import { ModelsRepository } from '../repositories/models.repository';
-import { QueryModelByIdUseCase } from './query-model-by-id.use-case';
+import { ModelsRepository, type ModelUpdatePayload } from '../repositories/models.repository';
 
 @Injectable()
 export class UpdateModelUseCase {
   constructor(
-    private readonly modelsRepository: ModelsRepository,
-    private readonly queryModelByIdUseCase: QueryModelByIdUseCase,
     private readonly logger: PinoLogger,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
-  async execute(id: string, data: ModelUpdateData): Promise<ModelEntity | null> {
-    this.logger.info(`input=${JSON.stringify({ id })}`);
-    try {
-      await this.modelsRepository.update(id, data);
-      const result = await this.queryModelByIdUseCase.execute(id);
-      this.logger.info(`completed`);
-      return result;
-    } catch (error) {
-      this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
-      throw error;
-    }
+  async execute(id: string, data: ModelUpdatePayload): Promise<ModelEntity | null> {
+    this.logger.info(`Updating model with id ${id}`);
+
+    await this.modelsRepository.update(id, data);
+    const model = await this.modelsRepository.findById(id);
+
+    this.logger.info(`Model with id ${id} updated`);
+
+    return model;
   }
 }

@@ -5,7 +5,7 @@ const loggerMock = { info: () => {}, warn: () => {}, error: () => {} };
 
 describe('QueryModelsUseCase', () => {
   it('delegates to repository findAll', async () => {
-    const useCase = new QueryModelsUseCase({ findAll: async () => [] } as any, loggerMock as any);
+    const useCase = new QueryModelsUseCase(loggerMock as any, { findAll: async () => [] } as any);
 
     const result = await useCase.execute();
     expect(result).toEqual([]);

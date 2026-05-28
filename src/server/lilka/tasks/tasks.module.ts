@@ -2,25 +2,25 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
-import { TaskProgressSerializerContract } from './domain/contracts/task-progress-serializer.contract';
 import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
 import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
 import { StepPreparationService } from './domain/services/step-preparation.service';
-import { StepRunner } from './domain/services/step-runner.service';
 import { StepStateManager } from './domain/services/step-state-manager.service';
 import { TaskAbortRegistryService } from './domain/services/task-abort-registry.service';
 import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskCancellationHandler } from './domain/services/task-cancellation-handler.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
+import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
 import { TaskStreamService } from './domain/services/task-stream.service';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
@@ -41,13 +41,10 @@ import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-qu
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { TaskAdapter } from './outbound/adapters/task.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
-import { TaskProgressSerializerAdapter } from './outbound/adapters/task-progress-serializer.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 
-import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.mapper';
-
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule],
+  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule, MessagesModule],
 
   providers: [
     TaskRouter,
@@ -71,13 +68,11 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     TaskBootstrapService,
     TaskAdapter,
 
-    TaskProgressChunkMapper,
-    TaskProgressSerializerAdapter,
     AgencyVersionQueryAdapter,
     UserProfileQueryAdapter,
     QualityGateEvaluator,
     StepPreparationService,
-    StepRunner,
+    TaskStepTraversalService,
     StepStateManager,
     TaskCancellationHandler,
     TaskProgressPublisher,
@@ -96,10 +91,6 @@ import { TaskProgressChunkMapper } from './outbound/mappers/task-progress-chunk.
     {
       provide: MessageContract,
       useClass: MessageAdapter,
-    },
-    {
-      provide: TaskProgressSerializerContract,
-      useClass: TaskProgressSerializerAdapter,
     },
     {
       provide: AgencyVersionQueryContract,

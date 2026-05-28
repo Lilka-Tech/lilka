@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 
@@ -41,7 +42,7 @@ export class TaskRepository {
   async findByAgencyId(agencyId: string) {
     this.logger.info(`input=${agencyId}`);
     const result = await this.repo.find({
-      where: { agency: { id: agencyId as string } },
+      where: { agencyId },
       relations: ['agency'],
       order: { createdAt: 'DESC' },
     });
@@ -61,7 +62,7 @@ export class TaskRepository {
       dependsOnTaskId: data.dependsOnTaskId as string,
       userProfileId: data.userProfileId,
       agentId: data.agentId,
-      status: 'pending',
+      status: TaskStatus.PENDING,
       completedStepIds: [],
       stepExecutions: [],
     });
@@ -84,7 +85,7 @@ export class TaskRepository {
         dependsOnTaskId: input.dependsOnTaskId as string,
         userProfileId: input.userProfileId,
         agentId: input.agentId,
-        status: 'pending',
+        status: TaskStatus.PENDING,
         completedStepIds: [],
         stepExecutions: [],
       }),
@@ -147,7 +148,7 @@ export class TaskRepository {
   async resetForRetry(id: string) {
     this.logger.info(`input=${id}`);
     await this.repo.update(id as string, {
-      status: 'pending',
+      status: TaskStatus.PENDING,
       completedStepIds: [],
       stepExecutions: [],
       output: null,

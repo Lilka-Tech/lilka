@@ -10,7 +10,7 @@ describe('ToolSetBuilderService', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'file_write' } }];
 
-      const result = service.extractPermittedNames(permissions);
+      const result = service.extractPermittedNames(permissions as any);
       expect(result).toEqual(['file_read', 'file_write']);
     });
 
@@ -18,7 +18,7 @@ describe('ToolSetBuilderService', () => {
       const service = createService();
       const permissions = [{ tool: null }, { tool: { name: 'file_read' } }];
 
-      const result = service.extractPermittedNames(permissions);
+      const result = service.extractPermittedNames(permissions as any);
       expect(result).toEqual(['file_read']);
     });
 
@@ -26,7 +26,7 @@ describe('ToolSetBuilderService', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }];
 
-      const result = service.extractPermittedNames(permissions, {
+      const result = service.extractPermittedNames(permissions as any, {
         currentDepth: 2,
         maxDepth: 3,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
@@ -36,18 +36,46 @@ describe('ToolSetBuilderService', () => {
       expect(result).toContain('file_read');
     });
 
-    it('filters spawn_subagent_team when depth > 0', () => {
+    it('keeps subagent tools out of the regular permitted tool list', () => {
       const service = createService();
       const permissions = [{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'spawn_subagent' } }];
 
-      const result = service.extractPermittedNames(permissions, {
+      const result = service.extractPermittedNames(permissions as any, {
         currentDepth: 1,
         maxDepth: 3,
         subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
       });
 
       expect(result).not.toContain('spawn_subagent_team');
-      expect(result).toContain('spawn_subagent');
+      expect(result).not.toContain('spawn_subagent');
+    });
+  });
+
+  describe('extractSubagentNames', () => {
+    it('returns allowed subagent tools separately from regular tools', () => {
+      const service = createService();
+      const permissions = [{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }];
+
+      const result = service.extractSubagentNames(permissions as any, {
+        currentDepth: 0,
+        maxDepth: 3,
+        subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      });
+
+      expect(result).toEqual(['spawn_subagent_team', 'spawn_subagent']);
+    });
+
+    it('filters spawn_subagent_team below the root depth', () => {
+      const service = createService();
+      const permissions = [{ tool: { name: 'spawn_subagent_team' } }, { tool: { name: 'spawn_subagent' } }];
+
+      const result = service.extractSubagentNames(permissions as any, {
+        currentDepth: 1,
+        maxDepth: 3,
+        subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      });
+
+      expect(result).toEqual(['spawn_subagent']);
     });
   });
 
@@ -56,7 +84,7 @@ describe('ToolSetBuilderService', () => {
       const service = createService();
       const permissions = [{ mcp: { name: 'fetch' } }, { mcp: { name: 'github' } }];
 
-      const result = service.extractPermittedMcpNames(permissions);
+      const result = service.extractPermittedMcpNames(permissions as any);
 
       expect(result).toEqual(['fetch', 'github']);
     });
@@ -65,7 +93,7 @@ describe('ToolSetBuilderService', () => {
       const service = createService();
       const permissions = [{ mcp: null }, { mcp: undefined } as any, { mcp: { name: 'fetch' } }];
 
-      const result = service.extractPermittedMcpNames(permissions);
+      const result = service.extractPermittedMcpNames(permissions as any);
 
       expect(result).toEqual(['fetch']);
     });

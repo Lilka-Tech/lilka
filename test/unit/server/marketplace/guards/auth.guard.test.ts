@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { AuthGuard } from '@/server/shared/middleware/auth.guard';
+import { AuthGuard } from '@/server/shared/middlewares/auth.guard';
 
 function mockContext(authHeader?: string) {
   return {

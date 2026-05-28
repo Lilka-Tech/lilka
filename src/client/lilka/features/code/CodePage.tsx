@@ -68,24 +68,6 @@ const CODE_TERMINAL_OPEN_KEY = 'lilka:code:terminalOpen';
 const CODE_LEFT_SIDEBAR_OPEN_KEY = 'lilka:code:leftSidebarOpen';
 const CODE_CHAT_SIDEBAR_OPEN_KEY = 'lilka:code:chatSidebarOpen';
 
-interface WorkspaceChangeEvent {
-  version: number;
-  changedPaths?: string[];
-}
-
-interface FilesystemRouterWithWorkspaceSubscription {
-  subscribeWorkspaceChanges: {
-    useSubscription: (
-      input: { path: string },
-      options: {
-        enabled: boolean;
-        onData: (event: WorkspaceChangeEvent) => void;
-        onError: (err: Error) => void;
-      },
-    ) => void;
-  };
-}
-
 function readStoredPanel(): CodeActivityPanel {
   try {
     const stored = localStorage.getItem(CODE_ACTIVE_PANEL_KEY);
@@ -281,11 +263,11 @@ function CodePageInner() {
   const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '' }), [projectRoot]);
   const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
 
-  (trpc.filesystemRouter as unknown as FilesystemRouterWithWorkspaceSubscription).subscribeWorkspaceChanges.useSubscription(workspaceWatcherInput, {
+  trpc.filesystemWatcherRouter.subscribeWorkspaceChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
-    onData: (event) => {
+    onData: () => {
       setExplorerRefreshToken((value) => value + 1);
-      setWorkspaceChange({ version: event.version, changedPaths: event.changedPaths ?? [] });
+      setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: [] }));
     },
     onError: (err) => {
       console.warn(`[code] workspace watch failed: ${err.message}`);

@@ -1,11 +1,10 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, ManyToOne } from 'typeorm';
+import { CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
-import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 
 @Entity()
 export class FilesystemWatcherEntity {
@@ -32,8 +31,8 @@ export class FilesystemWatcherEntity {
   updatedAt!: Date;
 
   @ManyToOne(
-    () => AgencyEntity,
-    (agency) => agency.watchers,
+    'AgencyEntity',
+    (agency: { watchers?: unknown[] }) => agency.watchers,
   )
-  agency!: AgencyEntity;
+  agency!: Relation<{ id: UUID; watchers?: unknown[] }>;
 }

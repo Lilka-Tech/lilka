@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { MoreThanOrEqual, Repository } from 'typeorm';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import { MessageEntity } from '../entities/message.entity';
 
 @Injectable()
@@ -12,40 +15,143 @@ export class MessagesRepository {
     private readonly logger: PinoLogger,
   ) {}
 
-  async findById(id: string): Promise<MessageEntity | null> {
-    this.logger.info(`input=${id}`);
-    const result = this.messageRepo.findOne({ where: { id: id as string } });
-    this.logger.info('completed');
+  async findById(id: UUID): Promise<MessageEntity> {
+    this.logger.info(`Quering message by id: ${id}`);
+
+    const result = await this.messageRepo.findOne({ where: { id } });
+
+    if (!result) throw new NotFoundException(`Message not found: ${id}`);
+
+    this.logger.info(`Found message: ${id}`);
+
     return result;
   }
 
-  async findHistoryByTaskId(taskId: string): Promise<MessageEntity[]> {
-    this.logger.info(`input=${taskId}`);
-    const result = this.messageRepo.find({
-      where: { task: { id: taskId as string } },
+  async findHistoryByTaskId(taskId: UUID): Promise<MessageEntity[]> {
+    this.logger.info(`Quering history by task id: ${taskId}`);
+
+    const result = await this.messageRepo.find({
+      where: { task: { id: taskId } },
       order: { createdAt: 'ASC' },
     });
-    this.logger.info('completed');
+
+    this.logger.info(`Result: ${result.length}`);
+
     return result;
   }
 
-  createMessageDraft(data: Partial<MessageEntity>): MessageEntity {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    const result = this.messageRepo.create(data);
-    this.logger.info('completed');
+  async findHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]> {
+    this.logger.info(`Quering history by conversation id: ${conversationId}`);
+
+    const result = await this.messageRepo.find({
+      where: { conversationId: conversationId },
+      order: { createdAt: 'DESC' },
+    });
+
+    this.logger.info(`Result: ${result.length}`);
+
+    return result.reverse();
+  }
+
+  async createUserConversationMessage(conversationId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
+    this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
+
+    const result = await this.messageRepo.save({
+      role: MessageRole.USER,
+      content: prompt,
+      input: this.stringifyPrompt(prompt),
+      conversationId: conversationId,
+      conversation: { id: conversationId },
+    });
+
+    this.logger.info(`Created user conversation message: ${result.id}`);
+
     return result;
   }
 
-  async saveMessage(message: MessageEntity): Promise<MessageEntity> {
-    this.logger.info(`input=${message.id || 'new'}`);
-    const result = this.messageRepo.save(message);
-    this.logger.info('completed');
+  async createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+    this.logger.info(
+      `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: result.text.length, streamParts: result.streamParts.length })}`,
+    );
+
+    const message = await this.messageRepo.save({
+      role: MessageRole.ASSISTANT,
+      content: result.text,
+      output: result.text,
+      streamParts: result.streamParts,
+      usage: result.usage,
+      finishReason: result.finishReason,
+      providerMetadata: result.providerMetadata,
+      conversationId: conversationId,
+      conversation: { id: conversationId },
+    });
+
+    this.logger.info(`Message created: ${message.id}`);
+
+    return message;
+  }
+
+  async createUserTaskMessage(taskId: UUID, stepId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
+    this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
+
+    const result = await this.messageRepo.save({
+      role: MessageRole.USER,
+      content: prompt,
+      input: this.stringifyPrompt(prompt),
+      taskId,
+      task: { id: taskId },
+      stepId,
+      step: { id: stepId },
+    });
+
+    this.logger.info(`Created user task message: ${result.id}`);
+
     return result;
   }
 
-  async updateMessageContent(id: string, content: string): Promise<void> {
-    this.logger.info(`input=${JSON.stringify({ id, content })}`);
-    await this.messageRepo.update(id as string, { content });
-    this.logger.info('completed');
+  async createAssistantTaskMessage(taskId: UUID, stepId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+    this.logger.info(
+      `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: result.text.length, streamParts: result.streamParts.length })}`,
+    );
+
+    const message = await this.messageRepo.save({
+      role: MessageRole.ASSISTANT,
+      content: result.text,
+      output: result.text,
+      streamParts: result.streamParts,
+      usage: result.usage,
+      finishReason: result.finishReason,
+      providerMetadata: result.providerMetadata,
+      taskId,
+      task: { id: taskId },
+      stepId,
+      step: { id: stepId },
+    });
+
+    this.logger.info(`Message created: ${message.id}`);
+
+    return message;
+  }
+
+  async deleteConversationMessagesFrom(message: MessageEntity): Promise<number> {
+    if (!message.conversationId) {
+      throw new NotFoundException(`Message has no conversation: ${message.id}`);
+    }
+
+    this.logger.info(`Deleting conversation messages from revision point: ${JSON.stringify({ messageId: message.id, conversationId: message.conversationId })}`);
+    const result = await this.messageRepo.delete({
+      conversationId: message.conversationId,
+      createdAt: MoreThanOrEqual(message.createdAt),
+    });
+    const deleted = result.affected ?? 0;
+    this.logger.info(`Deleted conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, deleted })}`);
+    return deleted;
+  }
+
+  private stringifyPrompt(prompt: ParsedUserPrompt[]): string {
+    return prompt
+      .map((part) => (part.type === 'text' ? part.text : part.textPreview || part.url || part.name || ''))
+      .join(' ')
+      .trim();
   }
 }

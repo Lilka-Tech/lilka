@@ -5,31 +5,39 @@ import type { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { GenerateStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-stream.use-case';
+import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
+import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
-import { collectGeneratorResult } from '../../../../utils/collect-generator-result';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { modules } from '../setup';
 
 // ---------------------------------------------------------------------------
 // Mock AI adapter that yields predetermined stream chunks
 // ---------------------------------------------------------------------------
 class MockAiAdapter extends AiContract {
-  async *generateStream(_data: any): AsyncGenerator<any, string, unknown> {
-    yield { type: 'text-delta', textDelta: 'Hello' } as any;
-    yield { type: 'text-delta', textDelta: ' World' } as any;
-    yield { type: 'text-delta', textDelta: '!' } as any;
-    return 'Hello World!';
+  async *generateStream(_data: any): AsyncGenerator<any, any, unknown> {
+    yield { type: 'text-delta', text: 'Hello' } as any;
+    yield { type: 'text-delta', text: ' World' } as any;
+    yield { type: 'text-delta', text: '!' } as any;
+    return { text: 'Hello World!', streamParts: [] };
+  }
+
+  async generateConversationTitle(): Promise<string> {
+    return 'Integration title';
   }
 }
 
 // A variant that errors mid-stream
 class ErrorMidStreamAiAdapter extends AiContract {
-  async *generateStream(_data: any): AsyncGenerator<any, string, unknown> {
-    yield { type: 'text-delta', textDelta: 'partial' } as any;
+  async *generateStream(_data: any): AsyncGenerator<any, any, unknown> {
+    yield { type: 'text-delta', text: 'partial' } as any;
     throw new Error('LLM connection lost');
+  }
+
+  async generateConversationTitle(): Promise<string> {
+    return 'Integration title';
   }
 }
 
@@ -75,10 +83,31 @@ async function seedTask(app: INestApplication, input = 'test input'): Promise<Ta
   const taskRepo = app.get<Repository<TaskEntity>>(getRepositoryToken(TaskEntity));
   return taskRepo.save(
     taskRepo.create({
-      type: 'raw',
+      type: 'raw' as TaskEntity['type'],
       input,
+    } as Partial<TaskEntity>),
+  ) as Promise<TaskEntity>;
+}
+
+function setStepContext(useCase: GenerateTaskStepMessageUseCase, agentId: string): void {
+  (useCase as unknown as { stepContextService: unknown }).stepContextService = {
+    queryTaskStepContext: async (stepId: string) => ({
+      id: stepId,
+      name: 'Integration step',
+      description: 'Run the integration step',
+      agentId,
+      agentName: 'TestAgent',
     }),
-  );
+  };
+}
+
+async function collectTaskMessageChunks(messageStream: MessageStreamService, taskId: string): Promise<any[]> {
+  const chunks: any[] = [];
+  for await (const chunk of messageStream.subscribeToTaskMessages(taskId)) {
+    chunks.push(chunk);
+    if (chunk.type === 'finish' || chunk.type === 'error') break;
+  }
+  return chunks;
 }
 
 // ---------------------------------------------------------------------------
@@ -170,15 +199,18 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
 // ===========================================================================
 describe('Streaming integration — Agent message streaming', () => {
   let app: INestApplication;
-  let generateStreamUseCase: GenerateStreamUseCase;
+  let generateStepMessageUseCase: GenerateTaskStepMessageUseCase;
+  let messageStream: MessageStreamService;
   let model: ModelEntity;
   let agent: AgentEntity;
 
   beforeAll(async () => {
     ({ app } = await createTestAppWithMockAi());
-    generateStreamUseCase = app.get(GenerateStreamUseCase);
+    generateStepMessageUseCase = app.get(GenerateTaskStepMessageUseCase);
+    messageStream = app.get(MessageStreamService);
     model = await seedProviderAndModel(app);
     agent = await seedAgent(app, model);
+    setStepContext(generateStepMessageUseCase, agent.id);
   });
 
   afterAll(async () => {
@@ -187,31 +219,30 @@ describe('Streaming integration — Agent message streaming', () => {
 
   it('streams text-delta chunks and accumulates correct text', async () => {
     const task = await seedTask(app, 'Say hello');
-    const stream = generateStreamUseCase.execute({
+    const chunksPromise = collectTaskMessageChunks(messageStream, task.id);
+    const result = await generateStepMessageUseCase.execute({
       taskId: task.id,
-      userPrompt: 'Say hello',
-      agentId: agent.id,
+      stepId: 'step-1',
+      input: 'Say hello',
     });
 
-    const { chunks, result } = await collectGeneratorResult(stream);
+    const chunks = await chunksPromise;
 
     const textDeltas = chunks.filter((c: any) => c.type === 'text-delta');
     expect(textDeltas).toHaveLength(3);
-    expect((textDeltas[0] as any).textDelta).toBe('Hello');
-    expect((textDeltas[1] as any).textDelta).toBe(' World');
-    expect((textDeltas[2] as any).textDelta).toBe('!');
-    expect(result).toBe('Hello World!');
+    expect((textDeltas[0] as any).text).toBe('Hello');
+    expect((textDeltas[1] as any).text).toBe(' World');
+    expect((textDeltas[2] as any).text).toBe('!');
+    expect(result.output).toBe('Hello World!');
   });
 
   it('persists task messages after streaming', async () => {
     const task = await seedTask(app, 'Persist test');
-    const stream = generateStreamUseCase.execute({
+    await generateStepMessageUseCase.execute({
       taskId: task.id,
-      userPrompt: 'Persist test',
-      agentId: agent.id,
+      stepId: 'step-1',
+      input: 'Persist test',
     });
-
-    await collectGeneratorResult(stream);
 
     // Allow async message persistence to complete
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -259,14 +290,16 @@ describe('Streaming integration — Edge cases', () => {
     );
 
     const task = await seedTask(app, 'test');
-    const useCase = app.get(GenerateStreamUseCase);
-    const stream = useCase.execute({
+    const useCase = app.get(GenerateTaskStepMessageUseCase);
+    setStepContext(useCase, agentWithoutModel.id);
+
+    const promise = useCase.execute({
       taskId: task.id,
-      userPrompt: 'test',
-      agentId: agentWithoutModel.id,
+      stepId: 'step-1',
+      input: 'test',
     });
 
-    await expect(collectGeneratorResult(stream)).rejects.toThrow();
+    await expect(promise).rejects.toThrow();
   });
 
   it('stream that errors mid-response captures the error', async () => {
@@ -275,15 +308,16 @@ describe('Streaming integration — Edge cases', () => {
     const errorModel = await seedProviderAndModel(errorApp);
     const errorAgent = await seedAgent(errorApp, errorModel, 'MidErrorAgent');
     const errorTask = await seedTask(errorApp, 'will fail mid-stream');
-    const useCase = errorApp.get(GenerateStreamUseCase);
+    const useCase = errorApp.get(GenerateTaskStepMessageUseCase);
+    setStepContext(useCase, errorAgent.id);
 
-    const stream = useCase.execute({
+    const promise = useCase.execute({
       taskId: errorTask.id,
-      userPrompt: 'will fail mid-stream',
-      agentId: errorAgent.id,
+      stepId: 'step-1',
+      input: 'will fail mid-stream',
     });
 
-    await expect(collectGeneratorResult(stream)).rejects.toThrow('LLM connection lost');
+    await expect(promise).rejects.toThrow('LLM connection lost');
 
     await errorApp.close();
   });

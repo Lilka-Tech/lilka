@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import type { AppearanceExtensionPackageInstallerContract } from '@/server/lilka/appearance/domain/contracts/appearance-extension-package-installer.contract';
 import { OpenVsxAppearanceMarketplaceCatalogAdapter } from '@/server/lilka/appearance/outbound/adapters/open-vsx-appearance-marketplace-catalog.adapter';
-import type { EnvAdapter } from '@/server/shared/infrastructure/env/env.adapter';
+import type { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import type { InstalledAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 

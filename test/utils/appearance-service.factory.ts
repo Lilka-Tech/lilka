@@ -1,10 +1,8 @@
 import type { AppearanceMarketplaceCatalogContract } from '@/server/lilka/appearance/domain/contracts/appearance-marketplace-catalog.contract';
-import type { AppearanceRepository } from '@/server/lilka/appearance/domain/repositories/appearance.repository';
 import { AppearanceBuiltInRegistryService } from '@/server/lilka/appearance/domain/services/appearance-built-in-registry.service';
 import { AppearanceColorThemeResolverService } from '@/server/lilka/appearance/domain/services/appearance-color-theme-resolver.service';
 import { AppearanceIconThemeResolverService } from '@/server/lilka/appearance/domain/services/appearance-icon-theme-resolver.service';
 import { AppearanceIconThemeSafetyService } from '@/server/lilka/appearance/domain/services/appearance-icon-theme-safety.service';
-import { AppearanceService } from '@/server/lilka/appearance/domain/use-cases/appearance.service';
 import { ApplyIconThemeUseCase } from '@/server/lilka/appearance/domain/use-cases/apply-icon-theme.use-case';
 import { ApplyThemeUseCase } from '@/server/lilka/appearance/domain/use-cases/apply-theme.use-case';
 import { CreateIconThemeUseCase } from '@/server/lilka/appearance/domain/use-cases/create-icon-theme.use-case';
@@ -41,7 +39,28 @@ import { UpsertInstalledAppearanceExtensionUseCase } from '@/server/lilka/appear
 import { AppearanceInstalledAssetHydratorAdapter } from '@/server/lilka/appearance/outbound/adapters/appearance-installed-asset-hydrator.adapter';
 import { BUILTIN_COLOR_THEME_ID, BUILTIN_ICON_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
 
-export function createAppearanceService(overrides: Partial<AppearanceRepository> = {}, marketplaceCatalog: Partial<AppearanceMarketplaceCatalogContract> = {}) {
+type LegacyAppearanceRepositoryOverrides = {
+  getOrCreatePreferences: () => Promise<any>;
+  savePreferences: (preferences: any) => Promise<any>;
+  listInstalledExtensions: () => Promise<any[]>;
+  listIconThemes: () => Promise<any[]>;
+  listThemes: () => Promise<any[]>;
+  findThemeById: (id: string) => Promise<any | null>;
+  findIconThemeById: (id: string) => Promise<any | null>;
+  createTheme: (theme: any) => any;
+  createIconTheme: (theme: any) => any;
+  saveTheme: (theme: any) => Promise<any>;
+  saveIconTheme: (theme: any) => Promise<any>;
+  createExtension: (extension: any) => any;
+  saveExtension: (extension: any) => Promise<any>;
+  deleteTheme: (id: string) => Promise<boolean>;
+  deleteIconTheme: (id: string) => Promise<boolean>;
+};
+
+export function createAppearanceService(
+  overrides: Partial<LegacyAppearanceRepositoryOverrides> = {},
+  marketplaceCatalog: Partial<AppearanceMarketplaceCatalogContract> = {},
+) {
   const installedExtensions: unknown[] = [];
   const themes: unknown[] = [];
   const iconThemes: unknown[] = [];
@@ -59,7 +78,7 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
     codeChatPlacement: 'right' as const,
   };
 
-  const repository = {
+  const legacyRepository: LegacyAppearanceRepositoryOverrides = {
     getOrCreatePreferences: async () => preferences,
     savePreferences: async (next: typeof preferences) => Object.assign(preferences, next),
     listInstalledExtensions: async () => installedExtensions,
@@ -104,14 +123,38 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
       return true;
     },
     ...overrides,
-  } as unknown as AppearanceRepository;
+  };
 
-  const logger = { info: () => undefined, error: () => undefined, warn: () => undefined, debug: () => undefined } as never;
+  const logger = { info: () => undefined, error: () => undefined, warn: () => undefined, debug: () => undefined } as any;
+  const themeRepository = {
+    list: legacyRepository.listThemes,
+    findById: legacyRepository.findThemeById,
+    create: legacyRepository.createTheme,
+    save: legacyRepository.saveTheme,
+    delete: legacyRepository.deleteTheme,
+  } as any;
+  const iconThemeRepository = {
+    list: legacyRepository.listIconThemes,
+    findById: legacyRepository.findIconThemeById,
+    create: legacyRepository.createIconTheme,
+    save: legacyRepository.saveIconTheme,
+    delete: legacyRepository.deleteIconTheme,
+  } as any;
+  const extensionRepository = {
+    listEnabled: legacyRepository.listInstalledExtensions,
+    create: legacyRepository.createExtension,
+    save: legacyRepository.saveExtension,
+  } as any;
+  const preferenceRepository = {
+    getOrCreate: legacyRepository.getOrCreatePreferences,
+    save: legacyRepository.savePreferences,
+  } as any;
+
   const builtInRegistry = new AppearanceBuiltInRegistryService();
   const colorThemeResolver = new AppearanceColorThemeResolverService();
   const iconThemeResolver = new AppearanceIconThemeResolverService();
   const iconThemeSafety = new AppearanceIconThemeSafetyService();
-  const packageInstaller = { installLocalPackage: async () => ({ extension: {} as never, warnings: [] }) };
+  const packageInstaller = { installLocalPackage: async () => ({ extension: {} as any, warnings: [] }) };
   const catalog = {
     listAppearanceExtensions: async () => [],
     findInstallCandidate: async () => null,
@@ -119,29 +162,29 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
   } as AppearanceMarketplaceCatalogContract;
   const installedAssetHydrator = new AppearanceInstalledAssetHydratorAdapter(logger);
 
-  const listThemesUseCase = new ListThemesUseCase(repository, logger);
-  const listIconThemesUseCase = new ListIconThemesUseCase(repository, logger);
-  const listInstalledAppearanceExtensionsUseCase = new ListInstalledAppearanceExtensionsUseCase(repository, builtInRegistry, logger);
+  const listThemesUseCase = new ListThemesUseCase(themeRepository, logger);
+  const listIconThemesUseCase = new ListIconThemesUseCase(iconThemeRepository, logger);
+  const listInstalledAppearanceExtensionsUseCase = new ListInstalledAppearanceExtensionsUseCase(extensionRepository, builtInRegistry, logger);
   const listMarketplaceAppearanceExtensionsUseCase = new ListMarketplaceAppearanceExtensionsUseCase(catalog, listInstalledAppearanceExtensionsUseCase, logger);
-  const upsertInstalledAppearanceExtensionUseCase = new UpsertInstalledAppearanceExtensionUseCase(repository, logger);
-  const listAvailableIconThemesUseCase = new ListAvailableIconThemesUseCase(repository, builtInRegistry, logger);
-  const listAvailableColorThemesUseCase = new ListAvailableColorThemesUseCase(repository, builtInRegistry, logger);
-  const listAvailableProductIconThemesUseCase = new ListAvailableProductIconThemesUseCase(repository, logger);
-  const getActiveAppearanceUseCase = new GetActiveAppearanceUseCase(repository, logger);
-  const applyThemeUseCase = new ApplyThemeUseCase(repository, listAvailableColorThemesUseCase, logger);
-  const resetThemeUseCase = new ResetThemeUseCase(repository, logger);
-  const applyIconThemeUseCase = new ApplyIconThemeUseCase(repository, listAvailableIconThemesUseCase, logger);
-  const resetIconThemeUseCase = new ResetIconThemeUseCase(repository, logger);
-  const createThemeUseCase = new CreateThemeUseCase(repository, applyThemeUseCase, logger);
-  const updateThemeUseCase = new UpdateThemeUseCase(repository, applyThemeUseCase, logger);
-  const deleteThemeUseCase = new DeleteThemeUseCase(repository, logger);
-  const createIconThemeUseCase = new CreateIconThemeUseCase(repository, iconThemeSafety, applyIconThemeUseCase, logger);
-  const updateIconThemeUseCase = new UpdateIconThemeUseCase(repository, iconThemeSafety, applyIconThemeUseCase, logger);
-  const deleteIconThemeUseCase = new DeleteIconThemeUseCase(repository, logger);
-  const updateWorkspacePreferencesUseCase = new UpdateWorkspacePreferencesUseCase(repository, logger);
-  const getAppearanceSettingsUseCase = new GetAppearanceSettingsUseCase(repository, logger);
-  const updateAppearanceSettingsUseCase = new UpdateAppearanceSettingsUseCase(repository, logger);
-  const resetAppearanceSettingsUseCase = new ResetAppearanceSettingsUseCase(repository, logger);
+  const upsertInstalledAppearanceExtensionUseCase = new UpsertInstalledAppearanceExtensionUseCase(extensionRepository, logger);
+  const listAvailableIconThemesUseCase = new ListAvailableIconThemesUseCase(iconThemeRepository, extensionRepository, builtInRegistry, logger);
+  const listAvailableColorThemesUseCase = new ListAvailableColorThemesUseCase(themeRepository, extensionRepository, builtInRegistry, logger);
+  const listAvailableProductIconThemesUseCase = new ListAvailableProductIconThemesUseCase(extensionRepository, logger);
+  const getActiveAppearanceUseCase = new GetActiveAppearanceUseCase(preferenceRepository, themeRepository, iconThemeRepository, logger);
+  const applyThemeUseCase = new ApplyThemeUseCase(themeRepository, preferenceRepository, listAvailableColorThemesUseCase, logger);
+  const resetThemeUseCase = new ResetThemeUseCase(preferenceRepository, logger);
+  const applyIconThemeUseCase = new ApplyIconThemeUseCase(iconThemeRepository, preferenceRepository, listAvailableIconThemesUseCase, logger);
+  const resetIconThemeUseCase = new ResetIconThemeUseCase(preferenceRepository, logger);
+  const createThemeUseCase = new CreateThemeUseCase(themeRepository, applyThemeUseCase, logger);
+  const updateThemeUseCase = new UpdateThemeUseCase(themeRepository, applyThemeUseCase, logger);
+  const deleteThemeUseCase = new DeleteThemeUseCase(themeRepository, preferenceRepository, logger);
+  const createIconThemeUseCase = new CreateIconThemeUseCase(iconThemeRepository, iconThemeSafety, applyIconThemeUseCase, logger);
+  const updateIconThemeUseCase = new UpdateIconThemeUseCase(iconThemeRepository, iconThemeSafety, applyIconThemeUseCase, logger);
+  const deleteIconThemeUseCase = new DeleteIconThemeUseCase(iconThemeRepository, preferenceRepository, logger);
+  const updateWorkspacePreferencesUseCase = new UpdateWorkspacePreferencesUseCase(preferenceRepository, logger);
+  const getAppearanceSettingsUseCase = new GetAppearanceSettingsUseCase(preferenceRepository, logger);
+  const updateAppearanceSettingsUseCase = new UpdateAppearanceSettingsUseCase(preferenceRepository, themeRepository, iconThemeRepository, logger);
+  const resetAppearanceSettingsUseCase = new ResetAppearanceSettingsUseCase(preferenceRepository, logger);
   const getEffectiveIconThemeForSpaceUseCase = new GetEffectiveIconThemeForSpaceUseCase(
     getAppearanceSettingsUseCase,
     listAvailableIconThemesUseCase,
@@ -160,13 +203,25 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
     listAvailableProductIconThemesUseCase,
     logger,
   );
-  const resolveIconUseCase = new ResolveIconUseCase(getEffectiveIconThemeForSpaceUseCase, iconThemeResolver, installedAssetHydrator, repository, logger);
-  const resolveIconsUseCase = new ResolveIconsUseCase(getEffectiveIconThemeForSpaceUseCase, iconThemeResolver, installedAssetHydrator, repository, logger);
-  const exportThemeUseCase = new ExportThemeUseCase(repository, logger);
-  const exportIconThemeUseCase = new ExportIconThemeUseCase(repository, logger);
+  const resolveIconUseCase = new ResolveIconUseCase(
+    getEffectiveIconThemeForSpaceUseCase,
+    iconThemeResolver,
+    installedAssetHydrator,
+    extensionRepository,
+    logger,
+  );
+  const resolveIconsUseCase = new ResolveIconsUseCase(
+    getEffectiveIconThemeForSpaceUseCase,
+    iconThemeResolver,
+    installedAssetHydrator,
+    extensionRepository,
+    logger,
+  );
+  const exportThemeUseCase = new ExportThemeUseCase(themeRepository, logger);
+  const exportIconThemeUseCase = new ExportIconThemeUseCase(iconThemeRepository, logger);
   const importMarketplaceArtifactUseCase = new ImportMarketplaceArtifactUseCase(createThemeUseCase, createIconThemeUseCase, logger);
   const importLocalAppearanceExtensionUseCase = new ImportLocalAppearanceExtensionUseCase(
-    packageInstaller as never,
+    packageInstaller as any,
     upsertInstalledAppearanceExtensionUseCase,
     logger,
   );
@@ -177,39 +232,39 @@ export function createAppearanceService(overrides: Partial<AppearanceRepository>
     logger,
   );
 
-  return new AppearanceService(
-    listThemesUseCase,
-    listIconThemesUseCase,
-    listInstalledAppearanceExtensionsUseCase,
-    listMarketplaceAppearanceExtensionsUseCase,
-    upsertInstalledAppearanceExtensionUseCase,
-    listAvailableIconThemesUseCase,
-    listAvailableColorThemesUseCase,
-    listAvailableProductIconThemesUseCase,
-    getActiveAppearanceUseCase,
-    createThemeUseCase,
-    updateThemeUseCase,
-    deleteThemeUseCase,
-    createIconThemeUseCase,
-    updateIconThemeUseCase,
-    deleteIconThemeUseCase,
-    applyThemeUseCase,
-    resetThemeUseCase,
-    applyIconThemeUseCase,
-    resetIconThemeUseCase,
-    updateWorkspacePreferencesUseCase,
-    getAppearanceSettingsUseCase,
-    updateAppearanceSettingsUseCase,
-    resetAppearanceSettingsUseCase,
-    getEffectiveIconThemeForSpaceUseCase,
-    getEffectiveColorThemeUseCase,
-    getEffectiveProductIconThemeUseCase,
-    resolveIconUseCase,
-    resolveIconsUseCase,
-    exportThemeUseCase,
-    exportIconThemeUseCase,
-    importMarketplaceArtifactUseCase,
-    importLocalAppearanceExtensionUseCase,
-    installMarketplaceAppearanceExtensionUseCase,
-  );
+  return {
+    listThemes: () => listThemesUseCase.execute(),
+    listIconThemes: () => listIconThemesUseCase.execute(),
+    listInstalledAppearanceExtensions: () => listInstalledAppearanceExtensionsUseCase.execute(),
+    listMarketplaceAppearanceExtensions: (input?: any) => listMarketplaceAppearanceExtensionsUseCase.execute(input),
+    upsertInstalledAppearanceExtension: (extension: any) => upsertInstalledAppearanceExtensionUseCase.execute(extension),
+    listAvailableIconThemes: () => listAvailableIconThemesUseCase.execute(),
+    listAvailableColorThemes: () => listAvailableColorThemesUseCase.execute(),
+    listAvailableProductIconThemes: () => listAvailableProductIconThemesUseCase.execute(),
+    getActiveAppearance: () => getActiveAppearanceUseCase.execute(),
+    createTheme: (data: any) => createThemeUseCase.execute(data),
+    updateTheme: (data: any) => updateThemeUseCase.execute(data),
+    deleteTheme: (id: string) => deleteThemeUseCase.execute(id),
+    createIconTheme: (data: any) => createIconThemeUseCase.execute(data),
+    updateIconTheme: (data: any) => updateIconThemeUseCase.execute(data),
+    deleteIconTheme: (id: string) => deleteIconThemeUseCase.execute(id),
+    applyTheme: (id: string) => applyThemeUseCase.execute(id),
+    resetTheme: () => resetThemeUseCase.execute(),
+    applyIconTheme: (id: string) => applyIconThemeUseCase.execute(id),
+    resetIconTheme: () => resetIconThemeUseCase.execute(),
+    updateWorkspacePreferences: (data: any) => updateWorkspacePreferencesUseCase.execute(data),
+    getAppearanceSettings: () => getAppearanceSettingsUseCase.execute(),
+    updateAppearanceSettings: (data: any) => updateAppearanceSettingsUseCase.execute(data),
+    resetAppearanceSettings: () => resetAppearanceSettingsUseCase.execute(),
+    getEffectiveIconThemeForSpace: (space: any) => getEffectiveIconThemeForSpaceUseCase.execute(space),
+    getEffectiveColorTheme: () => getEffectiveColorThemeUseCase.execute(),
+    getEffectiveProductIconTheme: () => getEffectiveProductIconThemeUseCase.execute(),
+    resolveIcon: (input: any) => resolveIconUseCase.execute(input),
+    resolveIcons: (input: any) => resolveIconsUseCase.execute(input),
+    exportTheme: (id: string) => exportThemeUseCase.execute(id),
+    exportIconTheme: (id: string) => exportIconThemeUseCase.execute(id),
+    importMarketplaceArtifact: (artifact: never, sourceListingId?: string | null) => importMarketplaceArtifactUseCase.execute(artifact, sourceListingId),
+    importLocalAppearanceExtension: (input: any) => importLocalAppearanceExtensionUseCase.execute(input),
+    installMarketplaceAppearanceExtension: (input: any) => installMarketplaceAppearanceExtensionUseCase.execute(input),
+  };
 }

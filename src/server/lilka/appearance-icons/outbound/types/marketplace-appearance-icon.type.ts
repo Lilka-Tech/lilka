@@ -1,5 +1,5 @@
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { z } from 'zod';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const MarketplaceAppearanceIconPayloadSchema = z.object({
   id: UuidSchema.optional(),

@@ -1,4 +1,4 @@
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 export const OPENROUTER_PROVIDER_MAP: Partial<Record<ProviderName, string>> = {
   [ProviderName.OPENAI]: 'openai',

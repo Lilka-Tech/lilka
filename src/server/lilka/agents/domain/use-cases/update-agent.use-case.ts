@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { DeepPartial } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { DeepPartial } from 'typeorm';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class UpdateAgentUseCase {

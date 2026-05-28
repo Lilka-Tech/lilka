@@ -1,7 +1,6 @@
 import type { OnModuleInit } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { AttachmentEntity } from '@/server/lilka/attachments/domain/entities/attachment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { GetOrCreateUserProfileUseCase } from '../../domain/use-cases/get-or-create-user-profile.use-case';
 
@@ -15,10 +14,9 @@ export class UserProfileScopeBackfillService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     const profile = await this.getOrCreateUserProfile.execute();
     await this.backfill(TaskEntity, profile.id);
-    await this.backfill(AttachmentEntity, profile.id);
   }
 
-  private async backfill(entity: typeof TaskEntity | typeof AttachmentEntity, userProfileId: string): Promise<void> {
+  private async backfill(entity: typeof TaskEntity, userProfileId: string): Promise<void> {
     if (!this.dataSource.hasMetadata(entity)) return;
     await this.dataSource.getRepository(entity).createQueryBuilder().update(entity).set({ userProfileId }).where('userProfileId IS NULL').execute();
   }

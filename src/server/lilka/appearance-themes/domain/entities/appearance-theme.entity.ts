@@ -1,10 +1,10 @@
 import '@/server/shared/zod/typeorm-zod.schema';
+import type { UUID } from 'node:crypto';
 import { CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { UUID } from 'node:crypto';
-import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { NullableJsonObjectSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 @Index('idx_appearance_theme_active_unique', ['isActive'], { unique: true, where: '"isActive" = 1' })
@@ -28,16 +28,16 @@ export class AppearanceThemeEntity {
   @ZodColumn({ type: 'simple-json' }, z.record(z.string(), z.string()))
   tokens!: Record<string, string>;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   background!: Record<string, unknown> | null;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   ui!: Record<string, unknown> | null;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   editor!: Record<string, unknown> | null;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   preview!: Record<string, unknown> | null;
 
   @ZodColumn({ default: false }, z.boolean().default(false))

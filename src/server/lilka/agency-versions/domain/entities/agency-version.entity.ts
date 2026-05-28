@@ -1,10 +1,10 @@
 import type { UUID } from 'node:crypto';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, ManyToOne, PrimaryGeneratedColumn, Relation } from 'typeorm';
+import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { CreateAgencySchema, FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { CreateAgencySchema, type FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 @Entity()
@@ -17,7 +17,6 @@ export class AgencyVersionEntity {
   agencyId!: UUID;
 
   @ZodColumn({ default: 0 }, z.number().int().default(0))
-  @ZodProperty(z.number().int())
   version!: number;
 
   @ZodColumn({ type: 'json' }, CreateAgencySchema)

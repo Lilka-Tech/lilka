@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
@@ -6,7 +7,6 @@ import { AppearanceThemeMarketplaceContract } from '../../domain/contracts/appea
 import type { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeMarketplaceMapper } from '../mappers/appearance-theme-marketplace.mapper';
 import { MarketplaceAppearanceThemePayloadSchema } from '../types/marketplace-appearance-theme.type';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class AppearanceThemeMarketplaceAdapter implements AppearanceThemeMarketplaceContract {

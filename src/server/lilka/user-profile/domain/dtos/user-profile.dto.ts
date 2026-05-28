@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { UserPlan } from '../entities/user-profile.entity';
+import type { UserPlan } from '@/server/shared/enums/auth/user-plan.enum';
 
 export class UserProfileDtoHelper {
   static LinkProfileInputSchema = z.object({

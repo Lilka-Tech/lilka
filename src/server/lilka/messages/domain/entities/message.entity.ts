@@ -1,32 +1,70 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import type { MessageContentPart, MessageProviderOptions } from '../dtos/messages.dto';
-
-/**
- * Minimal structural reference to a Task required by this module. Avoids a
- * cross-module domain import of TaskEntity — TypeORM resolves the relation
- * by entity-name string at runtime.
- */
-interface TaskRef {
-  id: string;
-}
+import type { UUID } from 'node:crypto';
+import '@/server/shared/zod/typeorm-zod.schema';
+import { CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
+import { z } from 'zod';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import type { DomainLanguageModelUsage, DomainProviderMetadata, MessageContentPart, StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class MessageEntity {
   @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @ZodProperty(UuidSchema)
+  id!: UUID;
 
-  @Column()
-  role!: 'user' | 'assistant' | 'system' | 'tool';
+  @ZodColumn({ type: 'varchar' }, z.enum(MessageRole))
+  role!: MessageRole;
 
-  @Column({ type: 'simple-json' })
+  @ZodColumn({ type: 'simple-json' }, z.union([z.string(), z.array(z.object({ type: z.string() }).passthrough())]))
   content!: string | MessageContentPart[];
 
-  @Column({ type: 'simple-json', nullable: true })
-  providerOptions?: MessageProviderOptions | undefined;
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
+  providerOptions?: DomainProviderMetadata | undefined;
 
-  @ManyToOne('TaskEntity')
+  @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.object({ type: z.string() }).passthrough()).nullable().optional())
+  streamParts?: StoredStreamPart[] | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
+  usage?: DomainLanguageModelUsage | null;
+
+  @ZodColumn({ type: 'varchar', nullable: true }, z.string().nullable().optional())
+  finishReason?: string | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
+  providerMetadata?: DomainProviderMetadata | null;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  input?: string | null;
+
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  output?: string | null;
+
+  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  conversationId?: UUID | null;
+
+  @ManyToOne(
+    'ConversationEntity',
+    'messages',
+    { nullable: true, onDelete: 'CASCADE' },
+  )
+  @JoinColumn({ name: 'conversationId' })
+  conversation?: Relation<{ id: UUID; messages?: unknown[] }> | null;
+
+  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  taskId?: UUID | null;
+
+  @ManyToOne('TaskEntity', { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'taskId' })
-  task!: Relation<TaskRef>;
+  task?: Relation<{ id: string }> | null;
+
+  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  stepId?: UUID | null;
+
+  @ManyToOne('StepEntity', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'stepId' })
+  step?: Relation<{ id: string }> | null;
 
   @CreateDateColumn()
   createdAt!: Date;

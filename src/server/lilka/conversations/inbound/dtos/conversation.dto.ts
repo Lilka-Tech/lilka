@@ -1,12 +1,80 @@
 import { z } from 'zod';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+
+export const ConversationMessageContentPartSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: z.string() }),
+  z.object({
+    type: z.literal('image'),
+    attachmentId: z.string(),
+    name: z.string(),
+    mimeType: z.string(),
+    size: z.number(),
+    dataUrl: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('file'),
+    attachmentId: z.string(),
+    name: z.string(),
+    mimeType: z.string(),
+    size: z.number(),
+    textPreview: z.string().optional(),
+  }),
+]);
+
+const ConversationMessagePartSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('tool-call'),
+    id: z.string(),
+    name: z.string(),
+    input: z.string().optional(),
+    output: z.string().optional(),
+    agentName: z.string().nullable().optional(),
+    stepName: z.string().nullable().optional(),
+  }),
+  z.object({
+    type: z.literal('reasoning'),
+    text: z.string(),
+    isActive: z.boolean().optional(),
+    agentName: z.string().nullable().optional(),
+    stepName: z.string().nullable().optional(),
+  }),
+  z.object({
+    type: z.literal('text'),
+    text: z.string(),
+    agentName: z.string().nullable().optional(),
+    stepName: z.string().nullable().optional(),
+  }),
+]);
+
+const ConversationToolCallSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  input: z.string(),
+  output: z.string().optional(),
+});
 
 export const ConversationMessageSchema = z.object({
   id: UuidSchema,
-  input: z.string().min(1).max(100_000),
-  output: z.string().min(1).max(200_000),
+  role: z.enum(MessageRole).optional(),
+  content: z.union([z.string(), z.array(ConversationMessageContentPartSchema)]),
+  attachments: z.array(z.object({ id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() }).passthrough()).optional(),
+  toolCalls: z.array(ConversationToolCallSchema).optional(),
+  parts: z.array(ConversationMessagePartSchema).optional(),
+  handoff: z.string().optional(),
+  tokens: z.string().optional(),
+  durationMs: z.number().optional(),
+  input: z.string().max(100_000).nullable().optional(),
+  output: z.string().max(200_000).nullable().optional(),
+  streamParts: z
+    .array(z.object({ type: z.string() }).passthrough())
+    .nullable()
+    .optional(),
+  usage: z.record(z.string(), z.unknown()).nullable().optional(),
+  finishReason: z.string().nullable().optional(),
+  providerMetadata: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.date(),
 });
 
@@ -14,12 +82,16 @@ export const CreateConversationSchema = z.object({
   title: z.string().min(1).max(200),
   kind: z.enum(ConversationKind),
   surface: z.enum(ConversationSurface).optional(),
+  targetId: UuidSchema.optional(),
+  targetName: z.string().nullable().optional(),
   projectId: UuidSchema.optional(),
 });
 
 export const UpdateConversationSchema = z.object({
   id: UuidSchema,
   title: z.string().min(1).max(200).optional(),
+  targetId: UuidSchema.optional(),
+  targetName: z.string().nullable().optional(),
   projectId: UuidSchema.nullable().optional(),
 });
 
@@ -35,17 +107,14 @@ export const DeleteConversationSchema = z.object({
   id: UuidSchema,
 });
 
-export const AppendConversationMessageSchema = z.object({
-  conversationId: UuidSchema,
-  input: z.string().min(1).max(100_000),
-  output: z.string().min(1).max(200_000),
-});
-
 export const ConversationListItemResponseSchema = z.object({
   id: UuidSchema,
   title: z.string(),
   kind: z.enum(ConversationKind),
   surface: z.enum(ConversationSurface),
+  targetId: z.string().optional(),
+  targetName: z.string().nullable().optional(),
+  pinned: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -66,8 +135,16 @@ export type UpdateConversationInput = z.infer<typeof UpdateConversationSchema>;
 export type QueryConversationByIdInput = z.infer<typeof QueryConversationByIdSchema>;
 export type QueryConversationsInput = z.infer<typeof QueryConversationsSchema>;
 export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
-export type AppendConversationMessageInput = z.infer<typeof AppendConversationMessageSchema>;
-export type ConversationResponse = z.infer<typeof ConversationResponseSchema>;
-export type ConversationListItemResponse = z.infer<typeof ConversationListItemResponseSchema>;
-export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
+export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
+export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;
+export type ConversationSurfaceInput = `${ConversationSurface}`;
+export type ConversationResponse = Omit<z.infer<typeof ConversationResponseSchema>, 'surface' | 'targetId'> & {
+  surface: ConversationSurfaceInput;
+  targetId: string;
+};
+export type ConversationListItemResponse = Omit<z.infer<typeof ConversationListItemResponseSchema>, 'surface' | 'targetId'> & {
+  surface: ConversationSurfaceInput;
+  targetId: string;
+};
+export type ConversationListResponse = ConversationListItemResponse[];
 export type DeleteConversationResponse = z.infer<typeof DeleteConversationResponseSchema>;

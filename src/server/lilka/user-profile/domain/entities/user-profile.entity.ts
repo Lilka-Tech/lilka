@@ -1,6 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-
-export type UserPlan = 'free' | 'pro' | 'team';
+import { UserPlan } from '@/server/shared/enums/auth/user-plan.enum';
 
 @Entity()
 export class UserProfileEntity {
@@ -22,7 +21,7 @@ export class UserProfileEntity {
   @Column({ default: false })
   isLinked!: boolean;
 
-  @Column({ type: 'varchar', default: 'free' })
+  @Column({ type: 'varchar', default: UserPlan.FREE })
   plan!: UserPlan;
 
   @Column({ nullable: true })

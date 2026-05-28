@@ -76,7 +76,6 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const settle = useCallback(async () => {
     void utils.filesystemRouter.listDirectory.invalidate();
     void utils.filesystemRouter.getFileStat.invalidate();
-    void utils.coworkRouter.listFolderEnriched.invalidate();
     void utils.gitRouter.status.invalidate();
     await options.onActionSettled?.();
   }, [options, utils]);

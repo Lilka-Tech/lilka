@@ -1,6 +1,6 @@
+import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
-import { z } from 'zod';
 
 export const MarketplaceAppearanceThemePayloadSchema = z.object({
   id: UuidSchema,

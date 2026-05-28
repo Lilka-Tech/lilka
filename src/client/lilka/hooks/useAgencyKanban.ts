@@ -2,10 +2,9 @@ import { useMemo } from 'react';
 import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
 
-const LIVE_TASK_STATUSES = new Set(['pending', 'running']);
 const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 
 interface UseAgencyKanbanOptions {
@@ -31,10 +30,12 @@ export interface UseAgencyKanbanReturn {
 
 export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
   const utils = trpc.useUtils();
-  const subscribeToVisibleTasks = options.subscribeToVisibleTasks ?? false;
 
   // --- Queries ---
-  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
+  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery(
+    { agencyId },
+    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: options.subscribeToVisibleTasks ? AGENCY_KANBAN_STALE_TIME_MS : false },
+  );
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -53,35 +54,22 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   });
 
   const tasks = (tasksQuery.data ?? []) as unknown as TaskLike[];
-  const liveTaskIds = useMemo(() => tasks.filter((task) => LIVE_TASK_STATUSES.has(task.status)).map((task) => task.id), [tasks]);
-
-  // --- Subscription for visible non-terminal tasks only ---
-  trpc.tasksRouter.subscribeToTasks.useSubscription(
-    { agencyId, taskIds: liveTaskIds },
-    {
-      enabled: subscribeToVisibleTasks && liveTaskIds.length > 0,
-      onData: (raw: unknown) => {
-        const task = raw as TaskLike | null;
-        if (!task?.id || (task.agencyId && task.agencyId !== agencyId)) return;
-        upsertTaskCache(utils, agencyId, task);
-      },
-    },
-  );
-
   // --- Derived data ---
   const agentMap = useMemo(() => {
     const map = new Map<string, AgentResponse>();
-    for (const agent of agentsQuery.data ?? []) map.set(agent.id, agent);
+    for (const agent of (agentsQuery.data ?? []) as AgentResponse[]) {
+      if (typeof agent.id === 'string') map.set(agent.id, agent);
+    }
     return map;
   }, [agentsQuery.data]);
 
   const steps = useMemo(() => [...((stepsQuery.data ?? []) as StepResponse[])].sort((a, b) => a.order - b.order), [stepsQuery.data]);
 
-  const agency = agencyQuery.data ?? null;
+  const agency = (agencyQuery.data ?? null) as { name?: string; emoji?: string | null } | null;
   const agencyName = agency?.name ?? '';
   const agencyEmoji = agency?.emoji ?? null;
 
-  const versions = versionsQuery.data ?? [];
+  const versions = (versionsQuery.data ?? []) as Array<{ isCurrent?: boolean; versionLabel?: string }>;
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
 

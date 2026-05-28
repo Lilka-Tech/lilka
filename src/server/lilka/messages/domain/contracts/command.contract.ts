@@ -1,7 +1,7 @@
-import type { Result } from '@/server/shared/types/result-helper.type';
-import type { CommandSnapshot } from '../dtos/messages.dto';
+import type { UUID } from 'node:crypto';
+import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 
 export abstract class CommandContract {
-  abstract queryCommandById(id: string): Promise<Result<CommandSnapshot>>;
-  abstract queryCommands(): Promise<Result<CommandSnapshot[]>>;
+  abstract queryCommandById(id: UUID): Promise<CommandEntity>;
+  abstract queryCommands(): Promise<CommandEntity[]>;
 }

@@ -7,7 +7,7 @@ import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/response-dtos/conversation.response-dto';
+import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 
 export interface RunsTabProps {

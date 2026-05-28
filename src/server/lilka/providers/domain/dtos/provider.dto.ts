@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { ProviderName } from '@/server/shared/enums/provider-name.enum';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 export class ProviderDtoHelper {
   static ProviderAuthFieldSchema = z.object({
-    target: z.enum(['header', 'query', 'body']),
+    target: z.nativeEnum(AuthFieldTarget),
     name: z.string().min(1),
     value: z.string().min(1),
     prefix: z.string().optional(),

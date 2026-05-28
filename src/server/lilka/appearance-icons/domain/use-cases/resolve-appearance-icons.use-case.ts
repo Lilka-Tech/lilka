@@ -28,9 +28,7 @@ export class ResolveAppearanceIconsUseCase {
     item: { kind: 'file' | 'folder'; name: string; extension?: string; path?: string; expanded?: boolean; languageId?: string },
     theme: AppearanceIconEntity,
   ) {
-    const assetKey = item.kind === 'folder'
-      ? this.identifyFolderIconKey(item, theme.definition)
-      : this.identifyFileIconKey(item, theme.definition);
+    const assetKey = item.kind === 'folder' ? this.identifyFolderIconKey(item, theme.definition) : this.identifyFileIconKey(item, theme.definition);
 
     return this.createResolutionResult(assetKey, item.kind, theme.assets);
   }
@@ -53,10 +51,7 @@ export class ResolveAppearanceIconsUseCase {
     return { type: 'fallback' as const, label };
   }
 
-  private identifyFolderIconKey(
-    item: { name: string; path?: string; expanded?: boolean },
-    definition: Record<string, unknown>
-  ): string | null {
+  private identifyFolderIconKey(item: { name: string; path?: string; expanded?: boolean }, definition: Record<string, unknown>): string | null {
     const lookupNames = this.generateFolderLookupNames(item);
 
     if (item.expanded) {
@@ -117,12 +112,7 @@ export class ResolveAppearanceIconsUseCase {
   }
 
   private getNormalizedThemeMap(themeMapping: Record<string, unknown>): Map<string, string | null> {
-    return new Map(
-      Object.entries(themeMapping).map(([key, value]) => [
-        this.sanitizeKeyForComparison(key),
-        this.ensureValidString(value)
-      ])
-    );
+    return new Map(Object.entries(themeMapping).map(([key, value]) => [this.sanitizeKeyForComparison(key), this.ensureValidString(value)]));
   }
 
   private generateFolderLookupNames(item: { name: string; path?: string }): string[] {
@@ -174,9 +164,7 @@ export class ResolveAppearanceIconsUseCase {
   }
 
   private ensureRecord(value: unknown): Record<string, unknown> {
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   }
 
   private ensureValidString(value: unknown): string | null {
