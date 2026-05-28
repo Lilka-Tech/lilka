@@ -1,7 +1,7 @@
 import { opendir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 interface DirEntryInfo {
@@ -21,7 +21,7 @@ export class FileReadToolsProvider {
    * intentionally skipped so one bad entry doesn't break the whole listing.
    */
   private async listDirectoryFormatted(path: string): Promise<string> {
-    const validatedPath = this.fileValidator.validatePath(path);
+    const validatedPath = await this.fileValidator.validatePath(path);
     try {
       const dir = await opendir(validatedPath);
       const entries: DirEntryInfo[] = [];
@@ -60,7 +60,7 @@ export class FileReadToolsProvider {
           required: ['path'],
         },
         async execute({ path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             const content = await readFile(validatedPath, 'utf-8');
             return content;
@@ -80,7 +80,7 @@ export class FileReadToolsProvider {
           required: ['path'],
         },
         async execute({ path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             const content = await readFile(validatedPath, 'utf-8');
             const lines = content.split('\n').length;
@@ -101,7 +101,7 @@ export class FileReadToolsProvider {
           required: ['path'],
         },
         async execute({ path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             const stats = await stat(validatedPath);
             return [
@@ -133,7 +133,7 @@ export class FileReadToolsProvider {
           required: ['path', 'start', 'end'],
         },
         async execute({ path, start, end }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           if (start < 1 || end < start) {
             throw new Error('Invalid line range');
           }
@@ -161,8 +161,8 @@ export class FileReadToolsProvider {
           required: ['fileA', 'fileB'],
         },
         async execute({ fileA, fileB }) {
-          const validatedA = fileValidator.validatePath(fileA);
-          const validatedB = fileValidator.validatePath(fileB);
+          const validatedA = await fileValidator.validatePath(fileA);
+          const validatedB = await fileValidator.validatePath(fileB);
           try {
             const [contentA, contentB] = await Promise.all([readFile(validatedA, 'utf-8'), readFile(validatedB, 'utf-8')]);
             const linesA = contentA.split('\n');

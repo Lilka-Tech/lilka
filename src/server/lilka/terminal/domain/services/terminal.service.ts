@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { type IDisposable, type IExitEvent, type IPty, spawn } from 'bun-pty';
 import { PinoLogger } from 'nestjs-pino';
-import type { TerminalResize, TerminalSession } from '../dtos/terminal.dto';
+import type { TerminalResize, TerminalSession } from '../types/terminal.types';
 
 type ManagedSession = {
   meta: TerminalSession;

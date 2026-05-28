@@ -2,26 +2,29 @@ import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateProviderInput,
-  MutationCreateProviderInput,
-  MutationDeleteProviderInput,
-  MutationUpdateProviderInput,
-  QueryProviderByIdInput,
+  CreateProviderSchema,
+  DeleteProviderResponseSchema,
+  DeleteProviderSchema,
+  ProviderListResponseSchema,
+  ProviderResponseSchema,
+  QueryProviderByIdSchema,
+  SyncAllModelsResultSchema,
+  toProviderListResponse,
+  toProviderResponse,
   type UpdateProviderInput,
-} from '@/server/lilka/providers/domain/dtos/provider.dto';
+  UpdateProviderSchema,
+} from '@/server/lilka/providers/inbound/dtos/provider.dto';
 import { CreateProviderUseCase } from '../../domain/use-cases/create-provider.use-case';
 import { DeleteProviderUseCase } from '../../domain/use-cases/delete-provider.use-case';
 import { QueryProviderByIdUseCase } from '../../domain/use-cases/query-provider-by-id.use-case';
 import { QueryProvidersUseCase } from '../../domain/use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from '../../domain/use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from '../../domain/use-cases/update-provider.use-case';
-import { ProviderFormatter } from '../formatters/provider.formatter';
-import { ProviderResponseDto } from '../response-dtos/provider.response-dto';
 
 @Router({ alias: 'providerRouter' })
 export class ProviderRouter {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly providerFormatter: ProviderFormatter,
     private readonly createProviderUseCase: CreateProviderUseCase,
     private readonly deleteProviderUseCase: DeleteProviderUseCase,
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
@@ -31,13 +34,13 @@ export class ProviderRouter {
   ) {}
 
   @Query({
-    output: ProviderResponseDto.QueryProvidersResponse,
+    output: ProviderListResponseSchema,
   })
   async queryProviders() {
     this.logger.info(`input={}`);
     try {
       const providers = await this.queryProvidersUseCase.execute();
-      const result = this.providerFormatter.toProviderListResponse(providers);
+      const result = toProviderListResponse(providers);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -47,14 +50,14 @@ export class ProviderRouter {
   }
 
   @Query({
-    input: QueryProviderByIdInput,
-    output: ProviderResponseDto.QueryProviderByIdResponse,
+    input: QueryProviderByIdSchema,
+    output: ProviderResponseSchema.nullable(),
   })
   async queryProviderById(@Input() id: string) {
     this.logger.info(`input=${JSON.stringify({ id })}`);
     try {
       const provider = await this.queryProviderByIdUseCase.execute(id);
-      const result = provider ? this.providerFormatter.toProviderResponse(provider) : null;
+      const result = provider ? toProviderResponse(provider) : null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -64,14 +67,14 @@ export class ProviderRouter {
   }
 
   @Mutation({
-    input: MutationCreateProviderInput,
-    output: ProviderResponseDto.MutationCreateProviderResponse,
+    input: CreateProviderSchema,
+    output: ProviderResponseSchema,
   })
   async createProvider(@Input() data: CreateProviderInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const provider = await this.createProviderUseCase.execute(data);
-      const result = this.providerFormatter.toProviderResponse(provider);
+      const result = toProviderResponse(provider);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -81,14 +84,14 @@ export class ProviderRouter {
   }
 
   @Mutation({
-    input: MutationUpdateProviderInput,
-    output: ProviderResponseDto.MutationUpdateProviderResponse,
+    input: UpdateProviderSchema,
+    output: ProviderResponseSchema.nullable(),
   })
   async updateProvider(@Input() data: UpdateProviderInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const provider = await this.updateProviderUseCase.execute(data);
-      const result = provider ? this.providerFormatter.toProviderResponse(provider) : null;
+      const result = provider ? toProviderResponse(provider) : null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -98,8 +101,8 @@ export class ProviderRouter {
   }
 
   @Mutation({
-    input: MutationDeleteProviderInput,
-    output: ProviderResponseDto.MutationDeleteProviderResponse,
+    input: DeleteProviderSchema,
+    output: DeleteProviderResponseSchema,
   })
   async deleteProvider(@Input() id: string) {
     this.logger.info(`input=${JSON.stringify({ id })}`);
@@ -114,7 +117,7 @@ export class ProviderRouter {
   }
 
   @Mutation({
-    output: ProviderResponseDto.MutationSyncAllModelsResponse,
+    output: SyncAllModelsResultSchema,
   })
   async syncAllModels() {
     this.logger.info(`input={}`);

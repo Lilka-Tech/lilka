@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
+import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload as TaskUpdateData } from '../types/task.types';
 
 @Injectable()
 export class TaskRepository {

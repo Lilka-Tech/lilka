@@ -1,7 +1,7 @@
 import type { SharedAgencyStep } from '@/server/shared/types/agency.type';
 import type { MessageContract } from '../contracts/message.contract';
-import type { StepExecutionRecord, TaskUpdatePayload } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
+import type { StepExecutionRecord, TaskUpdatePayload } from '../types/task.types';
 
 export type ExecutableAgencyStep = SharedAgencyStep & {
   agent?: { id: string; name?: string | null } | null;

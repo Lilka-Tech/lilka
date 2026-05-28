@@ -34,7 +34,7 @@ export interface WorkspaceProjectSummary {
 export interface WorkspaceStepSummary {
   id: string;
   name: string;
-  description?: string;
+  description?: string | null;
   order: number;
   parentId: string | null;
   agentId: string | null;

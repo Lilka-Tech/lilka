@@ -1,12 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
 import { ConversationProjectContract } from '../contracts/conversation-project.contract';
-import { ProjectDto, type RemoveConversationInput } from '../dtos/project.dto';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 
-export type { RemoveConversationInput };
+export type RemoveConversationInput = {
+  projectId: string;
+  conversationId: string;
+};
 
 @Injectable()
 export class RemoveConversationFromProjectUseCase {
@@ -21,13 +23,7 @@ export class RemoveConversationFromProjectUseCase {
   async execute(data: RemoveConversationInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId })}`);
     try {
-      const parseResult = ProjectDto.RemoveConversationInput.safeParse(data);
-      if (!parseResult.success) {
-        this.logger.warn(`validation error=${parseResult.error.message}`);
-        throw new BadRequestException(parseResult.error.message);
-      }
-
-      const { projectId, conversationId } = parseResult.data;
+      const { projectId, conversationId } = data;
 
       const existing = await this.projectRepository.findById(projectId);
       if (!existing) {

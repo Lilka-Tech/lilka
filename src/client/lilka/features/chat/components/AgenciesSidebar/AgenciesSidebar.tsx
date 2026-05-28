@@ -2,7 +2,7 @@ import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 export interface AgenciesSidebarProps {
   agencies: AgencyResponse[];

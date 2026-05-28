@@ -1,7 +1,7 @@
 import { trpc } from '@/client/lilka/service';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 export interface FlowCanvasData {
   agency: AgencyResponse | null;

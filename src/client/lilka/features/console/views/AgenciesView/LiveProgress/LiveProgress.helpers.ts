@@ -1,4 +1,13 @@
-export type ProgressKind = 'text-delta' | 'reasoning' | 'tool-call' | 'tool-result' | 'step-start' | 'step-done' | 'quality-gate-result' | 'error';
+export type ProgressKind =
+  | 'text-delta'
+  | 'reasoning'
+  | 'reasoning-delta'
+  | 'tool-call'
+  | 'tool-result'
+  | 'step-start'
+  | 'step-done'
+  | 'quality-gate-result'
+  | 'error';
 
 export interface LiveProgressLine {
   id: string;
@@ -29,15 +38,27 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
   const event = raw as Record<string, unknown>;
   const kind = typeof event.type === 'string' ? (event.type as ProgressKind | 'done') : null;
   if (!kind || kind === 'done') return null;
-  if (!['text-delta', 'reasoning', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error'].includes(kind)) return null;
+  if (!['text-delta', 'reasoning', 'reasoning-delta', 'tool-call', 'tool-result', 'step-start', 'step-done', 'quality-gate-result', 'error'].includes(kind)) {
+    return null;
+  }
+  const normalizedKind = kind === 'reasoning-delta' ? 'reasoning' : kind;
   return {
-    id: `${kind}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
-    kind,
+    id: `${normalizedKind}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+    kind: normalizedKind,
     stepName: typeof event.stepName === 'string' ? event.stepName : undefined,
     agentName: typeof event.agentName === 'string' ? event.agentName : undefined,
-    text: typeof event.text === 'string' ? event.text : undefined,
+    text:
+      typeof event.text === 'string'
+        ? event.text
+        : typeof event.textDelta === 'string'
+          ? event.textDelta
+          : typeof event.delta === 'string'
+            ? event.delta
+            : typeof event.error === 'string'
+              ? event.error
+              : undefined,
     toolName: typeof event.toolName === 'string' ? event.toolName : undefined,
-    payload: event.result ?? event.args,
+    payload: event.result ?? event.output ?? event.args ?? event.input,
     attempt: typeof event.attempt === 'number' ? event.attempt : undefined,
     passed: typeof event.passed === 'boolean' ? event.passed : undefined,
   };

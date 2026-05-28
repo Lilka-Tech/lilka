@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ModelServiceContract } from './domain/contracts/model-service.contract';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
 import { BulkUpdateCapabilitiesUseCase } from './domain/use-cases/bulk-update-capabilities.use-case';
@@ -14,7 +13,6 @@ import { SyncProviderModelsUseCase } from './domain/use-cases/sync-provider-mode
 import { UpdateCapabilitiesUseCase } from './domain/use-cases/update-capabilities.use-case';
 import { UpdateModelUseCase } from './domain/use-cases/update-model.use-case';
 import { ModelRouter } from './inbound/routers/model.router';
-import { ModelAdapter } from './outbound/adapters/model.adapter';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
 
@@ -35,14 +33,8 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     SyncProviderModelsUseCase,
     ModelsSeed,
     ModelCapabilitySeed,
-    ModelAdapter,
-    {
-      provide: ModelServiceContract,
-      useClass: ModelAdapter,
-    },
   ],
   exports: [
-    ModelServiceContract,
     ModelsSeed,
     ModelCapabilitySeed,
     QueryModelsUseCase,

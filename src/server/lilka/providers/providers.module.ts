@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ModelsModule } from '../models/models.module';
 import { ModelSyncContract } from './domain/contracts/model-sync.contract';
-import { ProviderServiceContract } from './domain/contracts/provider-service.contract';
 import { ProviderEntity } from './domain/entities/provider.entity';
 import { ProvidersRepository } from './domain/repositories/providers.repository';
 
@@ -12,10 +11,8 @@ import { QueryProviderByIdUseCase } from './domain/use-cases/query-provider-by-i
 import { QueryProvidersUseCase } from './domain/use-cases/query-providers.use-case';
 import { SyncAllModelsUseCase } from './domain/use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from './domain/use-cases/update-provider.use-case';
-import { ProviderFormatter } from './inbound/formatters/provider.formatter';
 import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
-import { ProviderAdapter } from './outbound/adapters/provider.adapter';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
 
 @Module({
@@ -24,9 +21,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
     ProvidersRepository,
     ProviderRouter,
 
-    ProviderFormatter,
     ProvidersSeed,
-    ProviderAdapter,
     ModelSyncAdapter,
     QueryProvidersUseCase,
     QueryProviderByIdUseCase,
@@ -38,19 +33,7 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
       provide: ModelSyncContract,
       useClass: ModelSyncAdapter,
     },
-    {
-      provide: ProviderServiceContract,
-      useClass: ProviderAdapter,
-    },
   ],
-  exports: [
-    ProviderServiceContract,
-    QueryProvidersUseCase,
-    QueryProviderByIdUseCase,
-    CreateProviderUseCase,
-    UpdateProviderUseCase,
-    DeleteProviderUseCase,
-    SyncAllModelsUseCase,
-  ],
+  exports: [QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase, SyncAllModelsUseCase],
 })
 export class ProvidersModule {}

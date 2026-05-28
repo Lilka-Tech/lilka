@@ -5,9 +5,9 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { trpc } from '@/client/lilka/service';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { pickAgentAvatar, pickAgentColor, SYNTHETIC_END_ID, SYNTHETIC_START_ID } from '../FlowCanvas/FlowCanvas.helpers';
 
 type StepKind = 'agent' | 'parallel' | 'condition' | 'subagency';

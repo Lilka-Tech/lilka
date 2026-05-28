@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
+import type { ProviderSeedConfig } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
-import { Result } from '@/server/shared/types/result-helper.type';
+import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
+import type { Result } from '@/server/shared/types/result-helper.type';
 import { SyncProviderModelsUseCase } from '../../domain/use-cases/sync-provider-models.use-case';
 
 type ModelExtractor = (payload: Record<string, unknown>) => string[];
-type ProviderAuthFieldTarget = 'header' | 'query' | 'body';
 
 @Injectable()
 export class ModelsSeed {
@@ -20,7 +22,7 @@ export class ModelsSeed {
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,
   ) {}
 
-  async seedModels(providerId: string, providerConfig: ProviderConfig, apiKey?: string): Promise<Result<void>> {
+  async seedModels(providerId: string, providerConfig: ProviderSeedConfig, apiKey?: string): Promise<Result<void>> {
     this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
     return ResultHelper.execute(async () => {
@@ -40,7 +42,7 @@ export class ModelsSeed {
     });
   }
 
-  private buildProviderAuth(providerConfig: ProviderConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {
+  private buildProviderAuth(providerConfig: ProviderSeedConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {
     const customAuth = this.buildCustomAuth(providerConfig.authFields);
     if (Object.keys(customAuth.headers).length || customAuth.query) return customAuth;
 
@@ -65,8 +67,8 @@ export class ModelsSeed {
 
     for (const field of authFields ?? []) {
       const value = `${field.prefix ?? ''}${field.value}`;
-      if (field.target === 'header') headers[field.name] = value;
-      if (field.target === 'query') query[field.name] = value;
+      if (field.target === AuthFieldTarget.HEADER) headers[field.name] = value;
+      if (field.target === AuthFieldTarget.QUERY) query[field.name] = value;
     }
 
     return {
@@ -76,7 +78,7 @@ export class ModelsSeed {
   }
 
   private async fetchProviderModelNames(
-    providerConfig: ProviderConfig,
+    providerConfig: ProviderSeedConfig,
     headers: Record<string, string>,
     queryAuth?: Record<string, string>,
     apiKey?: string,
@@ -96,7 +98,7 @@ export class ModelsSeed {
     return this.extractProviderModelNames(providerConfig.name, response);
   }
 
-  private async fetchReplicateModelNames(providerConfig: ProviderConfig, headers: Record<string, string>): Promise<string[] | null> {
+  private async fetchReplicateModelNames(providerConfig: ProviderSeedConfig, headers: Record<string, string>): Promise<string[] | null> {
     const discoveredNames = new Set<string>();
     let nextPageUrl: string | null = `${providerConfig.baseUrl}/models`;
 
@@ -231,19 +233,6 @@ export class ModelsSeed {
     return value as Record<string, unknown>;
   }
 }
-
-interface ProviderConfig {
-  name: ProviderName | string;
-  baseUrl: string;
-  authFields?: ProviderAuthField[];
-}
-
-type ProviderAuthField = {
-  target: ProviderAuthFieldTarget;
-  name: string;
-  value: string;
-  prefix?: string;
-};
 
 interface ReplicateModelsResponse {
   next?: string | null;

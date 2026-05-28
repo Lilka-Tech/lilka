@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import fc from 'fast-check';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -17,7 +18,7 @@ const makeLogger = () => createPinoLoggerMock() as any;
  *
  * Since the CreateProjectUseCase hasn't been evolved yet (Task 5.1),
  * this test uses an in-memory repository that simulates the DB defaults:
- * visibility='private' and inviteCode generated as a unique short code.
+ * visibility=ProjectVisibility.PRIVATE and inviteCode generated as a unique short code.
  */
 
 /**
@@ -38,7 +39,7 @@ function createInMemoryProjectRepositoryWithDefaults() {
         emoji: data.emoji ?? null,
         description: data.description ?? null,
         linkedAgencyId: data.linkedAgencyId ?? null,
-        visibility: data.visibility ?? 'private',
+        visibility: data.visibility ?? ProjectVisibility.PRIVATE,
         ownerId: data.ownerId ?? null,
         inviteCode: data.inviteCode ?? crypto.randomUUID().slice(0, 8),
         createdAt: now,
@@ -88,7 +89,7 @@ describe('Feature: project-private-registry, Property 1: Valores padrão na cria
         expect(project).not.toBeNull();
 
         // Visibility must be 'private'
-        expect(project!.visibility).toBe('private');
+        expect(project!.visibility).toBe(ProjectVisibility.PRIVATE);
 
         // InviteCode must be non-empty
         expect(project!.inviteCode).not.toBeNull();

@@ -4,6 +4,7 @@ import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/c
 import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -45,7 +46,7 @@ export class TriggerWorkspaceTools extends BaseWorkspaceTools {
         filePattern?: string;
       }) => {
         const trigger = await this.createTriggerUseCase.execute({
-          type: 'file-watch',
+          type: TriggerType.FILE_WATCH,
           folderPath,
           agencyId,
           isActive: isActive ?? true,

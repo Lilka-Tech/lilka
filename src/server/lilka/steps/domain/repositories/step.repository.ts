@@ -3,10 +3,35 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { In, IsNull, type Repository } from 'typeorm';
-import type { StepCreateData, StepUpdateData } from '../dtos/step.dto';
 import { StepEntity } from '../entities/step.entity';
 
-export type { StepCreateData, StepUpdateData };
+export type StepCreateData = {
+  agencyId: string;
+  agentId?: string;
+  subAgencyId?: string;
+  name: string;
+  description?: string;
+  order?: number;
+  parentId?: string;
+  numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string;
+  maxRetries?: number;
+};
+
+export type StepUpdateData = {
+  id: string;
+  name?: string;
+  description?: string;
+  order?: number;
+  agentId?: string | null;
+  subAgencyId?: string | null;
+  parentId?: string | null;
+  numberOfReexecutions?: number;
+  isQualityGate?: boolean;
+  returnToStepId?: string | null;
+  maxRetries?: number;
+};
 
 @Injectable()
 export class StepRepository {

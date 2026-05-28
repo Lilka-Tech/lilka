@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TaskFormatter } from '@/server/lilka/tasks/inbound/formatters/task.formatter';
+import { toTaskListResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskRouter } from '@/server/lilka/tasks/inbound/routers/task.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -16,7 +16,6 @@ describe('TaskRouter', () => {
       },
     ] as any[];
 
-    const formatter = new TaskFormatter();
     const router = new TaskRouter(
       createPinoLoggerMock() as any,
       { execute: async () => tasks } as any,
@@ -32,10 +31,10 @@ describe('TaskRouter', () => {
       {} as any,
       {} as any,
       {} as any,
-      formatter,
+      {} as any,
     );
 
     const result = await router.queryTasks();
-    expect(result).toEqual(formatter.toTaskListResponse(tasks));
+    expect(result).toEqual(toTaskListResponse(tasks));
   });
 });

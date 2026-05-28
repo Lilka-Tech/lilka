@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
 import { filterConsoleToolCatalog } from '../../toolCatalogFilters';
 

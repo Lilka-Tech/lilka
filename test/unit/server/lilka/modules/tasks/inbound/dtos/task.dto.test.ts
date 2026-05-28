@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateTaskSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
-import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
+import { CreateTaskSchema, TaskResponseSchema, TaskStatusEnum } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 
 describe('Task DTOs', () => {
   it('validates CreateTaskSchema', () => {
@@ -21,7 +20,7 @@ describe('Task DTOs', () => {
   });
 
   it('accepts persisted final output in TaskSchema', () => {
-    const result = TaskResponseDto.TaskResponse.safeParse({
+    const result = TaskResponseSchema.safeParse({
       id: '550e8400-e29b-41d4-a716-446655440001',
       type: 'agency',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',

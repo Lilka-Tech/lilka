@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
-import { TaskStreamService } from '../services/task-stream.service';
+import { TaskLiveEventService } from '../services/task-live-event.service';
 
 /**
  * Soft-cancels a task. For `pending` tasks this is effectively authoritative —
@@ -19,7 +18,7 @@ import { TaskStreamService } from '../services/task-stream.service';
 export class CancelTaskUseCase {
   constructor(
     private readonly repo: TaskRepository,
-    private readonly stream: TaskStreamService,
+    private readonly liveEvents: TaskLiveEventService,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     private readonly logger: PinoLogger,
@@ -43,8 +42,15 @@ export class CancelTaskUseCase {
       this.abortRegistry.abort(task.id);
       const refreshed = await this.repo.findById(task.id);
       if (refreshed) {
-        this.stream.publish(refreshed);
-        this.stream.publishChunk({ taskId: task.id, type: ConversationMessageType.DONE });
+        this.liveEvents.publishTask(refreshed);
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.cancelled',
+          type: 'done',
+          taskId: task.id,
+          status: TaskStatus.CANCELLED,
+          output: refreshed.output ?? null,
+        });
         this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }
       this.logger.info(`completed`);

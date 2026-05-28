@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { LinkProfileInputSchema } from '@/server/lilka/user-profile/domain/dtos/user-profile.dto';
-import { UserProfileResponseDto } from '@/server/lilka/user-profile/inbound/response-dtos/user-profile.response-dto';
-
-const UserProfileOutputSchema = UserProfileResponseDto.QueryProfileResponse;
+import { LinkProfileInputSchema, UserProfileResponseSchema } from '@/server/lilka/user-profile/inbound/dtos/user-profile.dto';
 
 describe('UserProfile DTOs', () => {
   it('validates LinkProfileInput with valid data', () => {
@@ -45,7 +42,7 @@ describe('UserProfile DTOs', () => {
   });
 
   it('validates UserProfileOutput', () => {
-    const result = UserProfileOutputSchema.safeParse({
+    const result = UserProfileResponseSchema.safeParse({
       id: 'uuid-123',
       auth0Id: 'google-oauth2|12345',
       email: 'user@example.com',
@@ -58,7 +55,7 @@ describe('UserProfile DTOs', () => {
   });
 
   it('validates UserProfileOutput with null fields', () => {
-    const result = UserProfileOutputSchema.safeParse({
+    const result = UserProfileResponseSchema.safeParse({
       id: 'uuid-123',
       auth0Id: null,
       email: null,

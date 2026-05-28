@@ -1,16 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.router';
-import { TaskRouter } from '@/server/lilka/tasks/inbound/routers/task.router';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
 let messageRouter: MessageRouter;
-let taskRouter: TaskRouter;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.messages, modules.tasks, modules.agents, modules.providers, modules.models, modules.tools]));
   messageRouter = app.get(MessageRouter);
-  taskRouter = app.get(TaskRouter);
 });
 
 afterAll(async () => {
@@ -18,18 +15,8 @@ afterAll(async () => {
 });
 
 describe('MessageRouter integration', () => {
-  it('subscribes to task messages (basic iteration)', async () => {
-    const task = await taskRouter.createTask({
-      type: 'raw',
-      input: 'Stream Test Task',
-    });
-
-    expect(task).not.toBeNull();
-
-    const iterator = messageRouter.subscribeToTaskMessages({
-      taskId: task!.id,
-    });
-
-    expect(iterator).toBeDefined();
+  it('exposes conversation stream and message revision entry points', async () => {
+    expect(typeof messageRouter.generateConversationStream).toBe('function');
+    expect(typeof messageRouter.updateMessage).toBe('function');
   });
 });

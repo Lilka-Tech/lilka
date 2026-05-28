@@ -46,7 +46,7 @@ export const AgencyResponseSchema = AgencyBaseSchema.extend({
     .nullable()
     .optional(),
   childAgencies: z.array(z.lazy(() => FullAgencySchema)).optional(),
-  steps: z.array(z.lazy(() => StepResponseSchema.omit({ agency: true, subAgency: true }))).optional(),
+  steps: z.array(z.lazy(() => StepResponseSchema)).optional(),
 });
 
 export const AgencyListResponseSchema = z.array(AgencyResponseSchema);

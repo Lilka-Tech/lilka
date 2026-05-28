@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ProviderFormatter } from '@/server/lilka/providers/inbound/formatters/provider.formatter';
+import { toProviderListResponse } from '@/server/lilka/providers/inbound/dtos/provider.dto';
 import { ProviderRouter } from '@/server/lilka/providers/inbound/routers/provider.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -15,10 +15,8 @@ describe('ProviderRouter', () => {
       },
     ] as any[];
 
-    const formatter = new ProviderFormatter();
     const router = new ProviderRouter(
       createPinoLoggerMock() as any,
-      formatter,
       null as any,
       null as any,
       null as any,
@@ -30,7 +28,7 @@ describe('ProviderRouter', () => {
     );
 
     const result = await router.queryProviders();
-    expect(result).toEqual(formatter.toProviderListResponse(providers));
+    expect(result).toEqual(toProviderListResponse(providers));
     expect('apiKey' in result[0]).toBe(false);
     expect('value' in (result[0].authFields?.[0] as object)).toBe(false);
   });

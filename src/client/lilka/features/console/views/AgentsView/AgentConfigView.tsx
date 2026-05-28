@@ -6,7 +6,7 @@ import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityI
 import { Stat } from '@/client/lilka/components/molecules/Stat';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentConversationTab, type AgentManagementTabId } from './tabs/AgentConversationTab';
 import { ConfigTab } from './tabs/ConfigTab';
 import { PromptTab } from './tabs/PromptTab';

@@ -18,26 +18,46 @@ export class FileContentAdapter implements FileContentContract {
 
   async readText(path: string): Promise<string> {
     this.logger.info(`input=${JSON.stringify({ path })}`);
-    const file = await this.readFileUseCase.execute(path);
-    const result = typeof file.content === 'string' ? file.content : (file.stringContent ?? '');
-    this.logger.info('completed');
-    return result;
+    try {
+      const file = await this.readFileUseCase.execute(path);
+      const result = typeof file.content === 'string' ? file.content : (file.stringContent ?? '');
+      this.logger.info('completed');
+      return result;
+    } catch (err) {
+      this.logError(err);
+      throw err;
+    }
   }
 
   async readBinary(path: string): Promise<BinaryFileContent> {
     this.logger.info(`input=${JSON.stringify({ path })}`);
-    const file = await this.readFileBinaryUseCase.execute(path);
-    const content = Buffer.isBuffer(file.content) ? file.content.toString('base64') : (file.base64 ?? '');
-    const result = { base64: content, mimeType: MimeHelper.normalize(file.mimeType) };
-    this.logger.info('completed');
-    return result;
+    try {
+      const file = await this.readFileBinaryUseCase.execute(path);
+      const content = Buffer.isBuffer(file.content) ? file.content.toString('base64') : (file.base64 ?? '');
+      const result = { base64: content, mimeType: MimeHelper.normalize(file.mimeType) };
+      this.logger.info('completed');
+      return result;
+    } catch (err) {
+      this.logError(err);
+      throw err;
+    }
   }
 
   async stat(path: string): Promise<{ size: number; isFile: boolean }> {
     this.logger.info(`input=${JSON.stringify({ path })}`);
-    const stat = await this.getFileStatUseCase.execute(path);
-    const result = { size: stat.size, isFile: stat.isFile === true };
-    this.logger.info('completed');
-    return result;
+    try {
+      const stat = await this.getFileStatUseCase.execute(path);
+      const result = { size: stat.size, isFile: stat.isFile === true };
+      this.logger.info('completed');
+      return result;
+    } catch (err) {
+      this.logError(err);
+      throw err;
+    }
+  }
+
+  private logError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.logger.error(`error=${message}`);
   }
 }

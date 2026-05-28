@@ -2,9 +2,34 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import type { ModelPreferenceCreatePayload, UserSettingsUpdatePayload } from '../dtos/user-settings.dto';
+import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import type { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
+
+export type AddModelPreferenceData = {
+  settingsId: string;
+  purpose: ModelPurpose;
+  modelId: string;
+};
+
+export type RemoveModelPreferenceData = {
+  preferenceId: string;
+  settingsId: string;
+};
+
+export type UserSettingsUpdatePayload = {
+  toolExecutionMode?: ToolExecutionMode;
+  enableStreaming?: boolean;
+  defaultTemperature?: number;
+  defaultMaxTokens?: number;
+  defaultTopP?: number;
+  defaultPresencePenalty?: number;
+  defaultFrequencyPenalty?: number;
+  defaultTimeout?: number;
+};
+
+export type UserSettingsUpdateData = UserSettingsUpdatePayload & { id: string };
 
 @Injectable()
 export class UserSettingsRepository {
@@ -90,7 +115,7 @@ export class UserSettingsRepository {
     return result;
   }
 
-  async createPreference(data: ModelPreferenceCreatePayload): Promise<ModelPreferenceEntity> {
+  async createPreference(data: AddModelPreferenceData): Promise<ModelPreferenceEntity> {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const preference = this.preferenceRepo.create({
       purpose: data.purpose,

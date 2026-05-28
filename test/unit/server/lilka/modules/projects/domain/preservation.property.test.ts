@@ -6,7 +6,7 @@ import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/c
 import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/query-projects.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agency-from-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
-import { WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/dtos/tool.dto';
+import { WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { WorkspaceToolSchemas } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace.config';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 

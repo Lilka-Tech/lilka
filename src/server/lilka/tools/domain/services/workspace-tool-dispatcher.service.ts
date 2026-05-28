@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
-import type { ToolDefinition } from '../dtos/tool.dto';
-import { WORKSPACE_TOOL_GROUP } from '../dtos/tool.dto';
+import type { ToolDefinition } from '../types/tool.types';
+import { WORKSPACE_TOOL_GROUP } from '../types/tool.types';
 
 @Injectable()
 export class WorkspaceToolDispatcher {

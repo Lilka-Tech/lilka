@@ -1,4 +1,4 @@
-import type { PackageAgent } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageAgent } from '@/server/lilka/packages/domain/types/package.types';
 import type { TransactionContext } from './transaction-context.type';
 
 export type AgentImporterRefs = {

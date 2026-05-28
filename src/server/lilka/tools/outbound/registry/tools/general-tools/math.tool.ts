@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { all, create } from 'mathjs';
 
 const math = create(all, {

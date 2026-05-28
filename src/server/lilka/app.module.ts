@@ -12,21 +12,19 @@ import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
-import { BillingModule } from './billing/billing.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemVersioningModule } from './filesystem-versioning/filesystem-versioning.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
-import { MarketplaceProxyModule } from './marketplace-proxy/marketplace-proxy.module';
+import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { PackagesModule } from './packages/packages.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
-import { RemoteAccessModule } from './remote-access/remote-access.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -64,21 +62,19 @@ const DomainModules = [
   AgentsModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
-  BillingModule,
   CommandsModule,
   ConversationsModule,
   FilesystemModule,
   FilesystemVersioningModule,
   FilesystemWatcherModule,
   GitStatusModule,
-  MarketplaceProxyModule,
+  LspModule,
   McpsModule,
   MessagesModule,
   ModelsModule,
   PackagesModule,
   ProjectsModule,
   ProvidersModule,
-  RemoteAccessModule,
   SkillsModule,
   StepsModule,
   TasksModule,

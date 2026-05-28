@@ -29,10 +29,7 @@ export class SkillEntity {
   @JoinColumn({ name: 'groupId' })
   group!: SkillGroupEntity | null;
 
-  @OneToMany(
-    'SkillFileEntity',
-    'skill',
-  )
+  @OneToMany('SkillFileEntity', 'skill')
   files?: Relation<SkillFileRelation[]>;
 
   /** @deprecated Legacy column. Will be removed once all skills are migrated to SkillFileEntity. */

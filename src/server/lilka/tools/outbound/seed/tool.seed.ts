@@ -1,5 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { MCP_TOOL_GROUP } from '../../domain/dtos/tool.dto';
+import { MCP_TOOL_GROUP } from '../../domain/types/tool.types';
 import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
 import { DeleteToolUseCase } from '../../domain/use-cases/delete-tool.use-case';
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';

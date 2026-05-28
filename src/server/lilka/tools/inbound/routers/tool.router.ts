@@ -1,10 +1,8 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
-import { QueryToolByIdInput } from '@/server/lilka/tools/domain/dtos/tool.dto';
+import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema, toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
-import { ToolFormatter } from '../formatters/tool.formatter';
-import { ToolResponseDto } from '../response-dtos/tool.response-dto';
 
 @Router({ alias: 'toolRouter' })
 export class ToolRouter {
@@ -12,29 +10,30 @@ export class ToolRouter {
     private readonly logger: PinoLogger,
     private readonly queryToolsUseCase: QueryToolsUseCase,
     private readonly queryToolByIdUseCase: QueryToolByIdUseCase,
-    private readonly toolFormatter: ToolFormatter,
   ) {}
 
   @Query({
-    output: ToolResponseDto.QueryToolsResponse,
+    output: ToolListResponseSchema,
   })
   async queryTools() {
-    this.logger.info('Querying tools');
+    this.logger.info('input={}');
 
     const tools = await this.queryToolsUseCase.execute();
 
-    return this.toolFormatter.toToolListResponse(tools);
+    this.logger.info(`completed count=${tools.length}`);
+    return toToolListResponse(tools);
   }
 
   @Query({
     input: QueryToolByIdInput,
-    output: ToolResponseDto.QueryToolByIdResponse,
+    output: ToolResponseSchema.nullable(),
   })
   async queryToolById(@Input() id: string) {
-    this.logger.info(`Querying tool with id ${id}`);
+    this.logger.info(`input=${JSON.stringify({ id })}`);
 
     const tool = await this.queryToolByIdUseCase.execute(id);
 
-    return tool ? this.toolFormatter.toToolResponse(tool) : null;
+    this.logger.info(`completed found=${Boolean(tool)}`);
+    return tool ? toToolResponse(tool) : null;
   }
 }

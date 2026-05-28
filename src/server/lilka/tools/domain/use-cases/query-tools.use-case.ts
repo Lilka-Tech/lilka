@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { ToolQueryFilter } from '../dtos/tool.dto';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolRepository } from '../repositories/tool.repository';
+import type { ToolQueryFilter } from '../types/tool.types';
 
 @Injectable()
 export class QueryToolsUseCase {

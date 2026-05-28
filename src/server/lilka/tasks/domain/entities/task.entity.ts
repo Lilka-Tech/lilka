@@ -4,7 +4,7 @@ import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.e
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
-import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../dtos/task.dto';
+import type { AgentVersionSnapshot, StepExecutionRecord, TaskStatus, TaskType } from '../types/task.types';
 
 @Entity()
 export class TaskEntity {

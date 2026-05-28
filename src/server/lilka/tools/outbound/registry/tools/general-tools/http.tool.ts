@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { HttpFetchContract } from '@server/lilka/tools/domain/contracts/http-fetch.contract';
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
 import { HttpValidationService } from '@server/lilka/tools/domain/services/http-validation.service';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 
 const HTTP_REQUEST_TIMEOUT_MS = 30_000;
 

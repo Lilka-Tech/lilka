@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
-import type { ToolDefinition } from '../../domain/dtos/tool.dto';
+import type { ToolDefinition } from '../../domain/types/tool.types';
 import { SubagentTools } from '../registry/tools/ai-specific-tools/subagent.config';
 import { DirToolsProvider } from '../registry/tools/file-system-tools/dir.config';
 import { FileOpsToolsProvider } from '../registry/tools/file-system-tools/file-ops.config';

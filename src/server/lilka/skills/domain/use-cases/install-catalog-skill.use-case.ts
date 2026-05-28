@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { InstallCatalogSkillInput, InstallCatalogSkillOutput } from '../dtos/skill-catalog.dto';
 import { SkillCatalogService } from '../services/skill-catalog.service';
+import type { InstallCatalogSkillInput, InstallCatalogSkillOutput } from '../types/skill-catalog.types';
 
 @Injectable()
 export class InstallCatalogSkillUseCase {

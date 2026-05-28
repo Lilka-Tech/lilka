@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'bun:test';
-import { OPENROUTER_PROVIDER_MAP, OpenRouterProviderMap } from '@/server/lilka/models/outbound/seed/openrouter-provider-map.config';
+import { OpenRouterProviderMap } from '@/server/lilka/models/outbound/seed/openrouter-provider-map.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('OpenRouter Provider Map', () => {
   it('maps openai to openai', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.OPENAI]).toBe('openai');
+    expect(OpenRouterProviderMap.toId(ProviderName.OPENAI, 'gpt-4o')).toBe('openai/gpt-4o');
   });
 
   it('maps anthropic to anthropic', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.ANTHROPIC]).toBe('anthropic');
+    expect(OpenRouterProviderMap.toId(ProviderName.ANTHROPIC, 'claude-sonnet-4')).toBe('anthropic/claude-sonnet-4');
   });
 
   it('maps google to google', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.GOOGLE]).toBe('google');
+    expect(OpenRouterProviderMap.toId(ProviderName.GOOGLE, 'gemini-2.5-pro')).toBe('google/gemini-2.5-pro');
   });
 
   it('maps mistral to mistralai', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.MISTRAL]).toBe('mistralai');
+    expect(OpenRouterProviderMap.toId(ProviderName.MISTRAL, 'mistral-large-latest')).toBe('mistralai/mistral-large-latest');
   });
 
   it('maps grok to x-ai', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.GROK]).toBe('x-ai');
+    expect(OpenRouterProviderMap.toId(ProviderName.GROK, 'grok-4')).toBe('x-ai/grok-4');
   });
 
   it('does not map local providers', () => {
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.OLLAMA]).toBeUndefined();
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.LMSTUDIO]).toBeUndefined();
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.LLAMACPP]).toBeUndefined();
-    expect(OPENROUTER_PROVIDER_MAP[ProviderName.VLLM]).toBeUndefined();
+    expect(OpenRouterProviderMap.toId(ProviderName.OLLAMA, 'llama3')).toBeNull();
+    expect(OpenRouterProviderMap.toId(ProviderName.LMSTUDIO, 'local-model')).toBeNull();
+    expect(OpenRouterProviderMap.toId(ProviderName.LLAMACPP, 'local-model')).toBeNull();
+    expect(OpenRouterProviderMap.toId(ProviderName.VLLM, 'local-model')).toBeNull();
   });
 });
 

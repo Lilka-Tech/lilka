@@ -6,6 +6,8 @@ import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
+import { TaskExecutionEventMapper } from './task-execution-event-mapper.service';
+import { TaskLiveEventService } from './task-live-event.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 
 @Injectable()
@@ -15,6 +17,8 @@ export class TaskStepTraversalService {
     private readonly agencyService: AgencyContract,
     private readonly cancellationHandler: TaskCancellationHandler,
     private readonly progressPublisher: TaskProgressPublisher,
+    private readonly liveEvents: TaskLiveEventService,
+    private readonly eventMapper: TaskExecutionEventMapper,
     private readonly prep: StepPreparationService,
     private readonly state: StepStateManager,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
@@ -135,12 +139,25 @@ export class TaskStepTraversalService {
         input,
         inputSource,
         abortSignal,
+        onChunk: (chunk) => {
+          const event = this.eventMapper.fromMessageChunk(taskId, step.id, chunk);
+          if (event) this.liveEvents.publish(taskId, event);
+        },
       }),
       taskId,
       abortSignal,
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     this.accumulateUsage(result.usage, usage);
+    this.liveEvents.publish(
+      taskId,
+      this.eventMapper.messageFinished({
+        taskId,
+        stepId: step.id,
+        messageId: result.messageId,
+        usage: result.usage,
+      }),
+    );
     return result.output;
   }
 

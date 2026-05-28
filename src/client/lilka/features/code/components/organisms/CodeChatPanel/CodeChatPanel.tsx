@@ -20,8 +20,8 @@ import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { getFileContextsFromDataTransfer, useAttachments } from '@/client/lilka/hooks/useAttachments';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 const CODE_CHAT_SIDE_MIN_WIDTH = 320;
 const CODE_CHAT_SIDE_MAX_WIDTH = 680;

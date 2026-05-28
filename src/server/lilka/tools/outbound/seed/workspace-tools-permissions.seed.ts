@@ -1,11 +1,12 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
-import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 
@@ -40,9 +41,9 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
 
       const existing = await this.toolCallPermissionRepo.findOne({
         where: {
-          agentId: defaultAgent.id as any,
+          agentId: defaultAgent.id,
           kind: ToolCallPermissionKind.TOOL,
-          toolId: toolEntity.id as any,
+          toolId: toolEntity.id as UUID,
         },
       });
       if (existing) continue;
@@ -50,8 +51,8 @@ export class WorkspaceToolsPermissionsSeed implements OnApplicationBootstrap {
       await this.giveToolCallPermissionUseCase.execute({
         agentId: defaultAgent.id,
         kind: ToolCallPermissionKind.TOOL,
-        toolId: toolEntity.id,
-      });
+        toolId: toolEntity.id as UUID,
+      } as ToolCallPermissionEntity);
     }
   }
 }

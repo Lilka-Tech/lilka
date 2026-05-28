@@ -1,7 +1,7 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
+import type { LilkaPackage } from '../../domain/types/package.types';
 import { ExportAgencyUseCase } from '../../domain/use-cases/export-agency.use-case';
 import { ExportAgentUseCase } from '../../domain/use-cases/export-agent.use-case';
 import { ExportSkillUseCase } from '../../domain/use-cases/export-skill.use-case';

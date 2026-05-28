@@ -7,10 +7,6 @@ function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {} } as any;
 }
 
-function createMessageStream() {
-  return { publishTaskMessageChunk: () => {} } as any;
-}
-
 function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
@@ -56,7 +52,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
         queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
       } as any,
       createStepContext(),
-      createMessageStream(),
       {
         resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
       } as any,
@@ -139,7 +134,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
         }),
       } as any,
       createStepContext(),
-      createMessageStream(),
       resolver,
       { resolve: async () => [] } as any,
       createStreamCollector(),
@@ -200,7 +194,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
         },
       } as any,
       createStepContext({ agentId: 'a' }),
-      createMessageStream(),
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),

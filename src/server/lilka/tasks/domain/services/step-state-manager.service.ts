@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ExecutableAgencyStep, ExecutionRuntime } from '../../domain/use-cases/types';
-import type { StepExecutionRecord } from '../dtos/task.dto';
+import type { StepExecutionRecord } from '../types/task.types';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 
 @Injectable()
@@ -33,6 +33,7 @@ export class StepStateManager {
       completedAt: new Date().toISOString(),
     });
     await runtime.persist({ stepId: step.id, stepExecutions: runtime.stepExecutions });
+    this.progressPublisher.publishStepFailed(runtime.task.id, step, attempt, error);
   }
 
   async markQualityGateValidation(runtime: ExecutionRuntime, step: ExecutableAgencyStep, attempt: number, passed: boolean, feedback: string): Promise<void> {

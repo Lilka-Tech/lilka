@@ -2,8 +2,39 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
-import type { TriggerCreateData, TriggerUpdateData } from '../dtos/trigger.dto';
+import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TriggerEntity } from '../entities/trigger.entity';
+
+export type TriggerCreateData = {
+  type: TriggerType;
+  name?: string;
+  folderPath?: string;
+  agencyId: string;
+  isActive: boolean;
+  watchForAdditions?: boolean;
+  watchForModifications?: boolean;
+  filePattern?: string;
+  cronExpression?: string;
+  timezone?: string;
+  webhookSlug?: string;
+  webhookSecret?: string;
+};
+
+export type TriggerUpdateData = {
+  id: string;
+  type?: TriggerType;
+  name?: string | null;
+  folderPath?: string | null;
+  agencyId?: string;
+  isActive?: boolean;
+  watchForAdditions?: boolean;
+  watchForModifications?: boolean;
+  filePattern?: string | null;
+  cronExpression?: string | null;
+  timezone?: string | null;
+  webhookSlug?: string | null;
+  webhookSecret?: string | null;
+};
 
 const UPDATABLE_FIELDS = [
   'type',

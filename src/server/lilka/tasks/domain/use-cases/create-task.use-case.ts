@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { CreateTaskInput } from '../dtos/task.dto';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
+import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
 
 /**

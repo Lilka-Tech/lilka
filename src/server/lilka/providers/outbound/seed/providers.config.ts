@@ -1,4 +1,11 @@
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
+
+export type ProviderSeedConfig = {
+  name: ProviderName | string;
+  baseUrl: string;
+  authFields?: ProviderAuthField[];
+};
 
 export const OPENCODE_CONFIG = {
   name: ProviderName.OPENCODE,
@@ -79,4 +86,4 @@ export const ALL_PROVIDER_CONFIGS = [
   HUGGINGFACE_CONFIG,
   LMSTUDIO_CONFIG,
   OLLAMA_CONFIG,
-];
+] satisfies ProviderSeedConfig[];

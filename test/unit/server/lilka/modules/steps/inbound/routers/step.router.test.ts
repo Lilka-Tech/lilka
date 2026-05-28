@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { StepFormatter } from '@/server/lilka/steps/inbound/formatters/step.formatter';
+import { toStepPagedListResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { StepRouter } from '@/server/lilka/steps/inbound/routers/step.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -19,7 +19,6 @@ describe('StepRouter', () => {
       total: 1,
     } as any;
 
-    const formatter = new StepFormatter();
     const router = new StepRouter(
       createPinoLoggerMock() as any,
       { execute: async () => result } as any, // queryStepsUseCase
@@ -28,10 +27,9 @@ describe('StepRouter', () => {
       { execute: async () => ({}) } as any, // createStepUseCase
       { execute: async () => null } as any, // updateStepUseCase
       { execute: async () => ({}) } as any, // deleteStepUseCase
-      formatter,
     );
 
     const output = await router.querySteps();
-    expect(output).toEqual(formatter.toStepPagedListResponse(result));
+    expect(output).toEqual(toStepPagedListResponse(result));
   });
 });

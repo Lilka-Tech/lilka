@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { LinkProfileInput } from '../dtos/user-profile.dto';
 import type { UserProfileEntity } from '../entities/user-profile.entity';
 import { GetOrCreateUserProfileUseCase } from '../use-cases/get-or-create-user-profile.use-case';
-import { LinkUserProfileUseCase } from '../use-cases/link-user-profile.use-case';
+import { type LinkProfileData, LinkUserProfileUseCase } from '../use-cases/link-user-profile.use-case';
 import { UnlinkUserProfileUseCase } from '../use-cases/unlink-user-profile.use-case';
 
 @Injectable()
@@ -20,7 +19,7 @@ export class UserProfileService {
     return this.getOrCreateUserProfileUseCase.execute();
   }
 
-  async linkProfile(data: LinkProfileInput): Promise<UserProfileEntity> {
+  async linkProfile(data: LinkProfileData): Promise<UserProfileEntity> {
     this.logger.info(`input=auth0Id="${data.auth0Id}", email="${data.email}"`);
     return this.linkUserProfileUseCase.execute(data);
   }

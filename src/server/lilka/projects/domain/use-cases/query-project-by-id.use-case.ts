@@ -22,7 +22,8 @@ export class QueryProjectByIdUseCase {
   }
 
   async execute(id: string): Promise<Result<ProjectWithConversations | null>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, async () => {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    const result = await ResultHelper.execute(async () => {
       const project = await this.projectRepository.findById(id);
       if (!project) {
         return null;
@@ -31,5 +32,7 @@ export class QueryProjectByIdUseCase {
       const conversationIds = await this.conversationProjectContract.findConversationIdsByProjectId(id);
       return { project, conversationIds };
     });
+    this.logger.info('completed');
+    return result;
   }
 }

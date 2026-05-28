@@ -2,7 +2,7 @@ import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import type { PackageCommand } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageCommand } from '@/server/lilka/packages/domain/types/package.types';
 import { CommandImporterContract } from '../../domain/contracts/command-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
 

@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
-import type { TriggerUpdateData } from '../dtos/trigger.dto';
 import { TriggerEntity } from '../entities/trigger.entity';
-import { TriggerRepository } from '../repositories/trigger.repository';
+import { TriggerRepository, type TriggerUpdateData } from '../repositories/trigger.repository';
 
 @Injectable()
 export class UpdateTriggerUseCase {

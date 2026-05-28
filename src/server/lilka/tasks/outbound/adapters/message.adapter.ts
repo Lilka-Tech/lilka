@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { MessageContract } from '../../domain/contracts/message.contract';
-import type { TaskStepMessageInput, TaskStepMessageResult } from '../../domain/dtos/task.dto';
+import type { TaskStepMessageInput, TaskStepMessageResult } from '../../domain/types/task.types';
 
 @Injectable()
 export class MessageAdapter implements MessageContract {

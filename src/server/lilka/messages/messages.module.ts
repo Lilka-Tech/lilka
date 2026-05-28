@@ -23,17 +23,15 @@ import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.cont
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
-import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
-import { MessageStreamService } from './domain/services/message-stream.service';
+import { ConversationTitleService } from './domain/services/conversation-title.service';
+import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
+import { MessageQueryService } from './domain/services/message-query.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
-import { GenerateConversationTitleUseCase } from './domain/use-cases/generate-conversation-title.use-case';
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
-import { GetMessagesByTaskUseCase } from './domain/use-cases/get-messages-by-task.use-case';
-import { SubscribeTaskMessagesUseCase } from './domain/use-cases/subscribe-task-messages.use-case';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
@@ -47,6 +45,7 @@ import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
+import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 
 @Module({
   imports: [
@@ -65,17 +64,16 @@ import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
     CustomOpenAiCompatibleProviderFactory,
     MessagesRepository,
     GenerateConversationStreamUseCase,
-    GenerateConversationTitleUseCase,
     GenerateTaskStepMessageUseCase,
-    SubscribeTaskMessagesUseCase,
     UpdateMessageUseCase,
-    GetMessagesByTaskUseCase,
-    MessageStreamService,
     AssistantStreamCollectorService,
+    ConversationTitleService,
+    MessageQueryService,
     LocalAttachmentResolverService,
     UserPromptParserService,
     PromptDirectiveResolverService,
     ToolSetBuilderService,
+    AiStreamMapper,
     MessageRouter,
 
     { provide: AiContract, useClass: AiAdapter },
@@ -90,14 +88,6 @@ import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [
-    GenerateConversationStreamUseCase,
-    GenerateConversationTitleUseCase,
-    GenerateTaskStepMessageUseCase,
-    SubscribeTaskMessagesUseCase,
-    UpdateMessageUseCase,
-    GetMessagesByTaskUseCase,
-    SubagentExecutorContract,
-  ],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService],
 })
 export class MessagesModule {}

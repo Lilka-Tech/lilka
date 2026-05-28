@@ -7,8 +7,8 @@ import {
   taskLabel,
   toShortId,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 /**
  * Unit tests for AgencyKanbanPane component logic.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import fc from 'fast-check';
-import type { AgencyVersionItemResponse } from '@/server/lilka/agency-versions/inbound/response-dtos/agency-version.response-dto';
+import type { AgencyVersionItemResponse } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 
 /**
  * Property 7: Kanban header displays correct agency information

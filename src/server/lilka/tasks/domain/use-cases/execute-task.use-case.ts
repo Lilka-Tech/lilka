@@ -1,19 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
-import type { AgentVersionSnapshot, TaskProgressChunk, TaskUpdatePayload } from '../dtos/task.dto';
 import { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
+import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
-import { TaskStreamService } from '../services/task-stream.service';
+import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
 class TaskCancelledError extends Error {
@@ -32,7 +31,7 @@ export class ExecuteTaskUseCase {
     private readonly agencyService: AgencyContract,
     private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     private readonly abortRegistry: TaskAbortRegistryService,
-    private readonly stream: TaskStreamService,
+    private readonly liveEvents: TaskLiveEventService,
     private readonly agencyVersionQuery: AgencyVersionQueryContract,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly stepPrep: StepPreparationService,
@@ -51,7 +50,6 @@ export class ExecuteTaskUseCase {
     const abortController = this.abortRegistry.register(task.id);
     const startedAt = Date.now();
     const usage = { tokensIn: 0, tokensOut: 0, costUsd: null as number | null };
-    let terminalChunk: TaskProgressChunk = { taskId: task.id, type: ConversationMessageType.DONE };
 
     try {
       const output = await this.runExecution(task, usage, abortController.signal);
@@ -70,10 +68,9 @@ export class ExecuteTaskUseCase {
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) {
           this.taskLifecycleNotifier.notifyUpdated(refreshed);
-          this.stream.publish(refreshed);
+          this.liveEvents.publishTask(refreshed);
         }
         this.logger.info(`Task ${task.id} cancelled`);
-        terminalChunk = { taskId: task.id, type: ConversationMessageType.DONE };
       } else {
         const errorMessage = err instanceof Error ? err.stack || err.message : String(err);
         this.logger.error(`Task ${task.id} failed: ${errorMessage}`);
@@ -84,14 +81,15 @@ export class ExecuteTaskUseCase {
           this.logger.error(`Failed to update task ${task.id} status to failed: ${updateErr}`);
         }
 
-        terminalChunk = {
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.failed',
+          type: 'error',
           taskId: task.id,
-          type: ConversationMessageType.ERROR,
           error: err instanceof Error ? err.message : String(err),
-        };
+        });
       }
     } finally {
-      this.stream.publishChunk(terminalChunk);
       this.abortRegistry.unregister(task.id);
     }
     this.logger.info(`completed`);
@@ -108,7 +106,26 @@ export class ExecuteTaskUseCase {
     const refreshed = await this.repo.findById(task.id);
     if (refreshed) {
       this.taskLifecycleNotifier.notifyUpdated(refreshed);
-      this.stream.publish(refreshed);
+      this.liveEvents.publishTask(refreshed);
+      if (status === TaskStatus.COMPLETED) {
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.completed',
+          type: 'done',
+          taskId: task.id,
+          status,
+          output: output ?? refreshed.output ?? null,
+        });
+      } else if (status === TaskStatus.CANCELLED) {
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.cancelled',
+          type: 'done',
+          taskId: task.id,
+          status,
+          output: output ?? refreshed.output ?? null,
+        });
+      }
     }
     this.logger.info(`completed`);
   }
@@ -176,7 +193,7 @@ export class ExecuteTaskUseCase {
     const refreshed = await this.repo.update(input);
     if (refreshed) {
       this.taskLifecycleNotifier.notifyUpdated(refreshed);
-      this.stream.publish(refreshed);
+      this.liveEvents.publishTask(refreshed);
     }
     return refreshed;
   }

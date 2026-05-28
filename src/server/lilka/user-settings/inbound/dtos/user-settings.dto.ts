@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import type { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
+
+export const UpdateUserSettingsSchema = z.object({
+  id: z.uuid(),
+  toolExecutionMode: z.nativeEnum(ToolExecutionMode).optional(),
+  enableStreaming: z.boolean().optional(),
+  defaultTemperature: z.number().min(0).max(2).optional(),
+  defaultMaxTokens: z.number().int().positive().optional(),
+  defaultTopP: z.number().min(0).max(1).optional(),
+  defaultPresencePenalty: z.number().min(-2).max(2).optional(),
+  defaultFrequencyPenalty: z.number().min(-2).max(2).optional(),
+  defaultTimeout: z.number().int().positive().optional(),
+});
+
+export const AddModelPreferenceSchema = z.object({
+  settingsId: z.uuid(),
+  purpose: z.nativeEnum(ModelPurpose),
+  modelId: z.uuid(),
+});
+
+export const RemoveModelPreferenceSchema = z.object({
+  preferenceId: z.uuid(),
+  settingsId: z.uuid(),
+});
+
+export const QueryUserSettingsSchema = z.uuid().optional();
+export const QueryModelPreferencesSchema = z.uuid();
+
+export const UserSettingsResponseSchema = z.object({
+  id: z.uuid(),
+  toolExecutionMode: z.nativeEnum(ToolExecutionMode),
+  enableStreaming: z.boolean(),
+  defaultTemperature: z.number().nullable(),
+  defaultMaxTokens: z.number().nullable(),
+  defaultTopP: z.number().nullable(),
+  defaultPresencePenalty: z.number().nullable(),
+  defaultFrequencyPenalty: z.number().nullable(),
+  defaultTimeout: z.number(),
+});
+
+export const ModelPreferenceResponseSchema = z.object({
+  id: z.uuid(),
+  purpose: z.nativeEnum(ModelPurpose),
+  modelId: z.uuid().nullable(),
+  settingsId: z.uuid(),
+});
+
+export const ModelPreferenceListResponseSchema = ModelPreferenceResponseSchema.array();
+export const RemoveModelPreferenceResponseSchema = z.boolean();
+
+export type UpdateUserSettingsInput = z.infer<typeof UpdateUserSettingsSchema>;
+export type AddModelPreferenceInput = z.infer<typeof AddModelPreferenceSchema>;
+export type RemoveModelPreferenceInput = z.infer<typeof RemoveModelPreferenceSchema>;
+export type UserSettingsResponse = z.infer<typeof UserSettingsResponseSchema>;
+export type ModelPreferenceResponse = z.infer<typeof ModelPreferenceResponseSchema>;
+
+export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettingsResponse {
+  return {
+    id: entity.id,
+    toolExecutionMode: entity.toolExecutionMode,
+    enableStreaming: entity.enableStreaming,
+    defaultTemperature: entity.defaultTemperature ?? null,
+    defaultMaxTokens: entity.defaultMaxTokens ?? null,
+    defaultTopP: entity.defaultTopP ?? null,
+    defaultPresencePenalty: entity.defaultPresencePenalty ?? null,
+    defaultFrequencyPenalty: entity.defaultFrequencyPenalty ?? null,
+    defaultTimeout: entity.defaultTimeout,
+  };
+}
+
+export function toModelPreferenceResponse(entity: ModelPreferenceEntity, settingsId: string): ModelPreferenceResponse {
+  return {
+    id: entity.id,
+    purpose: entity.purpose as ModelPurpose,
+    modelId: entity.model?.id ?? null,
+    settingsId: entity.userSettings?.id ?? settingsId,
+  };
+}
+
+export function toModelPreferenceListResponse(entities: ModelPreferenceEntity[], settingsId: string): ModelPreferenceResponse[] {
+  return entities.map((entity) => toModelPreferenceResponse(entity, settingsId));
+}

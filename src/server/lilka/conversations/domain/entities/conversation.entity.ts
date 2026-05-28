@@ -17,11 +17,7 @@ export class ConversationEntity {
   @Column({ type: 'varchar', default: ConversationSurface.CHAT })
   surface!: ConversationSurface;
 
-  @OneToMany(
-    'MessageEntity',
-    'conversation',
-    { cascade: ['insert'], onDelete: 'CASCADE' },
-  )
+  @OneToMany('MessageEntity', 'conversation', { cascade: ['insert'], onDelete: 'CASCADE' })
   messages?: Relation<Array<{ createdAt: Date; conversation?: unknown }>>;
 
   @Column({ nullable: true })

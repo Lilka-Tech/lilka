@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -46,7 +47,7 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     this.register(
       'update_agent',
       async ({ id, name, description, systemPrompt }: { id: string; name?: string; description?: string; systemPrompt?: string }) => {
-        const agent = await this.updateAgentUseCase.execute(id, {
+        const agent = await this.updateAgentUseCase.execute(id as UUID, {
           name,
           description,
           systemPrompt,
@@ -60,8 +61,8 @@ export class AgentWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('delete_agent', async ({ id }: { id: string }) => {
-      const agent = await this.queryAgentByIdUseCase.execute(id);
-      await this.deleteAgentUseCase.execute(id);
+      const agent = await this.queryAgentByIdUseCase.execute(id as UUID);
+      await this.deleteAgentUseCase.execute(id as UUID);
       return WorkspaceToolResultHelper.build('agent', 'deleted', {
         id,
         name: agent?.name,

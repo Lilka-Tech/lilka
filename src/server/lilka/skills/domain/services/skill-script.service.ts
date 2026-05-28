@@ -4,9 +4,9 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
-import type { ManifestScript } from '../dtos/skill.dto';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
+import type { ManifestScript } from '../types/skill.types';
 import { SkillFileSyncService } from './skill-file-sync.service';
 
 export type { ManifestScript };

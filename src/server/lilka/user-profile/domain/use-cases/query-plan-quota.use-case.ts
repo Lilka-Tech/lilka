@@ -1,13 +1,32 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { UserPlan } from '@/server/shared/enums/auth/user-plan.enum';
+import { UserPlan } from '@/server/shared/enums/auth/user-plan.enum';
 import { TaskUsageQueryContract } from '../contracts/task-usage-query.contract';
-import { PLAN_LIMITS } from '../dtos/user-profile.dto';
 import { GetOrCreateUserProfileUseCase } from './get-or-create-user-profile.use-case';
+
+type PlanLimits = { executionsPerMonth: number; tokensPerMonth: number; costUsdPerMonth: number };
+
+const PLAN_LIMITS: Record<UserPlan, PlanLimits> = {
+  [UserPlan.FREE]: {
+    executionsPerMonth: 50,
+    tokensPerMonth: 100_000,
+    costUsdPerMonth: 5,
+  },
+  [UserPlan.PRO]: {
+    executionsPerMonth: 500,
+    tokensPerMonth: 2_000_000,
+    costUsdPerMonth: 50,
+  },
+  [UserPlan.TEAM]: {
+    executionsPerMonth: 2000,
+    tokensPerMonth: 10_000_000,
+    costUsdPerMonth: 200,
+  },
+};
 
 export interface PlanQuotaResult {
   plan: UserPlan;
-  limits: { executionsPerMonth: number; tokensPerMonth: number; costUsdPerMonth: number };
+  limits: PlanLimits;
   usage: { executions: number; tokensTotal: number; costUsdTotal: number };
   percentages: { executions: number; tokens: number; costUsd: number };
   periodStart: Date;
@@ -33,7 +52,7 @@ export class QueryPlanQuotaUseCase {
   async execute(): Promise<PlanQuotaResult> {
     this.logger.info('input={}');
     const profile = await this.getOrCreateUserProfileUseCase.execute();
-    const plan = profile.plan ?? 'free';
+    const plan = profile.plan ?? UserPlan.FREE;
     const limits = PLAN_LIMITS[plan];
 
     const now = new Date();

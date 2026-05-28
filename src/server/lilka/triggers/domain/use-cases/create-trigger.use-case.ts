@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
-import type { TriggerCreateData } from '../dtos/trigger.dto';
 import { TriggerEntity } from '../entities/trigger.entity';
-import { TriggerRepository } from '../repositories/trigger.repository';
+import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';
 
 @Injectable()
 export class CreateTriggerUseCase {
@@ -29,7 +29,7 @@ export class CreateTriggerUseCase {
 
   private normalize(data: TriggerCreateData): TriggerCreateData {
     const name = data.name?.trim() || this.defaultName(data.type);
-    if (data.type !== 'webhook') return { ...data, name };
+    if (data.type !== TriggerType.WEBHOOK) return { ...data, name };
     return {
       ...data,
       name,
@@ -39,8 +39,8 @@ export class CreateTriggerUseCase {
   }
 
   private defaultName(type: TriggerCreateData['type']): string {
-    if (type === 'cron') return 'Cron trigger';
-    if (type === 'webhook') return 'Webhook trigger';
+    if (type === TriggerType.CRON) return 'Cron trigger';
+    if (type === TriggerType.WEBHOOK) return 'Webhook trigger';
     return 'File trigger';
   }
 }

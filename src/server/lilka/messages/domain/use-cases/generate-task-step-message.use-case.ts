@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import type {
   AssistantGenerationResult,
   LocalAttachmentRef,
+  MessageStreamChunk,
   ParsedUserPrompt,
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
@@ -14,7 +15,6 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
-import { MessageStreamService, type TaskMessageStreamChunk } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
@@ -27,7 +27,6 @@ export class GenerateTaskStepMessageUseCase {
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
     private readonly stepContextService: StepContextContract,
-    private readonly messageStream: MessageStreamService,
     private readonly promptDirectiveResolver: PromptDirectiveResolverService,
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
@@ -43,6 +42,7 @@ export class GenerateTaskStepMessageUseCase {
     attachments?: LocalAttachmentRef[];
     context?: WorkspaceContext;
     abortSignal?: AbortSignal;
+    onChunk?: (chunk: MessageStreamChunk) => void;
   }): Promise<{ messageId: string; output: string; usage?: AssistantGenerationResult['usage'] }> {
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
@@ -59,38 +59,44 @@ export class GenerateTaskStepMessageUseCase {
     let partialText = '';
     let assistantPersisted = false;
 
+    const step = await this.stepContextService.queryTaskStepContext(input.stepId);
+    const agent = await this.agentService.queryAgentById(step.agentId);
+    this.logger.info(
+      `Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`,
+    );
+
+    const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.input);
+
+    const taskPrompt = this.formatTaskPrompt({
+      userPrompt: resolvedPrompt.prompt,
+      stepName: step.name,
+      stepDescription: step.description,
+      inputSource: input.inputSource,
+    });
+
+    const model = agent.model;
+    const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);
+
+    const userSettings = await this.userSettingsService.getOrCreateDefault();
+    const parsedPrompt = [
+      ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
+      ...resolvedPrompt.parts,
+      ...attachmentParts,
+    ];
+
+    await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, input.stepId as UUID, parsedPrompt);
+
+    this.logger.info(
+      `Prepared task prompt: ${JSON.stringify({
+        taskId: input.taskId,
+        stepId: input.stepId,
+        parts: parsedPrompt.length,
+        directiveParts: resolvedPrompt.parts.length,
+        attachmentParts: attachmentParts.length,
+      })}`,
+    );
+
     try {
-      const step = await this.stepContextService.queryTaskStepContext(input.stepId);
-      const agent = await this.agentService.queryAgentById(step.agentId);
-      this.logger.info(`Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`);
-
-      const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.input);
-      const taskPrompt = this.formatTaskPrompt({
-        userPrompt: resolvedPrompt.prompt,
-        stepName: step.name,
-        stepDescription: step.description,
-        inputSource: input.inputSource,
-      });
-      const model = agent.model;
-      const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);
-
-      const userSettings = await this.userSettingsService.getOrCreateDefault();
-      const parsedPrompt = [
-        ...(input.content ? this.parseContentParts(input.content, taskPrompt) : this.userPromptParser.parse(taskPrompt)),
-        ...resolvedPrompt.parts,
-        ...attachmentParts,
-      ];
-      await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, input.stepId as UUID, parsedPrompt);
-      this.logger.info(
-        `Prepared task prompt: ${JSON.stringify({
-          taskId: input.taskId,
-          stepId: input.stepId,
-          parts: parsedPrompt.length,
-          directiveParts: resolvedPrompt.parts.length,
-          attachmentParts: attachmentParts.length,
-        })}`,
-      );
-
       resultStream = this.aiContract.generateStream({
         agent,
         userSettings,
@@ -104,21 +110,13 @@ export class GenerateTaskStepMessageUseCase {
 
       const generation = await this.streamCollector.collect(
         resultStream,
-        (chunk) => this.messageStream.publishTaskMessageChunk(input.taskId, { ...chunk, taskId: input.taskId, stepId: input.stepId }),
+        (chunk) => input.onChunk?.(chunk),
         (text) => {
           partialText += text;
         },
       );
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, generation);
       assistantPersisted = true;
-      this.messageStream.publishTaskMessageChunk(input.taskId, {
-        type: 'finish',
-        taskId: input.taskId,
-        stepId: input.stepId,
-        messageId: assistantMessage.id,
-        finishReason: generation.finishReason,
-        totalUsage: generation.usage,
-      } as TaskMessageStreamChunk);
 
       this.logger.info(
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
@@ -128,12 +126,6 @@ export class GenerateTaskStepMessageUseCase {
       if (!assistantPersisted && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, { text: partialText, streamParts: [] });
       }
-      this.messageStream.publishTaskMessageChunk(input.taskId, {
-        type: 'error',
-        taskId: input.taskId,
-        stepId: input.stepId,
-        error: this.errorMessage(error),
-      } as TaskMessageStreamChunk);
       this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
       throw error;
     } finally {

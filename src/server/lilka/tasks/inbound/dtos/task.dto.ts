@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
+import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
 
 export namespace TaskDto {
   export const TaskTypeEnum = z.nativeEnum(TaskType);
@@ -77,7 +78,8 @@ export namespace TaskDto {
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid() });
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
-  export const SubscriptionTaskProgressInput = z.object({ taskId: z.uuid() });
+  export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });
+  export const SubscriptionTaskExecutionEventsInput = z.object({ taskId: z.uuid() });
   export const QueryAgentUsageInput = z.object({
     agentId: z.uuid(),
     days: z.number().int().positive().max(90).default(7),
@@ -88,18 +90,35 @@ export namespace TaskDto {
     costUsdTotal: z.number(),
     durationMsAvg: z.number().nullable(),
   });
-  export const TaskProgressChunk = z.object({
-    taskId: z.string(),
-    stepId: z.string().optional(),
-    stepName: z.string().optional(),
-    agentName: z.string().optional(),
-    type: z.nativeEnum(ConversationMessageType),
-    error: z.string().optional(),
-    passed: z.boolean().optional(),
-    feedback: z.string().optional(),
-    attempt: z.number().optional(),
-    maxRetries: z.number().optional(),
-    returnToStepId: z.string().optional(),
+  export const TaskResponse = z.object({
+    id: z.string(),
+    type: TaskTypeEnum,
+    status: TaskStatusEnum,
+    input: z.string().nullable(),
+    output: z.string().nullable().optional(),
+    agencyId: z.string().nullable().optional(),
+    stepId: z.string().nullable().optional(),
+    commandId: z.string().nullable().optional(),
+    agentId: z.string().nullable().optional(),
+    targetStepId: z.string().nullable().optional(),
+    dependsOnTaskId: z.string().nullable().optional(),
+    completedStepIds: z.string().array().nullish(),
+    stepExecutions: StepExecutionRecord.array().nullish(),
+    agencyVersionId: z.string().nullable().optional(),
+    agencyVersionLabel: z.string().nullable().optional(),
+    agentVersions: AgentVersionSnapshot.array().nullish(),
+    tokensIn: z.number().nullable().optional(),
+    tokensOut: z.number().nullable().optional(),
+    costUsd: z.number().nullable().optional(),
+    durationMs: z.number().nullable().optional(),
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce.date().optional(),
+  });
+  export const TaskExecutionTimeline = z.object({
+    task: TaskResponse,
+    messages: z.array(TaskExecutionMessageSchema),
+    events: z.array(TaskExecutionEventSchema).default([]),
+    isLive: z.boolean(),
   });
 }
 
@@ -121,8 +140,47 @@ export const MutationStartTaskInput = TaskDto.MutationStartTaskInput;
 export const QueryTaskByIdInput = TaskDto.QueryTaskByIdInput;
 export const QueryTasksByAgencyInput = TaskDto.QueryTasksByAgencyInput;
 export const QueryTasksByStatusInput = TaskDto.QueryTasksByStatusInput;
-export const SubscriptionTaskProgressInput = TaskDto.SubscriptionTaskProgressInput;
+export const QueryTaskExecutionTimelineInput = TaskDto.QueryTaskExecutionTimelineInput;
+export const SubscriptionTaskExecutionEventsInput = TaskDto.SubscriptionTaskExecutionEventsInput;
 export const QueryTasksInput = TaskDto.QueryTasksInput;
 export const QueryAgentUsageInput = TaskDto.QueryAgentUsageInput;
 export const QueryAgentUsageOutput = TaskDto.QueryAgentUsageOutput;
-export const TaskProgressChunkSchema = TaskDto.TaskProgressChunk;
+export const TaskResponseSchema = TaskDto.TaskResponse;
+export const TaskListResponseSchema = TaskDto.TaskResponse.array();
+export const TaskExecutionEventResponseSchema = TaskExecutionEventSchema;
+export const TaskExecutionTimelineResponseSchema = TaskDto.TaskExecutionTimeline.nullable();
+export const DeleteTaskResponseSchema = z.any();
+
+export type TaskResponse = z.infer<typeof TaskResponseSchema>;
+export type TaskExecutionTimelineResponse = z.infer<typeof TaskExecutionTimelineResponseSchema>;
+
+export function toTaskResponse(entity: TaskEntity): TaskResponse {
+  return {
+    id: entity.id,
+    type: entity.type,
+    status: entity.status,
+    input: entity.input ?? null,
+    output: entity.output ?? null,
+    agencyId: entity.agencyId ?? null,
+    stepId: entity.stepId ?? null,
+    commandId: entity.commandId ?? null,
+    agentId: entity.agentId ?? null,
+    targetStepId: entity.targetStepId ?? null,
+    dependsOnTaskId: entity.dependsOnTaskId ?? null,
+    completedStepIds: entity.completedStepIds ?? null,
+    stepExecutions: entity.stepExecutions ?? null,
+    agencyVersionId: entity.agencyVersionId ?? null,
+    agencyVersionLabel: entity.agencyVersionLabel ?? null,
+    agentVersions: entity.agentVersions ?? null,
+    tokensIn: entity.tokensIn ?? null,
+    tokensOut: entity.tokensOut ?? null,
+    costUsd: entity.costUsd ?? null,
+    durationMs: entity.durationMs ?? null,
+    createdAt: entity.createdAt,
+    updatedAt: entity.updatedAt,
+  };
+}
+
+export function toTaskListResponse(entities: TaskEntity[]): TaskResponse[] {
+  return entities.map((entity) => toTaskResponse(entity));
+}

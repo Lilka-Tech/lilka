@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { ConversationStreamInputSchema, SubscribeTaskMessagesInputSchema } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { ConversationStreamInputSchema } from '@/server/lilka/messages/inbound/dtos/message.dto';
 
 describe('Messages DTOs', () => {
-  it('validates task message subscription input with valid payload', () => {
-    const result = SubscribeTaskMessagesInputSchema.safeParse({
-      taskId: '550e8400-e29b-41d4-a716-446655440000',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects non-uuid taskId', () => {
-    const result = SubscribeTaskMessagesInputSchema.safeParse({
-      taskId: 'not-a-uuid',
-    });
-    expect(result.success).toBe(false);
-  });
-
   it('validates conversation stream input with valid payload', () => {
     const result = ConversationStreamInputSchema.safeParse({
       taskId: '550e8400-e29b-41d4-a716-446655440000',

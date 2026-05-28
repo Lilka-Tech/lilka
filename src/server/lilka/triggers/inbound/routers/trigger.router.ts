@@ -1,22 +1,26 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
-import { z } from 'zod';
-import {
-  type CreateTriggerInput,
-  MutationCreateTriggerInput,
-  MutationUpdateTriggerInput,
-  QueryTriggerByIdInput,
-  QueryValidateCronInput,
-  type UpdateTriggerInput,
-} from '../../domain/dtos/trigger.dto';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from '../../domain/use-cases/delete-trigger.use-case';
 import { QueryTriggerByIdUseCase } from '../../domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '../../domain/use-cases/update-trigger.use-case';
-import { TriggerFormatter } from '../formatters/trigger.formatter';
-import { TriggerResponseDto } from '../response-dtos/trigger.response-dto';
+import {
+  type CreateTriggerInput,
+  DeleteTriggerResponseSchema,
+  MutationCreateTriggerInput,
+  MutationDeleteTriggerInput,
+  MutationUpdateTriggerInput,
+  QueryTriggerByIdInput,
+  QueryValidateCronInput,
+  TriggerListResponseSchema,
+  TriggerResponseSchema,
+  toTriggerListResponse,
+  toTriggerResponse,
+  type UpdateTriggerInput,
+  ValidateCronResponseSchema,
+} from '../dtos/trigger.dto';
 
 @Router({ alias: 'triggerRouter' })
 export class TriggerRouter {
@@ -27,35 +31,36 @@ export class TriggerRouter {
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly updateTriggerUseCase: UpdateTriggerUseCase,
     private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
-    private readonly triggerFormatter: TriggerFormatter,
   ) {}
 
   @Query({
-    output: TriggerResponseDto.QueryTriggersResponse,
+    output: TriggerListResponseSchema,
   })
   async queryTriggers() {
-    this.logger.info('Querying triggers');
+    this.logger.info('input={}');
 
     const triggers = await this.queryTriggersUseCase.execute();
 
-    return this.triggerFormatter.toTriggerListResponse(triggers);
+    this.logger.info(`completed count=${triggers.length}`);
+    return toTriggerListResponse(triggers);
   }
 
   @Query({
     input: QueryTriggerByIdInput,
-    output: TriggerResponseDto.QueryTriggerByIdResponse,
+    output: TriggerResponseSchema.nullable(),
   })
   async queryTriggerById(@Input() data: { id: string }) {
-    this.logger.info(`Querying trigger with id ${data.id}`);
+    this.logger.info(`input=${JSON.stringify(data)}`);
 
     const trigger = await this.queryTriggerByIdUseCase.execute(data.id);
 
-    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+    this.logger.info(`completed found=${Boolean(trigger)}`);
+    return trigger ? toTriggerResponse(trigger) : null;
   }
 
   @Query({
     input: QueryValidateCronInput,
-    output: TriggerResponseDto.QueryValidateCronResponse,
+    output: ValidateCronResponseSchema,
   })
   validateCronExpression(@Input() data: { expression: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
@@ -66,31 +71,33 @@ export class TriggerRouter {
 
   @Mutation({
     input: MutationCreateTriggerInput,
-    output: TriggerResponseDto.MutationCreateTriggerResponse,
+    output: TriggerResponseSchema,
   })
   async createTrigger(@Input() data: CreateTriggerInput) {
-    this.logger.info(`Creating trigger for agency ${data.agencyId}`);
+    this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
 
     const trigger = await this.createTriggerUseCase.execute(data);
 
-    return this.triggerFormatter.toTriggerResponse(trigger);
+    this.logger.info(`completed id=${trigger.id}`);
+    return toTriggerResponse(trigger);
   }
 
   @Mutation({
     input: MutationUpdateTriggerInput,
-    output: TriggerResponseDto.MutationUpdateTriggerResponse,
+    output: TriggerResponseSchema.nullable(),
   })
   async updateTrigger(@Input() data: UpdateTriggerInput) {
-    this.logger.info(`Updating trigger with id ${data.id}`);
+    this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
 
     const trigger = await this.updateTriggerUseCase.execute(data);
 
-    return trigger ? this.triggerFormatter.toTriggerResponse(trigger) : null;
+    this.logger.info(`completed found=${Boolean(trigger)}`);
+    return trigger ? toTriggerResponse(trigger) : null;
   }
 
   @Mutation({
-    input: z.object({ id: z.string() }),
-    output: z.object({ success: z.boolean() }),
+    input: MutationDeleteTriggerInput,
+    output: DeleteTriggerResponseSchema,
   })
   async deleteTrigger(@Input() data: { id: string }) {
     this.logger.info(`Deleting trigger with id ${data.id}`);
