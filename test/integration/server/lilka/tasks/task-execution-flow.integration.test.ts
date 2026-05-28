@@ -11,7 +11,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { TaskStreamService } from '@/server/lilka/tasks/domain/services/task-stream.service';
+import { TaskLiveEventService } from '@/server/lilka/tasks/domain/services/task-live-event.service';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { createTestApp, modules } from '../setup';
@@ -46,7 +46,7 @@ describe('Task execution flow integration', () => {
   let app: INestApplication;
   let executeTask: ExecuteTaskUseCase;
   let taskRepository: TaskRepository;
-  let taskStream: TaskStreamService;
+  let taskLiveEvents: TaskLiveEventService;
   let ai: ScenarioAiContract;
 
   beforeAll(async () => {
@@ -69,7 +69,7 @@ describe('Task execution flow integration', () => {
     (app.get(GenerateTaskStepMessageUseCase) as unknown as { aiContract: AiContract }).aiContract = ai;
     executeTask = app.get(ExecuteTaskUseCase);
     taskRepository = app.get(TaskRepository);
-    taskStream = app.get(TaskStreamService);
+    taskLiveEvents = app.get(TaskLiveEventService);
   });
 
   afterAll(async () => {
@@ -151,7 +151,7 @@ describe('Task execution flow integration', () => {
     const task = await taskRepository.create({ type: 'agency', agencyId: agency!.id, input: 'ideia base' });
     const progress: any[] = [];
     const collectProgress = (async () => {
-      for await (const chunk of taskStream.subscribeToProgress(task!.id)) {
+      for await (const chunk of taskLiveEvents.subscribe(task!.id)) {
         progress.push(chunk);
         if (chunk.type === 'done' || chunk.type === 'error') break;
       }

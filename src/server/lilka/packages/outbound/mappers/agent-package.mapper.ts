@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { PackageAgent } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageAgent } from '@/server/lilka/packages/domain/types/package.types';
 import type { AgentExportView } from '../../domain/contracts/package-resource.contract';
 
 type LegacyAgentToolPermission = {

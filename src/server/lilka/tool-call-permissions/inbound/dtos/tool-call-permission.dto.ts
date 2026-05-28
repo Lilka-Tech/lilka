@@ -1,8 +1,8 @@
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { ToolCallPermissionEntity } from '../../domain/entities/tool-call-permission.entity';
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { ToolCallPermissionEntity } from '../../domain/entities/tool-call-permission.entity';
 
 export const ToolCallPermissionSchemas = createEntitySchemas(ToolCallPermissionEntity, {
   omitFromCreate: ['id', 'agent', 'tool', 'mcp'],

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TerminalServiceContract } from './domain/contracts/terminal-service.contract';
 import { TerminalService } from './domain/services/terminal.service';
 import { CreateTerminalSessionUseCase } from './domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from './domain/use-cases/destroy-terminal-session.use-case';
@@ -10,7 +9,6 @@ import { SubscribeTerminalOutputUseCase } from './domain/use-cases/subscribe-ter
 import { SubscribeTerminalSessionsUseCase } from './domain/use-cases/subscribe-terminal-sessions.use-case';
 import { WriteTerminalInputUseCase } from './domain/use-cases/write-terminal-input.use-case';
 import { TerminalRouter } from './inbound/routers/terminal.router';
-import { TerminalAdapter } from './outbound/adapters/terminal.adapter';
 import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle.adapter';
 
 @Module({
@@ -18,7 +16,6 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     TerminalRouter,
     TerminalService,
     TerminalLifecycleAdapter,
-    TerminalAdapter,
     CreateTerminalSessionUseCase,
     WriteTerminalInputUseCase,
     ResizeTerminalUseCase,
@@ -27,14 +24,9 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     GetTerminalSessionUseCase,
     SubscribeTerminalOutputUseCase,
     SubscribeTerminalSessionsUseCase,
-    {
-      provide: TerminalServiceContract,
-      useClass: TerminalAdapter,
-    },
   ],
   exports: [
     TerminalService,
-    TerminalServiceContract,
     CreateTerminalSessionUseCase,
     WriteTerminalInputUseCase,
     ResizeTerminalUseCase,

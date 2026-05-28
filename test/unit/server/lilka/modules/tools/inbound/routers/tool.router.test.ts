@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ToolFormatter } from '@/server/lilka/tools/inbound/formatters/tool.formatter';
+import { toToolListResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { ToolRouter } from '@/server/lilka/tools/inbound/routers/tool.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -15,10 +15,9 @@ describe('ToolRouter', () => {
       },
     ] as any[];
 
-    const formatter = new ToolFormatter();
-    const router = new ToolRouter(createPinoLoggerMock() as any, { execute: async () => tools } as any, { execute: async () => null } as any, formatter);
+    const router = new ToolRouter(createPinoLoggerMock() as any, { execute: async () => tools } as any, { execute: async () => null } as any);
 
     const result = await router.queryTools();
-    expect(result).toEqual(formatter.toToolListResponse(tools));
+    expect(result).toEqual(toToolListResponse(tools));
   });
 });

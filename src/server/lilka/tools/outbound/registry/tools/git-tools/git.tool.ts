@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { GitBranchToolsProvider } from './git-branch.config';
 import { GitCoreToolsProvider } from './git-core.config';
 import { GitRemoteToolsProvider } from './git-remote.config';

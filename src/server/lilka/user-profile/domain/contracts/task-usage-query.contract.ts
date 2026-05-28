@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { TaskUsageRow } from '../dtos/user-profile.dto';
+
+export type TaskUsageRow = {
+  tokensIn: number | null;
+  tokensOut: number | null;
+  costUsd: number | null;
+  status: string;
+};
 
 @Injectable()
 export abstract class TaskUsageQueryContract {

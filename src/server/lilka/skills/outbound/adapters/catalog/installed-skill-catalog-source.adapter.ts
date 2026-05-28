@@ -1,9 +1,9 @@
 import { basename } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
-import type { SkillCatalogResult } from '../../../domain/dtos/skill-catalog.dto';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
 import { SkillScriptService } from '../../../domain/services/skill-script.service';
+import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 import { QuerySkillByIdUseCase } from '../../../domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillsUseCase } from '../../../domain/use-cases/query-skills.use-case';
 

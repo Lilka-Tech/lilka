@@ -45,8 +45,9 @@ describe('useAgencyChat module internals', () => {
     expect(source).toContain('type: TaskType.AGENCY');
     expect(source).toContain('autoStart: false');
     expect(source).toContain('startTask.mutate');
-    expect(source).toContain('subscribeToTaskProgress.useSubscription');
-    expect(source).toContain('subscribeToTaskMessages.useSubscription');
+    expect(source).toContain('queryTaskExecutionTimeline.useQuery');
+    expect(source).toContain('subscribeTaskExecutionEvents.useSubscription');
+    expect(source).not.toContain('subscribeToTaskMessages.useSubscription');
   });
 
   it('does not stream agencies through direct Code conversations', () => {

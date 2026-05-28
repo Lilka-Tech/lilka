@@ -17,8 +17,7 @@ import {
   type UpdateSkillFileInput,
   UpdateSkillFileSchema,
   type UpdateSkillInput,
-} from '@/server/lilka/skills/domain/dtos/skill.dto';
-import { SkillResponseDto } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
+} from '@/server/lilka/skills/domain/types/skill.types';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import {
   type ExecuteSkillCatalogScriptInput,
@@ -29,7 +28,7 @@ import {
   ReadSkillCatalogInputSchema,
   type SearchSkillCatalogInput,
   SearchSkillCatalogInputSchema,
-} from '../../domain/dtos/skill-catalog.dto';
+} from '../../domain/types/skill-catalog.types';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { DeleteSkillUseCase } from '../../domain/use-cases/delete-skill.use-case';
@@ -46,7 +45,22 @@ import { ReadSkillCatalogFileUseCase } from '../../domain/use-cases/read-skill-c
 import { SearchSkillCatalogUseCase } from '../../domain/use-cases/search-skill-catalog.use-case';
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
-import { SkillFormatter } from '../formatters/skill.formatter';
+import {
+  DeleteSkillFileResponseSchema,
+  ExecuteSkillCatalogScriptOutput,
+  InstallCatalogSkillOutput,
+  InstallSkillResponseSchema,
+  OnlineSkillListResponseSchema,
+  ReadSkillCatalogOutput,
+  SearchSkillCatalogOutput,
+  SkillFileResponseSchema,
+  SkillListResponseSchema,
+  SkillResponseSchema,
+  toSkillFileListResponse,
+  toSkillFileResponse,
+  toSkillListResponse,
+  toSkillResponse,
+} from '../dtos/skill.dto';
 
 @Router({ alias: 'skillRouter' })
 export class SkillRouter {
@@ -68,43 +82,46 @@ export class SkillRouter {
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
     private readonly updateSkillFileUseCase: UpdateSkillFileUseCase,
     private readonly deleteSkillFileUseCase: DeleteSkillFileUseCase,
-    private readonly skillFormatter: SkillFormatter,
   ) {}
 
   @Query({
     input: QuerySkillsInput,
-    output: SkillResponseDto.QuerySkillsOutput,
+    output: SkillListResponseSchema,
   })
   async querySkills(@Input() input?: { includeInvalid?: boolean }) {
-    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(input ?? {})}`, async () => {
+    this.logger.info(`input=${JSON.stringify(input ?? {})}`);
+    const [result, error] = await ResultHelper.execute(async () => {
       const [skills, err] = await this.querySkillsUseCase.execute({ includeInvalid: input?.includeInvalid });
       if (err) throw err;
       if (!skills) throw new Error('QuerySkillsUseCase returned no skills');
-      return this.skillFormatter.toSkillListResponse(skills);
+      return toSkillListResponse(skills);
     });
 
     if (error) throw error;
+    this.logger.info('completed');
     return result;
   }
 
   @Query({
     input: QuerySkillByIdInput,
-    output: SkillResponseDto.QuerySkillByIdOutput,
+    output: SkillResponseSchema.nullable(),
   })
   async querySkillById(@Input() data: { id: string }) {
-    const [result, error] = await ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify(data)}`, async () => {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const [result, error] = await ResultHelper.execute(async () => {
       const [skill, err] = await this.querySkillByIdUseCase.execute(data.id);
       if (err) throw err;
-      return skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      return skill ? toSkillResponse(skill) : null;
     });
 
     if (error) throw error;
+    this.logger.info('completed');
     return result;
   }
 
   @Mutation({
     input: FindOnlineSkillsQueryInput,
-    output: SkillResponseDto.FindOnlineSkillsQueryOutput,
+    output: OnlineSkillListResponseSchema,
   })
   async findOnlineSkills(@Input() input: { query: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
@@ -120,7 +137,7 @@ export class SkillRouter {
 
   @Query({
     input: SearchSkillCatalogInputSchema,
-    output: SkillResponseDto.SearchSkillCatalogOutput,
+    output: SearchSkillCatalogOutput,
   })
   async searchSkillCatalog(@Input() input: SearchSkillCatalogInput) {
     this.logger.info(`input=${JSON.stringify(input)}`);
@@ -136,7 +153,7 @@ export class SkillRouter {
 
   @Mutation({
     input: ReadSkillCatalogInputSchema,
-    output: SkillResponseDto.ReadSkillCatalogOutput,
+    output: ReadSkillCatalogOutput,
   })
   async readSkillCatalogFile(@Input() input: ReadSkillCatalogInput) {
     this.logger.info(`input=${JSON.stringify({ ref: input.ref, path: input.path ?? 'SKILL.md' })}`);
@@ -152,7 +169,7 @@ export class SkillRouter {
 
   @Mutation({
     input: InstallCatalogSkillInputSchema,
-    output: SkillResponseDto.InstallCatalogSkillOutput,
+    output: InstallCatalogSkillOutput,
   })
   async installCatalogSkill(@Input() input: InstallCatalogSkillInput) {
     this.logger.info(`input=${JSON.stringify(input)}`);
@@ -168,7 +185,7 @@ export class SkillRouter {
 
   @Mutation({
     input: ExecuteSkillCatalogScriptInputSchema,
-    output: SkillResponseDto.ExecuteSkillCatalogScriptOutput,
+    output: ExecuteSkillCatalogScriptOutput,
   })
   async executeSkillCatalogScript(@Input() input: ExecuteSkillCatalogScriptInput) {
     this.logger.info(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
@@ -184,14 +201,14 @@ export class SkillRouter {
 
   @Mutation({
     input: MutationCreateSkillInput,
-    output: SkillResponseDto.MutationCreateSkillOutput,
+    output: SkillResponseSchema.nullable(),
   })
   async createSkill(@Input() data: CreateSkillInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const [skill, createError] = await this.createSkillUseCase.execute(data);
       if (createError) throw createError;
-      const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      const result = skill ? toSkillResponse(skill) : null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -202,14 +219,14 @@ export class SkillRouter {
 
   @Mutation({
     input: MutationUpdateSkillInput,
-    output: SkillResponseDto.MutationUpdateSkillOutput,
+    output: SkillResponseSchema.nullable(),
   })
   async updateSkill(@Input() data: UpdateSkillInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const [skill, updateError] = await this.updateSkillUseCase.execute(data);
       if (updateError) throw updateError;
-      const result = skill ? this.skillFormatter.toSkillResponse(skill) : null;
+      const result = skill ? toSkillResponse(skill) : null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -220,7 +237,7 @@ export class SkillRouter {
 
   @Mutation({
     input: MutationDeleteSkillInput,
-    output: SkillResponseDto.MutationDeleteSkillOutput,
+    output: SkillResponseSchema,
   })
   async deleteSkill(@Input() data: { id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
@@ -236,7 +253,7 @@ export class SkillRouter {
 
   @Mutation({
     input: InstallSkillMutationInput,
-    output: SkillResponseDto.InstallSkillMutationOutput,
+    output: InstallSkillResponseSchema,
   })
   async installSkill(@Input() input: { repo: string; skillName?: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
@@ -253,7 +270,7 @@ export class SkillRouter {
 
   @Mutation({
     input: DeleteSkillFileMutationInput,
-    output: SkillResponseDto.DeleteSkillFileMutationOutput,
+    output: DeleteSkillFileResponseSchema,
   })
   async deleteSkillFile(@Input() input: { id: string }) {
     this.logger.info(`input=${JSON.stringify(input)}`);
@@ -270,13 +287,13 @@ export class SkillRouter {
 
   @Query({
     input: QuerySkillFilesInput,
-    output: SkillResponseDto.QuerySkillFilesOutput,
+    output: SkillFileResponseSchema.array(),
   })
   async querySkillFiles(@Input() data: { skillId: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const files = await this.querySkillFilesUseCase.execute(data.skillId);
-      const result = this.skillFormatter.toSkillFileListResponse(files);
+      const result = toSkillFileListResponse(files);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -287,13 +304,13 @@ export class SkillRouter {
 
   @Mutation({
     input: CreateSkillFileSchema,
-    output: SkillResponseDto.SkillFileResponse,
+    output: SkillFileResponseSchema,
   })
   async createSkillFile(@Input() data: CreateSkillFileInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const file = await this.createSkillFileUseCase.execute(data);
-      const result = this.skillFormatter.toSkillFileResponse(file);
+      const result = toSkillFileResponse(file);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -304,14 +321,14 @@ export class SkillRouter {
 
   @Mutation({
     input: UpdateSkillFileSchema,
-    output: SkillResponseDto.SkillFileResponse,
+    output: SkillFileResponseSchema,
   })
   async updateSkillFile(@Input() data: UpdateSkillFileInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const file = await this.updateSkillFileUseCase.execute(data);
       if (!file) throw new Error('File not found after update');
-      const result = this.skillFormatter.toSkillFileResponse(file);
+      const result = toSkillFileResponse(file);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

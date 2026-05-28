@@ -1,12 +1,16 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { type LinkProfileInput, MutationLinkProfileInput } from '../../domain/dtos/user-profile.dto';
 import { GetOrCreateUserProfileUseCase } from '../../domain/use-cases/get-or-create-user-profile.use-case';
 import { LinkUserProfileUseCase } from '../../domain/use-cases/link-user-profile.use-case';
 import { QueryPlanQuotaUseCase } from '../../domain/use-cases/query-plan-quota.use-case';
 import { UnlinkUserProfileUseCase } from '../../domain/use-cases/unlink-user-profile.use-case';
-import { UserProfileFormatter } from '../formatters/user-profile.formatter';
-import { UserProfileResponseDto } from '../response-dtos/user-profile.response-dto';
+import {
+  type LinkProfileInput,
+  MutationLinkProfileInput,
+  PlanQuotaResponseSchema,
+  toUserProfileResponse,
+  UserProfileResponseSchema,
+} from '../dtos/user-profile.dto';
 
 @Router({ alias: 'userProfileRouter' })
 export class UserProfileRouter {
@@ -16,15 +20,14 @@ export class UserProfileRouter {
     private readonly linkUserProfileUseCase: LinkUserProfileUseCase,
     private readonly unlinkUserProfileUseCase: UnlinkUserProfileUseCase,
     private readonly queryPlanQuotaUseCase: QueryPlanQuotaUseCase,
-    private readonly userProfileFormatter: UserProfileFormatter,
   ) {}
 
-  @Query({ output: UserProfileResponseDto.QueryProfileResponse })
+  @Query({ output: UserProfileResponseSchema })
   async queryProfile() {
     this.logger.info(`input={}`);
     try {
       const profile = await this.getOrCreateUserProfileUseCase.execute();
-      const result = this.userProfileFormatter.toUserProfileResponse(profile);
+      const result = toUserProfileResponse(profile);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -35,13 +38,13 @@ export class UserProfileRouter {
 
   @Mutation({
     input: MutationLinkProfileInput,
-    output: UserProfileResponseDto.MutationLinkProfileResponse,
+    output: UserProfileResponseSchema,
   })
   async linkProfile(@Input() data: LinkProfileInput) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
       const profile = await this.linkUserProfileUseCase.execute(data);
-      const result = this.userProfileFormatter.toUserProfileResponse(profile);
+      const result = toUserProfileResponse(profile);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -50,7 +53,7 @@ export class UserProfileRouter {
     }
   }
 
-  @Query({ output: UserProfileResponseDto.QueryPlanQuotaResponse })
+  @Query({ output: PlanQuotaResponseSchema })
   async queryPlanQuota() {
     this.logger.info('input={}');
     try {
@@ -63,12 +66,12 @@ export class UserProfileRouter {
     }
   }
 
-  @Mutation({ output: UserProfileResponseDto.MutationUnlinkProfileResponse })
+  @Mutation({ output: UserProfileResponseSchema })
   async unlinkProfile() {
     this.logger.info(`input={}`);
     try {
       const profile = await this.unlinkUserProfileUseCase.execute();
-      const result = this.userProfileFormatter.toUserProfileResponse(profile);
+      const result = toUserProfileResponse(profile);
       this.logger.info(`completed`);
       return result;
     } catch (err) {

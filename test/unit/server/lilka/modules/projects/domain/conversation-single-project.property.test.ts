@@ -4,6 +4,7 @@ import type { ConversationProjectContract } from '@/server/lilka/projects/domain
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { AddConversationToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/add-conversation-to-project.use-case';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -34,7 +35,7 @@ function createInMemoryProjectRepository() {
         emoji: data.emoji ?? null,
         description: data.description ?? null,
         linkedAgencyId: data.linkedAgencyId ?? null,
-        visibility: data.visibility ?? 'private',
+        visibility: data.visibility ?? ProjectVisibility.PRIVATE,
         ownerId: data.ownerId ?? null,
         inviteCode: data.inviteCode ?? null,
         createdAt: now,

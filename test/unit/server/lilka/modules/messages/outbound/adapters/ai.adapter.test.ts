@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
+import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('AiAdapter', () => {
@@ -15,6 +16,7 @@ describe('AiAdapter', () => {
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
       progressiveInstructions,
+      new AiStreamMapper(),
     );
 
     expect(typeof adapter.generateStream).toBe('function');
@@ -55,6 +57,7 @@ describe('AiAdapter', () => {
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
       progressiveInstructions,
+      new AiStreamMapper(),
     );
 
     const stream = adapter.generateStream({
@@ -73,7 +76,9 @@ describe('AiAdapter', () => {
   });
 
   it('passes agent capability options into the executable tool set', async () => {
-    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] } } | undefined;
+    let buildCall:
+      | { permissions: unknown[]; options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] } }
+      | undefined;
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
       {
@@ -108,6 +113,7 @@ describe('AiAdapter', () => {
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
       progressiveInstructions,
+      new AiStreamMapper(),
     );
 
     const stream = adapter.generateStream({

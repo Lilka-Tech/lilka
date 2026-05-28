@@ -9,7 +9,7 @@ import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
 import { SaveStatusLabel } from './SaveStatusLabel';

@@ -1,5 +1,5 @@
 import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Options, Query, Router, Subscription, type ProcedureOptions } from 'nestjs-trpc';
+import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import type { FilesystemWatcherEntity } from '../../domain/entities/filesystem-watcher.entity';
 import { CreateWatcherUseCase } from '../../domain/use-cases/create-watcher.use-case';
 import { DeleteWatcherUseCase } from '../../domain/use-cases/delete-watcher.use-case';
@@ -12,7 +12,6 @@ import type {
   DeleteWatcherInput,
   QueryWatcherByIdInput,
   SubscribeFolderChangesInput,
-  SubscribeWorkspaceChangesInput,
   UpdateWatcherInput,
 } from '../dtos/filesystem-watcher.dto';
 import {
@@ -23,12 +22,10 @@ import {
   FolderChangeEventResponseSchema,
   QueryWatcherByIdSchema,
   SubscribeFolderChangesSchema,
-  SubscribeWorkspaceChangesSchema,
   UpdateWatcherSchema,
-  WorkspaceChangeEventResponseSchema,
 } from '../dtos/filesystem-watcher.dto';
 
-@Router({ alias: 'filesystemWatcherRouter' })
+@Router()
 export class FilesystemWatcherRouter {
   constructor(
     private readonly logger: PinoLogger,
@@ -100,10 +97,7 @@ export class FilesystemWatcherRouter {
     input: SubscribeFolderChangesSchema,
     output: FolderChangeEventResponseSchema,
   })
-  async *subscribeFolderChanges(
-    @Input() input: SubscribeFolderChangesInput,
-    @Options() options: ProcedureOptions,
-  ) {
+  async *subscribeFolderChanges(@Input() input: SubscribeFolderChangesInput, @Options() options: ProcedureOptions) {
     this.logger.info(`Subscribing folder changes for path ${input.path}`);
 
     yield* this.subscribeFolderChangesUseCase.execute(input.path, options.signal);

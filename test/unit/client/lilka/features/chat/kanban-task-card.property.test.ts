@@ -11,8 +11,8 @@ import {
   toShortId,
   type ValidationStatus,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 /**
  * Property 5: Task card displays complete information

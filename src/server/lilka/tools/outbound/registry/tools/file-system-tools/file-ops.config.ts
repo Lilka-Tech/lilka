@@ -1,7 +1,7 @@
 import { opendir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 @Injectable()
@@ -23,7 +23,7 @@ export class FileOpsToolsProvider {
           required: ['path'],
         },
         async execute({ path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             await rm(validatedPath);
             return `Deleted: ${path}`;
@@ -46,8 +46,8 @@ export class FileOpsToolsProvider {
           required: ['from', 'to'],
         },
         async execute({ from, to }) {
-          const validatedFrom = fileValidator.validatePath(from);
-          const validatedTo = fileValidator.validatePath(to);
+          const validatedFrom = await fileValidator.validatePath(from);
+          const validatedTo = await fileValidator.validatePath(to);
           try {
             await rename(validatedFrom, validatedTo);
             return `Moved ${from} to ${to}`;
@@ -70,8 +70,8 @@ export class FileOpsToolsProvider {
           required: ['from', 'to'],
         },
         async execute({ from, to }) {
-          const validatedFrom = fileValidator.validatePath(from);
-          const validatedTo = fileValidator.validatePath(to);
+          const validatedFrom = await fileValidator.validatePath(from);
+          const validatedTo = await fileValidator.validatePath(to);
           try {
             const content = await readFile(validatedFrom, 'utf-8');
             await writeFile(validatedTo, content, 'utf-8');
@@ -95,8 +95,8 @@ export class FileOpsToolsProvider {
           required: ['from', 'to'],
         },
         async execute({ from, to }) {
-          const validatedFrom = fileValidator.validatePath(from);
-          const validatedTo = fileValidator.validatePath(to);
+          const validatedFrom = await fileValidator.validatePath(from);
+          const validatedTo = await fileValidator.validatePath(to);
           try {
             await rename(validatedFrom, validatedTo);
             return `Renamed ${from} to ${to}`;
@@ -119,7 +119,7 @@ export class FileOpsToolsProvider {
           required: ['query', 'path'],
         },
         async execute({ query, path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           if (!query) {
             throw new Error('Query cannot be empty');
           }
@@ -163,7 +163,7 @@ export class FileOpsToolsProvider {
           required: ['pattern', 'path'],
         },
         async execute({ pattern, path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           if (!pattern) {
             throw new Error('Pattern cannot be empty');
           }

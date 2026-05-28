@@ -10,7 +10,7 @@ import {
   PackageStepSchema,
   PackageToolRefSchema,
   SEMVER_PATTERN,
-} from '@/server/lilka/packages/domain/dtos/package.dto';
+} from '@/server/lilka/packages/domain/types/package.types';
 
 export type {
   LilkaPackage,
@@ -22,7 +22,7 @@ export type {
   PackageSkillFile,
   PackageStep,
   PackageToolRef,
-} from '@/server/lilka/packages/domain/dtos/package.dto';
+} from '@/server/lilka/packages/domain/types/package.types';
 
 export {
   LilkaPackageSchema,

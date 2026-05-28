@@ -1,6 +1,6 @@
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 
 @Injectable()
@@ -25,7 +25,7 @@ export class FileWriteToolsProvider {
           required: ['path', 'content'],
         },
         async execute({ path, content }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             await writeFile(validatedPath, content, 'utf-8');
             return `Successfully wrote to ${path}`;
@@ -45,7 +45,7 @@ export class FileWriteToolsProvider {
           required: ['path'],
         },
         async execute({ path }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             await writeFile(validatedPath, '', 'utf-8');
             return `Created file: ${path}`;
@@ -68,7 +68,7 @@ export class FileWriteToolsProvider {
           required: ['path', 'content'],
         },
         async execute({ path, content }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           try {
             await appendFile(validatedPath, content, 'utf-8');
             return `Appended to ${path}`;
@@ -92,7 +92,7 @@ export class FileWriteToolsProvider {
           required: ['path', 'search', 'replace'],
         },
         async execute({ path, search, replace }) {
-          const validatedPath = fileValidator.validatePath(path);
+          const validatedPath = await fileValidator.validatePath(path);
           if (!search) {
             throw new Error('Search text cannot be empty');
           }

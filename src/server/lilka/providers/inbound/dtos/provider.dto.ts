@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import type { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
+
+export const ProviderAuthFieldSchema = z.object({
+  target: z.nativeEnum(AuthFieldTarget),
+  name: z.string().min(1),
+  value: z.string().min(1),
+  prefix: z.string().optional(),
+});
+
+export const CreateProviderSchema = z.object({
+  name: z.string().min(1),
+  baseUrl: z.url(),
+  apiKey: z.string().optional(),
+  authFields: z.array(ProviderAuthFieldSchema).optional(),
+});
+
+export const UpdateProviderSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).optional(),
+  baseUrl: z.url().optional(),
+  apiKey: z.string().optional(),
+  authFields: z.array(ProviderAuthFieldSchema).optional(),
+});
+
+export const QueryProviderByIdSchema = z.uuid();
+export const DeleteProviderSchema = z.uuid();
+
+export const ProviderAuthFieldResponseSchema = z.object({
+  target: z.nativeEnum(AuthFieldTarget),
+  name: z.string(),
+  prefix: z.string().nullable().optional(),
+  configured: z.boolean(),
+});
+
+export const ProviderResponseSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  baseUrl: z.string(),
+  hasApiKey: z.boolean(),
+  authFields: z.array(ProviderAuthFieldResponseSchema).nullable().optional(),
+});
+
+export const ProviderListResponseSchema = z.array(ProviderResponseSchema);
+export const DeleteProviderResponseSchema = z.any();
+
+export const SyncAllModelsResultSchema = z.object({
+  synced: z.number(),
+  failed: z.array(z.object({ provider: z.string(), error: z.string() })),
+});
+
+export type ProviderAuthFieldInput = z.infer<typeof ProviderAuthFieldSchema>;
+export type CreateProviderInput = z.infer<typeof CreateProviderSchema>;
+export type UpdateProviderInput = z.infer<typeof UpdateProviderSchema>;
+export type ProviderResponse = z.infer<typeof ProviderResponseSchema>;
+export type SyncAllModelsResult = z.infer<typeof SyncAllModelsResultSchema>;
+
+export function toProviderResponse(entity: ProviderEntity): ProviderResponse {
+  return {
+    id: entity.id,
+    name: entity.name,
+    baseUrl: entity.baseUrl,
+    hasApiKey: Boolean(entity.apiKey),
+    authFields:
+      entity.authFields?.map((field) => ({
+        target: field.target,
+        name: field.name,
+        prefix: field.prefix ?? null,
+        configured: Boolean(field.value),
+      })) ?? null,
+  };
+}
+
+export function toProviderListResponse(entities: ProviderEntity[]): ProviderResponse[] {
+  return entities.map((entity) => toProviderResponse(entity));
+}

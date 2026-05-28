@@ -5,10 +5,10 @@ import type { McpTool } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ExecuteMcpToolUseCase } from '@/server/lilka/mcps/domain/use-cases/execute-mcp-tool.use-case';
 import { QueryMcpToolsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp-tools.use-case';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
-import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../dtos/tool.dto';
+import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
 import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
-export type { ToolSearchResult as SearchResult } from '../dtos/tool.dto';
+export type { ToolSearchResult as SearchResult } from '../types/tool.types';
 
 @Injectable()
 export class ToolDiscoveryService {
@@ -57,7 +57,13 @@ export class ToolDiscoveryService {
     return result;
   }
 
-  async execute(name: string, args: Record<string, unknown>, permissions: string[], abortSignal?: AbortSignal, permittedSkillRefs: string[] = []): Promise<unknown> {
+  async execute(
+    name: string,
+    args: Record<string, unknown>,
+    permissions: string[],
+    abortSignal?: AbortSignal,
+    permittedSkillRefs: string[] = [],
+  ): Promise<unknown> {
     this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permissions=${permissions.length}`);
     const tool = this.resolve(name);
     if (!tool) {

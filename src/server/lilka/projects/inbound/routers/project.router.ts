@@ -1,8 +1,10 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
   type AddConversationInput,
   type CreateProjectInput,
+  DeleteProjectResponseSchema,
   type LinkAgencyInput,
   type LinkAgentInput,
   MutationAddConversationInput,
@@ -14,14 +16,16 @@ import {
   MutationUnlinkAgencyInput,
   MutationUnlinkAgentInput,
   MutationUpdateProjectInput,
+  ProjectDetailResponseSchema,
+  ProjectListResponseSchema,
   QueryProjectByIdInput,
   type RemoveConversationInput,
+  toProjectDetailResponse,
+  toProjectListResponse,
   type UnlinkAgencyInput,
   type UnlinkAgentInput,
   type UpdateProjectInput,
-} from '@/server/lilka/projects/domain/dtos/project.dto';
-import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ProjectResponseDto } from '@/server/lilka/projects/inbound/response-dtos/project.response-dto';
+} from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
@@ -33,7 +37,6 @@ import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/rem
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
-import { ProjectFormatter } from '../formatters/project.formatter';
 
 @Router({ alias: 'projectRouter' })
 export class ProjectRouter {
@@ -50,7 +53,6 @@ export class ProjectRouter {
     private readonly unlinkAgencyFromProjectUseCase: UnlinkAgencyFromProjectUseCase,
     private readonly addConversationToProjectUseCase: AddConversationToProjectUseCase,
     private readonly removeConversationFromProjectUseCase: RemoveConversationFromProjectUseCase,
-    private readonly projectFormatter: ProjectFormatter,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -58,33 +60,35 @@ export class ProjectRouter {
   private async toProjectDetail(project: ProjectEntity) {
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(project.id);
     if (queryErr) throw queryErr;
-    return this.projectFormatter.toDetailResponse(project, queryResult?.conversationIds ?? []);
+    return toProjectDetailResponse(project, queryResult?.conversationIds ?? []);
   }
 
   @Query({
-    output: ProjectResponseDto.QueryProjectsOutput,
+    output: ProjectListResponseSchema,
   })
   async queryProjects() {
-    this.logger.info('Querying projects');
+    this.logger.info('input={}');
     const projects = await this.queryProjectsUseCase.execute();
-    return this.projectFormatter.toListResponse(projects);
+    this.logger.info(`completed count=${projects.length}`);
+    return toProjectListResponse(projects);
   }
 
   @Query({
     input: QueryProjectByIdInput,
-    output: ProjectResponseDto.QueryProjectByIdOutput,
+    output: ProjectDetailResponseSchema.nullable(),
   })
   async queryProjectById(@Input() data: { id: string }) {
-    this.logger.info(`Querying project with id ${data.id}`);
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
-    return this.projectFormatter.toDetailResponse(queryResult.project, queryResult.conversationIds);
+    this.logger.info('completed found=true');
+    return toProjectDetailResponse(queryResult.project, queryResult.conversationIds);
   }
 
   @Mutation({
     input: MutationCreateProjectInput,
-    output: ProjectResponseDto.MutationCreateProjectOutput,
+    output: ProjectDetailResponseSchema,
   })
   async createProject(@Input() data: CreateProjectInput) {
     this.logger.info(`Creating project with name ${data.name}`);
@@ -97,7 +101,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationUpdateProjectInput,
-    output: ProjectResponseDto.MutationUpdateProjectOutput,
+    output: ProjectDetailResponseSchema.nullable(),
   })
   async updateProject(@Input() data: UpdateProjectInput) {
     this.logger.info(`Updating project with id ${data.id}`);
@@ -109,7 +113,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationDeleteProjectInput,
-    output: ProjectResponseDto.MutationDeleteProjectOutput,
+    output: DeleteProjectResponseSchema,
   })
   async deleteProject(@Input() data: { id: string }) {
     this.logger.info(`Deleting project with id ${data.id}`);
@@ -121,7 +125,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationLinkAgentInput,
-    output: ProjectResponseDto.MutationLinkAgentOutput,
+    output: ProjectDetailResponseSchema,
   })
   async linkAgent(@Input() data: LinkAgentInput) {
     this.logger.info(`Linking agent ${data.agentId} to project ${data.projectId}`);
@@ -133,7 +137,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationUnlinkAgentInput,
-    output: ProjectResponseDto.MutationUnlinkAgentOutput,
+    output: ProjectDetailResponseSchema,
   })
   async unlinkAgent(@Input() data: UnlinkAgentInput) {
     this.logger.info(`Unlinking agent ${data.agentId} from project ${data.projectId}`);
@@ -145,7 +149,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationLinkAgencyInput,
-    output: ProjectResponseDto.MutationLinkAgencyOutput,
+    output: ProjectDetailResponseSchema,
   })
   async linkAgency(@Input() data: LinkAgencyInput) {
     this.logger.info(`Linking agency ${data.agencyId} to project ${data.projectId}`);
@@ -157,7 +161,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationUnlinkAgencyInput,
-    output: ProjectResponseDto.MutationUnlinkAgencyOutput,
+    output: ProjectDetailResponseSchema,
   })
   async unlinkAgency(@Input() data: UnlinkAgencyInput) {
     this.logger.info(`Unlinking agency ${data.agencyId} from project ${data.projectId}`);
@@ -169,7 +173,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationAddConversationInput,
-    output: ProjectResponseDto.MutationAddConversationOutput,
+    output: ProjectDetailResponseSchema,
   })
   async addConversation(@Input() data: AddConversationInput) {
     this.logger.info(`Adding conversation ${data.conversationId} to project ${data.projectId}`);
@@ -181,7 +185,7 @@ export class ProjectRouter {
 
   @Mutation({
     input: MutationRemoveConversationInput,
-    output: ProjectResponseDto.MutationRemoveConversationOutput,
+    output: ProjectDetailResponseSchema,
   })
   async removeConversation(@Input() data: RemoveConversationInput) {
     this.logger.info(`Removing conversation ${data.conversationId} from project ${data.projectId}`);

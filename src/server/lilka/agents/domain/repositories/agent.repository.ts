@@ -7,7 +7,15 @@ import { AgentEntity } from '../entities/agent.entity';
 
 @Injectable()
 export class AgentRepository {
-  private readonly AGENT_RELATIONS = ['model', 'model.provider', 'skills', 'skills.group', 'toolCallPermissions', 'toolCallPermissions.tool', 'toolCallPermissions.mcp'] as const;
+  private readonly agentRelations = [
+    'model',
+    'model.provider',
+    'skills',
+    'skills.group',
+    'toolCallPermissions',
+    'toolCallPermissions.tool',
+    'toolCallPermissions.mcp',
+  ] as const;
 
   constructor(
     @InjectRepository(AgentEntity)
@@ -18,19 +26,19 @@ export class AgentRepository {
   async findAllAgents(): Promise<AgentEntity[]> {
     this.logger.info('Querying all agents');
 
-    const agents = await this.repository.find({ relations: [...this.AGENT_RELATIONS] });
+    const agents = await this.repository.find({ relations: [...this.agentRelations] });
 
     this.logger.info(`Found ${agents.length} agents`);
 
     return agents;
   }
 
-  async findAgentById(id: string): Promise<AgentEntity> {
+  async findAgentById(id: UUID): Promise<AgentEntity> {
     this.logger.info(`Querying agent with id ${id}`);
 
     const agent = await this.repository.findOne({
-      where: { id: id as UUID },
-      relations: [...this.AGENT_RELATIONS],
+      where: { id },
+      relations: [...this.agentRelations],
     });
 
     if (!agent) {

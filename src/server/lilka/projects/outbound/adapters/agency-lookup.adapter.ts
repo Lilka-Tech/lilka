@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyLookupContract } from '../../domain/contracts/agency-lookup.contract';
@@ -7,7 +8,7 @@ export class AgencyLookupAdapter implements AgencyLookupContract {
   constructor(private readonly agencyRepository: AgencyRepository) {}
 
   async findAgencyById(id: string): Promise<{ id: string } | null> {
-    const agency = await this.agencyRepository.findByIdBare(id);
+    const agency = await this.agencyRepository.findById(id as UUID);
     if (!agency) {
       return null;
     }

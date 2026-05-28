@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
-import type { SkillCatalogResult } from '../../../domain/dtos/skill-catalog.dto';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
 import { SkillCliService } from '../../../domain/services/skill-cli.service';
+import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 
 @Injectable()
 export class SkillsShCatalogSourceAdapter implements SkillCatalogSourceContract {

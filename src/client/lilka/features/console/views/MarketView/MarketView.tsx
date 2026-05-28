@@ -7,7 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
-import type { SkillCatalogResult } from '@/server/lilka/skills/domain/dtos/skill-catalog.dto';
+import type { SkillCatalogResult } from '@/server/lilka/skills/domain/types/skill-catalog.types';
 import type { ColorThemeManifest, IconThemeManifest, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';

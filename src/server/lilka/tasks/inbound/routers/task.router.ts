@@ -2,6 +2,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
+  DeleteTaskResponseSchema,
   MutationCancelTaskInput,
   MutationCreateTaskInput,
   MutationCreateTasksInput,
@@ -12,16 +13,22 @@ import {
   QueryAgentUsageInput,
   QueryAgentUsageOutput,
   QueryTaskByIdInput,
+  QueryTaskExecutionTimelineInput,
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
   QueryTasksInput,
-  SubscriptionTaskProgressInput,
+  SubscriptionTaskExecutionEventsInput,
+  TaskExecutionEventResponseSchema,
+  TaskExecutionTimelineResponseSchema,
+  TaskListResponseSchema,
+  TaskResponseSchema,
+  toTaskListResponse,
+  toTaskResponse,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
-import { TaskResponseDto } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import type { QueryTasksFilter } from '../../domain/dtos/task.dto';
-import { TaskStreamService } from '../../domain/services/task-stream.service';
+import { TaskLiveEventService } from '../../domain/services/task-live-event.service';
+import type { QueryTasksFilter } from '../../domain/types/task.types';
 import { CancelTaskUseCase } from '../../domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from '../../domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from '../../domain/use-cases/create-tasks.use-case';
@@ -29,12 +36,12 @@ import { DeleteTaskUseCase } from '../../domain/use-cases/delete-task.use-case';
 import { ExecuteTaskUseCase } from '../../domain/use-cases/execute-task.use-case';
 import { QueryAgentUsageUseCase } from '../../domain/use-cases/query-agent-usage.use-case';
 import { QueryTaskByIdUseCase } from '../../domain/use-cases/query-task-by-id.use-case';
+import { QueryTaskExecutionTimelineUseCase } from '../../domain/use-cases/query-task-execution-timeline.use-case';
 import { QueryTasksUseCase } from '../../domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from '../../domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by-status.use-case';
 import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
-import { TaskFormatter } from '../formatters/task.formatter';
 
 @Router({ alias: 'tasksRouter' })
 export class TaskRouter {
@@ -42,6 +49,7 @@ export class TaskRouter {
     private readonly logger: PinoLogger,
     private readonly queryTasksUseCase: QueryTasksUseCase,
     private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,
+    private readonly queryTaskExecutionTimelineUseCase: QueryTaskExecutionTimelineUseCase,
     private readonly queryTasksByAgencyUseCase: QueryTasksByAgencyUseCase,
     private readonly queryTasksByStatusUseCase: QueryTasksByStatusUseCase,
     private readonly createTaskUseCase: CreateTaskUseCase,
@@ -52,43 +60,55 @@ export class TaskRouter {
     private readonly cancelTaskUseCase: CancelTaskUseCase,
     private readonly queryAgentUsageUseCase: QueryAgentUsageUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
-    private readonly stream: TaskStreamService,
-    private readonly taskFormatter: TaskFormatter,
+    private readonly liveEvents: TaskLiveEventService,
   ) {}
 
   @Query({
     input: QueryTasksInput,
-    output: TaskResponseDto.QueryTasksOutput,
+    output: TaskListResponseSchema,
   })
   async queryTasks(@Input() filter?: { type?: string; status?: string; agencyId?: string }) {
-    this.logger.info(`Querying tasks with filter ${JSON.stringify(filter ?? {})}`);
+    this.logger.info(`input=${JSON.stringify(filter ?? {})}`);
     const tasks = await this.queryTasksUseCase.execute(filter as QueryTasksFilter);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    this.logger.info(`completed count=${tasks.length}`);
+    return toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTaskByIdInput,
-    output: TaskResponseDto.QueryTaskByIdOutput,
+    output: TaskResponseSchema.nullable(),
   })
   async queryTaskById(@Input() data: { id: string }) {
-    this.logger.info(`Querying task with id ${data.id}`);
+    this.logger.info(`input=${JSON.stringify(data)}`);
     const task = await this.queryTaskByIdUseCase.execute(data.id);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    this.logger.info(`completed found=${Boolean(task)}`);
+    return task ? toTaskResponse(task) : null;
+  }
+
+  @Query({
+    input: QueryTaskExecutionTimelineInput,
+    output: TaskExecutionTimelineResponseSchema,
+  })
+  async queryTaskExecutionTimeline(@Input() data: { taskId: string }) {
+    this.logger.info(`input=${JSON.stringify(data)}`);
+    const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId);
+    this.logger.info(`completed found=${Boolean(timeline)}`);
+    return timeline ? { ...timeline, task: toTaskResponse(timeline.task) } : null;
   }
 
   @Query({
     input: QueryTasksByAgencyInput,
-    output: TaskResponseDto.QueryTasksByAgencyOutput,
+    output: TaskListResponseSchema,
   })
   async queryTasksByAgency(@Input() data: { agencyId: string }) {
     this.logger.info(`Querying tasks by agency ${data.agencyId}`);
     const tasks = await this.queryTasksByAgencyUseCase.execute(data.agencyId);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    return toTaskListResponse(tasks);
   }
 
   @Query({
     input: QueryTasksByStatusInput,
-    output: TaskResponseDto.QueryTasksByStatusOutput,
+    output: TaskListResponseSchema,
   })
   async queryTasksByStatus(
     @Input()
@@ -96,42 +116,42 @@ export class TaskRouter {
   ) {
     this.logger.info(`Querying tasks by status ${data.status}`);
     const tasks = await this.queryTasksByStatusUseCase.execute(data.status);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    return toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationCreateTaskInput,
-    output: TaskResponseDto.MutationCreateTaskOutput,
+    output: TaskResponseSchema.nullable(),
   })
   async createTask(@Input() data: CreateTaskInput) {
     this.logger.info(`Creating task of type ${data.type}`);
     const task = await this.createTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    return task ? toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationCreateTasksInput,
-    output: TaskResponseDto.MutationCreateTasksOutput,
+    output: TaskListResponseSchema,
   })
   async createTasks(@Input() data: CreateTaskInput[]) {
     this.logger.info(`Creating ${data.length} tasks`);
     const tasks = await this.createTasksUseCase.execute(data);
-    return this.taskFormatter.toTaskListResponse(tasks);
+    return toTaskListResponse(tasks);
   }
 
   @Mutation({
     input: MutationUpdateTaskInput,
-    output: TaskResponseDto.MutationUpdateTaskOutput,
+    output: TaskResponseSchema,
   })
   async updateTask(@Input() data: UpdateTaskInput) {
     this.logger.info(`Updating task with id ${data.id}`);
     const task = await this.updateTaskUseCase.execute(data);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    return task ? toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationDeleteTaskInput,
-    output: TaskResponseDto.MutationDeleteTaskOutput,
+    output: DeleteTaskResponseSchema,
   })
   async deleteTask(@Input() data: { id: string }) {
     this.logger.info(`Deleting task with id ${data.id}`);
@@ -140,27 +160,27 @@ export class TaskRouter {
 
   @Mutation({
     input: MutationRetryTaskInput,
-    output: TaskResponseDto.MutationRetryTaskOutput,
+    output: TaskResponseSchema.nullable(),
   })
   async retryTask(@Input() data: { id: string }) {
     this.logger.info(`Retrying task with id ${data.id}`);
     const task = await this.retryTaskUseCase.execute(data.id);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    return task ? toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationCancelTaskInput,
-    output: TaskResponseDto.MutationCancelTaskOutput,
+    output: TaskResponseSchema.nullable(),
   })
   async cancelTask(@Input() data: { id: string }) {
     this.logger.info(`Cancelling task with id ${data.id}`);
     const task = await this.cancelTaskUseCase.execute(data.id);
-    return task ? this.taskFormatter.toTaskResponse(task) : null;
+    return task ? toTaskResponse(task) : null;
   }
 
   @Mutation({
     input: MutationStartTaskInput,
-    output: TaskResponseDto.MutationStartTaskOutput,
+    output: TaskResponseSchema.nullable(),
   })
   async startTask(@Input() data: { id: string }) {
     this.logger.info(`Starting task with id ${data.id}`);
@@ -172,7 +192,7 @@ export class TaskRouter {
         this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
       });
     }
-    return this.taskFormatter.toTaskResponse(task);
+    return toTaskResponse(task);
   }
 
   @Query({
@@ -185,13 +205,14 @@ export class TaskRouter {
   }
 
   @Subscription({
-    input: SubscriptionTaskProgressInput,
+    input: SubscriptionTaskExecutionEventsInput,
+    output: TaskExecutionEventResponseSchema,
   })
-  subscribeToTaskProgress(
+  subscribeTaskExecutionEvents(
     @Input()
     data: { taskId: string },
   ) {
     this.logger.info(`input=${JSON.stringify(data)}`);
-    return this.stream.subscribeToProgress(data.taskId);
+    return this.liveEvents.subscribe(data.taskId);
   }
 }

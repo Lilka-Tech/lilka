@@ -2,8 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import type { ProviderCreatePayload, ProviderUpdatePayload } from '../dtos/provider.dto';
-import { ProviderEntity } from '../entities/provider.entity';
+import { type ProviderAuthField, ProviderEntity } from '../entities/provider.entity';
+
+export type ProviderCreateData = {
+  name: ProviderEntity['name'];
+  baseUrl: string;
+  apiKey?: string;
+  authFields?: ProviderAuthField[];
+};
+
+export type ProviderUpdateData = Partial<ProviderCreateData> & { id: string };
+export type ProviderUpdatePayload = Partial<ProviderCreateData>;
 
 @Injectable()
 export class ProvidersRepository {
@@ -27,7 +36,7 @@ export class ProvidersRepository {
     return result;
   }
 
-  async create(data: ProviderCreatePayload): Promise<ProviderEntity> {
+  async create(data: ProviderCreateData): Promise<ProviderEntity> {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const result = this.repo.save(this.repo.create(data));
     this.logger.info('completed');

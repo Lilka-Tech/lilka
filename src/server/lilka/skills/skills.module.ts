@@ -4,7 +4,6 @@ import { ToolsModule } from '../tools/tools.module';
 
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
-import { SkillServiceContract } from './domain/contracts/skill-service.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
 import { SkillFileEntity } from './domain/entities/skill-file.entity';
 import { SkillGroupEntity } from './domain/entities/skill-group.entity';
@@ -38,16 +37,13 @@ import { ReadSkillCatalogFileUseCase } from './domain/use-cases/read-skill-catal
 import { SearchSkillCatalogUseCase } from './domain/use-cases/search-skill-catalog.use-case';
 import { UpdateSkillUseCase } from './domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use-case';
-import { SkillFormatter } from './inbound/formatters/skill.formatter';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
 import { HuggingFaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/hugging-face-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
-import { LilkaMarketplaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/lilka-marketplace-skill-catalog-source.adapter';
 import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
 import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
-import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
 import { SkillDirectoryScanner } from './outbound/adapters/skill-directory.scanner';
@@ -60,7 +56,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillGroupService,
     SkillRouter,
     SkillGroupRouter,
-    SkillFormatter,
     SkillRepository,
     SkillFileRepository,
     SkillGroupRepository,
@@ -75,7 +70,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillDirectoryScanner,
     SkillsRegistry,
     SkillBashAdapter,
-    SkillAdapter,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,
     QuerySkillsByIdsUseCase,
@@ -98,7 +92,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     ExecuteSkillScriptUseCase,
     SkillRepository,
     InstalledSkillCatalogSourceAdapter,
-    LilkaMarketplaceSkillCatalogSourceAdapter,
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,
     SkillRegistryCatalogSourceAdapter,
@@ -106,22 +99,11 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
       provide: SKILL_CATALOG_SOURCE,
       useFactory: (
         installed: InstalledSkillCatalogSourceAdapter,
-        lilkaMarketplace: LilkaMarketplaceSkillCatalogSourceAdapter,
         skillsSh: SkillsShCatalogSourceAdapter,
         huggingFace: HuggingFaceSkillCatalogSourceAdapter,
         skillRegistry: SkillRegistryCatalogSourceAdapter,
-      ) => [installed, lilkaMarketplace, skillsSh, huggingFace, skillRegistry],
-      inject: [
-        InstalledSkillCatalogSourceAdapter,
-        LilkaMarketplaceSkillCatalogSourceAdapter,
-        SkillsShCatalogSourceAdapter,
-        HuggingFaceSkillCatalogSourceAdapter,
-        SkillRegistryCatalogSourceAdapter,
-      ],
-    },
-    {
-      provide: SkillServiceContract,
-      useClass: SkillAdapter,
+      ) => [installed, skillsSh, huggingFace, skillRegistry],
+      inject: [InstalledSkillCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,
@@ -134,7 +116,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
   ],
   exports: [
     SkillGroupService,
-    SkillServiceContract,
     SkillExecutionContract,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,

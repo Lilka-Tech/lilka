@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
-
-import type { SkillCreateData } from '../dtos/skill.dto';
+import type { Result } from '@/server/shared/types/result-helper.type';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileSyncService } from '../services/skill-file-sync.service';
+import type { SkillCreateData } from '../types/skill.types';
 
 export type { SkillCreateData };
 
@@ -19,7 +18,8 @@ export class CreateSkillUseCase {
   ) {}
 
   async execute(data: SkillCreateData): Promise<Result<SkillEntity | null>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ name: data.name })}`, async () => {
+    this.logger.info(`input=${JSON.stringify({ name: data.name })}`);
+    const result = await ResultHelper.execute(async () => {
       const repoData = {
         name: data.name,
         description: data.description,
@@ -33,5 +33,7 @@ export class CreateSkillUseCase {
 
       return result;
     });
+    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    return result;
   }
 }

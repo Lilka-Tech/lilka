@@ -1,11 +1,10 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import type { StepExecutionRecord } from '../dtos/task.dto';
 import { TaskRepository } from '../repositories/task.repository';
+import type { StepExecutionRecord } from '../types/task.types';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
-import { TaskStreamService } from './task-stream.service';
+import { TaskLiveEventService } from './task-live-event.service';
 
 /**
  * Re-dispatches orphaned tasks when the Nest application boots.
@@ -24,7 +23,7 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
   constructor(
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
-    private readonly stream: TaskStreamService,
+    private readonly liveEvents: TaskLiveEventService,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
   ) {}
 
@@ -43,8 +42,15 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
           stepExecutions: this.failRunningStepExecutions(task.stepExecutions ?? [], output),
         });
         const refreshed = await this.repo.findById(task.id);
-        if (refreshed) this.stream.publish(refreshed);
-        this.stream.publishChunk({ taskId: task.id, type: ConversationMessageType.ERROR, error: output });
+        if (refreshed) this.liveEvents.publishTask(refreshed);
+        this.liveEvents.publish(task.id, {
+          source: 'task',
+          kind: 'task.failed',
+          type: 'error',
+          taskId: task.id,
+          status: TaskStatus.FAILED,
+          error: output,
+        });
         this.logger.warn(`rescued running task ${task.id} → failed`);
       } catch (err) {
         this.logger.error(`failed to mark running task ${task.id} as failed: ${err instanceof Error ? err.message : String(err)}`);

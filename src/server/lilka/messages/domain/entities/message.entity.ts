@@ -23,7 +23,13 @@ export class MessageEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   providerOptions?: DomainProviderMetadata | undefined;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.object({ type: z.string() }).passthrough()).nullable().optional())
+  @ZodColumn(
+    { type: 'simple-json', nullable: true },
+    z
+      .array(z.object({ type: z.string() }).passthrough())
+      .nullable()
+      .optional(),
+  )
   streamParts?: StoredStreamPart[] | null;
 
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
@@ -44,11 +50,7 @@ export class MessageEntity {
   @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
   conversationId?: UUID | null;
 
-  @ManyToOne(
-    'ConversationEntity',
-    'messages',
-    { nullable: true, onDelete: 'CASCADE' },
-  )
+  @ManyToOne('ConversationEntity', 'messages', { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'conversationId' })
   conversation?: Relation<{ id: UUID; messages?: unknown[] }> | null;
 

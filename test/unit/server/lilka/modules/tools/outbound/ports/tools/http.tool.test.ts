@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
-import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/dtos/tool.dto';
+import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
 import { HttpToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';

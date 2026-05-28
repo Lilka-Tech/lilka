@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 import type { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository } from '../repositories/user-settings.repository';
@@ -26,7 +27,7 @@ export class GetOrCreateDefaultUserSettingsUseCase {
     }
     this.logger.info('Default settings not found, creating new draft');
     const draft = this.userSettingsRepository.createSettingsDraft({
-      toolExecutionMode: 'auto',
+      toolExecutionMode: ToolExecutionMode.AUTO,
       enableStreaming: true,
     });
     const saved = await this.userSettingsRepository.saveSettings(draft);

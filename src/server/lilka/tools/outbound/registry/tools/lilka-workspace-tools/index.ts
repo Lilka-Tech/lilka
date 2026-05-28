@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
 import { agencyTools } from './agency.tools';
 import { agencyCrudTools } from './agency-crud.tools';
 import { mcpTools } from './mcp.tools';

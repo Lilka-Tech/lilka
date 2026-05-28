@@ -3,9 +3,9 @@ import { jsonSchema, tool } from 'ai';
 import { PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -30,10 +30,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
     const subagentNames = this.domainService.extractSubagentNames(permissions, options);
     const skillNames = this.domainService.extractSkillAccessNames(options);
-    const directNames = [
-      ...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []),
-      ...subagentNames,
-    ];
+    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...subagentNames];
     const progressiveNames = [
       ...(toolUseMode === AgentCapabilityMode.PROGRESSIVE ? permittedNames : []),
       ...(skillUseMode === AgentCapabilityMode.PROGRESSIVE ? skillNames : []),

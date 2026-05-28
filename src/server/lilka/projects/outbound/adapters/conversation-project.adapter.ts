@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
@@ -13,12 +14,12 @@ export class ConversationProjectAdapter implements ConversationProjectContract {
   ) {}
 
   async updateProjectId(conversationId: string, projectId: string | null): Promise<void> {
-    await this.updateConversationUseCase.execute({ id: conversationId, projectId });
+    await this.updateConversationUseCase.execute({ id: conversationId as UUID, projectId: projectId as UUID | null });
   }
 
   async findConversationById(conversationId: string): Promise<{ id: string; projectId?: string | null } | null> {
     try {
-      const conversation = await this.queryConversationByIdUseCase.execute(conversationId);
+      const conversation = await this.queryConversationByIdUseCase.execute(conversationId as UUID);
       return { id: conversation.id, projectId: conversation.projectId };
     } catch (error) {
       if (error instanceof NotFoundException) {
@@ -29,14 +30,14 @@ export class ConversationProjectAdapter implements ConversationProjectContract {
   }
 
   async clearProjectIdByProject(projectId: string): Promise<void> {
-    const conversations = await this.queryConversationsUseCase.execute({ projectId });
+    const conversations = await this.queryConversationsUseCase.execute({ projectId: projectId as UUID });
     for (const conversation of conversations) {
       await this.updateConversationUseCase.execute({ id: conversation.id, projectId: null });
     }
   }
 
   async findConversationIdsByProjectId(projectId: string): Promise<string[]> {
-    const conversations = await this.queryConversationsUseCase.execute({ projectId });
+    const conversations = await this.queryConversationsUseCase.execute({ projectId: projectId as UUID });
     return conversations.map((conversation) => conversation.id);
   }
 }

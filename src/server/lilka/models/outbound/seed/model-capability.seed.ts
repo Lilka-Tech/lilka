@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { OPENROUTER_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { BulkUpdateCapabilitiesUseCase, type ModelCapabilityUpdate } from '../../domain/use-cases/bulk-update-capabilities.use-case';
 import { QueryModelsUseCase } from '../../domain/use-cases/query-models.use-case';
 import { OpenRouterProviderMap } from './openrouter-provider-map.config';
 
-const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+const OPENROUTER_MODELS_URL = `${OPENROUTER_CONFIG.baseUrl}/models`;
 
 interface OpenRouterModel {
   id: string;

@@ -2,7 +2,7 @@ import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { MoreThanOrEqual, Repository } from 'typeorm';
+import { type DeepPartial, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import { MessageEntity } from '../entities/message.entity';
@@ -133,12 +133,25 @@ export class MessagesRepository {
     return message;
   }
 
+  async updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity> {
+    this.logger.info(`Updating message: ${id}`);
+
+    await this.findById(id);
+    await this.messageRepo.update(id, data as QueryDeepPartialEntity<MessageEntity>);
+
+    this.logger.info(`Message updated: ${id}`);
+
+    return await this.findById(id);
+  }
+
   async deleteConversationMessagesFrom(message: MessageEntity): Promise<number> {
     if (!message.conversationId) {
       throw new NotFoundException(`Message has no conversation: ${message.id}`);
     }
 
-    this.logger.info(`Deleting conversation messages from revision point: ${JSON.stringify({ messageId: message.id, conversationId: message.conversationId })}`);
+    this.logger.info(
+      `Deleting conversation messages from revision point: ${JSON.stringify({ messageId: message.id, conversationId: message.conversationId })}`,
+    );
     const result = await this.messageRepo.delete({
       conversationId: message.conversationId,
       createdAt: MoreThanOrEqual(message.createdAt),

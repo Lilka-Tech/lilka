@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ConversationsModule } from '../conversations/conversations.module';
@@ -20,7 +19,6 @@ import { RemoveConversationFromProjectUseCase } from './domain/use-cases/remove-
 import { UnlinkAgencyFromProjectUseCase } from './domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from './domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from './domain/use-cases/update-project.use-case';
-import { ProjectFormatter } from './inbound/formatters/project.formatter';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
 import { AgentLookupAdapter } from './outbound/adapters/agent-lookup.adapter';
@@ -42,8 +40,6 @@ import { ConversationProjectAdapter } from './outbound/adapters/conversation-pro
     UnlinkAgencyFromProjectUseCase,
     AddConversationToProjectUseCase,
     RemoveConversationFromProjectUseCase,
-    ProjectFormatter,
-    DomainErrorMapper,
     { provide: AgentLookupContract, useClass: AgentLookupAdapter },
     { provide: AgencyLookupContract, useClass: AgencyLookupAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },

@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
@@ -5,6 +6,7 @@ import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/de
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -25,19 +27,17 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
 
   registerAll(): void {
     this.register('list_agencies', async () => {
-      const [agencies, err] = await this.queryAgenciesUseCase.execute();
-      if (err) throw err;
-      return (agencies ?? []).map((agency) => this.workspaceMappers.mapAgencySummary(agency));
+      const agencies = await this.queryAgenciesUseCase.execute();
+      return agencies.map((agency) => this.workspaceMappers.mapAgencySummary(agency));
     });
 
     this.register('create_agency', async ({ name, description, outputPath }: { name: string; description: string; outputPath?: string }) => {
-      const [agency, err] = await this.createAgencyUseCase.execute({
+      const agency = await this.createAgencyUseCase.execute({
         name,
         description,
         outputPath: outputPath || './output',
-        outputFormat: 'md',
+        outputFormat: OutputFormat.MD,
       });
-      if (err || !agency) throw err || new Error('Failed to create agency');
       return WorkspaceToolResultHelper.build('agency', 'created', {
         id: agency.id,
         name: agency.name,
@@ -46,19 +46,17 @@ export class AgencyWorkspaceTools extends BaseWorkspaceTools {
     });
 
     this.register('update_agency', async ({ id, name, description }: { id: string; name?: string; description?: string }) => {
-      const [agency, err] = await this.updateAgencyUseCase.execute({ id, name, description });
-      if (err) throw err;
+      const agency = await this.updateAgencyUseCase.execute(id as UUID, { name, description });
       return WorkspaceToolResultHelper.build('agency', 'updated', {
-        id: agency?.id,
-        name: agency?.name,
+        id: agency.id,
+        name: agency.name,
         navigateTo: { panel: 'AGENCY_DETAIL', agencyId: id },
       });
     });
 
     this.register('delete_agency', async ({ id }: { id: string }) => {
-      const [agency, err] = await this.queryAgencyByIdUseCase.execute(id);
-      if (err) throw err;
-      await this.deleteAgencyUseCase.execute(id);
+      const agency = await this.queryAgencyByIdUseCase.execute(id as UUID);
+      await this.deleteAgencyUseCase.execute(id as UUID);
       return WorkspaceToolResultHelper.build('agency', 'deleted', {
         id,
         name: agency?.name,

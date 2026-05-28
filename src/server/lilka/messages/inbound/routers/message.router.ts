@@ -2,14 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Router, Subscription } from 'nestjs-trpc';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
-import { SubscribeTaskMessagesUseCase } from '../../domain/use-cases/subscribe-task-messages.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import {
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
   SubscriptionConversationStreamInput,
-  type SubscribeTaskMessagesInput,
-  SubscriptionTaskMessagesInput,
   type UpdateMessageInput,
   UpdateMessageInputSchema,
 } from '../dtos/message.dto';
@@ -18,24 +15,9 @@ import {
 export class MessageRouter {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly subscribeTaskMessagesUseCase: SubscribeTaskMessagesUseCase,
     private readonly generateConversationStreamUseCase: GenerateConversationStreamUseCase,
     private readonly updateMessageUseCase: UpdateMessageUseCase,
   ) {}
-
-  @Subscription({
-    input: SubscriptionTaskMessagesInput,
-  })
-  async *subscribeToTaskMessages(@Input() data: SubscribeTaskMessagesInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
-    try {
-      yield* this.subscribeTaskMessagesUseCase.execute(data.taskId);
-      this.logger.info(`completed`);
-    } catch (err) {
-      this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
-  }
 
   @Subscription({
     input: SubscriptionConversationStreamInput,
@@ -62,7 +44,7 @@ export class MessageRouter {
     input: UpdateMessageInputSchema,
   })
   async updateMessage(@Input() data: UpdateMessageInput) {
-    this.logger.info(`input=${JSON.stringify({ messageId: data.messageId, contentLength: data.content.length })}`);
+    this.logger.info(`input=${JSON.stringify({ id: data.id, fields: Object.keys(data).filter((key) => key !== 'id') })}`);
     return this.updateMessageUseCase.execute(data);
   }
 

@@ -30,9 +30,6 @@ export class FilesystemWatcherEntity {
   @UpdateDateColumn()
   updatedAt!: Date;
 
-  @ManyToOne(
-    'AgencyEntity',
-    (agency: { watchers?: unknown[] }) => agency.watchers,
-  )
+  @ManyToOne('AgencyEntity', (agency: { watchers?: unknown[] }) => agency.watchers)
   agency!: Relation<{ id: UUID; watchers?: unknown[] }>;
 }

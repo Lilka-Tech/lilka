@@ -3,10 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { DeleteResult, In, Repository } from 'typeorm';
 import z from 'zod';
-import { SkillDto } from '../dtos/skill.dto';
 import { SkillEntity } from '../entities/skill.entity';
 import { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
+import { SkillDto } from '../types/skill.types';
 
 export type SkillWithFiles = SkillEntity & { files: SkillFileEntity[] };
 

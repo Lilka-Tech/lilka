@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SkillFormatter } from '@/server/lilka/skills/inbound/formatters/skill.formatter';
+import { toSkillListResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -13,7 +13,6 @@ describe('SkillRouter', () => {
       },
     ] as any[];
 
-    const formatter = new SkillFormatter();
     const router = new SkillRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [skills, null] } as any, // querySkillsUseCase
@@ -32,10 +31,9 @@ describe('SkillRouter', () => {
       { execute: async () => ({}) } as any, // createSkillFileUseCase
       { execute: async () => ({}) } as any, // updateSkillFileUseCase
       { execute: async () => {} } as any, // deleteSkillFileUseCase
-      formatter,
     );
 
     const result = await router.querySkills();
-    expect(result).toEqual(formatter.toSkillListResponse(skills));
+    expect(result).toEqual(toSkillListResponse(skills));
   });
 });

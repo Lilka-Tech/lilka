@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { AGENT_NODE_H } from '@/client/lilka/components/molecules/AgentNode';
 import { autoLayout } from '@/client/lilka/features/console/components/FlowCanvas';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 function step(input: Partial<StepResponse> & Pick<StepResponse, 'id' | 'name' | 'order'>): StepResponse {
   return {

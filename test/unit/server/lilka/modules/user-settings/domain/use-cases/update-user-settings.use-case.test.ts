@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { UpdateUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/update-user-settings.use-case';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 describe('UpdateUserSettingsUseCase', () => {
   it('updates settings then fetches the refreshed entity', async () => {
@@ -10,7 +11,7 @@ describe('UpdateUserSettingsUseCase', () => {
       },
     };
     const getByIdMock = {
-      execute: async (id: string) => ({ id, toolExecutionMode: 'manual' }),
+      execute: async (id: string) => ({ id, toolExecutionMode: ToolExecutionMode.MANUAL }),
     };
     const loggerMock = { setContext: () => {}, info: () => {} };
 
@@ -18,7 +19,7 @@ describe('UpdateUserSettingsUseCase', () => {
 
     const result = await useCase.execute({
       id: 's-1',
-      toolExecutionMode: 'manual',
+      toolExecutionMode: ToolExecutionMode.MANUAL,
       defaultTemperature: 0.5,
     });
 
@@ -26,7 +27,7 @@ describe('UpdateUserSettingsUseCase', () => {
     expect(result!.id).toBe('s-1');
     expect(updateArgs).not.toBeNull();
     expect(updateArgs!.id).toBe('s-1');
-    expect(updateArgs!.payload.toolExecutionMode).toBe('manual');
+    expect(updateArgs!.payload.toolExecutionMode).toBe(ToolExecutionMode.MANUAL);
     expect(updateArgs!.payload.defaultTemperature).toBe(0.5);
   });
 });

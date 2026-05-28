@@ -1,4 +1,4 @@
-import type { SkillCatalogResult, SkillCatalogSource } from '../dtos/skill-catalog.dto';
+import type { SkillCatalogResult, SkillCatalogSource } from '../types/skill-catalog.types';
 
 export type SkillCatalogSearchOptions = {
   query: string;

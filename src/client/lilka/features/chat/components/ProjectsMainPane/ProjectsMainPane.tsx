@@ -1,8 +1,8 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/response-dtos/project.response-dto';
 

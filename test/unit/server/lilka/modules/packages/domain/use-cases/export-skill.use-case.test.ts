@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { LilkaPackage } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { ExportSkillUseCase } from '@/server/lilka/packages/domain/use-cases/export-skill.use-case';
 
 const loggerMock = { setContext: () => {}, info: () => {}, error: () => {} } as any;

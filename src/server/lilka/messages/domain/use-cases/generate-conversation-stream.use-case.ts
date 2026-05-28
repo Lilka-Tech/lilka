@@ -3,22 +3,17 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import type {
-  LocalAttachmentRef,
-  MessageStreamChunk,
-  ParsedUserPrompt,
-  WorkspaceContext,
-} from '@/server/shared/types/message-generation.type';
+import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { ConversationTitleService } from '../services/conversation-title.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
-import { GenerateConversationTitleUseCase } from './generate-conversation-title.use-case';
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -32,7 +27,7 @@ export class GenerateConversationStreamUseCase {
     private readonly promptDirectiveResolver: PromptDirectiveResolverService,
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
-    private readonly generateConversationTitleUseCase: GenerateConversationTitleUseCase,
+    private readonly conversationTitleService: ConversationTitleService,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -65,48 +60,48 @@ export class GenerateConversationStreamUseCase {
     let assistantPersisted = false;
     let titlePromise: Promise<string | null> | null = null;
 
+    const agent = await this.agentService.queryAgentById(input.agentId);
+    this.logger.info(
+      `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: agent.model?.name })}`,
+    );
+
+    const conversationId = await this.resolveConversationId(input);
+    resolvedConversationId = conversationId;
+    if (!input.conversationId) {
+      yield { type: 'conversation-created', conversationId };
+      titlePromise = this.conversationTitleService.generateAndUpdate({
+        conversationId,
+        agentId: input.agentId,
+        userPrompt: input.userPrompt,
+        abortSignal: input.abortSignal,
+      });
+    }
+
+    const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.userPrompt);
+    const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model);
+    const userSettings = await this.userSettingsService.getOrCreateDefault();
+
+    const parsedPrompt: ParsedUserPrompt[] = [
+      ...this.userPromptParser.parse(resolvedPrompt.prompt),
+      ...resolvedPrompt.parts,
+      ...attachmentParts,
+      ...(input.uploadedAttachmentParts ?? []),
+    ];
+
+    this.logger.info(
+      `Prepared conversation prompt: ${JSON.stringify({
+        conversationId,
+        parts: parsedPrompt.length,
+        directiveParts: resolvedPrompt.parts.length,
+        attachmentParts: attachmentParts.length + (input.uploadedAttachmentParts?.length ?? 0),
+      })}`,
+    );
+
+    const history = await this.messagesRepository.findHistoryByConversationId(conversationId);
+    await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
+    this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: history.length })}`);
+
     try {
-      const agent = await this.agentService.queryAgentById(input.agentId);
-      this.logger.info(
-        `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: agent.model?.name })}`,
-      );
-
-      const conversationId = await this.resolveConversationId(input);
-      resolvedConversationId = conversationId;
-      if (!input.conversationId) {
-        yield { type: 'conversation-created', conversationId };
-        titlePromise = this.generateConversationTitleUseCase.execute({
-          conversationId,
-          agentId: input.agentId,
-          userPrompt: input.userPrompt,
-          abortSignal: input.abortSignal,
-        });
-      }
-
-      const resolvedPrompt = await this.promptDirectiveResolver.resolve(input.userPrompt);
-      const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], agent.model);
-      const userSettings = await this.userSettingsService.getOrCreateDefault();
-
-      const parsedPrompt: ParsedUserPrompt[] = [
-        ...this.userPromptParser.parse(resolvedPrompt.prompt),
-        ...resolvedPrompt.parts,
-        ...attachmentParts,
-        ...(input.uploadedAttachmentParts ?? []),
-      ];
-
-      this.logger.info(
-        `Prepared conversation prompt: ${JSON.stringify({
-          conversationId,
-          parts: parsedPrompt.length,
-          directiveParts: resolvedPrompt.parts.length,
-          attachmentParts: attachmentParts.length + (input.uploadedAttachmentParts?.length ?? 0),
-        })}`,
-      );
-
-      const history = await this.messagesRepository.findHistoryByConversationId(conversationId);
-      await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
-      this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: history.length })}`);
-
       resultStream = this.aiContract.generateStream({
         agent,
         userSettings,
@@ -120,10 +115,15 @@ export class GenerateConversationStreamUseCase {
       const generation = yield* this.streamCollector.forward(resultStream, undefined, (text) => {
         partialText += text;
       });
+
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
+
       assistantPersisted = true;
+
       await this.conversationService.touch(conversationId);
+
       const generatedTitle = await titlePromise;
+
       if (generatedTitle) {
         yield { type: 'conversation-title-updated', conversationId, title: generatedTitle };
       }
@@ -135,20 +135,25 @@ export class GenerateConversationStreamUseCase {
           streamParts: generation.streamParts.length,
         })}`,
       );
+
       return generation.text;
     } catch (error) {
       if (!assistantPersisted && resolvedConversationId && partialText.trim().length > 0) {
         await this.messagesRepository.createAssistantConversationMessage(resolvedConversationId, { text: partialText, streamParts: [] });
         await this.conversationService.touch(resolvedConversationId);
       }
+
       this.logger.error(
         `Failed to generate conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, error: this.errorMessage(error) })}`,
       );
+
       throw error;
     } finally {
+
       if (resultStream?.return) {
         await resultStream.return(undefined as never);
       }
+
     }
   }
 

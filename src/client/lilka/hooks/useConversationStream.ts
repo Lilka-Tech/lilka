@@ -319,7 +319,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
   );
 
   return {
-    messages: ((conversation.data?.messages ?? []) as unknown) as ConversationMessage[],
+    messages: (conversation.data?.messages ?? []) as unknown as ConversationMessage[],
     streaming,
     error,
     isLoading: conversation.isLoading,

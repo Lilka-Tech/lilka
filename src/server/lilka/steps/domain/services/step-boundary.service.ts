@@ -1,6 +1,10 @@
-import type { StepEntity } from '../entities/step.entity';
-
-type StepBoundaryCandidate = Pick<StepEntity, 'name'> & Partial<Pick<StepEntity, 'agentId' | 'subAgencyId' | 'agent' | 'subAgency'>>;
+type StepBoundaryCandidate = {
+  name: string;
+  agentId?: string | null;
+  subAgencyId?: string | null;
+  agent?: unknown;
+  subAgency?: unknown;
+};
 
 export class StepBoundaryService {
   static isBoundaryStep(step: StepBoundaryCandidate): boolean {

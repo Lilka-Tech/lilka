@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import type { SkillEntity } from '../../domain/entities/skill.entity';
+import type { SkillFileEntity } from '../../domain/entities/skill-file.entity';
+import type { SkillGroupEntity } from '../../domain/entities/skill-group.entity';
+import type { SkillWithFiles } from '../../domain/repositories/skill.repository';
+import type { SkillGroupWithSkills } from '../../domain/repositories/skill-group.repository';
+import {
+  ExecuteSkillCatalogScriptOutputSchema,
+  InstallCatalogSkillOutputSchema,
+  ReadSkillCatalogOutputSchema,
+  SearchSkillCatalogOutputSchema,
+} from '../../domain/types/skill-catalog.types';
+
+type SkillFileView = Pick<SkillFileEntity, 'id' | 'path' | 'content'>;
+
+export const SkillFileResponseSchema = z.object({
+  id: z.uuid(),
+  path: z.string(),
+  content: z.string(),
+});
+
+export const SkillGroupRefSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string().nullable(),
+    icon: z.string().nullable(),
+  })
+  .nullable()
+  .optional();
+
+export const SkillResponseSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+  files: SkillFileResponseSchema.array().optional(),
+  groupId: z.string().nullable().optional(),
+  group: SkillGroupRefSchema,
+});
+
+export const SkillListResponseSchema = SkillResponseSchema.array();
+
+export const OnlineSkillResponseSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  repo: z.string(),
+});
+
+export const OnlineSkillListResponseSchema = OnlineSkillResponseSchema.array();
+export const InstallSkillResponseSchema = z.object({ success: z.boolean() });
+export const DeleteSkillFileResponseSchema = z.object({ success: z.boolean() });
+export const SearchSkillCatalogOutput = SearchSkillCatalogOutputSchema;
+export const ReadSkillCatalogOutput = ReadSkillCatalogOutputSchema;
+export const InstallCatalogSkillOutput = InstallCatalogSkillOutputSchema;
+export const ExecuteSkillCatalogScriptOutput = ExecuteSkillCatalogScriptOutputSchema;
+
+export const SkillRefSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+});
+
+export const SkillGroupResponseSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  description: z.string().nullable(),
+  icon: z.string().nullable(),
+  skills: SkillRefSchema.array(),
+});
+
+export const SkillGroupListResponseSchema = SkillGroupResponseSchema.array();
+
+export type SkillResponse = z.infer<typeof SkillResponseSchema>;
+export type SkillFileResponse = z.infer<typeof SkillFileResponseSchema>;
+export type SkillGroupResponse = z.infer<typeof SkillGroupResponseSchema>;
+
+export function toSkillFileResponse(entity: SkillFileView): SkillFileResponse {
+  return {
+    id: entity.id,
+    path: entity.path,
+    content: entity.content,
+  };
+}
+
+export function toSkillFileListResponse(entities: SkillFileView[]): SkillFileResponse[] {
+  return entities.map((entity) => toSkillFileResponse(entity));
+}
+
+export function toSkillResponse(entity: SkillEntity | SkillWithFiles): SkillResponse {
+  const files = 'files' in entity ? entity.files : undefined;
+  return {
+    id: entity.id,
+    name: entity.name,
+    description: entity.description,
+    files: files ? files.map((file) => toSkillFileResponse(file)) : undefined,
+    groupId: entity.groupId ?? null,
+    group: entity.group
+      ? {
+          id: entity.group.id,
+          name: entity.group.name,
+          description: entity.group.description ?? null,
+          icon: entity.group.icon ?? null,
+        }
+      : null,
+  };
+}
+
+export function toSkillListResponse(entities: Array<SkillEntity | SkillWithFiles>): SkillResponse[] {
+  return entities.map((entity) => toSkillResponse(entity));
+}
+
+export function toSkillGroupResponse(entity: SkillGroupEntity | SkillGroupWithSkills): SkillGroupResponse {
+  const skills = 'skills' in entity ? entity.skills : [];
+  return {
+    id: entity.id,
+    name: entity.name,
+    description: entity.description ?? null,
+    icon: entity.icon ?? null,
+    skills: (skills ?? []).map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+    })),
+  };
+}
+
+export function toSkillGroupListResponse(entities: Array<SkillGroupEntity | SkillGroupWithSkills>): SkillGroupResponse[] {
+  return entities.map((entity) => toSkillGroupResponse(entity));
+}

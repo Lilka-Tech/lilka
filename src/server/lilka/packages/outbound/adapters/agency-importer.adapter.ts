@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import type { PackageAgency } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageAgency } from '@/server/lilka/packages/domain/types/package.types';
 import { AgencyImporterContract } from '../../domain/contracts/agency-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
 

@@ -5,7 +5,6 @@ import type { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
@@ -101,15 +100,6 @@ function setStepContext(useCase: GenerateTaskStepMessageUseCase, agentId: string
   };
 }
 
-async function collectTaskMessageChunks(messageStream: MessageStreamService, taskId: string): Promise<any[]> {
-  const chunks: any[] = [];
-  for await (const chunk of messageStream.subscribeToTaskMessages(taskId)) {
-    chunks.push(chunk);
-    if (chunk.type === 'finish' || chunk.type === 'error') break;
-  }
-  return chunks;
-}
-
 // ---------------------------------------------------------------------------
 // Custom app builder that injects the mock AI adapter
 // ---------------------------------------------------------------------------
@@ -200,14 +190,12 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
 describe('Streaming integration — Agent message streaming', () => {
   let app: INestApplication;
   let generateStepMessageUseCase: GenerateTaskStepMessageUseCase;
-  let messageStream: MessageStreamService;
   let model: ModelEntity;
   let agent: AgentEntity;
 
   beforeAll(async () => {
     ({ app } = await createTestAppWithMockAi());
     generateStepMessageUseCase = app.get(GenerateTaskStepMessageUseCase);
-    messageStream = app.get(MessageStreamService);
     model = await seedProviderAndModel(app);
     agent = await seedAgent(app, model);
     setStepContext(generateStepMessageUseCase, agent.id);
@@ -219,14 +207,13 @@ describe('Streaming integration — Agent message streaming', () => {
 
   it('streams text-delta chunks and accumulates correct text', async () => {
     const task = await seedTask(app, 'Say hello');
-    const chunksPromise = collectTaskMessageChunks(messageStream, task.id);
+    const chunks: any[] = [];
     const result = await generateStepMessageUseCase.execute({
       taskId: task.id,
       stepId: 'step-1',
       input: 'Say hello',
+      onChunk: (chunk) => chunks.push(chunk),
     });
-
-    const chunks = await chunksPromise;
 
     const textDeltas = chunks.filter((c: any) => c.type === 'text-delta');
     expect(textDeltas).toHaveLength(3);

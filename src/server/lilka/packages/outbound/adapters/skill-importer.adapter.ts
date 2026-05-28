@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
-import type { PackageSkill } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageSkill } from '@/server/lilka/packages/domain/types/package.types';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';

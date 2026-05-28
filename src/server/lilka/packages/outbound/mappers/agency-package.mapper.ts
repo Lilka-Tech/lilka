@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { PackageAgency, PackageStep } from '@/server/lilka/packages/domain/dtos/package.dto';
+import type { PackageAgency, PackageStep } from '@/server/lilka/packages/domain/types/package.types';
 import type { AgencyExportView, StepExportView } from '../../domain/contracts/package-resource.contract';
 
 @Injectable()

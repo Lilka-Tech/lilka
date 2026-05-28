@@ -7,9 +7,7 @@ import { SyncWatchContract } from '../../domain/contracts/sync-watch.contract';
 export class ChokidarSyncWatchAdapter extends SyncWatchContract {
   async *subscribe(folderPath: string, signal?: AbortSignal): AsyncGenerator<boolean> {
     const abortController = new AbortController();
-    const stopSignal = signal
-      ? AbortSignal.any([signal, abortController.signal])
-      : abortController.signal;
+    const stopSignal = signal ? AbortSignal.any([signal, abortController.signal]) : abortController.signal;
 
     const watcher = chokidar.watch(folderPath, {
       ignoreInitial: true,

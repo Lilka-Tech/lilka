@@ -274,8 +274,7 @@ export function McpView() {
     };
 
     try {
-      const result =
-        isCreating || !selected ? await createMutation.mutateAsync(payload) : await updateMutation.mutateAsync({ id: selected.id, ...payload });
+      const result = isCreating || !selected ? await createMutation.mutateAsync(payload) : await updateMutation.mutateAsync({ id: selected.id, ...payload });
       setSelectedId(result.id);
       setDraft(draftFromServer(result));
       setIsCreating(false);

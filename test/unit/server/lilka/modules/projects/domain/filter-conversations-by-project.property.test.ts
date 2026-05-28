@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import type { UUID } from 'node:crypto';
 import fc from 'fast-check';
-import type { ConversationEntity, ConversationKind, ConversationSurface } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -73,8 +76,8 @@ function makeConversation(id: string, projectId: string | null): InMemoryConvers
   return {
     id,
     title: `conv-${id.slice(0, 8)}`,
-    kind: 'agent',
-    surface: 'chat',
+    kind: ConversationKind.AGENT,
+    surface: ConversationSurface.CHAT,
     targetId: crypto.randomUUID(),
     messages: [] as never[],
     pinned: false,
@@ -133,18 +136,18 @@ describe('Feature: chat-projects-agency-view, Property 11: Filtragem de conversa
         const useCase = new QueryConversationsUseCase(makeLogger(), repo);
 
         // Filter by target projectId
-        const result = await useCase.execute({ projectId: targetProjectId });
+        const result = await useCase.execute({ projectId: targetProjectId as UUID });
 
         // Compute expected: exactly the matching conversations
         const expectedIds = matchingIds.slice().sort();
-        const resultIds = result.map((c) => c.id).sort();
+        const resultIds = result.map((c) => String(c.id)).sort();
 
         // Verify: result IDs match expected IDs exactly
         expect(resultIds).toEqual(expectedIds);
 
         // Verify: every returned conversation has the target projectId
         for (const conv of result) {
-          expect(conv.projectId).toBe(targetProjectId);
+          expect(String(conv.projectId)).toBe(targetProjectId);
         }
 
         // Verify: count matches

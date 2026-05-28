@@ -526,13 +526,33 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
   const [progressLines, setProgressLines] = useState<LiveProgressLine[]>([]);
+  const timelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: context.task.id },
+    {
+      enabled: Boolean(context.task.id),
+    },
+  );
 
   useEffect(() => {
     setValidationStatus(record?.validation?.status ?? context.card.validationStatus);
     setFeedback(record?.validation?.feedback ?? '');
   }, [record?.validation?.status, record?.validation?.feedback, context.card.validationStatus]);
 
-  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(
+  useEffect(() => {
+    const timeline = timelineQuery.data;
+    if (!timeline) return;
+    const eventLines = (timeline.events ?? [])
+      .map((event) => toLiveProgressLine(event as unknown as Record<string, unknown>))
+      .filter((line): line is LiveProgressLine => Boolean(line));
+    const messageLines = timeline.messages.flatMap((message) =>
+      (message.streamParts ?? [])
+        .map((part) => toLiveProgressLine({ ...part, taskId: timeline.task.id, stepId: message.stepId ?? undefined }))
+        .filter((line): line is LiveProgressLine => Boolean(line)),
+    );
+    setProgressLines(eventLines.length > 0 ? eventLines : messageLines);
+  }, [timelineQuery.data]);
+
+  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: context.task.id },
     {
       enabled: context.task.status === 'running',

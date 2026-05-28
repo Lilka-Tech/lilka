@@ -1,12 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
 import { AgencyLookupContract } from '../contracts/agency-lookup.contract';
-import { type LinkAgencyInput, ProjectDto } from '../dtos/project.dto';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 
-export type { LinkAgencyInput };
+export type LinkAgencyInput = {
+  projectId: string;
+  agencyId: string;
+};
 
 @Injectable()
 export class LinkAgencyToProjectUseCase {
@@ -21,13 +23,7 @@ export class LinkAgencyToProjectUseCase {
   async execute(data: LinkAgencyInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, agencyId: data.agencyId })}`);
     try {
-      const parseResult = ProjectDto.LinkAgencyInput.safeParse(data);
-      if (!parseResult.success) {
-        this.logger.warn(`validation error=${parseResult.error.message}`);
-        throw new BadRequestException(parseResult.error.message);
-      }
-
-      const { projectId, agencyId } = parseResult.data;
+      const { projectId, agencyId } = data;
 
       const existing = await this.projectRepository.findById(projectId);
       if (!existing) {

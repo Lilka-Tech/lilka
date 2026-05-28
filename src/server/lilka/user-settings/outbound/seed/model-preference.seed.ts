@@ -1,6 +1,7 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelPurpose } from '../../../../shared/enums/ai/model-purpose.enum';
+import { ToolExecutionMode } from '../../../../shared/enums/tools/tool-execution-mode.enum';
 import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 
@@ -55,7 +56,7 @@ export class ModelPreferenceSeed implements OnApplicationBootstrap {
     this.logger.info('No UserSettings found. Creating a default one for seeding model preferences.');
 
     const newSettings = this.userSettingsRepository.createSettingsDraft({
-      toolExecutionMode: 'auto',
+      toolExecutionMode: ToolExecutionMode.AUTO,
       enableStreaming: true,
     });
 

@@ -1,10 +1,14 @@
 import { PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
-import { QueryToolGroupBySlugInput } from '@/server/lilka/tools/domain/dtos/tool-group.dto';
+import {
+  QueryToolGroupBySlugInput,
+  ToolGroupListResponseSchema,
+  ToolGroupResponseSchema,
+  toToolGroupListResponse,
+  toToolGroupResponse,
+} from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolGroupsUseCase } from '../../domain/use-cases/query-tool-groups.use-case';
-import { ToolFormatter } from '../formatters/tool.formatter';
-import { ToolGroupResponseDto } from '../response-dtos/tool-group.response-dto';
 
 @Router({ alias: 'toolGroupRouter' })
 export class ToolGroupRouter {
@@ -12,17 +16,16 @@ export class ToolGroupRouter {
     private readonly logger: PinoLogger,
     private readonly queryToolGroupsUseCase: QueryToolGroupsUseCase,
     private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,
-    private readonly toolFormatter: ToolFormatter,
   ) {}
 
   @Query({
-    output: ToolGroupResponseDto.QueryToolGroupsResponse,
+    output: ToolGroupListResponseSchema,
   })
   async queryToolGroups() {
     this.logger.info(`input={}`);
     try {
       const groups = await this.queryToolGroupsUseCase.execute();
-      const result = this.toolFormatter.toToolGroupListResponse(groups);
+      const result = toToolGroupListResponse(groups);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -33,13 +36,13 @@ export class ToolGroupRouter {
 
   @Query({
     input: QueryToolGroupBySlugInput,
-    output: ToolGroupResponseDto.QueryToolGroupBySlugResponse,
+    output: ToolGroupResponseSchema.nullable(),
   })
   async queryToolGroupBySlug(@Input() slug: string) {
     this.logger.info(`input=${JSON.stringify({ slug })}`);
     try {
       const group = await this.findToolGroupBySlugUseCase.execute(slug);
-      const result = group ? this.toolFormatter.toToolGroupResponse(group) : null;
+      const result = group ? toToolGroupResponse(group) : null;
       this.logger.info(`completed`);
       return result;
     } catch (err) {

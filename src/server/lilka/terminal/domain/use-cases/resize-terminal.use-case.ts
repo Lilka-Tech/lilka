@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { TerminalResize } from '../dtos/terminal.dto';
 import { TerminalService } from '../services/terminal.service';
+import type { TerminalResize } from '../types/terminal.types';
 
 @Injectable()
 export class ResizeTerminalUseCase {

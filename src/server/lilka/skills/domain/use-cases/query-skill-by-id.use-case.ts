@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import { Result } from '@/server/shared/types/result-helper.type';
+import type { Result } from '@/server/shared/types/result-helper.type';
 import type { SkillEntity } from '../entities/skill.entity';
 import { SkillRepository } from '../repositories/skill.repository';
 
@@ -13,8 +13,11 @@ export class QuerySkillByIdUseCase {
   ) {}
 
   async execute(id: string): Promise<Result<SkillEntity | null>> {
-    return ResultHelper.executeWithLogs(this.logger, `input=${JSON.stringify({ id })}`, async () => {
+    this.logger.info(`input=${JSON.stringify({ id })}`);
+    const result = await ResultHelper.execute(async () => {
       return this.skillRepository.findById(id);
     });
+    this.logger.info(result[1] ? `error=${result[1].message}` : 'completed');
+    return result;
   }
 }

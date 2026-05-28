@@ -1,3 +1,5 @@
+import type { UUID } from 'node:crypto';
+import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -7,7 +9,7 @@ import { MessageEntity } from '../../domain/entities/message.entity';
 
 export const MessageSchemas = createEntitySchemas(MessageEntity, {
   omitFromCreate: ['id', 'createdAt', 'conversation', 'task', 'step'],
-  omitFromUpdate: ['id', 'createdAt', 'conversation', 'task', 'step'],
+  omitFromUpdate: ['createdAt', 'conversation', 'task', 'step'],
 });
 
 export const WorkspaceContextSchema = z.object({
@@ -44,10 +46,6 @@ export const StreamContentPartSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-export const SubscribeTaskMessagesInputSchema = z.object({
-  taskId: UuidSchema,
-});
-
 export const ConversationStreamAttachmentSchema = z.object({
   id: z.string().optional(),
   path: z.string().min(1).max(4096).optional(),
@@ -68,18 +66,13 @@ export const ConversationStreamInputSchema = z.object({
   attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
 });
 
-export const UpdateMessageInputSchema = z.object({
-  messageId: UuidSchema,
-  content: z.string(),
-});
+export const UpdateMessageInputSchema = MessageSchemas.update;
 
-export const SubscriptionTaskMessagesInput = SubscribeTaskMessagesInputSchema;
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
 
 export type WorkspaceContextInput = z.infer<typeof WorkspaceContextSchema>;
 export type LocalAttachmentRefInput = z.infer<typeof LocalAttachmentRefSchema>;
 export type StreamContentPartInput = z.infer<typeof StreamContentPartSchema>;
-export type SubscribeTaskMessagesInput = z.infer<typeof SubscribeTaskMessagesInputSchema>;
 export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSchema> & { abortSignal?: AbortSignal };
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
-export type UpdateMessageInput = z.infer<typeof UpdateMessageInputSchema>;
+export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };

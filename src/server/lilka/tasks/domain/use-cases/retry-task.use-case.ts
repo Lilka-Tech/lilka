@@ -2,14 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
-import { TaskStreamService } from '../services/task-stream.service';
+import { TaskLiveEventService } from '../services/task-live-event.service';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
 
 @Injectable()
 export class RetryTaskUseCase {
   constructor(
     private readonly repo: TaskRepository,
-    private readonly stream: TaskStreamService,
+    private readonly liveEvents: TaskLiveEventService,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly logger: PinoLogger,
   ) {}
@@ -32,7 +32,7 @@ export class RetryTaskUseCase {
         return null;
       }
 
-      this.stream.publish(saved);
+      this.liveEvents.publishTask(saved);
       this.executeTaskUseCase.execute(saved.id).catch((err) => {
         const stack = err instanceof Error ? err.stack || err.message : String(err);
         this.logger.error(`Execution error for task ${saved.id}: ${stack}`, err);

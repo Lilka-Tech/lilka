@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
@@ -20,7 +21,7 @@ export class CommandWorkspaceTools extends BaseWorkspaceTools {
         const command = await this.createCommandUseCase.execute({
           name,
           description,
-          agentId,
+          agentId: agentId as UUID,
           inputTemplate,
         });
         return WorkspaceToolResultHelper.build('command', 'created', {

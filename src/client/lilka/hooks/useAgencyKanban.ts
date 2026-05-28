@@ -3,7 +3,7 @@ import { buildColumns, computeMetrics, type TaskLike, upsertTaskCache } from '@/
 import type { RunColumnData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import type { StepResponse } from '@/server/lilka/steps/inbound/response-dtos/step.response-dto';
+import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 
 const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 

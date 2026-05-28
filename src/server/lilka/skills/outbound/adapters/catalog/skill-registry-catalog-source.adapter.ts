@@ -5,9 +5,9 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../../shared/helpers/exec.helper';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
-import type { SkillCatalogResult } from '../../../domain/dtos/skill-catalog.dto';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
+import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 
 type SkillRegistryApiSkill = {
   id?: string;

@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import { SyncAllModelsUseCase } from '@/server/lilka/providers/domain/use-cases/sync-all-models.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 describe('SyncAllModelsUseCase', () => {
   const loggerMock = { setContext: () => {}, info: () => {} };
 
   it('skips remote providers without an apiKey and sums successes', async () => {
     const providers = [
-      { id: 'p-1', name: ProviderName.OPENAI, baseUrl: 'https://a', apiKey: 'k1' },
+      { id: 'p-1', name: ProviderName.OPENAI, baseUrl: 'https://a', apiKey: 'k1', authFields: [{ target: AuthFieldTarget.HEADER, name: 'x-key', value: 'v' }] },
       { id: 'p-2', name: ProviderName.ANTHROPIC, baseUrl: 'https://b' }, // no key -> skipped
       { id: 'p-3', name: ProviderName.OLLAMA, baseUrl: 'http://local' }, // local -> included
     ];
-    const seeded: string[] = [];
+    const seeded: Array<{ id: string; authFields?: unknown[] }> = [];
 
     const modelSyncMock = {
-      seedModels: async (id: string) => {
-        seeded.push(id);
+      seedModels: async (id: string, config: { authFields?: unknown[] }) => {
+        seeded.push({ id, authFields: config.authFields });
       },
     };
     const queryAllMock = { execute: async () => providers };
@@ -24,7 +25,10 @@ describe('SyncAllModelsUseCase', () => {
 
     const result = await useCase.execute();
 
-    expect(seeded).toEqual(['p-1', 'p-3']);
+    expect(seeded).toEqual([
+      { id: 'p-1', authFields: providers[0].authFields },
+      { id: 'p-3', authFields: undefined },
+    ]);
     expect(result.synced).toBe(2);
     expect(result.failed).toEqual([]);
   });

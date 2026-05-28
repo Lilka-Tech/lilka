@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 describe('GetOrCreateDefaultUserSettingsUseCase', () => {
   it('creates a default draft when none exists', async () => {
@@ -18,13 +19,13 @@ describe('GetOrCreateDefaultUserSettingsUseCase', () => {
     const result = await useCase.execute();
 
     expect(result.id).toBe('s-new');
-    expect(result.toolExecutionMode).toBe('auto');
+    expect(result.toolExecutionMode).toBe(ToolExecutionMode.AUTO);
     expect(result.enableStreaming).toBe(true);
     expect(saved).not.toBeNull();
   });
 
   it('returns existing settings when present', async () => {
-    const existing = { id: 's-1', toolExecutionMode: 'manual' };
+    const existing = { id: 's-1', toolExecutionMode: ToolExecutionMode.MANUAL };
     const repoMock = {
       findFirstWithPreferences: async () => existing,
     };

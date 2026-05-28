@@ -34,7 +34,11 @@ export class ToolCallPermissionEntity {
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   mcpId?: UUID | null;
 
-  @ManyToOne(() => AgentEntity, (agent) => agent.toolCallPermissions, { onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => AgentEntity,
+    (agent) => agent.toolCallPermissions,
+    { onDelete: 'CASCADE' },
+  )
   agent!: Relation<AgentEntity>;
 
   @ManyToOne(() => ToolEntity, { onDelete: 'CASCADE', nullable: true })

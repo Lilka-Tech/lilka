@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { TaskServiceContract } from '@/server/lilka/tasks/domain/contracts/task-service.contract';
+import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -10,27 +10,29 @@ import { TaskExecutionContract } from '../../domain/contracts/task-execution.con
 export class TaskExecutionAdapter implements TaskExecutionContract {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly taskService: TaskServiceContract,
+    private readonly createTaskUseCase: CreateTaskUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
   ) {}
 
   async createAgencyTask(agencyId: string, input: string): Promise<Result<{ id: string }>> {
     this.logger.info({ agencyId, input }, 'Creating agency task');
-    const [task, taskErr] = await this.taskService.create({
-      type: TaskType.AGENCY,
-      agencyId,
-      input,
-    });
-    if (taskErr) {
-      this.logger.error({ agencyId, input, error: taskErr.message }, 'Failed to create agency task');
-      return [null, taskErr];
+    try {
+      const task = await this.createTaskUseCase.execute({
+        type: TaskType.AGENCY,
+        agencyId,
+        input,
+      });
+      if (!task) {
+        this.logger.error({ agencyId, input }, 'Failed to create agency task');
+        return [null, new Error('Failed to create task')];
+      }
+      this.logger.info({ taskId: task.id }, 'Agency task created');
+      return [{ id: task.id }, null];
+    } catch (error) {
+      const taskError = error instanceof Error ? error : new Error(String(error));
+      this.logger.error({ agencyId, input, error: taskError.message }, 'Failed to create agency task');
+      return [null, taskError];
     }
-    if (!task) {
-      this.logger.error({ agencyId, input }, 'Failed to create agency task');
-      return [null, new Error('Failed to create task')];
-    }
-    this.logger.info({ taskId: task.id }, 'Agency task created');
-    return [{ id: task.id }, null];
   }
 
   executeSafely(taskId: string): void {

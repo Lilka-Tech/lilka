@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -34,7 +35,7 @@ function createInMemoryProjectRepository() {
         emoji: data.emoji ?? null,
         description: data.description ?? null,
         linkedAgencyId: data.linkedAgencyId ?? null,
-        visibility: data.visibility ?? 'private',
+        visibility: data.visibility ?? ProjectVisibility.PRIVATE,
         ownerId: data.ownerId ?? null,
         inviteCode: data.inviteCode ?? null,
         createdAt: now,

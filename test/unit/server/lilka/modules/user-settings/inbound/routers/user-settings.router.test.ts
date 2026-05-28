@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { UserSettingsFormatter } from '@/server/lilka/user-settings/inbound/formatters/user-settings.formatter';
+import { toUserSettingsResponse } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
 import { UserSettingsRouter } from '@/server/lilka/user-settings/inbound/routers/user-settings.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -17,7 +17,6 @@ describe('UserSettingsRouter', () => {
       defaultTimeout: 60000,
     } as any;
 
-    const formatter = new UserSettingsFormatter();
     const router = new UserSettingsRouter(
       createPinoLoggerMock() as any,
       { execute: async () => settings } as any,
@@ -26,10 +25,9 @@ describe('UserSettingsRouter', () => {
       { execute: async () => ({}) } as any,
       { execute: async () => true } as any,
       { execute: async () => [] } as any,
-      formatter,
     );
 
     const result = await router.queryUserSettings();
-    expect(result).toEqual(formatter.toUserSettingsResponse(settings));
+    expect(result).toEqual(toUserSettingsResponse(settings));
   });
 });

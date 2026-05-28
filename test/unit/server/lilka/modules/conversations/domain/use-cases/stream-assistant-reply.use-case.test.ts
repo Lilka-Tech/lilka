@@ -12,7 +12,7 @@ function createStreamCollector() {
 }
 
 function createTitleGenerator() {
-  return { execute: async () => null } as any;
+  return { generateAndUpdate: async () => null } as any;
 }
 
 describe('GenerateConversationStreamUseCase', () => {

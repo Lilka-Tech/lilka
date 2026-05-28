@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgencyVersionQueryContract } from '../../domain/contracts/agency-version-query.contract';
-import type { AgencyVersionRecord } from '../../domain/dtos/task.dto';
+import type { AgencyVersionRecord } from '../../domain/types/task.types';
 
 @Injectable()
 export class AgencyVersionQueryAdapter implements AgencyVersionQueryContract {

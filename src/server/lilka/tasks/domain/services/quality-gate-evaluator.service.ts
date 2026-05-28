@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { QualityGateBypass, QualityGateResult } from '../../domain/use-cases/types';
-import type { StepExecutionRecord } from '../dtos/task.dto';
+import type { StepExecutionRecord } from '../types/task.types';
 
 @Injectable()
 export class QualityGateEvaluator {

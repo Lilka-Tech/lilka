@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { LilkaPackageSchema } from '@/server/lilka/packages/domain/dtos/package.dto';
+import { LilkaPackageSchema } from '@/server/lilka/packages/domain/types/package.types';
 
 describe('LilkaPackageSchema', () => {
   const validSkillPackage = {

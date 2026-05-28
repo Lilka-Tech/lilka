@@ -35,9 +35,7 @@ export const DeleteWatcherSchema = z.object({
 });
 
 export const FilesystemWatcherResponseSchema = FilesystemWatcherSchemas.full.extend({
-  agency: z
-    .lazy(() => AgencyResponseSchema)
-    .optional(),
+  agency: z.lazy(() => AgencyResponseSchema).optional(),
 });
 
 export const FilesystemWatcherListResponseSchema = z.array(FilesystemWatcherResponseSchema);

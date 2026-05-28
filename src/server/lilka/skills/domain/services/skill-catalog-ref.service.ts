@@ -1,4 +1,4 @@
-import type { SkillCatalogSource } from '../dtos/skill-catalog.dto';
+import type { SkillCatalogSource } from '../types/skill-catalog.types';
 
 export type ParsedSkillCatalogRef = {
   source: SkillCatalogSource;

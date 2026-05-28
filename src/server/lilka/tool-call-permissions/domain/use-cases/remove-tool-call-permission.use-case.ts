@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { ToolCallPermissionRepository } from '../repositories/tool-call-permission.repository';
 import { ToolCallPermissionEntity } from '../entities/tool-call-permission.entity';
+import { ToolCallPermissionRepository } from '../repositories/tool-call-permission.repository';
 
 @Injectable()
 export class RemoveToolCallPermissionUseCase {

@@ -34,16 +34,55 @@ import { TaskProgressPublisher } from '@/server/lilka/tasks/domain/services/task
 import { TaskStepTraversalService } from '@/server/lilka/tasks/domain/services/task-step-traversal.service';
 
 const logger = createPinoLoggerMock() as any;
-const progressPublisher = new TaskProgressPublisher({ publishChunk: () => {} } as any);
+const createLiveEvents = (events: any[] = []) =>
+  ({
+    publishTask: (task: any) => events.push({ kind: 'task.updated', taskId: task.id, task }),
+    publish: (_taskId: string, event: any) => events.push(event),
+  }) as any;
+const eventMapper = {
+  stepStarted: (taskId: string, step: any, attempt: number) => ({ taskId, stepId: step.id, type: 'step-start', kind: 'step.started', attempt }),
+  stepCompleted: (taskId: string, step: any, attempt: number) => ({ taskId, stepId: step.id, type: 'step-done', kind: 'step.completed', attempt }),
+  stepFailed: (taskId: string, step: any, attempt: number, error: unknown) => ({
+    taskId,
+    stepId: step.id,
+    type: 'error',
+    kind: 'step.failed',
+    attempt,
+    error: error instanceof Error ? error.message : String(error),
+  }),
+  qualityGateResult: (taskId: string, step: any, result: any, attempt: number) => ({
+    taskId,
+    stepId: step.id,
+    type: 'quality-gate-result',
+    kind: 'step.quality_gate.result',
+    attempt,
+    passed: result.passed,
+    feedback: result.feedback,
+    returnToStepId: step.returnToStepId,
+  }),
+  fromMessageChunk: (taskId: string, stepId: string, chunk: any) => ({ taskId, stepId, ...chunk }),
+  messageFinished: (input: any) => ({ ...input, type: 'finish', kind: 'step.message.finished' }),
+} as any;
 const stepPrep = new StepPreparationService();
 const qualityGateEvaluator = new QualityGateEvaluator();
 
 const createTaskStepTraversal = (messageService: any, agencyService: any, options?: { abortRegistry?: any; terminalPublisher?: any }) => {
   const currentAbortRegistry = options?.abortRegistry || abortRegistry;
   const currentCancellationHandler = new TaskCancellationHandler(logger, currentAbortRegistry as any);
-  const publisher = new TaskProgressPublisher(options?.terminalPublisher || ({ publishChunk: () => {} } as any));
+  const liveEvents = options?.terminalPublisher || createLiveEvents();
+  const publisher = new TaskProgressPublisher(liveEvents, eventMapper);
   const state = new StepStateManager(publisher);
-  return new TaskStepTraversalService(messageService, agencyService, currentCancellationHandler, publisher, stepPrep, state, qualityGateEvaluator);
+  return new TaskStepTraversalService(
+    messageService,
+    agencyService,
+    currentCancellationHandler,
+    publisher,
+    liveEvents,
+    eventMapper,
+    stepPrep,
+    state,
+    qualityGateEvaluator,
+  );
 };
 
 describe('ExecuteTaskUseCase', () => {
@@ -69,23 +108,21 @@ describe('ExecuteTaskUseCase', () => {
         },
       } as any,
       {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [],
-          }
-        ),
+        queryAgencyById: async () => ({
+          id: 'a-1',
+          steps: [],
+        }),
       } as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute('t-1');
@@ -101,6 +138,17 @@ describe('ExecuteTaskUseCase', () => {
       agency: { id: 'a-1' },
     } as any;
     const persistedStates: Array<{ status: string; output: string | null }> = [];
+    msgService = {
+      generateStepMessage: async () => {
+        return { messageId: 'm-1', output: 'Hello World!' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -115,29 +163,18 @@ describe('ExecuteTaskUseCase', () => {
         updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async () => {
-          return { messageId: 'm-1', output: 'Hello World!' };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute(task.id);
@@ -157,6 +194,21 @@ describe('ExecuteTaskUseCase', () => {
 
     const streamCalls: any[] = [];
     const publishedChunks: any[] = [];
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        return { messageId: `m-${input.stepId}`, output: `output-from-${input.stepId}` };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [
+          { id: 's-1', order: 0, agent: { id: 'agent-1' } },
+          { id: 's-2', order: 1, agent: { id: 'agent-2' } },
+        ],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -170,36 +222,18 @@ describe('ExecuteTaskUseCase', () => {
         updateExecutionMetrics: async () => {},
         resetForRetry: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          streamCalls.push(input);
-          return { messageId: `m-${input.stepId}`, output: `output-from-${input.stepId}` };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [
-              { id: 's-1', order: 0, agent: { id: 'agent-1' } },
-              { id: 's-2', order: 1, agent: { id: 'agent-2' } },
-            ],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      {
-        publish: () => {},
-        publishChunk: (chunk: any) => publishedChunks.push(chunk),
-      } as any,
+      createLiveEvents(publishedChunks),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute(task.id);
@@ -227,6 +261,38 @@ describe('ExecuteTaskUseCase', () => {
     const streamCalls: any[] = [];
     const publishedChunks: any[] = [];
     let reviewAttempts = 0;
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        if (input.stepId === 'review') {
+          reviewAttempts += 1;
+          const verdict = reviewAttempts === 1 ? 'REVIEW_STATUS: FAIL\nVolte para o plan.' : 'REVIEW_STATUS: PASS\nAprovado.';
+          return { messageId: `m-${input.stepId}`, output: verdict };
+        }
+        const output = `${input.stepId}:${streamCalls.length}`;
+        return { messageId: `m-${input.stepId}`, output };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [
+          { id: 'spec', name: 'Spec', order: 0, agent: { id: 'spec-agent' } },
+          { id: 'plan', name: 'Plan', order: 1, agent: { id: 'plan-agent' } },
+          { id: 'impl', name: 'Implement', order: 2, agent: { id: 'impl-agent' } },
+          { id: 'test', name: 'Test', order: 3, agent: { id: 'test-agent' } },
+          {
+            id: 'review',
+            name: 'Review',
+            order: 4,
+            agent: { id: 'review-agent' },
+            isQualityGate: true,
+            returnToStepId: 'plan',
+            maxRetries: 2,
+          },
+        ],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -242,72 +308,25 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          streamCalls.push(input);
-          if (input.stepId === 'review') {
-            reviewAttempts += 1;
-            const verdict = reviewAttempts === 1 ? 'REVIEW_STATUS: FAIL\nVolte para o plan.' : 'REVIEW_STATUS: PASS\nAprovado.';
-            return { messageId: `m-${input.stepId}`, output: verdict };
-          }
-          const output = `${input.stepId}:${streamCalls.length}`;
-          return { messageId: `m-${input.stepId}`, output };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [
-              { id: 'spec', name: 'Spec', order: 0, agent: { id: 'spec-agent' } },
-              { id: 'plan', name: 'Plan', order: 1, agent: { id: 'plan-agent' } },
-              { id: 'impl', name: 'Implement', order: 2, agent: { id: 'impl-agent' } },
-              { id: 'test', name: 'Test', order: 3, agent: { id: 'test-agent' } },
-              {
-                id: 'review',
-                name: 'Review',
-                order: 4,
-                agent: { id: 'review-agent' },
-                isQualityGate: true,
-                returnToStepId: 'plan',
-                maxRetries: 2,
-              },
-            ],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      {
-        publish: () => {},
-        publishChunk: (chunk: any) => publishedChunks.push(chunk),
-      } as any,
+      createLiveEvents(publishedChunks),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, {
-        terminalPublisher: {
-          publishChunk: (chunk: any) => publishedChunks.push(chunk),
-        },
+        terminalPublisher: createLiveEvents(publishedChunks),
       }),
     );
 
     await useCase.execute(task.id);
 
-    expect(streamCalls.map((call) => call.stepId)).toEqual([
-      'spec',
-      'plan',
-      'impl',
-      'test',
-      'review',
-      'plan',
-      'impl',
-      'test',
-      'review',
-    ]);
+    expect(streamCalls.map((call) => call.stepId)).toEqual(['spec', 'plan', 'impl', 'test', 'review', 'plan', 'impl', 'test', 'review']);
     expect(streamCalls[5].input).toContain('Volte para o plan.');
     expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === 'plan')).toBe(true);
     expect(publishedChunks.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
@@ -327,6 +346,38 @@ describe('ExecuteTaskUseCase', () => {
 
     const streamCalls: any[] = [];
     const publishedChunks: any[] = [];
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        if (input.stepId === 'review') {
+          const verdict = JSON.stringify({ passed: false, feedback: 'Ainda nao atende a condicao.' });
+          return { messageId: `m-${input.stepId}`, output: verdict };
+        }
+        if (input.stepId === 'final') {
+          return { messageId: `m-${input.stepId}`, output: 'FINAL OK' };
+        }
+        const output = `plan:${streamCalls.length}`;
+        return { messageId: `m-${input.stepId}`, output };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [
+          { id: 'plan', name: 'Plan', order: 0, agent: { id: 'plan-agent', name: 'Plan Agent' } },
+          {
+            id: 'review',
+            name: 'Review Gate',
+            order: 1,
+            agent: { id: 'review-agent', name: 'Review Agent' },
+            isQualityGate: true,
+            returnToStepId: 'plan',
+            maxRetries: 3,
+          },
+          { id: 'final', name: 'Final', order: 2, agent: { id: 'final-agent', name: 'Final Agent' } },
+        ],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -343,71 +394,26 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          streamCalls.push(input);
-          if (input.stepId === 'review') {
-            const verdict = JSON.stringify({ passed: false, feedback: 'Ainda nao atende a condicao.' });
-            return { messageId: `m-${input.stepId}`, output: verdict };
-          }
-          if (input.stepId === 'final') {
-            return { messageId: `m-${input.stepId}`, output: 'FINAL OK' };
-          }
-          const output = `plan:${streamCalls.length}`;
-          return { messageId: `m-${input.stepId}`, output };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [
-              { id: 'plan', name: 'Plan', order: 0, agent: { id: 'plan-agent', name: 'Plan Agent' } },
-              {
-                id: 'review',
-                name: 'Review Gate',
-                order: 1,
-                agent: { id: 'review-agent', name: 'Review Agent' },
-                isQualityGate: true,
-                returnToStepId: 'plan',
-                maxRetries: 3,
-              },
-              { id: 'final', name: 'Final', order: 2, agent: { id: 'final-agent', name: 'Final Agent' } },
-            ],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      {
-        publish: () => {},
-        publishChunk: (chunk: any) => publishedChunks.push(chunk),
-      } as any,
+      createLiveEvents(publishedChunks),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, {
-        terminalPublisher: {
-          publishChunk: (chunk: any) => publishedChunks.push(chunk),
-        },
+        terminalPublisher: createLiveEvents(publishedChunks),
       }),
     );
 
     await useCase.execute(task.id);
 
     expect(task.status).toBe('completed');
-    expect(streamCalls.map((call) => call.stepId)).toEqual([
-      'plan',
-      'review',
-      'plan',
-      'review',
-      'plan',
-      'review',
-      'final',
-    ]);
+    expect(streamCalls.map((call) => call.stepId)).toEqual(['plan', 'review', 'plan', 'review', 'plan', 'review', 'final']);
     expect(streamCalls[6].input).toContain('liberada por bypass');
     expect(task.output).toContain('FINAL OK');
     // The real traversal service might format the bypass notice differently or we need to ensure the mock is used.
@@ -428,6 +434,19 @@ describe('ExecuteTaskUseCase', () => {
     } as any;
 
     const streamCalls: any[] = [];
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        const output = `${input.input} -> refinado ${streamCalls.length}`;
+        return { messageId: `m-${input.stepId}`, output };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -444,31 +463,18 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          streamCalls.push(input);
-          const output = `${input.input} -> refinado ${streamCalls.length}`;
-          return { messageId: `m-${input.stepId}`, output };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [{ id: 'refine', name: 'Refinar ideia', order: 0, numberOfReexecutions: 3, agent: { id: 'refiner-agent', name: 'Refiner' } }],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute(task.id);
@@ -507,6 +513,15 @@ describe('ExecuteTaskUseCase', () => {
         steps: [{ id: 'sub-step', name: 'Executar subagência', order: 0, agent: { id: 'sub-agent', name: 'Sub Agent' } }],
       },
     };
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        streamCalls.push(input);
+        return { messageId: `m-${input.stepId}`, output: `sub output: ${input.input}` };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async (id: string) => agencies[id] ?? null,
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -523,25 +538,18 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          streamCalls.push(input);
-          return { messageId: `m-${input.stepId}`, output: `sub output: ${input.input}` };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async (id: string) => agencies[id] ?? null,
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute(task.id);
@@ -572,6 +580,31 @@ describe('ExecuteTaskUseCase', () => {
       }
       if (started.length < 2) throw new Error('parallel branches did not overlap');
     };
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        const agentId = input.stepId === 'branch-a' ? 'agent-a' : 'agent-b';
+        started.push(agentId);
+        await waitForBothBranches();
+        const output = `out:${agentId}`;
+        return { messageId: `m-${input.stepId}`, output };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [
+          {
+            id: 'parallel',
+            name: 'Paralelo',
+            order: 0,
+            parallelChildren: [
+              { id: 'branch-a', name: 'Branch A', order: 0, parentId: 'parallel', agent: { id: 'agent-a', name: 'A' } },
+              { id: 'branch-b', name: 'Branch B', order: 1, parentId: 'parallel', agent: { id: 'agent-b', name: 'B' } },
+            ],
+          },
+        ],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -588,43 +621,18 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          const agentId = input.stepId === 'branch-a' ? 'agent-a' : 'agent-b';
-          started.push(agentId);
-          await waitForBothBranches();
-          const output = `out:${agentId}`;
-          return { messageId: `m-${input.stepId}`, output };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [
-              {
-                id: 'parallel',
-                name: 'Paralelo',
-                order: 0,
-                parallelChildren: [
-                  { id: 'branch-a', name: 'Branch A', order: 0, parentId: 'parallel', agent: { id: 'agent-a', name: 'A' } },
-                  { id: 'branch-b', name: 'Branch B', order: 1, parentId: 'parallel', agent: { id: 'agent-b', name: 'B' } },
-                ],
-              },
-            ],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
-      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: { publishChunk: () => {} } }),
+      createTaskStepTraversal(msgService, agencyService, { terminalPublisher: createLiveEvents() }),
     );
 
     await useCase.execute(task.id);
@@ -659,6 +667,43 @@ describe('ExecuteTaskUseCase', () => {
       }
       if (started.length < 2) throw new Error('parallel branches did not overlap');
     };
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        const agentId = input.stepId === 'branch-fail' ? 'agent-fail' : 'agent-slow';
+        started.push(agentId);
+        await waitForBothBranches();
+        if (agentId === 'agent-fail') {
+          throw new Error('branch exploded');
+        }
+        await new Promise((_resolve, reject) => {
+          input.abortSignal.addEventListener(
+            'abort',
+            () => {
+              slowBranchSawAbort = true;
+              reject(new Error('aborted'));
+            },
+            { once: true },
+          );
+        });
+        return { messageId: `m-${input.stepId}`, output: 'never' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [
+          {
+            id: 'parallel',
+            name: 'Paralelo',
+            order: 0,
+            parallelChildren: [
+              { id: 'branch-fail', name: 'Branch Fail', order: 0, parentId: 'parallel', agent: { id: 'agent-fail', name: 'Fail' } },
+              { id: 'branch-slow', name: 'Branch Slow', order: 1, parentId: 'parallel', agent: { id: 'agent-slow', name: 'Slow' } },
+            ],
+          },
+        ],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -675,51 +720,14 @@ describe('ExecuteTaskUseCase', () => {
         },
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async (input: any) => {
-          const agentId = input.stepId === 'branch-fail' ? 'agent-fail' : 'agent-slow';
-          started.push(agentId);
-          await waitForBothBranches();
-          if (agentId === 'agent-fail') {
-            throw new Error('branch exploded');
-          }
-          await new Promise((_resolve, reject) => {
-            input.abortSignal.addEventListener(
-              'abort',
-              () => {
-                slowBranchSawAbort = true;
-                reject(new Error('aborted'));
-              },
-              { once: true },
-            );
-          });
-          return { messageId: `m-${input.stepId}`, output: 'never' };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [
-              {
-                id: 'parallel',
-                name: 'Paralelo',
-                order: 0,
-                parallelChildren: [
-                  { id: 'branch-fail', name: 'Branch Fail', order: 0, parentId: 'parallel', agent: { id: 'agent-fail', name: 'Fail' } },
-                  { id: 'branch-slow', name: 'Branch Slow', order: 1, parentId: 'parallel', agent: { id: 'agent-slow', name: 'Slow' } },
-                ],
-              },
-            ],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       registry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
@@ -739,6 +747,17 @@ describe('ExecuteTaskUseCase', () => {
   it('emits task.updated event when status changes during execution', async () => {
     const task = { id: 't-1', status: 'pending', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
     const emittedEvents: string[] = [];
+    msgService = {
+      generateStepMessage: async () => {
+        return { messageId: 'm-1', output: 'Hi' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -751,19 +770,8 @@ describe('ExecuteTaskUseCase', () => {
         update: async () => {},
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async () => {
-          return { messageId: 'm-1', output: 'Hi' };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {
           emittedEvents.push('task.updated');
@@ -773,12 +781,12 @@ describe('ExecuteTaskUseCase', () => {
         },
       } as any,
       abortRegistry as any,
-      { publish: () => {}, publishChunk: () => {} } as any,
+      createLiveEvents(),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
       createTaskStepTraversal(msgService, agencyService, {
-        terminalPublisher: { publishChunk: () => {} },
+        terminalPublisher: createLiveEvents(),
       }),
     );
 
@@ -797,6 +805,18 @@ describe('ExecuteTaskUseCase', () => {
       isTimedOut: (taskId: string) => registry.isTimedOut(taskId),
     };
     const terminalChunks: any[] = [];
+    msgService = {
+      generateStepMessage: async () => {
+        await new Promise(() => {});
+        return { messageId: 'm-1', output: '' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+      }),
+    };
 
     const useCase = new ExecuteTaskUseCase(
       createPinoLoggerMock() as any,
@@ -809,26 +829,14 @@ describe('ExecuteTaskUseCase', () => {
         update: async () => {},
         updateExecutionMetrics: async () => {},
       } as any,
-      (msgService = {
-        generateStepMessage: async () => {
-          await new Promise(() => {});
-          return { messageId: 'm-1', output: '' };
-        },
-      }) as any,
-      (agencyService = {
-        queryAgencyById: async () => (
-          {
-            id: 'a-1',
-            steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
-          }
-        ),
-      }) as any,
+      msgService as any,
+      agencyService as any,
       {
         notifyUpdated: async () => {},
         notifyCompleted: async () => {},
       } as any,
       shortTimeoutRegistry as any,
-      { publish: () => {}, publishChunk: (chunk: any) => terminalChunks.push(chunk) } as any,
+      createLiveEvents(terminalChunks),
       mockAgencyVersionQuery as any,
       mockQualityGateEvaluator as any,
       mockStepPrep as any,
@@ -838,6 +846,6 @@ describe('ExecuteTaskUseCase', () => {
     await useCase.execute(task.id);
 
     expect(task.status).toBe('failed');
-    expect(terminalChunks).toContainEqual({ taskId: task.id, type: 'error', error: 'Task execution timed out' });
+    expect(terminalChunks).toContainEqual({ taskId: task.id, source: 'task', kind: 'task.failed', type: 'error', error: 'Task execution timed out' });
   });
 });

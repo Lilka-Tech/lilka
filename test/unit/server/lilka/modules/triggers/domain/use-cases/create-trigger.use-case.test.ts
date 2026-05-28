@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
@@ -24,7 +25,7 @@ describe('CreateTriggerUseCase', () => {
     );
 
     const result = await useCase.execute({
-      type: 'file-watch',
+      type: TriggerType.FILE_WATCH,
       folderPath: '/tmp/x',
       agencyId: 'a-1',
       isActive: true,

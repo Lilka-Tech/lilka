@@ -10,7 +10,7 @@ import type {
   SearchSkillCatalogInput,
   SkillCatalogResult,
   SkillCatalogSource,
-} from '../dtos/skill-catalog.dto';
+} from '../types/skill-catalog.types';
 import { ExecuteSkillScriptUseCase } from '../use-cases/execute-skill-script.use-case';
 import { QuerySkillByIdUseCase } from '../use-cases/query-skill-by-id.use-case';
 import { SkillCatalogRefService } from './skill-catalog-ref.service';

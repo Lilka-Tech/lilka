@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
-import type { SkillCatalogResult } from '../../../domain/dtos/skill-catalog.dto';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
+import type { SkillCatalogResult } from '../../../domain/types/skill-catalog.types';
 
 const HUGGING_FACE_SKILLS = [
   { name: 'hf-cli', description: 'Hub operations via the Hugging Face CLI: download, upload, manage repos, and run jobs.' },

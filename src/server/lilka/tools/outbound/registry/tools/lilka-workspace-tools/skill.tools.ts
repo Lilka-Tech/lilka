@@ -1,5 +1,5 @@
-import type { ToolDefinition } from '@server/lilka/tools/domain/dtos/tool.dto';
-import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/dtos/tool.dto';
+import type { ToolDefinition } from '@server/lilka/tools/domain/types/tool.types';
+import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 
 export const skillTools: Record<string, Omit<ToolDefinition, 'execute'>> = {
   list_skills: {

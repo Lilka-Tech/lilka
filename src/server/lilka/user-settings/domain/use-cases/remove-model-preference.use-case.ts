@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { RemoveModelPreferenceData } from '../dtos/user-settings.dto';
-import { UserSettingsRepository } from '../repositories/user-settings.repository';
+import { type RemoveModelPreferenceData, UserSettingsRepository } from '../repositories/user-settings.repository';
 
 @Injectable()
 export class RemoveModelPreferenceUseCase {

@@ -1,11 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
-import { ProjectDto, type UpdateProjectInput } from '../dtos/project.dto';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 
-export type { UpdateProjectInput };
+export type UpdateProjectInput = {
+  id: string;
+  name?: string;
+  emoji?: string | null;
+  description?: string | null;
+};
 
 @Injectable()
 export class UpdateProjectUseCase {
@@ -19,19 +23,13 @@ export class UpdateProjectUseCase {
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ id: data.id })}`);
     try {
-      const parseResult = ProjectDto.UpdateInput.safeParse(data);
-      if (!parseResult.success) {
-        this.logger.warn(`validation error=${parseResult.error.message}`);
-        throw new BadRequestException(parseResult.error.message);
-      }
-
-      const existing = await this.projectRepository.findById(parseResult.data.id);
+      const existing = await this.projectRepository.findById(data.id);
       if (!existing) {
-        this.logger.warn(`not found id=${parseResult.data.id}`);
-        throw new NotFoundException(`Project ${parseResult.data.id} not found`);
+        this.logger.warn(`not found id=${data.id}`);
+        throw new NotFoundException(`Project ${data.id} not found`);
       }
 
-      const { id, ...fields } = parseResult.data;
+      const { id, ...fields } = data;
       const updateData: Partial<ProjectEntity> = {};
 
       if (fields.name !== undefined) {

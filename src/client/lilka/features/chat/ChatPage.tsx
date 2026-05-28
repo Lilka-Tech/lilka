@@ -26,7 +26,7 @@ import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversa
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { readStoredSidebarView, writeStoredSidebarView } from './chatPageStorage';
 import { AgenciesSidebar } from './components/AgenciesSidebar';

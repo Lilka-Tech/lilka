@@ -6,10 +6,15 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
-import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import type { DomainLanguageModelUsage, DomainProviderMetadata, SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
+import type {
+  DomainLanguageModelUsage,
+  DomainProviderMetadata,
+  SubagentGenerationResult,
+  SubagentStreamEvent,
+} from '@/server/shared/types/message-generation.type';
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -228,7 +233,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
 
     if (toolName === 'spawn_subagent_team') {
       if (!typedArgs.objective || !typedArgs.suggestedTasks || !typedArgs.leaderSystemPrompt) {
-        yield { type: 'subagent-error', subagentId, depth: currentDepth, error: 'spawn_subagent_team requires objective, suggestedTasks and leaderSystemPrompt' };
+        yield {
+          type: 'subagent-error',
+          subagentId,
+          depth: currentDepth,
+          error: 'spawn_subagent_team requires objective, suggestedTasks and leaderSystemPrompt',
+        };
         return { text: '' };
       }
       return yield* this.executeTeamStream({

@@ -6,7 +6,7 @@ import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachment
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/response-dtos/agent.response-dto';
+import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export type AgentManagementTabId = 'config' | 'prompt' | 'skills' | 'runs';

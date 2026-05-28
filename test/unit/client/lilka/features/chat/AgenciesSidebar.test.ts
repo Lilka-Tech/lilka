@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/response-dtos/agency.response-dto';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 /**
  * Unit tests for AgenciesSidebar component logic.

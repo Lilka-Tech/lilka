@@ -1,11 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { McpsModule } from '../mcps/mcps.module';
-import { HttpModule } from '@/server/shared/common/http.module';
 import { FilesystemModule } from '../filesystem/filesystem.module';
+import { McpsModule } from '../mcps/mcps.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
-import { ToolServiceContract } from './domain/contracts/tool-service.contract';
 import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
 import { ToolRepository } from './domain/repositories/tool.repository';
@@ -21,13 +19,11 @@ import { QueryToolByIdUseCase } from './domain/use-cases/query-tool-by-id.use-ca
 import { QueryToolGroupsUseCase } from './domain/use-cases/query-tool-groups.use-case';
 import { QueryToolsUseCase } from './domain/use-cases/query-tools.use-case';
 import { UpdateToolUseCase } from './domain/use-cases/update-tool.use-case';
-import { ToolFormatter } from './inbound/formatters/tool.formatter';
 import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
-import { ToolAdapter } from './outbound/adapters/tool.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { DirToolsProvider } from './outbound/registry/tools/file-system-tools/dir.config';
 import { FileOpsToolsProvider } from './outbound/registry/tools/file-system-tools/file-ops.config';
@@ -44,12 +40,11 @@ import { ToolsSeed } from './outbound/seed/tool.seed';
 import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule, HttpModule, McpsModule],
+  imports: [TypeOrmModule.forFeature([ToolEntity, ToolGroupEntity]), FilesystemModule, McpsModule],
   providers: [
     ToolRepository,
     ToolRouter,
     ToolGroupRouter,
-    ToolFormatter,
     QueryToolsUseCase,
     QueryToolByIdUseCase,
     CreateToolUseCase,
@@ -58,7 +53,6 @@ import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
     QueryToolGroupsUseCase,
     FindToolGroupBySlugUseCase,
     CreateToolGroupUseCase,
-    ToolAdapter,
     ToolRegistryAdapter,
     GitValidationService,
     HttpValidationService,
@@ -89,10 +83,6 @@ import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
     DiscoveryToolSetBuilder,
     ToolsSeed,
     ToolGroupsSeed,
-    {
-      provide: ToolServiceContract,
-      useClass: ToolAdapter,
-    },
   ],
   exports: [
     QueryToolsUseCase,
@@ -108,7 +98,6 @@ import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
     ToolDiscoveryService,
     WorkspaceToolDispatcher,
     DiscoveryToolSetBuilder,
-    ToolServiceContract,
     BashAdapter,
     ToolRepository,
   ],

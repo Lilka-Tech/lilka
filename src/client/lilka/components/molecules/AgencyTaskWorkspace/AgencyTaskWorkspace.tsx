@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgencyTaskCreateForm } from '@/client/lilka/components/molecules/AgencyTaskCreateForm';
@@ -65,8 +65,28 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? tasks[0] ?? null;
     return tasks[0] ?? null;
   }, [activeTaskId, tasks]);
+  const timelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: activeTask?.id ?? '00000000-0000-0000-0000-000000000000' },
+    {
+      enabled: Boolean(activeTask?.id),
+    },
+  );
 
-  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(
+  useEffect(() => {
+    const timeline = timelineQuery.data;
+    if (!timeline) return;
+    const eventLines = (timeline.events ?? [])
+      .map((event) => toLiveProgressLine(event as unknown as Record<string, unknown>))
+      .filter((line): line is LiveProgressLine => Boolean(line));
+    const messageLines = timeline.messages.flatMap((message) =>
+      (message.streamParts ?? [])
+        .map((part) => toLiveProgressLine({ ...part, taskId: timeline.task.id, stepId: message.stepId ?? undefined }))
+        .filter((line): line is LiveProgressLine => Boolean(line)),
+    );
+    setProgressLines(eventLines.length > 0 ? eventLines : messageLines);
+  }, [timelineQuery.data]);
+
+  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: activeTask?.id ?? '00000000-0000-0000-0000-000000000000' },
     {
       enabled: Boolean(activeTask?.id && activeTask.status === 'running'),
@@ -118,7 +138,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
             Workflow da task
             <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)' }}>{toShortId(activeTask.id)}</span>
           </div>
-          {activeTask.status === 'running' && progressLines.length > 0 && (
+          {progressLines.length > 0 && (
             <LiveProgress
               lines={progressLines}
               records={(activeTask.stepExecutions ?? []).map((record) => ({

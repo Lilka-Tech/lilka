@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { ConnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/connect-mcp.use-case';
@@ -7,6 +8,7 @@ import { DisconnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/disco
 import { QueryMcpByIdUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp-by-id.use-case';
 import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/update-mcp.use-case';
+import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';
@@ -44,7 +46,7 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
         envData,
       }: {
         name: string;
-        transport: 'stdio' | 'sse';
+        transport: McpTransport;
         command?: string;
         args?: string[];
         url?: string;
@@ -78,13 +80,13 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
       }: {
         id: string;
         name?: string;
-        transport?: 'stdio' | 'sse';
+        transport?: McpTransport;
         command?: string;
         args?: string[];
         url?: string;
         envData?: Record<string, string>;
       }) => {
-        const mcp = await this.updateMcpUseCase.execute(id, {
+        const mcp = await this.updateMcpUseCase.execute(id as UUID, {
           name,
           transport,
           command,
@@ -100,16 +102,16 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
     );
 
     this.register('connect_mcp', async ({ id }: { id: string }) => {
-      const mcp = await this.connectMcpUseCase.execute(id);
+      const mcp = await this.connectMcpUseCase.execute(id as UUID);
       return WorkspaceToolResultHelper.build('mcp', 'connected', {
         id: mcp.id,
         name: mcp.name,
-        toolCount: mcp.tools?.length ?? 0,
+        extra: { toolCount: mcp.tools?.length ?? 0 },
       });
     });
 
     this.register('disconnect_mcp', async ({ id }: { id: string }) => {
-      const mcp = await this.disconnectMcpUseCase.execute(id);
+      const mcp = await this.disconnectMcpUseCase.execute(id as UUID);
       return WorkspaceToolResultHelper.build('mcp', 'disconnected', {
         id: mcp.id,
         name: mcp.name,
@@ -117,8 +119,8 @@ export class McpWorkspaceTools extends BaseWorkspaceTools {
     });
 
     this.register('delete_mcp', async ({ id }: { id: string }) => {
-      const mcp = await this.queryMcpByIdUseCase.execute(id);
-      await this.deleteMcpUseCase.execute(id);
+      const mcp = await this.queryMcpByIdUseCase.execute(id as UUID);
+      await this.deleteMcpUseCase.execute(id as UUID);
       return WorkspaceToolResultHelper.build('mcp', 'deleted', {
         id,
         name: mcp.name,

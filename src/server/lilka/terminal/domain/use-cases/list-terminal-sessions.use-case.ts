@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { TerminalSession } from '../dtos/terminal.dto';
 import { TerminalService } from '../services/terminal.service';
+import type { TerminalSession } from '../types/terminal.types';
 
 @Injectable()
 export class ListTerminalSessionsUseCase {

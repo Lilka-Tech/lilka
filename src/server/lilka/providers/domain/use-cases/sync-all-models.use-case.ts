@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
-import type { SyncAllModelsResult } from '../dtos/provider.dto';
 import { ProviderClassifier } from '../services/provider-classifier.service';
 import { QueryProvidersUseCase } from './query-providers.use-case';
+
+export type SyncAllModelsResult = {
+  synced: number;
+  failed: Array<{ provider: string; error: string }>;
+};
 
 @Injectable()
 export class SyncAllModelsUseCase {
@@ -24,7 +28,15 @@ export class SyncAllModelsUseCase {
       if (!provider.apiKey && !isLocal) continue;
 
       try {
-        await this.modelSync.seedModels(provider.id, { name: provider.name, baseUrl: provider.baseUrl }, provider.apiKey);
+        await this.modelSync.seedModels(
+          provider.id,
+          {
+            name: provider.name,
+            baseUrl: provider.baseUrl,
+            authFields: provider.authFields,
+          },
+          provider.apiKey,
+        );
         synced++;
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);

@@ -4,7 +4,7 @@ import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
-import type { TaskResponse } from '@/server/lilka/tasks/inbound/response-dtos/task.response-dto';
+import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { EntitySelection } from '../types';
 
@@ -139,6 +139,12 @@ export function useAgencyChat() {
       enabled: !!activeTaskId,
     },
   );
+  const activeTaskTimelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: activeTaskId ?? DISABLED_TASK_ID },
+    {
+      enabled: !!activeTaskId && selection?.type === 'agency',
+    },
+  );
 
   useEffect(() => {
     writeStoredCodeChatState(selection, messages);
@@ -147,6 +153,21 @@ export function useAgencyChat() {
   useEffect(() => {
     if (activeTaskQuery.data) setActiveAgencyTask(activeTaskQuery.data);
   }, [activeTaskQuery.data]);
+
+  useEffect(() => {
+    const timeline = activeTaskTimelineQuery.data;
+    if (!timeline) return;
+    setActiveAgencyTask(timeline.task);
+    const eventLines = (timeline.events ?? [])
+      .map((event) => toLiveProgressLine(event as unknown as Record<string, unknown>))
+      .filter((line): line is LiveProgressLine => Boolean(line));
+    const messageLines = timeline.messages.flatMap((message) =>
+      (message.streamParts ?? [])
+        .map((part) => toLiveProgressLine({ ...part, taskId: timeline.task.id, stepId: message.stepId ?? undefined }))
+        .filter((line): line is LiveProgressLine => Boolean(line)),
+    );
+    setLiveProgressLines(eventLines.length > 0 ? eventLines : messageLines);
+  }, [activeTaskTimelineQuery.data]);
 
   useEffect(() => {
     if (isStreaming) return;
@@ -328,7 +349,7 @@ export function useAgencyChat() {
     return () => window.clearTimeout(timer);
   }, [addErrorMessage, pendingStartTaskId, startTask]);
 
-  trpc.tasksRouter.subscribeToTaskProgress.useSubscription(
+  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: activeTaskId ?? DISABLED_TASK_ID },
     {
       enabled: !!activeTaskId && selection?.type === 'agency',
@@ -344,6 +365,7 @@ export function useAgencyChat() {
           setActiveTaskId(null);
           setIsStreaming(false);
           void activeTaskQuery.refetch();
+          void activeTaskTimelineQuery.refetch();
           return;
         }
 
@@ -354,24 +376,11 @@ export function useAgencyChat() {
           setActiveTaskId(null);
           setIsStreaming(false);
           void activeTaskQuery.refetch();
+          void activeTaskTimelineQuery.refetch();
           return;
         }
 
         handleAgencyStreamPart(part);
-      },
-      onError: (err) => {
-        addErrorMessage(err);
-        setIsStreaming(false);
-      },
-    },
-  );
-
-  trpc.messageRouter.subscribeToTaskMessages.useSubscription(
-    { taskId: activeTaskId ?? DISABLED_TASK_ID },
-    {
-      enabled: !!activeTaskId && selection?.type === 'agency',
-      onData: (raw) => {
-        handleAgencyStreamPart(raw as unknown as Record<string, unknown>);
       },
       onError: (err) => {
         addErrorMessage(err);

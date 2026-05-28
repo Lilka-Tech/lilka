@@ -7,8 +7,8 @@ import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/u
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
 import { MessageContract } from './domain/contracts/message.contract';
+import { MessageQueryContract } from './domain/contracts/message-query.contract';
 import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
-import { TaskServiceContract } from './domain/contracts/task-service.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
@@ -19,9 +19,10 @@ import { TaskAbortRegistryService } from './domain/services/task-abort-registry.
 import { TaskBootstrapService } from './domain/services/task-bootstrap.service';
 import { TaskCancellationHandler } from './domain/services/task-cancellation-handler.service';
 import { TaskDependencyService } from './domain/services/task-dependency.service';
+import { TaskExecutionEventMapper } from './domain/services/task-execution-event-mapper.service';
+import { TaskLiveEventService } from './domain/services/task-live-event.service';
 import { TaskProgressPublisher } from './domain/services/task-progress-publisher.service';
 import { TaskStepTraversalService } from './domain/services/task-step-traversal.service';
-import { TaskStreamService } from './domain/services/task-stream.service';
 import { CancelTaskUseCase } from './domain/use-cases/cancel-task.use-case';
 import { CreateTaskUseCase } from './domain/use-cases/create-task.use-case';
 import { CreateTasksUseCase } from './domain/use-cases/create-tasks.use-case';
@@ -29,17 +30,17 @@ import { DeleteTaskUseCase } from './domain/use-cases/delete-task.use-case';
 import { ExecuteTaskUseCase } from './domain/use-cases/execute-task.use-case';
 import { QueryAgentUsageUseCase } from './domain/use-cases/query-agent-usage.use-case';
 import { QueryTaskByIdUseCase } from './domain/use-cases/query-task-by-id.use-case';
+import { QueryTaskExecutionTimelineUseCase } from './domain/use-cases/query-task-execution-timeline.use-case';
 import { QueryTasksUseCase } from './domain/use-cases/query-tasks.use-case';
 import { QueryTasksByAgencyUseCase } from './domain/use-cases/query-tasks-by-agency.use-case';
 import { QueryTasksByStatusUseCase } from './domain/use-cases/query-tasks-by-status.use-case';
 import { RetryTaskUseCase } from './domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
-import { TaskFormatter } from './inbound/formatters/task.formatter';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
-import { TaskAdapter } from './outbound/adapters/task.adapter';
+import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 
@@ -48,14 +49,15 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
 
   providers: [
     TaskRouter,
-    TaskFormatter,
     TaskAbortRegistryService,
     TaskDependencyService,
     ExecuteTaskUseCase,
     TaskRepository,
-    TaskStreamService,
+    TaskLiveEventService,
+    TaskExecutionEventMapper,
     QueryTasksUseCase,
     QueryTaskByIdUseCase,
+    QueryTaskExecutionTimelineUseCase,
     QueryTasksByAgencyUseCase,
     QueryTasksByStatusUseCase,
     QueryAgentUsageUseCase,
@@ -66,7 +68,6 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     RetryTaskUseCase,
     CancelTaskUseCase,
     TaskBootstrapService,
-    TaskAdapter,
 
     AgencyVersionQueryAdapter,
     UserProfileQueryAdapter,
@@ -76,10 +77,6 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     StepStateManager,
     TaskCancellationHandler,
     TaskProgressPublisher,
-    {
-      provide: TaskServiceContract,
-      useClass: TaskAdapter,
-    },
     {
       provide: TaskLifecycleNotifierContract,
       useClass: TaskLifecycleNotifierAdapter,
@@ -93,6 +90,10 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
       useClass: MessageAdapter,
     },
     {
+      provide: MessageQueryContract,
+      useClass: MessageQueryAdapter,
+    },
+    {
       provide: AgencyVersionQueryContract,
       useClass: AgencyVersionQueryAdapter,
     },
@@ -102,15 +103,15 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     },
   ],
   exports: [
-    TaskStreamService,
     TaskAbortRegistryService,
     TaskRepository,
+    TaskLiveEventService,
     ExecuteTaskUseCase,
-    TaskServiceContract,
     QueryTasksUseCase,
     QueryTaskByIdUseCase,
     QueryTasksByAgencyUseCase,
     QueryTasksByStatusUseCase,
+    QueryTaskExecutionTimelineUseCase,
     QueryAgentUsageUseCase,
     CreateTaskUseCase,
     CreateTasksUseCase,
