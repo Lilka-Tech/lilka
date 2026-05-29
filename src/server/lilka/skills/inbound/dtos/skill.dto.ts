@@ -48,6 +48,10 @@ export const OnlineSkillResponseSchema = z.object({
 
 export const OnlineSkillListResponseSchema = OnlineSkillResponseSchema.array();
 export const InstallSkillResponseSchema = z.object({ success: z.boolean() });
+export const DeleteSkillResponseSchema = z.object({
+  success: z.boolean(),
+  affected: z.number().int().nonnegative(),
+});
 export const DeleteSkillFileResponseSchema = z.object({ success: z.boolean() });
 export const SearchSkillCatalogOutput = SearchSkillCatalogOutputSchema;
 export const ReadSkillCatalogOutput = ReadSkillCatalogOutputSchema;
@@ -73,6 +77,7 @@ export const SkillGroupListResponseSchema = SkillGroupResponseSchema.array();
 export type SkillResponse = z.infer<typeof SkillResponseSchema>;
 export type SkillFileResponse = z.infer<typeof SkillFileResponseSchema>;
 export type SkillGroupResponse = z.infer<typeof SkillGroupResponseSchema>;
+export type DeleteSkillResponse = z.infer<typeof DeleteSkillResponseSchema>;
 
 export function toSkillFileResponse(entity: SkillFileView): SkillFileResponse {
   return {

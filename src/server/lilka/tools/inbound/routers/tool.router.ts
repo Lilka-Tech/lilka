@@ -1,12 +1,13 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema, toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
-@Router({ alias: 'toolRouter' })
+@Router()
 export class ToolRouter {
   constructor(
+    @InjectPinoLogger(ToolRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryToolsUseCase: QueryToolsUseCase,
     private readonly queryToolByIdUseCase: QueryToolByIdUseCase,

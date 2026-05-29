@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, IsNull, type Repository } from 'typeorm';
 import { StepEntity } from '../entities/step.entity';
 
@@ -36,6 +36,7 @@ export type StepUpdateData = {
 @Injectable()
 export class StepRepository {
   constructor(
+    @InjectPinoLogger(StepRepository.name)
     private readonly logger: PinoLogger,
     @InjectRepository(StepEntity)
     private readonly repository: Repository<StepEntity>,

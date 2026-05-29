@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
@@ -50,6 +50,7 @@ const WHITESPACE_PATTERN = /\s/;
 @Injectable()
 export class PromptDirectiveResolverService {
   constructor(
+    @InjectPinoLogger(PromptDirectiveResolverService.name)
     private readonly logger: PinoLogger,
     private readonly commandContract: CommandContract,
     private readonly skillContract: SkillContract,

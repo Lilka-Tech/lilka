@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ConversationEntity } from '../entities/conversation.entity';
@@ -8,6 +8,7 @@ import { ConversationRepository } from '../repositories/conversation.repository'
 @Injectable()
 export class CreateConversationUseCase {
   constructor(
+    @InjectPinoLogger(CreateConversationUseCase.name)
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
   ) {}

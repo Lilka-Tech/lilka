@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
@@ -31,6 +31,7 @@ import {
 @Injectable()
 export class PackageResourceAdapter implements PackageResourceContract {
   constructor(
+    @InjectPinoLogger(PackageResourceAdapter.name)
     private readonly logger: PinoLogger,
     private readonly agencyRepo: AgencyRepository,
     private readonly agentRepo: AgentRepository,

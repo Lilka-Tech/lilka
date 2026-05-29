@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository, type TriggerUpdateData } from '../repositories/trigger.repository';
 
 @Injectable()
 export class UpdateTriggerUseCase {
   constructor(
+    @InjectPinoLogger(UpdateTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
-    private readonly triggerWatcherNotifier: TriggerWatcherNotifierContract,
+    private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
   ) {}
 
   async execute(data: TriggerUpdateData): Promise<TriggerEntity | null> {
@@ -17,7 +18,7 @@ export class UpdateTriggerUseCase {
     try {
       const updated = await this.triggerRepository.update(data);
       if (!updated) return null;
-      this.triggerWatcherNotifier.notifyUpdated(updated);
+      this.triggerRuntimeNotifier.notifyUpdated(updated);
       this.logger.info(`completed`);
       return updated;
     } catch (error) {

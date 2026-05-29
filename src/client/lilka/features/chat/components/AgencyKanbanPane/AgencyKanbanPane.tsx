@@ -276,7 +276,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
     setPaneTab(readStoredPaneTab(agencyId));
   }, [agencyId]);
 
-  const updateTaskMutation = trpc.tasksRouter.updateTask.useMutation({
+  const updateTaskMutation = trpc.taskRouter.updateTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
     },
@@ -526,7 +526,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
   const [progressLines, setProgressLines] = useState<LiveProgressLine[]>([]);
-  const timelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
     { taskId: context.task.id },
     {
       enabled: Boolean(context.task.id),
@@ -552,7 +552,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
     setProgressLines(eventLines.length > 0 ? eventLines : messageLines);
   }, [timelineQuery.data]);
 
-  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
+  trpc.taskRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: context.task.id },
     {
       enabled: context.task.status === 'running',

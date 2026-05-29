@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { QueryActiveAppearanceIconUseCase } from './query-active-appearance-icon.use-case';
 
 @Injectable()
 export class ResolveAppearanceIconsUseCase {
-  private readonly DATA_URI_PATTERN = /^data:image\/(?:svg\+xml|png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+  private readonly dataUriPattern = /^data:image\/(?:svg\+xml|png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
 
   constructor(
     private readonly queryActiveAppearanceIconUseCase: QueryActiveAppearanceIconUseCase,
+    @InjectPinoLogger(ResolveAppearanceIconsUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
@@ -160,7 +161,7 @@ export class ResolveAppearanceIconsUseCase {
   }
 
   private getEmbeddedImageData(value: string): string | null {
-    return this.DATA_URI_PATTERN.test(value.trim()) ? value : null;
+    return this.dataUriPattern.test(value.trim()) ? value : null;
   }
 
   private ensureRecord(value: unknown): Record<string, unknown> {

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentLookupContract } from '../contracts/agent-lookup.contract';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -12,6 +12,7 @@ export type LinkAgentInput = {
 @Injectable()
 export class LinkAgentToProjectUseCase {
   constructor(
+    @InjectPinoLogger(LinkAgentToProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly agentLookupContract: AgentLookupContract,

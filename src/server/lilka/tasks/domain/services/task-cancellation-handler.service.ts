@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DomainStreamChunk } from '@/server/shared/types/stream-chunk.type';
+import { TaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 
 @Injectable()
 export class TaskCancellationHandler {
   constructor(
+    @InjectPinoLogger(TaskCancellationHandler.name)
     private readonly logger: PinoLogger,
     private readonly abortRegistry: TaskAbortRegistryService,
   ) {}
@@ -15,7 +17,7 @@ export class TaskCancellationHandler {
       if (this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason)) {
         throw new Error('Task execution timed out');
       }
-      throw new Error('Task cancelled by user');
+      throw new TaskCancelledError();
     }
   }
 
@@ -58,7 +60,7 @@ export class TaskCancellationHandler {
   }
 
   private toAbortError(taskId: string, abortSignal: AbortSignal): Error {
-    return this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason) ? new Error('Task execution timed out') : new Error('Task cancelled by user');
+    return this.isTaskTimedOut(taskId) || this.isTimeoutAbort(abortSignal.reason) ? new Error('Task execution timed out') : new TaskCancelledError();
   }
 
   isTaskTimedOut(taskId: string): boolean {

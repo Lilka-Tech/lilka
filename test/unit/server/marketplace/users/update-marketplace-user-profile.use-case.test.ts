@@ -12,13 +12,13 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
   it('updates only provided fields', async () => {
     const user = {
       id: 'u1',
-      auth0Id: 'auth0|1',
+      externalIdentity: 'auth0|1',
       displayName: 'Old',
       bio: 'old bio',
       avatarUrl: 'old-avatar',
     };
     const repo = {
-      findByAuth0Id: async () => user,
+      findByExternalIdentity: async () => user,
       save: async (e: any) => e,
     } as any;
     const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
@@ -31,13 +31,13 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
   it('updates bio and avatarUrl when provided', async () => {
     const user = {
       id: 'u1',
-      auth0Id: 'auth0|1',
+      externalIdentity: 'auth0|1',
       displayName: 'Old',
       bio: 'old',
       avatarUrl: 'old',
     };
     const repo = {
-      findByAuth0Id: async () => user,
+      findByExternalIdentity: async () => user,
       save: async (e: any) => e,
     } as any;
     const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
@@ -49,7 +49,7 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
 
   it('throws NotFoundException when user does not exist', async () => {
     const repo = {
-      findByAuth0Id: async () => null,
+      findByExternalIdentity: async () => null,
       save: async (e: any) => e,
     } as any;
     const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);

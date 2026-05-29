@@ -5,8 +5,8 @@ import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
 
 export namespace TaskDto {
-  export const TaskTypeEnum = z.nativeEnum(TaskType);
-  export const TaskStatusEnum = z.nativeEnum(TaskStatus);
+  export const TaskTypeEnum = z.enum(TaskType);
+  export const TaskStatusEnum = z.enum(TaskStatus);
   export const StepExecutionValidation = z.object({
     status: z.enum(['pending', 'approved', 'changes_requested']).default('pending'),
     feedback: z.string().optional(),

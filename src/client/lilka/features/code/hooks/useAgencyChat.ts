@@ -122,9 +122,9 @@ export function useAgencyChat() {
   const stepContextRef = useRef<AgencyStepContext | null>(null);
   const cancelledRef = useRef(false);
 
-  const createTask = trpc.tasksRouter.createTask.useMutation();
-  const startTask = trpc.tasksRouter.startTask.useMutation();
-  const cancelTask = trpc.tasksRouter.cancelTask.useMutation();
+  const createTask = trpc.taskRouter.createTask.useMutation();
+  const startTask = trpc.taskRouter.startTask.useMutation();
+  const cancelTask = trpc.taskRouter.cancelTask.useMutation();
   const streamControllerRef = useRef<StreamController | null>(null);
 
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
@@ -133,13 +133,13 @@ export function useAgencyChat() {
       enabled: selection?.type === 'agency' && !!selection?.id,
     },
   );
-  const activeTaskQuery = trpc.tasksRouter.queryTaskById.useQuery(
+  const activeTaskQuery = trpc.taskRouter.queryTaskById.useQuery(
     { id: activeTaskId ?? DISABLED_TASK_ID },
     {
       enabled: !!activeTaskId,
     },
   );
-  const activeTaskTimelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+  const activeTaskTimelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
     { taskId: activeTaskId ?? DISABLED_TASK_ID },
     {
       enabled: !!activeTaskId && selection?.type === 'agency',
@@ -349,7 +349,7 @@ export function useAgencyChat() {
     return () => window.clearTimeout(timer);
   }, [addErrorMessage, pendingStartTaskId, startTask]);
 
-  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
+  trpc.taskRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: activeTaskId ?? DISABLED_TASK_ID },
     {
       enabled: !!activeTaskId && selection?.type === 'agency',

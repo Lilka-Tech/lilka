@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition } from '../../domain/types/tool.types';
 import { SubagentTools } from '../registry/tools/ai-specific-tools/subagent.config';
@@ -17,6 +17,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
   private readonly tools: Record<string, ToolDefinition>;
 
   constructor(
+    @InjectPinoLogger(ToolRegistryAdapter.name)
     private readonly logger: PinoLogger,
     private readonly httpToolsProvider: HttpToolsProvider,
     private readonly fileOpsToolsProvider: FileOpsToolsProvider,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolDefinition } from '../types/tool.types';
 import { WORKSPACE_TOOL_GROUP } from '../types/tool.types';
@@ -9,6 +9,7 @@ export class WorkspaceToolDispatcher {
   private workspaceTools: Map<string, ToolDefinition> | null = null;
 
   constructor(
+    @InjectPinoLogger(WorkspaceToolDispatcher.name)
     private readonly logger: PinoLogger,
     private readonly toolRegistry: ToolRegistryContract,
   ) {}

@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotStorageContract } from '../contracts/filesystem-snapshot-storage.contract';
 import { FilesystemVersioningEntity } from '../entities/filesystem-versioning.entity';
 import { FilesystemVersioningRepository } from '../repositories/filesystem-versioning.repository';
@@ -8,6 +8,7 @@ import { FilesystemVersioningRepository } from '../repositories/filesystem-versi
 @Injectable()
 export class QueryFilesystemVersioningByIdUseCase {
   constructor(
+    @InjectPinoLogger(QueryFilesystemVersioningByIdUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: FilesystemVersioningRepository,
     private readonly snapshotStorage: FilesystemSnapshotStorageContract,

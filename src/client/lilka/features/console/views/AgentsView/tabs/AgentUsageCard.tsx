@@ -11,7 +11,7 @@ export interface AgentUsageCardProps {
  * aggregates `TaskEntity.tokensUsed` fields populated by the AI pipeline.
  */
 export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
-  const usageQuery = trpc.tasksRouter.queryAgentUsage.useQuery({ agentId, days: 7 });
+  const usageQuery = trpc.taskRouter.queryAgentUsage.useQuery({ agentId, days: 7 });
   const data = usageQuery.data;
 
   const runs = data?.executions ?? 0;

@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateSkillFileInput,
@@ -47,6 +47,7 @@ import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
 import {
   DeleteSkillFileResponseSchema,
+  DeleteSkillResponseSchema,
   ExecuteSkillCatalogScriptOutput,
   InstallCatalogSkillOutput,
   InstallSkillResponseSchema,
@@ -62,9 +63,10 @@ import {
   toSkillResponse,
 } from '../dtos/skill.dto';
 
-@Router({ alias: 'skillRouter' })
+@Router()
 export class SkillRouter {
   constructor(
+    @InjectPinoLogger(SkillRouter.name)
     private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly querySkillByIdUseCase: QuerySkillByIdUseCase,
@@ -237,12 +239,14 @@ export class SkillRouter {
 
   @Mutation({
     input: MutationDeleteSkillInput,
-    output: SkillResponseSchema,
+    output: DeleteSkillResponseSchema,
   })
   async deleteSkill(@Input() data: { id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      const result = await this.deleteSkillUseCase.execute(data.id);
+      const deleteResult = await this.deleteSkillUseCase.execute(data.id);
+      const affected = deleteResult.affected ?? 0;
+      const result = { success: affected > 0, affected };
       this.logger.info(`completed`);
       return result;
     } catch (err) {

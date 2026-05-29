@@ -6,8 +6,8 @@ import { MarketplaceUserRouter } from '@server/marketplace/users/inbound/routers
 const formatter = new MarketplaceUserFormatter();
 
 const mockCtx: MarketplaceContextData = {
-  sellerId: 'uuid-seller-1',
-  auth0Id: 'auth0|1',
+  userId: 'uuid-seller-1',
+  externalIdentity: 'auth0|1',
   displayName: 'Test',
   email: 'test@test.com',
   avatarUrl: null,
@@ -17,7 +17,7 @@ describe('MarketplaceUserRouter', () => {
   it('delegates getMyProfile to service', async () => {
     const mockUser = {
       id: '1',
-      auth0Id: 'auth0|1',
+      externalIdentity: 'auth0|1',
       displayName: 'Test',
       email: 'test@test.com',
       avatarUrl: null,
@@ -38,7 +38,7 @@ describe('MarketplaceUserRouter', () => {
   it('delegates updateMyProfile to service', async () => {
     const mockUser = {
       id: '1',
-      auth0Id: 'auth0|1',
+      externalIdentity: 'auth0|1',
       displayName: 'Updated',
       email: 'test@test.com',
       avatarUrl: null,
@@ -62,7 +62,7 @@ describe('MarketplaceUserRouter', () => {
   it('delegates getSellerProfile to service', async () => {
     const mockSeller = {
       id: '1',
-      auth0Id: 'auth0|seller',
+      externalIdentity: 'auth0|seller',
       displayName: 'Seller',
       email: 's@s.com',
       avatarUrl: null,
@@ -79,5 +79,6 @@ describe('MarketplaceUserRouter', () => {
     );
     const result = await router.getSellerProfile('seller-1');
     expect(result).toEqual(formatter.toSellerProfileResponse(mockSeller as any));
+    expect('email' in result).toBe(false);
   });
 });

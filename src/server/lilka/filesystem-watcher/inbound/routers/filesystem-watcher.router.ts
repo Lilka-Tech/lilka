@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import type { FilesystemWatcherEntity } from '../../domain/entities/filesystem-watcher.entity';
 import { CreateWatcherUseCase } from '../../domain/use-cases/create-watcher.use-case';
@@ -28,6 +28,7 @@ import {
 @Router()
 export class FilesystemWatcherRouter {
   constructor(
+    @InjectPinoLogger(FilesystemWatcherRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryWatchersUseCase: QueryWatchersUseCase,
     private readonly queryWatcherByIdUseCase: QueryWatcherByIdUseCase,

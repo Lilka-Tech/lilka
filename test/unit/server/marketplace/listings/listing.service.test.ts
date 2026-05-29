@@ -9,6 +9,7 @@ import { GetMyListingsUseCase } from '@server/marketplace/listings/domain/use-ca
 import { PublishListingUseCase } from '@server/marketplace/listings/domain/use-cases/publish-listing.use-case';
 import { UnlistListingUseCase } from '@server/marketplace/listings/domain/use-cases/unlist-listing.use-case';
 import { UpdateListingUseCase } from '@server/marketplace/listings/domain/use-cases/update-listing.use-case';
+import { PackageArtifactAccessAdapter } from '@server/marketplace/packages/outbound/adapters/package-artifact-access.adapter';
 
 const validPackageJson = {
   manifestVersion: '1.0' as const,
@@ -56,6 +57,12 @@ function makeMockListingRepo() {
       if (listing) {
         listing.seller = { id: listing.sellerId, displayName: 'Test Seller', avatarUrl: null };
       }
+      return listing;
+    },
+    findPublishedByIdWithSeller: async (id: string) => {
+      const listing = store.get(id) ?? null;
+      if (!listing || listing.status !== 'published') return null;
+      listing.seller = { id: listing.sellerId, displayName: 'Test Seller', avatarUrl: null };
       return listing;
     },
     findBySellerId: async (sellerId: string) => {
@@ -122,6 +129,7 @@ function wire(): Wired {
     _store: Map<string, any>;
   };
   const getById = new GetListingByIdUseCase(repo, noopLogger);
+  const packageArtifactAccess = new PackageArtifactAccessAdapter();
   return {
     repo: repo as any,
     browse: new BrowseListingsUseCase(repo, noopLogger),
@@ -132,7 +140,7 @@ function wire(): Wired {
     publish: new PublishListingUseCase(repo, getById, noopLogger),
     unlist: new UnlistListingUseCase(repo, getById, noopLogger),
     del: new DeleteListingUseCase(repo, noopLogger),
-    download: new DownloadPackageUseCase(repo, noopLogger),
+    download: new DownloadPackageUseCase(repo, packageArtifactAccess, noopLogger),
   };
 }
 
@@ -199,6 +207,27 @@ describe('Listings use-cases', () => {
     const published = await w.publish.execute('seller-1', 'listing-1');
     expect(published.status).toBe('published');
     expect(published.publishedAt).toBeDefined();
+  });
+
+  it('rejects packageJson updates after a listing is published', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Test',
+      description: 'desc',
+      tags: [],
+      price: 0,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+    await w.publish.execute('seller-1', 'listing-1');
+
+    await expect(
+      w.update.execute('seller-1', {
+        id: 'listing-1',
+        packageJson: { ...validPackageJson, semver: '2.0.0' },
+      }),
+    ).rejects.toThrow('Published listing package is immutable');
   });
 
   it('rejects publish when type mismatches packageJson', async () => {
@@ -274,6 +303,107 @@ describe('Listings use-cases', () => {
     });
     await w.publish.execute('seller-1', 'listing-1');
     const pkg = await w.download.execute('listing-1');
+    expect(pkg).toEqual(validPackageJson);
+    expect(w.repo._store.get('listing-1').downloadCount).toBe(1);
+  });
+
+  it('rejects invalid package download and does not increment counter', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Test',
+      description: 'desc',
+      tags: [],
+      price: 0,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+    await w.publish.execute('seller-1', 'listing-1');
+    w.repo._store.get('listing-1').packageJson = { invalid: true };
+
+    await expect(w.download.execute('listing-1')).rejects.toThrow('Invalid marketplace artifact');
+    expect(w.repo._store.get('listing-1').downloadCount).toBe(0);
+  });
+
+  it('rejects draft download without entitlement and does not increment counter', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Draft',
+      description: 'desc',
+      tags: [],
+      price: 0,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+
+    await expect(w.download.execute('listing-1', 'seller-2')).rejects.toThrow('Download entitlement required');
+    expect(w.repo._store.get('listing-1').downloadCount).toBe(0);
+  });
+
+  it('rejects unlisted download without entitlement and does not increment counter', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Unlisted',
+      description: 'desc',
+      tags: [],
+      price: 0,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+    await w.publish.execute('seller-1', 'listing-1');
+    await w.unlist.execute('seller-1', 'listing-1');
+
+    await expect(w.download.execute('listing-1', 'seller-2')).rejects.toThrow('Download entitlement required');
+    expect(w.repo._store.get('listing-1').downloadCount).toBe(0);
+  });
+
+  it('rejects paid listing download from another seller and does not increment counter', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Paid',
+      description: 'desc',
+      tags: [],
+      price: 1000,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+    await w.publish.execute('seller-1', 'listing-1');
+
+    await expect(w.download.execute('listing-1', 'seller-2')).rejects.toThrow('Download entitlement required');
+    expect(w.repo._store.get('listing-1').downloadCount).toBe(0);
+  });
+
+  it('keeps package artifact entitlement and validation outside the listing download use case', async () => {
+    const service = new PackageArtifactAccessAdapter();
+    const listing = {
+      id: 'listing-1',
+      sellerId: 'seller-1',
+      status: 'published' as const,
+      price: 0,
+      type: 'agent' as const,
+      packageJson: validPackageJson,
+    };
+
+    service.authorize(listing, null);
+    expect(service.readArtifact(listing)).toEqual(validPackageJson);
+  });
+
+  it('lets the owner download a paid draft listing', async () => {
+    const w = wire();
+    await w.create.execute('seller-1', {
+      type: 'agent',
+      title: 'Owner Draft',
+      description: 'desc',
+      tags: [],
+      price: 1000,
+      currency: 'usd',
+      packageJson: validPackageJson,
+    });
+
+    const pkg = await w.download.execute('listing-1', 'seller-1');
     expect(pkg).toEqual(validPackageJson);
     expect(w.repo._store.get('listing-1').downloadCount).toBe(1);
   });

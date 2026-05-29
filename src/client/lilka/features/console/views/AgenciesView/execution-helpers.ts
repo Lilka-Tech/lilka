@@ -140,7 +140,7 @@ export function pickTaskColumnStepId(task: TaskLike, steps: StepResponse[]): str
 }
 
 export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyId: string, task: TaskLike): void {
-  utils.tasksRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
+  utils.taskRouter.queryTasksByAgency.setData({ agencyId }, (old) => {
     const current = ((old ?? []) as unknown as TaskLike[]).filter((item) => item.id !== task.id);
     return [task, ...current].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) as never;
   });

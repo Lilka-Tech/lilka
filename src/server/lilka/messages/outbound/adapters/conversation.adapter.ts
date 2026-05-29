@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
@@ -12,6 +12,7 @@ import { ConversationContract } from '../../domain/contracts/conversation.contra
 @Injectable()
 export class ConversationAdapter implements ConversationContract {
   constructor(
+    @InjectPinoLogger(ConversationAdapter.name)
     private readonly logger: PinoLogger,
     private readonly createConversationUseCase: CreateConversationUseCase,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,

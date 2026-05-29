@@ -9,7 +9,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { LocalFilesystemContract } from '../../domain/contracts/local-filesystem.contract';
@@ -19,6 +19,7 @@ import { LocalFilesystemMapper } from '../mappers/local-filesystem.mapper';
 @Injectable()
 export class LocalFilesystemAdapter implements LocalFilesystemContract {
   constructor(
+    @InjectPinoLogger(LocalFilesystemAdapter.name)
     private readonly logger: PinoLogger,
     private readonly fileValidation: FileValidationService,
     private readonly mapper: LocalFilesystemMapper,

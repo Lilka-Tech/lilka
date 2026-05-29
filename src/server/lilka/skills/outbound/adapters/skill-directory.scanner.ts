@@ -2,12 +2,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 
 @Injectable()
 export class SkillDirectoryScanner {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(SkillDirectoryScanner.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   getSkillDirectories(): string[] {
     const homeDir = os.homedir();

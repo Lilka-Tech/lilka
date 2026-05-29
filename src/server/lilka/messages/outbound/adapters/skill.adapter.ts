@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
 import { SkillContract } from '../../domain/contracts/skill.contract';
@@ -7,6 +7,7 @@ import { SkillContract } from '../../domain/contracts/skill.contract';
 @Injectable()
 export class SkillAdapter implements SkillContract {
   constructor(
+    @InjectPinoLogger(SkillAdapter.name)
     private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
   ) {}

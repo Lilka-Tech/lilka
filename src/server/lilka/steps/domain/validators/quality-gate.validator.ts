@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { StepEntity } from '../entities/step.entity';
 import { type StepCreateData, StepRepository, type StepUpdateData } from '../repositories/step.repository';
 
 @Injectable()
 export class QualityGateValidator {
   constructor(
+    @InjectPinoLogger(QualityGateValidator.name)
     readonly _logger: PinoLogger,
     private readonly stepRepository: StepRepository,
   ) {}

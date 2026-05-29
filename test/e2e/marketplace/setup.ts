@@ -9,34 +9,53 @@ import { MarketplaceTrpcContext } from '@/server/marketplace/users/inbound/middl
 
 const entitiesPath = path.join(__dirname, '../../../src/server/marketplace/**/*.entity{.ts,.js}');
 
-export async function createMarketplaceE2EApp(modules: any[] = []) {
-  const builder = Test.createTestingModule({
-    imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: false,
-      }),
-      TRPCModule.forRoot({
-        context: MarketplaceTrpcContext,
-      }),
-      LoggerModule.forRoot(),
-      TypeOrmModule.forFeature([MarketplaceUserEntity]),
+interface MarketplaceE2EOptions {
+  apiDevAuth?: boolean;
+}
 
-      ...modules,
-    ],
-    providers: [MarketplaceTrpcContext],
-  });
+export async function createMarketplaceE2EApp(modules: any[] = [], options: MarketplaceE2EOptions = {}) {
+  const previousApiDevAuth = process.env.API_DEV_AUTH;
+  if (options.apiDevAuth) {
+    process.env.API_DEV_AUTH = 'true';
+  } else {
+    delete process.env.API_DEV_AUTH;
+  }
 
-  const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication();
-  await app.init();
-  await app.listen(0, '127.0.0.1');
+  try {
+    const builder = Test.createTestingModule({
+      imports: [
+        TypeOrmModule.forRoot({
+          type: 'sqlite',
+          database: ':memory:',
+          entities: [entitiesPath],
+          synchronize: true,
+          autoLoadEntities: false,
+        }),
+        TRPCModule.forRoot({
+          context: MarketplaceTrpcContext,
+        }),
+        LoggerModule.forRoot(),
+        TypeOrmModule.forFeature([MarketplaceUserEntity]),
 
-  const address = app.getHttpServer().address() as { port: number };
-  const baseUrl = `http://127.0.0.1:${address.port}`;
+        ...modules,
+      ],
+      providers: [MarketplaceTrpcContext],
+    });
 
-  return { app, baseUrl, moduleRef };
+    const moduleRef = await builder.compile();
+    const app = moduleRef.createNestApplication();
+    await app.init();
+    await app.listen(0, '127.0.0.1');
+
+    const address = app.getHttpServer().address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+
+    return { app, baseUrl, moduleRef };
+  } finally {
+    if (previousApiDevAuth === undefined) {
+      delete process.env.API_DEV_AUTH;
+    } else {
+      process.env.API_DEV_AUTH = previousApiDevAuth;
+    }
+  }
 }

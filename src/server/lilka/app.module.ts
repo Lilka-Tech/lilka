@@ -5,6 +5,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
+import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
+import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
+import { FireFileWatchTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-file-watch-trigger.use-case';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AgencyModule } from './agencies/agencies.module';
@@ -18,13 +22,17 @@ import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemVersioningModule } from './filesystem-versioning/filesystem-versioning.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
+import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
+import { MemoriesModule } from './memories/memories.module';
+import { MemoryStrategiesModule } from './memory-strategies/memory-strategies.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { PackagesModule } from './packages/packages.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
+import { SchedulerModule } from './scheduler/scheduler.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -34,13 +42,13 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserProfileModule } from './user-profile/user-profile.module';
-import { UserSettingsModule } from './user-settings/user-settings.module';
+import { UserSettingsModule } from './user-preferences/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
   database: path.join(os.homedir(), '.lilka', 'lilka.db'),
   entities: [path.join(__dirname, '**/*.entity{.ts,.js}')],
-  synchronize: false,
+  synchronize: true,
   autoLoadEntities: true,
   logging: false,
 });
@@ -70,11 +78,15 @@ const DomainModules = [
   GitStatusModule,
   LspModule,
   McpsModule,
+  MemoryStrategiesModule,
+  MemoriesModule,
+  ImprovementsModule,
   MessagesModule,
   ModelsModule,
   PackagesModule,
   ProjectsModule,
   ProvidersModule,
+  SchedulerModule,
   SkillsModule,
   StepsModule,
   TasksModule,
@@ -89,5 +101,15 @@ const DomainModules = [
 
 @Module({
   imports: [TRPCModule.forRoot({}), GlobalModule, EnvModule, LogModule, OrmModule, ...DomainModules],
+  providers: [
+    {
+      provide: FileChangeHandlerContract,
+      useExisting: FireFileWatchTriggerUseCase,
+    },
+    {
+      provide: CronTickHandlerContract,
+      useExisting: FireCronTriggerUseCase,
+    },
+  ],
 })
 export class AppModule {}

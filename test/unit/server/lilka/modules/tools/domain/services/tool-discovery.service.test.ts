@@ -83,7 +83,21 @@ describe('ToolDiscoveryService', () => {
     listAll: () => [registryTools.list_agencies],
   } as any;
 
-  const createService = () => new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher);
+  const mockMcpToolClient = {
+    listTools: async (mcpNames: string[]) => {
+      const normalizedNames = mcpNames.map((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '_'));
+      return [registryTools.fetch_fetch, registryTools.free_web_search_search].filter((tool) =>
+        normalizedNames.some((name) => tool.name.startsWith(`${name}_`)),
+      );
+    },
+    executeTool: async (name: string, args: Record<string, unknown>, abortSignal?: AbortSignal) => {
+      const tool = registryTools[name as keyof typeof registryTools];
+      if (!tool?.execute) throw new Error(`MCP tool "${name}" not found`);
+      return tool.execute(args as never, abortSignal);
+    },
+  } as any;
+
+  const createService = () => new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher, mockMcpToolClient);
   const allPermissions = ['file_read', 'file_write', 'git_status', 'list_agencies'];
 
   describe('search', () => {
@@ -171,6 +185,7 @@ describe('ToolDiscoveryService', () => {
           values: () => [...Object.values(registryTools), skillTool],
         } as any,
         mockDispatcher,
+        mockMcpToolClient,
       );
 
       const results = service.search('skill', true, [...allPermissions, 'search_skills']);
@@ -249,9 +264,10 @@ describe('ToolDiscoveryService', () => {
           values: () => [...Object.values(registryTools), skillTool],
         } as any,
         mockDispatcher,
+        mockMcpToolClient,
       );
 
-      const result = await service.execute('read_skill', { ref: 'installed:skill-1' }, [...allPermissions, 'read_skill']);
+      const result = await service.execute('read_skill', { ref: 'installed:skill-1' }, [...allPermissions, 'read_skill'], undefined, ['installed:skill-1']);
 
       expect(result).toEqual({ name: 'Browser', path: 'SKILL.md', content: 'installed:skill-1', scripts: [] });
     });
@@ -333,7 +349,7 @@ describe('ToolDiscoveryService', () => {
           },
         ],
       } as any;
-      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, failRegistry, mockDispatcher);
+      const service = new ToolDiscoveryService(createPinoLoggerMock() as any, failRegistry, mockDispatcher, mockMcpToolClient);
       const result = (await service.execute('fail_tool', {}, [...allPermissions, 'fail_tool'])) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Execution error');
@@ -341,40 +357,40 @@ describe('ToolDiscoveryService', () => {
   });
 
   describe('findMcp', () => {
-    it('finds MCP tools for attached MCP servers', () => {
+    it('finds MCP tools for attached MCP servers', async () => {
       const service = createService();
-      const results = service.findMcp('fetch', false, ['fetch']);
+      const results = await service.findMcp('fetch', false, ['fetch']);
 
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('fetch_fetch');
     });
 
-    it('ignores URL noise when finding MCP tools', () => {
+    it('ignores URL noise when finding MCP tools', async () => {
       const service = createService();
-      const results = service.findMcp('fetch https://example.com', false, ['fetch']);
+      const results = await service.findMcp('fetch https://example.com', false, ['fetch']);
 
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('fetch_fetch');
     });
 
-    it('returns schemas for MCP tools when requested', () => {
+    it('returns schemas for MCP tools when requested', async () => {
       const service = createService();
-      const results = service.findMcp('fetch', true, ['fetch']);
+      const results = await service.findMcp('fetch', true, ['fetch']);
 
       expect(results[0].parameters).toHaveProperty('properties');
     });
 
-    it('matches hyphenated MCP server names against normalized tool prefixes', () => {
+    it('matches hyphenated MCP server names against normalized tool prefixes', async () => {
       const service = createService();
-      const results = service.findMcp('free-web-search', true, ['free-web-search']);
+      const results = await service.findMcp('free-web-search', true, ['free-web-search']);
 
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('free_web_search_search');
     });
 
-    it('does not expose MCP tools from unattached servers', () => {
+    it('does not expose MCP tools from unattached servers', async () => {
       const service = createService();
-      const results = service.findMcp('fetch', false, []);
+      const results = await service.findMcp('fetch', false, []);
 
       expect(results).toHaveLength(0);
     });
@@ -392,7 +408,7 @@ describe('ToolDiscoveryService', () => {
       const service = createService();
       const result = (await service.executeMcp('fetch_fetch', { url: 'https://example.com' }, [])) as { error: string };
 
-      expect(result.error).toContain('Permission denied');
+      expect(result.error).toContain('not found');
     });
   });
 });

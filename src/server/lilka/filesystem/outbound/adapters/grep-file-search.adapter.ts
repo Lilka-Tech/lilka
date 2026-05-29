@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ExecHelper } from '@server/shared/helpers/exec.helper';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
 import { FileSearchContract } from '../../domain/contracts/file-search.contract';
 import { FileValidationService } from '../../domain/services/file-validation.service';
@@ -9,6 +9,7 @@ import { FileSearchMapper } from '../mappers/file-search.mapper';
 @Injectable()
 export class GrepFileSearchAdapter implements FileSearchContract {
   constructor(
+    @InjectPinoLogger(GrepFileSearchAdapter.name)
     private readonly logger: PinoLogger,
     private readonly fileValidation: FileValidationService,
     private readonly mapper: FileSearchMapper,

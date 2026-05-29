@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
 import { CreateTriggerUseCase } from '../../domain/use-cases/create-trigger.use-case';
@@ -22,9 +22,10 @@ import {
   ValidateCronResponseSchema,
 } from '../dtos/trigger.dto';
 
-@Router({ alias: 'triggerRouter' })
+@Router()
 export class TriggerRouter {
   constructor(
+    @InjectPinoLogger(TriggerRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryTriggersUseCase: QueryTriggersUseCase,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,

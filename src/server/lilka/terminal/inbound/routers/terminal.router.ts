@@ -1,5 +1,5 @@
-import { PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { CreateTerminalSessionUseCase } from '../../domain/use-cases/create-terminal-session.use-case';
 import { DestroyTerminalSessionUseCase } from '../../domain/use-cases/destroy-terminal-session.use-case';
 import { ListTerminalSessionsUseCase } from '../../domain/use-cases/list-terminal-sessions.use-case';
@@ -9,6 +9,7 @@ import { SubscribeTerminalSessionsUseCase } from '../../domain/use-cases/subscri
 import { WriteTerminalInputUseCase } from '../../domain/use-cases/write-terminal-input.use-case';
 import {
   CreateTerminalInput,
+  TerminalDataResponseSchema,
   TerminalDestroyInput,
   TerminalResizeInput,
   TerminalSessionListResponseSchema,
@@ -18,9 +19,10 @@ import {
   TerminalWriteInput,
 } from '../dtos/terminal.dto';
 
-@Router({ alias: 'terminalRouter' })
+@Router()
 export class TerminalRouter {
   constructor(
+    @InjectPinoLogger(TerminalRouter.name)
     private readonly logger: PinoLogger,
     private readonly createTerminalSessionUseCase: CreateTerminalSessionUseCase,
     private readonly writeTerminalInputUseCase: WriteTerminalInputUseCase,
@@ -43,7 +45,7 @@ export class TerminalRouter {
   async createSession(@Input() data: { cols: number; rows: number; cwd: string }) {
     this.logger.info(`input=${JSON.stringify({ cols: data.cols, rows: data.rows, cwd: data.cwd })}`);
 
-    const session = this.createTerminalSessionUseCase.execute(data);
+    const session = await this.createTerminalSessionUseCase.execute(data);
     this.logger.info(`completed id=${session.id}`);
     return session;
   }
@@ -52,7 +54,7 @@ export class TerminalRouter {
   async write(@Input() data: { sessionId: string; data: string }) {
     this.logger.info(`Writing to terminal session ${data.sessionId}`);
 
-    await this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
+    this.writeTerminalInputUseCase.execute(data.sessionId, data.data);
 
     return { success: true };
   }
@@ -61,7 +63,7 @@ export class TerminalRouter {
   async resize(@Input() data: { sessionId: string; cols: number; rows: number }) {
     this.logger.info(`Resizing terminal session ${data.sessionId}`);
 
-    await this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
+    this.resizeTerminalUseCase.execute(data.sessionId, { cols: data.cols, rows: data.rows });
 
     return { success: true };
   }
@@ -70,16 +72,16 @@ export class TerminalRouter {
   async destroySession(@Input() data: { sessionId: string }) {
     this.logger.info(`Destroying terminal session ${data.sessionId}`);
 
-    await this.destroyTerminalSessionUseCase.execute(data.sessionId);
+    this.destroyTerminalSessionUseCase.execute(data.sessionId);
 
     return { success: true };
   }
 
-  @Subscription({ input: TerminalSubscribeInput })
-  async *subscribe(@Input() data: { sessionId: string }) {
+  @Subscription({ input: TerminalSubscribeInput, output: TerminalDataResponseSchema })
+  async *subscribe(@Input() data: { sessionId: string }, @Options() options: ProcedureOptions) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     try {
-      yield* this.subscribeTerminalOutputUseCase.execute(data.sessionId);
+      yield* this.subscribeTerminalOutputUseCase.execute(data.sessionId, options.signal);
       this.logger.info(`completed`);
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
@@ -87,11 +89,11 @@ export class TerminalRouter {
     }
   }
 
-  @Subscription()
-  async *subscribeSessions() {
+  @Subscription({ output: TerminalSessionListResponseSchema })
+  async *subscribeSessions(@Options() options: ProcedureOptions) {
     this.logger.info('input={}');
     try {
-      yield* this.subscribeTerminalSessionsUseCase.execute();
+      yield* this.subscribeTerminalSessionsUseCase.execute(options.signal);
       this.logger.info('completed');
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);

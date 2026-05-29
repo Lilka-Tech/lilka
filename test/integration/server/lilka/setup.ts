@@ -19,9 +19,8 @@ import { ToolsSeed } from '@/server/lilka/tools/outbound/seed/tool.seed';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
-import { UserProfileModule } from '@/server/lilka/user-profile/user-profile.module';
-import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
-import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { ModelPreferenceSeed } from '@/server/lilka/user-preferences/outbound/seed/model-preference.seed';
+import { UserSettingsModule } from '@/server/lilka/user-preferences/user-settings.module';
 import { HttpModule } from '@/server/shared/common/http.module';
 
 const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
@@ -73,8 +72,11 @@ export async function createTestApp(modules: any[] = []) {
 }
 
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { LspModule } from '@/server/lilka/lsp/lsp.module';
 import { McpsModule } from '@/server/lilka/mcps/mcps.module';
+import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { MemoryStrategiesModule } from '@/server/lilka/memory-strategies/memory-strategies.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { TerminalModule } from '@/server/lilka/terminal/terminal.module';
 
@@ -91,10 +93,12 @@ export const modules = {
   agencies: AgencyModule,
   tasks: TasksModule,
   packages: PackagesModule,
-  'user-profile': UserProfileModule,
   messages: MessagesModule,
   lsp: LspModule,
   mcps: McpsModule,
+  'memory-strategies': MemoryStrategiesModule,
+  memories: MemoriesModule,
+  improvements: ImprovementsModule,
   filesystem: FilesystemModule,
   terminal: TerminalModule,
 };

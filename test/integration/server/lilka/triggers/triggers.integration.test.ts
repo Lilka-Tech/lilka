@@ -4,7 +4,7 @@ import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/d
 import { QueryTriggerByIdUseCase } from '@/server/lilka/triggers/domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
-import { createTestApp, modules } from '../setup';
+import { createTriggersTestApp } from './triggers-test.setup';
 
 let app: any;
 let createTrigger: CreateTriggerUseCase;
@@ -14,7 +14,7 @@ let updateTrigger: UpdateTriggerUseCase;
 let deleteTrigger: DeleteTriggerUseCase;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([modules.triggers]));
+  ({ app } = await createTriggersTestApp());
   createTrigger = app.get(CreateTriggerUseCase);
   queryTriggers = app.get(QueryTriggersUseCase);
   queryTriggerById = app.get(QueryTriggerByIdUseCase);

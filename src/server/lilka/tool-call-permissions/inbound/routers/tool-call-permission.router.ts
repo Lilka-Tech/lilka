@@ -1,20 +1,16 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { ToolCallPermissionEntity } from '../../domain/entities/tool-call-permission.entity';
 import { GiveToolCallPermissionUseCase } from '../../domain/use-cases/give-tool-call-permission.use-case';
 import { RemoveToolCallPermissionUseCase } from '../../domain/use-cases/remove-tool-call-permission.use-case';
-import {
-  GiveToolCallPermissionInput,
-  GiveToolCallPermissionSchema,
-  RemoveToolCallPermissionInput,
-  RemoveToolCallPermissionSchema,
-  ToolCallPermissionResponseSchema,
-} from '../dtos/tool-call-permission.dto';
+import type { GiveToolCallPermissionInput, RemoveToolCallPermissionInput } from '../dtos/tool-call-permission.dto';
+import { GiveToolCallPermissionSchema, RemoveToolCallPermissionSchema, ToolCallPermissionResponseSchema } from '../dtos/tool-call-permission.dto';
 
 @Router()
 export class ToolCallPermissionRouter {
   constructor(
+    @InjectPinoLogger(ToolCallPermissionRouter.name)
     private readonly logger: PinoLogger,
     private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
     private readonly removeToolCallPermissionUseCase: RemoveToolCallPermissionUseCase,

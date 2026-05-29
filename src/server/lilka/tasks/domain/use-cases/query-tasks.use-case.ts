@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { QueryTasksFilter } from '../types/task.types';
@@ -10,6 +10,7 @@ export type { QueryTasksFilter };
 export class QueryTasksUseCase {
   constructor(
     private readonly taskRepository: TaskRepository,
+    @InjectPinoLogger(QueryTasksUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

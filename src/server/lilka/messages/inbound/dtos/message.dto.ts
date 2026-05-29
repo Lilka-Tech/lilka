@@ -69,6 +69,17 @@ export const ConversationStreamInputSchema = z.object({
 export const UpdateMessageInputSchema = MessageSchemas.update;
 
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
+export const SubscriptionTaskMessageStreamInput = z.object({ taskId: UuidSchema });
+export const TaskMessageStreamEventSchema = z
+  .object({
+    id: z.string(),
+    sequence: z.number(),
+    taskId: z.string(),
+    stepId: z.string(),
+    type: z.string(),
+    createdAt: z.string(),
+  })
+  .passthrough();
 
 export type WorkspaceContextInput = z.infer<typeof WorkspaceContextSchema>;
 export type LocalAttachmentRefInput = z.infer<typeof LocalAttachmentRefSchema>;
@@ -76,3 +87,4 @@ export type StreamContentPartInput = z.infer<typeof StreamContentPartSchema>;
 export type ConversationStreamInput = z.infer<typeof ConversationStreamInputSchema> & { abortSignal?: AbortSignal };
 export type ConversationStreamAttachmentInput = z.infer<typeof ConversationStreamAttachmentSchema>;
 export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };
+export type SubscriptionTaskMessageStream = z.infer<typeof SubscriptionTaskMessageStreamInput>;

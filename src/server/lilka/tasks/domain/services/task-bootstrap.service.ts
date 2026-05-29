@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import type { StepExecutionRecord } from '../types/task.types';
@@ -21,6 +21,7 @@ import { TaskLiveEventService } from './task-live-event.service';
 @Injectable()
 export class TaskBootstrapService implements OnApplicationBootstrap {
   constructor(
+    @InjectPinoLogger(TaskBootstrapService.name)
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     private readonly liveEvents: TaskLiveEventService,

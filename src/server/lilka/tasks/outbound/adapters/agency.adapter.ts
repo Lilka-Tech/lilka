@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import type { SharedAgency, SharedAgencyStep } from '@/server/shared/types/agency.type';
 import { AgencyContract } from '../../domain/contracts/agency.contract';
@@ -23,6 +23,7 @@ type SharedStepSource = {
 @Injectable()
 export class AgencyAdapter implements AgencyContract {
   constructor(
+    @InjectPinoLogger(AgencyAdapter.name)
     private readonly logger: PinoLogger,
     private readonly queryAgencyByIdUseCase: QueryAgencyByIdUseCase,
   ) {}

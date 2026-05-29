@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
 
@@ -8,6 +8,7 @@ import { AppearanceIconRepository } from '../repositories/appearance-icon.reposi
 export class ActivateAppearanceIconUseCase {
   constructor(
     private readonly iconRepository: AppearanceIconRepository,
+    @InjectPinoLogger(ActivateAppearanceIconUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

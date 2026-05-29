@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'bun:test';
+import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 describe('ChangeTriggerStatusUseCase', () => {
-  it('activates a trigger and notifies watchers', async () => {
+  it('activates a trigger and notifies runtime registration', async () => {
     let updatePayload: any;
     let notifiedUpdated = false;
     const trigger = { id: 't-1', isActive: true };
+
+    const triggerRuntimeNotifier: TriggerRuntimeNotifierContract = {
+      notifyCreated: () => {},
+      notifyUpdated: () => {
+        notifiedUpdated = true;
+      },
+      notifyDeleted: () => {},
+    };
 
     const useCase = new ChangeTriggerStatusUseCase(
       loggerStub,
@@ -17,11 +26,7 @@ describe('ChangeTriggerStatusUseCase', () => {
           return trigger;
         },
       } as any,
-      {
-        notifyUpdated: () => {
-          notifiedUpdated = true;
-        },
-      } as any,
+      triggerRuntimeNotifier,
       { execute: async () => trigger } as any,
     );
 
@@ -30,10 +35,18 @@ describe('ChangeTriggerStatusUseCase', () => {
     expect(notifiedUpdated).toBe(true);
   });
 
-  it('deactivates a trigger and notifies watchers', async () => {
+  it('deactivates a trigger and notifies runtime registration', async () => {
     let updatePayload: any;
     let notifiedUpdated = false;
     const trigger = { id: 't-1', isActive: false };
+
+    const triggerRuntimeNotifier: TriggerRuntimeNotifierContract = {
+      notifyCreated: () => {},
+      notifyUpdated: () => {
+        notifiedUpdated = true;
+      },
+      notifyDeleted: () => {},
+    };
 
     const useCase = new ChangeTriggerStatusUseCase(
       loggerStub,
@@ -43,11 +56,7 @@ describe('ChangeTriggerStatusUseCase', () => {
           return trigger;
         },
       } as any,
-      {
-        notifyUpdated: () => {
-          notifiedUpdated = true;
-        },
-      } as any,
+      triggerRuntimeNotifier,
       { execute: async () => trigger } as any,
     );
 

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { TerminalService } from '@/server/lilka/terminal/domain/services/terminal.service';
+import { TerminalSessionService } from '@/server/lilka/terminal/domain/services/terminal-session.service';
+import { BunPtyAdapter } from '@/server/lilka/terminal/outbound/adapters/bun-pty.adapter';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
-describe('TerminalService', () => {
-  let service: TerminalService;
+describe('TerminalSessionService', () => {
+  let service: TerminalSessionService;
 
   beforeEach(() => {
-    service = new TerminalService(createPinoLoggerMock() as any);
+    service = new TerminalSessionService(new BunPtyAdapter(), createPinoLoggerMock() as any);
   });
 
   afterEach(() => {
@@ -37,11 +38,27 @@ describe('TerminalService', () => {
   it('should write to a terminal and receive output', async () => {
     const session = service.create({ cols: 80, rows: 24, cwd: '/tmp' });
     const output: string[] = [];
-    service.onData(session.id, (data) => output.push(data));
+
+    const iter = service.subscribeOutput(session.id);
     service.write(session.id, 'echo hello\r');
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const joined = output.join('');
-    expect(joined).toContain('hello');
+
+    const deadline = Date.now() + 500;
+    let result = await iter.next();
+    while (!result.done && Date.now() < deadline) {
+      if (result.value) {
+        output.push(result.value.data);
+        if (output.join('').includes('hello')) break;
+      }
+      result = await Promise.race([
+        iter.next(),
+        new Promise<IteratorResult<{ sessionId: string; data: string }>>((resolve) =>
+          setTimeout(() => resolve({ done: true, value: undefined }), 50),
+        ),
+      ]);
+    }
+
+    await iter.return(undefined);
+    expect(output.join('')).toContain('hello');
   });
 
   it('should resize a terminal', () => {

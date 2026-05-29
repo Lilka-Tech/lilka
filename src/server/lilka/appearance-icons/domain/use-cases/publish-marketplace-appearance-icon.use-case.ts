@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AppearanceIconMarketplaceContract } from '../contracts/appearance-icon-marketplace.contract';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
@@ -10,6 +10,7 @@ export class PublishMarketplaceAppearanceIconUseCase {
   constructor(
     private readonly marketplace: AppearanceIconMarketplaceContract,
     private readonly iconRepository: AppearanceIconRepository,
+    @InjectPinoLogger(PublishMarketplaceAppearanceIconUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

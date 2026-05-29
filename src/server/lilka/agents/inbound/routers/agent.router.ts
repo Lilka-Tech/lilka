@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { AgentEntity } from '../../domain/entities/agent.entity';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -6,22 +6,13 @@ import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import {
-  AgentListResponseSchema,
-  AgentResponseSchema,
-  CreateAgentInput,
-  CreateAgentSchema,
-  DeleteAgentInput,
-  DeleteAgentSchema,
-  QueryAgentByIdInput,
-  QueryAgentByIdSchema,
-  UpdateAgentInput,
-  UpdateAgentSchema,
-} from '../dtos/agent.dto';
+import type { CreateAgentInput, DeleteAgentInput, QueryAgentByIdInput, UpdateAgentInput } from '../dtos/agent.dto';
+import { AgentListResponseSchema, AgentResponseSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, UpdateAgentSchema } from '../dtos/agent.dto';
 
 @Router()
 export class AgentRouter {
   constructor(
+    @InjectPinoLogger(AgentRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,

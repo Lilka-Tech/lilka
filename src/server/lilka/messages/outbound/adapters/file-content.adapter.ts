@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetFileStatUseCase } from '@/server/lilka/filesystem/domain/use-cases/get-file-stat.use-case';
 import { ReadFileUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file.use-case';
 import { ReadFileBinaryUseCase } from '@/server/lilka/filesystem/domain/use-cases/read-file-binary.use-case';
@@ -10,6 +10,7 @@ import { FileContentContract } from '../../domain/contracts/file-content.contrac
 @Injectable()
 export class FileContentAdapter implements FileContentContract {
   constructor(
+    @InjectPinoLogger(FileContentAdapter.name)
     private readonly logger: PinoLogger,
     private readonly readFileUseCase: ReadFileUseCase,
     private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,

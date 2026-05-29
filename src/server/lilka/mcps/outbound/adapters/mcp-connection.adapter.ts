@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
 
@@ -15,7 +15,10 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   private readonly clients = new Map<string, Client>();
   private readonly connecting = new Map<string, Promise<McpDiscoveredTool[]>>();
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(McpConnectionAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async connect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
     const inFlight = this.connecting.get(mcp.id);

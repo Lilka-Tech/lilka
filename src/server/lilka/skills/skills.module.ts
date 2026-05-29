@@ -90,7 +90,6 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     DeleteSkillFileUseCase,
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
-    SkillRepository,
     InstalledSkillCatalogSourceAdapter,
     SkillsShCatalogSourceAdapter,
     HuggingFaceSkillCatalogSourceAdapter,
@@ -138,6 +137,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
     SkillRepository,
+    SkillFileRepository,
   ],
 })
 export class SkillsModule {}

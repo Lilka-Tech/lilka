@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 const SAFE_FILENAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
 const SAFE_BRANCH_NAME_REGEX = /^[a-zA-Z0-9._\-/]+$/;
@@ -7,7 +7,10 @@ const SAFE_COMMIT_MSG_MAX_LENGTH = 1000;
 
 @Injectable()
 export class GitValidationService {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(GitValidationService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   validateFilePaths(files: string[]): void {
     this.logger.debug({ count: files.length }, 'Validating file paths');

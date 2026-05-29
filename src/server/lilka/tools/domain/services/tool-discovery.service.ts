@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import Ajv from 'ajv';
-import { PinoLogger } from 'nestjs-pino';
-import type { McpTool } from '@/server/lilka/mcps/domain/entities/mcp.entity';
-import { ExecuteMcpToolUseCase } from '@/server/lilka/mcps/domain/use-cases/execute-mcp-tool.use-case';
-import { QueryMcpToolsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcp-tools.use-case';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
 import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
@@ -16,11 +14,11 @@ export class ToolDiscoveryService {
   private readonly skillAccessToolNames = ['search_skills', 'read_skill', 'execute_skill_script'];
 
   constructor(
+    @InjectPinoLogger(ToolDiscoveryService.name)
     private readonly logger: PinoLogger,
     private readonly toolRegistry: ToolRegistryContract,
     private readonly workspaceDispatcher: WorkspaceToolDispatcher,
-    private readonly queryMcpToolsUseCase: QueryMcpToolsUseCase,
-    private readonly executeMcpToolUseCase: ExecuteMcpToolUseCase,
+    private readonly mcpToolClient: McpToolClientContract,
   ) {}
 
   search(query: string, includeSchema: boolean, permissions: string[]): SearchResult[] {
@@ -119,7 +117,7 @@ export class ToolDiscoveryService {
   async findMcp(query: string, includeSchema: boolean, permittedMcpNames: string[]): Promise<SearchResult[]> {
     this.logger.info(`input=query="${query}", includeSchema=${includeSchema}, permittedMcpNames=${permittedMcpNames.length}`);
     const terms = this.extractMcpSearchTerms(query);
-    const allTools = await this.queryMcpToolsUseCase.execute(permittedMcpNames);
+    const allTools = await this.mcpToolClient.listTools(permittedMcpNames);
 
     const matches =
       terms.length === 0
@@ -141,7 +139,7 @@ export class ToolDiscoveryService {
 
   async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<unknown> {
     this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permittedMcpNames=${permittedMcpNames.length}`);
-    const tools = await this.queryMcpToolsUseCase.execute(permittedMcpNames);
+    const tools = await this.mcpToolClient.listTools(permittedMcpNames);
     const tool = this.resolveMcpTool(name, tools);
     if (!tool) {
       this.logger.info(`completed`);
@@ -159,7 +157,7 @@ export class ToolDiscoveryService {
       return { error: `Validation error: ${validation.message}` };
     }
 
-    const result = await this.executeMcpToolUseCase.execute(tool.name, args, abortSignal);
+    const result = await this.mcpToolClient.executeTool(tool.name, args, abortSignal);
     this.logger.info(`completed`);
     return result;
   }
@@ -235,7 +233,7 @@ export class ToolDiscoveryService {
     return tools;
   }
 
-  private resolveMcpTool(name: string, tools: McpTool[]): McpTool | null {
+  private resolveMcpTool(name: string, tools: McpToolDescriptor[]): McpToolDescriptor | null {
     const exact = tools.find((tool) => tool.name === name);
     if (exact) return exact;
 
@@ -244,7 +242,7 @@ export class ToolDiscoveryService {
     return null;
   }
 
-  private isMcpToolPermitted(tool: McpTool, permittedMcpNames: string[]): boolean {
+  private isMcpToolPermitted(tool: McpToolDescriptor, permittedMcpNames: string[]): boolean {
     if (permittedMcpNames.length === 0) return false;
 
     const normalizedNames = permittedMcpNames.map((name) => this.normalizeMcpName(name));
@@ -282,7 +280,7 @@ export class ToolDiscoveryService {
     return score;
   }
 
-  private scoreMcpToolMatch(tool: McpTool, terms: string[]): number {
+  private scoreMcpToolMatch(tool: McpToolDescriptor, terms: string[]): number {
     const name = tool.name.toLowerCase();
     const desc = tool.description.toLowerCase();
 

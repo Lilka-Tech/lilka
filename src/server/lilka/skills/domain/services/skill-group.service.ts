@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillGroupEntity } from '../entities/skill-group.entity';
 import { SkillGroupRepository } from '../repositories/skill-group.repository';
 
 @Injectable()
 export class SkillGroupService {
   constructor(
+    @InjectPinoLogger(SkillGroupService.name)
     private readonly logger: PinoLogger,
     private readonly skillGroupRepository: SkillGroupRepository,
   ) {}

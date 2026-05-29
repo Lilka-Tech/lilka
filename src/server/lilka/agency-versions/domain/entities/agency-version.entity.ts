@@ -3,8 +3,8 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
+import { type AgencySnapshot, AgencySnapshotSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { CreateAgencySchema, type FullAgency } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 @Entity()
@@ -19,8 +19,8 @@ export class AgencyVersionEntity {
   @ZodColumn({ default: 0 }, z.number().int().default(0))
   version!: number;
 
-  @ZodColumn({ type: 'json' }, CreateAgencySchema)
-  snapshotJson!: FullAgency;
+  @ZodColumn({ type: 'json' }, AgencySnapshotSchema)
+  snapshotJson!: AgencySnapshot;
 
   @ZodColumn({ default: false }, z.boolean().default(false))
   isCurrent!: boolean;
@@ -28,7 +28,7 @@ export class AgencyVersionEntity {
   @ManyToOne(
     () => AgencyEntity,
     (agency) => agency.versions,
-    { nullable: true },
+    { nullable: true, onDelete: 'CASCADE' },
   )
   agency?: Relation<AgencyEntity> | null;
 }

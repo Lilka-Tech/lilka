@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, type Repository } from 'typeorm';
 import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
 
@@ -10,6 +10,7 @@ export class FilesystemSnapshotRepository {
   constructor(
     @InjectRepository(FilesystemSnapshotEntity)
     private readonly repository: Repository<FilesystemSnapshotEntity>,
+    @InjectPinoLogger(FilesystemSnapshotRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

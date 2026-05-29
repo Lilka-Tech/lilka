@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router, Subscription } from 'nestjs-trpc';
 import {
   type CreateTaskInput,
@@ -43,9 +43,10 @@ import { QueryTasksByStatusUseCase } from '../../domain/use-cases/query-tasks-by
 import { RetryTaskUseCase } from '../../domain/use-cases/retry-task.use-case';
 import { UpdateTaskUseCase } from '../../domain/use-cases/update-task.use-case';
 
-@Router({ alias: 'tasksRouter' })
+@Router()
 export class TaskRouter {
   constructor(
+    @InjectPinoLogger(TaskRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryTasksUseCase: QueryTasksUseCase,
     private readonly queryTaskByIdUseCase: QueryTaskByIdUseCase,

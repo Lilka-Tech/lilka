@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LocalFilesystemContract } from '@/server/lilka/filesystem/domain/contracts/local-filesystem.contract';
 import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
 
 @Injectable()
 export class MovePathUseCase {
   constructor(
+    @InjectPinoLogger(MovePathUseCase.name)
     private readonly logger: PinoLogger,
     private readonly localFs: LocalFilesystemContract,
   ) {}

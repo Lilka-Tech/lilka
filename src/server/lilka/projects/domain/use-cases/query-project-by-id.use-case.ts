@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { Result } from '@/server/shared/types/result-helper.type';
 import { ConversationProjectContract } from '../contracts/conversation-project.contract';
@@ -14,6 +14,7 @@ export interface ProjectWithConversations {
 @Injectable()
 export class QueryProjectByIdUseCase {
   constructor(
+    @InjectPinoLogger(QueryProjectByIdUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,

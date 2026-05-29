@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { NameLookupRepositoryContract } from '../contracts/name-lookup-repository.contract';
 
 @Injectable()
 export class NameResolverService {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(NameResolverService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async resolveUniqueName(name: string, repo: NameLookupRepositoryContract): Promise<string> {
     this.logger.info(`input=name="${name}"`);

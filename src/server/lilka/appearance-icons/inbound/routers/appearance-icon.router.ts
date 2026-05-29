@@ -6,25 +6,24 @@ import { PublishMarketplaceAppearanceIconUseCase } from '../../domain/use-cases/
 import { QueryActiveAppearanceIconUseCase } from '../../domain/use-cases/query-active-appearance-icon.use-case';
 import { QueryAppearanceIconsUseCase } from '../../domain/use-cases/query-appearance-icons.use-case';
 import { ResolveAppearanceIconsUseCase } from '../../domain/use-cases/resolve-appearance-icons.use-case';
-import {
+import type {
   AppearanceIconIdInput,
+  InstallMarketplaceAppearanceIconInput,
+  PublishMarketplaceAppearanceIconInput,
+  ResolveAppearanceIconsInput,
+} from '../dtos/appearance-icon.dto';
+import {
   AppearanceIconIdInputSchema,
   AppearanceIconListResponseSchema,
   AppearanceIconResponseSchema,
   DeleteAppearanceIconResponseSchema,
-  InstallMarketplaceAppearanceIconInput,
   InstallMarketplaceAppearanceIconInputSchema,
-  MarketplaceAppearanceIconListResponseSchema,
-  PublishMarketplaceAppearanceIconInput,
   PublishMarketplaceAppearanceIconInputSchema,
-  ResolveAppearanceIconsInput,
   ResolveAppearanceIconsInputSchema,
   ResolvedAppearanceIconListResponseSchema,
-  SearchMarketplaceAppearanceIconsInput,
-  SearchMarketplaceAppearanceIconsInputSchema,
 } from '../dtos/appearance-icon.dto';
 
-@Router({ alias: 'appearanceIconRouter' })
+@Router()
 export class AppearanceIconRouter {
   constructor(
     private readonly queryAppearanceIconsUseCase: QueryAppearanceIconsUseCase,

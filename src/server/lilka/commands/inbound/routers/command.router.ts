@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CommandEntity } from '../../domain/entities/command.entity';
 import { CreateCommandUseCase } from '../../domain/use-cases/create-command.use-case';
@@ -22,9 +22,10 @@ import {
   UpdateCommandSchema,
 } from '../dtos/command.dto';
 
-@Router({ alias: 'commandRouter' })
+@Router()
 export class CommandRouter {
   constructor(
+    @InjectPinoLogger(CommandRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryCommandsUseCase: QueryCommandsUseCase,
     private readonly queryCommandByIdUseCase: QueryCommandByIdUseCase,

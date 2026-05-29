@@ -69,7 +69,7 @@ function sortConversations(conversations: ConversationListItemResponse[]): Conve
  * `finish` with usage).
  */
 export function RunsTab({ agent, onContinueConversation }: RunsTabProps) {
-  const tasksQuery = trpc.tasksRouter.queryTasks.useQuery();
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
   const { conversations } = useConversations({ surface: 'chat' });

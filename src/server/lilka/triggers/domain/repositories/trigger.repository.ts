@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TriggerEntity } from '../entities/trigger.entity';
@@ -54,6 +54,7 @@ const UPDATABLE_FIELDS = [
 @Injectable()
 export class TriggerRepository {
   constructor(
+    @InjectPinoLogger(TriggerRepository.name)
     private readonly logger: PinoLogger,
     @InjectRepository(TriggerEntity)
     private readonly repo: Repository<TriggerEntity>,

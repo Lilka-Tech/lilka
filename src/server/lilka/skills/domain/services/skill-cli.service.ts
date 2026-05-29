@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 @Injectable()
@@ -7,7 +7,10 @@ export class SkillCliService {
   private static readonly ANSI_ESCAPE_REGEX = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
   private static readonly BOX_DRAWING_REGEX = /[\u2500-\u257F]/g;
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(SkillCliService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async find(query: string): Promise<
     {

@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { GetCurrentBranchUseCase } from '../../domain/use-cases/get-current-branch.use-case';
 import { GetGitStatusUseCase } from '../../domain/use-cases/get-git-status.use-case';
@@ -22,6 +22,7 @@ import {
 @Router()
 export class GitStatusRouter {
   constructor(
+    @InjectPinoLogger(GitStatusRouter.name)
     private readonly logger: PinoLogger,
     private readonly getCurrentBranchUseCase: GetCurrentBranchUseCase,
     private readonly getGitStatusUseCase: GetGitStatusUseCase,

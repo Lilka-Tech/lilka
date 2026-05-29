@@ -351,9 +351,11 @@ Regras:
 - DTOs vivem no inbound porque são contrato de transporte.
 - Evite `inbound/response-dtos` quando `inbound/dtos` resolve o contrato.
 - Evite `domain/dtos` para CRUD simples e transporte tRPC.
+- Evite `domain/types` para payloads que podem ser derivados de Zod; prefira `z.infer` no DTO canônico.
 - Não crie schemas globais em `src/server/shared/schemas` para contratos que pertencem a um módulo.
 - Se um contrato é um value object real do domínio, como o manifesto de `packages`, ele pode viver em `domain/dtos/<module>.dto.ts`; o `inbound/dtos/<module>.dto.ts` deve apenas expor aliases de input/output para o router.
 - Se o schema só existe para validar payload tRPC, ele deve viver em `inbound/dtos/<module>.dto.ts`.
+- `domain/types` só é aceitável para tipos estruturais que não são payload de transporte nem value object validável por Zod, por exemplo view models internos de adapter, shapes parciais de integração, ou tipos técnicos que não devem virar contrato público.
 
 ### Relações em Response Schema
 
@@ -399,6 +401,7 @@ Regras:
 - O router injeta use-cases, não repositories.
 - O router pode retornar entity diretamente quando `ResponseSchema` derivado de `typeorm-zod` cobre o shape.
 - Use formatter somente quando houver transformação real ou proteção de contrato que `typeorm-zod` não cobre bem.
+- Funções livres `toXResponse` em arquivos de DTO devem ser temporárias. Quando a formatação crescer além de uma função local pequena, mova para `inbound/formatters/<module>.formatter.ts`.
 - Não use lógica de persistência no router.
 - Não use `try/catch` no router para fluxo normal. Deixe exceptions de domínio/repository subirem quando apropriado.
 - Sempre declare `input` e `output` nos decorators quando a procedure recebe ou retorna payload.
@@ -768,11 +771,13 @@ Use formatter quando:
 - Precisa esconder campos que `omit`/`extend` não resolve de forma limpa.
 - Precisa combinar dados de várias fontes em uma view.
 - Precisa preservar compatibilidade de contrato enquanto a entity muda.
+- O mesmo `toXResponse` passa a ser usado por mais de um router/use-case ou exige helpers privados.
 
 Evite formatter quando:
 
 - Ele só copia campo a campo sem transformação.
 - `createEntitySchemas(...).full` já expressa a saída.
+- A função `toXResponse` é pequena, local ao DTO, e existe apenas para adaptar um campo de relação opcional.
 
 ## Práticas de Escopo
 
@@ -784,9 +789,10 @@ Para refatorar um módulo:
 4. Remover camadas que não têm responsabilidade real.
 5. Preservar router/API pública quando há consumidores.
 6. Atualizar DTOs para `inbound/dtos`.
-7. Atualizar module providers.
-8. Rodar Biome focado.
-9. Rodar typecheck/teste focado ou filtrar erros do slice quando o worktree global estiver ruidoso.
+7. Migrar `toXResponse` repetido para `inbound/formatters`.
+8. Atualizar module providers.
+9. Rodar Biome focado.
+10. Rodar typecheck/teste focado ou filtrar erros do slice quando o worktree global estiver ruidoso.
 
 Comandos úteis:
 

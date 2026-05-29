@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import type { SkillEntity } from '../entities/skill.entity';
@@ -12,6 +12,7 @@ export type { SkillCreateData };
 @Injectable()
 export class CreateSkillUseCase {
   constructor(
+    @InjectPinoLogger(CreateSkillUseCase.name)
     private readonly logger: PinoLogger,
     private readonly skillRepository: SkillRepository,
     private readonly fileSyncService: SkillFileSyncService,

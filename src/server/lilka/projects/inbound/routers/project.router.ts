@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
@@ -38,9 +38,10 @@ import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-ag
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
 
-@Router({ alias: 'projectRouter' })
+@Router()
 export class ProjectRouter {
   constructor(
+    @InjectPinoLogger(ProjectRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryProjectsUseCase: QueryProjectsUseCase,
     private readonly queryProjectByIdUseCase: QueryProjectByIdUseCase,

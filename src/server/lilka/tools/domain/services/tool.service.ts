@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolRepository } from '../repositories/tool.repository';
@@ -8,6 +8,7 @@ import type { ToolQueryFilter } from '../types/tool.types';
 @Injectable()
 export class ToolService {
   constructor(
+    @InjectPinoLogger(ToolService.name)
     private readonly logger: PinoLogger,
     private readonly toolsRepository: ToolRepository,
   ) {}

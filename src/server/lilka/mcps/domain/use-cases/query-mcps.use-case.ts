@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 
 @Injectable()
 export class QueryMcpsUseCase {
   constructor(
+    @InjectPinoLogger(QueryMcpsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly mcpRepository: McpRepository,
   ) {}

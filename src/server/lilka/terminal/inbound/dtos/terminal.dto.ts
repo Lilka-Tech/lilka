@@ -3,25 +3,25 @@ import { z } from 'zod';
 export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
   rows: z.number().int().min(1).default(24),
-  cwd: z.string(),
+  cwd: z.string().trim().min(1),
 });
 
 export const TerminalWriteInput = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.uuid(),
   data: z.string(),
 });
 
 export const TerminalResizeInput = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.uuid(),
   cols: z.number().int().min(1),
   rows: z.number().int().min(1),
 });
 
-export const TerminalDestroyInput = z.object({ sessionId: z.string().uuid() });
-export const TerminalSubscribeInput = z.object({ sessionId: z.string().uuid() });
+export const TerminalDestroyInput = z.object({ sessionId: z.uuid() });
+export const TerminalSubscribeInput = z.object({ sessionId: z.uuid() });
 
 export const TerminalSessionResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   pid: z.number(),
   cols: z.number(),
   rows: z.number(),

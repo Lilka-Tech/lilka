@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 interface CommandParseResult {
@@ -24,7 +24,10 @@ export class BashAdapter {
   static readonly MAX_COMMAND_LENGTH = 2000;
   static readonly DEFAULT_TIMEOUT = 30000;
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(BashAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
     this.logger.info(`command=${command.slice(0, 50)} timeout=${timeout}`);

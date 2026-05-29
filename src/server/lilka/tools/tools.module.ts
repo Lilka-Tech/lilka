@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FilesystemModule } from '../filesystem/filesystem.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { HttpFetchContract } from './domain/contracts/http-fetch.contract';
+import { McpToolClientContract } from './domain/contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from './domain/contracts/tool-registry.contract';
 import { ToolEntity } from './domain/entities/tool.entity';
 import { ToolGroupEntity } from './domain/entities/tool-group.entity';
@@ -24,6 +25,7 @@ import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
+import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { DirToolsProvider } from './outbound/registry/tools/file-system-tools/dir.config';
 import { FileOpsToolsProvider } from './outbound/registry/tools/file-system-tools/file-ops.config';
@@ -57,11 +59,15 @@ import { ToolGroupsSeed } from './outbound/seed/tool-groups.seed';
     GitValidationService,
     HttpValidationService,
     BashAdapter,
-    ToolRepository,
     HttpFetchAdapter,
+    McpToolClientAdapter,
     {
       provide: HttpFetchContract,
       useExisting: HttpFetchAdapter,
+    },
+    {
+      provide: McpToolClientContract,
+      useExisting: McpToolClientAdapter,
     },
     {
       provide: ToolRegistryContract,

@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ModelsRepository } from '../repositories/models.repository';
 
 @Injectable()
 export class DeleteModelUseCase {
   constructor(
+    @InjectPinoLogger(DeleteModelUseCase.name)
     private readonly logger: PinoLogger,
     private readonly modelsRepository: ModelsRepository,
   ) {}

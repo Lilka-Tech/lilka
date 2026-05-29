@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial, QueryDeepPartialEntity } from 'typeorm';
 import type { PackageStep } from '@/server/lilka/packages/domain/types/package.types';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
@@ -9,7 +9,10 @@ import type { TransactionContext } from '../../domain/contracts/transaction-cont
 
 @Injectable()
 export class StepImporterAdapter implements StepImporterContract {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(StepImporterAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async importStep(step: PackageStep, ctx: TransactionContext, refs: StepImporterRefs): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: step.name, agencyId: refs.agencyId, order: step.order })}`);

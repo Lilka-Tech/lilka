@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity';
 
@@ -10,7 +10,10 @@ import { FilesystemSnapshotEntity } from '../entities/filesystem-snapshot.entity
 export class FileValidationService {
   private static readonly PROTECTED_DIRECTORIES = new Set([resolve('/'), resolve(homedir()), resolve(process.cwd())]);
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(FileValidationService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async validatePath(userPath: string): Promise<string> {
     this.logger.debug({ userPathLength: userPath?.length ?? 0 }, 'Validating path');

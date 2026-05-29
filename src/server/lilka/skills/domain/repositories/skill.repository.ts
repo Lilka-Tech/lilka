@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeleteResult, In, Repository } from 'typeorm';
 import z from 'zod';
 import { SkillEntity } from '../entities/skill.entity';
@@ -13,6 +13,7 @@ export type SkillWithFiles = SkillEntity & { files: SkillFileEntity[] };
 @Injectable()
 export class SkillRepository {
   constructor(
+    @InjectPinoLogger(SkillRepository.name)
     private readonly logger: PinoLogger,
     @InjectRepository(SkillEntity)
     private readonly repo: Repository<SkillEntity>,

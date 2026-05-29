@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
@@ -7,6 +7,7 @@ import { CommandRepository } from '../repositories/command.repository';
 @Injectable()
 export class DeleteCommandUseCase {
   constructor(
+    @InjectPinoLogger(DeleteCommandUseCase.name)
     private readonly logger: PinoLogger,
     private readonly commandsRepository: CommandRepository,
   ) {}

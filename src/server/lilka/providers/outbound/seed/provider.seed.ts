@@ -1,5 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ModelCapabilitySeed } from '@/server/lilka/models/outbound/seed/model-capability.seed';
 import { CreateProviderUseCase } from '../../domain/use-cases/create-provider.use-case';
 import { QueryProvidersUseCase } from '../../domain/use-cases/query-providers.use-case';
@@ -9,6 +9,7 @@ import { ALL_PROVIDER_CONFIGS } from './providers.config';
 @Injectable()
 export class ProvidersSeed implements OnApplicationBootstrap {
   constructor(
+    @InjectPinoLogger(ProvidersSeed.name)
     private readonly logger: PinoLogger,
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
     private readonly createProviderUseCase: CreateProviderUseCase,

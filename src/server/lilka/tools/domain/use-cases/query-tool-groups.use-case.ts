@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
 import { ToolRepository } from '../repositories/tool.repository';
 
@@ -7,6 +7,7 @@ import { ToolRepository } from '../repositories/tool.repository';
 export class QueryToolGroupsUseCase {
   constructor(
     private readonly toolsRepository: ToolRepository,
+    @InjectPinoLogger(QueryToolGroupsUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

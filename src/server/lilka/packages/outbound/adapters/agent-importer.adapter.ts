@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { PackageAgent } from '@/server/lilka/packages/domain/types/package.types';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -14,6 +14,7 @@ import { NameResolverService } from '../../domain/services/name-resolver.service
 @Injectable()
 export class AgentImporterAdapter implements AgentImporterContract {
   constructor(
+    @InjectPinoLogger(AgentImporterAdapter.name)
     private readonly logger: PinoLogger,
     private readonly nameResolver: NameResolverService,
     private readonly packagesResource: PackageResourceContract,

@@ -2,7 +2,7 @@ import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { AgencyResponseSchema } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { FilesystemWatcherEntity } from '../../domain/entities/filesystem-watcher.entity';
 
@@ -35,7 +35,7 @@ export const DeleteWatcherSchema = z.object({
 });
 
 export const FilesystemWatcherResponseSchema = FilesystemWatcherSchemas.full.extend({
-  agency: z.lazy(() => AgencyResponseSchema).optional(),
+  agency: z.lazy(() => AgencyBaseSchema).optional(),
 });
 
 export const FilesystemWatcherListResponseSchema = z.array(FilesystemWatcherResponseSchema);

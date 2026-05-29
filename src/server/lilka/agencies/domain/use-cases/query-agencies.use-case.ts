@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
 export class QueryAgenciesUseCase {
   constructor(
+    @InjectPinoLogger(QueryAgenciesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
   ) {}

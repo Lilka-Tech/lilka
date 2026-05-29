@@ -1,13 +1,13 @@
 import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, PrimaryColumn } from 'typeorm';
-import { ZodColumn } from 'typeorm-zod';
+import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 export class LspEntity {
-  @PrimaryColumn()
-  @ZodColumn({}, z.string().min(1))
+  @PrimaryColumn({ type: 'varchar' })
+  @ZodProperty(z.string().min(1))
   languageId!: string;
 
   @ZodColumn({ nullable: true }, z.string().nullable().optional())

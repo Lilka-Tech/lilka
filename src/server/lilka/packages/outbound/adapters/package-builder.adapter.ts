@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { LilkaPackage, PackageAgent, PackageCommand, PackageSkill } from '@/server/lilka/packages/domain/types/package.types';
 import { PackageBuilderContract } from '../../domain/contracts/package-builder.contract';
 import { type AgencyExportView, PackageResourceContract, type StepExportView } from '../../domain/contracts/package-resource.contract';
@@ -12,6 +12,7 @@ const MAX_SUBAGENCY_DEPTH = 5;
 @Injectable()
 export class PackageBuilderAdapter implements PackageBuilderContract {
   constructor(
+    @InjectPinoLogger(PackageBuilderAdapter.name)
     private readonly logger: PinoLogger,
     private readonly packagesResource: PackageResourceContract,
     private readonly agencyPackageMapper: AgencyPackageMapper,

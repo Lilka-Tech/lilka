@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 import { CreateSkillUseCase } from '../use-cases/create-skill.use-case';
 import { QuerySkillByNameUseCase } from '../use-cases/query-skill-by-name.use-case';
@@ -39,6 +39,7 @@ export type RemoteSkillImportInput = {
 @Injectable()
 export class RemoteSkillImportService {
   constructor(
+    @InjectPinoLogger(RemoteSkillImportService.name)
     private readonly logger: PinoLogger,
     private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,
     private readonly createSkillUseCase: CreateSkillUseCase,

@@ -59,7 +59,11 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
     new MockGitToolsProvider() as unknown as GitToolsProvider,
   );
   const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry);
-  const service = new ToolDiscoveryService(createPinoLoggerMock() as any, registry, dispatcher);
+  const mcpToolClient = {
+    listTools: async () => [],
+    executeTool: async () => ({ error: 'MCP not configured in this test' }),
+  } as any;
+  const service = new ToolDiscoveryService(createPinoLoggerMock() as any, registry, dispatcher, mcpToolClient);
 
   const allToolNames = registry.values().map((t) => t.name);
 

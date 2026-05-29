@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 
 @Injectable()
 export class QuerySkillFilesUseCase {
   constructor(
+    @InjectPinoLogger(QuerySkillFilesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly skillFileRepository: SkillFileRepository,
   ) {}

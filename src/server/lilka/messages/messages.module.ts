@@ -4,10 +4,12 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
+import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
-import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { UserSettingsModule } from '@/server/lilka/user-preferences/user-settings.module';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { AgentContract } from './domain/contracts/agent.contract';
@@ -27,6 +29,7 @@ import { AssistantStreamCollectorService } from './domain/services/assistant-str
 import { ConversationTitleService } from './domain/services/conversation-title.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
+import { MessageStreamService } from './domain/services/message-stream.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
@@ -58,6 +61,8 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     FilesystemModule,
     ConversationsModule,
     StepsModule,
+    MemoriesModule,
+    ImprovementsModule,
   ],
   providers: [
     AiPort,
@@ -69,6 +74,7 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     AssistantStreamCollectorService,
     ConversationTitleService,
     MessageQueryService,
+    MessageStreamService,
     LocalAttachmentResolverService,
     UserPromptParserService,
     PromptDirectiveResolverService,
@@ -88,6 +94,6 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, MessageStreamService],
 })
 export class MessagesModule {}

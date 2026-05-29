@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import { TaskEntity } from '../entities/task.entity';
+import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
@@ -15,16 +16,10 @@ import { TaskStepTraversalService } from '../services/task-step-traversal.servic
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
-class TaskCancelledError extends Error {
-  constructor() {
-    super('Task cancelled by user');
-    this.name = 'TaskCancelledError';
-  }
-}
-
 @Injectable()
 export class ExecuteTaskUseCase {
   constructor(
+    @InjectPinoLogger(ExecuteTaskUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     private readonly messageService: MessageContract,
@@ -64,7 +59,7 @@ export class ExecuteTaskUseCase {
 
       this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
     } catch (err) {
-      if (err instanceof TaskCancelledError) {
+      if (isTaskCancelledError(err)) {
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) {
           this.taskLifecycleNotifier.notifyUpdated(refreshed);
@@ -114,7 +109,6 @@ export class ExecuteTaskUseCase {
           type: 'done',
           taskId: task.id,
           status,
-          output: output ?? refreshed.output ?? null,
         });
       } else if (status === TaskStatus.CANCELLED) {
         this.liveEvents.publish(task.id, {
@@ -123,7 +117,6 @@ export class ExecuteTaskUseCase {
           type: 'done',
           taskId: task.id,
           status,
-          output: output ?? refreshed.output ?? null,
         });
       }
     }

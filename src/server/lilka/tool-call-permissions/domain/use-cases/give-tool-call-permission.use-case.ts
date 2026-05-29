@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '../entities/tool-call-permission.entity';
 import { ToolCallPermissionRepository } from '../repositories/tool-call-permission.repository';
 
 @Injectable()
 export class GiveToolCallPermissionUseCase {
   constructor(
+    @InjectPinoLogger(GiveToolCallPermissionUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: ToolCallPermissionRepository,
   ) {}

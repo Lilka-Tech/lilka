@@ -2,12 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { ExecutableAgencyStep, ExecutionRuntime, ParallelBranchResult, StepRunResult } from '../../domain/use-cases/types';
 import { AgencyContract } from '../contracts/agency.contract';
 import { MessageContract } from '../contracts/message.contract';
+import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
-import { TaskExecutionEventMapper } from './task-execution-event-mapper.service';
-import { TaskLiveEventService } from './task-live-event.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 
 @Injectable()
@@ -17,8 +16,6 @@ export class TaskStepTraversalService {
     private readonly agencyService: AgencyContract,
     private readonly cancellationHandler: TaskCancellationHandler,
     private readonly progressPublisher: TaskProgressPublisher,
-    private readonly liveEvents: TaskLiveEventService,
-    private readonly eventMapper: TaskExecutionEventMapper,
     private readonly prep: StepPreparationService,
     private readonly state: StepStateManager,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
@@ -43,6 +40,7 @@ export class TaskStepTraversalService {
       await this.state.completeStep(runtime, step, input, output, attempt);
       return { output, attempt };
     } catch (error) {
+      if (isTaskCancelledError(error)) throw error;
       await this.state.failStep(runtime, step, input, attempt, error);
       throw error;
     }
@@ -59,10 +57,7 @@ export class TaskStepTraversalService {
 
   firstParallelFailure(results: ParallelBranchResult[]): Extract<ParallelBranchResult, { ok: false }> | null {
     return (
-      results.find(
-        (result): result is Extract<ParallelBranchResult, { ok: false }> =>
-          !result.ok && !(result.error instanceof Error && result.error.name === 'TaskCancelledError'),
-      ) ??
+      results.find((result): result is Extract<ParallelBranchResult, { ok: false }> => !result.ok && !isTaskCancelledError(result.error)) ??
       results.find((result): result is Extract<ParallelBranchResult, { ok: false }> => !result.ok) ??
       null
     );
@@ -88,6 +83,7 @@ export class TaskStepTraversalService {
       return { output: finalOutput, attempt };
     } catch (error) {
       if (runtime.agencyStack.at(-1) === subAgencyId) runtime.agencyStack.pop();
+      if (isTaskCancelledError(error)) throw error;
       await this.state.failStep(runtime, step, input, attempt, error);
       throw error;
     }
@@ -115,6 +111,7 @@ export class TaskStepTraversalService {
         await this.state.completeStep(runtime, step, currentInput, output, attempt);
         currentInput = output;
       } catch (error) {
+        if (isTaskCancelledError(error)) throw error;
         await this.state.failStep(runtime, step, currentInput, attempt, error);
         throw error;
       }
@@ -139,25 +136,12 @@ export class TaskStepTraversalService {
         input,
         inputSource,
         abortSignal,
-        onChunk: (chunk) => {
-          const event = this.eventMapper.fromMessageChunk(taskId, step.id, chunk);
-          if (event) this.liveEvents.publish(taskId, event);
-        },
       }),
       taskId,
       abortSignal,
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
     this.accumulateUsage(result.usage, usage);
-    this.liveEvents.publish(
-      taskId,
-      this.eventMapper.messageFinished({
-        taskId,
-        stepId: step.id,
-        messageId: result.messageId,
-        usage: result.usage,
-      }),
-    );
     return result.output;
   }
 

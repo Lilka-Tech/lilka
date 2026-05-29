@@ -36,7 +36,7 @@ const validAgentPackage = {
 };
 
 beforeAll(async () => {
-  ({ app, baseUrl } = await createMarketplaceE2EApp([ListingsModule, UsersModule]));
+  ({ app, baseUrl } = await createMarketplaceE2EApp([ListingsModule, UsersModule], { apiDevAuth: true }));
 
   trpc = createTRPCClient<any>({
     links: [
@@ -70,13 +70,12 @@ describe('Marketplace Listings E2E', () => {
     listingId = listing.id;
   });
 
-  it('queries listing through tRPC HTTP call', async () => {
+  it('hides draft listing from public tRPC getListingById', async () => {
     const listing = await trpc.listingRouter.getListingById.query(listingId);
-    expect(listing.id).toBe(listingId);
+    expect(listing).toBeNull();
   });
 
   it('appears in my listings', async () => {
-    // Note: The dev fallback in context ensures we use the same DEV_USER
     const myListings = await trpc.listingRouter.getMyListings.query();
     expect(myListings.some((l: any) => l.id === listingId)).toBe(true);
   });

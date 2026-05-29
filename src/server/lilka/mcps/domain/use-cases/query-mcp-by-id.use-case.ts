@@ -1,12 +1,13 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 
 @Injectable()
 export class QueryMcpByIdUseCase {
   constructor(
+    @InjectPinoLogger(QueryMcpByIdUseCase.name)
     private readonly logger: PinoLogger,
     private readonly mcpRepository: McpRepository,
   ) {}

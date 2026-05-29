@@ -64,7 +64,7 @@ const buttonStyle = {
 
 export function MobilePage() {
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({});
-  const tasksQuery = trpc.tasksRouter.queryTasks.useQuery({});
+  const tasksQuery = trpc.taskRouter.queryTasks.useQuery({});
   const [conversationId, setConversationId] = useState<string | null>(null);
 
   const conversations = useMemo(() => (conversationsQuery.data ?? []) as ConversationSummary[], [conversationsQuery.data]);

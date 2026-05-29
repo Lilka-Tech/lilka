@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
 import {
   DiscoveryTools,
@@ -13,6 +13,7 @@ import {
 @Injectable()
 export class DiscoveryToolSetBuilder {
   constructor(
+    @InjectPinoLogger(DiscoveryToolSetBuilder.name)
     private readonly logger: PinoLogger,
     private readonly discoveryService: ToolDiscoveryService,
   ) {}

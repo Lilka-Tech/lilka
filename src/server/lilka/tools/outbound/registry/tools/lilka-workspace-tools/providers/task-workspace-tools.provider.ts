@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
@@ -16,6 +16,7 @@ export class TaskWorkspaceTools extends BaseWorkspaceTools {
     private readonly taskRepository: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
+    @InjectPinoLogger(TaskWorkspaceTools.name)
     private readonly logger: PinoLogger,
   ) {
     super(toolRegistry);

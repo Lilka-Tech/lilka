@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { MessageContract } from '../../domain/contracts/message.contract';
 import type { TaskStepMessageInput, TaskStepMessageResult } from '../../domain/types/task.types';
@@ -7,6 +7,7 @@ import type { TaskStepMessageInput, TaskStepMessageResult } from '../../domain/t
 @Injectable()
 export class MessageAdapter implements MessageContract {
   constructor(
+    @InjectPinoLogger(MessageAdapter.name)
     private readonly logger: PinoLogger,
     private readonly generateTaskStepMessageUseCase: GenerateTaskStepMessageUseCase,
   ) {}

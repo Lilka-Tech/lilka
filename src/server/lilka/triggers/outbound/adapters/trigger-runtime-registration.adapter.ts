@@ -1,0 +1,81 @@
+import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { PersistentWatchRegistryContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-watch-registry.contract';
+import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { TriggerRuntimeNotifierContract } from '../../domain/contracts/trigger-runtime-notifier.contract';
+import type { TriggerEntity } from '../../domain/entities/trigger.entity';
+import { QueryTriggersUseCase } from '../../domain/use-cases/query-triggers.use-case';
+
+@Injectable()
+export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierContract implements OnApplicationBootstrap {
+  constructor(
+    @InjectPinoLogger(TriggerRuntimeRegistrationAdapter.name)
+    private readonly logger: PinoLogger,
+    private readonly queryTriggersUseCase: QueryTriggersUseCase,
+    private readonly watchRegistry: PersistentWatchRegistryContract,
+    private readonly cronRegistry: CronJobRegistryContract,
+  ) {
+    super();
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    this.logger.info('Syncing active triggers with runtime registries');
+    const triggers = await this.queryTriggersUseCase.execute();
+
+    for (const trigger of triggers) {
+      if (trigger.isActive) {
+        this.registerTrigger(trigger);
+      }
+    }
+
+    this.logger.info({ activeCount: triggers.filter((trigger) => trigger.isActive).length }, 'Trigger runtime sync completed');
+  }
+
+  notifyCreated(trigger: TriggerEntity): void {
+    if (!trigger.isActive) return;
+    this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Registering created trigger');
+    this.registerTrigger(trigger);
+  }
+
+  notifyUpdated(trigger: TriggerEntity): void {
+    this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Updating trigger registration');
+    this.unregisterTrigger(trigger);
+    if (trigger.isActive) {
+      this.registerTrigger(trigger);
+    }
+  }
+
+  notifyDeleted(trigger: TriggerEntity): void {
+    this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Unregistering deleted trigger');
+    this.unregisterTrigger(trigger);
+  }
+
+  private registerTrigger(trigger: TriggerEntity): void {
+    if (trigger.type === TriggerType.FILE_WATCH) {
+      if (!trigger.folderPath) return;
+      this.watchRegistry.register({
+        subscriberId: trigger.id,
+        folderPath: trigger.folderPath,
+        filePattern: trigger.filePattern ?? undefined,
+        watchForAdditions: trigger.watchForAdditions,
+        watchForModifications: trigger.watchForModifications,
+      });
+      return;
+    }
+
+    if (trigger.type === TriggerType.CRON) {
+      if (!trigger.cronExpression) return;
+      this.cronRegistry.register({
+        subscriberId: trigger.id,
+        cronExpression: trigger.cronExpression,
+        timezone: trigger.timezone ?? undefined,
+      });
+    }
+  }
+
+  private unregisterTrigger(trigger: TriggerEntity): void {
+    this.watchRegistry.unregister(trigger.id);
+    this.cronRegistry.unregister(trigger.id);
+  }
+}

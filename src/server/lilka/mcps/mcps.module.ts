@@ -39,5 +39,16 @@ import { McpToolMapper } from './outbound/mappers/mcp-tool.mapper';
       useClass: McpConnectionAdapter,
     },
   ],
+  exports: [
+    QueryMcpsUseCase,
+    QueryMcpToolsUseCase,
+    QueryMcpByIdUseCase,
+    CreateMcpUseCase,
+    UpdateMcpUseCase,
+    DeleteMcpUseCase,
+    ConnectMcpUseCase,
+    DisconnectMcpUseCase,
+    ExecuteMcpToolUseCase,
+  ],
 })
 export class McpsModule {}

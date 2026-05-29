@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GitServiceContract } from '../../domain/contracts/git-service.contract';
 import type { GitStatusEntity } from '../../domain/entities/git-status.entity';
 
 @Injectable()
 export class GetGitStatusUseCase {
   constructor(
+    @InjectPinoLogger(GetGitStatusUseCase.name)
     private readonly logger: PinoLogger,
     private readonly gitService: GitServiceContract,
   ) {}

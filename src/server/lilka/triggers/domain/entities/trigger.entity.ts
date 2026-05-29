@@ -6,7 +6,7 @@ export class TriggerEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ default: TriggerType.FILE_WATCH })
+  @Column({ type: 'varchar', default: TriggerType.FILE_WATCH })
   type!: TriggerType;
 
   @Column({ nullable: true })

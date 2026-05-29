@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TerminalService } from '../services/terminal.service';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TerminalSessionService } from '../services/terminal-session.service';
 
 @Injectable()
 export class WriteTerminalInputUseCase {
   constructor(
-    private readonly terminalService: TerminalService,
+    private readonly terminalSessionService: TerminalSessionService,
+    @InjectPinoLogger(WriteTerminalInputUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
   execute(sessionId: string, data: string): void {
     this.logger.debug(`Writing ${data.length} bytes to terminal session ${sessionId}`);
-    this.terminalService.write(sessionId, data);
+    this.terminalSessionService.write(sessionId, data);
   }
 }

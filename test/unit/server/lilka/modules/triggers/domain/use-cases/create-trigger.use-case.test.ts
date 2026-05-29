@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'bun:test';
+import { TriggerRuntimeNotifierContract } from '@/server/lilka/triggers/domain/contracts/trigger-runtime-notifier.contract';
 import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
 describe('CreateTriggerUseCase', () => {
-  it('creates a trigger and notifies watchers', async () => {
+  it('creates a trigger and notifies runtime registration', async () => {
     let savedData: any;
     let notifiedCreated = false;
+
+    const triggerRuntimeNotifier: TriggerRuntimeNotifierContract = {
+      notifyCreated: () => {
+        notifiedCreated = true;
+      },
+      notifyUpdated: () => {},
+      notifyDeleted: () => {},
+    };
 
     const useCase = new CreateTriggerUseCase(
       loggerStub,
@@ -17,11 +26,7 @@ describe('CreateTriggerUseCase', () => {
           return { ...data, id: 't-1' };
         },
       } as any,
-      {
-        notifyCreated: () => {
-          notifiedCreated = true;
-        },
-      } as any,
+      triggerRuntimeNotifier,
     );
 
     const result = await useCase.execute({

@@ -24,10 +24,8 @@ export class AppearanceIconMarketplaceMapper {
   }
 
   toPublishPayload(icon: AppearanceIconEntity): MarketplaceAppearanceIconPublishPayload {
-    if (!icon.marketplaceId) throw new InternalServerErrorException('Appearance icon is missing marketplaceId');
-
     return {
-      marketplaceId: icon.marketplaceId,
+      marketplaceId: icon.marketplaceId ?? undefined,
       name: icon.name,
       description: icon.description,
       definition: icon.definition,

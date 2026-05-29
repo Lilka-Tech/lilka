@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
 import {
   QueryToolGroupBySlugInput,
@@ -10,9 +10,10 @@ import {
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolGroupsUseCase } from '../../domain/use-cases/query-tool-groups.use-case';
 
-@Router({ alias: 'toolGroupRouter' })
+@Router()
 export class ToolGroupRouter {
   constructor(
+    @InjectPinoLogger(ToolGroupRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryToolGroupsUseCase: QueryToolGroupsUseCase,
     private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,

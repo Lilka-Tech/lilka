@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
 import { SkillCatalogRefService } from '../../../domain/services/skill-catalog-ref.service';
@@ -11,6 +11,7 @@ export class SkillsShCatalogSourceAdapter implements SkillCatalogSourceContract 
   readonly source = 'skills-sh' as const;
 
   constructor(
+    @InjectPinoLogger(SkillsShCatalogSourceAdapter.name)
     private readonly logger: PinoLogger,
     private readonly skillCliService: SkillCliService,
     private readonly remoteSkillImportService: RemoteSkillImportService,

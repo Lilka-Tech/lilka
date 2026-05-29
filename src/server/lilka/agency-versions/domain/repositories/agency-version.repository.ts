@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
@@ -12,6 +12,7 @@ export class AgencyVersionRepository {
   constructor(
     @InjectRepository(AgencyVersionEntity)
     private readonly repository: Repository<AgencyVersionEntity>,
+    @InjectPinoLogger(AgencyVersionRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 
@@ -57,13 +58,21 @@ export class AgencyVersionRepository {
     this.logger.info(`Marking version ${versionId} as current for agency ${agencyId}`);
 
     return await this.repository.manager.transaction(async (manager) => {
-      await manager.update(AgencyVersionEntity, { agencyId }, { isCurrent: false });
+      const agencyVersionRepository = manager.getRepository(AgencyVersionEntity);
+      const agencyRepository = manager.getRepository(AgencyEntity);
 
-      await manager.update(AgencyVersionEntity, { id: versionId }, { isCurrent: true });
+      await agencyVersionRepository.update({ agencyId }, { isCurrent: false });
 
-      const version = await this.findVersionById(versionId);
+      await agencyVersionRepository.update({ id: versionId }, { isCurrent: true });
 
-      await manager.update(AgencyEntity, agencyId, version.snapshotJson);
+      const version = await agencyVersionRepository.findOne({ where: { id: versionId } });
+
+      if (!version) {
+        this.logger.error(`Version with id ${versionId} not found`);
+        throw new NotFoundException(`Version with id ${versionId} not found`);
+      }
+
+      await agencyRepository.update(agencyId, version.snapshotJson);
 
       return version;
     });

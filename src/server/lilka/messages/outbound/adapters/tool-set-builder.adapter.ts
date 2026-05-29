@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { jsonSchema, tool } from 'ai';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
@@ -14,6 +14,7 @@ import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.se
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   constructor(
+    @InjectPinoLogger(ToolSetBuilderAdapter.name)
     private readonly logger: PinoLogger,
     private readonly domainService: ToolSetBuilderService,
     private readonly discoveryBuilder: DiscoveryToolSetBuilder,

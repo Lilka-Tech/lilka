@@ -3,9 +3,7 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
-import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
@@ -29,10 +27,10 @@ export class AgencyEntity {
   @ZodColumn({ nullable: true }, NullableStringSchema)
   outputPath?: string | null;
 
-  @ZodColumn({ default: OutputFormat.MD }, z.enum(OutputFormat).default(OutputFormat.MD))
+  @ZodColumn({ type: 'text', default: OutputFormat.MD }, z.enum(OutputFormat).default(OutputFormat.MD))
   outputFormat!: OutputFormat;
 
-  @ZodColumn({ nullable: true }, NullableUuidSchema)
+  @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
   parentAgencyId?: UUID | null;
 
   @ManyToOne(
@@ -48,19 +46,13 @@ export class AgencyEntity {
   )
   childAgencies!: Relation<AgencyEntity[]>;
 
-  @OneToMany(
-    () => StepEntity,
-    (step) => step.agency,
-    { cascade: true },
-  )
-  steps!: Relation<StepEntity[]>;
+  @OneToMany('StepEntity', (step) => step.agency, { cascade: true })
+  // biome-ignore lint/suspicious/noExplicitAny: String target avoids entity import cycles while preserving loaded relation arrays.
+  steps!: Relation<any[]>;
 
-  @OneToMany(
-    () => AgencyVersionEntity,
-    (agencyVersion) => agencyVersion.agency,
-    { cascade: true, onDelete: 'CASCADE' },
-  )
-  versions!: Relation<AgencyVersionEntity[]>;
+  @OneToMany('AgencyVersionEntity', (agencyVersion) => agencyVersion.agency, { cascade: true, onDelete: 'CASCADE' })
+  // biome-ignore lint/suspicious/noExplicitAny: String target avoids entity import cycles while preserving loaded relation arrays.
+  versions!: Relation<any[]>;
 
   @OneToMany(
     () => FilesystemWatcherEntity,

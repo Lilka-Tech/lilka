@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FileSearchContract } from '@/server/lilka/filesystem/domain/contracts/file-search.contract';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
 
 @Injectable()
 export class SearchFilesUseCase {
   constructor(
+    @InjectPinoLogger(SearchFilesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly fileSearch: FileSearchContract,
   ) {}

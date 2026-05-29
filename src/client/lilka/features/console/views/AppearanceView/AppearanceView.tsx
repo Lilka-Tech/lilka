@@ -60,7 +60,7 @@ type IconDraft = {
   folderRules: IconRuleDraft[];
 };
 
-type IconScope = {
+type _IconScope = {
   code: boolean;
   cowork: boolean;
 };
@@ -138,28 +138,28 @@ const responsiveManagerGridStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const pickerRowStyle: CSSProperties = {
+const _pickerRowStyle: CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   gap: 8,
   flexWrap: 'wrap',
 };
 
-const compactFieldGridStyle: CSSProperties = {
+const _compactFieldGridStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))',
   gap: 10,
   minWidth: 0,
 };
 
-const colorGridStyle: CSSProperties = {
+const _colorGridStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))',
   gap: 10,
   minWidth: 0,
 };
 
-const actionRowStyle: CSSProperties = {
+const _actionRowStyle: CSSProperties = {
   display: 'flex',
   justifyContent: 'flex-end',
   gap: 8,
@@ -244,93 +244,68 @@ export function AppearanceView() {
 
 function ThemeManager() {
   const utils = trpc.useUtils();
-  const themesQuery = trpc.appearanceRouter.listThemes.useQuery();
-  const availableThemesQuery = trpc.appearanceRouter.listAvailableColorThemes.useQuery();
-  const settingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery();
-  const [draft, setDraft] = useState<ThemeDraft>(() => createThemeDraft());
+  const themesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery();
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const invalidate = () => {
-    utils.appearanceRouter.listThemes.invalidate();
-    utils.appearanceRouter.listAvailableColorThemes.invalidate();
-    utils.appearanceRouter.getAppearanceSettings.invalidate();
-    utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+    utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+    utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
   };
 
-  const createTheme = trpc.appearanceRouter.createTheme.useMutation({
+  const activateTheme = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
     onSuccess: (theme) => {
       invalidate();
-      setDraft(themeDraftFromLocal(theme));
-      setMessage('Tema salvo.');
+      setMessage(`Tema "${theme.name}" selecionado.`);
     },
   });
-  const updateTheme = trpc.appearanceRouter.updateTheme.useMutation({
-    onSuccess: (theme) => {
-      invalidate();
-      setDraft(themeDraftFromLocal(theme));
-      setMessage('Tema atualizado.');
-    },
-  });
-  const deleteTheme = trpc.appearanceRouter.deleteTheme.useMutation({
+  const deleteTheme = trpc.appearanceThemeRouter.deleteAppearanceTheme.useMutation({
     onSuccess: () => {
       invalidate();
-      setDraft(createThemeDraft());
       setMessage('Tema deletado.');
     },
   });
-  const updateSettings = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
-    onSuccess: () => {
-      invalidate();
-      setMessage('Tema selecionado.');
-    },
-  });
 
-  const localThemes = themesQuery.data ?? [];
-  const activeThemeId = settingsQuery.data?.colorThemeId;
-  const localThemeIds = useMemo(() => new Set(localThemes.map((theme) => theme.id)), [localThemes]);
-  const availableThemes = useMemo(() => sortColorThemes(availableThemesQuery.data ?? []), [availableThemesQuery.data]);
-  const busy = createTheme.isPending || updateTheme.isPending || deleteTheme.isPending || updateSettings.isPending;
-
-  const save = async (selectAfterSave: boolean) => {
-    setErrorMessage(null);
-    setMessage(null);
-    const artifact = themeDraftToArtifact(draft);
-    const validationError = validateThemeArtifact(artifact);
-    if (validationError) {
-      setErrorMessage(validationError);
-      return;
-    }
-
-    try {
-      if (draft.id) {
-        const theme = await updateTheme.mutateAsync({ id: draft.id, ...artifact });
-        if (selectAfterSave) await updateSettings.mutateAsync({ colorThemeId: theme.id });
-      } else {
-        const theme = await createTheme.mutateAsync(artifact);
-        if (selectAfterSave) await updateSettings.mutateAsync({ colorThemeId: theme.id });
-      }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao salvar tema.');
-    }
-  };
+  const localThemes = (themesQuery.data ?? []) as Array<{
+    id?: unknown;
+    name?: unknown;
+    description?: unknown;
+    marketplaceId?: unknown;
+    tokens?: unknown;
+    preview?: unknown;
+    isActive?: unknown;
+  }>;
+  const activeThemeId = localThemes.find((theme) => theme.isActive)?.id;
+  const availableThemes = useMemo<ColorThemeManifest[]>(
+    () =>
+      sortColorThemes(
+        localThemes.map((theme) => ({
+          id: readString(theme.id, ''),
+          label: readString(theme.name, 'Lilka Theme'),
+          sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-theme',
+          tokens: readStringRecord(theme.tokens),
+          preview: isRecord(theme.preview) ? (theme.preview as ColorThemeManifest['preview']) : undefined,
+        })),
+      ),
+    [localThemes],
+  );
+  const busy = activateTheme.isPending || deleteTheme.isPending;
 
   const selectTheme = async (id: string) => {
     setErrorMessage(null);
     setMessage(null);
     try {
-      await updateSettings.mutateAsync({ colorThemeId: id });
+      await activateTheme.mutateAsync({ id });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema.');
     }
   };
 
-  const remove = async () => {
-    if (!draft.id) return;
+  const remove = async (id: string) => {
     setErrorMessage(null);
     setMessage(null);
     try {
-      await deleteTheme.mutateAsync({ id: draft.id });
+      await deleteTheme.mutateAsync({ id });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema.');
     }
@@ -346,96 +321,34 @@ function ThemeManager() {
               key={theme.id}
               theme={theme}
               active={theme.id === activeThemeId}
-              editable={localThemeIds.has(theme.id)}
-              onEdit={() => {
-                const localTheme = localThemes.find((item) => item.id === theme.id);
-                if (localTheme) setDraft(themeDraftFromLocal(localTheme));
-              }}
+              editable={false}
+              onEdit={() => undefined}
               onSelect={() => selectTheme(theme.id)}
               disabled={busy}
             />
           ))}
-          {availableThemesQuery.isLoading ? <SmallMutedText>Carregando temas...</SmallMutedText> : null}
+          {themesQuery.isLoading ? <SmallMutedText>Carregando temas...</SmallMutedText> : null}
         </div>
       </div>
 
       <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <PanelHeader icon="Settings" title={draft.id ? 'Editar tema local' : 'Criar tema local'} meta={draft.id ? 'editável' : 'novo'} />
+        <PanelHeader icon="Settings" title="Temas instalados" meta={`${localThemes.length} locais`} />
         <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={pickerRowStyle}>
-            <LocalThemePicker
-              value={draft.id ?? ''}
-              themes={localThemes}
-              onChange={(id) => {
-                const selected = localThemes.find((theme) => theme.id === id);
-                setDraft(selected ? themeDraftFromLocal(selected) : createThemeDraft());
-                setMessage(null);
-                setErrorMessage(null);
-              }}
-            />
-            <Button size="sm" onClick={() => setDraft(createThemeDraft())} leftIcon={<Icon name="Plus" size="sm" />}>
-              Novo
-            </Button>
-          </div>
-
-          <div style={compactFieldGridStyle}>
-            <Field label="Nome">
-              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} style={inputStyle} />
-            </Field>
-            <Field label="Semver">
-              <input value={draft.semver} onChange={(event) => setDraft({ ...draft, semver: event.target.value })} style={inputStyle} />
-            </Field>
-            <Field label="Modo">
-              <select
-                value={draft.modeHint}
-                onChange={(event) => setDraft({ ...draft, modeHint: event.target.value as ThemeDraft['modeHint'] })}
-                style={inputStyle}
-              >
-                <option value="dark">dark</option>
-                <option value="light">light</option>
-              </select>
-            </Field>
-          </div>
-
-          <Field label="Descrição">
-            <textarea
-              rows={3}
-              value={draft.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-              style={{ ...inputStyle, height: 'auto', resize: 'vertical', padding: '10px 12px' }}
-            />
-          </Field>
-
-          <div style={colorGridStyle}>
-            <ColorField label="Fundo" value={draft.background} onChange={(value) => setDraft({ ...draft, background: value })} />
-            <ColorField label="Painel" value={draft.panel} onChange={(value) => setDraft({ ...draft, panel: value })} />
-            <ColorField label="Texto" value={draft.foreground} onChange={(value) => setDraft({ ...draft, foreground: value })} />
-            <ColorField label="Acento" value={draft.accent} onChange={(value) => setDraft({ ...draft, accent: value })} />
-            <ColorField label="Borda" value={draft.border} onChange={(value) => setDraft({ ...draft, border: value })} />
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'stretch', gap: 10, flexWrap: 'wrap' }}>
-            <ThemeSwatch label="Fundo" value={draft.background} />
-            <ThemeSwatch label="Painel" value={draft.panel} />
-            <ThemeSwatch label="Texto" value={draft.foreground} foreground={draft.background} />
-            <ThemeSwatch label="Acento" value={draft.accent} />
-          </div>
-
           <InlineStatus error={errorMessage} message={message} />
-
-          <div style={actionRowStyle}>
-            {draft.id ? (
-              <Button variant="ghost" size="sm" disabled={busy} onClick={remove} leftIcon={<Icon name="Trash" size="sm" />}>
-                Deletar
+          {localThemes
+            .filter((theme) => !theme.isActive)
+            .map((theme) => (
+              <Button
+                key={readString(theme.id, '')}
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove(readString(theme.id, ''))}
+                leftIcon={<Icon name="Trash" size="sm" />}
+              >
+                Deletar {readString(theme.name, 'tema')}
               </Button>
-            ) : null}
-            <Button size="sm" disabled={busy} onClick={() => void save(false)}>
-              Salvar
-            </Button>
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void save(true)} leftIcon={<Icon name="Check" size="sm" />}>
-              Salvar e selecionar
-            </Button>
-          </div>
+            ))}
         </div>
       </div>
     </div>
@@ -444,130 +357,72 @@ function ThemeManager() {
 
 function IconThemeManager() {
   const utils = trpc.useUtils();
-  const localIconThemesQuery = trpc.appearanceRouter.listIconThemes.useQuery();
-  const availableIconThemesQuery = trpc.appearanceRouter.listAvailableIconThemes.useQuery();
-  const settingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery();
-  const [draft, setDraft] = useState<IconDraft>(() => createIconDraft());
-  const [scope, setScope] = useState<IconScope>({ code: true, cowork: true });
+  const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const invalidate = () => {
-    utils.appearanceRouter.listIconThemes.invalidate();
-    utils.appearanceRouter.listAvailableIconThemes.invalidate();
-    utils.appearanceRouter.getAppearanceSettings.invalidate();
-    utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
-    utils.appearanceRouter.resolveIcons.invalidate();
+    utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+    utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+    utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
   };
 
-  const createIconTheme = trpc.appearanceRouter.createIconTheme.useMutation({
+  const activateIconTheme = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
     onSuccess: (theme) => {
       invalidate();
-      setDraft(iconDraftFromLocal(theme));
-      setMessage('Tema de ícones salvo.');
+      setMessage(`Tema de ícones "${theme.name}" selecionado.`);
     },
   });
-  const updateIconTheme = trpc.appearanceRouter.updateIconTheme.useMutation({
-    onSuccess: (theme) => {
-      invalidate();
-      setDraft(iconDraftFromLocal(theme));
-      setMessage('Tema de ícones atualizado.');
-    },
-  });
-  const deleteIconTheme = trpc.appearanceRouter.deleteIconTheme.useMutation({
+  const deleteIconTheme = trpc.appearanceIconRouter.deleteAppearanceIcon.useMutation({
     onSuccess: () => {
       invalidate();
-      setDraft(createIconDraft());
       setMessage('Tema de ícones deletado.');
     },
   });
-  const updateSettings = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
-    onSuccess: () => {
-      invalidate();
-      setMessage('Tema de ícones selecionado.');
-    },
-  });
 
-  const localIconThemes = localIconThemesQuery.data ?? [];
-  const localIconThemeIds = useMemo(() => new Set(localIconThemes.map((theme) => theme.id)), [localIconThemes]);
-  const availableIconThemes = useMemo(() => sortIconThemes(availableIconThemesQuery.data ?? []), [availableIconThemesQuery.data]);
-  const settings = settingsQuery.data;
-  const defaultIconThemeId = settings?.iconThemeBySpace.default;
-  const codeIconThemeId = settings ? (settings.iconThemeBySpace.code ?? settings.iconThemeBySpace.default) : undefined;
-  const coworkIconThemeId = settings ? (settings.iconThemeBySpace.cowork ?? settings.iconThemeBySpace.default) : undefined;
-  const busy = createIconTheme.isPending || updateIconTheme.isPending || deleteIconTheme.isPending || updateSettings.isPending;
-  const scopeDisabled = !scope.code && !scope.cowork;
-
-  const save = async (selectAfterSave: boolean) => {
-    setErrorMessage(null);
-    setMessage(null);
-    if (selectAfterSave && scopeDisabled) {
-      setErrorMessage('Selecione Code, Cowork ou ambos antes de aplicar.');
-      return;
-    }
-
-    const artifact = iconDraftToArtifact(draft);
-    const validationError = validateIconArtifact(artifact);
-    if (validationError) {
-      setErrorMessage(validationError);
-      return;
-    }
-
-    try {
-      if (draft.id) {
-        const theme = await updateIconTheme.mutateAsync({ id: draft.id, ...artifact });
-        if (selectAfterSave) await applyIconTheme(theme.id);
-      } else {
-        const theme = await createIconTheme.mutateAsync(artifact);
-        if (selectAfterSave) await applyIconTheme(theme.id);
-      }
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao salvar tema de ícones.');
-    }
-  };
-
-  const applyIconTheme = async (id: string) => {
-    await updateSettings.mutateAsync({
-      iconThemeBySpace: {
-        default: id,
-        code: scope.code ? id : null,
-        cowork: scope.cowork ? id : null,
-      },
-    });
-  };
+  const localIconThemes = (iconThemesQuery.data ?? []) as Array<{
+    id?: unknown;
+    name?: unknown;
+    marketplaceId?: unknown;
+    assets?: unknown;
+    isActive?: unknown;
+  }>;
+  const activeIconThemeId = localIconThemes.find((theme) => theme.isActive)?.id;
+  const availableIconThemes = useMemo<IconThemeManifest[]>(
+    () =>
+      sortIconThemes(
+        localIconThemes.map((theme) => ({
+          id: readString(theme.id, ''),
+          label: readString(theme.name, 'Lilka Icons'),
+          sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-icon',
+          capabilities: {
+            fileIcons: true,
+            folderIcons: true,
+            svg: Object.values(readStringRecord(theme.assets)).some((asset) => asset.startsWith('data:image/svg+xml')),
+          },
+        })),
+      ),
+    [localIconThemes],
+  );
+  const busy = activateIconTheme.isPending || deleteIconTheme.isPending;
 
   const selectIconTheme = async (id: string) => {
     setErrorMessage(null);
     setMessage(null);
-    if (scopeDisabled) {
-      setErrorMessage('Selecione Code, Cowork ou ambos antes de aplicar.');
-      return;
-    }
     try {
-      await applyIconTheme(id);
+      await activateIconTheme.mutateAsync({ id });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema de ícones.');
     }
   };
 
-  const remove = async () => {
-    if (!draft.id) return;
+  const remove = async (id: string) => {
     setErrorMessage(null);
     setMessage(null);
     try {
-      await deleteIconTheme.mutateAsync({ id: draft.id });
+      await deleteIconTheme.mutateAsync({ id });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema de ícones.');
-    }
-  };
-
-  const setImage = async (file: File | undefined, onDataUri: (dataUri: string) => void) => {
-    setErrorMessage(null);
-    if (!file) return;
-    try {
-      onDataUri(await readImageFile(file));
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Falha ao carregar imagem.');
     }
   };
 
@@ -575,140 +430,42 @@ function IconThemeManager() {
     <div style={responsiveManagerGridStyle}>
       <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <PanelHeader icon="File" title="Ícones disponíveis" meta={`${availableIconThemes.length} itens`} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, borderBottom: '1px solid var(--lk-border)' }}>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 600 }}>Aplicar em</div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <ScopeToggle label="Code" checked={scope.code} onChange={(checked) => setScope({ ...scope, code: checked })} />
-            <ScopeToggle label="Cowork" checked={scope.cowork} onChange={(checked) => setScope({ ...scope, cowork: checked })} />
-          </div>
-        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
           {availableIconThemes.map((theme) => (
             <IconThemeListItem
               key={theme.id}
               theme={theme}
-              activeCode={theme.id === codeIconThemeId}
-              activeCowork={theme.id === coworkIconThemeId}
-              activeDefault={theme.id === defaultIconThemeId}
-              editable={localIconThemeIds.has(theme.id)}
-              onEdit={() => {
-                const localTheme = localIconThemes.find((item) => item.id === theme.id);
-                if (localTheme) setDraft(iconDraftFromLocal(localTheme));
-              }}
+              activeCode={theme.id === activeIconThemeId}
+              activeCowork={theme.id === activeIconThemeId}
+              activeDefault={theme.id === activeIconThemeId}
+              editable={false}
+              onEdit={() => undefined}
               onSelect={() => selectIconTheme(theme.id)}
-              disabled={busy || scopeDisabled}
+              disabled={busy}
             />
           ))}
-          {availableIconThemesQuery.isLoading ? <SmallMutedText>Carregando ícones...</SmallMutedText> : null}
+          {iconThemesQuery.isLoading ? <SmallMutedText>Carregando ícones...</SmallMutedText> : null}
         </div>
       </div>
 
       <div style={{ ...panelStyle, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <PanelHeader icon="File" title={draft.id ? 'Editar tema de ícones local' : 'Criar tema de ícones local'} meta={draft.id ? 'editável' : 'novo'} />
+        <PanelHeader icon="File" title="Temas de ícones instalados" meta={`${localIconThemes.length} locais`} />
         <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={pickerRowStyle}>
-            <LocalIconThemePicker
-              value={draft.id ?? ''}
-              themes={localIconThemes}
-              onChange={(id) => {
-                const selected = localIconThemes.find((theme) => theme.id === id);
-                setDraft(selected ? iconDraftFromLocal(selected) : createIconDraft());
-                setMessage(null);
-                setErrorMessage(null);
-              }}
-            />
-            <Button size="sm" onClick={() => setDraft(createIconDraft())} leftIcon={<Icon name="Plus" size="sm" />}>
-              Novo
-            </Button>
-          </div>
-
-          <div style={compactFieldGridStyle}>
-            <Field label="Nome">
-              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} style={inputStyle} />
-            </Field>
-            <Field label="Semver">
-              <input value={draft.semver} onChange={(event) => setDraft({ ...draft, semver: event.target.value })} style={inputStyle} />
-            </Field>
-          </div>
-
-          <Field label="Descrição">
-            <textarea
-              rows={3}
-              value={draft.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-              style={{ ...inputStyle, height: 'auto', resize: 'vertical', padding: '10px 12px' }}
-            />
-          </Field>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10, minWidth: 0 }}>
-            <ImageUploadField
-              label="Arquivo padrão"
-              value={draft.fileImage}
-              onChange={(file) => setImage(file, (dataUri) => setDraft((current) => ({ ...current, fileImage: dataUri })))}
-            />
-            <ImageUploadField
-              label="Pasta"
-              value={draft.folderImage}
-              onChange={(file) => setImage(file, (dataUri) => setDraft((current) => ({ ...current, folderImage: dataUri })))}
-            />
-            <ImageUploadField
-              label="Pasta aberta"
-              value={draft.folderOpenImage}
-              onChange={(file) => setImage(file, (dataUri) => setDraft((current) => ({ ...current, folderOpenImage: dataUri })))}
-            />
-          </div>
-
-          <RuleEditor
-            title="Extensões de arquivo"
-            emptyLabel="Nenhuma extensão customizada."
-            inputPlaceholder=".ts, json, mdx"
-            valueLabel="Extensão"
-            rules={draft.extensionRules}
-            onAdd={() => setDraft({ ...draft, extensionRules: [...draft.extensionRules, createIconRuleDraft('ts')] })}
-            onChange={(extensionRules) => setDraft({ ...draft, extensionRules })}
-            onImage={(ruleId, file) =>
-              setImage(file, (dataUri) =>
-                setDraft((current) => ({
-                  ...current,
-                  extensionRules: current.extensionRules.map((rule) => (rule.id === ruleId ? { ...rule, dataUri } : rule)),
-                })),
-              )
-            }
-          />
-
-          <RuleEditor
-            title="Pastas por nome"
-            emptyLabel="Nenhuma pasta customizada."
-            inputPlaceholder="src, public, tests"
-            valueLabel="Nome da pasta"
-            rules={draft.folderRules}
-            onAdd={() => setDraft({ ...draft, folderRules: [...draft.folderRules, createIconRuleDraft('src')] })}
-            onChange={(folderRules) => setDraft({ ...draft, folderRules })}
-            onImage={(ruleId, file) =>
-              setImage(file, (dataUri) =>
-                setDraft((current) => ({
-                  ...current,
-                  folderRules: current.folderRules.map((rule) => (rule.id === ruleId ? { ...rule, dataUri } : rule)),
-                })),
-              )
-            }
-          />
-
           <InlineStatus error={errorMessage} message={message} />
-
-          <div style={actionRowStyle}>
-            {draft.id ? (
-              <Button variant="ghost" size="sm" disabled={busy} onClick={remove} leftIcon={<Icon name="Trash" size="sm" />}>
-                Deletar
+          {localIconThemes
+            .filter((theme) => !theme.isActive)
+            .map((theme) => (
+              <Button
+                key={readString(theme.id, '')}
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove(readString(theme.id, ''))}
+                leftIcon={<Icon name="Trash" size="sm" />}
+              >
+                Deletar {readString(theme.name, 'tema')}
               </Button>
-            ) : null}
-            <Button size="sm" disabled={busy} onClick={() => void save(false)}>
-              Salvar
-            </Button>
-            <Button variant="primary" size="sm" disabled={busy || scopeDisabled} onClick={() => void save(true)} leftIcon={<Icon name="Check" size="sm" />}>
-              Salvar e selecionar
-            </Button>
-          </div>
+            ))}
         </div>
       </div>
     </div>
@@ -734,7 +491,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function _ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <Field label={label}>
       <input type="color" value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, height: 34, padding: 4 }} />
@@ -742,7 +499,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-function ThemeSwatch({ label, value, foreground }: { label: string; value: string; foreground?: string }) {
+function _ThemeSwatch({ label, value, foreground }: { label: string; value: string; foreground?: string }) {
   return (
     <div
       style={{
@@ -873,7 +630,7 @@ function ThemePreview({ theme }: { theme: ColorThemeManifest }) {
   );
 }
 
-function ImageUploadField({ label, value, onChange }: { label: string; value: string; onChange: (file: File | undefined) => void }) {
+function _ImageUploadField({ label, value, onChange }: { label: string; value: string; onChange: (file: File | undefined) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
       <span style={labelStyle}>{label}</span>
@@ -900,7 +657,7 @@ function ImageUploadField({ label, value, onChange }: { label: string; value: st
   );
 }
 
-function RuleEditor({
+function _RuleEditor({
   title,
   emptyLabel,
   inputPlaceholder,
@@ -980,7 +737,7 @@ function RuleEditor({
   );
 }
 
-function ScopeToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+function _ScopeToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--lk-fg-2)' }}>
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
@@ -989,7 +746,7 @@ function ScopeToggle({ label, checked, onChange }: { label: string; checked: boo
   );
 }
 
-function LocalThemePicker({ value, themes, onChange }: { value: string; themes: LocalTheme[]; onChange: (id: string) => void }) {
+function _LocalThemePicker({ value, themes, onChange }: { value: string; themes: LocalTheme[]; onChange: (id: string) => void }) {
   return (
     <select value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, maxWidth: 320, flex: '1 1 220px', minWidth: 0 }}>
       <option value="">Novo tema</option>
@@ -1002,7 +759,7 @@ function LocalThemePicker({ value, themes, onChange }: { value: string; themes: 
   );
 }
 
-function LocalIconThemePicker({ value, themes, onChange }: { value: string; themes: LocalIconTheme[]; onChange: (id: string) => void }) {
+function _LocalIconThemePicker({ value, themes, onChange }: { value: string; themes: LocalIconTheme[]; onChange: (id: string) => void }) {
   return (
     <select value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, maxWidth: 320, flex: '1 1 220px', minWidth: 0 }}>
       <option value="">Novo tema de ícones</option>
@@ -1024,7 +781,7 @@ function SmallMutedText({ children }: { children: ReactNode }) {
   return <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{children}</div>;
 }
 
-function createThemeDraft(): ThemeDraft {
+function _createThemeDraft(): ThemeDraft {
   return {
     id: null,
     name: 'Tema custom',
@@ -1039,13 +796,13 @@ function createThemeDraft(): ThemeDraft {
   };
 }
 
-function themeDraftFromLocal(theme: LocalTheme): ThemeDraft {
+function _themeDraftFromLocal(theme: LocalTheme): ThemeDraft {
   return {
     id: theme.id,
     name: theme.name,
-    description: theme.description,
+    description: theme.description ?? '',
     semver: theme.semver,
-    modeHint: theme.modeHint,
+    modeHint: theme.modeHint ?? 'dark',
     background: safeHex(theme.tokens['--lk-bg'], '#282a36'),
     panel: safeHex(theme.tokens['--lk-panel'], '#303241'),
     foreground: safeHex(theme.tokens['--lk-fg'], '#f8f8f2'),
@@ -1054,7 +811,7 @@ function themeDraftFromLocal(theme: LocalTheme): ThemeDraft {
   };
 }
 
-function themeDraftToArtifact(draft: ThemeDraft): AppearanceThemeArtifact {
+function _themeDraftToArtifact(draft: ThemeDraft): AppearanceThemeArtifact {
   return {
     manifestVersion: '1.0',
     type: 'theme',
@@ -1077,14 +834,14 @@ function themeDraftToArtifact(draft: ThemeDraft): AppearanceThemeArtifact {
   };
 }
 
-function validateThemeArtifact(artifact: AppearanceThemeArtifact): string | null {
+function _validateThemeArtifact(artifact: AppearanceThemeArtifact): string | null {
   if (!artifact.name) return 'Nome do tema é obrigatório.';
   if (!artifact.description) return 'Descrição do tema é obrigatória.';
   if (!SEMVER_REGEX.test(artifact.semver)) return 'Semver inválido (ex.: 1.0.0).';
   return null;
 }
 
-function createIconDraft(): IconDraft {
+function _createIconDraft(): IconDraft {
   return {
     id: null,
     name: 'Ícones custom',
@@ -1106,7 +863,7 @@ function createIconRuleDraft(value: string, dataUri = toSvgDataUri(DEFAULT_FILE_
   };
 }
 
-function iconDraftFromLocal(theme: LocalIconTheme): IconDraft {
+function _iconDraftFromLocal(theme: LocalIconTheme): IconDraft {
   const definition = theme.definition;
   const definitions = definition?.iconDefinitions ?? {};
   const iconPath = (id: string | undefined, fallback: string) => {
@@ -1133,7 +890,7 @@ function iconDraftFromLocal(theme: LocalIconTheme): IconDraft {
   return {
     id: theme.id,
     name: theme.name,
-    description: theme.description,
+    description: theme.description ?? '',
     semver: theme.semver,
     fileImage,
     folderImage,
@@ -1143,7 +900,7 @@ function iconDraftFromLocal(theme: LocalIconTheme): IconDraft {
   };
 }
 
-function iconDraftToArtifact(draft: IconDraft): AppearanceIconThemeArtifact {
+function _iconDraftToArtifact(draft: IconDraft): AppearanceIconThemeArtifact {
   return {
     manifestVersion: '1.0',
     type: 'iconTheme',
@@ -1161,7 +918,7 @@ function iconDraftToArtifact(draft: IconDraft): AppearanceIconThemeArtifact {
   };
 }
 
-function validateIconArtifact(artifact: AppearanceIconThemeArtifact): string | null {
+function _validateIconArtifact(artifact: AppearanceIconThemeArtifact): string | null {
   if (!artifact.name) return 'Nome do tema de ícones é obrigatório.';
   if (!artifact.description) return 'Descrição do tema de ícones é obrigatória.';
   if (!SEMVER_REGEX.test(artifact.semver)) return 'Semver inválido (ex.: 1.0.0).';
@@ -1210,7 +967,7 @@ function buildIconThemeDefinition(draft: IconDraft): VsCodeIconThemeDefinition {
   };
 }
 
-async function readImageFile(file: File): Promise<string> {
+async function _readImageFile(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Envie uma imagem SVG, PNG, JPEG, WebP ou GIF.');
   if (!['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
     throw new Error('Formato não suportado. Use SVG, PNG, JPEG, WebP ou GIF.');
@@ -1226,6 +983,19 @@ async function readImageFile(file: File): Promise<string> {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function readString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function readStringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function sortColorThemes(themes: ColorThemeManifest[]): ColorThemeManifest[] {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
 import { FileHashHelper } from '../../../../shared/helpers/file-hash.helper';
 import { GetFileStatUseCase } from './get-file-stat.use-case';
@@ -8,6 +8,7 @@ import { ReadFileBinaryUseCase } from './read-file-binary.use-case';
 @Injectable()
 export class DiffFilesUseCase {
   constructor(
+    @InjectPinoLogger(DiffFilesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly readFileBinaryUseCase: ReadFileBinaryUseCase,
     private readonly getFileStatUseCase: GetFileStatUseCase,

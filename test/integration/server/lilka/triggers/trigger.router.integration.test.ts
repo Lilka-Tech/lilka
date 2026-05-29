@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { TriggerRouter } from '@/server/lilka/triggers/inbound/routers/trigger.router';
-import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
-import { createTestApp } from '../setup';
+import { createTriggersTestApp } from './triggers-test.setup';
 
 let app: any;
 let triggerRouter: TriggerRouter;
 
 beforeAll(async () => {
-  ({ app } = await createTestApp([TriggersModule]));
+  ({ app } = await createTriggersTestApp());
   triggerRouter = app.get(TriggerRouter);
 });
 

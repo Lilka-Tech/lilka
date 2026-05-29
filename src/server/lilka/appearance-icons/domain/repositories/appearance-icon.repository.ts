@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 
@@ -10,6 +10,7 @@ export class AppearanceIconRepository {
   constructor(
     @InjectRepository(AppearanceIconEntity)
     private readonly iconRepository: Repository<AppearanceIconEntity>,
+    @InjectPinoLogger(AppearanceIconRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

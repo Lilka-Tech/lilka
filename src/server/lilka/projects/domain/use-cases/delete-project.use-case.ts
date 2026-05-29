@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import { ConversationProjectContract } from '../contracts/conversation-project.contract';
 import { ProjectRepository } from '../repositories/project.repository';
@@ -7,6 +7,7 @@ import { ProjectRepository } from '../repositories/project.repository';
 @Injectable()
 export class DeleteProjectUseCase {
   constructor(
+    @InjectPinoLogger(DeleteProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,

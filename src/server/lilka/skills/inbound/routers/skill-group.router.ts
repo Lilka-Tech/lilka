@@ -1,12 +1,13 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from '@/server/lilka/skills/domain/types/skill-group.types';
 import { SkillGroupService } from '../../domain/services/skill-group.service';
 import { SkillGroupListResponseSchema, SkillGroupResponseSchema, toSkillGroupListResponse, toSkillGroupResponse } from '../dtos/skill.dto';
 
-@Router({ alias: 'skillGroupRouter' })
+@Router()
 export class SkillGroupRouter {
   constructor(
+    @InjectPinoLogger(SkillGroupRouter.name)
     private readonly logger: PinoLogger,
     private readonly skillGroupService: SkillGroupService,
   ) {}

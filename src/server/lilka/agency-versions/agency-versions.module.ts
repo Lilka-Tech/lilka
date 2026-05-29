@@ -24,6 +24,6 @@ import { AgencyVersionRouter } from './inbound/routers/agency-version.router';
     UpdateVersionUseCase,
     SaveAsNewVersionUseCase,
   ],
-  exports: [UpdateVersionUseCase, GetCurrentVersionUseCase, CreateVersionUseCase],
+  exports: [UpdateVersionUseCase, GetCurrentVersionUseCase, CreateVersionUseCase, QueryVersionsByAgencyUseCase],
 })
 export class AgencyVersionsModule {}

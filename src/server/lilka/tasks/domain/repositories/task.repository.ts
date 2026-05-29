@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Between, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskEntity } from '../entities/task.entity';
@@ -9,6 +9,7 @@ import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload a
 @Injectable()
 export class TaskRepository {
   constructor(
+    @InjectPinoLogger(TaskRepository.name)
     private readonly logger: PinoLogger,
     @InjectRepository(TaskEntity)
     private readonly repo: Repository<TaskEntity>,

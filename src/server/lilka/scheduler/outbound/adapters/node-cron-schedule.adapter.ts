@@ -1,0 +1,57 @@
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import * as cron from 'node-cron';
+import { CronScheduleContract, type CronScheduleConfig } from '../../domain/contracts/cron-schedule.contract';
+
+type ScheduledJob = ReturnType<typeof cron.schedule>;
+
+@Injectable()
+export class NodeCronScheduleAdapter extends CronScheduleContract {
+  private readonly jobs = new Map<string, ScheduledJob>();
+
+  constructor(
+    @InjectPinoLogger(NodeCronScheduleAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {
+    super();
+  }
+
+  schedule(subscriberId: string, config: CronScheduleConfig, onTick: () => void): boolean {
+    if (this.jobs.has(subscriberId)) {
+      this.unschedule(subscriberId);
+    }
+
+    if (!cron.validate(config.cronExpression)) {
+      this.logger.error({ subscriberId, expression: config.cronExpression }, 'Invalid cron expression');
+      return false;
+    }
+
+    const options: { scheduled?: boolean; timezone?: string } = { scheduled: false };
+    if (config.timezone) {
+      options.timezone = config.timezone;
+    }
+
+    this.logger.info({ subscriberId, expression: config.cronExpression, timezone: config.timezone }, 'Starting cron job');
+    const job = cron.schedule(config.cronExpression, onTick, options);
+
+    job.start();
+    this.jobs.set(subscriberId, job);
+    this.logger.debug({ subscriberId }, 'Cron job started');
+    return true;
+  }
+
+  unschedule(subscriberId: string): void {
+    const job = this.jobs.get(subscriberId);
+    if (job) {
+      job.stop();
+      this.jobs.delete(subscriberId);
+      this.logger.info({ subscriberId }, 'Cron job stopped');
+    }
+  }
+
+  unscheduleAll(): void {
+    for (const subscriberId of Array.from(this.jobs.keys())) {
+      this.unschedule(subscriberId);
+    }
+  }
+}

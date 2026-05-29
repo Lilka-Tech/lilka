@@ -67,7 +67,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const [stepId, setStepId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const createTask = trpc.tasksRouter.createTask.useMutation({
+  const createTask = trpc.taskRouter.createTask.useMutation({
     onSuccess: (task) => {
       if (task) {
         const nextTask = task as unknown as TaskLike;

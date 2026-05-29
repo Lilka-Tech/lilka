@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { AppearanceIconMarketplaceContract } from '../../domain/contracts/appearance-icon-marketplace.contract';
@@ -13,6 +13,7 @@ export class AppearanceIconMarketplaceAdapter implements AppearanceIconMarketpla
     private readonly httpPort: HttpPort,
     private readonly env: EnvAdapter,
     private readonly mapper: AppearanceIconMarketplaceMapper,
+    @InjectPinoLogger(AppearanceIconMarketplaceAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
 

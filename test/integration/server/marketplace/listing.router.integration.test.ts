@@ -39,8 +39,8 @@ beforeAll(async () => {
   listingRouter = app.get(ListingRouter);
   userService = app.get(MarketplaceUserService);
 
-  const seller = await userService.getOrCreateUser('auth0|router-seller', 'Router Seller', 'router@test.com', null);
-  sellerId = seller.id;
+  const user = await userService.getOrCreateUser('auth0|router-seller', 'Router Seller', 'router@test.com', null);
+  sellerId = user.id;
 });
 
 afterAll(async () => {
@@ -52,7 +52,7 @@ describe('ListingRouter integration', () => {
 
   it('creates a listing through router', async () => {
     const listing = await listingRouter.createListing(
-      { sellerId },
+      { userId: sellerId },
       {
         type: 'agent',
         title: 'Router Test Agent',
@@ -69,19 +69,18 @@ describe('ListingRouter integration', () => {
     listingId = listing.id;
   });
 
-  it('queries listing through router', async () => {
+  it('hides draft listing from public getListingById', async () => {
     const listing = await listingRouter.getListingById(listingId);
-    expect(listing).not.toBeNull();
-    expect(listing!.id).toBe(listingId);
+    expect(listing).toBeNull();
   });
 
   it('appears in my listings', async () => {
-    const myListings = await listingRouter.getMyListings({ sellerId });
+    const myListings = await listingRouter.getMyListings({ userId: sellerId });
     expect(myListings.some((l) => l.id === listingId)).toBe(true);
   });
 
   it('publishes listing through router', async () => {
-    const result = await listingRouter.publishListing({ sellerId }, { id: listingId });
+    const result = await listingRouter.publishListing({ userId: sellerId }, { id: listingId });
     expect(result.success).toBe(true);
 
     const listing = await listingRouter.getListingById(listingId);
@@ -96,8 +95,11 @@ describe('ListingRouter integration', () => {
   });
 
   it('unlists and deletes listing through router', async () => {
-    await listingRouter.unlistListing({ sellerId }, { id: listingId });
-    await listingRouter.deleteListing({ sellerId }, { id: listingId });
+    await listingRouter.unlistListing({ userId: sellerId }, { id: listingId });
+    const hidden = await listingRouter.getListingById(listingId);
+    expect(hidden).toBeNull();
+
+    await listingRouter.deleteListing({ userId: sellerId }, { id: listingId });
 
     const result = await listingRouter.getListingById(listingId);
     expect(result).toBeNull();

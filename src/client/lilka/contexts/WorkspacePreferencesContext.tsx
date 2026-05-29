@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   type AppearanceFileIconName,
   type AppearanceSettings,
@@ -57,102 +57,118 @@ interface WorkspacePreferencesContextValue {
 }
 
 const WorkspacePreferencesContext = createContext<WorkspacePreferencesContextValue | null>(null);
+const WORKSPACE_PREFERENCES_STORAGE_KEY = 'lilka:workspace-preferences';
+
+function readStoredPreferences(): WorkspacePreferences {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_PREFERENCES_STORAGE_KEY);
+    return raw ? { ...DEFAULT_WORKSPACE_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_WORKSPACE_PREFERENCES;
+  } catch {
+    return DEFAULT_WORKSPACE_PREFERENCES;
+  }
+}
 
 export function WorkspacePreferencesProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
-  const activeQuery = trpc.appearanceRouter.getActiveAppearance.useQuery(undefined, { staleTime: 30_000 });
-  const appearanceSettingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery(undefined, { staleTime: 30_000 });
-  const colorThemesQuery = trpc.appearanceRouter.listAvailableColorThemes.useQuery(undefined, { staleTime: 30_000 });
+  const [preferences, setPreferences] = useState<WorkspacePreferences>(readStoredPreferences);
+  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { staleTime: 30_000 });
+  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, { staleTime: 30_000 });
+  const colorThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, { staleTime: 30_000 });
+
   const invalidateAppearanceTheme = useCallback(() => {
-    void utils.appearanceRouter.getActiveAppearance.invalidate();
-    void utils.appearanceRouter.getAppearanceSettings.invalidate();
-    void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
+    void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+    void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
   }, [utils]);
   const invalidateAppearanceIconTheme = useCallback(() => {
-    void utils.appearanceRouter.getActiveAppearance.invalidate();
-    void utils.appearanceRouter.getAppearanceSettings.invalidate();
-    void utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
-    void utils.appearanceRouter.resolveIcons.invalidate();
-    void utils.appearanceRouter.listIconThemes.invalidate();
+    void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+    void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+    void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
   }, [utils]);
-  const updatePreferencesMutation = trpc.appearanceRouter.updateWorkspacePreferences.useMutation({
-    onMutate: async (nextPreferences) => {
-      await utils.appearanceRouter.getActiveAppearance.cancel();
-      const previousActiveAppearance = utils.appearanceRouter.getActiveAppearance.getData();
-      utils.appearanceRouter.getActiveAppearance.setData(undefined, (current) =>
-        current
-          ? {
-              ...current,
-              preferences: {
-                ...current.preferences,
-                ...nextPreferences,
-              },
-            }
-          : current,
-      );
-      return { previousActiveAppearance };
-    },
-    onError: (_error, _nextPreferences, context) => {
-      if (context?.previousActiveAppearance) utils.appearanceRouter.getActiveAppearance.setData(undefined, context.previousActiveAppearance);
-    },
-    onSettled: () => void utils.appearanceRouter.getActiveAppearance.invalidate(),
-  });
-  const updateAppearanceSettingsMutation = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
+  const applyThemeMutation = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
     onSuccess: invalidateAppearanceTheme,
   });
-  const applyThemeMutation = trpc.appearanceRouter.applyTheme.useMutation({
-    onSuccess: invalidateAppearanceTheme,
-  });
-  const resetThemeMutation = trpc.appearanceRouter.resetTheme.useMutation({
-    onSuccess: invalidateAppearanceTheme,
-  });
-  const applyIconThemeMutation = trpc.appearanceRouter.applyIconTheme.useMutation({
-    onSuccess: invalidateAppearanceIconTheme,
-  });
-  const resetIconThemeMutation = trpc.appearanceRouter.resetIconTheme.useMutation({
+  const applyIconThemeMutation = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
     onSuccess: invalidateAppearanceIconTheme,
   });
 
-  const preferences = activeQuery.data?.preferences ?? DEFAULT_WORKSPACE_PREFERENCES;
-  const activeTheme = activeQuery.data?.theme ?? null;
-  const activeIconTheme = activeQuery.data?.iconTheme ?? null;
-  const colorThemes = colorThemesQuery.data ?? [];
-  const appearanceSettings = appearanceSettingsQuery.data ?? {
-    colorThemeId: BUILTIN_COLOR_THEME_ID,
-    iconThemeBySpace: { default: BUILTIN_ICON_THEME_ID },
-  };
+  useEffect(() => {
+    try {
+      localStorage.setItem(WORKSPACE_PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [preferences]);
+
+  const activeThemeData = activeThemeQuery.data as { id?: unknown; name?: unknown; marketplaceId?: unknown; tokens?: unknown; preview?: unknown } | undefined;
+  const activeIconData = activeIconQuery.data as { id?: unknown; name?: unknown } | undefined;
+  const activeTheme: ActiveTheme = activeThemeData
+    ? {
+        id: readString(activeThemeData.id, BUILTIN_COLOR_THEME_ID),
+        name: readString(activeThemeData.name, 'Lilka Theme'),
+        type: 'theme' as const,
+        modeHint: 'dark' as const,
+        tokens: readStringRecord(activeThemeData.tokens),
+      }
+    : null;
+  const activeIconTheme: ActiveIconTheme = activeIconData
+    ? {
+        id: readString(activeIconData.id, BUILTIN_ICON_THEME_ID),
+        name: readString(activeIconData.name, 'Lilka Icons'),
+        type: 'iconTheme' as const,
+        fileIcons: {},
+        folderIcons: {},
+        fallback: {
+          file: 'File' as const,
+          folder: 'Folder' as const,
+          folderOpen: 'Folder' as const,
+        },
+      }
+    : null;
+  const colorThemes = useMemo<ColorThemeManifest[]>(
+    () =>
+      ((colorThemesQuery.data ?? []) as Array<{ id?: unknown; name?: unknown; marketplaceId?: unknown; tokens?: unknown; preview?: unknown }>).map((theme) => ({
+        id: readString(theme.id, BUILTIN_COLOR_THEME_ID),
+        label: readString(theme.name, 'Lilka Theme'),
+        sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-theme',
+        tokens: readStringRecord(theme.tokens),
+        preview: isRecord(theme.preview) ? (theme.preview as ColorThemeManifest['preview']) : undefined,
+      })),
+    [colorThemesQuery.data],
+  );
+  const appearanceSettings = useMemo<AppearanceSettings>(
+    () => ({
+      colorThemeId: readString(activeThemeData?.id, BUILTIN_COLOR_THEME_ID),
+      iconThemeBySpace: { default: readString(activeIconData?.id, BUILTIN_ICON_THEME_ID) },
+    }),
+    [activeThemeData?.id, activeIconData?.id],
+  );
   const selectedColorThemeId = colorThemes.some((colorTheme) => colorTheme.id === appearanceSettings.colorThemeId)
     ? appearanceSettings.colorThemeId
     : BUILTIN_COLOR_THEME_ID;
 
-  const updatePreferences = useCallback(
-    (next: Partial<WorkspacePreferences>) => {
-      updatePreferencesMutation.mutate(next);
-    },
-    [updatePreferencesMutation],
-  );
+  const updatePreferences = useCallback((next: Partial<WorkspacePreferences>) => {
+    setPreferences((current) => ({ ...current, ...next }));
+  }, []);
 
   const applyTheme = useCallback(
     (id: string | null) => {
       if (id) applyThemeMutation.mutate({ id });
-      else resetThemeMutation.mutate();
     },
-    [applyThemeMutation, resetThemeMutation],
+    [applyThemeMutation],
   );
 
   const selectColorTheme = useCallback(
     (id: string) => {
-      updateAppearanceSettingsMutation.mutate({ colorThemeId: id });
+      applyThemeMutation.mutate({ id });
     },
-    [updateAppearanceSettingsMutation],
+    [applyThemeMutation],
   );
 
   const applyIconTheme = useCallback(
     (id: string | null) => {
       if (id) applyIconThemeMutation.mutate({ id });
-      else resetIconThemeMutation.mutate();
     },
-    [applyIconThemeMutation, resetIconThemeMutation],
+    [applyIconThemeMutation],
   );
 
   const value = useMemo<WorkspacePreferencesContextValue>(
@@ -163,7 +179,7 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
       appearanceSettings,
       colorThemes,
       selectedColorThemeId,
-      isLoading: activeQuery.isLoading,
+      isLoading: activeThemeQuery.isLoading || activeIconQuery.isLoading,
       updatePreferences,
       applyTheme,
       selectColorTheme,
@@ -176,7 +192,8 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
       appearanceSettings,
       colorThemes,
       selectedColorThemeId,
-      activeQuery.isLoading,
+      activeThemeQuery.isLoading,
+      activeIconQuery.isLoading,
       updatePreferences,
       applyTheme,
       selectColorTheme,
@@ -191,4 +208,17 @@ export function useWorkspacePreferences(): WorkspacePreferencesContextValue {
   const ctx = useContext(WorkspacePreferencesContext);
   if (!ctx) throw new Error('useWorkspacePreferences must be used within WorkspacePreferencesProvider');
   return ctx;
+}
+
+function readString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function readStringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

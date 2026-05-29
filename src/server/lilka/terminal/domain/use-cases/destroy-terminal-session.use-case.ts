@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TerminalService } from '../services/terminal.service';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TerminalSessionService } from '../services/terminal-session.service';
 
 @Injectable()
 export class DestroyTerminalSessionUseCase {
   constructor(
-    private readonly terminalService: TerminalService,
+    private readonly terminalSessionService: TerminalSessionService,
+    @InjectPinoLogger(DestroyTerminalSessionUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
   execute(sessionId: string): void {
     this.logger.info(`Destroying terminal session ${sessionId}`);
-    this.terminalService.destroy(sessionId);
+    this.terminalSessionService.destroy(sessionId);
   }
 }

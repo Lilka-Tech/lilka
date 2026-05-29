@@ -15,15 +15,16 @@ function makeMockRepo(listingsCount = 0) {
   const store = new Map<string, any>();
 
   return {
-    findByAuth0Id: async (auth0Id: string) => {
+    findByExternalIdentity: async (externalIdentity: string) => {
       for (const user of store.values()) {
-        if (user.auth0Id === auth0Id) return user;
+        if (user.externalIdentity === externalIdentity) return user;
       }
       return null;
     },
     findById: async (id: string) => store.get(id) ?? null,
     createDraft: (data: any) => ({
       id: `user-${store.size + 1}`,
+      externalIdentity: data.externalIdentity,
       createdAt: new Date(),
       updatedAt: new Date(),
       ...data,
@@ -50,7 +51,7 @@ describe('MarketplaceUserService', () => {
   it('creates user on first getOrCreate call', async () => {
     const service = makeService();
     const user = await service.getOrCreateUser('auth0|123', 'Test User', 'test@example.com', null);
-    expect(user.auth0Id).toBe('auth0|123');
+    expect(user.externalIdentity).toBe('auth0|123');
     expect(user.displayName).toBe('Test User');
     expect(user.email).toBe('test@example.com');
   });

@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
@@ -21,9 +21,10 @@ import {
   UpdateConversationSchema,
 } from '../dtos/conversation.dto';
 
-@Router({ alias: 'conversationRouter' })
+@Router()
 export class ConversationRouter {
   constructor(
+    @InjectPinoLogger(ConversationRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryConversationsUseCase: QueryConversationsUseCase,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
