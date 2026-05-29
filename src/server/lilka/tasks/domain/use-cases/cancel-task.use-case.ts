@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -21,6 +21,7 @@ export class CancelTaskUseCase {
     private readonly liveEvents: TaskLiveEventService,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
+    @InjectPinoLogger(CancelTaskUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
@@ -49,7 +50,6 @@ export class CancelTaskUseCase {
           type: 'done',
           taskId: task.id,
           status: TaskStatus.CANCELLED,
-          output: refreshed.output ?? null,
         });
         this.taskLifecycleNotifier.notifyUpdated(refreshed);
       }

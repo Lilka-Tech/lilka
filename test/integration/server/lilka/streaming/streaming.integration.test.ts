@@ -2,14 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { modules } from '../setup';
 
 // ---------------------------------------------------------------------------
@@ -74,6 +77,30 @@ async function seedAgent(app: INestApplication, model: ModelEntity, name = 'Test
       description: 'Agent for integration tests',
       systemPrompt: 'You are a test assistant.',
       model,
+    }),
+  );
+}
+
+async function seedAgencyStep(app: INestApplication, agent: AgentEntity): Promise<StepEntity> {
+  const agencyRepo = app.get<Repository<AgencyEntity>>(getRepositoryToken(AgencyEntity));
+  const stepRepo = app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity));
+
+  const agency = await agencyRepo.save(
+    agencyRepo.create({
+      name: 'StreamingAgency',
+      description: 'Agency for streaming integration tests',
+      outputPath: '/tmp/streaming',
+      outputFormat: OutputFormat.MD,
+    }),
+  );
+
+  return stepRepo.save(
+    stepRepo.create({
+      agencyId: agency.id,
+      agentId: agent.id,
+      name: 'Integration step',
+      description: 'Run the integration step',
+      order: 0,
     }),
   );
 }
@@ -192,12 +219,14 @@ describe('Streaming integration — Agent message streaming', () => {
   let generateStepMessageUseCase: GenerateTaskStepMessageUseCase;
   let model: ModelEntity;
   let agent: AgentEntity;
+  let step: StepEntity;
 
   beforeAll(async () => {
     ({ app } = await createTestAppWithMockAi());
     generateStepMessageUseCase = app.get(GenerateTaskStepMessageUseCase);
     model = await seedProviderAndModel(app);
     agent = await seedAgent(app, model);
+    step = await seedAgencyStep(app, agent);
     setStepContext(generateStepMessageUseCase, agent.id);
   });
 
@@ -210,7 +239,7 @@ describe('Streaming integration — Agent message streaming', () => {
     const chunks: any[] = [];
     const result = await generateStepMessageUseCase.execute({
       taskId: task.id,
-      stepId: 'step-1',
+      stepId: step.id,
       input: 'Say hello',
       onChunk: (chunk) => chunks.push(chunk),
     });
@@ -227,7 +256,7 @@ describe('Streaming integration — Agent message streaming', () => {
     const task = await seedTask(app, 'Persist test');
     await generateStepMessageUseCase.execute({
       taskId: task.id,
-      stepId: 'step-1',
+      stepId: step.id,
       input: 'Persist test',
     });
 
@@ -276,13 +305,14 @@ describe('Streaming integration — Edge cases', () => {
       }),
     );
 
+    const step = await seedAgencyStep(app, agentWithoutModel);
     const task = await seedTask(app, 'test');
     const useCase = app.get(GenerateTaskStepMessageUseCase);
     setStepContext(useCase, agentWithoutModel.id);
 
     const promise = useCase.execute({
       taskId: task.id,
-      stepId: 'step-1',
+      stepId: step.id,
       input: 'test',
     });
 
@@ -294,13 +324,14 @@ describe('Streaming integration — Edge cases', () => {
 
     const errorModel = await seedProviderAndModel(errorApp);
     const errorAgent = await seedAgent(errorApp, errorModel, 'MidErrorAgent');
+    const errorStep = await seedAgencyStep(errorApp, errorAgent);
     const errorTask = await seedTask(errorApp, 'will fail mid-stream');
     const useCase = errorApp.get(GenerateTaskStepMessageUseCase);
     setStepContext(useCase, errorAgent.id);
 
     const promise = useCase.execute({
       taskId: errorTask.id,
-      stepId: 'step-1',
+      stepId: errorStep.id,
       input: 'will fail mid-stream',
     });
 

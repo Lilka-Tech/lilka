@@ -12,16 +12,19 @@ function mockContext(authHeader?: string) {
 }
 
 describe('AuthGuard', () => {
-  const guard = new AuthGuard('https://test.auth0.com/');
+  const guard = new AuthGuard({
+    authIssuer: 'https://test.auth0.com/',
+    authJwksUrl: new URL('https://test.auth0.com/.well-known/jwks.json'),
+  } as any);
 
   it('rejects request with no Authorization header', async () => {
     const ctx = mockContext();
-    await expect(guard.canActivate(ctx)).rejects.toThrow('No authorization token');
+    await expect(guard.canActivate(ctx)).rejects.toThrow('Invalid token');
   });
 
   it('rejects request with malformed Authorization header', async () => {
     const ctx = mockContext('NotBearer token');
-    await expect(guard.canActivate(ctx)).rejects.toThrow('No authorization token');
+    await expect(guard.canActivate(ctx)).rejects.toThrow('Invalid token');
   });
 
   it('rejects request with invalid JWT', async () => {

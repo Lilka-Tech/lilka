@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type ModelCapabilityData, ModelsRepository } from '../repositories/models.repository';
 
 export type ModelCapabilityUpdate = ModelCapabilityData & { id: string };
@@ -7,6 +7,7 @@ export type ModelCapabilityUpdate = ModelCapabilityData & { id: string };
 @Injectable()
 export class BulkUpdateCapabilitiesUseCase {
   constructor(
+    @InjectPinoLogger(BulkUpdateCapabilitiesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly modelsRepository: ModelsRepository,
   ) {}

@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { ModelEntity } from '../../domain/entities/model.entity';
@@ -23,9 +23,10 @@ import {
   UpdateModelSchema,
 } from '../dtos/model.dto';
 
-@Router({ alias: 'modelRouter' })
+@Router()
 export class ModelRouter {
   constructor(
+    @InjectPinoLogger(ModelRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryModelsUseCase: QueryModelsUseCase,
     private readonly queryModelByIdUseCase: QueryModelByIdUseCase,

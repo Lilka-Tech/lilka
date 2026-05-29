@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository } from '../repositories/trigger.repository';
 
 @Injectable()
 export class QueryTriggerByIdUseCase {
   constructor(
+    @InjectPinoLogger(QueryTriggerByIdUseCase.name)
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
   ) {}

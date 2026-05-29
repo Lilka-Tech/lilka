@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { AppearanceThemeMarketplaceContract } from '../../domain/contracts/appearance-theme-marketplace.contract';
@@ -14,6 +14,7 @@ export class AppearanceThemeMarketplaceAdapter implements AppearanceThemeMarketp
     private readonly httpPort: HttpPort,
     private readonly env: EnvAdapter,
     private readonly mapper: AppearanceThemeMarketplaceMapper,
+    @InjectPinoLogger(AppearanceThemeMarketplaceAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
 

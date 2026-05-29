@@ -1,0 +1,42 @@
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import {
+  FileChangeEvent,
+  FileChangeHandlerContract,
+} from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { TaskExecutionContract } from '../contracts/task-execution.contract';
+import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
+
+@Injectable()
+export class FireFileWatchTriggerUseCase extends FileChangeHandlerContract {
+  constructor(
+    @InjectPinoLogger(FireFileWatchTriggerUseCase.name)
+    private readonly logger: PinoLogger,
+    private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
+    private readonly taskExecution: TaskExecutionContract,
+  ) {
+    super();
+  }
+
+  async handle(event: FileChangeEvent): Promise<void> {
+    this.logger.info({ subscriberId: event.subscriberId, filePath: event.filePath, event: event.event }, 'File watch trigger fired');
+
+    const trigger = await this.queryTriggerByIdUseCase.execute(event.subscriberId);
+    if (!trigger || trigger.type !== TriggerType.FILE_WATCH || !trigger.isActive) {
+      this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing file-watch trigger');
+      return;
+    }
+
+    const input = `File ${event.event === 'add' ? 'added' : 'modified'}: ${event.filePath}`;
+    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
+    if (taskErr) {
+      this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for file-watch trigger');
+      return;
+    }
+
+    if (task) {
+      this.taskExecution.executeSafely(task.id);
+    }
+  }
+}

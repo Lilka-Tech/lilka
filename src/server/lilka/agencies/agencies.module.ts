@@ -27,5 +27,6 @@ import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter
       useClass: AgencyVersionAdapter,
     },
   ],
+  exports: [AgencyRepository, QueryAgenciesUseCase, QueryAgencyByIdUseCase, CreateAgencyUseCase, UpdateAgencyUseCase, DeleteAgencyUseCase],
 })
 export class AgencyModule {}

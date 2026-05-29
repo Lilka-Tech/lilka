@@ -1,26 +1,29 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { AgencyVersionEntity } from '../../domain/entities/agency-version.entity';
 import { QueryVersionByIdUseCase } from '../../domain/use-cases/query-version-by-id.use-case';
 import { QueryVersionsByAgencyUseCase } from '../../domain/use-cases/query-versions-by-agency.use-case';
 import { SaveAsNewVersionUseCase } from '../../domain/use-cases/save-as-new-version.use-case';
 import { SetCurrentVersionUseCase } from '../../domain/use-cases/set-current-version.use-case';
+import type {
+  QueryAgencyVersionByIdInput,
+  QueryAgencyVersionsByAgencyIdInput,
+  SaveAsNewAgencyVersionInput,
+  SetCurrentAgencyVersionInput,
+} from '../dtos/agency-version.dto';
 import {
   AgencyVersionListResponseSchema,
   AgencyVersionResponseSchema,
-  QueryAgencyVersionByIdInput,
   QueryAgencyVersionByIdSchema,
-  QueryAgencyVersionsByAgencyIdInput,
   QueryAgencyVersionsByAgencyIdSchema,
-  SaveAsNewAgencyVersionInput,
   SaveAsNewAgencyVersionSchema,
-  SetCurrentAgencyVersionInput,
   SetCurrentAgencyVersionSchema,
 } from '../dtos/agency-version.dto';
 
 @Router()
 export class AgencyVersionRouter {
   constructor(
+    @InjectPinoLogger(AgencyVersionRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryVersionsByAgencyUseCase: QueryVersionsByAgencyUseCase,
     private readonly queryVersionByIdUseCase: QueryVersionByIdUseCase,

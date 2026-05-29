@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
@@ -7,6 +7,7 @@ import { McpRepository } from '../repositories/mcp.repository';
 @Injectable()
 export class CreateMcpUseCase {
   constructor(
+    @InjectPinoLogger(CreateMcpUseCase.name)
     private readonly logger: PinoLogger,
     private readonly mcpRepository: McpRepository,
   ) {}

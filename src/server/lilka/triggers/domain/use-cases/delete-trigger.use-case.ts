@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository } from '../repositories/trigger.repository';
 
 @Injectable()
 export class DeleteTriggerUseCase {
   constructor(
+    @InjectPinoLogger(DeleteTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
-    private readonly triggerWatcherNotifier: TriggerWatcherNotifierContract,
+    private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
   ) {}
 
   async execute(id: string): Promise<TriggerEntity | null> {
@@ -17,7 +18,7 @@ export class DeleteTriggerUseCase {
     try {
       const trigger = await this.triggerRepository.remove(id);
       if (!trigger) return null;
-      this.triggerWatcherNotifier.notifyDeleted(trigger);
+      this.triggerRuntimeNotifier.notifyDeleted(trigger);
       this.logger.info(`completed`);
       return trigger;
     } catch (error) {

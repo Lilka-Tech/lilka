@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 type TaskAbortRegistration = {
   controller: AbortController;
@@ -13,7 +13,10 @@ export class TaskAbortRegistryService {
 
   private readonly registrations = new Map<string, TaskAbortRegistration>();
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(TaskAbortRegistryService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   register(taskId: string, timeoutMs = TaskAbortRegistryService.DEFAULT_TASK_TIMEOUT_MS): AbortController {
     this.logger.info(`input=taskId="${taskId}", timeoutMs=${timeoutMs}`);

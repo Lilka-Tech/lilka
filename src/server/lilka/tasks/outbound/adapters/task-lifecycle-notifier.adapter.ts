@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskLifecycleNotifierContract } from '../../domain/contracts/task-lifecycle-notifier.contract';
 import type { TaskEntity } from '../../domain/entities/task.entity';
 import { TaskDependencyService } from '../../domain/services/task-dependency.service';
@@ -8,6 +8,7 @@ import { TaskDependencyService } from '../../domain/services/task-dependency.ser
 @Injectable()
 export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContract {
   constructor(
+    @InjectPinoLogger(TaskLifecycleNotifierAdapter.name)
     private readonly logger: PinoLogger,
     private readonly moduleRef: ModuleRef,
   ) {}
@@ -15,6 +16,7 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
   async notifyCompleted(taskId: string, _agencyId: string | null): Promise<void> {
     this.logger.info(`Task ${taskId} completed, checking pending dependencies`);
     await this.getTaskDependencyService().tryRunPending();
+    this.triggerEvaluation(taskId);
     this.logger.info(`completed`);
   }
 
@@ -22,6 +24,20 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     this.logger.info(`Task ${task.id} updated, checking pending dependencies`);
     await this.getTaskDependencyService().tryRunPending();
     this.logger.info(`completed`);
+  }
+
+  private triggerEvaluation(taskId: string): void {
+    try {
+      const { SignalEvaluatorService } = require('@/server/lilka/improvements/domain/services/signal-evaluator.service');
+      const evaluator = this.moduleRef.get(SignalEvaluatorService, { strict: false });
+      if (evaluator) {
+        evaluator.evaluateTask(taskId as never).catch((err: unknown) => {
+          this.logger.warn(`Signal evaluation failed for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
+        });
+      }
+    } catch {
+      // SignalEvaluatorService not available
+    }
   }
 
   private getTaskDependencyService(): TaskDependencyService {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeleteResult } from 'typeorm';
 
 import { StepRepository } from '../repositories/step.repository';
@@ -7,6 +7,7 @@ import { StepRepository } from '../repositories/step.repository';
 @Injectable()
 export class DeleteStepUseCase {
   constructor(
+    @InjectPinoLogger(DeleteStepUseCase.name)
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
   ) {}

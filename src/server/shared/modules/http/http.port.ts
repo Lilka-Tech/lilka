@@ -1,5 +1,5 @@
 import { Injectable, RequestMethod } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type Dispatcher, request } from 'undici';
 import { ResultHelper } from '../../helpers/result.helper';
 import { HttpRequestOptions, HttpResponse, UndiciRequestOptions } from '../../types/http-port.type';
@@ -7,7 +7,10 @@ import { Result } from '../../types/result-helper.type';
 
 @Injectable()
 export class HttpPort {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(HttpPort.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   get<T>(options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
     return this.makeRequest<T>(RequestMethod.GET, options);

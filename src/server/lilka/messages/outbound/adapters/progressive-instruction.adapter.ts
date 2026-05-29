@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 
@@ -9,6 +9,7 @@ export const PROGRESSIVE_SKILL_INSTRUCTIONS_NAME = 'progressive_skill_instructio
 @Injectable()
 export class ProgressiveInstructionAdapter implements ProgressiveInstructionContract {
   constructor(
+    @InjectPinoLogger(ProgressiveInstructionAdapter.name)
     private readonly logger: PinoLogger,
     private readonly queryToolsUseCase: QueryToolsUseCase,
   ) {}

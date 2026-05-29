@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SyncWatchContract } from '../contracts/sync-watch.contract';
 
 @Injectable()
 export class SubscribeFolderChangesUseCase {
   constructor(
+    @InjectPinoLogger(SubscribeFolderChangesUseCase.name)
     private readonly logger: PinoLogger,
     private readonly folderWatch: SyncWatchContract,
   ) {}

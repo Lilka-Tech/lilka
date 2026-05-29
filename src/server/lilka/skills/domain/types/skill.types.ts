@@ -29,7 +29,7 @@ export namespace SkillDto {
   });
 
   export const UpdateInput = z.object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: SkillName.optional(),
     description: SkillDescription.optional(),
     groupId: z.uuid().nullable().optional(),

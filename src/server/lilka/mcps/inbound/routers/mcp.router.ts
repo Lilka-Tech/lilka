@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
 import { ConnectMcpUseCase } from '../../domain/use-cases/connect-mcp.use-case';
@@ -20,9 +20,10 @@ import {
   UpdateMcpSchema,
 } from '../dtos/mcp.dto';
 
-@Router({ alias: 'mcpRouter' })
+@Router()
 export class McpRouter {
   constructor(
+    @InjectPinoLogger(McpRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryMcpsUseCase: QueryMcpsUseCase,
     private readonly queryMcpByIdUseCase: QueryMcpByIdUseCase,

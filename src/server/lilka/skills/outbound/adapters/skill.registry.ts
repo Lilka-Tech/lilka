@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import * as chokidar from 'chokidar';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
@@ -19,6 +19,7 @@ export class SkillsRegistry implements OnApplicationBootstrap, OnApplicationShut
   private watcher?: chokidar.FSWatcher;
 
   constructor(
+    @InjectPinoLogger(SkillsRegistry.name)
     private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,

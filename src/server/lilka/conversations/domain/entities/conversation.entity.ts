@@ -20,7 +20,7 @@ export class ConversationEntity {
   @OneToMany('MessageEntity', 'conversation', { cascade: ['insert'], onDelete: 'CASCADE' })
   messages?: Relation<Array<{ createdAt: Date; conversation?: unknown }>>;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   projectId?: UUID | null;
 
   @CreateDateColumn()

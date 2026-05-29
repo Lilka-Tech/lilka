@@ -10,7 +10,7 @@ describe('TaskLiveEventService', () => {
     setTimeout(() => {
       service.publish('task-1', { taskId: 'task-1', source: 'step', kind: 'step.started', type: 'step-start' });
       service.publish('task-1', { taskId: 'task-1', source: 'task', kind: 'task.completed', type: 'done' });
-      service.publish('task-1', { taskId: 'task-1', source: 'message', kind: 'step.message.delta', type: 'text-delta', text: 'late' });
+      service.publish('task-1', { taskId: 'task-1', source: 'step', kind: 'step.completed', type: 'step-done' });
     }, 10);
 
     const first = await iterator.next();

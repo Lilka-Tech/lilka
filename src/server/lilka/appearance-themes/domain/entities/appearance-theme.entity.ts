@@ -16,7 +16,7 @@ export class AppearanceThemeEntity {
   @ZodProperty(UuidSchema)
   id!: UUID;
 
-  @ZodColumn({ nullable: true }, NullableUuidSchema)
+  @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
   marketplaceId!: UUID | null;
 
   @ZodColumn({}, z.string().min(1).max(120))

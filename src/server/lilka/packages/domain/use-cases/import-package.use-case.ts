@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { LilkaPackage, PackageAgency, PackageStep } from '@/server/lilka/packages/domain/types/package.types';
 import { AgencyImporterContract } from '../contracts/agency-importer.contract';
@@ -33,6 +33,7 @@ export type PackageImportResult = {
 @Injectable()
 export class ImportPackageUseCase {
   constructor(
+    @InjectPinoLogger(ImportPackageUseCase.name)
     private readonly logger: PinoLogger,
     private readonly dataSource: DataSource,
     private readonly validator: PackageValidatorService,

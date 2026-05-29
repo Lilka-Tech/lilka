@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { PackageValidatorService } from '../../domain/services/package-validator.service';
 import type { LilkaPackage } from '../../domain/types/package.types';
@@ -21,9 +21,10 @@ function normalizeExportInput(input: QueryExportInputType): { id: string; semver
   return { id: input.id, semver: input.semver };
 }
 
-@Router({ alias: 'packageRouter' })
+@Router()
 export class PackageRouter {
   constructor(
+    @InjectPinoLogger(PackageRouter.name)
     private readonly logger: PinoLogger,
     private readonly exportAgencyUseCase: ExportAgencyUseCase,
     private readonly exportAgentUseCase: ExportAgentUseCase,

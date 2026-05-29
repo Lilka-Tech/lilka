@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskAbortRegistryService } from '@/server/lilka/tasks/domain/services/task-abort-registry.service';
+import { CancelTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/cancel-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -60,8 +61,6 @@ const eventMapper = {
     feedback: result.feedback,
     returnToStepId: step.returnToStepId,
   }),
-  fromMessageChunk: (taskId: string, stepId: string, chunk: any) => ({ taskId, stepId, ...chunk }),
-  messageFinished: (input: any) => ({ ...input, type: 'finish', kind: 'step.message.finished' }),
 } as any;
 const stepPrep = new StepPreparationService();
 const qualityGateEvaluator = new QualityGateEvaluator();
@@ -72,17 +71,7 @@ const createTaskStepTraversal = (messageService: any, agencyService: any, option
   const liveEvents = options?.terminalPublisher || createLiveEvents();
   const publisher = new TaskProgressPublisher(liveEvents, eventMapper);
   const state = new StepStateManager(publisher);
-  return new TaskStepTraversalService(
-    messageService,
-    agencyService,
-    currentCancellationHandler,
-    publisher,
-    liveEvents,
-    eventMapper,
-    stepPrep,
-    state,
-    qualityGateEvaluator,
-  );
+  return new TaskStepTraversalService(messageService, agencyService, currentCancellationHandler, publisher, stepPrep, state, qualityGateEvaluator);
 };
 
 describe('ExecuteTaskUseCase', () => {
@@ -740,7 +729,7 @@ describe('ExecuteTaskUseCase', () => {
     expect(task.output).toBeNull();
     expect(slowBranchSawAbort).toBe(true);
     expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-fail')?.status).toBe('failed');
-    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-slow')?.status).toBe('failed');
+    expect(task.stepExecutions.find((record: any) => record.stepId === 'branch-slow')?.status).toBeUndefined();
     expect(task.stepExecutions.find((record: any) => record.stepId === 'parallel')?.status).toBe('failed');
   });
 
@@ -793,6 +782,163 @@ describe('ExecuteTaskUseCase', () => {
     await useCase.execute(task.id);
     expect(emittedEvents).toContain('task.updated');
     expect(emittedEvents).toContain('task.completed');
+  });
+
+  it('does not publish model chunks through task live events', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'initial input',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+    const events: any[] = [];
+    const repo = {
+      findById: async () => ({ ...task }),
+      updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+        task.status = status as any;
+        if (output !== undefined) task.output = output;
+      },
+      update: async (input: any) => {
+        if (input.stepExecutions) task.stepExecutions = input.stepExecutions;
+        if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+        return { ...task };
+      },
+      updateExecutionMetrics: async () => {},
+    };
+    const liveEvents = createLiveEvents(events);
+    msgService = {
+      generateStepMessage: async (input: any) => {
+        input.onChunk?.({ type: 'text-delta', text: 'leak' });
+        input.onChunk?.({ type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } });
+        return { messageId: 'm-1', output: 'done' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 's-1', name: 'Draft', order: 0, agent: { id: 'agent-1' } }],
+      }),
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      repo as any,
+      msgService as any,
+      agencyService as any,
+      {
+        notifyUpdated: async () => {},
+        notifyCompleted: async () => {},
+      } as any,
+      abortRegistry as any,
+      liveEvents,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      createTaskStepTraversal(msgService, agencyService, {
+        terminalPublisher: liveEvents,
+      }),
+    );
+
+    await useCase.execute(task.id);
+
+    expect(events.some((event) => event.type === 'text-delta')).toBe(false);
+    expect(events.some((event) => event.type === 'tool-call')).toBe(false);
+    expect(events.some((event) => event.kind === 'step.message.finished')).toBe(false);
+    expect(events.some((event) => event.type === 'step-start')).toBe(true);
+    expect(events.some((event) => event.type === 'step-done')).toBe(true);
+  });
+
+  it('keeps a running task cancelled when cancellation aborts execution', async () => {
+    const task = {
+      id: 't-1',
+      status: 'pending',
+      input: 'initial input',
+      output: null,
+      agencyId: 'a-1',
+      agency: { id: 'a-1' },
+      stepExecutions: [],
+    } as any;
+    const registry = new TaskAbortRegistryService(createPinoLoggerMock() as any);
+    const events: any[] = [];
+    const statusWrites: Array<{ status: string; output: string | null }> = [];
+    const stepExecutionWrites: any[] = [];
+    const repo = {
+      findById: async () => ({ ...task }),
+      updateExecutionState: async (_id: string, status: string, output?: string | null) => {
+        task.status = status as any;
+        if (output !== undefined) task.output = output;
+        statusWrites.push({ status, output: output ?? null });
+      },
+      update: async (input: any) => {
+        if (input.stepId) task.stepId = input.stepId;
+        if (input.completedStepIds) task.completedStepIds = input.completedStepIds;
+        if (input.stepExecutions) {
+          task.stepExecutions = input.stepExecutions;
+          stepExecutionWrites.push(...input.stepExecutions);
+        }
+        return { ...task };
+      },
+      updateExecutionMetrics: async () => {},
+    };
+    const liveEvents = createLiveEvents(events);
+    const notifier = {
+      notifyUpdated: async () => {},
+      notifyCompleted: async () => {},
+    };
+    const cancelUseCase = new CancelTaskUseCase(repo as any, liveEvents, registry, notifier as any, createPinoLoggerMock() as any);
+    let cancelRequested = false;
+    msgService = {
+      generateStepMessage: async () => {
+        if (!cancelRequested) {
+          cancelRequested = true;
+          await cancelUseCase.execute(task.id);
+        }
+        await new Promise(() => {});
+        return { messageId: 'm-1', output: 'should not complete' };
+      },
+    };
+    agencyService = {
+      queryAgencyById: async () => ({
+        id: 'a-1',
+        steps: [{ id: 's-1', order: 0, agent: { id: 'agent-1' } }],
+      }),
+    };
+
+    const useCase = new ExecuteTaskUseCase(
+      createPinoLoggerMock() as any,
+      repo as any,
+      msgService as any,
+      agencyService as any,
+      notifier as any,
+      registry as any,
+      liveEvents,
+      mockAgencyVersionQuery as any,
+      mockQualityGateEvaluator as any,
+      mockStepPrep as any,
+      createTaskStepTraversal(msgService, agencyService, {
+        abortRegistry: registry,
+        terminalPublisher: liveEvents,
+      }),
+    );
+
+    await useCase.execute(task.id);
+
+    expect(task.status).toBe('cancelled');
+    expect(task.output).toBe('Cancelada pelo usuário');
+    expect(statusWrites.map((write) => write.status)).toEqual(['running', 'cancelled']);
+    expect(events).toContainEqual({
+      source: 'task',
+      kind: 'task.cancelled',
+      type: 'done',
+      taskId: task.id,
+      status: 'cancelled',
+    });
+    expect(events.some((event) => event.kind === 'task.failed')).toBe(false);
+    expect(events.some((event) => event.kind === 'step.failed')).toBe(false);
+    expect(stepExecutionWrites.some((record) => record.status === 'failed')).toBe(false);
   });
 
   it('fails the task when the hard execution timeout aborts a stuck stream', async () => {

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { UserProfileQueryContract } from '../contracts/user-profile-query.contract';
 import { TaskRepository } from '../repositories/task.repository';
 
 @Injectable()
 export class QueryAgentUsageUseCase {
   constructor(
+    @InjectPinoLogger(QueryAgentUsageUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     private readonly userProfileQuery: UserProfileQueryContract,

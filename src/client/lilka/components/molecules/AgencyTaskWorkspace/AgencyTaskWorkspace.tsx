@@ -65,7 +65,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     if (activeTaskId) return tasks.find((task) => task.id === activeTaskId) ?? tasks[0] ?? null;
     return tasks[0] ?? null;
   }, [activeTaskId, tasks]);
-  const timelineQuery = trpc.tasksRouter.queryTaskExecutionTimeline.useQuery(
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
     { taskId: activeTask?.id ?? '00000000-0000-0000-0000-000000000000' },
     {
       enabled: Boolean(activeTask?.id),
@@ -86,7 +86,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
     setProgressLines(eventLines.length > 0 ? eventLines : messageLines);
   }, [timelineQuery.data]);
 
-  trpc.tasksRouter.subscribeTaskExecutionEvents.useSubscription(
+  trpc.taskRouter.subscribeTaskExecutionEvents.useSubscription(
     { taskId: activeTask?.id ?? '00000000-0000-0000-0000-000000000000' },
     {
       enabled: Boolean(activeTask?.id && activeTask.status === 'running'),

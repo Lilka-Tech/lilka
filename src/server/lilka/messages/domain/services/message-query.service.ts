@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 
@@ -8,6 +8,7 @@ import { MessagesRepository } from '../repositories/messages.repository';
 export class MessageQueryService {
   constructor(
     private readonly messagesRepository: MessagesRepository,
+    @InjectPinoLogger(MessageQueryService.name)
     private readonly logger: PinoLogger,
   ) {}
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeleteResult } from 'typeorm';
 
 import { SkillRepository } from '../repositories/skill.repository';
@@ -7,6 +7,7 @@ import { SkillRepository } from '../repositories/skill.repository';
 @Injectable()
 export class DeleteSkillUseCase {
   constructor(
+    @InjectPinoLogger(DeleteSkillUseCase.name)
     private readonly logger: PinoLogger,
     private readonly skillRepository: SkillRepository,
   ) {}

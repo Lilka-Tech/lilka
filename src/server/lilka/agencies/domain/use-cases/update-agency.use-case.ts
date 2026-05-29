@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { AgencyEntity } from '../entities/agency.entity';
@@ -9,6 +9,7 @@ import { AgencyRepository } from '../repositories/agency.repository';
 @Injectable()
 export class UpdateAgencyUseCase {
   constructor(
+    @InjectPinoLogger(UpdateAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyVersionContract: AgencyVersionContract,

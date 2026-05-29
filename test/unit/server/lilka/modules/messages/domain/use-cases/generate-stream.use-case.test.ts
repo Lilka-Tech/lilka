@@ -11,6 +11,14 @@ function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
 
+function createMemoryContext(context = '') {
+  return { execute: async () => context } as any;
+}
+
+function createImprovementSignals() {
+  return { execute: async () => ({ id: 'signal-1' }) } as any;
+}
+
 function createStepContext(step: Partial<{ id: string; name: string; description: string | null; agentId: string }> = {}) {
   return {
     queryTaskStepContext: async () => ({
@@ -27,6 +35,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
   it('builds model context from the step description and current input', async () => {
     let capturedParsedPrompt: any = null;
     let capturedHistory: any[] = [];
+    let capturedMemoryContext: string | undefined;
     const logger = createLogger();
 
     const useCase = new GenerateTaskStepMessageUseCase(
@@ -37,6 +46,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
         generateStream: async function* (data: any) {
           capturedParsedPrompt = data.parsedPrompt;
           capturedHistory = data.history;
+          capturedMemoryContext = data.memoryContext;
           yield { type: 'text-delta', text: '' } as any;
           return { text: 'assistant output', streamParts: [] };
         },
@@ -57,6 +67,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext('Use focused tests.'),
+      createImprovementSignals(),
       logger,
     );
 
@@ -72,6 +85,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(capturedParsedPrompt[0].text).toContain('Step description:\nWrite the response');
     expect(capturedParsedPrompt[0].text).toContain('Input:\nnew prompt');
     expect(capturedHistory).toEqual([]);
+    expect(capturedMemoryContext).toBe('Use focused tests.');
   });
 
   it('sends slash commands, explicit SKILL.md and file mentions to the LLM payload', async () => {
@@ -137,6 +151,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       resolver,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext(),
+      createImprovementSignals(),
       logger,
     );
 
@@ -178,6 +195,45 @@ describe('GenerateTaskStepMessageUseCase', () => {
     expect(captured.agent.systemPrompt).not.toContain('Full SKILL.md instructions');
   });
 
+  it('publishes task-scoped model chunks through the message stream service', async () => {
+    const published: any[] = [];
+    const useCase = new GenerateTaskStepMessageUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'hello' } as any;
+          yield { type: 'reasoning-delta', text: 'thinking' } as any;
+          yield { type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } } as any;
+          yield { type: 'tool-result', toolName: 'read_file', output: 'ok' } as any;
+          return { text: 'hello', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
+      {
+        createUserTaskMessage: async () => ({}),
+        createAssistantTaskMessage: async () => ({ id: 'message-1' }),
+      } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      createStepContext(),
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      { publishTaskChunk: (taskId: string, stepId: string, chunk: any) => published.push({ taskId, stepId, ...chunk }) } as any,
+      createMemoryContext(),
+      createImprovementSignals(),
+      createLogger(),
+    );
+
+    await useCase.execute({ taskId: 'task-1', stepId: 'step-1', input: 'prompt' });
+
+    expect(published).toMatchObject([
+      { taskId: 'task-1', stepId: 'step-1', type: 'text-delta', text: 'hello' },
+      { taskId: 'task-1', stepId: 'step-1', type: 'reasoning-delta', text: 'thinking' },
+      { taskId: 'task-1', stepId: 'step-1', type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } },
+      { taskId: 'task-1', stepId: 'step-1', type: 'tool-result', toolName: 'read_file', output: 'ok' },
+    ]);
+  });
+
   it('throws when agent is not found', async () => {
     const logger = createLogger();
     const useCase = new GenerateTaskStepMessageUseCase(
@@ -197,6 +253,9 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext(),
+      createImprovementSignals(),
       logger,
     );
 

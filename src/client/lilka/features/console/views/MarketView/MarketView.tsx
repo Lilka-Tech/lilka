@@ -136,8 +136,22 @@ export function MarketView() {
   const [installError, setInstallError] = useState<string | null>(null);
 
   const utils = trpc.useUtils();
+  const marketplaceRouter = (
+    trpc as unknown as {
+      marketplaceRouter: {
+        listListings: { useQuery: (input: unknown) => { data?: { listings?: ListingSummary[] }; isError: boolean; isLoading: boolean } };
+        installPackage: {
+          useMutation: (options: { onSuccess?: () => void; onError?: (error: { message?: string }) => void }) => {
+            mutate: (input: { listingId: string }) => void;
+            isPending: boolean;
+          };
+        };
+      };
+    }
+  ).marketplaceRouter;
+  const marketplaceUtils = (utils as unknown as { marketplaceRouter: { listListings: { invalidate: () => void } } }).marketplaceRouter;
 
-  const listingsQuery = trpc.marketplaceRouter.listListings.useQuery({
+  const listingsQuery = marketplaceRouter.listListings.useQuery({
     page: 1,
     limit: 24,
     type: filter === 'all' ? undefined : filter,
@@ -145,17 +159,10 @@ export function MarketView() {
   const appearanceEnabled = filter === 'all' || filter === 'theme' || filter === 'iconTheme';
   const colorThemesEnabled = filter === 'all' || filter === 'theme';
   const iconThemesEnabled = filter === 'all' || filter === 'iconTheme';
-  const appearanceQuery = trpc.appearanceRouter.listMarketplaceAppearanceExtensions.useQuery(
-    {
-      filter: filter === 'theme' ? 'color-theme' : filter === 'iconTheme' ? 'icon-theme' : 'all',
-      query: search.trim() || undefined,
-      limit: 24,
-    },
-    { enabled: appearanceEnabled, staleTime: 30_000 },
-  );
-  const settingsQuery = trpc.appearanceRouter.getAppearanceSettings.useQuery(undefined, { staleTime: 30_000 });
-  const colorThemesQuery = trpc.appearanceRouter.listAvailableColorThemes.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
-  const iconThemesQuery = trpc.appearanceRouter.listAvailableIconThemes.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
+  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
+  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
+  const colorThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
+  const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
   const skillsEnabled = filter === 'all' || filter === 'skill';
   const skillCatalogQuery = trpc.skillRouter.searchSkillCatalog.useQuery(
     {
@@ -169,18 +176,14 @@ export function MarketView() {
   );
 
   const invalidateAppearance = () => {
-    void utils.appearanceRouter.listMarketplaceAppearanceExtensions.invalidate();
-    void utils.appearanceRouter.listInstalledAppearanceExtensions.invalidate();
-    void utils.appearanceRouter.listAvailableColorThemes.invalidate();
-    void utils.appearanceRouter.listAvailableIconThemes.invalidate();
-    void utils.appearanceRouter.getAppearanceSettings.invalidate();
-    void utils.appearanceRouter.getEffectiveColorTheme.invalidate();
-    void utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
-    void utils.appearanceRouter.resolveIcons.invalidate();
-    void utils.appearanceRouter.getActiveAppearance.invalidate();
+    void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+    void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+    void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+    void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+    void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
   };
 
-  const updateAppearanceSettings = trpc.appearanceRouter.updateAppearanceSettings.useMutation({
+  const activateAppearanceTheme = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
     onSuccess: () => {
       invalidateAppearance();
       setInstallError(null);
@@ -190,35 +193,26 @@ export function MarketView() {
       setInstallError(error.message ?? 'Erro ao aplicar aparência.');
     },
   });
-
-  const installPackage = trpc.marketplaceRouter.installPackage.useMutation({
+  const activateAppearanceIcon = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
     onSuccess: () => {
-      utils.marketplaceRouter.listListings.invalidate();
       invalidateAppearance();
       setInstallError(null);
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao instalar pacote pelo marketplace.');
+      setInstallError(error.message ?? 'Erro ao aplicar ícones.');
     },
   });
-  const installAppearanceExtension = trpc.appearanceRouter.installMarketplaceAppearanceExtension.useMutation({
-    onSuccess: (result) => {
-      const colorThemeId = result.extension.colorThemes[0]?.id;
-      const iconThemeId = result.extension.iconThemes[0]?.id;
+
+  const installPackage = marketplaceRouter.installPackage.useMutation({
+    onSuccess: () => {
+      marketplaceUtils.listListings.invalidate();
       invalidateAppearance();
-      if (colorThemeId || iconThemeId) {
-        updateAppearanceSettings.mutate({
-          ...(colorThemeId ? { colorThemeId } : {}),
-          ...(iconThemeId ? { iconThemeBySpace: { default: iconThemeId, code: iconThemeId, cowork: iconThemeId } } : {}),
-        });
-        return;
-      }
       setInstallError(null);
       setPreviewItem(null);
     },
-    onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao instalar extensão visual.');
+    onError: (error: { message?: string }) => {
+      setInstallError(error.message ?? 'Erro ao instalar pacote pelo marketplace.');
     },
   });
   const installCatalogSkill = trpc.skillRouter.installCatalogSkill.useMutation({
@@ -234,18 +228,34 @@ export function MarketView() {
   });
 
   const items: MarketItem[] = useMemo(() => {
+    const availableColorThemes: ColorThemeManifest[] = (
+      (colorThemesQuery.data ?? []) as Array<{ id?: unknown; name?: unknown; marketplaceId?: unknown; tokens?: unknown; preview?: unknown }>
+    ).map((theme) => ({
+      id: readString(theme.id, ''),
+      label: readString(theme.name, 'Lilka Theme'),
+      sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-theme',
+      tokens: readStringRecord(theme.tokens),
+      preview: isRecord(theme.preview) ? (theme.preview as ColorThemeManifest['preview']) : undefined,
+    }));
+    const availableIconThemes: IconThemeManifest[] = (
+      (iconThemesQuery.data ?? []) as Array<{ id?: unknown; name?: unknown; marketplaceId?: unknown; assets?: unknown }>
+    ).map((theme) => ({
+      id: readString(theme.id, ''),
+      label: readString(theme.name, 'Lilka Icons'),
+      sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-icon',
+      capabilities: {
+        fileIcons: true,
+        folderIcons: true,
+        svg: Object.values(readStringRecord(theme.assets)).some((asset) => asset.startsWith('data:image/svg+xml')),
+      },
+    }));
+    const activeThemeId = readString((activeThemeQuery.data as { id?: unknown } | undefined)?.id, '');
+    const activeIconId = readString((activeIconQuery.data as { id?: unknown } | undefined)?.id, '');
     const data = dedupeMarketItems([
       ...(listingsQuery.isError ? [] : (listingsQuery.data?.listings ?? [])),
-      ...toAppearanceMarketItems(appearanceEnabled && !appearanceQuery.isError ? (appearanceQuery.data ?? []) : []),
       ...toSkillCatalogMarketItems(skillsEnabled && !skillCatalogQuery.isError ? (skillCatalogQuery.data ?? []) : []),
-      ...toAvailableColorThemeItems(
-        colorThemesEnabled && !colorThemesQuery.isError ? (colorThemesQuery.data ?? []) : [],
-        settingsQuery.data?.colorThemeId ?? null,
-      ),
-      ...toAvailableIconThemeItems(
-        iconThemesEnabled && !iconThemesQuery.isError ? (iconThemesQuery.data ?? []) : [],
-        settingsQuery.data?.iconThemeBySpace.default ?? null,
-      ),
+      ...toAvailableColorThemeItems(colorThemesEnabled && !colorThemesQuery.isError ? availableColorThemes : [], activeThemeId || null),
+      ...toAvailableIconThemeItems(iconThemesEnabled && !iconThemesQuery.isError ? availableIconThemes : [], activeIconId || null),
     ]);
     const q = search.trim().toLowerCase();
     const filtered = q ? data.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : data;
@@ -259,9 +269,8 @@ export function MarketView() {
     }
     return sorted;
   }, [
-    appearanceEnabled,
-    appearanceQuery.data,
-    appearanceQuery.isError,
+    activeIconQuery.data?.id,
+    activeThemeQuery.data?.id,
     colorThemesEnabled,
     colorThemesQuery.data,
     colorThemesQuery.isError,
@@ -271,8 +280,6 @@ export function MarketView() {
     listingsQuery.data?.listings,
     listingsQuery.isError,
     search,
-    settingsQuery.data?.colorThemeId,
-    settingsQuery.data?.iconThemeBySpace.default,
     skillCatalogQuery.data,
     skillCatalogQuery.isError,
     skillsEnabled,
@@ -283,14 +290,13 @@ export function MarketView() {
   const rest = items.slice(3);
   const isLoading =
     listingsQuery.isLoading ||
-    (appearanceEnabled && appearanceQuery.isLoading) ||
+    (colorThemesEnabled && activeThemeQuery.isLoading) ||
+    (iconThemesEnabled && activeIconQuery.isLoading) ||
     (colorThemesEnabled && colorThemesQuery.isLoading) ||
     (iconThemesEnabled && iconThemesQuery.isLoading) ||
-    (skillsEnabled && skillCatalogQuery.isLoading) ||
-    (appearanceEnabled && settingsQuery.isLoading);
-  const hasBlockingLoadError =
-    (!appearanceEnabled && !skillsEnabled && listingsQuery.isError) || (appearanceEnabled && appearanceQuery.isError && items.length === 0);
-  const nativeMarketplaceDegraded = appearanceEnabled && listingsQuery.isError && !appearanceQuery.isError;
+    (skillsEnabled && skillCatalogQuery.isLoading);
+  const hasBlockingLoadError = listingsQuery.isError && items.length === 0;
+  const nativeMarketplaceDegraded = appearanceEnabled && listingsQuery.isError && items.length > 0;
 
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
@@ -302,25 +308,17 @@ export function MarketView() {
     const marketItem = item as MarketItem;
     if (marketItem.appearanceThemeId) {
       if (marketItem.active) return;
-      updateAppearanceSettings.mutate({ colorThemeId: marketItem.appearanceThemeId });
+      activateAppearanceTheme.mutate({ id: marketItem.appearanceThemeId });
       return;
     }
     if (marketItem.appearanceIconThemeId) {
       if (marketItem.active) return;
-      updateAppearanceSettings.mutate({
-        iconThemeBySpace: { default: marketItem.appearanceIconThemeId, code: marketItem.appearanceIconThemeId, cowork: marketItem.appearanceIconThemeId },
-      });
+      activateAppearanceIcon.mutate({ id: marketItem.appearanceIconThemeId });
       return;
     }
     if (marketItem.skillCatalogRef) {
       if (marketItem.installed) return;
       installCatalogSkill.mutate({ ref: marketItem.skillCatalogRef });
-      return;
-    }
-    const appearanceExtensionId = marketItem.appearanceExtensionId;
-    if (appearanceExtensionId) {
-      if (marketItem.installed || marketItem.installable === false) return;
-      installAppearanceExtension.mutate({ id: appearanceExtensionId });
       return;
     }
     installPackage.mutate({ listingId: item.id });
@@ -476,10 +474,10 @@ export function MarketView() {
       {previewItem && (
         <MarketplacePreviewDialog
           item={previewItem}
-          isInstalling={installPackage.isPending || installAppearanceExtension.isPending || updateAppearanceSettings.isPending || installCatalogSkill.isPending}
+          isInstalling={installPackage.isPending || activateAppearanceTheme.isPending || activateAppearanceIcon.isPending || installCatalogSkill.isPending}
           installError={installError}
           onClose={() => {
-            if (!installPackage.isPending && !installAppearanceExtension.isPending && !updateAppearanceSettings.isPending && !installCatalogSkill.isPending) {
+            if (!installPackage.isPending && !activateAppearanceTheme.isPending && !activateAppearanceIcon.isPending && !installCatalogSkill.isPending) {
               setInstallError(null);
               setPreviewItem(null);
             }
@@ -510,30 +508,31 @@ function getTrendingScore(item: ListingSummary): number {
   return (item.downloadCount + 1) / Math.sqrt(ageDays);
 }
 
-function toAppearanceMarketItems(extensions: MarketplaceAppearanceExtension[]): MarketItem[] {
+function _toAppearanceMarketItems(extensions: Array<Record<string, unknown>>): MarketItem[] {
   return extensions.map((extension) => {
-    const type = extension.categories.includes('icon-theme') ? 'iconTheme' : 'theme';
-    const publishedAt = extension.publishedAt ?? null;
+    const categories = Array.isArray(extension.categories) ? extension.categories.filter((value): value is string => typeof value === 'string') : [];
+    const type = categories.includes('icon-theme') ? 'iconTheme' : 'theme';
+    const publishedAt = typeof extension.publishedAt === 'string' ? extension.publishedAt : null;
     return {
-      id: extension.id,
+      id: readString(extension.id, ''),
       sellerId: null,
-      sellerName: extension.publisher ?? sourceLabel(extension.source),
+      sellerName: readString(extension.publisher, sourceLabel(readAppearanceSource(extension.source))),
       sellerAvatarUrl: null,
       type,
-      title: extension.displayName,
-      description: extension.description ?? 'Extensão visual de tema ou iconografia importável como dados no Lilka.',
-      tags: [sourceLabel(extension.source), ...extension.categories.map(categoryLabel)].slice(0, 10),
+      title: readString(extension.displayName, readString(extension.name, 'Appearance')),
+      description: readString(extension.description, 'Extensão visual de tema ou iconografia importável como dados no Lilka.'),
+      tags: [sourceLabel(readAppearanceSource(extension.source)), ...categories.map(categoryLabel)].slice(0, 10),
       price: 0,
       currency: 'usd',
       status: 'published',
-      downloadCount: extension.downloadCount ?? 0,
+      downloadCount: typeof extension.downloadCount === 'number' ? extension.downloadCount : 0,
       createdAt: publishedAt ?? new Date(0).toISOString(),
       publishedAt,
-      appearanceExtensionId: extension.id,
-      sourceLabel: sourceLabel(extension.source),
-      installed: extension.installed,
-      installable: extension.installable,
-      installUnavailableReason: extension.installUnavailableReason,
+      appearanceExtensionId: readString(extension.id, ''),
+      sourceLabel: sourceLabel(readAppearanceSource(extension.source)),
+      installed: Boolean(extension.installed),
+      installable: extension.installable !== false,
+      installUnavailableReason: typeof extension.installUnavailableReason === 'string' ? extension.installUnavailableReason : undefined,
     };
   });
 }
@@ -640,10 +639,26 @@ function sourceLabelFromExtensionId(sourceExtensionId: string): string {
   return sourceExtensionId;
 }
 
-function categoryLabel(category: MarketplaceAppearanceExtension['categories'][number]): string {
+function categoryLabel(category: string): string {
   if (category === 'icon-theme') return 'ícones';
-  if (category === 'product-icon-theme') return 'product icons';
   return 'tema';
+}
+
+function readString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function readStringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readAppearanceSource(value: unknown): MarketplaceAppearanceExtension['source'] {
+  return value === 'open-vsx' || value === 'lilka-marketplace' || value === 'local-catalog' || value === 'vsix' ? value : 'local-catalog';
 }
 
 function sourceLabelFromSkillSource(source: SkillCatalogResult['source']): string {

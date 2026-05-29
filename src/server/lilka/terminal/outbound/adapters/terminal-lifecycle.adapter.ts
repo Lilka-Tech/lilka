@@ -1,18 +1,19 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TerminalService } from '../../domain/services/terminal.service';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { TerminalSessionService } from '../../domain/services/terminal-session.service';
 
 @Injectable()
 export class TerminalLifecycleAdapter implements OnModuleDestroy {
   constructor(
+    @InjectPinoLogger(TerminalLifecycleAdapter.name)
     private readonly logger: PinoLogger,
-    private readonly terminalService: TerminalService,
+    private readonly terminalSessionService: TerminalSessionService,
   ) {}
 
   onModuleDestroy(): void {
     this.logger.info(`input=`);
     try {
-      this.terminalService.destroyAll();
+      this.terminalSessionService.destroyAll();
       this.logger.info(`completed`);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));

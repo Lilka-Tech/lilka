@@ -5,22 +5,17 @@ import { InstallMarketplaceAppearanceThemeUseCase } from '../../domain/use-cases
 import { PublishMarketplaceAppearanceThemeUseCase } from '../../domain/use-cases/publish-marketplace-appearance-theme.use-case';
 import { QueryActiveAppearanceThemeUseCase } from '../../domain/use-cases/query-active-appearance-theme.use-case';
 import { QueryAppearanceThemesUseCase } from '../../domain/use-cases/query-appearance-themes.use-case';
+import type { AppearanceThemeIdInput, InstallMarketplaceAppearanceThemeInput, PublishMarketplaceAppearanceThemeInput } from '../dtos/appearance-theme.dto';
 import {
-  AppearanceThemeIdInput,
   AppearanceThemeIdInputSchema,
   AppearanceThemeListResponseSchema,
   AppearanceThemeResponseSchema,
   DeleteAppearanceThemeResponseSchema,
-  InstallMarketplaceAppearanceThemeInput,
   InstallMarketplaceAppearanceThemeInputSchema,
-  MarketplaceAppearanceThemeListResponseSchema,
-  PublishMarketplaceAppearanceThemeInput,
   PublishMarketplaceAppearanceThemeInputSchema,
-  SearchMarketplaceAppearanceThemesInput,
-  SearchMarketplaceAppearanceThemesInputSchema,
 } from '../dtos/appearance-theme.dto';
 
-@Router({ alias: 'appearanceThemeRouter' })
+@Router()
 export class AppearanceThemeRouter {
   constructor(
     private readonly queryAppearanceThemesUseCase: QueryAppearanceThemesUseCase,

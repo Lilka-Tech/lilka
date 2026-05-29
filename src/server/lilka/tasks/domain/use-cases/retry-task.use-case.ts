@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskLiveEventService } from '../services/task-live-event.service';
@@ -11,6 +11,7 @@ export class RetryTaskUseCase {
     private readonly repo: TaskRepository,
     private readonly liveEvents: TaskLiveEventService,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,
+    @InjectPinoLogger(RetryTaskUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

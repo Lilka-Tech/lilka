@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import type { PackageAgency } from '@/server/lilka/packages/domain/types/package.types';
@@ -8,7 +8,10 @@ import type { TransactionContext } from '../../domain/contracts/transaction-cont
 
 @Injectable()
 export class AgencyImporterAdapter implements AgencyImporterContract {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(AgencyImporterAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async importAgency(agency: PackageAgency, ctx: TransactionContext): Promise<{ id: string }> {
     this.logger.info(`input=${JSON.stringify({ name: agency.name, steps: agency.steps.length })}`);

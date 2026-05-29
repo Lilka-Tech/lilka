@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FireWebhookTriggerUseCase } from '../../domain/use-cases/fire-webhook-trigger.use-case';
 
 type WebhookRouteRequest = {
@@ -16,6 +16,7 @@ export class WebhookRouteAdapter implements OnModuleInit {
   constructor(
     private readonly adapterHost: HttpAdapterHost,
     private readonly fireWebhookTriggerUseCase: FireWebhookTriggerUseCase,
+    @InjectPinoLogger(WebhookRouteAdapter.name)
     private readonly logger: PinoLogger,
   ) {}
 

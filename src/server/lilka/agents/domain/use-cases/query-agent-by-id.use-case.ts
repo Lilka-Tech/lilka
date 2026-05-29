@@ -1,12 +1,13 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
 @Injectable()
 export class QueryAgentByIdUseCase {
   constructor(
+    @InjectPinoLogger(QueryAgentByIdUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
   ) {}

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { SKILL_ACCESS_TOOL_NAMES, type ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
@@ -8,7 +8,10 @@ import { SKILL_ACCESS_TOOL_NAMES, type ToolSetBuildOptions } from '@/server/shar
 export class ToolSetBuilderService {
   private readonly skillAccessToolNames: string[] = [...SKILL_ACCESS_TOOL_NAMES];
 
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(ToolSetBuilderService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   extractPermittedNames(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): string[] {
     this.logPermissionCount('extractPermittedNames', permissions);

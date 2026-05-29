@@ -16,7 +16,7 @@ import { createXai } from '@ai-sdk/xai';
 import { Injectable } from '@nestjs/common';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { createOllama } from 'ollama-ai-provider-v2';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig, ProviderFactory } from '@/server/shared/types/ai-provider.type';
@@ -25,6 +25,7 @@ import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 @Injectable()
 export class AiPort {
   constructor(
+    @InjectPinoLogger(AiPort.name)
     private readonly logger: PinoLogger,
     private readonly customOpenAiCompatibleProviderFactory: CustomOpenAiCompatibleProviderFactory,
   ) {}

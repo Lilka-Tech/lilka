@@ -12,6 +12,18 @@ export interface MarketplacePublishDialogProps {
 
 type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme';
 type VisualPublishMode = 'new' | 'existing';
+type AppearanceThemeEntityLike = {
+  name: string;
+  description?: string | null;
+  tokens: Record<string, string>;
+  preview?: Record<string, unknown> | null;
+};
+type AppearanceIconEntityLike = {
+  name: string;
+  description?: string | null;
+  definition: Record<string, unknown>;
+  fallback?: Record<string, unknown> | null;
+};
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -89,6 +101,19 @@ const modalBodyStyle: CSSProperties = {
 export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
   const utils = trpc.useUtils();
   const trpcClient = trpc.useUtils().client;
+  const marketplaceRouter = (
+    trpc as unknown as {
+      marketplaceRouter: {
+        publishListing: {
+          useMutation: (options: { onSuccess?: (listing: { id?: string }) => void; onError?: (error: { message?: string }) => void }) => {
+            mutate: (input: unknown) => void;
+            isPending: boolean;
+          };
+        };
+      };
+    }
+  ).marketplaceRouter;
+  const marketplaceUtils = (utils as unknown as { marketplaceRouter: { listListings: { invalidate: () => void } } }).marketplaceRouter;
   const [type, setType] = useState<ListingType>('agent');
   const [entityId, setEntityId] = useState('');
   const [semver, setSemver] = useState('1.0.0');
@@ -108,23 +133,21 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [fileSvg, setFileSvg] = useState(DEFAULT_FILE_SVG);
   const [typescriptSvg, setTypescriptSvg] = useState(DEFAULT_TYPESCRIPT_SVG);
   const [jsonSvg, setJsonSvg] = useState(DEFAULT_JSON_SVG);
-  const themesQuery = trpc.appearanceRouter.listThemes.useQuery();
-  const iconThemesQuery = trpc.appearanceRouter.listIconThemes.useQuery();
+  const themesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery();
+  const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
 
-  const publishListing = trpc.marketplaceRouter.publishListing.useMutation({
+  const publishListing = marketplaceRouter.publishListing.useMutation({
     onSuccess: (listing) => {
-      utils.marketplaceRouter.listListings.invalidate();
-      utils.appearanceRouter.listThemes.invalidate();
-      utils.appearanceRouter.listIconThemes.invalidate();
-      utils.appearanceRouter.listAvailableColorThemes.invalidate();
-      utils.appearanceRouter.listAvailableIconThemes.invalidate();
-      utils.appearanceRouter.getEffectiveColorTheme.invalidate();
-      utils.appearanceRouter.getEffectiveIconThemeForSpace.invalidate();
-      utils.appearanceRouter.resolveIcons.invalidate();
+      marketplaceUtils.listListings.invalidate();
+      utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+      utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+      utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+      utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+      utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
       if (listing?.id) onPublished?.(listing.id);
       onClose();
     },
-    onError: (err) => {
+    onError: (err: { message?: string }) => {
       setErrorMessage(err.message ?? 'Erro ao publicar listing.');
     },
   });
@@ -171,10 +194,10 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               : type === 'theme'
                 ? visualMode === 'new'
                   ? await createThemeArtifact()
-                  : await trpcClient.appearanceRouter.exportTheme.query({ id: trimmedEntityId })
+                  : themeEntityToArtifact(requireSelectedTheme(trimmedEntityId) as AppearanceThemeEntityLike, trimmedSemver)
                 : visualMode === 'new'
                   ? await createIconThemeArtifact()
-                  : await trpcClient.appearanceRouter.exportIconTheme.query({ id: trimmedEntityId });
+                  : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
       publishListing.mutate({
         type,
         title: trimmedTitle,
@@ -212,7 +235,6 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         accent: themeAccent,
       },
     };
-    await trpcClient.appearanceRouter.createTheme.mutate({ ...artifact, apply: true });
     return artifact;
   };
 
@@ -237,8 +259,19 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
         folderOpen: 'Folder' as const,
       },
     };
-    await trpcClient.appearanceRouter.createIconTheme.mutate({ ...artifact, apply: true });
     return artifact;
+  };
+
+  const requireSelectedTheme = (id: string) => {
+    const theme = ((themesQuery.data ?? []) as Array<Record<string, unknown>>).find((item) => item.id === id);
+    if (!theme) throw new Error('Tema selecionado não encontrado.');
+    return theme;
+  };
+
+  const requireSelectedIconTheme = (id: string) => {
+    const iconTheme = ((iconThemesQuery.data ?? []) as Array<Record<string, unknown>>).find((item) => item.id === id);
+    if (!iconTheme) throw new Error('Tema de ícones selecionado não encontrado.');
+    return iconTheme;
   };
 
   const typeOptions: Array<{ id: ListingType; label: string }> = [
@@ -335,18 +368,18 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
               {type === 'theme' && visualMode === 'existing' ? (
                 <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
                   <option value="">Selecione um tema</option>
-                  {(themesQuery.data ?? []).map((theme) => (
-                    <option key={theme.id} value={theme.id}>
-                      {theme.name}
+                  {((themesQuery.data ?? []) as Array<Record<string, unknown>>).map((theme) => (
+                    <option key={readString(theme.id, '')} value={readString(theme.id, '')}>
+                      {readString(theme.name, 'Tema')}
                     </option>
                   ))}
                 </select>
               ) : type === 'iconTheme' && visualMode === 'existing' ? (
                 <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
                   <option value="">Selecione um tema de ícones</option>
-                  {(iconThemesQuery.data ?? []).map((iconTheme) => (
-                    <option key={iconTheme.id} value={iconTheme.id}>
-                      {iconTheme.name}
+                  {((iconThemesQuery.data ?? []) as Array<Record<string, unknown>>).map((iconTheme) => (
+                    <option key={readString(iconTheme.id, '')} value={readString(iconTheme.id, '')}>
+                      {readString(iconTheme.name, 'Tema de ícones')}
                     </option>
                   ))}
                 </select>
@@ -443,9 +476,11 @@ function EntityPicker({ type, value, onChange }: { type: ListingType; value: str
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: type === 'skill' });
 
   const options = (() => {
-    if (type === 'agent') return (agentsQuery.data ?? []).map((a) => ({ id: a.id, label: a.name }));
-    if (type === 'agency') return (agenciesQuery.data ?? []).map((a) => ({ id: a.id, label: a.name }));
-    return (skillsQuery.data ?? []).map((s) => ({ id: s.id, label: s.name }));
+    if (type === 'agent')
+      return ((agentsQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({ id: readString(a.id, ''), label: readString(a.name, 'Agent') }));
+    if (type === 'agency')
+      return ((agenciesQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({ id: readString(a.id, ''), label: readString(a.name, 'Agency') }));
+    return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({ id: readString(s.id, ''), label: readString(s.name, 'Skill') }));
   })();
 
   const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
@@ -570,6 +605,45 @@ function buildIconThemeDefinition({
     },
     fonts: [],
   };
+}
+
+function themeEntityToArtifact(theme: AppearanceThemeEntityLike, semver: string) {
+  return {
+    manifestVersion: '1.0' as const,
+    type: 'theme' as const,
+    name: theme.name,
+    description: theme.description ?? undefined,
+    semver,
+    modeHint: 'dark' as const,
+    tokens: theme.tokens,
+    preview: theme.preview ?? undefined,
+  };
+}
+
+function iconEntityToArtifact(iconTheme: AppearanceIconEntityLike, semver: string) {
+  return {
+    manifestVersion: '1.0' as const,
+    type: 'iconTheme' as const,
+    name: iconTheme.name,
+    description: iconTheme.description ?? undefined,
+    semver,
+    fileIcons: {},
+    folderIcons: {},
+    definition: iconTheme.definition,
+    fallback: {
+      file: readFallbackIcon(iconTheme.fallback?.file, 'File'),
+      folder: readFallbackIcon(iconTheme.fallback?.folder, 'Folder'),
+      folderOpen: readFallbackIcon(iconTheme.fallback?.folderOpen, 'Folder'),
+    },
+  };
+}
+
+function readFallbackIcon(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function readString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
 }
 
 function toSvgDataUri(svg: string): string {

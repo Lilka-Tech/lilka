@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { createAppearanceIconThemeFromEntity } from '@/client/lilka/features/appearance/hooks/useAppearanceIconResolver';
 import { type AppearanceIconTheme, DEFAULT_APPEARANCE_ICON_THEME, resolveAppearanceFileIcon } from '@/client/lilka/features/appearance/iconThemeResolver';
 
 const customTheme: AppearanceIconTheme = {
@@ -35,5 +36,24 @@ describe('resolveAppearanceFileIcon', () => {
   it('uses theme fallbacks for unknown targets', () => {
     expect(resolveAppearanceFileIcon(customTheme, { name: 'README', isDirectory: false })).toBe('File');
     expect(resolveAppearanceFileIcon(customTheme, { name: 'docs', isDirectory: true, isExpanded: true })).toBe('Folder');
+  });
+
+  it('normalizes VS Code extension mappings for fallback client resolution', () => {
+    const theme = createAppearanceIconThemeFromEntity({
+      id: 'vscode-icons',
+      name: 'VS Code Icons',
+      definition: {
+        fileExtensions: {
+          ts: 'Typescript',
+        },
+        fileNames: {
+          'package.json': 'PackageJson',
+        },
+      },
+      fallback: {},
+    });
+
+    expect(resolveAppearanceFileIcon(theme, { name: 'index.ts', isDirectory: false })).toBe('Typescript');
+    expect(resolveAppearanceFileIcon(theme, { name: 'package.json', isDirectory: false })).toBe('PackageJson');
   });
 });

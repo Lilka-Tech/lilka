@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 
 @Injectable()
 export class QueryProjectsUseCase {
   constructor(
+    @InjectPinoLogger(QueryProjectsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
   ) {

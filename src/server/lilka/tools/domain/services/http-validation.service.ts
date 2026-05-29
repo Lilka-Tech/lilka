@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 const BLOCKED_IP_RANGES = [/^127\./, /^10\./, /^172\.(1[6-9]|2[0-9]|3[0-1])\./, /^192\.168\./, /^::1$/, /^localhost$/i, /^0\.0\.0\.0$/];
 
@@ -7,7 +7,10 @@ const ALLOWED_PROTOCOLS = ['http:', 'https:'];
 
 @Injectable()
 export class HttpValidationService {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(HttpValidationService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   validateUrl(urlString: string): URL {
     this.logger.debug({ length: urlString?.length ?? 0 }, 'Validating URL');

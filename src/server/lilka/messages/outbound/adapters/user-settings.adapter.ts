@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
@@ -7,6 +7,7 @@ import { UserSettingsContract } from '../../domain/contracts/user-settings.contr
 @Injectable()
 export class UserSettingsAdapter implements UserSettingsContract {
   constructor(
+    @InjectPinoLogger(UserSettingsAdapter.name)
     private readonly logger: PinoLogger,
     private readonly getOrCreateDefaultUserSettingsUseCase: GetOrCreateDefaultUserSettingsUseCase,
   ) {}

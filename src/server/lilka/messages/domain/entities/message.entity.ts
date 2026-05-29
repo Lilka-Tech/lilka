@@ -47,21 +47,21 @@ export class MessageEntity {
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   output?: string | null;
 
-  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   conversationId?: UUID | null;
 
   @ManyToOne('ConversationEntity', 'messages', { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'conversationId' })
   conversation?: Relation<{ id: UUID; messages?: unknown[] }> | null;
 
-  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   taskId?: UUID | null;
 
   @ManyToOne('TaskEntity', { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'taskId' })
   task?: Relation<{ id: string }> | null;
 
-  @ZodColumn({ nullable: true }, UuidSchema.nullable().optional())
+  @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   stepId?: UUID | null;
 
   @ManyToOne('StepEntity', { nullable: true, onDelete: 'SET NULL' })

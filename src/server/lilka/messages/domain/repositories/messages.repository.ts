@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AssistantGenerationResult, ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
@@ -12,6 +12,7 @@ export class MessagesRepository {
   constructor(
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
+    @InjectPinoLogger(MessagesRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

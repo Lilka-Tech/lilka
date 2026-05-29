@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { ConversationMessageType } from '@/server/shared/enums/conversations/conversation-message-type.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
@@ -18,7 +17,6 @@ const UsageSchema = z
     cachedInputTokens: z.number().optional(),
   })
   .passthrough();
-
 export const TaskExecutionEventSchema = z.object({
   id: z.string(),
   sequence: z.number(),
@@ -26,27 +24,16 @@ export const TaskExecutionEventSchema = z.object({
   stepId: z.string().optional(),
   stepName: z.string().optional(),
   agentName: z.string().optional(),
-  source: z.enum(['task', 'step', 'message']).default('task'),
+  source: z.string().default('task'),
   kind: z.string(),
-  type: z.union([z.nativeEnum(ConversationMessageType), z.string()]),
-  status: z.nativeEnum(TaskStatus).optional(),
-  text: z.string().optional(),
-  textDelta: z.string().optional(),
-  delta: z.string().optional(),
-  toolName: z.string().optional(),
-  input: JsonValue.optional(),
-  args: JsonValue.optional(),
-  output: JsonValue.optional(),
-  result: JsonValue.optional(),
+  type: z.string(),
+  status: z.enum(TaskStatus).optional(),
   error: z.string().optional(),
   passed: z.boolean().optional(),
   feedback: z.string().optional(),
   attempt: z.number().optional(),
   maxRetries: z.number().optional(),
   returnToStepId: z.string().optional(),
-  messageId: z.string().optional(),
-  finishReason: z.string().nullable().optional(),
-  usage: UsageSchema.optional(),
   task: z.unknown().optional(),
   createdAt: z.string(),
 });
@@ -55,7 +42,7 @@ export const TaskExecutionMessageSchema = z.object({
   id: z.string(),
   taskId: z.string().nullable().optional(),
   stepId: z.string().nullable().optional(),
-  role: z.nativeEnum(MessageRole),
+  role: z.enum(MessageRole),
   content: JsonValue.optional(),
   input: z.string().nullable().optional(),
   output: z.string().nullable().optional(),
@@ -71,8 +58,8 @@ export const TaskExecutionMessageSchema = z.object({
 export const TaskExecutionTimelineSchema = z.object({
   task: z.object({
     id: z.string(),
-    type: z.nativeEnum(TaskType),
-    status: z.nativeEnum(TaskStatus),
+    type: z.enum(TaskType),
+    status: z.enum(TaskStatus),
     input: z.string().nullable(),
     output: z.string().nullable().optional(),
     agencyId: z.string().nullable().optional(),

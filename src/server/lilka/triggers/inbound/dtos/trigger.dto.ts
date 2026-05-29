@@ -76,7 +76,7 @@ export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreate
 export const UpdateTriggerSchema = z
   .object({
     id: z.uuid(),
-    type: z.nativeEnum(TriggerType).optional(),
+    type: z.enum(TriggerType).optional(),
     name: z.string().min(1).nullable().optional(),
     folderPath: z.string().min(1).nullable().optional(),
     agencyId: z.uuid().optional(),
@@ -114,7 +114,7 @@ export const QueryValidateCronInput = z.object({ expression: z.string() });
 
 export const TriggerResponseSchema = z.object({
   id: z.uuid(),
-  type: z.nativeEnum(TriggerType),
+  type: z.enum(TriggerType),
   name: z.string().nullable().optional(),
   folderPath: z.string().nullable().optional(),
   agencyId: z.string(),

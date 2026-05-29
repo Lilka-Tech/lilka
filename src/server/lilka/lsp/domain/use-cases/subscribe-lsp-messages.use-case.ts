@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LspContract } from '../contracts/lsp.contract';
 import { LspEntity } from '../entities/lsp.entity';
 
@@ -7,6 +7,7 @@ import { LspEntity } from '../entities/lsp.entity';
 export class SubscribeLspMessagesUseCase {
   constructor(
     private readonly lsp: LspContract,
+    @InjectPinoLogger(SubscribeLspMessagesUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

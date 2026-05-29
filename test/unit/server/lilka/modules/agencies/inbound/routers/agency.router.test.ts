@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { AgencyFormatter } from '@/server/lilka/agencies/inbound/formatters/agency.formatter';
 import { AgencyRouter } from '@/server/lilka/agencies/inbound/routers/agency.router';
-import { DomainErrorMapper } from '@/server/shared/common/middleware/domain-error.mapper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
-
-const agencyFormatter = new AgencyFormatter();
-const domainErrorMapper = new DomainErrorMapper();
 
 type UseCaseOverrides = {
   queryAgencies?: any;
@@ -19,31 +14,28 @@ type UseCaseOverrides = {
 const buildRouter = (overrides: UseCaseOverrides = {}) =>
   new AgencyRouter(
     createPinoLoggerMock() as any,
-    overrides.queryAgencies ?? ({ execute: async () => [[], null] } as any),
-    overrides.queryAgencyById ?? ({ execute: async () => [null, null] } as any),
-    overrides.createAgency ?? ({ execute: async () => [{}, null] } as any),
-    overrides.updateAgency ?? ({ execute: async () => [null, null] } as any),
-    overrides.deleteAgency ?? ({ execute: async () => [undefined, null] } as any),
-    overrides.writeAgencyOutput ?? ({ execute: async () => [undefined, null] } as any),
-    agencyFormatter,
-    domainErrorMapper,
+    overrides.queryAgencies ?? ({ execute: async () => [] } as any),
+    overrides.queryAgencyById ?? ({ execute: async () => null } as any),
+    overrides.createAgency ?? ({ execute: async () => ({}) } as any),
+    overrides.updateAgency ?? ({ execute: async () => null } as any),
+    overrides.deleteAgency ?? ({ execute: async () => undefined } as any),
   );
 
 describe('AgencyRouter', () => {
   it('delegates queryAgencies to use-case', async () => {
     const mockResult = [{ id: '1', name: 'Test' }] as any[];
     const router = buildRouter({
-      queryAgencies: { execute: async () => [mockResult, null] },
+      queryAgencies: { execute: async () => mockResult },
     });
 
     const result = await router.queryAgencies();
-    expect(result).toEqual(agencyFormatter.toAgencyListResponse(mockResult));
+    expect(result).toEqual(mockResult);
   });
 
   it('delegates createAgency to use-case', async () => {
     const input = { name: 'New', description: 'desc', outputPath: '/out' };
     const router = buildRouter({
-      createAgency: { execute: async (data: any) => [{ ...data, id: '1' }, null] },
+      createAgency: { execute: async (data: any) => ({ ...data, id: '1' }) },
     });
 
     const result = await router.createAgency(input as any);

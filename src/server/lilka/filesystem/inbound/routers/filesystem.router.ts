@@ -13,32 +13,34 @@ import { ReadFileBinaryUseCase } from '../../domain/use-cases/read-file-binary.u
 import { RestoreFilesystemStateUseCase } from '../../domain/use-cases/restore-filesystem-state.use-case';
 import { SearchFilesUseCase } from '../../domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from '../../domain/use-cases/write-file.use-case';
-import {
+import type {
   CopyPathInput,
-  CopyPathSchema,
   CreateDirectoryInput,
-  CreateDirectorySchema,
   DeleteDirectoryInput,
-  DeleteDirectorySchema,
   DeleteFileInput,
-  DeleteFileSchema,
   DiffFilesInput,
+  GetFileStatInput,
+  ListDirectoryInput,
+  MovePathInput,
+  ReadFileInput,
+  RestoreFilesystemStateInput,
+  SearchFilesInput,
+  WriteFileInput,
+} from '../dtos/filesystem.dto';
+import {
+  CopyPathSchema,
+  CreateDirectorySchema,
+  DeleteDirectorySchema,
+  DeleteFileSchema,
   DiffFilesSchema,
   FilesystemListResponseSchema,
   FilesystemResponseSchema,
-  GetFileStatInput,
   GetFileStatSchema,
-  ListDirectoryInput,
   ListDirectorySchema,
-  MovePathInput,
   MovePathSchema,
-  ReadFileInput,
   ReadFileSchema,
-  RestoreFilesystemStateInput,
   RestoreFilesystemStateSchema,
-  SearchFilesInput,
   SearchFilesSchema,
-  WriteFileInput,
   WriteFileSchema,
 } from '../dtos/filesystem.dto';
 

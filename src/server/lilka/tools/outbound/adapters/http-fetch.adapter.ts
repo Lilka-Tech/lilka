@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
@@ -8,6 +8,7 @@ import type { HttpFetchOptions, HttpFetchResponse } from '../../domain/types/too
 @Injectable()
 export class HttpFetchAdapter implements HttpFetchContract {
   constructor(
+    @InjectPinoLogger(HttpFetchAdapter.name)
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
   ) {}

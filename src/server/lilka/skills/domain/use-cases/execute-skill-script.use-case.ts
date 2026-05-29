@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillScriptService } from '../services/skill-script.service';
 
 @Injectable()
 export class ExecuteSkillScriptUseCase {
   constructor(
+    @InjectPinoLogger(ExecuteSkillScriptUseCase.name)
     private readonly logger: PinoLogger,
     private readonly skillScriptService: SkillScriptService,
   ) {}

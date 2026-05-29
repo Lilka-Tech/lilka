@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateStepInput,
@@ -23,9 +23,10 @@ import { QueryStepsUseCase } from '../../domain/use-cases/query-steps.use-case';
 import { QueryStepsByAgencyUseCase } from '../../domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from '../../domain/use-cases/update-step.use-case';
 
-@Router({ alias: 'stepRouter' })
+@Router()
 export class StepRouter {
   constructor(
+    @InjectPinoLogger(StepRouter.name)
     private readonly logger: PinoLogger,
     private readonly queryStepsUseCase: QueryStepsUseCase,
     private readonly queryStepByIdUseCase: QueryStepByIdUseCase,

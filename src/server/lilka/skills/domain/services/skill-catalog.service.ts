@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { SkillCatalogSourceContract } from '../contracts/skill-catalog-source.contract';
 import type {
   ExecuteSkillCatalogScriptInput,
@@ -27,6 +27,7 @@ type ReadableSkill = {
 @Injectable()
 export class SkillCatalogService {
   constructor(
+    @InjectPinoLogger(SkillCatalogService.name)
     private readonly logger: PinoLogger,
     @Inject(SKILL_CATALOG_SOURCE)
     private readonly sources: SkillCatalogSourceContract[],

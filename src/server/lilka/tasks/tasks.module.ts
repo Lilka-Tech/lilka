@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
+import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
 import { AgencyContract } from './domain/contracts/agency.contract';
@@ -45,7 +46,7 @@ import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule, MessagesModule],
+  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule, MessagesModule, ImprovementsModule],
 
   providers: [
     TaskRouter,

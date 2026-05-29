@@ -2,14 +2,17 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { PathHelper } from '@server/shared/helpers/path.helper';
 import { ResultHelper } from '@server/shared/helpers/result.helper';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GitServiceContract } from '../../domain/contracts/git-service.contract';
 import type { GitStatusEntity } from '../../domain/entities/git-status.entity';
 import { GitStatusPorcelainParser } from '../helpers/git.helper';
 
 @Injectable()
 export class GitServiceAdapter implements GitServiceContract {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(GitServiceAdapter.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   async getCurrentBranch(cwd: string): Promise<{ branch: string; detached: boolean }> {
     const [result, error] = await ResultHelper.execute(async () => {

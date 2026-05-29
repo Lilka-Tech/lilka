@@ -1,24 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { TriggerWatcherNotifierContract } from '../contracts/trigger-watcher-notifier.contract';
+import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';
 
 @Injectable()
 export class CreateTriggerUseCase {
   constructor(
+    @InjectPinoLogger(CreateTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
-    private readonly triggerWatcherNotifier: TriggerWatcherNotifierContract,
+    private readonly triggerRuntimeNotifier: TriggerRuntimeNotifierContract,
   ) {}
 
   async execute(data: TriggerCreateData): Promise<TriggerEntity> {
     this.logger.info(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
     try {
       const saved = await this.triggerRepository.create(this.normalize(data));
-      this.triggerWatcherNotifier.notifyCreated(saved);
+      this.triggerRuntimeNotifier.notifyCreated(saved);
       this.logger.info(`completed`);
       return saved;
     } catch (error) {

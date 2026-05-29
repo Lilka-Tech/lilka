@@ -1,4 +1,4 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
   type CreateProviderInput,
@@ -14,6 +14,7 @@ import {
   type UpdateProviderInput,
   UpdateProviderSchema,
 } from '@/server/lilka/providers/inbound/dtos/provider.dto';
+import { sanitizeProviderForLog } from '../../domain/services/provider-log-sanitizer.service';
 import { CreateProviderUseCase } from '../../domain/use-cases/create-provider.use-case';
 import { DeleteProviderUseCase } from '../../domain/use-cases/delete-provider.use-case';
 import { QueryProviderByIdUseCase } from '../../domain/use-cases/query-provider-by-id.use-case';
@@ -21,9 +22,10 @@ import { QueryProvidersUseCase } from '../../domain/use-cases/query-providers.us
 import { SyncAllModelsUseCase } from '../../domain/use-cases/sync-all-models.use-case';
 import { UpdateProviderUseCase } from '../../domain/use-cases/update-provider.use-case';
 
-@Router({ alias: 'providerRouter' })
+@Router()
 export class ProviderRouter {
   constructor(
+    @InjectPinoLogger(ProviderRouter.name)
     private readonly logger: PinoLogger,
     private readonly createProviderUseCase: CreateProviderUseCase,
     private readonly deleteProviderUseCase: DeleteProviderUseCase,
@@ -71,7 +73,7 @@ export class ProviderRouter {
     output: ProviderResponseSchema,
   })
   async createProvider(@Input() data: CreateProviderInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
     try {
       const provider = await this.createProviderUseCase.execute(data);
       const result = toProviderResponse(provider);
@@ -88,7 +90,7 @@ export class ProviderRouter {
     output: ProviderResponseSchema.nullable(),
   })
   async updateProvider(@Input() data: UpdateProviderInput) {
-    this.logger.info(`input=${JSON.stringify(data)}`);
+    this.logger.info(`input=${JSON.stringify(sanitizeProviderForLog(data))}`);
     try {
       const provider = await this.updateProviderUseCase.execute(data);
       const result = provider ? toProviderResponse(provider) : null;

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository, type ModelTransactionalRepository } from '../repositories/models.repository';
@@ -18,6 +18,7 @@ type ProviderModelIndex = {
 @Injectable()
 export class SyncProviderModelsUseCase {
   constructor(
+    @InjectPinoLogger(SyncProviderModelsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly modelsRepository: ModelsRepository,
   ) {}

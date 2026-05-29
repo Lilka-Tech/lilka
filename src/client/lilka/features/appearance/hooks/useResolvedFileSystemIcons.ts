@@ -57,7 +57,6 @@ export function useResolvedFileSystemIcons(space: AppearanceSpace, targets: File
   const queryInput = useMemo(
     () => ({
       icons: queryTargets.map((target) => ({
-        space: space === 'default' ? ('code' as const) : space,
         kind: target.isDirectory ? ('folder' as const) : ('file' as const),
         name: target.name,
         path: target.path,
@@ -66,9 +65,9 @@ export function useResolvedFileSystemIcons(space: AppearanceSpace, targets: File
         expanded: target.isExpanded,
       })),
     }),
-    [queryTargets, space],
+    [queryTargets],
   );
-  const iconsQuery = trpc.appearanceRouter.resolveIcons.useQuery(queryInput, {
+  const iconsQuery = trpc.appearanceIconRouter.resolveAppearanceIcons.useQuery(queryInput, {
     enabled: queryInput.icons.length > 0,
     staleTime: 30_000,
   });

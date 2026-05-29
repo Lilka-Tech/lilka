@@ -1,12 +1,13 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemVersioningEntity } from '../entities/filesystem-versioning.entity';
 import { FilesystemVersioningRepository } from '../repositories/filesystem-versioning.repository';
 
 @Injectable()
 export class MarkFailedUseCase {
   constructor(
+    @InjectPinoLogger(MarkFailedUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: FilesystemVersioningRepository,
   ) {}

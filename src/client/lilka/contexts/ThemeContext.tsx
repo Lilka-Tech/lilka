@@ -27,9 +27,9 @@ function readStoredTheme(): Theme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
-  const effectiveColorTheme = trpc.appearanceRouter.getEffectiveColorTheme.useQuery(undefined, { staleTime: 30_000 });
+  const effectiveColorTheme = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { staleTime: 30_000 });
   const appliedTokenNames = useRef<string[]>([]);
-  const colorTheme = effectiveColorTheme.data ?? null;
+  const colorTheme: ResolvedColorTheme | null = effectiveColorTheme.data ? toResolvedColorTheme(effectiveColorTheme.data) : null;
   const activeTheme = colorTheme?.id === BUILTIN_COLOR_THEME_ID ? null : colorTheme;
   const effectiveTheme = activeTheme?.uiTheme === 'vs-light' || activeTheme?.uiTheme === 'hc-light' ? 'light' : activeTheme ? 'dark' : theme;
   const themeTokens = useMemo(() => activeTheme?.tokens ?? {}, [activeTheme?.tokens]);
@@ -75,4 +75,32 @@ export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
   return ctx;
+}
+
+function toResolvedColorTheme(value: unknown): ResolvedColorTheme {
+  const theme = value as {
+    id?: unknown;
+    name?: unknown;
+    description?: unknown;
+    tokens?: unknown;
+    preview?: unknown;
+  };
+  return {
+    id: typeof theme.id === 'string' ? theme.id : BUILTIN_COLOR_THEME_ID,
+    manifestVersion: '1.0',
+    type: 'theme',
+    name: typeof theme.name === 'string' ? theme.name : 'Lilka Theme',
+    description: typeof theme.description === 'string' ? theme.description : undefined,
+    semver: '1.0.0',
+    tokens: isStringRecord(theme.tokens) ? theme.tokens : {},
+    preview: isRecord(theme.preview) ? (theme.preview as ResolvedColorTheme['preview']) : undefined,
+  };
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

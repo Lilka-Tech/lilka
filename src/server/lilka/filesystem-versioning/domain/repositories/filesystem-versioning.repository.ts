@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, type FindOptionsWhere, type Repository } from 'typeorm';
 import { FilesystemVersioningEntity } from '../entities/filesystem-versioning.entity';
 
@@ -10,6 +10,7 @@ export class FilesystemVersioningRepository {
   constructor(
     @InjectRepository(FilesystemVersioningEntity)
     private readonly repository: Repository<FilesystemVersioningEntity>,
+    @InjectPinoLogger(FilesystemVersioningRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

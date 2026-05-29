@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { MessageQueryContract } from '../contracts/message-query.contract';
 import type { TaskExecutionEvent, TaskExecutionMessage } from '../dtos/task-execution.dto';
@@ -10,6 +10,7 @@ import type { StepExecutionRecord } from '../types/task.types';
 @Injectable()
 export class QueryTaskExecutionTimelineUseCase {
   constructor(
+    @InjectPinoLogger(QueryTaskExecutionTimelineUseCase.name)
     private readonly logger: PinoLogger,
     private readonly taskRepository: TaskRepository,
     private readonly messageQuery: MessageQueryContract,
@@ -23,7 +24,7 @@ export class QueryTaskExecutionTimelineUseCase {
       return null;
     }
     const messages = await this.messageQuery.queryTaskHistory(taskId);
-    const events = this.rebuildEvents(task, messages);
+    const events = this.rebuildEvents(task);
     const result = {
       task,
       messages,
@@ -34,18 +35,11 @@ export class QueryTaskExecutionTimelineUseCase {
     return result;
   }
 
-  private rebuildEvents(task: TaskEntity, messages: TaskExecutionMessage[]): TaskExecutionEvent[] {
+  private rebuildEvents(task: TaskEntity): TaskExecutionEvent[] {
     const events: Array<Omit<TaskExecutionEvent, 'sequence'>> = [];
     const records = this.sortStepExecutions(task.stepExecutions ?? []);
-    const recordsByStep = new Map<string, StepExecutionRecord[]>();
-    for (const record of records) recordsByStep.set(record.stepId, [...(recordsByStep.get(record.stepId) ?? []), record]);
-
     for (const record of records) {
       events.push(this.stepStartedEvent(task.id, record));
-
-      for (const message of this.messagesForRecord(record, recordsByStep.get(record.stepId) ?? [], messages)) {
-        events.push(...this.messageEvents(task.id, record, message));
-      }
 
       if (record.status === 'completed') events.push(this.stepCompletedEvent(task.id, record));
       if (record.status === 'failed') events.push(this.stepFailedEvent(task.id, record));
@@ -75,34 +69,6 @@ export class QueryTaskExecutionTimelineUseCase {
       if (Number.isFinite(leftDate) && Number.isFinite(rightDate) && leftDate !== rightDate) return leftDate - rightDate;
       return (left.attempt ?? 1) - (right.attempt ?? 1);
     });
-  }
-
-  private messagesForRecord(record: StepExecutionRecord, siblingRecords: StepExecutionRecord[], messages: TaskExecutionMessage[]): TaskExecutionMessage[] {
-    const stepMessages = messages.filter((message) => message.stepId === record.stepId);
-    if (siblingRecords.length <= 1) return stepMessages;
-
-    const startedAt = Date.parse(record.startedAt ?? '');
-    const completedAt = Date.parse(record.completedAt ?? '');
-    const nextStartedAt = this.nextStartedAt(record, siblingRecords);
-    const upperBound = Number.isFinite(completedAt) ? completedAt : nextStartedAt;
-    if (!Number.isFinite(startedAt)) return [];
-
-    return stepMessages.filter((message) => {
-      const messageTime = message.createdAt.getTime();
-      return messageTime >= startedAt && (!Number.isFinite(upperBound) || messageTime < upperBound);
-    });
-  }
-
-  private nextStartedAt(record: StepExecutionRecord, siblingRecords: StepExecutionRecord[]): number {
-    const startedAt = Date.parse(record.startedAt ?? '');
-    if (!Number.isFinite(startedAt)) return Number.NaN;
-
-    const next = siblingRecords
-      .map((sibling) => Date.parse(sibling.startedAt ?? ''))
-      .filter((value) => Number.isFinite(value) && value > startedAt)
-      .sort((left, right) => left - right)[0];
-
-    return next ?? Number.NaN;
   }
 
   private taskError(task: TaskEntity): string {
@@ -135,7 +101,6 @@ export class QueryTaskExecutionTimelineUseCase {
       source: 'step',
       kind: 'step.completed',
       type: 'step-done',
-      output: record.output ?? undefined,
       attempt: record.attempt,
       createdAt: record.completedAt ?? record.startedAt ?? new Date().toISOString(),
     };
@@ -155,50 +120,5 @@ export class QueryTaskExecutionTimelineUseCase {
       attempt: record.attempt,
       createdAt: record.completedAt ?? record.startedAt ?? new Date().toISOString(),
     };
-  }
-
-  private messageEvents(taskId: string, record: StepExecutionRecord, message: TaskExecutionMessage): Array<Omit<TaskExecutionEvent, 'sequence'>> {
-    return (message.streamParts ?? []).flatMap((part, index) => {
-      const source = part as Record<string, unknown>;
-      const type = typeof source.type === 'string' ? source.type : 'stream-event';
-      if (type === 'finish' || type === 'finish-step') return [];
-      return [
-        {
-          id: `message-${message.id}-${index}`,
-          taskId,
-          stepId: record.stepId,
-          stepName: record.stepName,
-          agentName: record.agentName ?? undefined,
-          source: 'message' as const,
-          kind: this.messageEventKind(type),
-          type,
-          text: this.textValue(source),
-          textDelta: this.textValue(source),
-          delta: this.textValue(source),
-          toolName: typeof source.toolName === 'string' ? source.toolName : undefined,
-          input: source.input,
-          args: source.input ?? source.args,
-          output: source.output,
-          result: source.output ?? source.result,
-          error: typeof source.error === 'string' ? source.error : undefined,
-          messageId: message.id,
-          createdAt: message.createdAt.toISOString(),
-        },
-      ];
-    });
-  }
-
-  private messageEventKind(type: string): string {
-    if (type === 'text-delta') return 'step.message.delta';
-    if (type === 'reasoning-delta') return 'step.message.reasoning';
-    if (type === 'tool-call') return 'step.tool.call';
-    if (type === 'tool-result') return 'step.tool.result';
-    if (type === 'tool-error' || type === 'error') return 'step.message.error';
-    return `step.message.${type}`;
-  }
-
-  private textValue(source: Record<string, unknown>): string | undefined {
-    const value = source.text ?? source.textDelta ?? source.delta;
-    return typeof value === 'string' ? value : undefined;
   }
 }

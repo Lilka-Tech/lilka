@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { SkillExecutionContract } from '../../domain/contracts/skill-execution.contract';
 
 @Injectable()
 export class SkillBashAdapter implements SkillExecutionContract {
   constructor(
+    @InjectPinoLogger(SkillBashAdapter.name)
     private readonly logger: PinoLogger,
     private readonly bashAdapter: BashAdapter,
   ) {}

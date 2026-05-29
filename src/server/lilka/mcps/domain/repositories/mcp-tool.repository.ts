@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { McpToolMapper } from '../../outbound/mappers/mcp-tool.mapper';
 import type { McpDiscoveredTool } from '../contracts/mcp-connection.contract';
@@ -12,6 +12,7 @@ export class McpToolRepository {
   constructor(
     @InjectRepository(McpEntity)
     private readonly repository: Repository<McpEntity>,
+    @InjectPinoLogger(McpToolRepository.name)
     private readonly logger: PinoLogger,
     private readonly mapper: McpToolMapper,
   ) {}

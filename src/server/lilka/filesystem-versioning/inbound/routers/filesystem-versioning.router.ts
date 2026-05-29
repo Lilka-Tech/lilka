@@ -1,15 +1,13 @@
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import type { FilesystemVersioningEntity } from '../../domain/entities/filesystem-versioning.entity';
 import { CreateVersioningUseCase } from '../../domain/use-cases/create-versioning.use-case';
 import { QueryFilesystemVersioningByIdUseCase } from '../../domain/use-cases/query-filesystem-versioning-by-id.use-case';
 import { QueryFilesystemVersioningsUseCase } from '../../domain/use-cases/query-filesystem-versionings.use-case';
+import type { CreateVersioningInput, GetVersionInput, ListVersionsInput } from '../dtos/filesystem-versioning.dto';
 import {
-  CreateVersioningInput,
   CreateVersioningSchema,
-  GetVersionInput,
   GetVersionSchema,
-  ListVersionsInput,
   ListVersionsSchema,
   VersioningListResponseSchema,
   VersioningResponseSchema,
@@ -18,6 +16,7 @@ import {
 @Router()
 export class FilesystemVersioningRouter {
   constructor(
+    @InjectPinoLogger(FilesystemVersioningRouter.name)
     private readonly logger: PinoLogger,
     private readonly createVersioningUseCase: CreateVersioningUseCase,
     private readonly queryFilesystemVersioningsUseCase: QueryFilesystemVersioningsUseCase,

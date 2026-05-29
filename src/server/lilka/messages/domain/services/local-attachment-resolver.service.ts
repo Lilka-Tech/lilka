@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { MimeType } from '@/server/shared/helpers/mime.helper';
@@ -10,6 +10,7 @@ import { FileContentContract } from '../contracts/file-content.contract';
 @Injectable()
 export class LocalAttachmentResolverService {
   constructor(
+    @InjectPinoLogger(LocalAttachmentResolverService.name)
     private readonly logger: PinoLogger,
     private readonly fileContentContract: FileContentContract,
   ) {}

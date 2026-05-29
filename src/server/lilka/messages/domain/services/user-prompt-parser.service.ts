@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { MimeType } from '@/server/shared/helpers/mime.helper';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 
 @Injectable()
 export class UserPromptParserService {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(UserPromptParserService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   parse(prompt: string): ParsedUserPrompt[] {
     this.logger.info(`Parsing user prompt: ${JSON.stringify({ promptLength: prompt.length })}`);

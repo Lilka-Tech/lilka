@@ -1,11 +1,12 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
 
 @Injectable()
 export class DeleteProviderUseCase {
   constructor(
+    @InjectPinoLogger(DeleteProviderUseCase.name)
     private readonly logger: PinoLogger,
     private readonly providersRepository: ProvidersRepository,
   ) {}

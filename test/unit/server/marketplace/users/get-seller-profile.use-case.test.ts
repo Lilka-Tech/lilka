@@ -10,7 +10,7 @@ const noopLogger = {
 
 describe('GetSellerProfileUseCase', () => {
   it('returns seller with listingsCount by id', async () => {
-    const seller = { id: 's1', auth0Id: 'auth0|s1', displayName: 'S' };
+    const seller = { id: 's1', externalIdentity: 'auth0|s1', displayName: 'S' };
     const repo = {
       findById: async (id: string) => (id === 's1' ? seller : null),
     } as any;
@@ -24,7 +24,7 @@ describe('GetSellerProfileUseCase', () => {
   });
 
   it('returns seller with zero listingsCount when lookup reports zero', async () => {
-    const seller = { id: 's2', auth0Id: 'auth0|s2', displayName: 'S2' };
+    const seller = { id: 's2', externalIdentity: 'auth0|s2', displayName: 'S2' };
     const repo = {
       findById: async () => seller,
     } as any;

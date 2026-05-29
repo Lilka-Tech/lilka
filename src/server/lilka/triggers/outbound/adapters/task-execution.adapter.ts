@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
@@ -9,6 +9,7 @@ import { TaskExecutionContract } from '../../domain/contracts/task-execution.con
 @Injectable()
 export class TaskExecutionAdapter implements TaskExecutionContract {
   constructor(
+    @InjectPinoLogger(TaskExecutionAdapter.name)
     private readonly logger: PinoLogger,
     private readonly createTaskUseCase: CreateTaskUseCase,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,

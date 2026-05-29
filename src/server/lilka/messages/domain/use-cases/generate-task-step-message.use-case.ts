@@ -1,6 +1,10 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
+import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
+import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type {
   AssistantGenerationResult,
   LocalAttachmentRef,
@@ -15,6 +19,7 @@ import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
+import { MessageStreamService } from '../services/message-stream.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
@@ -30,6 +35,10 @@ export class GenerateTaskStepMessageUseCase {
     private readonly promptDirectiveResolver: PromptDirectiveResolverService,
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
+    private readonly messageStream: MessageStreamService,
+    private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
+    private readonly createImprovementSignalUseCase: CreateImprovementSignalUseCase,
+    @InjectPinoLogger(GenerateTaskStepMessageUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
@@ -95,6 +104,11 @@ export class GenerateTaskStepMessageUseCase {
         attachmentParts: attachmentParts.length,
       })}`,
     );
+    const memoryContext = await this.buildMemoryContextUseCase.execute({
+      agentId: step.agentId,
+      conversationId: null,
+      query: input.input,
+    });
 
     try {
       resultStream = this.aiContract.generateStream({
@@ -104,18 +118,37 @@ export class GenerateTaskStepMessageUseCase {
         history: [],
         model,
         context: input.context,
+        memoryContext,
         taskId: input.taskId,
         abortSignal: input.abortSignal,
       });
 
       const generation = await this.streamCollector.collect(
         resultStream,
-        (chunk) => input.onChunk?.(chunk),
+        (chunk) => {
+          this.messageStream.publishTaskChunk(input.taskId, input.stepId, chunk);
+          input.onChunk?.(chunk);
+        },
         (text) => {
           partialText += text;
         },
       );
       const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, generation);
+      await this.createImprovementSignalUseCase.execute({
+        type: ImprovementSignalType.EXECUTION_RESULT,
+        scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,
+        scopeId: step.agentId ?? null,
+        content: generation.text || 'Task step generation completed.',
+        source: 'message.generateTaskStepMessage',
+        taskId: input.taskId,
+        stepId: input.stepId,
+        messageId: assistantMessage.id,
+        metadata: {
+          usage: generation.usage ?? null,
+          finishReason: generation.finishReason ?? null,
+          inputSource: input.inputSource ?? null,
+        },
+      });
       assistantPersisted = true;
 
       this.logger.info(

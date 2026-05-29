@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { OPENROUTER_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { BulkUpdateCapabilitiesUseCase, type ModelCapabilityUpdate } from '../../domain/use-cases/bulk-update-capabilities.use-case';
@@ -25,6 +25,7 @@ interface OpenRouterResponse {
 @Injectable()
 export class ModelCapabilitySeed {
   constructor(
+    @InjectPinoLogger(ModelCapabilitySeed.name)
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
     private readonly queryModelsUseCase: QueryModelsUseCase,

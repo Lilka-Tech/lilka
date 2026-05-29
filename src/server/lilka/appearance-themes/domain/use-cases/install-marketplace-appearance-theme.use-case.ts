@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AppearanceThemeMarketplaceContract } from '../contracts/appearance-theme-marketplace.contract';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';
@@ -10,6 +10,7 @@ export class InstallMarketplaceAppearanceThemeUseCase {
   constructor(
     private readonly marketplace: AppearanceThemeMarketplaceContract,
     private readonly themeRepository: AppearanceThemeRepository,
+    @InjectPinoLogger(InstallMarketplaceAppearanceThemeUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 

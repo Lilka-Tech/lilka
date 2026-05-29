@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { TaskExecutionEvent } from '../dtos/task-execution.dto';
 import { TaskEntity } from '../entities/task.entity';
 
@@ -10,7 +10,10 @@ export class TaskLiveEventService {
   private readonly emitter = new EventEmitter();
   private readonly sequences = new Map<string, number>();
 
-  constructor(private readonly logger: PinoLogger) {
+  constructor(
+    @InjectPinoLogger(TaskLiveEventService.name)
+    private readonly logger: PinoLogger,
+  ) {
     this.emitter.setMaxListeners(100);
   }
 

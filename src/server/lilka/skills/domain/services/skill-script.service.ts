@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
@@ -16,6 +16,7 @@ export class SkillScriptService {
   private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
 
   constructor(
+    @InjectPinoLogger(SkillScriptService.name)
     private readonly logger: PinoLogger,
     private readonly repo: SkillRepository,
     private readonly fileRepo: SkillFileRepository,

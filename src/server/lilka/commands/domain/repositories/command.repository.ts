@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { CommandEntity } from '../entities/command.entity';
 
@@ -12,6 +12,7 @@ export class CommandRepository {
   constructor(
     @InjectRepository(CommandEntity)
     private readonly repository: Repository<CommandEntity>,
+    @InjectPinoLogger(CommandRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

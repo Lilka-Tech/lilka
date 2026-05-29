@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
@@ -13,6 +13,7 @@ export class ConversationTitleService {
     private readonly agentService: AgentContract,
     private readonly userSettingsService: UserSettingsContract,
     private readonly conversationService: ConversationContract,
+    @InjectPinoLogger(ConversationTitleService.name)
     private readonly logger: PinoLogger,
   ) {}
 

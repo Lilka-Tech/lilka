@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { AgentEntity } from '../entities/agent.entity';
 import { AgentRepository } from '../repositories/agent.repository';
@@ -7,6 +7,7 @@ import { AgentRepository } from '../repositories/agent.repository';
 @Injectable()
 export class CreateAgentUseCase {
   constructor(
+    @InjectPinoLogger(CreateAgentUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agentRepository: AgentRepository,
   ) {}

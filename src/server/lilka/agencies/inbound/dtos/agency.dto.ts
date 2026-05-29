@@ -1,26 +1,11 @@
 import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
+import { AgencyBaseSchema, CreateAgencySchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { StepResponseSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
-import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
-const AgencyBaseSchema = z
-  .object({
-    id: UuidSchema,
-    name: z.string().min(1),
-    description: z.string().min(1),
-    emoji: z.string().nullable().optional(),
-    outputPath: z.string().nullable().optional(),
-    outputFormat: z.enum(OutputFormat).optional(),
-    parentAgencyId: UuidSchema.nullable().optional(),
-  })
-  .passthrough();
-
-export const CreateAgencySchema = AgencyBaseSchema.omit({ id: true }).extend({
-  outputFormat: z.enum(OutputFormat).optional(),
-});
+export { CreateAgencySchema };
 
 export const UpdateAgencySchema = AgencyBaseSchema.omit({ id: true }).partial().extend({
   id: UuidSchema,
@@ -40,13 +25,26 @@ export const DeleteAgencyResponseSchema = z.object({
 
 const FullAgencySchema = AgencyBaseSchema;
 
+export const AgencyStepSummarySchema = z
+  .object({
+    id: UuidSchema,
+    agencyId: UuidSchema,
+    agentId: UuidSchema.nullable().optional(),
+    subAgencyId: UuidSchema.nullable().optional(),
+    returnToStepId: UuidSchema.nullable().optional(),
+    parentId: UuidSchema.nullable().optional(),
+    name: z.string(),
+    order: z.number().optional(),
+  })
+  .passthrough();
+
 export const AgencyResponseSchema = AgencyBaseSchema.extend({
   parentAgency: z
     .lazy(() => FullAgencySchema)
     .nullable()
     .optional(),
   childAgencies: z.array(z.lazy(() => FullAgencySchema)).optional(),
-  steps: z.array(z.lazy(() => StepResponseSchema)).optional(),
+  steps: z.array(AgencyStepSummarySchema).optional(),
 });
 
 export const AgencyListResponseSchema = z.array(AgencyResponseSchema);

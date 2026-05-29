@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet } from 'ai';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -30,26 +30,17 @@ interface GenerateStreamParams {
   history: MessageEntity[];
   model: ModelEntity;
   context?: WorkspaceContext;
+  memoryContext?: string;
   taskId?: string;
   abortSignal?: AbortSignal;
 }
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
 
-type ReasoningProviderOptions = {
-  providerOptions: {
-    openrouter: {
-      reasoning: {
-        // biome-ignore lint/style/useNamingConvention: OpenRouter expects this provider option name.
-        max_tokens: number;
-      };
-    };
-  };
-};
-
 @Injectable()
 export class AiAdapter implements AiContract {
   constructor(
+    @InjectPinoLogger(AiAdapter.name)
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
     private readonly toolSetBuilderContract: ToolSetBuilderContract,
@@ -73,7 +64,7 @@ export class AiAdapter implements AiContract {
       abortSignal: params.abortSignal,
     })) as ToolSet;
 
-    const result = await this.buildStreamResult(agent, settings, message, model, tools, params.context);
+    const result = await this.buildStreamResult(agent, settings, message, model, tools, params.context, params.memoryContext);
     this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
     const state = this.aiStreamMapper.createState();
@@ -179,34 +170,45 @@ export class AiAdapter implements AiContract {
     model: ModelEntity,
     tools: ToolSet,
     context?: WorkspaceContext,
+    memoryContext?: string,
   ) {
-    const systemPrompt = [agent.systemPrompt || '', await this.formatProgressiveInstructions(agent), this.formatWorkspaceContext(context)]
+    const systemPrompt = [
+      agent.systemPrompt || '',
+      await this.formatProgressiveInstructions(agent),
+      this.formatMemoryContext(memoryContext),
+      this.formatWorkspaceContext(context),
+    ]
       .filter(Boolean)
       .join('\n\n');
     return this.aiStreamMapper.buildStreamResult({
       settings,
       model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
-      providerOptions: this.buildProviderOptions(model),
+      providerOptions: this.buildProviderOptions(model, agent),
       systemPrompt,
       messages: message,
       tools,
     });
   }
 
-  private buildProviderOptions(model: ModelEntity): ReasoningProviderOptions | Record<string, never> {
+  private buildProviderOptions(model: ModelEntity, agent?: AgentEntity): Record<string, unknown> {
+    const options: Record<string, unknown> = {};
     const providerName = model.provider?.name?.toLowerCase();
-    if (providerName !== 'openrouter' || !this.isReasoningModel(model.name)) return {};
 
-    return {
-      providerOptions: {
-        openrouter: {
-          reasoning: {
-            // biome-ignore lint/style/useNamingConvention: OpenRouter expects this provider option name.
-            max_tokens: 256,
-          },
-        },
-      },
-    };
+    if (providerName === 'openrouter' && this.isReasoningModel(model.name)) {
+      options.providerOptions = {
+        ...(options.providerOptions as Record<string, unknown> | undefined),
+        openrouter: { reasoning: { max_tokens: 256 } },
+      };
+    }
+
+    if (agent?.reasoningEffort != null) {
+      const existing = (options.providerOptions ?? {}) as Record<string, unknown>;
+      existing.openai = { ...((existing.openai as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
+      existing.anthropic = { ...((existing.anthropic as Record<string, unknown>) ?? {}), reasoningEffort: agent.reasoningEffort };
+      options.providerOptions = existing;
+    }
+
+    return options;
   }
 
   private getToolCallPermissions(agent: AgentEntity): ToolCallPermissionEntity[] {
@@ -336,6 +338,12 @@ export class AiAdapter implements AiContract {
   private formatWorkspaceContext(context?: WorkspaceContext): string {
     if (!context?.currentPath) return '';
     return `\n\nContexto do workspace:\n- Diretório atual do usuário: ${context.currentPath}`;
+  }
+
+  private formatMemoryContext(memoryContext?: string): string {
+    const trimmed = memoryContext?.trim();
+    if (!trimmed) return '';
+    return `Contexto de memória:\n${trimmed}`;
   }
 
   private async formatProgressiveInstructions(agent: AgentEntity): Promise<string> {

@@ -13,7 +13,7 @@ export const McpSchemas = createEntitySchemas(McpEntity, {
 
 export const CreateMcpSchema = z.object({
   name: z.string().min(1),
-  transport: z.nativeEnum(McpTransport),
+  transport: z.enum(McpTransport),
   command: z.string().optional(),
   args: z.array(z.string()).optional(),
   url: z.string().url().optional(),

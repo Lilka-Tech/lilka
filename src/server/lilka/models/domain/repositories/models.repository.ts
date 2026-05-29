@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
 import { ModelEntity } from '../entities/model.entity';
 
@@ -38,6 +38,7 @@ export class ModelsRepository {
   constructor(
     @InjectRepository(ModelEntity)
     private readonly repo: Repository<ModelEntity>,
+    @InjectPinoLogger(ModelsRepository.name)
     private readonly logger: PinoLogger,
   ) {}
 

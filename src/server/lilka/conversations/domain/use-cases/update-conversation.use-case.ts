@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
@@ -8,6 +8,7 @@ import { ConversationRepository } from '../repositories/conversation.repository'
 @Injectable()
 export class UpdateConversationUseCase {
   constructor(
+    @InjectPinoLogger(UpdateConversationUseCase.name)
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
   ) {}

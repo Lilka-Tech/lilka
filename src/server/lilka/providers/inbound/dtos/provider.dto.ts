@@ -3,7 +3,7 @@ import type { ProviderEntity } from '@/server/lilka/providers/domain/entities/pr
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 
 export const ProviderAuthFieldSchema = z.object({
-  target: z.nativeEnum(AuthFieldTarget),
+  target: z.enum(AuthFieldTarget),
   name: z.string().min(1),
   value: z.string().min(1),
   prefix: z.string().optional(),
@@ -28,7 +28,7 @@ export const QueryProviderByIdSchema = z.uuid();
 export const DeleteProviderSchema = z.uuid();
 
 export const ProviderAuthFieldResponseSchema = z.object({
-  target: z.nativeEnum(AuthFieldTarget),
+  target: z.enum(AuthFieldTarget),
   name: z.string(),
   prefix: z.string().nullable().optional(),
   configured: z.boolean(),

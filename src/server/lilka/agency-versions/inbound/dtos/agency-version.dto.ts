@@ -1,7 +1,7 @@
 import type { UUID } from 'node:crypto';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { AgencyResponseSchema } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AgencyVersionEntity } from '../../domain/entities/agency-version.entity';
 
@@ -55,9 +55,11 @@ const AgencyVersionShallowResponseSchema = AgencyVersionSchemas.full.omit({
   parentAgency: true,
 });
 
+const AgencyVersionAgencySummarySchema = AgencyBaseSchema;
+
 export const AgencyVersionResponseSchema = AgencyVersionSchemas.full.extend({
   parentAgency: z
-    .lazy(() => AgencyResponseSchema)
+    .lazy(() => AgencyVersionAgencySummarySchema)
     .nullable()
     .optional(),
 });

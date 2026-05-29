@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../../shared/helpers/exec.helper';
 import type { SkillCatalogSearchOptions, SkillCatalogSourceContract } from '../../../domain/contracts/skill-catalog-source.contract';
 import { RemoteSkillImportService } from '../../../domain/services/remote-skill-import.service';
@@ -20,6 +20,7 @@ export class SkillRegistryCatalogSourceAdapter implements SkillCatalogSourceCont
   readonly source = 'skillregistry' as const;
 
   constructor(
+    @InjectPinoLogger(SkillRegistryCatalogSourceAdapter.name)
     private readonly logger: PinoLogger,
     private readonly remoteSkillImportService: RemoteSkillImportService,
   ) {}

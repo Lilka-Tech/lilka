@@ -32,7 +32,7 @@ export type HttpFetchMethod = HttpMethod;
 
 export const HttpFetchOptionsSchema = z.object({
   url: z.string(),
-  method: z.nativeEnum(HttpMethod).optional(),
+  method: z.enum(HttpMethod).optional(),
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().optional(),
   timeoutMs: z.number().optional(),

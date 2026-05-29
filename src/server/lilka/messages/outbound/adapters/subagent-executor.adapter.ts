@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type FinishReason, type LanguageModelUsage, type ProviderMetadata, stepCountIs, streamText, type ToolSet } from 'ai';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -34,6 +34,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   private readonly maxSkillContextChars = 5000;
 
   constructor(
+    @InjectPinoLogger(SubagentExecutorAdapter.name)
     private readonly logger: PinoLogger,
     private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderContract,
@@ -125,6 +126,14 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
       abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
       model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
+      ...(parentAgent?.reasoningEffort != null
+        ? {
+            providerOptions: {
+              openai: { reasoningEffort: parentAgent.reasoningEffort },
+              anthropic: { reasoningEffort: parentAgent.reasoningEffort },
+            },
+          }
+        : {}),
       system: await this.buildSystemPrompt(systemPrompt, parentAgent),
       messages: [{ role: 'user', content: prompt }],
       tools,

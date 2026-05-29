@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotRepository } from '@/server/lilka/filesystem/domain/repositories/filesystem-snapshot.repository';
 import { FilesystemSnapshotStorageContract } from '../../domain/contracts/filesystem-snapshot-storage.contract';
 import { FilesystemVersioningEntity } from '../../domain/entities/filesystem-versioning.entity';
@@ -9,6 +9,7 @@ import { FilesystemVersioningRepository } from '../../domain/repositories/filesy
 @Injectable()
 export class FilesystemSnapshotStorageAdapter implements FilesystemSnapshotStorageContract {
   constructor(
+    @InjectPinoLogger(FilesystemSnapshotStorageAdapter.name)
     private readonly logger: PinoLogger,
     private readonly snapshotRepository: FilesystemSnapshotRepository,
     private readonly versioningRepository: FilesystemVersioningRepository,

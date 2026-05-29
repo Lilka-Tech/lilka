@@ -1,27 +1,28 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
+import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
-import { TriggerWatcherNotifierContract } from './domain/contracts/trigger-watcher-notifier.contract';
+import { TriggerRuntimeNotifierContract } from './domain/contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from './domain/entities/trigger.entity';
 import { TriggerRepository } from './domain/repositories/trigger.repository';
 import { ChangeTriggerStatusUseCase } from './domain/use-cases/change-trigger-status.use-case';
 import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case';
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
+import { FireCronTriggerUseCase } from './domain/use-cases/fire-cron-trigger.use-case';
+import { FireFileWatchTriggerUseCase } from './domain/use-cases/fire-file-watch-trigger.use-case';
 import { FireWebhookTriggerUseCase } from './domain/use-cases/fire-webhook-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
-import { TriggerCronAdapter } from './outbound/adapters/trigger-cron.adapter';
-import { TriggerWatcherAdapter } from './outbound/adapters/trigger-watcher.adapter';
-import { TriggerWatcherNotifierAdapter } from './outbound/adapters/trigger-watcher-notifier.adapter';
-
+import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-runtime-registration.adapter';
 import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule],
+  imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule],
   providers: [
     TriggerRouter,
     TriggerRepository,
@@ -32,13 +33,14 @@ import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
     FireWebhookTriggerUseCase,
-    TriggerWatcherAdapter,
-    TriggerCronAdapter,
+    FireFileWatchTriggerUseCase,
+    FireCronTriggerUseCase,
+    TriggerRuntimeRegistrationAdapter,
     TaskExecutionAdapter,
     WebhookRouteAdapter,
     {
-      provide: TriggerWatcherNotifierContract,
-      useClass: TriggerWatcherNotifierAdapter,
+      provide: TriggerRuntimeNotifierContract,
+      useExisting: TriggerRuntimeRegistrationAdapter,
     },
     {
       provide: TaskExecutionContract,
@@ -53,6 +55,8 @@ import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
     FireWebhookTriggerUseCase,
+    FireFileWatchTriggerUseCase,
+    FireCronTriggerUseCase,
   ],
 })
 export class TriggersModule {}

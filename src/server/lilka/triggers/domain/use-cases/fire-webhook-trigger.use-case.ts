@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 
@@ -12,6 +12,7 @@ export interface FireWebhookTriggerResult {
 @Injectable()
 export class FireWebhookTriggerUseCase {
   constructor(
+    @InjectPinoLogger(FireWebhookTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,

@@ -1,6 +1,6 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
 import { FilesystemWatcherEntity } from '../entities/filesystem-watcher.entity';
 import { FilesystemWatcherRepository } from '../repositories/filesystem-watcher.repository';
@@ -8,6 +8,7 @@ import { FilesystemWatcherRepository } from '../repositories/filesystem-watcher.
 @Injectable()
 export class UpdateWatcherUseCase {
   constructor(
+    @InjectPinoLogger(UpdateWatcherUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: FilesystemWatcherRepository,
   ) {}

@@ -6,6 +6,7 @@ import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/cr
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
@@ -47,6 +48,7 @@ describe('Task execution flow integration', () => {
   let executeTask: ExecuteTaskUseCase;
   let taskRepository: TaskRepository;
   let taskLiveEvents: TaskLiveEventService;
+  let messageStream: MessageStreamService;
   let ai: ScenarioAiContract;
 
   beforeAll(async () => {
@@ -70,6 +72,7 @@ describe('Task execution flow integration', () => {
     executeTask = app.get(ExecuteTaskUseCase);
     taskRepository = app.get(TaskRepository);
     taskLiveEvents = app.get(TaskLiveEventService);
+    messageStream = app.get(MessageStreamService);
   });
 
   afterAll(async () => {
@@ -150,15 +153,35 @@ describe('Task execution flow integration', () => {
 
     const task = await taskRepository.create({ type: 'agency', agencyId: agency!.id, input: 'ideia base' });
     const progress: any[] = [];
+    const messageChunks: any[] = [];
     const collectProgress = (async () => {
       for await (const chunk of taskLiveEvents.subscribe(task!.id)) {
         progress.push(chunk);
         if (chunk.type === 'done' || chunk.type === 'error') break;
       }
     })();
+    const collectMessageChunks = (async () => {
+      const iterator = messageStream.subscribeTask(task!.id) as AsyncIterableIterator<any>;
+      try {
+        for await (const chunk of iterator) {
+          messageChunks.push(chunk);
+          if (
+            messageChunks.some((item) => item.type === 'reasoning-delta') &&
+            messageChunks.some((item) => item.type === 'tool-call') &&
+            messageChunks.some((item) => item.type === 'tool-result') &&
+            messageChunks.some((item) => item.type === 'text-delta')
+          ) {
+            break;
+          }
+        }
+      } finally {
+        await iterator.return?.(undefined);
+      }
+    })();
 
     await executeTask.execute(task!.id);
     await collectProgress;
+    await collectMessageChunks;
 
     const saved = await taskRepository.findById(task!.id);
     expect(saved?.status).toBe('completed');
@@ -166,9 +189,13 @@ describe('Task execution flow integration', () => {
     expect(saved?.stepExecutions?.filter((record) => record.stepId === refineStep.id)).toHaveLength(3);
     expect(saved?.stepExecutions?.filter((record) => record.stepId === parallelStep.id)).toHaveLength(2);
     expect(saved?.stepExecutions?.some((record) => record.stepName === 'Sub agency worker')).toBe(true);
-    expect(progress.some((chunk) => chunk.type === 'reasoning')).toBe(true);
-    expect(progress.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'execute_mcp')).toBe(true);
-    expect(progress.some((chunk) => chunk.type === 'tool-result' && chunk.toolName === 'execute_mcp')).toBe(true);
+    expect(progress.some((chunk) => chunk.type === 'reasoning' || chunk.type === 'reasoning-delta')).toBe(false);
+    expect(progress.some((chunk) => chunk.type === 'tool-call')).toBe(false);
+    expect(progress.some((chunk) => chunk.type === 'tool-result')).toBe(false);
+    expect(messageChunks.some((chunk) => chunk.type === 'reasoning-delta')).toBe(true);
+    expect(messageChunks.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'execute_mcp')).toBe(true);
+    expect(messageChunks.some((chunk) => chunk.type === 'tool-result' && chunk.toolName === 'execute_mcp')).toBe(true);
+    expect(messageChunks.some((chunk) => chunk.type === 'text-delta')).toBe(true);
     expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === false && chunk.returnToStepId === parallelStep.id)).toBe(true);
     expect(progress.some((chunk) => chunk.type === 'quality-gate-result' && chunk.passed === true)).toBe(true);
     expect(ai.calls.find((call) => call.agentName === 'Refiner')?.mcpNames).toContain('scenario-mcp');

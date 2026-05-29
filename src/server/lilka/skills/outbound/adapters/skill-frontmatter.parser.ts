@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 export interface FrontmatterResult {
   body: string;
@@ -10,7 +10,10 @@ export interface FrontmatterResult {
 
 @Injectable()
 export class SkillFrontmatterParser {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(
+    @InjectPinoLogger(SkillFrontmatterParser.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   parse(raw: string): FrontmatterResult {
     const match = raw.match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);

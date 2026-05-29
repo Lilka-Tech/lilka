@@ -123,7 +123,7 @@ describe('Listing lifecycle integration', () => {
   });
 
   it('downloads package and increments counter', async () => {
-    const pkg = await downloadPackage.execute(listingId);
+    const pkg = await downloadPackage.execute(listingId, sellerId);
 
     expect(pkg.type).toBe('agent');
     if (pkg.type !== 'agent') throw new Error('Expected agent package');
@@ -135,7 +135,7 @@ describe('Listing lifecycle integration', () => {
   });
 
   it('downloads again — counter increments to 2', async () => {
-    await downloadPackage.execute(listingId);
+    await downloadPackage.execute(listingId, sellerId);
 
     const [listing, listingError] = await getListingById.execute(listingId);
     if (listingError) throw listingError;

@@ -7,11 +7,11 @@ let app: any;
 let userRouter: MarketplaceUserRouter;
 
 const mockContext = {
-  auth0Id: 'auth0|test-user',
+  externalIdentity: 'auth0|test-user',
   displayName: 'Test User',
   email: 'test@example.com',
   avatarUrl: null,
-  sellerId: 'test-seller-id',
+  userId: null,
 };
 
 beforeAll(async () => {

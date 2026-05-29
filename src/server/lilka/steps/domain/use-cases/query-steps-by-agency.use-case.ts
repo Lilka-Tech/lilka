@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { StepEntity } from '../entities/step.entity';
 import { StepRepository } from '../repositories/step.repository';
 import { StepBoundaryService } from '../services/step-boundary.service';
@@ -7,6 +7,7 @@ import { StepBoundaryService } from '../services/step-boundary.service';
 @Injectable()
 export class QueryStepsByAgencyUseCase {
   constructor(
+    @InjectPinoLogger(QueryStepsByAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
   ) {}

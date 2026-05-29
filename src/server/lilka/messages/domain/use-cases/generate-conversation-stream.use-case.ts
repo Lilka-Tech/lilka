@@ -1,8 +1,12 @@
 import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
+import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
@@ -28,6 +32,9 @@ export class GenerateConversationStreamUseCase {
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
     private readonly conversationTitleService: ConversationTitleService,
+    private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
+    private readonly createImprovementSignalUseCase: CreateImprovementSignalUseCase,
+    @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
@@ -100,6 +107,12 @@ export class GenerateConversationStreamUseCase {
     const history = await this.messagesRepository.findHistoryByConversationId(conversationId);
     await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
     this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: history.length })}`);
+    const memoryContext = await this.buildMemoryContextUseCase.execute({
+      agentId: input.agentId,
+      projectId: input.projectId ?? null,
+      conversationId,
+      query: input.userPrompt,
+    });
 
     try {
       resultStream = this.aiContract.generateStream({
@@ -109,6 +122,7 @@ export class GenerateConversationStreamUseCase {
         history,
         model: agent.model,
         context: input.context,
+        memoryContext,
         abortSignal: input.abortSignal,
       });
 
@@ -117,6 +131,20 @@ export class GenerateConversationStreamUseCase {
       });
 
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
+      await this.createImprovementSignalUseCase.execute({
+        type: ImprovementSignalType.EXECUTION_RESULT,
+        scopeType: MemoryScopeType.CONVERSATION,
+        scopeId: conversationId,
+        content: generation.text || 'Conversation generation completed.',
+        source: 'message.generateConversationStream',
+        conversationId,
+        metadata: {
+          agentId: input.agentId,
+          projectId: input.projectId ?? null,
+          usage: generation.usage ?? null,
+          finishReason: generation.finishReason ?? null,
+        },
+      });
 
       assistantPersisted = true;
 
@@ -149,11 +177,9 @@ export class GenerateConversationStreamUseCase {
 
       throw error;
     } finally {
-
       if (resultStream?.return) {
         await resultStream.return(undefined as never);
       }
-
     }
   }
 

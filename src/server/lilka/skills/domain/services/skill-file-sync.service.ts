@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
@@ -8,6 +8,7 @@ import { SkillFilePathPolicy } from './skill-file-path.policy';
 @Injectable()
 export class SkillFileSyncService {
   constructor(
+    @InjectPinoLogger(SkillFileSyncService.name)
     private readonly logger: PinoLogger,
     private readonly repo: SkillRepository,
     private readonly fileRepo: SkillFileRepository,

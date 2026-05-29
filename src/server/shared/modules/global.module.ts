@@ -6,7 +6,7 @@ import { HttpPort } from './http/http.port';
 @Global()
 @Module({
   imports: [EnvModule],
-  providers: [HttpPort],
+  providers: [EnvAdapter, HttpPort],
   exports: [EnvAdapter, HttpPort],
 })
 export class GlobalModule {}

@@ -13,11 +13,11 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
   it('creates user when not found', async () => {
     const store = new Map<string, any>();
     const repo = {
-      findByAuth0Id: async (auth0Id: string) => {
-        for (const u of store.values()) if (u.auth0Id === auth0Id) return u;
+      findByExternalIdentity: async (externalIdentity: string) => {
+        for (const u of store.values()) if (u.externalIdentity === externalIdentity) return u;
         return null;
       },
-      createDraft: (data: any) => ({ id: `user-${store.size + 1}`, ...data }),
+      createDraft: (data: any) => ({ id: `user-${store.size + 1}`, externalIdentity: data.externalIdentity, ...data }),
       save: async (e: any) => {
         store.set(e.id, e);
         return e;
@@ -26,15 +26,15 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
     const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
     const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
     expect(error).toBeNull();
-    expect(user!.auth0Id).toBe('auth0|1');
+    expect(user!.externalIdentity).toBe('auth0|1');
     expect(user!.displayName).toBe('Name');
   });
 
   it('returns existing user without creating', async () => {
-    const existing = { id: 'user-1', auth0Id: 'auth0|1', displayName: 'Existing' } as any;
+    const existing = { id: 'user-1', externalIdentity: 'auth0|1', displayName: 'Existing' } as any;
     let created = false;
     const repo = {
-      findByAuth0Id: async () => existing,
+      findByExternalIdentity: async () => existing,
       createDraft: () => {
         created = true;
         return {};
@@ -49,10 +49,10 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
   });
 
   it('re-fetches on race condition (QueryFailedError)', async () => {
-    const eventualUser = { id: 'user-1', auth0Id: 'auth0|1', displayName: 'Race' } as any;
+    const eventualUser = { id: 'user-1', externalIdentity: 'auth0|1', displayName: 'Race' } as any;
     let findCalls = 0;
     const repo = {
-      findByAuth0Id: async () => {
+      findByExternalIdentity: async () => {
         findCalls++;
         return findCalls === 1 ? null : eventualUser;
       },
@@ -70,7 +70,7 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
 
   it('rethrows non-QueryFailedError from save', async () => {
     const repo = {
-      findByAuth0Id: async () => null,
+      findByExternalIdentity: async () => null,
       createDraft: (data: any) => ({ id: 'user-1', ...data }),
       save: async () => {
         throw new Error('boom');

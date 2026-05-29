@@ -1,17 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { TerminalService } from '../services/terminal.service';
-import type { TerminalSession } from '../types/terminal.types';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { TerminalSession } from '../entities/terminal-session.entity';
+import { TerminalSessionService } from '../services/terminal-session.service';
 
 @Injectable()
 export class GetTerminalSessionUseCase {
   constructor(
-    private readonly terminalService: TerminalService,
+    private readonly terminalSessionService: TerminalSessionService,
+    @InjectPinoLogger(GetTerminalSessionUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
   execute(sessionId: string): TerminalSession | undefined {
     this.logger.debug(`Fetching terminal session ${sessionId}`);
-    return this.terminalService.get(sessionId);
+    return this.terminalSessionService.get(sessionId);
   }
 }

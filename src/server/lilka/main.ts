@@ -4,10 +4,8 @@ import fastifyStatic from '@fastify/static';
 import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
-import { ensureLilkaSqliteSchema } from './database/ensure-lilka-sqlite-schema';
 
 async function bootstrap() {
-  await ensureLilkaSqliteSchema();
   const app = await CreateNestAppHelper.create(AppModule);
   NestShutdownHelper.register(app);
   await registerClientStaticRoutes(app);

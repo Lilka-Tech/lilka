@@ -32,7 +32,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const utils = trpc.useUtils();
 
   // --- Queries ---
-  const tasksQuery = trpc.tasksRouter.queryTasksByAgency.useQuery(
+  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
     { agencyId },
     { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: options.subscribeToVisibleTasks ? AGENCY_KANBAN_STALE_TIME_MS : false },
   );
@@ -42,12 +42,12 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
 
   // --- Mutations ---
-  const retryMutation = trpc.tasksRouter.retryTask.useMutation({
+  const retryMutation = trpc.taskRouter.retryTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
     },
   });
-  const cancelMutation = trpc.tasksRouter.cancelTask.useMutation({
+  const cancelMutation = trpc.taskRouter.cancelTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
     },

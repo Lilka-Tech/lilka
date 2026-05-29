@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
 import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
@@ -7,6 +7,7 @@ import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 @Injectable()
 export class TaskDependencyService {
   constructor(
+    @InjectPinoLogger(TaskDependencyService.name)
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
     private readonly executeTaskUseCase: ExecuteTaskUseCase,

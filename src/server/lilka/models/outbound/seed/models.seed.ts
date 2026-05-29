@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import type { ProviderSeedConfig } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
@@ -17,6 +17,7 @@ type ModelExtractor = (payload: Record<string, unknown>) => string[];
 @Injectable()
 export class ModelsSeed {
   constructor(
+    @InjectPinoLogger(ModelsSeed.name)
     private readonly logger: PinoLogger,
     private readonly httpPort: HttpPort,
     private readonly syncProviderModelsUseCase: SyncProviderModelsUseCase,

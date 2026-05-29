@@ -1,0 +1,137 @@
+import { z } from 'zod';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { MemoryEntryEntity } from '../../domain/entities/memory-entry.entity';
+import type { MemoryScopeSettingEntity } from '../../domain/entities/memory-scope-setting.entity';
+
+const JsonRecordSchema = z.record(z.string(), z.unknown());
+
+export const MemoryScopeSchema = z.object({
+  scopeType: z.enum(MemoryScopeType),
+  scopeId: z.uuid().nullable().optional(),
+});
+
+export const QueryMemoryScopeSettingsSchema = MemoryScopeSchema.partial().optional();
+
+export const UpdateMemoryScopeSettingSchema = MemoryScopeSchema.extend({
+  memoryStrategyId: z.uuid().nullable().optional(),
+  enabled: z.boolean().optional(),
+  maxContextEntries: z.number().int().positive().max(100).optional(),
+  config: JsonRecordSchema.nullable().optional(),
+});
+
+export const QueryMemoriesSchema = MemoryScopeSchema.extend({
+  active: z.boolean().optional(),
+  query: z.string().optional(),
+  take: z.number().int().positive().max(100).optional(),
+});
+
+export const CreateMemorySchema = MemoryScopeSchema.extend({
+  memoryStrategyId: z.uuid().nullable().optional(),
+  title: z.string().min(1).max(200),
+  content: z.string().min(1).max(50_000),
+  tags: z.array(z.string().min(1)).nullable().optional(),
+  metadata: JsonRecordSchema.nullable().optional(),
+  active: z.boolean().optional(),
+  source: z.string().nullable().optional(),
+});
+
+export const UpdateMemorySchema = z.object({
+  id: z.uuid(),
+  memoryStrategyId: z.uuid().nullable().optional(),
+  title: z.string().min(1).max(200).optional(),
+  content: z.string().min(1).max(50_000).optional(),
+  tags: z.array(z.string().min(1)).nullable().optional(),
+  metadata: JsonRecordSchema.nullable().optional(),
+  active: z.boolean().optional(),
+  source: z.string().nullable().optional(),
+});
+
+export const BuildMemoryContextSchema = z.object({
+  userProfileId: z.uuid().nullable().optional(),
+  projectId: z.uuid().nullable().optional(),
+  agencyId: z.uuid().nullable().optional(),
+  agentId: z.uuid().nullable().optional(),
+  skillId: z.uuid().nullable().optional(),
+  conversationId: z.uuid().nullable().optional(),
+  query: z.string().optional(),
+});
+
+export const MemoryResponseSchema = z.object({
+  id: z.uuid(),
+  scopeType: z.enum(MemoryScopeType),
+  scopeId: z.string().nullable(),
+  memoryStrategyId: z.string().nullable(),
+  title: z.string(),
+  content: z.string(),
+  tags: z.array(z.string()).nullable().optional(),
+  metadata: JsonRecordSchema.nullable().optional(),
+  active: z.boolean(),
+  source: z.string().nullable().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export const MemoryListResponseSchema = z.array(MemoryResponseSchema);
+
+export const MemoryScopeSettingResponseSchema = z.object({
+  id: z.uuid(),
+  scopeType: z.enum(MemoryScopeType),
+  scopeId: z.string().nullable(),
+  memoryStrategyId: z.string().nullable(),
+  enabled: z.boolean(),
+  maxContextEntries: z.number(),
+  config: JsonRecordSchema.nullable().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export const MemoryScopeSettingListResponseSchema = z.array(MemoryScopeSettingResponseSchema);
+export const BuildMemoryContextResponseSchema = z.object({ context: z.string() });
+
+export type QueryMemoryScopeSettingsInput = z.infer<typeof QueryMemoryScopeSettingsSchema>;
+export type UpdateMemoryScopeSettingInput = z.infer<typeof UpdateMemoryScopeSettingSchema>;
+export type QueryMemoriesInput = z.infer<typeof QueryMemoriesSchema>;
+export type CreateMemoryInput = z.infer<typeof CreateMemorySchema>;
+export type UpdateMemoryInput = z.infer<typeof UpdateMemorySchema>;
+export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;
+export type MemoryResponse = z.infer<typeof MemoryResponseSchema>;
+export type MemoryScopeSettingResponse = z.infer<typeof MemoryScopeSettingResponseSchema>;
+
+export function toMemoryResponse(entity: MemoryEntryEntity): MemoryResponse {
+  return {
+    id: entity.id,
+    scopeType: entity.scopeType,
+    scopeId: entity.scopeId ?? null,
+    memoryStrategyId: entity.memoryStrategyId ?? null,
+    title: entity.title,
+    content: entity.content,
+    tags: entity.tags ?? null,
+    metadata: entity.metadata ?? null,
+    active: entity.active,
+    source: entity.source ?? null,
+    createdAt: entity.createdAt,
+    updatedAt: entity.updatedAt,
+  };
+}
+
+export function toMemoryListResponse(entities: MemoryEntryEntity[]): MemoryResponse[] {
+  return entities.map((entity) => toMemoryResponse(entity));
+}
+
+export function toMemoryScopeSettingResponse(entity: MemoryScopeSettingEntity): MemoryScopeSettingResponse {
+  return {
+    id: entity.id,
+    scopeType: entity.scopeType,
+    scopeId: entity.scopeId ?? null,
+    memoryStrategyId: entity.memoryStrategyId ?? null,
+    enabled: entity.enabled,
+    maxContextEntries: entity.maxContextEntries,
+    config: entity.config ?? null,
+    createdAt: entity.createdAt,
+    updatedAt: entity.updatedAt,
+  };
+}
+
+export function toMemoryScopeSettingListResponse(entities: MemoryScopeSettingEntity[]): MemoryScopeSettingResponse[] {
+  return entities.map((entity) => toMemoryScopeSettingResponse(entity));
+}
