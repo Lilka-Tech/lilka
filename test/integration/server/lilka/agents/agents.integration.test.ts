@@ -45,15 +45,14 @@ describe('AgentService integration', () => {
   let agentId: string;
 
   it('creates an agent', async () => {
-    const [agent, createErr] = await createAgent.execute({
+    const agent = await createAgent.execute({
       name: 'TestAgent',
       description: 'A test agent',
       systemPrompt: 'You are a helper',
     });
-    expect(createErr).toBeNull();
-    expect(agent!.id).toBeDefined();
-    expect(agent!.name).toBe('TestAgent');
-    agentId = agent!.id;
+    expect(agent.id).toBeDefined();
+    expect(agent.name).toBe('TestAgent');
+    agentId = agent.id;
   });
 
   it('queries agents', async () => {
@@ -62,22 +61,19 @@ describe('AgentService integration', () => {
   });
 
   it('queries agent by id with relations', async () => {
-    const [found, findErr] = await queryAgentById.execute(agentId);
-    expect(findErr).toBeNull();
+    const found = await queryAgentById.execute(agentId);
     expect(found).not.toBeNull();
-    expect(found!.name).toBe('TestAgent');
+    expect(found.name).toBe('TestAgent');
   });
 
   it('updates an agent', async () => {
-    const updated = await updateAgent.execute({ id: agentId, name: 'UpdatedAgent' });
+    const updated = await updateAgent.execute(agentId, { name: 'UpdatedAgent' });
     expect(updated).not.toBeNull();
-    expect(updated!.name).toBe('UpdatedAgent');
+    expect(updated.name).toBe('UpdatedAgent');
   });
 
   it('deletes an agent', async () => {
     await deleteAgent.execute(agentId);
-    const [found, findErr] = await queryAgentById.execute(agentId);
-    expect(findErr).toBeNull();
-    expect(found).toBeNull();
+    await expect(queryAgentById.execute(agentId)).rejects.toThrow();
   });
 });

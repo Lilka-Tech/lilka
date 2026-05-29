@@ -6,7 +6,7 @@ describe('QueryAgentsUseCase', () => {
     let called = false;
 
     const repositoryMock = {
-      findAll: async () => {
+      findAllAgents: async () => {
         called = true;
         return [];
       },
@@ -18,7 +18,7 @@ describe('QueryAgentsUseCase', () => {
       error: () => {},
     };
 
-    const useCase = new QueryAgentsUseCase(repositoryMock as any, loggerMock as any);
+    const useCase = new QueryAgentsUseCase(loggerMock as any, repositoryMock as any);
 
     const result = await useCase.execute();
 

@@ -14,7 +14,7 @@ class StubHttpFetch implements HttpFetchContract {
     body: 'ok',
   });
 
-  async fetch(options: HttpFetchOptions): Promise<Result<HttpFetchResponse>> {
+  async fetch(options: HttpFetchOptions, _abortSignal?: AbortSignal): Promise<Result<HttpFetchResponse>> {
     this.lastOptions = options;
     return this.response;
   }

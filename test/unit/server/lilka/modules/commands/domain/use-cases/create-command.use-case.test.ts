@@ -4,11 +4,11 @@ import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/c
 const loggerStub = { info: () => {} } as any;
 
 describe('CreateCommandUseCase', () => {
-  it('creates a command with agent relation and publishes event', async () => {
+  it('creates a command via repository', async () => {
     let savedData: any;
 
     const useCase = new CreateCommandUseCase(loggerStub, {
-      create: async (data: any) => {
+      createCommand: async (data: any) => {
         savedData = data;
         return { ...data, id: 'cmd-1' };
       },
@@ -20,8 +20,8 @@ describe('CreateCommandUseCase', () => {
       agentId: 'agent-1',
     });
 
-    expect(savedData.agent.id).toBe('agent-1');
     expect(savedData.name).toBe('Test');
+    expect(savedData.agentId).toBe('agent-1');
     expect(result.id).toBe('cmd-1');
   });
 });

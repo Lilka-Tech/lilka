@@ -11,7 +11,7 @@ import {
   LILKA_DEFAULT_THEME_TOKENS,
   MarketplaceAppearanceExtensionSchema,
 } from '@/server/shared/schemas/appearance-schemas';
-import { MarketplaceListingTypeSchema } from '@/server/shared/schemas/marketplace-artifact-schemas';
+import { ListingType } from '@/server/shared/enums/marketplace/listing-type.enum';
 
 describe('appearance marketplace schemas', () => {
   test('accepts a valid theme artifact', () => {
@@ -113,7 +113,8 @@ describe('appearance marketplace schemas', () => {
   });
 
   test('accepts all marketplace listing types', () => {
-    expect(MarketplaceListingTypeSchema.options).toEqual(['agency', 'agent', 'skill', 'theme', 'iconTheme']);
+    const types = Object.values(ListingType);
+    expect(types).toEqual(['agency', 'agent', 'skill', 'theme', 'iconTheme']);
   });
 
   test('defaults appearance settings to built-in color and icon themes', () => {

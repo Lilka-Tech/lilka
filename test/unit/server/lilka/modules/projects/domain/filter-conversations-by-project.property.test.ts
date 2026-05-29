@@ -37,29 +37,16 @@ interface InMemoryConversation {
 
 /**
  * Creates an in-memory ConversationRepository mock that supports
- * the `findAll(options?: { projectId?: string })` signature used by
+ * the `findAll()` and `findAllByProjectId(projectId)` signatures used by
  * QueryConversationsUseCase.
  */
 function createInMemoryConversationRepository(conversations: InMemoryConversation[]) {
   return {
-    findAll: async (options?: { projectId?: string }): Promise<ConversationEntity[]> => {
-      if (options?.projectId) {
-        return conversations.filter((c) => c.projectId === options.projectId) as unknown as ConversationEntity[];
-      }
+    findAll: async (): Promise<ConversationEntity[]> => {
       return conversations as unknown as ConversationEntity[];
     },
-    findById: async (id: string): Promise<ConversationEntity | null> => {
-      const found = conversations.find((c) => c.id === id);
-      return (found as unknown as ConversationEntity) ?? null;
-    },
-    create: async (): Promise<ConversationEntity> => {
-      throw new Error('Not implemented for this test');
-    },
-    update: async (): Promise<void> => {
-      throw new Error('Not implemented for this test');
-    },
-    delete: async (): Promise<void> => {
-      throw new Error('Not implemented for this test');
+    findAllByProjectId: async (projectId: string): Promise<ConversationEntity[]> => {
+      return conversations.filter((c) => c.projectId === projectId) as unknown as ConversationEntity[];
     },
   } as any;
 }

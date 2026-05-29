@@ -137,7 +137,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
 
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
-  const { HttpModule } = require('@/server/shared/common/http.module');
+  const { GlobalModule } = require('@/server/shared/modules/global.module');
   const { WorkspaceToolsProvider } = require('@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider');
   const { WorkspaceToolsPermissionsSeed } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
   const { ProvidersSeed } = require('@/server/lilka/providers/outbound/seed/provider.seed');
@@ -177,7 +177,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
         autoLoadEntities: true,
       }),
 
-      HttpModule,
+      GlobalModule,
       LoggerModule.forRoot({
         pinoHttp: {
           transport: { target: 'pino-pretty', options: { singleLine: true } },

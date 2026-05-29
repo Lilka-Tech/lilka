@@ -3,37 +3,45 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
-describe('AiPort', () => {
-  it('throws for unsupported provider without base URL', () => {
-    const port = new AiPort(createPinoLoggerMock() as any);
+function createMockCustomFactory() {
+  return {
+    create: (params: any) => ({ modelId: params.modelName, provider: params.providerName }) as any,
+  };
+}
 
-    expect(() =>
-      port.getModelInstance({
-        name: 'test-model',
-        provider: { name: 'unknown', apiKey: '' },
-      } as any),
-    ).toThrow('not supported');
+describe('AiPort', () => {
+  it('delegates to custom factory for unsupported provider', () => {
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+
+    const model = port.getModelInstance({
+      name: 'test-model',
+      provider: { name: 'unknown', apiKey: '', authFields: [] },
+    } as any);
+
+    expect(model).toBeDefined();
+    expect((model as any).provider).toBe('unknown');
   });
 
   it('creates custom OpenAI-compatible models for unknown providers with base URL', () => {
-    const port = new AiPort(createPinoLoggerMock() as any);
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
 
     const model = port.getModelInstance({
       name: 'test-model',
       provider: {
         name: 'unknown',
+        apiKey: 'key',
         baseUrl: 'http://test',
         authFields: [{ target: 'header', name: 'x-api-key', value: 'key' }],
       },
-    });
+    } as any);
 
     expect(model).toBeDefined();
-    expect((model as { modelId: string }).modelId).toBe('test-model');
+    expect((model as any).modelId).toBe('test-model');
   });
 
   it('has a factory entry for every ProviderName enum value', () => {
-    const port = new AiPort(createPinoLoggerMock() as any);
-    const factoryMap = (port as any).factoryMap as Record<string, unknown>;
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
     const allProviders = Object.values(ProviderName);
 
     for (const provider of allProviders) {
@@ -43,8 +51,8 @@ describe('AiPort', () => {
   });
 
   it('factory map contains no extra keys beyond ProviderName values', () => {
-    const port = new AiPort(createPinoLoggerMock() as any);
-    const factoryMap = (port as any).factoryMap as Record<string, unknown>;
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
     const allProviderValues = new Set(Object.values(ProviderName) as string[]);
     const factoryKeys = Object.keys(factoryMap);
 
@@ -54,8 +62,8 @@ describe('AiPort', () => {
   });
 
   it('factory map size matches ProviderName enum size', () => {
-    const port = new AiPort(createPinoLoggerMock() as any);
-    const factoryMap = (port as any).factoryMap as Record<string, unknown>;
+    const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
+    const factoryMap = (port as any).providerFactories as Record<string, unknown>;
     const allProviders = Object.values(ProviderName);
 
     expect(Object.keys(factoryMap).length).toBe(allProviders.length);

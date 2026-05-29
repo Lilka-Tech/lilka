@@ -9,17 +9,15 @@ describe('QueryAgenciesUseCase', () => {
     } as any;
 
     const useCase = new QueryAgenciesUseCase(createPinoLoggerMock() as any, repo);
-    const [result, err] = await useCase.execute();
+    const result = await useCase.execute();
 
-    expect(err).toBeNull();
     expect(result).toEqual([{ id: 'a1' }, { id: 'a2' }] as any);
   });
 
   it('returns empty array when repository has no agencies', async () => {
     const repo = { findAll: async () => [] } as any;
     const useCase = new QueryAgenciesUseCase(createPinoLoggerMock() as any, repo);
-    const [result, err] = await useCase.execute();
-    expect(err).toBeNull();
+    const result = await useCase.execute();
     expect(result).toEqual([]);
   });
 });

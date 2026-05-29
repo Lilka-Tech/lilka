@@ -6,6 +6,7 @@ describe('DeleteProviderUseCase', () => {
     const captured: { id: string | null } = { id: null };
     const loggerMock = { setContext: () => {}, info: () => {} };
     const repoMock = {
+      findById: async () => null,
       delete: async (id: string) => {
         captured.id = id;
       },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GetOrCreateMarketplaceUserUseCase } from '@server/marketplace/users/domain/use-cases/get-or-create-marketplace-user.use-case';
+import { GetOrCreateUserUseCase } from '@server/api/users/domain/use-cases/get-or-create-user.use-case';
 import { QueryFailedError } from 'typeorm';
 
 const noopLogger = {
@@ -9,7 +9,7 @@ const noopLogger = {
   error: () => {},
 } as any;
 
-describe('GetOrCreateMarketplaceUserUseCase', () => {
+describe('GetOrCreateUserUseCase', () => {
   it('creates user when not found', async () => {
     const store = new Map<string, any>();
     const repo = {
@@ -17,17 +17,16 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
         for (const u of store.values()) if (u.externalIdentity === externalIdentity) return u;
         return null;
       },
-      createDraft: (data: any) => ({ id: `user-${store.size + 1}`, externalIdentity: data.externalIdentity, ...data }),
+      create: (data: any) => ({ id: `user-${store.size + 1}`, externalIdentity: data.externalIdentity, ...data }),
       save: async (e: any) => {
         store.set(e.id, e);
         return e;
       },
     } as any;
-    const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
-    expect(error).toBeNull();
-    expect(user!.externalIdentity).toBe('auth0|1');
-    expect(user!.displayName).toBe('Name');
+    const useCase = new GetOrCreateUserUseCase(noopLogger, repo);
+    const user = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
+    expect(user.externalIdentity).toBe('auth0|1');
+    expect(user.displayName).toBe('Name');
   });
 
   it('returns existing user without creating', async () => {
@@ -35,15 +34,14 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
     let created = false;
     const repo = {
       findByExternalIdentity: async () => existing,
-      createDraft: () => {
+      create: () => {
         created = true;
         return {};
       },
       save: async (e: any) => e,
     } as any;
-    const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const [user, error] = await useCase.execute('auth0|1', 'Other', 'x@y.com', null);
-    expect(error).toBeNull();
+    const useCase = new GetOrCreateUserUseCase(noopLogger, repo);
+    const user = await useCase.execute('auth0|1', 'Other', 'x@y.com', null);
     expect(user).toBe(existing);
     expect(created).toBe(false);
   });
@@ -56,14 +54,13 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
         findCalls++;
         return findCalls === 1 ? null : eventualUser;
       },
-      createDraft: (data: any) => ({ id: 'user-1', ...data }),
+      create: (data: any) => ({ id: 'user-1', ...data }),
       save: async () => {
         throw new QueryFailedError('INSERT', [], new Error('duplicate'));
       },
     } as any;
-    const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
-    expect(error).toBeNull();
+    const useCase = new GetOrCreateUserUseCase(noopLogger, repo);
+    const user = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
     expect(user).toBe(eventualUser);
     expect(findCalls).toBe(2);
   });
@@ -71,15 +68,12 @@ describe('GetOrCreateMarketplaceUserUseCase', () => {
   it('rethrows non-QueryFailedError from save', async () => {
     const repo = {
       findByExternalIdentity: async () => null,
-      createDraft: (data: any) => ({ id: 'user-1', ...data }),
+      create: (data: any) => ({ id: 'user-1', ...data }),
       save: async () => {
         throw new Error('boom');
       },
     } as any;
-    const useCase = new GetOrCreateMarketplaceUserUseCase(noopLogger, repo);
-    const [user, error] = await useCase.execute('auth0|1', 'Name', 'a@b.com', null);
-    expect(user).toBeNull();
-    expect(error).toBeInstanceOf(Error);
-    expect(error!.message).toBe('boom');
+    const useCase = new GetOrCreateUserUseCase(noopLogger, repo);
+    await expect(useCase.execute('auth0|1', 'Name', 'a@b.com', null)).rejects.toThrow('boom');
   });
 });

@@ -21,7 +21,7 @@ describe('RetryTaskUseCase', () => {
         },
       } as any,
       {
-        publish: (entity: any) => {
+        publishTask: (entity: any) => {
           publishedEntity = entity;
         },
       } as any,
@@ -46,8 +46,7 @@ describe('RetryTaskUseCase', () => {
     const useCase = new RetryTaskUseCase(
       { findById: async () => ({ id: 't-1', status: 'completed' }) } as any,
       {
-        publish: () => {},
-        publishChunk: () => {},
+        publishTask: () => {},
       } as any,
       { execute: async () => {} } as any,
       { info: () => {}, warn: () => {}, error: () => {} } as any,
@@ -61,8 +60,7 @@ describe('RetryTaskUseCase', () => {
     const useCase = new RetryTaskUseCase(
       { findById: async () => null } as any,
       {
-        publish: () => {},
-        publishChunk: () => {},
+        publishTask: () => {},
       } as any,
       { execute: async () => {} } as any,
       { info: () => {}, warn: () => {}, error: () => {} } as any,

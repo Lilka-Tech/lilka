@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { MarketplaceUserRouter } from '@/server/marketplace/users/inbound/routers/marketplace-user.router';
-import { UsersModule } from '@/server/marketplace/users/users.module';
+import { UserRouter } from '@/server/api/users/inbound/routers/user.router';
+import { UsersModule } from '@/server/api/users/users.module';
 import { createTestApp } from './setup';
 
 let app: any;
-let userRouter: MarketplaceUserRouter;
+let userRouter: UserRouter;
 
 const mockContext = {
   externalIdentity: 'auth0|test-user',
@@ -16,14 +16,14 @@ const mockContext = {
 
 beforeAll(async () => {
   ({ app } = await createTestApp([UsersModule]));
-  userRouter = app.get(MarketplaceUserRouter);
+  userRouter = app.get(UserRouter);
 });
 
 afterAll(async () => {
   await app.close();
 });
 
-describe('MarketplaceUserRouter integration', () => {
+describe('UserRouter integration', () => {
   it('gets my profile through router', async () => {
     const profile = await userRouter.getMyProfile(mockContext as any);
     expect(profile.displayName).toBe('Test User');
