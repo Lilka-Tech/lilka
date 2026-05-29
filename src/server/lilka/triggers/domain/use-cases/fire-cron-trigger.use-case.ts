@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import {
-  CronTickEvent,
-  CronTickHandlerContract,
-} from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
+import { CronTickEvent, CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';

@@ -1,4 +1,4 @@
-import type { UUID } from 'node:crypto';
+import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
@@ -46,11 +46,11 @@ export class AgencyEntity {
   )
   childAgencies!: Relation<AgencyEntity[]>;
 
-  @OneToMany('StepEntity', (step) => step.agency, { cascade: true })
+  @OneToMany('StepEntity', (step: { agency: AgencyEntity }) => step.agency, { cascade: true })
   // biome-ignore lint/suspicious/noExplicitAny: String target avoids entity import cycles while preserving loaded relation arrays.
   steps!: Relation<any[]>;
 
-  @OneToMany('AgencyVersionEntity', (agencyVersion) => agencyVersion.agency, { cascade: true, onDelete: 'CASCADE' })
+  @OneToMany('AgencyVersionEntity', (agencyVersion: { agency: AgencyEntity }) => agencyVersion.agency, { cascade: true, onDelete: 'CASCADE' })
   // biome-ignore lint/suspicious/noExplicitAny: String target avoids entity import cycles while preserving loaded relation arrays.
   versions!: Relation<any[]>;
 

@@ -17,6 +17,7 @@ import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.re
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import {
   AgencyExportView,
   AgentExportView,
@@ -200,7 +201,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
 
   private async findAgentById(id: string): Promise<AgentEntity | null> {
     try {
-      return await this.agentRepo.findAgentById(id);
+      return await this.agentRepo.findAgentById(id as UUID);
     } catch {
       return null;
     }

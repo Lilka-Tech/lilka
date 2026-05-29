@@ -1,5 +1,6 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ApplyImprovementProposalUseCase } from '../../domain/use-cases/apply-improvement-proposal.use-case';
 import { CreateImprovementProposalUseCase } from '../../domain/use-cases/create-improvement-proposal.use-case';
 import { CreateImprovementSignalUseCase } from '../../domain/use-cases/create-improvement-signal.use-case';
@@ -57,53 +58,53 @@ export class ImprovementRouter {
 
   @Query({ input: QueryImprovementPoliciesSchema, output: ImprovementPolicyListResponseSchema })
   async queryPolicies(@Input() input?: QueryImprovementPoliciesInput) {
-    const policies = await this.queryPoliciesUseCase.execute(input);
+    const policies = await this.queryPoliciesUseCase.execute(input as never);
     return policies.map((policy) => toPolicyResponse(policy));
   }
 
   @Mutation({ input: UpdateImprovementPolicySchema, output: ImprovementPolicyResponseSchema })
   async updatePolicy(@Input() input: UpdateImprovementPolicyInput) {
     this.logger.info(`Updating improvement policy ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId })}`);
-    return toPolicyResponse(await this.updatePolicyUseCase.execute(input));
+    return toPolicyResponse(await this.updatePolicyUseCase.execute(input as never));
   }
 
   @Mutation({ input: CreateImprovementSignalSchema, output: ImprovementSignalResponseSchema })
   async createSignal(@Input() input: CreateImprovementSignalInput) {
     this.logger.info(`Creating improvement signal ${JSON.stringify({ type: input.type, scopeType: input.scopeType })}`);
-    return toSignalResponse(await this.createSignalUseCase.execute(input));
+    return toSignalResponse(await this.createSignalUseCase.execute(input as never));
   }
 
   @Query({ input: QueryImprovementSignalsSchema, output: ImprovementSignalListResponseSchema })
   async querySignals(@Input() input?: QueryImprovementSignalsInput) {
-    const signals = await this.querySignalsUseCase.execute(input);
+    const signals = await this.querySignalsUseCase.execute(input as never);
     return signals.map((signal) => toSignalResponse(signal));
   }
 
   @Mutation({ input: CreateImprovementProposalSchema, output: ImprovementProposalResponseSchema })
   async createProposal(@Input() input: CreateImprovementProposalInput) {
     this.logger.info(`Creating improvement proposal ${JSON.stringify({ targetType: input.targetType, scopeType: input.scopeType })}`);
-    return toProposalResponse(await this.createProposalUseCase.execute(input));
+    return toProposalResponse(await this.createProposalUseCase.execute(input as never));
   }
 
   @Query({ input: QueryImprovementProposalsSchema, output: ImprovementProposalListResponseSchema })
   async queryProposals(@Input() input?: QueryImprovementProposalsInput) {
-    const proposals = await this.queryProposalsUseCase.execute(input);
+    const proposals = await this.queryProposalsUseCase.execute(input as never);
     return proposals.map((proposal) => toProposalResponse(proposal));
   }
 
   @Mutation({ input: ProposalIdSchema, output: ImprovementProposalResponseSchema })
   async applyProposal(@Input() input: ProposalIdInput) {
-    return toProposalResponse(await this.applyProposalUseCase.execute(input.id));
+    return toProposalResponse(await this.applyProposalUseCase.execute(input.id as UUID));
   }
 
   @Mutation({ input: ProposalIdSchema, output: ImprovementProposalResponseSchema })
   async rejectProposal(@Input() input: ProposalIdInput) {
-    return toProposalResponse(await this.rejectProposalUseCase.execute(input.id));
+    return toProposalResponse(await this.rejectProposalUseCase.execute(input.id as UUID));
   }
 
   @Query({ input: QueryImprovementRevisionsSchema, output: ImprovementRevisionListResponseSchema })
   async queryRevisions(@Input() input?: QueryImprovementRevisionsInput) {
-    const revisions = await this.queryRevisionsUseCase.execute(input);
+    const revisions = await this.queryRevisionsUseCase.execute(input as never);
     return revisions.map((revision) => toRevisionResponse(revision));
   }
 }

@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -7,6 +6,7 @@ import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delet
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';

@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';

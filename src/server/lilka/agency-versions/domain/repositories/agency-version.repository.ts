@@ -1,10 +1,10 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionEntity } from '../entities/agency-version.entity';
 
 @Injectable()

@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import {
-  FileChangeEvent,
-  FileChangeHandlerContract,
-} from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
+import { FileChangeEvent, FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';

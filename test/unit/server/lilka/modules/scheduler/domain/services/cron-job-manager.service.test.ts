@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { CronJobManagerService } from '@/server/lilka/scheduler/domain/services/cron-job-manager.service';
 import type { CronTickEvent } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
+import { CronJobManagerService } from '@/server/lilka/scheduler/domain/services/cron-job-manager.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('CronJobManagerService', () => {
@@ -35,11 +35,7 @@ describe('CronJobManagerService', () => {
       timezone: 'UTC',
     });
 
-    expect(schedule.schedule).toHaveBeenCalledWith(
-      'job-1',
-      { cronExpression: '0 * * * *', timezone: 'UTC' },
-      expect.any(Function),
-    );
+    expect(schedule.schedule).toHaveBeenCalledWith('job-1', { cronExpression: '0 * * * *', timezone: 'UTC' }, expect.any(Function));
   });
 
   it('skips duplicate registration for the same subscriber', () => {
@@ -56,11 +52,7 @@ describe('CronJobManagerService', () => {
 
     expect(schedule.unschedule).toHaveBeenCalledWith('job-1');
     expect(schedule.schedule).toHaveBeenCalledTimes(2);
-    expect(schedule.schedule).toHaveBeenLastCalledWith(
-      'job-1',
-      { cronExpression: '*/15 * * * *', timezone: 'Europe/London' },
-      expect.any(Function),
-    );
+    expect(schedule.schedule).toHaveBeenLastCalledWith('job-1', { cronExpression: '*/15 * * * *', timezone: 'Europe/London' }, expect.any(Function));
   });
 
   it('unregisters a cron job', () => {

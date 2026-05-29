@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { MessageQueryService } from '@/server/lilka/messages/domain/services/message-query.service';
+import type { UUID } from '@/server/shared/types/uuid';
 import { MessageQueryContract } from '../../domain/contracts/message-query.contract';
 import type { TaskExecutionMessage } from '../../domain/dtos/task-execution.dto';
 

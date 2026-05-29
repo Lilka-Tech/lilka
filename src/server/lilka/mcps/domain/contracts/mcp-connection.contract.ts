@@ -1,4 +1,4 @@
-import type { UUID } from 'node:crypto';
+import type { UUID } from '@/server/shared/types/uuid';
 import { McpEntity } from '../entities/mcp.entity';
 
 export type McpDiscoveredTool = {

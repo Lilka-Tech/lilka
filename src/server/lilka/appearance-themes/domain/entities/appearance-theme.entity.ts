@@ -1,8 +1,8 @@
 import '@/server/shared/zod/typeorm-zod.schema';
-import type { UUID } from 'node:crypto';
 import { CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 

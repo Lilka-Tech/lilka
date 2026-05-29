@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CronJobRegistryContract, type CronJobConfig } from '../contracts/cron-job-registry.contract';
+import { type CronJobConfig, CronJobRegistryContract } from '../contracts/cron-job-registry.contract';
 
 @Injectable()
 export class RegisterCronJobUseCase {

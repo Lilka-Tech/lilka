@@ -1,4 +1,4 @@
-import type { UUID } from 'node:crypto';
+import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';

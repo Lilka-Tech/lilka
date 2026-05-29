@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
@@ -8,6 +7,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { LocalAttachmentRef, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';

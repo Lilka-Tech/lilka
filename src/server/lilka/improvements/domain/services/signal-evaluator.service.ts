@@ -1,10 +1,10 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { stepCountIs, streamText } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { SELF_IMPROVEMENT_AGENT_NAME } from '../../outbound/seed/self-improvement-agent.seed';
 import type { ImprovementSignalEntity } from '../entities/improvement-signal.entity';
 import { ImprovementRepository } from '../repositories/improvement.repository';

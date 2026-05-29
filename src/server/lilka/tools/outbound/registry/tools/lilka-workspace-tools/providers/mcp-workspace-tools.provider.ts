@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { ConnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/connect-mcp.use-case';
@@ -9,6 +8,7 @@ import { QueryMcpByIdUseCase } from '@/server/lilka/mcps/domain/use-cases/query-
 import { QueryMcpsUseCase } from '@/server/lilka/mcps/domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/update-mcp.use-case';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { BaseWorkspaceTools } from '../workspace-tools.base';
 import { WorkspaceToolsMappers } from '../workspace-tools.mappers';
 import { WorkspaceToolResultHelper } from './workspace-tool-result.helper';

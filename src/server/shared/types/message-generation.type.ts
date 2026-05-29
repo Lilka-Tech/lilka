@@ -42,7 +42,9 @@ export type SubagentStreamEvent =
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
-export type ConversationStreamEvent = { type: 'conversation-created'; conversationId: string } | { type: 'conversation-title-updated'; conversationId: string; title: string };
+export type ConversationStreamEvent =
+  | { type: 'conversation-created'; conversationId: string }
+  | { type: 'conversation-title-updated'; conversationId: string; title: string };
 
 export type DomainLanguageModelUsage = {
   inputTokens?: number;

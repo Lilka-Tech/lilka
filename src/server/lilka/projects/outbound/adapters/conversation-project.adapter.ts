@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationProjectContract } from '../../domain/contracts/conversation-project.contract';
 
 @Injectable()

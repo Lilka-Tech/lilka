@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';

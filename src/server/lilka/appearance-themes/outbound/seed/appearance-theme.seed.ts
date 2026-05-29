@@ -1,5 +1,5 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
 import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
@@ -22,9 +22,8 @@ export class AppearanceThemeSeed implements OnApplicationBootstrap {
   }
 
   private async activateDefaultWhenNoThemeIsActive(defaultThemeId: UUID): Promise<void> {
-    const activeTheme = await this.themeRepository.findActiveAppearanceTheme();
-
-    if (activeTheme) return;
+    const themes = await this.themeRepository.listAppearanceThemes();
+    if (themes.some((theme) => theme.isActive)) return;
 
     await this.themeRepository.deactivateAllAppearanceThemes();
     await this.themeRepository.updateAppearanceTheme(defaultThemeId, { isActive: true });

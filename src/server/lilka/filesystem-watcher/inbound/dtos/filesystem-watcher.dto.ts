@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgencyBaseSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { FilesystemWatcherEntity } from '../../domain/entities/filesystem-watcher.entity';
 

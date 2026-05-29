@@ -4,13 +4,16 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { ImprovementsModule } from '@/server/lilka/improvements/improvements.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
-import { UserProfileEntity } from '@/server/lilka/user-profile/domain/entities/user-profile.entity';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { MessageQueryContract } from './domain/contracts/message-query.contract';
 import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
+
 import { TaskEntity } from './domain/entities/task.entity';
 import { TaskRepository } from './domain/repositories/task.repository';
 import { QualityGateEvaluator } from './domain/services/quality-gate-evaluator.service';
@@ -46,7 +49,14 @@ import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TaskEntity, UserProfileEntity]), AgencyModule, AgencyVersionsModule, MessagesModule, ImprovementsModule],
+  imports: [
+    TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity]),
+    AgencyModule,
+    AgencyVersionsModule,
+    MessagesModule,
+    ImprovementsModule,
+    UserSettingsModule,
+  ],
 
   providers: [
     TaskRouter,
@@ -71,7 +81,6 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     TaskBootstrapService,
 
     AgencyVersionQueryAdapter,
-    UserProfileQueryAdapter,
     QualityGateEvaluator,
     StepPreparationService,
     TaskStepTraversalService,

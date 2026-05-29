@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyLookupContract } from '../../domain/contracts/agency-lookup.contract';
 
 @Injectable()

@@ -74,7 +74,7 @@ export class MemoryRouter {
   @Mutation({ input: UpdateMemorySchema, output: MemoryResponseSchema })
   async updateMemory(@Input() input: UpdateMemoryInput) {
     this.logger.info(`Updating memory ${input.id}`);
-    const memory = await this.updateMemoryUseCase.execute(input);
+    const memory = await this.updateMemoryUseCase.execute(input as Parameters<UpdateMemoryUseCase['execute']>[0]);
     return toMemoryResponse(memory);
   }
 

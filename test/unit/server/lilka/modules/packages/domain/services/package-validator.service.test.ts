@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { PackageValidatorService } from '@/server/lilka/packages/domain/services/package-validator.service';
+import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeValidAgencyPackage(): LilkaPackage {

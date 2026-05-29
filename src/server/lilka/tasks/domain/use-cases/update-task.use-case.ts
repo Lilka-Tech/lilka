@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { UpdateTaskInput } from '../types/task.types';
@@ -42,11 +43,11 @@ export class UpdateTaskUseCase {
       await this.createImprovementSignalUseCase.execute({
         type: ImprovementSignalType.STEP_VALIDATION,
         scopeType: record.agentId ? MemoryScopeType.AGENT : task.agencyId ? MemoryScopeType.AGENCY : MemoryScopeType.USER,
-        scopeId: record.agentId ?? task.agencyId ?? null,
+        scopeId: (record.agentId ?? task.agencyId ?? null) as UUID | null,
         content: validation.feedback?.trim() || `Step ${record.stepName} validation changed to ${validation.status}`,
         source: 'task.updateTask.validation',
-        taskId: task.id,
-        stepId: record.stepId,
+        taskId: task.id as UUID,
+        stepId: record.stepId as UUID,
         metadata: {
           status: validation.status,
           feedback: validation.feedback ?? null,

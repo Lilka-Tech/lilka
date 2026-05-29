@@ -1,5 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, mock } from 'bun:test';
+import { BadRequestException } from '@nestjs/common';
 import { CreateTerminalSessionUseCase } from '@/server/lilka/terminal/domain/use-cases/create-terminal-session.use-case';
 
 describe('CreateTerminalSessionUseCase', () => {

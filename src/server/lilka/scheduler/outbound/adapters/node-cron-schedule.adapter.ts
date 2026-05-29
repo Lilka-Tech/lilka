@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as cron from 'node-cron';
-import { CronScheduleContract, type CronScheduleConfig } from '../../domain/contracts/cron-schedule.contract';
+import { type CronScheduleConfig, CronScheduleContract } from '../../domain/contracts/cron-schedule.contract';
 
 type ScheduledJob = ReturnType<typeof cron.schedule>;
 

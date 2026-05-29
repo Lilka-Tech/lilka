@@ -1,10 +1,10 @@
-import { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementPolicyEntity } from '../entities/improvement-policy.entity';
 import { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { ImprovementRevisionEntity } from '../entities/improvement-revision.entity';

@@ -1,6 +1,6 @@
-import { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 
 @Injectable()

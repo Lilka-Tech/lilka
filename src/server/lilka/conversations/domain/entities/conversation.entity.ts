@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto';
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 
 @Entity()
 export class ConversationEntity {

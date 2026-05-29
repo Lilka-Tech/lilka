@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+export const CreateProjectInputSchema = z.object({
+  name: z.string().min(1).max(100),
+  emoji: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  visibility: z.enum(['private', 'shared']).default('private'),
+  snapshot: z.record(z.string(), z.unknown()).default({}),
+});
+export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
+
+export const UpdateSnapshotInputSchema = z.object({
+  id: z.string(),
+  version: z.number().int(),
+  snapshot: z.record(z.string(), z.unknown()),
+});
+export type UpdateSnapshotInput = z.infer<typeof UpdateSnapshotInputSchema>;
+
+export const SyncProjectInputSchema = z.object({
+  id: z.string(),
+  version: z.number().int(),
+  snapshot: z.record(z.string(), z.unknown()),
+});
+export type SyncProjectInput = z.infer<typeof SyncProjectInputSchema>;
+
+export const ProjectOutputSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  emoji: z.string().nullable(),
+  description: z.string().nullable(),
+  visibility: z.string(),
+  ownerId: z.string(),
+  inviteCode: z.string().nullable(),
+  snapshot: z.record(z.string(), z.unknown()),
+  version: z.number(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const SyncResultSchema = z.object({
+  status: z.enum(['ok', 'conflict']),
+  version: z.number(),
+  snapshot: z.record(z.string(), z.unknown()),
+});
+
+export const ProjectMemberOutputSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  role: z.string(),
+  joinedAt: z.string(),
+});
+
+export const JoinByInviteInputSchema = z.object({
+  inviteCode: z.string().min(1),
+});
+export type JoinByInviteInput = z.infer<typeof JoinByInviteInputSchema>;

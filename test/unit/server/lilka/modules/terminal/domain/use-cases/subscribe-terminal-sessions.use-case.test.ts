@@ -10,10 +10,7 @@ describe('SubscribeTerminalSessionsUseCase', () => {
     const signal = new AbortController().signal;
     const subscribeSessions = mock().mockReturnValue(generator());
     const service = { subscribeSessions };
-    const useCase = new SubscribeTerminalSessionsUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new SubscribeTerminalSessionsUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     const iter = useCase.execute(signal);
     const first = await iter.next();

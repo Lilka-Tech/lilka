@@ -28,14 +28,7 @@ describe('ToolSetBuilderAdapter', () => {
     const toolRegistry: any = {
       get: (name: string) => (name === 'git_status' ? definition(name) : undefined),
     };
-    return new ToolSetBuilderAdapter(
-      createPinoLoggerMock() as any,
-      domainService,
-      discoveryBuilder,
-      toolRegistry,
-      workspaceDispatcher,
-      discoveryService,
-    );
+    return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, toolRegistry, workspaceDispatcher, discoveryService);
   };
 
   describe('buildToolSet', () => {

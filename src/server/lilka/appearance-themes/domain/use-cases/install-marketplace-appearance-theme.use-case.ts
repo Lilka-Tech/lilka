@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeMarketplaceContract } from '../contracts/appearance-theme-marketplace.contract';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../repositories/appearance-theme.repository';

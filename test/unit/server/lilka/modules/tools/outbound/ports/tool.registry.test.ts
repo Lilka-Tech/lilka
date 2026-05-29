@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
-import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/dir.config';

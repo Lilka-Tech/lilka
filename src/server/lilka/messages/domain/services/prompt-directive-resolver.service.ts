@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -6,6 +5,7 @@ import type { CommandEntity } from '@/server/lilka/commands/domain/entities/comm
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { FileContentHelper } from '@/server/shared/helpers/file-content.helper';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { CommandContract } from '../contracts/command.contract';
 import { FileContentContract } from '../contracts/file-content.contract';
 import { SkillContract } from '../contracts/skill.contract';

@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { EvaluatorContextContract } from '../contracts/evaluator-context.contract';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 import { CreateImprovementProposalUseCase } from '../use-cases/create-improvement-proposal.use-case';

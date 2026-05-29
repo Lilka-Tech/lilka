@@ -1,5 +1,5 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../../domain/repositories/appearance-icon.repository';
 import { DefaultAppearanceIconData } from './default-appearance-icon.data';
@@ -24,9 +24,8 @@ export class AppearanceIconSeed implements OnApplicationBootstrap {
   }
 
   private async activateDefaultWhenNoIconIsActive(defaultIconId: UUID): Promise<void> {
-    const activeIcon = await this.iconRepository.findActiveAppearanceIcon();
-
-    if (activeIcon) return;
+    const icons = await this.iconRepository.listAppearanceIcons();
+    if (icons.some((icon) => icon.isActive)) return;
 
     await this.iconRepository.deactivateAllAppearanceIcons();
     await this.iconRepository.updateAppearanceIcon(defaultIconId, { isActive: true });

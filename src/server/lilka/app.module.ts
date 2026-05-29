@@ -41,8 +41,8 @@ import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-per
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
-import { UserProfileModule } from './user-profile/user-profile.module';
-import { UserSettingsModule } from './user-preferences/user-settings.module';
+
+import { UserSettingsModule } from './user-settings/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
   type: 'sqlite',
@@ -95,7 +95,6 @@ const DomainModules = [
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
-  UserProfileModule,
   UserSettingsModule,
 ];
 

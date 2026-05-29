@@ -1,5 +1,5 @@
-import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { EventEmitter } from 'node:events';
 import { ChokidarSyncWatchAdapter } from '@/server/lilka/filesystem-watcher/outbound/adapters/chokidar-sync-watch.adapter';
 
 class FakeWatcher extends EventEmitter {
