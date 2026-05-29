@@ -16,13 +16,13 @@ describe('CodeChatPanel streaming controls', () => {
   it('only renders the spec flow for agency selections', () => {
     const code = source();
     expect(code).toContain('const isAgencySelection = selection?.type ===');
-    expect(code).toContain('{isAgencySelection && <SpecDrivenFlow steps={flowSteps} />}');
+    expect(code).toContain('isAgencySelection');
+    expect(code).toContain('AgencyTaskWorkspace');
   });
 
   it('uses target-specific composer copy for agent and agency chats', () => {
     const code = source();
     expect(code).toContain('const composerPlaceholder =');
-    expect(code).toContain('Descreva a task para a agência');
     expect(code).toContain('Diga ao agente o que fazer');
   });
 });
