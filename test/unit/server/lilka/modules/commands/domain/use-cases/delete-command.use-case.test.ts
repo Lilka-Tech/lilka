@@ -4,16 +4,18 @@ import { DeleteCommandUseCase } from '@/server/lilka/commands/domain/use-cases/d
 const loggerStub = { info: () => {} } as any;
 
 describe('DeleteCommandUseCase', () => {
-  it('deletes a command and publishes event', async () => {
+  it('deletes a command via repository', async () => {
     let deletedId: string | undefined;
 
     const useCase = new DeleteCommandUseCase(loggerStub, {
-      delete: async (id: string) => {
+      deleteCommand: async (id: string) => {
         deletedId = id;
+        return { id, name: 'deleted' };
       },
     } as any);
 
-    await useCase.execute('cmd-1');
+    const result = await useCase.execute('cmd-1');
     expect(deletedId).toBe('cmd-1');
+    expect(result.id).toBe('cmd-1');
   });
 });

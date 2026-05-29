@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { UpdateMarketplaceUserProfileUseCase } from '@server/marketplace/users/domain/use-cases/update-marketplace-user-profile.use-case';
+import { UpdateUserProfileUseCase } from '@server/api/users/domain/use-cases/update-user-profile.use-case';
 
 const noopLogger = {
   debug: () => {},
@@ -8,7 +8,7 @@ const noopLogger = {
   error: () => {},
 } as any;
 
-describe('UpdateMarketplaceUserProfileUseCase', () => {
+describe('UpdateUserProfileUseCase', () => {
   it('updates only provided fields', async () => {
     const user = {
       id: 'u1',
@@ -21,7 +21,7 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
       findByExternalIdentity: async () => user,
       save: async (e: any) => e,
     } as any;
-    const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
+    const useCase = new UpdateUserProfileUseCase(noopLogger, repo);
     const result = await useCase.execute('auth0|1', { displayName: 'New' });
     expect(result.displayName).toBe('New');
     expect(result.bio).toBe('old bio');
@@ -40,7 +40,7 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
       findByExternalIdentity: async () => user,
       save: async (e: any) => e,
     } as any;
-    const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
+    const useCase = new UpdateUserProfileUseCase(noopLogger, repo);
     const result = await useCase.execute('auth0|1', { bio: 'new bio', avatarUrl: 'new-avatar' });
     expect(result.bio).toBe('new bio');
     expect(result.avatarUrl).toBe('new-avatar');
@@ -52,7 +52,7 @@ describe('UpdateMarketplaceUserProfileUseCase', () => {
       findByExternalIdentity: async () => null,
       save: async (e: any) => e,
     } as any;
-    const useCase = new UpdateMarketplaceUserProfileUseCase(noopLogger, repo);
+    const useCase = new UpdateUserProfileUseCase(noopLogger, repo);
     await expect(useCase.execute('auth0|x', { displayName: 'X' })).rejects.toThrow('User not found');
   });
 });

@@ -6,7 +6,7 @@ const loggerStub = { info: () => {} } as any;
 describe('QueryCommandsUseCase', () => {
   it('queries all commands', async () => {
     const useCase = new QueryCommandsUseCase(loggerStub, {
-      findAll: async () => [],
+      findAllCommands: async () => [],
     } as any);
 
     const commands = await useCase.execute();

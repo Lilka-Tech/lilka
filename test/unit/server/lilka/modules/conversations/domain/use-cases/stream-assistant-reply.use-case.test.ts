@@ -15,43 +15,45 @@ function createTitleGenerator() {
   return { generateAndUpdate: async () => null } as any;
 }
 
+function createMemoryContext() {
+  return { execute: async () => ({ memories: [], systemPromptAddition: '' }) } as any;
+}
+
+function createImprovementSignal() {
+  return { execute: async () => ({}) } as any;
+}
+
 describe('GenerateConversationStreamUseCase', () => {
   it('sends conversation history and persists user and assistant messages', async () => {
     let capturedHistory: any[] = [];
     const persisted: string[] = [];
 
     const useCase = new GenerateConversationStreamUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
-        parse: (prompt: string) => [{ type: 'text', text: prompt }],
-      } as any,
-      {
-        generateStream: async function* (data: any) {
+        generateStream: function* (data: any) {
           capturedHistory = data.history;
           yield { type: 'text-delta', text: 'done' } as any;
           return { text: 'done', streamParts: [] };
         },
       } as any,
-      {
-        getOrCreateDefault: async () => ({ defaultTemperature: 0 }),
-      } as any,
+      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
       {
         findHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
         createUserConversationMessage: async () => persisted.push('user'),
         createAssistantConversationMessage: async () => persisted.push('assistant'),
       } as any,
-      {
-        queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }),
-      } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
       {
         queryById: async () => ({ id: 'conversation-1' }),
         touch: async () => ({ id: 'conversation-1' }),
       } as any,
-      {
-        resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }),
-      } as any,
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createTitleGenerator(),
+      createMemoryContext(),
+      createImprovementSignal(),
       createLogger(),
     );
 
@@ -72,7 +74,7 @@ describe('GenerateConversationStreamUseCase', () => {
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
-        generateStream: async function* () {
+        generateStream: function* () {
           yield { type: 'text-delta', text: 'created' } as any;
           return { text: 'created', streamParts: [] };
         },
@@ -92,6 +94,8 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createTitleGenerator(),
+      createMemoryContext(),
+      createImprovementSignal(),
       createLogger(),
     );
 
@@ -111,7 +115,7 @@ describe('GenerateConversationStreamUseCase', () => {
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
       {
-        generateStream: async function* () {
+        generateStream: function* () {
           yield { type: 'text-delta', text: 'partial' } as any;
           throw new Error('stream failed');
         },
@@ -131,6 +135,8 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async () => [] } as any,
       createStreamCollector(),
       createTitleGenerator(),
+      createMemoryContext(),
+      createImprovementSignal(),
       createLogger(),
     );
 

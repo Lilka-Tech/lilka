@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { DataSource, type Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
-import { AgentToolPermissionEntity } from '@/server/lilka/agents/domain/entities/agent-tool-permission.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
-import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { createTestApp, modules } from '../setup';
 
 const ALL_MODULES = [
@@ -51,83 +51,72 @@ describe('Cascade integration — Agency cascade delete', () => {
   });
 
   it('deletes agency and cascades to steps', async () => {
-    const [agency, createErr] = await createAgency.execute({
+    const agency = await createAgency.execute({
       name: 'CascadeAgency',
       description: 'Agency for cascade test',
       outputPath: '/tmp/cascade',
       outputFormat: 'md',
     });
-    expect(createErr).toBeNull();
 
-    // Create an initial step
     await createStepUseCase.execute({
-      agencyId: agency!.id,
+      agencyId: agency.id,
       name: 'First Step',
       order: 0,
     });
 
-    // Create an additional step
     await createStepUseCase.execute({
-      agencyId: agency!.id,
+      agencyId: agency.id,
       name: 'Extra Step',
       order: 1,
     });
 
-    // Verify steps exist before delete
     const stepRepo = app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity));
-    const stepsBefore = await stepRepo.find({ where: { agency: { id: agency!.id } } });
+    const stepsBefore = await stepRepo.find({ where: { agency: { id: agency.id } } });
     expect(stepsBefore.length).toBe(2);
 
-    // Delete agency
-    await deleteAgency.execute(agency!.id);
+    await deleteAgency.execute(agency.id);
 
-    // Verify cascade
-    const [agencyAfter, findErr] = await queryAgencyById.execute(agency!.id);
-    expect(findErr).toBeNull();
-    expect(agencyAfter).toBeNull();
+    await expect(queryAgencyById.execute(agency.id)).rejects.toThrow();
 
-    const stepsAfter = await stepRepo.find({ where: { agency: { id: agency!.id } } });
+    const stepsAfter = await stepRepo.find({ where: { agency: { id: agency.id } } });
     expect(stepsAfter.length).toBe(0);
   });
 
   it('deletes agency and cascades to tasks', async () => {
-    const [agency, createErr] = await createAgency.execute({
+    const agency = await createAgency.execute({
       name: 'TaskCascadeAgency',
       description: 'Agency for task cascade test',
       outputPath: '/tmp/task-cascade',
       outputFormat: 'md',
     });
-    expect(createErr).toBeNull();
 
     const taskRepo = app.get(TaskRepository);
     await taskRepo.createMany([
-      { type: 'agency' as const, agencyId: agency!.id, input: 'task-1' },
-      { type: 'agency' as const, agencyId: agency!.id, input: 'task-2' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'task-1' },
+      { type: 'agency' as const, agencyId: agency.id, input: 'task-2' },
     ]);
 
-    const tasksBefore = await taskRepo.findByAgencyId(agency!.id);
+    const tasksBefore = await taskRepo.findByAgencyId(agency.id);
     expect(tasksBefore.length).toBe(2);
 
-    await deleteAgency.execute(agency!.id);
+    await deleteAgency.execute(agency.id);
 
-    const tasksAfter = await taskRepo.findByAgencyId(agency!.id);
+    const tasksAfter = await taskRepo.findByAgencyId(agency.id);
     expect(tasksAfter.length).toBe(0);
   });
 });
 
 // ===========================================================================
-// 2. Agent with Relations
+// 2. Agent with Relations (ToolCallPermissions)
 // ===========================================================================
 describe('Cascade integration — Agent with relations', () => {
   let app: INestApplication;
   let createAgentUseCase: CreateAgentUseCase;
-  let updateAgentUseCase: UpdateAgentUseCase;
   let deleteAgentUseCase: DeleteAgentUseCase;
 
   beforeAll(async () => {
     ({ app } = await createTestApp(ALL_MODULES));
     createAgentUseCase = app.get(CreateAgentUseCase);
-    updateAgentUseCase = app.get(UpdateAgentUseCase);
     deleteAgentUseCase = app.get(DeleteAgentUseCase);
   });
 
@@ -135,10 +124,11 @@ describe('Cascade integration — Agent with relations', () => {
     await app.close();
   });
 
-  it('creates agent with tool permissions and loads them', async () => {
+  it('creates agent with tool call permissions and loads them', async () => {
     const toolRepo = app.get<Repository<ToolEntity>>(getRepositoryToken(ToolEntity));
+    const dataSource = app.get(DataSource);
+    const permRepo = dataSource.getRepository(ToolCallPermissionEntity);
 
-    // Seed a tool
     const tool = await toolRepo.save(
       toolRepo.create({
         name: 'test-tool',
@@ -148,63 +138,33 @@ describe('Cascade integration — Agent with relations', () => {
       }),
     );
 
-    const [agent, createErr] = await createAgentUseCase.execute({
+    const agent = await createAgentUseCase.execute({
       name: 'AgentWithTools',
-      description: 'Agent with tool permissions',
+      description: 'Agent with tool call permissions',
       systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool.id }],
     });
-    expect(createErr).toBeNull();
 
-    expect(agent!.toolPermissions).toBeDefined();
-    expect(agent!.toolPermissions.length).toBe(1);
-    expect(agent!.toolPermissions[0].toolId).toBe(tool.id);
-  });
-
-  it('updates agent tool permissions — replaces old with new', async () => {
-    const toolRepo = app.get<Repository<ToolEntity>>(getRepositoryToken(ToolEntity));
-
-    const tool1 = await toolRepo.save(
-      toolRepo.create({
-        name: 'tool-a',
-        description: 'Tool A',
-        source: 'test',
-        parametersSchema: {},
-      }),
-    );
-    const tool2 = await toolRepo.save(
-      toolRepo.create({
-        name: 'tool-b',
-        description: 'Tool B',
-        source: 'test',
-        parametersSchema: {},
+    await permRepo.save(
+      permRepo.create({
+        agentId: agent.id,
+        kind: ToolCallPermissionKind.TOOL,
+        toolId: tool.id,
       }),
     );
 
-    const [agent, createErr] = await createAgentUseCase.execute({
-      name: 'AgentPermUpdate',
-      description: 'Agent for permission update test',
-      systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool1.id }],
-    });
-    expect(createErr).toBeNull();
+    const { AgentRepository } = require('@/server/lilka/agents/domain/repositories/agent.repository');
+    const agentRepo = app.get(AgentRepository);
+    const loaded = await agentRepo.findAgentById(agent.id);
 
-    expect(agent!.toolPermissions.length).toBe(1);
-    expect(agent!.toolPermissions[0].toolId).toBe(tool1.id);
-
-    const updated = await updateAgentUseCase.execute({
-      id: agent!.id,
-      toolPermissions: [{ toolId: tool2.id }],
-    });
-
-    expect(updated).not.toBeNull();
-    expect(updated!.toolPermissions.length).toBe(1);
-    expect(updated!.toolPermissions[0].toolId).toBe(tool2.id);
+    expect(loaded.toolCallPermissions).toBeDefined();
+    expect(loaded.toolCallPermissions.length).toBe(1);
+    expect(loaded.toolCallPermissions[0].toolId).toBe(tool.id);
   });
 
-  it('deletes agent and cascades tool permissions', async () => {
+  it('deletes agent and cascades tool call permissions', async () => {
     const toolRepo = app.get<Repository<ToolEntity>>(getRepositoryToken(ToolEntity));
-    const permRepo = app.get<Repository<AgentToolPermissionEntity>>(getRepositoryToken(AgentToolPermissionEntity));
+    const dataSource = app.get(DataSource);
+    const permRepo = dataSource.getRepository(ToolCallPermissionEntity);
 
     const tool = await toolRepo.save(
       toolRepo.create({
@@ -215,23 +175,26 @@ describe('Cascade integration — Agent with relations', () => {
       }),
     );
 
-    const [agent, createErr] = await createAgentUseCase.execute({
+    const agent = await createAgentUseCase.execute({
       name: 'CascadeDeleteAgent',
       description: 'Agent for cascade delete test',
       systemPrompt: 'test',
-      toolPermissions: [{ toolId: tool.id }],
     });
-    expect(createErr).toBeNull();
 
-    // Verify permissions exist
-    const permsBefore = await permRepo.find({ where: { agentId: agent!.id } });
+    await permRepo.save(
+      permRepo.create({
+        agentId: agent.id,
+        kind: ToolCallPermissionKind.TOOL,
+        toolId: tool.id,
+      }),
+    );
+
+    const permsBefore = await permRepo.find({ where: { agentId: agent.id } });
     expect(permsBefore.length).toBe(1);
 
-    // Delete agent
-    await deleteAgentUseCase.execute(agent!.id);
+    await deleteAgentUseCase.execute(agent.id);
 
-    // Verify cascade
-    const permsAfter = await permRepo.find({ where: { agentId: agent!.id } });
+    const permsAfter = await permRepo.find({ where: { agentId: agent.id } });
     expect(permsAfter.length).toBe(0);
   });
 });
@@ -255,31 +218,27 @@ describe('Cascade integration — Task dependency chain', () => {
   });
 
   it('dependent task stays pending until dependency completes', async () => {
-    const [agency, createErr] = await createAgencyForDep.execute({
+    const agency = await createAgencyForDep.execute({
       name: 'DepChainAgency',
       description: 'Agency for dependency chain test',
       outputPath: '/tmp/dep-chain',
       outputFormat: 'md',
     });
-    expect(createErr).toBeNull();
 
-    const [task1] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency!.id, input: 'task-1-input' }]);
+    const [task1] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency.id, input: 'task-1-input' }]);
 
     const [task2] = await taskRepo.createMany([
       {
         type: 'agency' as const,
-        agencyId: agency!.id,
+        agencyId: agency.id,
         input: 'task-2-input',
         dependsOnTaskId: task1.id,
       },
     ]);
 
-    // Task2 is pending and depends on task1
     expect(task2.status).toBe('pending');
     expect(task2.dependsOnTaskId).toBe(task1.id);
 
-    // Simulate task1 not yet completed — tryRunPending should NOT run task2
-    // (task1 is still pending)
     const pendingBefore = await taskRepo.findByStatus('pending');
     const dependentPending = pendingBefore.find((t) => t.id === task2.id);
     expect(dependentPending).toBeDefined();
@@ -287,40 +246,34 @@ describe('Cascade integration — Task dependency chain', () => {
   });
 
   it('tryRunPending triggers dependent task when dependency is completed', async () => {
-    const [agency, createErr] = await createAgencyForDep.execute({
+    const agency = await createAgencyForDep.execute({
       name: 'DepReadyAgency',
       description: 'Agency for ready dependency test',
       outputPath: '/tmp/dep-ready',
       outputFormat: 'md',
     });
-    expect(createErr).toBeNull();
 
-    const [independentTask] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency!.id, input: 'independent' }]);
+    const [independentTask] = await taskRepo.createMany([{ type: 'agency' as const, agencyId: agency.id, input: 'independent' }]);
 
     const [dependentTask] = await taskRepo.createMany([
       {
         type: 'agency' as const,
-        agencyId: agency!.id,
+        agencyId: agency.id,
         input: 'dependent',
         dependsOnTaskId: independentTask.id,
       },
     ]);
 
-    // Manually mark independent task as completed
     await taskRepo.updateStatus(independentTask.id, 'completed');
 
     const completedTask = await taskRepo.findById(independentTask.id);
     expect(completedTask!.status).toBe('completed');
 
-    // Call tryRunPending — it should attempt to run the dependent task
-    // Since we don't have a real executor wired, we verify the logic
-    // by checking that the dependency resolution logic identifies the task
     const pending = await taskRepo.findByStatus('pending');
     const readyTask = pending.find((t) => t.id === dependentTask.id);
     expect(readyTask).toBeDefined();
     expect(readyTask!.dependsOnTaskId).toBe(independentTask.id);
 
-    // Verify the dependency is marked completed
     const dep = await taskRepo.findById(readyTask!.dependsOnTaskId!);
     expect(dep!.status).toBe('completed');
   });

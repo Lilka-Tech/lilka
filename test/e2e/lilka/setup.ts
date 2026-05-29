@@ -20,7 +20,7 @@ import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { HttpModule } from '@/server/shared/common/http.module';
+import { GlobalModule } from '@/server/shared/modules/global.module';
 
 const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
 
@@ -43,8 +43,7 @@ export async function createE2EApp(modules: any[] = []) {
       }),
       TRPCModule.forRoot({}),
 
-      // HttpModule,
-      HttpModule,
+      GlobalModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
       }),

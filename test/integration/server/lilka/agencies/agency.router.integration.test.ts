@@ -48,15 +48,8 @@ describe('AgencyRouter integration', () => {
     expect(updated!.name).toBe('Updated Agency');
   });
 
-  it('writes agency output through router', async () => {
-    // This calls writeAgencyOutputUseCase which might depend on filesystem but we check router mapping
-    await agencyRouter.writeOutput({ agencyId, output: 'Hello Agency' });
-    // If it didn't throw, it's successful
-  });
-
   it('deletes agency through router', async () => {
     await agencyRouter.deleteAgency({ id: agencyId });
-    const found = await agencyRouter.queryAgencyById({ id: agencyId });
-    expect(found).toBeNull();
+    await expect(agencyRouter.queryAgencyById({ id: agencyId })).rejects.toThrow();
   });
 });

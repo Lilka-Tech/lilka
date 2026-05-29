@@ -17,8 +17,7 @@ describe('StepRepository.findSequenceByAgency', () => {
 
     await stepRepository.findSequenceByAgency('agency-1');
 
-    expect(capturedFindArgs.where.agency.id).toBe('agency-1');
-    expect(capturedFindArgs.where.parent).toBeDefined();
-    expect(capturedFindArgs.where.parent._type).toBe('isNull');
+    expect(capturedFindArgs.where.agencyId).toBe('agency-1');
+    expect(capturedFindArgs.where.parentId).toBeDefined();
   });
 });

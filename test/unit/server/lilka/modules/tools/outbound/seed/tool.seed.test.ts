@@ -5,7 +5,8 @@ describe('ToolsSeed', () => {
   it('does not persist MCP runtime tools and removes stale rows for registered MCP tools', async () => {
     const created: string[] = [];
     const deleted: string[] = [];
-    const queryByName = new Map<string, Array<{ id: string; name: string; groupId?: string | null }>>([
+    const updated: Array<{ id: string; data: unknown }> = [];
+    const queryByName = new Map<string, Array<{ id: string; name: string; groupId?: string | null; description?: string; source?: string }>>([
       ['fetch_fetch', [{ id: 'stale-mcp-tool', name: 'fetch_fetch', groupId: null }]],
     ]);
 
@@ -14,11 +15,15 @@ describe('ToolsSeed', () => {
         execute: async ({ name }: { name: string }) => queryByName.get(name) ?? [],
       } as any,
       {
-        execute: async ({ name }: { name: string }) => {
-          created.push(name);
+        execute: async (data: { name: string }) => {
+          created.push(data.name);
         },
       } as any,
-      { execute: async () => {} } as any,
+      {
+        execute: async (id: string, data: unknown) => {
+          updated.push({ id, data });
+        },
+      } as any,
       {
         execute: async (id: string) => {
           deleted.push(id);
@@ -48,7 +53,9 @@ describe('ToolsSeed', () => {
 
     await seed.onApplicationBootstrap();
 
-    expect(created).toEqual(['read_file']);
+    expect(created).toContain('read_file');
+    expect(created).toContain('progressive_tool_instructions');
+    expect(created).toContain('progressive_skill_instructions');
     expect(deleted).toEqual(['stale-mcp-tool']);
   });
 });

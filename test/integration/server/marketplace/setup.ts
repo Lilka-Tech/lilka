@@ -5,7 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { LoggerModule } from 'nestjs-pino';
 
-const entitiesPath = path.join(__dirname, '../../../../src/server/marketplace/**/*.entity{.ts,.js}');
+const entitiesPath = path.join(__dirname, '../../../../src/server/api/**/*.entity{.ts,.js}');
 
 export async function createTestApp(modules: any[] = []) {
   const builder = Test.createTestingModule({

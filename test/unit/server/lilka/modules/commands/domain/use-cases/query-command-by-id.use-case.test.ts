@@ -6,7 +6,7 @@ const loggerStub = { info: () => {} } as any;
 describe('QueryCommandByIdUseCase', () => {
   it('queries a command by id', async () => {
     const useCase = new QueryCommandByIdUseCase(loggerStub, {
-      findById: async (id: string) => ({ id, name: 'c' }),
+      findCommandById: async (id: string) => ({ id, name: 'c' }),
     } as any);
 
     const command = await useCase.execute('cmd-1');
@@ -15,9 +15,9 @@ describe('QueryCommandByIdUseCase', () => {
 
   it('returns null if not found', async () => {
     const useCase = new QueryCommandByIdUseCase(loggerStub, {
-      findById: async () => null,
+      findCommandById: async () => { throw new Error('not found'); },
     } as any);
 
-    expect(await useCase.execute('missing')).toBeNull();
+    expect(useCase.execute('missing')).rejects.toThrow();
   });
 });

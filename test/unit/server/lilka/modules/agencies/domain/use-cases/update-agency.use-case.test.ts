@@ -3,43 +3,32 @@ import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/up
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('UpdateAgencyUseCase', () => {
-  it('updates agency, strips id/undefined and returns reloaded entity', async () => {
+  it('updates agency and creates version', async () => {
     let updatedId: string | undefined;
     let updatedData: any;
+    let versionedAgency: any;
 
     const repo = {
       update: async (id: string, data: any) => {
         updatedId = id;
         updatedData = data;
+        return { id, ...data };
       },
     } as any;
 
-    const queryById = {
-      execute: async (id: string) => [{ id, name: 'Updated' }, null],
+    const agencyVersionContract = {
+      updateVersion: async (agency: any) => {
+        versionedAgency = agency;
+      },
     } as any;
 
-    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, queryById);
+    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, agencyVersionContract);
 
-    const [result, err] = await useCase.execute({
-      id: 'a1',
-      name: 'Updated',
-      description: undefined,
-    });
+    const result = await useCase.execute('a1' as any, { name: 'Updated' });
 
-    expect(err).toBeNull();
     expect(updatedId).toBe('a1');
     expect(updatedData).toEqual({ name: 'Updated' });
-    expect(result?.id).toBe('a1');
-  });
-
-  it('returns null when reload not found', async () => {
-    const repo = { update: async () => {} } as any;
-    const queryById = { execute: async () => [null, null] } as any;
-
-    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, queryById);
-    const [result, err] = await useCase.execute({ id: 'missing', name: 'X' });
-
-    expect(err).toBeNull();
-    expect(result).toBeNull();
+    expect(versionedAgency.id).toBe('a1');
+    expect(result.id).toBe('a1');
   });
 });

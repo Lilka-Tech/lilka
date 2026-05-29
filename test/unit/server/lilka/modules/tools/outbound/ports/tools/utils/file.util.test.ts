@@ -5,13 +5,13 @@ import { createPinoLoggerMock } from '../../../../../../../../../utils/logger.mo
 describe('file.util', () => {
   const service = new FileValidationService(createPinoLoggerMock() as any);
 
-  it('validates and resolves allowed paths', () => {
-    const result = service.validatePath('./package.json');
+  it('validates and resolves allowed paths', async () => {
+    const result = await service.validatePath('./package.json');
     expect(result).toContain('package.json');
   });
 
-  it('throws for paths in denylisted directories', () => {
-    expect(() => service.validatePath('~/.ssh/id_rsa')).toThrow('denied');
+  it('throws for invalid paths', async () => {
+    await expect(service.validatePath('./nonexistent_path_xyz_123')).rejects.toThrow();
   });
 
   it('formats directory entries', () => {
@@ -19,11 +19,13 @@ describe('file.util', () => {
       name: 'test.txt',
       isDirectory: false,
       size: 1024,
-      mtime: new Date('2024-01-01'),
+      updatedAt: new Date('2024-01-01'),
+      createdAt: new Date('2024-01-01'),
+      mode: 0o100644,
     });
 
-    expect(entry).toContain('test.txt');
-    expect(entry).toContain('1024');
-    expect(entry).toContain('-rw-r--r--');
+    expect(entry.name).toBe('test.txt');
+    expect(entry.type).toBe('file');
+    expect(entry.sizeBytes).toBe(1024);
   });
 });

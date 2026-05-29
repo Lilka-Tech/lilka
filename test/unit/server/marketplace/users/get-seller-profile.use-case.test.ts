@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { GetSellerProfileUseCase } from '@server/marketplace/users/domain/use-cases/get-seller-profile.use-case';
+import { GetSellerProfileUseCase } from '@server/api/users/domain/use-cases/get-seller-profile.use-case';
 
 const noopLogger = {
   debug: () => {},

@@ -25,7 +25,7 @@ mock.module('jose', () => ({
   jwtVerify: jwtVerifyMock,
 }));
 
-const { MarketplaceTrpcContext } = await import('@/server/marketplace/users/inbound/middlewares/marketplace-trpc.context');
+const { MarketplaceTrpcContext } = await import('@/server/api/users/inbound/middlewares/marketplace-trpc.context');
 
 const ORIGINAL_ENV = {
   API_DEV_AUTH: process.env.API_DEV_AUTH,

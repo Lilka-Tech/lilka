@@ -14,7 +14,7 @@ describe('UserSettings DTOs', () => {
   it('validates AddModelPreferenceSchema', () => {
     const result = AddModelPreferenceSchema.safeParse({
       settingsId: '550e8400-e29b-41d4-a716-446655440000',
-      purpose: 'default',
+      purpose: 'general',
       modelId: '550e8400-e29b-41d4-a716-446655440001',
     });
     expect(result.success).toBe(true);

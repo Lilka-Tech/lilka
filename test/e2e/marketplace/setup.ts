@@ -4,10 +4,10 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { MarketplaceUserEntity } from '@/server/marketplace/users/domain/entities/marketplace-user.entity';
-import { MarketplaceTrpcContext } from '@/server/marketplace/users/inbound/middlewares/marketplace-trpc.context';
+import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
+import { MarketplaceTrpcContext } from '@/server/api/users/inbound/middlewares/marketplace-trpc.context';
 
-const entitiesPath = path.join(__dirname, '../../../src/server/marketplace/**/*.entity{.ts,.js}');
+const entitiesPath = path.join(__dirname, '../../../src/server/api/**/*.entity{.ts,.js}');
 
 interface MarketplaceE2EOptions {
   apiDevAuth?: boolean;
@@ -35,7 +35,7 @@ export async function createMarketplaceE2EApp(modules: any[] = [], options: Mark
           context: MarketplaceTrpcContext,
         }),
         LoggerModule.forRoot(),
-        TypeOrmModule.forFeature([MarketplaceUserEntity]),
+        TypeOrmModule.forFeature([UserEntity]),
 
         ...modules,
       ],

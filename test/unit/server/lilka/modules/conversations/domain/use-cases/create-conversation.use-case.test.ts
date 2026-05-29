@@ -6,41 +6,29 @@ const makeLogger = () => createPinoLoggerMock() as any;
 
 describe('CreateConversationUseCase', () => {
   it('persists projectId when creating a project conversation', async () => {
-    const store = new Map<string, any>();
-    const repository = {
-      create: async (data: any) => {
-        const now = new Date();
-        const entity = {
-          id: crypto.randomUUID(),
-          title: data.title,
-          kind: data.kind,
-          surface: data.surface,
-          targetId: data.targetId,
-          projectId: data.projectId,
-          messages: data.messages,
-          pinned: data.pinned,
-          createdAt: now,
-          updatedAt: now,
-        };
-        store.set(entity.id, entity);
-        return entity;
-      },
-    };
-    const queryById = {
-      execute: async (id: string) => [store.get(id) ?? null, null],
-    };
-    const useCase = new CreateConversationUseCase(makeLogger(), repository as any, queryById as any);
     const projectId = crypto.randomUUID();
+    const repository = {
+      createConversation: async (data: any) => ({
+        id: crypto.randomUUID(),
+        title: data.title,
+        kind: data.kind,
+        surface: data.surface,
+        projectId: data.projectId,
+        messages: [],
+        pinned: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+    };
+    const useCase = new CreateConversationUseCase(makeLogger(), repository as any);
 
-    const [conversation, error] = await useCase.execute({
+    const conversation = await useCase.execute({
       title: 'Projeto',
-      kind: 'agent',
-      surface: 'chat',
-      targetId: crypto.randomUUID(),
-      projectId,
+      kind: 'agent' as any,
+      surface: 'chat' as any,
+      projectId: projectId as any,
     });
 
-    expect(error).toBeNull();
-    expect(conversation?.projectId).toBe(projectId);
+    expect(conversation.projectId).toBe(projectId);
   });
 });
