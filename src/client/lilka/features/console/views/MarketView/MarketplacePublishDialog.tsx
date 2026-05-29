@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { trpc } from '@/client/lilka/service';
+import { trpc, apiTrpc } from '@/client/lilka/service';
 
 export interface MarketplacePublishDialogProps {
   onClose: () => void;
@@ -100,20 +100,8 @@ const modalBodyStyle: CSSProperties = {
  */
 export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
   const utils = trpc.useUtils();
+  const apiUtils = apiTrpc.useUtils();
   const trpcClient = trpc.useUtils().client;
-  const marketplaceRouter = (
-    trpc as unknown as {
-      marketplaceRouter: {
-        publishListing: {
-          useMutation: (options: { onSuccess?: (listing: { id?: string }) => void; onError?: (error: { message?: string }) => void }) => {
-            mutate: (input: unknown) => void;
-            isPending: boolean;
-          };
-        };
-      };
-    }
-  ).marketplaceRouter;
-  const marketplaceUtils = (utils as unknown as { marketplaceRouter: { listListings: { invalidate: () => void } } }).marketplaceRouter;
   const [type, setType] = useState<ListingType>('agent');
   const [entityId, setEntityId] = useState('');
   const [semver, setSemver] = useState('1.0.0');
@@ -136,29 +124,29 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const themesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery();
   const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
 
-  const publishListing = marketplaceRouter.publishListing.useMutation({
-    onSuccess: (listing) => {
-      marketplaceUtils.listListings.invalidate();
-      utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
-      utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
-      utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
-      utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
-      utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
-      if (listing?.id) onPublished?.(listing.id);
+  const publishAgency = apiTrpc.agencyCatalogRouter.publishAgency.useMutation({
+    onSuccess: (entry) => {
+      void apiUtils.agencyCatalogRouter.browseAgencies.invalidate();
+      void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+      void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+      void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+      void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+      void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
+      if (entry?.id) onPublished?.(entry.id);
       onClose();
     },
-    onError: (err: { message?: string }) => {
+    onError: (err) => {
       setErrorMessage(err.message ?? 'Erro ao publicar listing.');
     },
   });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !publishListing.isPending && !isPackaging) onClose();
+      if (e.key === 'Escape' && !publishAgency.isPending && !isPackaging) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, publishListing.isPending, isPackaging]);
+  }, [onClose, publishAgency.isPending, isPackaging]);
 
   const tags = useMemo(
     () =>
@@ -198,14 +186,14 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 : visualMode === 'new'
                   ? await createIconThemeArtifact()
                   : iconEntityToArtifact(requireSelectedIconTheme(trimmedEntityId) as AppearanceIconEntityLike, trimmedSemver);
-      publishListing.mutate({
-        type,
-        title: trimmedTitle,
+      publishAgency.mutate({
+        type: type === 'agent' ? 'agent' : 'agency',
+        name: trimmedTitle,
         description: trimmedDescription,
         tags,
         price: 0,
-        currency: 'usd',
-        packageJson,
+        currency: 'USD',
+        packageJson: packageJson as Record<string, unknown>,
       });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao gerar snapshot do pacote.');
@@ -282,7 +270,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     { id: 'iconTheme', label: 'Ícones' },
   ];
 
-  const busy = publishListing.isPending || isPackaging;
+  const busy = publishAgency.isPending || isPackaging;
   const busyLabel = isPackaging ? 'Empacotando…' : 'Publicando…';
 
   return (

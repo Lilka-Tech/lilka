@@ -3,7 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
-import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
+import type { ListingSummary } from './MarketView';
 
 type MarketplacePreviewItem = ListingSummary & {
   sourceLabel?: string;

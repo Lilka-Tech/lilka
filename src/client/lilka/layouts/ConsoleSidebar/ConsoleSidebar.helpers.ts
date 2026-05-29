@@ -1,6 +1,6 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 
-export type ConsoleNavId = 'skills' | 'tools' | 'mcp' | 'triggers' | 'market' | 'appearance' | 'ai' | 'remoteAccess';
+export type ConsoleNavId = 'skills' | 'tools' | 'mcp' | 'triggers' | 'commands' | 'memories' | 'improvements' | 'gitStatus' | 'market' | 'appearance' | 'ai' | 'remoteAccess';
 
 export interface ConsoleNavItem {
   id: ConsoleNavId;
@@ -12,7 +12,11 @@ export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   { id: 'skills', label: 'Skills', icon: 'Sparkles' },
   { id: 'tools', label: 'Tools', icon: 'Tool' },
   { id: 'mcp', label: 'MCP', icon: 'Web' },
+  { id: 'commands', label: 'Commands', icon: 'Terminal' },
   { id: 'triggers', label: 'Triggers', icon: 'Bolt' },
+  { id: 'memories', label: 'Memories', icon: 'Prompt' },
+  { id: 'improvements', label: 'Improvements', icon: 'Zap' },
+  { id: 'gitStatus', label: 'Git', icon: 'Git' },
   { id: 'market', label: 'Marketplace', icon: 'Market' },
   { id: 'appearance', label: 'Aparência', icon: 'Settings' },
   { id: 'ai', label: 'AI', icon: 'Model' },
@@ -28,6 +32,10 @@ const isConsoleNavId = (value: unknown): value is ConsoleNavId =>
   value === 'tools' ||
   value === 'mcp' ||
   value === 'triggers' ||
+  value === 'commands' ||
+  value === 'memories' ||
+  value === 'improvements' ||
+  value === 'gitStatus' ||
   value === 'market' ||
   value === 'appearance' ||
   value === 'ai' ||
