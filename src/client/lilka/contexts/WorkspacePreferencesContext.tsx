@@ -6,9 +6,12 @@ import {
   BUILTIN_COLOR_THEME_ID,
   BUILTIN_ICON_THEME_ID,
   type ColorThemeManifest,
-  DEFAULT_CODE_HIDDEN_FILE_PATTERNS,
 } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
+
+const DEFAULT_CODE_HIDDEN_FILE_PATTERNS: readonly string[] = [
+  'node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt',
+];
 
 export type WorkspacePreferences = AppearanceWorkspacePreferences;
 

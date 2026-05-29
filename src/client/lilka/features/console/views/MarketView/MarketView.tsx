@@ -5,8 +5,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { trpc } from '@/client/lilka/service';
-import type { ListingSummary } from '@/server/lilka/marketplace-proxy/domain/dtos/marketplace.dto';
+import { apiTrpc, trpc } from '@/client/lilka/service';
 import type { SkillCatalogResult } from '@/server/lilka/skills/domain/types/skill-catalog.types';
 import type { ColorThemeManifest, IconThemeManifest, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
 import { FeatureCard } from './FeatureCard';
@@ -16,6 +15,25 @@ import { MarketplacePublishDialog } from './MarketplacePublishDialog';
 
 type FilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
 type SortId = 'recent' | 'trending' | 'famous';
+
+/** Unified listing shape used across all marketplace sources. */
+export interface ListingSummary {
+  id: string;
+  sellerId: string | null;
+  sellerName: string | null;
+  sellerAvatarUrl: string | null;
+  type: string;
+  title: string;
+  description: string;
+  tags: string[];
+  price: number;
+  currency: string;
+  status: string;
+  downloadCount: number;
+  createdAt: string;
+  publishedAt: string | null;
+}
+
 type MarketItem = ListingSummary & {
   appearanceExtensionId?: string;
   appearanceThemeId?: string;
@@ -136,26 +154,14 @@ export function MarketView() {
   const [installError, setInstallError] = useState<string | null>(null);
 
   const utils = trpc.useUtils();
-  const marketplaceRouter = (
-    trpc as unknown as {
-      marketplaceRouter: {
-        listListings: { useQuery: (input: unknown) => { data?: { listings?: ListingSummary[] }; isError: boolean; isLoading: boolean } };
-        installPackage: {
-          useMutation: (options: { onSuccess?: () => void; onError?: (error: { message?: string }) => void }) => {
-            mutate: (input: { listingId: string }) => void;
-            isPending: boolean;
-          };
-        };
-      };
-    }
-  ).marketplaceRouter;
-  const marketplaceUtils = (utils as unknown as { marketplaceRouter: { listListings: { invalidate: () => void } } }).marketplaceRouter;
+  const apiUtils = apiTrpc.useUtils();
 
-  const listingsQuery = marketplaceRouter.listListings.useQuery({
+  const agencyCatalogQuery = apiTrpc.agencyCatalogRouter.browseAgencies.useQuery({
+    type: filter === 'agent' ? 'agent' : filter === 'agency' ? 'agency' : undefined,
     page: 1,
     limit: 24,
-    type: filter === 'all' ? undefined : filter,
-  });
+  }, { enabled: filter === 'all' || filter === 'agent' || filter === 'agency' });
+
   const appearanceEnabled = filter === 'all' || filter === 'theme' || filter === 'iconTheme';
   const colorThemesEnabled = filter === 'all' || filter === 'theme';
   const iconThemesEnabled = filter === 'all' || filter === 'iconTheme';
@@ -204,17 +210,6 @@ export function MarketView() {
     },
   });
 
-  const installPackage = marketplaceRouter.installPackage.useMutation({
-    onSuccess: () => {
-      marketplaceUtils.listListings.invalidate();
-      invalidateAppearance();
-      setInstallError(null);
-      setPreviewItem(null);
-    },
-    onError: (error: { message?: string }) => {
-      setInstallError(error.message ?? 'Erro ao instalar pacote pelo marketplace.');
-    },
-  });
   const installCatalogSkill = trpc.skillRouter.installCatalogSkill.useMutation({
     onSuccess: () => {
       void utils.skillRouter.searchSkillCatalog.invalidate();
@@ -252,7 +247,7 @@ export function MarketView() {
     const activeThemeId = readString((activeThemeQuery.data as { id?: unknown } | undefined)?.id, '');
     const activeIconId = readString((activeIconQuery.data as { id?: unknown } | undefined)?.id, '');
     const data = dedupeMarketItems([
-      ...(listingsQuery.isError ? [] : (listingsQuery.data?.listings ?? [])),
+      ...toAgencyCatalogMarketItems(agencyCatalogQuery.data?.entries ?? []),
       ...toSkillCatalogMarketItems(skillsEnabled && !skillCatalogQuery.isError ? (skillCatalogQuery.data ?? []) : []),
       ...toAvailableColorThemeItems(colorThemesEnabled && !colorThemesQuery.isError ? availableColorThemes : [], activeThemeId || null),
       ...toAvailableIconThemeItems(iconThemesEnabled && !iconThemesQuery.isError ? availableIconThemes : [], activeIconId || null),
@@ -271,14 +266,13 @@ export function MarketView() {
   }, [
     activeIconQuery.data?.id,
     activeThemeQuery.data?.id,
+    agencyCatalogQuery.data?.entries,
     colorThemesEnabled,
     colorThemesQuery.data,
     colorThemesQuery.isError,
     iconThemesEnabled,
     iconThemesQuery.data,
     iconThemesQuery.isError,
-    listingsQuery.data?.listings,
-    listingsQuery.isError,
     search,
     skillCatalogQuery.data,
     skillCatalogQuery.isError,
@@ -289,14 +283,14 @@ export function MarketView() {
   const featured = items.slice(0, 3);
   const rest = items.slice(3);
   const isLoading =
-    listingsQuery.isLoading ||
+    agencyCatalogQuery.isLoading ||
     (colorThemesEnabled && activeThemeQuery.isLoading) ||
     (iconThemesEnabled && activeIconQuery.isLoading) ||
     (colorThemesEnabled && colorThemesQuery.isLoading) ||
     (iconThemesEnabled && iconThemesQuery.isLoading) ||
     (skillsEnabled && skillCatalogQuery.isLoading);
-  const hasBlockingLoadError = listingsQuery.isError && items.length === 0;
-  const nativeMarketplaceDegraded = appearanceEnabled && listingsQuery.isError && items.length > 0;
+  const hasBlockingLoadError = agencyCatalogQuery.isError && items.length === 0;
+  const nativeMarketplaceDegraded = appearanceEnabled && agencyCatalogQuery.isError && items.length > 0;
 
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
@@ -321,7 +315,6 @@ export function MarketView() {
       installCatalogSkill.mutate({ ref: marketItem.skillCatalogRef });
       return;
     }
-    installPackage.mutate({ listingId: item.id });
   };
 
   return (
@@ -474,10 +467,10 @@ export function MarketView() {
       {previewItem && (
         <MarketplacePreviewDialog
           item={previewItem}
-          isInstalling={installPackage.isPending || activateAppearanceTheme.isPending || activateAppearanceIcon.isPending || installCatalogSkill.isPending}
+          isInstalling={activateAppearanceTheme.isPending || activateAppearanceIcon.isPending || installCatalogSkill.isPending}
           installError={installError}
           onClose={() => {
-            if (!installPackage.isPending && !activateAppearanceTheme.isPending && !activateAppearanceIcon.isPending && !installCatalogSkill.isPending) {
+            if (!activateAppearanceTheme.isPending && !activateAppearanceIcon.isPending && !installCatalogSkill.isPending) {
               setInstallError(null);
               setPreviewItem(null);
             }
@@ -535,6 +528,27 @@ function _toAppearanceMarketItems(extensions: Array<Record<string, unknown>>): M
       installUnavailableReason: typeof extension.installUnavailableReason === 'string' ? extension.installUnavailableReason : undefined,
     };
   });
+}
+
+function toAgencyCatalogMarketItems(entries: Array<{ id: string; ref: string; name: string; description: string; type: string; downloadCount: number; tags: string[]; publisherId: string; price: number; currency: string; status: string }>): MarketItem[] {
+  return entries.map((entry) => ({
+    id: `catalog:${entry.id}`,
+    sellerId: entry.publisherId,
+    sellerName: 'Lilka Marketplace',
+    sellerAvatarUrl: null,
+    type: entry.type === 'agent' ? 'agent' : 'agency',
+    title: entry.name,
+    description: entry.description,
+    tags: entry.tags.slice(0, 10),
+    price: entry.price,
+    currency: entry.currency,
+    status: entry.status,
+    downloadCount: entry.downloadCount,
+    createdAt: new Date(0).toISOString(),
+    publishedAt: null,
+    sourceLabel: 'Lilka Marketplace',
+    installable: true,
+  }));
 }
 
 function toSkillCatalogMarketItems(skills: SkillCatalogResult[]): MarketItem[] {

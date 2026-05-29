@@ -12,8 +12,12 @@ import {
 import { AiView } from './views/AiView';
 import { AppearanceView } from './views/AppearanceView';
 import { CommandPalette } from './views/CommandPalette';
+import { CommandsView } from './views/CommandsView';
+import { GitStatusView } from './views/GitStatusView';
+import { ImprovementsView } from './views/ImprovementsView';
 import { MarketView } from './views/MarketView';
 import { McpView } from './views/McpView/McpView';
+import { MemoriesView } from './views/MemoriesView';
 import { RemoteAccessView } from './views/RemoteAccessView';
 import { SkillsView } from './views/SkillsView';
 import { ToolsView } from './views/ToolsView';
@@ -74,7 +78,11 @@ export function ConsolePage() {
         {consoleNav === 'skills' && <SkillsView />}
         {consoleNav === 'tools' && <ToolsView />}
         {consoleNav === 'mcp' && <McpView />}
+        {consoleNav === 'commands' && <CommandsView />}
         {consoleNav === 'triggers' && <TriggersView />}
+        {consoleNav === 'memories' && <MemoriesView />}
+        {consoleNav === 'improvements' && <ImprovementsView />}
+        {consoleNav === 'gitStatus' && <GitStatusView />}
         {consoleNav === 'market' && <MarketView />}
         {consoleNav === 'appearance' && <AppearanceView />}
         {consoleNav === 'ai' && <AiView />}
