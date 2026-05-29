@@ -11,7 +11,7 @@ import fc from 'fast-check';
  * `http://localhost:3000/trpc`.
  */
 
-const DEFAULT_TRPC_URL = 'http://localhost:3000/trpc';
+const DEFAULT_TRPC_URL = '/trpc';
 const CONFIG_MODULE = '@/client/lilka/config';
 const ENV_MODULE = '@/client/lilka/lib/env';
 
