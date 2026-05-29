@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { FilesystemWatcherEntity } from '../entities/filesystem-watcher.entity';
 import { FilesystemWatcherRepository } from '../repositories/filesystem-watcher.repository';
 

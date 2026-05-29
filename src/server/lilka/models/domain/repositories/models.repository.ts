@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ModelEntity } from '../entities/model.entity';
 
 export type ModelCreatePayload = {

@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../repositories/appearance-icon.repository';
 import { ActivateAppearanceIconUseCase } from './activate-appearance-icon.use-case';

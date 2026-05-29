@@ -1,22 +1,22 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import type { MarketplaceContextData } from '../middlewares/marketplace-trpc.context';
-import {
-  SellerProfileResponseSchema,
-  UpdatePreferencesInputSchema,
-  UpdateProfileInputSchema,
-  UserPreferencesResponseSchema,
-  UserResponseSchema,
-  type UpdatePreferencesInput,
-  type UpdateProfileInput,
-} from '../dtos/user.dto';
 import { GetOrCreateUserUseCase } from '../../domain/use-cases/get-or-create-user.use-case';
-import { GetSellerProfileUseCase } from '../../domain/use-cases/get-seller-profile.use-case.new';
+import { GetSellerProfileUseCase } from '../../domain/use-cases/get-seller-profile.use-case';
 import { GetUserPreferencesUseCase } from '../../domain/use-cases/get-user-preferences.use-case';
 import { UpdateUserPreferencesUseCase } from '../../domain/use-cases/update-user-preferences.use-case';
 import { UpdateUserProfileUseCase } from '../../domain/use-cases/update-user-profile.use-case';
+import {
+  SellerProfileResponseSchema,
+  type UpdatePreferencesInput,
+  UpdatePreferencesInputSchema,
+  type UpdateProfileInput,
+  UpdateProfileInputSchema,
+  UserPreferencesResponseSchema,
+  UserResponseSchema,
+} from '../dtos/user.dto';
+import type { MarketplaceContextData } from '../middlewares/marketplace-trpc.context';
 
 @Router()
 export class UserRouter {

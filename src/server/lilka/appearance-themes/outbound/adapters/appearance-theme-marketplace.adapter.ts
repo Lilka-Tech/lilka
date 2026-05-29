@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeMarketplaceContract } from '../../domain/contracts/appearance-theme-marketplace.contract';
 import type { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeMarketplaceMapper } from '../mappers/appearance-theme-marketplace.mapper';

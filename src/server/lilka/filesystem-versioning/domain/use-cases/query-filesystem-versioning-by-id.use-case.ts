@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { UUID } from '@/server/shared/types/uuid';
 import { FilesystemSnapshotStorageContract } from '../contracts/filesystem-snapshot-storage.contract';
 import { FilesystemVersioningEntity } from '../entities/filesystem-versioning.entity';
 import { FilesystemVersioningRepository } from '../repositories/filesystem-versioning.repository';

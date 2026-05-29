@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const AgentSchemas = createEntitySchemas(AgentEntity, {

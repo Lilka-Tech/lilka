@@ -11,7 +11,7 @@ import {
   SearchSkillCatalogOutputSchema,
 } from '../../domain/types/skill-catalog.types';
 
-type SkillFileView = Pick<SkillFileEntity, 'id' | 'path' | 'content'>;
+type SkillFileView = Pick<SkillFileEntity, 'path' | 'content'> & { id: string };
 
 export const SkillFileResponseSchema = z.object({
   id: z.uuid(),

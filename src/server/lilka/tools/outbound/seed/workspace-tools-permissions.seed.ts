@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -7,6 +6,7 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/domain/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 import { WorkspaceToolSchemas } from '../../outbound/registry/tools/lilka-workspace-tools/workspace.config';
 

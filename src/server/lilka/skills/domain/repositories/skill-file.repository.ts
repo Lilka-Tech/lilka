@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { SkillFileEntity } from '../entities/skill-file.entity';
 import { SkillFilePathPolicy } from '../services/skill-file-path.policy';
 
@@ -17,7 +18,7 @@ export class SkillFileRepository {
   }
 
   findById(id: string) {
-    return this.repo.findOne({ where: { id: id as string }, relations: ['skill'] });
+    return this.repo.findOne({ where: { id: id as UUID }, relations: ['skill'] });
   }
 
   async create(data: { path: string; content: string; skill: { id: string } }) {

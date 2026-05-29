@@ -1,6 +1,6 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 

@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgencyBaseSchema, CreateAgencySchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export { CreateAgencySchema };

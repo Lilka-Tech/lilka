@@ -38,6 +38,12 @@ export class ProjectEntity {
   @Column({ nullable: true, unique: true })
   inviteCode?: string | null;
 
+  @Column({ nullable: true })
+  remoteId?: string | null;
+
+  @Column({ default: 0 })
+  remoteVersion!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 

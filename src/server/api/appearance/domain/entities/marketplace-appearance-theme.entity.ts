@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity()
 export class MarketplaceAppearanceThemeEntity {
@@ -28,4 +28,31 @@ export class MarketplaceAppearanceThemeEntity {
 
   @Column({ type: 'simple-json', nullable: true })
   preview!: Record<string, unknown> | null;
+
+  @Column({ nullable: true })
+  publisherId!: string | null;
+
+  @Column({ default: 0 })
+  price!: number;
+
+  @Column({ type: 'varchar', default: 'USD' })
+  currency!: string;
+
+  @Column({ type: 'varchar', default: 'published' })
+  status!: string;
+
+  @Column({ type: 'simple-json', default: '[]' })
+  tags!: string[];
+
+  @Column({ default: 0 })
+  downloadCount!: number;
+
+  @Column({ nullable: true })
+  publishedAt!: Date | null;
+
+  @CreateDateColumn()
+  createdAt!: Date;
+
+  @UpdateDateColumn()
+  updatedAt!: Date;
 }

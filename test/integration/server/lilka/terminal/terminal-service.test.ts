@@ -51,9 +51,7 @@ describe('TerminalSessionService', () => {
       }
       result = await Promise.race([
         iter.next(),
-        new Promise<IteratorResult<{ sessionId: string; data: string }>>((resolve) =>
-          setTimeout(() => resolve({ done: true, value: undefined }), 50),
-        ),
+        new Promise<IteratorResult<{ sessionId: string; data: string }>>((resolve) => setTimeout(() => resolve({ done: true, value: undefined }), 50)),
       ]);
     }
 

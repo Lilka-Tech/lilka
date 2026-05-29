@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { PersistentWatchManagerService } from '@/server/lilka/filesystem-watcher/domain/services/persistent-watch-manager.service';
 import type { FileChangeEvent } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
+import { PersistentWatchManagerService } from '@/server/lilka/filesystem-watcher/domain/services/persistent-watch-manager.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PersistentWatchManagerService', () => {
@@ -23,11 +23,7 @@ describe('PersistentWatchManagerService', () => {
     };
     fileChangeHandler = { handle: mock(async () => {}) };
 
-    service = new PersistentWatchManagerService(
-      createPinoLoggerMock() as any,
-      folderWatch as any,
-      fileChangeHandler as any,
-    );
+    service = new PersistentWatchManagerService(createPinoLoggerMock() as any, folderWatch as any, fileChangeHandler as any);
     service.onModuleInit();
   });
 

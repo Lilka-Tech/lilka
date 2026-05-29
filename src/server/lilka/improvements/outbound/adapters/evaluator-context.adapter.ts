@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -7,6 +6,7 @@ import { MemoryRepository } from '@/server/lilka/memories/domain/repositories/me
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { SkillFileRepository } from '@/server/lilka/skills/domain/repositories/skill-file.repository';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import {
   type EvaluatorAgent,
   EvaluatorContextContract,

@@ -1,10 +1,10 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as cron from 'node-cron';
 import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 import { SignalEvaluatorService } from './signal-evaluator.service';
 

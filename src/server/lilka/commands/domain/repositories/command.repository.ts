@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { CommandEntity } from '../entities/command.entity';
 
 @Injectable()

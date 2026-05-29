@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -6,6 +5,7 @@ import type { PackageAgent } from '@/server/lilka/packages/domain/types/package.
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgentImporterContract, type AgentImporterRefs } from '../../domain/contracts/agent-importer.contract';
 import { PackageResourceContract } from '../../domain/contracts/package-resource.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';

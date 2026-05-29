@@ -39,10 +39,8 @@ import { UpdateSkillUseCase } from './domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use-case';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
-import { HuggingFaceSkillCatalogSourceAdapter } from './outbound/adapters/catalog/hugging-face-skill-catalog-source.adapter';
+import { ApiSkillCatalogSourceAdapter } from './outbound/adapters/catalog/api-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
-import { SkillRegistryCatalogSourceAdapter } from './outbound/adapters/catalog/skill-registry-catalog-source.adapter';
-import { SkillsShCatalogSourceAdapter } from './outbound/adapters/catalog/skills-sh-catalog-source.adapter';
 
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
 import { SkillBashAdapter } from './outbound/adapters/skill-bash.adapter';
@@ -91,18 +89,11 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
     InstalledSkillCatalogSourceAdapter,
-    SkillsShCatalogSourceAdapter,
-    HuggingFaceSkillCatalogSourceAdapter,
-    SkillRegistryCatalogSourceAdapter,
+    ApiSkillCatalogSourceAdapter,
     {
       provide: SKILL_CATALOG_SOURCE,
-      useFactory: (
-        installed: InstalledSkillCatalogSourceAdapter,
-        skillsSh: SkillsShCatalogSourceAdapter,
-        huggingFace: HuggingFaceSkillCatalogSourceAdapter,
-        skillRegistry: SkillRegistryCatalogSourceAdapter,
-      ) => [installed, skillsSh, huggingFace, skillRegistry],
-      inject: [InstalledSkillCatalogSourceAdapter, SkillsShCatalogSourceAdapter, HuggingFaceSkillCatalogSourceAdapter, SkillRegistryCatalogSourceAdapter],
+      useFactory: (installed: InstalledSkillCatalogSourceAdapter, api: ApiSkillCatalogSourceAdapter) => [installed, api],
+      inject: [InstalledSkillCatalogSourceAdapter, ApiSkillCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,

@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryEntryEntity } from '../entities/memory-entry.entity';
 import { MemoryScopeSettingEntity } from '../entities/memory-scope-setting.entity';
-import { UUID } from 'node:crypto';
 
 export type MemoryScope = {
   scopeType: MemoryScopeType;

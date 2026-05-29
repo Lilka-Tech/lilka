@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
+import type { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { TriggerRuntimeRegistrationAdapter } from '@/server/lilka/triggers/outbound/adapters/trigger-runtime-registration.adapter';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import type { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('TriggerRuntimeRegistrationAdapter', () => {

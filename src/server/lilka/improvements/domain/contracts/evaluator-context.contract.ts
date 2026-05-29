@@ -1,4 +1,4 @@
-import type { UUID } from 'node:crypto';
+import type { UUID } from '@/server/shared/types/uuid';
 
 export type EvaluatorMessage = { role: string; content: string; createdAt: Date };
 export type EvaluatorAgent = { id: UUID; name: string; systemPrompt: string; temperature?: number | null; reasoningEffort?: number | null };

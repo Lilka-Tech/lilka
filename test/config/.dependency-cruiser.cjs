@@ -72,7 +72,7 @@ module.exports = {
     tsPreCompilationDeps: true,
     doNotFollow: { path: 'node_modules' },
     exclude: {
-      path: ['src/server/shared/trpc/', 'src/server/lilka/marketplace-proxy/outbound/trpc/', 'dist/', 'node_modules/'],
+      path: ['src/client/lilka/trpc/', 'src/server/lilka/marketplace-proxy/outbound/trpc/', 'dist/', 'node_modules/'],
     },
     enhancedResolveOptions: {
       exportsFields: ['exports'],

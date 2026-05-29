@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
@@ -12,6 +11,7 @@ import type {
   ParsedUserPrompt,
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
+import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
@@ -137,11 +137,11 @@ export class GenerateTaskStepMessageUseCase {
       await this.createImprovementSignalUseCase.execute({
         type: ImprovementSignalType.EXECUTION_RESULT,
         scopeType: step.agentId ? MemoryScopeType.AGENT : MemoryScopeType.USER,
-        scopeId: step.agentId ?? null,
+        scopeId: (step.agentId ?? null) as UUID | null,
         content: generation.text || 'Task step generation completed.',
         source: 'message.generateTaskStepMessage',
-        taskId: input.taskId,
-        stepId: input.stepId,
+        taskId: input.taskId as UUID,
+        stepId: input.stepId as UUID,
         messageId: assistantMessage.id,
         metadata: {
           usage: generation.usage ?? null,

@@ -1,9 +1,9 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial, QueryDeepPartialEntity } from 'typeorm';
 import type { PackageStep } from '@/server/lilka/packages/domain/types/package.types';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { StepImporterContract, type StepImporterRefs } from '../../domain/contracts/step-importer.contract';
 import type { TransactionContext } from '../../domain/contracts/transaction-context.type';
 

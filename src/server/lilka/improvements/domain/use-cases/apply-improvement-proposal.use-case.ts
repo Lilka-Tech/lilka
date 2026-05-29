@@ -1,5 +1,5 @@
-import { UUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 import { ImprovementApplicationService } from '../services/improvement-application.service';
 

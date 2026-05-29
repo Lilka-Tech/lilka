@@ -9,7 +9,7 @@ import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
-import { UserSettingsModule } from '@/server/lilka/user-preferences/user-settings.module';
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { AgentContract } from './domain/contracts/agent.contract';

@@ -1,6 +1,6 @@
 import { Column, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { SkillEntity } from './skill.entity';
-import { UUID } from 'node:crypto';
 
 @Entity()
 export class SkillFileEntity {

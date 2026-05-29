@@ -1,8 +1,8 @@
-import { Injectable, Optional, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CronJobRegistryContract, type CronJobConfig } from '../contracts/cron-job-registry.contract';
+import { type CronJobConfig, CronJobRegistryContract } from '../contracts/cron-job-registry.contract';
 import { CronScheduleContract } from '../contracts/cron-schedule.contract';
-import { CronTickHandlerContract, type CronTickEvent } from '../contracts/cron-tick-handler.contract';
+import { type CronTickEvent, CronTickHandlerContract } from '../contracts/cron-tick-handler.contract';
 
 @Injectable()
 export class CronJobManagerService extends CronJobRegistryContract implements OnApplicationShutdown {
@@ -44,10 +44,8 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
   }
 
   private startJob(config: CronJobConfig): void {
-    const started = this.schedule.schedule(
-      config.subscriberId,
-      { cronExpression: config.cronExpression, timezone: config.timezone },
-      () => this.onTick(config),
+    const started = this.schedule.schedule(config.subscriberId, { cronExpression: config.cronExpression, timezone: config.timezone }, () =>
+      this.onTick(config),
     );
 
     if (started) {
@@ -67,10 +65,7 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
     }
 
     void Promise.resolve(this.tickHandler.handle(event)).catch((error) => {
-      this.logger.error(
-        { ...event, error: error instanceof Error ? error.message : String(error) },
-        'Cron tick handler failed',
-      );
+      this.logger.error({ ...event, error: error instanceof Error ? error.message : String(error) }, 'Cron tick handler failed');
     });
   }
 }

@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import type { UUID } from '@/server/shared/types/uuid';
 import { McpToolMapper } from '../../outbound/mappers/mcp-tool.mapper';
 import type { McpDiscoveredTool } from '../contracts/mcp-connection.contract';
 import { McpEntity, type McpTool } from '../entities/mcp.entity';

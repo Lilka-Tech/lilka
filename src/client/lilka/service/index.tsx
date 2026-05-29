@@ -1,4 +1,4 @@
-import type { AppRouter } from '@/server/shared/trpc/server';
+import type { AppRouter } from '@/client/lilka/trpc/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';

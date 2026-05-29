@@ -4,9 +4,9 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { MemoryStrategyEntity } from '@/server/lilka/memory-strategies/domain/entities/memory-strategy.entity';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
-import { UUID } from 'node:crypto';
 
 @Entity()
 export class MemoryEntryEntity {

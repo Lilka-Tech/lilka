@@ -1,5 +1,5 @@
-import type { UUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import type { UUID } from 'node:crypto';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { ModelRouter } from '@/server/lilka/models/inbound/routers/model.router';

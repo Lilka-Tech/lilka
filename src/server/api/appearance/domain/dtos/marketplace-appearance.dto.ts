@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
 export const MarketplaceAppearanceThemePayloadSchema = z.object({
-  marketplaceId: NullableUuidSchema.optional(),
+  marketplaceId: z.string().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
   tokens: z.record(z.string(), z.string()),
@@ -14,11 +13,11 @@ export const MarketplaceAppearanceThemePayloadSchema = z.object({
 
 export const MarketplaceAppearanceThemeResponseSchema = MarketplaceAppearanceThemePayloadSchema.extend({
   id: z.uuid(),
-  marketplaceId: z.uuid(),
+  marketplaceId: z.string(),
 });
 
 export const MarketplaceAppearanceIconPayloadSchema = z.object({
-  marketplaceId: NullableUuidSchema.optional(),
+  marketplaceId: z.string().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
   definition: z.record(z.string(), z.unknown()),
@@ -28,7 +27,7 @@ export const MarketplaceAppearanceIconPayloadSchema = z.object({
 
 export const MarketplaceAppearanceIconResponseSchema = MarketplaceAppearanceIconPayloadSchema.extend({
   id: z.uuid(),
-  marketplaceId: z.uuid(),
+  marketplaceId: z.string(),
 });
 
 export type MarketplaceAppearanceThemePayload = z.infer<typeof MarketplaceAppearanceThemePayloadSchema>;

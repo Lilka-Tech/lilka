@@ -1,4 +1,4 @@
-import type { UUID } from 'node:crypto';
+import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
 import { Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
@@ -62,7 +62,7 @@ export class AgentEntity {
   @ZodColumn({ type: 'float', nullable: true }, z.number().min(0).max(1).nullable().optional())
   reasoningEffort?: number | null;
 
-  @OneToMany('ToolCallPermissionEntity', (permission) => permission.agent)
+  @OneToMany('ToolCallPermissionEntity', (permission: { agent: AgentEntity }) => permission.agent)
   // biome-ignore lint/suspicious/noExplicitAny: String target avoids an entity import cycle while preserving the loaded relation shape.
   toolCallPermissions!: Relation<any>[];
 }

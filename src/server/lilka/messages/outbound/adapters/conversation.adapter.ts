@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -7,6 +6,7 @@ import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domai
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationContract } from '../../domain/contracts/conversation.contract';
 
 @Injectable()

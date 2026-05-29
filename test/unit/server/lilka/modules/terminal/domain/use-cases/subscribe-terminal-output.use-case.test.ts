@@ -9,10 +9,7 @@ describe('SubscribeTerminalOutputUseCase', () => {
 
     const signal = new AbortController().signal;
     const service = { subscribeOutput: mock().mockReturnValue(mockSubscribe()) };
-    const useCase = new SubscribeTerminalOutputUseCase(
-      service as any,
-      { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any,
-    );
+    const useCase = new SubscribeTerminalOutputUseCase(service as any, { info: () => {}, debug: () => {}, warn: () => {}, error: () => {} } as any);
 
     const results = [];
     for await (const item of useCase.execute('s-1', signal)) {

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryRepository } from '../repositories/memory.repository';
-import { UUID } from 'node:crypto';
 
 @Injectable()
 export class UpdateMemoryUseCase {

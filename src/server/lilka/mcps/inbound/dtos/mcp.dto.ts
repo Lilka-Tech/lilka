@@ -1,8 +1,8 @@
-import type { UUID } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { McpEntity, McpToolSchema } from '../../domain/entities/mcp.entity';
 

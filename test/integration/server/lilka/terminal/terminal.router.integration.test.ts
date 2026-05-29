@@ -79,10 +79,7 @@ describe('TerminalRouter integration', () => {
     });
 
     const abortController = new AbortController();
-    const subscription = terminalRouter.subscribe(
-      { sessionId: session.id },
-      { signal: abortController.signal } as any,
-    );
+    const subscription = terminalRouter.subscribe({ sessionId: session.id }, { signal: abortController.signal } as any);
     const next = subscription.next();
 
     abortController.abort();

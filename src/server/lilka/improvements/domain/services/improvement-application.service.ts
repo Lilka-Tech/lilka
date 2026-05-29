@@ -1,4 +1,3 @@
-import type { UUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -9,6 +8,7 @@ import { SkillFileRepository } from '@/server/lilka/skills/domain/repositories/s
 import { UpdateSkillFileUseCase } from '@/server/lilka/skills/domain/use-cases/update-skill-file.use-case';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 
