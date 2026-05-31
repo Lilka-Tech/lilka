@@ -44,9 +44,7 @@ describe('external catalog source adapters', () => {
     });
     const adapter = new SkillsShSourceAdapter(logger as any, httpClient as any, env as any, githubSkillContent);
 
-    await expect(adapter.search('plan', 5)).resolves.toEqual([
-      { ref: 'skills-sh:owner/plan-skill', name: 'Plan Skill', description: 'Planning' },
-    ]);
+    await expect(adapter.search('plan', 5)).resolves.toEqual([{ ref: 'skills-sh:owner/plan-skill', name: 'Plan Skill', description: 'Planning' }]);
     await expect(adapter.fetchContent('skills-sh:owner/plan-skill')).resolves.toEqual({
       ref: 'skills-sh:owner/plan-skill',
       name: 'Plan Skill',
@@ -309,10 +307,12 @@ describe('external catalog source adapters', () => {
     ).resolves.toBeNull();
 
     await expect(
-      new HuggingFaceSourceAdapter(logger as any, { getJson: mock(async () => [{ modelId: 'team/build-skill', description: {} }]) } as any, env as any, githubSkillContent).search(
-        'build',
-        5,
-      ),
+      new HuggingFaceSourceAdapter(
+        logger as any,
+        { getJson: mock(async () => [{ modelId: 'team/build-skill', description: {} }]) } as any,
+        env as any,
+        githubSkillContent,
+      ).search('build', 5),
     ).resolves.toEqual([]);
 
     await expect(

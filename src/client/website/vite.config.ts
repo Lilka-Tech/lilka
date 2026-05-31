@@ -13,18 +13,16 @@ function assertHttpUrl(value: string) {
   throw new Error('VITE_LILKA_APP_URL must be an absolute HTTP(S) URL.');
 }
 
-function resolveLilkaAppUrl(command: 'build' | 'serve', mode: string) {
+function resolveLilkaAppUrl(mode: string) {
   const viteEnv = loadEnv(mode, process.cwd(), 'VITE_');
   const configuredAppUrl = process.env.VITE_LILKA_APP_URL || viteEnv.VITE_LILKA_APP_URL;
 
   if (configuredAppUrl) return assertHttpUrl(configuredAppUrl);
-  if (command === 'serve') return DEFAULT_DEV_LILKA_APP_URL;
-
-  throw new Error('VITE_LILKA_APP_URL must be configured before building the website app.');
+  return DEFAULT_DEV_LILKA_APP_URL;
 }
 
-export default defineConfig(({ command, mode }) => {
-  process.env.VITE_LILKA_APP_URL = resolveLilkaAppUrl(command, mode);
+export default defineConfig(({ mode }) => {
+  process.env.VITE_LILKA_APP_URL = resolveLilkaAppUrl(mode);
 
   return {
     root: 'src/client/website',

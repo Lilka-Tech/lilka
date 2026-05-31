@@ -36,8 +36,7 @@ export class MemoryStrategyPolicyService {
 
   findExternalMcpStrategy(strategies: MemoryStrategyEntity[]): MemoryStrategyEntity | null {
     return (
-      strategies.find((strategy) => strategy.kind === MemoryStrategyKind.EXTERNAL_MCP && strategy.enabled && this.hasExternalMcpConfig(strategy.config)) ??
-      null
+      strategies.find((strategy) => strategy.kind === MemoryStrategyKind.EXTERNAL_MCP && strategy.enabled && this.hasExternalMcpConfig(strategy.config)) ?? null
     );
   }
 }

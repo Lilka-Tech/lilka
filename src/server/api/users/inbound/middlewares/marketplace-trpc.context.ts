@@ -123,8 +123,11 @@ export class MarketplaceTrpcContext implements TRPCContext {
   }
 
   private async verifyToken(token: string): Promise<Auth0UserPayload> {
+    if (!this.jwks) {
+      throw new UnauthorizedException('Auth0 JWKS not configured');
+    }
     try {
-      const { payload } = await jwtVerify(token, this.jwks!, {
+      const { payload } = await jwtVerify(token, this.jwks, {
         issuer: `https://${this.auth0Domain}/`,
         audience: this.auth0Audience,
       });

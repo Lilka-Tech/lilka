@@ -227,15 +227,6 @@ export class ToolDiscoveryService {
     });
   }
 
-  private filterSkillSearchResults(result: unknown, permittedSkillRefs: string[]): unknown {
-    if (!Array.isArray(result)) return result;
-    return result.filter((item) => {
-      if (!item || typeof item !== 'object') return false;
-      const candidate = item as Record<string, unknown>;
-      return ['ref', 'id', 'name'].some((key) => this.isSkillRefPermitted(candidate[key], permittedSkillRefs));
-    });
-  }
-
   private normalizeSkillRef(ref: string): string {
     return ref.trim().toLowerCase();
   }

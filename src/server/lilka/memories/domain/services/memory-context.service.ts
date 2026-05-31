@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ExecuteMcpToolUseCase } from '@/server/lilka/mcps/domain/use-cases/execute-mcp-tool.use-case';
 import { formatExternalMcpSearchSection } from '@/server/lilka/memory-strategies/domain/helpers/external-mcp-search.helper';
-import { MemoryStrategyPolicyService } from '@/server/lilka/memory-strategies/domain/services/memory-strategy-policy.service';
 import { MemoryStrategyRepository } from '@/server/lilka/memory-strategies/domain/repositories/memory-strategy.repository';
+import { MemoryStrategyPolicyService } from '@/server/lilka/memory-strategies/domain/services/memory-strategy-policy.service';
 import type { ExternalMcpStrategyConfig } from '@/server/lilka/memory-strategies/domain/types/external-mcp-strategy-config.type';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { MemoryStrategyKind } from '@/server/shared/enums/memories/memory-strategy-kind.enum';

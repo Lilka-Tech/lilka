@@ -68,5 +68,4 @@ describe('CreateTerminalSessionUseCase', () => {
     await expect(useCase.execute({ cols: 80, rows: 24, cwd: '/missing/path' })).rejects.toThrow(BadRequestException);
     expect(service.create).not.toHaveBeenCalled();
   });
-
 });

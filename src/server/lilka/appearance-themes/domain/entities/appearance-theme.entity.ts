@@ -4,7 +4,7 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { NullableJsonObjectSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
+import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
 @Index('idx_appearance_theme_active_unique', ['isActive'], { unique: true, where: '"isActive" = 1' })

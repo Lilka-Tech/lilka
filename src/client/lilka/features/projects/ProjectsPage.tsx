@@ -4,18 +4,54 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 
-const pageStyle: CSSProperties = { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--lk-bg)', overflow: 'auto' };
+const pageStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  height: '100%',
+  background: 'var(--lk-bg)',
+  overflow: 'auto',
+};
 const contentStyle: CSSProperties = { padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: 24 };
 const headerStyle: CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 };
 const titleStyle: CSSProperties = { fontSize: 22, fontWeight: 700, color: 'var(--lk-fg)', fontFamily: 'var(--lk-ff)' };
 const subtitleStyle: CSSProperties = { fontSize: 13, color: 'var(--lk-fg-3)', marginTop: 4 };
-const btnStyle: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--lk-border)', background: 'var(--lk-accent)', color: '#000', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--lk-ff)' };
+const btnStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '8px 14px',
+  borderRadius: 8,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-accent)',
+  color: '#000',
+  fontSize: 12.5,
+  fontWeight: 600,
+  cursor: 'pointer',
+  fontFamily: 'var(--lk-ff)',
+};
 const statsRowStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 };
-const statCardStyle: CSSProperties = { padding: '14px 16px', borderRadius: 10, border: '1px solid var(--lk-border)', background: 'var(--lk-panel)', display: 'flex', flexDirection: 'column', gap: 4 };
+const statCardStyle: CSSProperties = {
+  padding: '14px 16px',
+  borderRadius: 10,
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-panel)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+};
 const statLabelStyle: CSSProperties = { fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 500 };
 const statValueStyle: CSSProperties = { fontSize: 20, fontWeight: 700, color: 'var(--lk-fg)' };
 const tableStyle: CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 12.5 };
-const thStyle: CSSProperties = { textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid var(--lk-border)', color: 'var(--lk-fg-3)', fontWeight: 600, fontSize: 11 };
+const thStyle: CSSProperties = {
+  textAlign: 'left',
+  padding: '10px 12px',
+  borderBottom: '1px solid var(--lk-border)',
+  color: 'var(--lk-fg-3)',
+  fontWeight: 600,
+  fontSize: 11,
+};
 const tdStyle: CSSProperties = { padding: '12px', borderBottom: '1px solid var(--lk-border)', color: 'var(--lk-fg)' };
 const emptyStyle: CSSProperties = { textAlign: 'center', padding: 48, color: 'var(--lk-fg-3)', fontSize: 13 };
 const sectionTitleStyle: CSSProperties = { fontSize: 15, fontWeight: 600, color: 'var(--lk-fg)' };
@@ -78,7 +114,7 @@ export function ProjectsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {projects.map((project: any) => (
+                  {projects.map((project) => (
                     <tr key={project.id}>
                       <td style={tdStyle}>
                         <div style={{ fontWeight: 600 }}>{project.name}</div>
@@ -103,7 +139,9 @@ export function ProjectsPage() {
             ].map((m) => (
               <div key={m.label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ fontSize: 12, color: 'var(--lk-fg-2)', minWidth: 200 }}>{m.label}</span>
-                <div style={progressBarBg}><div style={progressBarFill(m.pct)} /></div>
+                <div style={progressBarBg}>
+                  <div style={progressBarFill(m.pct)} />
+                </div>
                 <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)', minWidth: 36 }}>{m.pct}%</span>
               </div>
             ))}

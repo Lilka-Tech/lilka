@@ -45,8 +45,7 @@ function unwrapMcpToolPayload(rawResult: unknown): unknown {
 
   if (Array.isArray(rawResult)) {
     const textChunk = rawResult.find(
-      (chunk): chunk is { type?: string; text?: string } =>
-        Boolean(chunk) && typeof chunk === 'object' && (chunk as { type?: string }).type === 'text',
+      (chunk): chunk is { type?: string; text?: string } => Boolean(chunk) && typeof chunk === 'object' && (chunk as { type?: string }).type === 'text',
     );
     if (textChunk?.text) {
       try {

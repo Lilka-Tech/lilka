@@ -3,6 +3,7 @@
   "entry": ["src/server/api/main.ts", "src/client/*/tailwind.config.ts", "test/**/*.test.{ts,tsx}"],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
   "ignoreFiles": [
+    "src/client/lilka/trpc/server.ts",
     "src/client/lilka/features/chat/components/AgencyConfigMenu/**",
     "src/client/lilka/features/chat/components/AgencyVersionsDrawer/**",
     "src/server/lilka/agents/domain/contracts/*.ts",

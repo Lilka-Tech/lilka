@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { Fragment, type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, Fragment, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components/molecules/AgentNode';
@@ -106,7 +106,10 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, onAddStep }
 
   const startSelected = selectedNodeId === SYNTHETIC_START_ID;
   const endSelected = selectedNodeId === SYNTHETIC_END_ID;
-  const rootSteps = useMemo(() => steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order || readString(a.name).localeCompare(readString(b.name))), [steps]);
+  const rootSteps = useMemo(
+    () => steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order || readString(a.name).localeCompare(readString(b.name))),
+    [steps],
+  );
 
   return (
     <div style={canvasStyle}>
@@ -155,7 +158,15 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, onAddStep }
               {agency?.name ?? 'Agência'}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Plus" size="sm" />} onClick={onAddStep} aria-label="Adicionar passo" data-tip="Adicionar passo" />
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            leftIcon={<Icon name="Plus" size="sm" />}
+            onClick={onAddStep}
+            aria-label="Adicionar passo"
+            data-tip="Adicionar passo"
+          />
         </div>
 
         <PipelineRail steps={rootSteps} agentMap={agentMap} selectedNodeId={selectedNodeId} onSelectNode={onSelectNode} onAddStep={onAddStep} />

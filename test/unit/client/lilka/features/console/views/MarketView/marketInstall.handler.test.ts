@@ -146,9 +146,9 @@ describe('marketInstall.handler', () => {
       }),
     });
 
-    await expect(
-      dispatchMarketInstall(marketItem({ type: 'theme', appearanceMarketplaceId: 'openvsx:acme.pending' }), dispatch),
-    ).rejects.toThrow('Não foi possível baixar o tema');
+    await expect(dispatchMarketInstall(marketItem({ type: 'theme', appearanceMarketplaceId: 'openvsx:acme.pending' }), dispatch)).rejects.toThrow(
+      'Não foi possível baixar o tema',
+    );
   });
 
   it('does not reinstall already installed skills', async () => {
