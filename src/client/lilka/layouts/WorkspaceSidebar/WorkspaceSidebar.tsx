@@ -14,13 +14,15 @@ interface WorkspaceNavItem {
 }
 
 const ITEMS: readonly WorkspaceNavItem[] = [
-  { id: 'console', label: 'Console', icon: 'Console' },
-  { id: 'studio', label: 'Studio', icon: 'Chat' },
   { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
-  { id: 'code', label: 'Code', icon: 'CodeM' },
+  { id: 'scout', label: 'Scout', icon: 'Search' },
+  { id: 'forge', label: 'Forge', icon: 'Terminal' },
+  { id: 'vault', label: 'Vault', icon: 'Box' },
+  { id: 'logs', label: 'Logs', icon: 'File' },
+  { id: 'agents', label: 'Agents', icon: 'Agents' },
+  { id: 'agencies', label: 'Agencies', icon: 'Agency' },
+  { id: 'projects', label: 'Projects', icon: 'FolderOpen' },
 ];
-
-const SHORTCUT_MODES: readonly AppMode[] = ITEMS.map((item) => item.id);
 
 const sidebarStyle: CSSProperties = {
   flexShrink: 0,
@@ -33,14 +35,6 @@ const sidebarStyle: CSSProperties = {
   position: 'relative',
   transition: 'width 0.16s ease',
   zIndex: 40,
-};
-
-const contentStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  flex: 1,
-  minHeight: 0,
-  overflow: 'hidden',
 };
 
 const headerStyle: CSSProperties = {
@@ -60,89 +54,55 @@ const collapsedHeaderStyle: CSSProperties = {
   padding: '8px 6px',
 };
 
-const itemStyle: CSSProperties = {
-  width: '100%',
-  height: 34,
-  border: 0,
-  borderRadius: 8,
+const navRailStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+  padding: '8px 6px',
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+};
+
+const navItemStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  cursor: 'pointer',
+  width: '100%',
+  height: 36,
+  padding: '0 10px',
+  border: 'none',
+  borderRadius: 8,
+  background: 'transparent',
+  color: 'var(--lk-fg-2)',
   fontFamily: 'var(--lk-ff)',
   fontSize: 12.5,
   fontWeight: 500,
-  transition: 'background 0.12s, color 0.12s, box-shadow 0.12s',
-};
-
-const modeDropdownStyle: CSSProperties = {
-  position: 'relative',
-};
-
-const modeSwitchBaseStyle: CSSProperties = {
-  position: 'relative',
-  display: 'grid',
-  minWidth: 0,
-  height: 36,
-  padding: 3,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 9,
-  background: 'color-mix(in srgb, var(--lk-bg) 84%, var(--lk-bg-2))',
-  boxSizing: 'border-box',
-  overflow: 'hidden',
-  isolation: 'isolate',
-};
-
-const modeSwitchIndicatorBaseStyle: CSSProperties = {
-  position: 'absolute',
-  top: 3,
-  bottom: 3,
-  left: 3,
-  borderRadius: 7,
-  background: 'var(--lk-panel)',
-  border: '1px solid color-mix(in srgb, var(--lk-accent) 34%, transparent)',
-  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)',
-  transition: 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.16s ease',
-  pointerEvents: 'none',
-  zIndex: 0,
-};
-
-const modeSwitchButtonStyle: CSSProperties = {
-  position: 'relative',
-  zIndex: 1,
-  minWidth: 0,
-  height: 28,
-  border: 0,
-  borderRadius: 7,
-  background: 'transparent',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 5,
-  padding: '0 7px',
   cursor: 'pointer',
-  fontFamily: 'var(--lk-ff)',
-  fontSize: 11.5,
-  fontWeight: 600,
-  whiteSpace: 'nowrap',
-  transition: 'color 0.14s ease',
+  textAlign: 'left' as const,
+  transition: 'background 0.12s, color 0.12s',
 };
 
-const collapsedModeButtonStyle: CSSProperties = {
-  ...itemStyle,
-  justifyContent: 'center',
-  padding: 0,
+const navItemActiveStyle: CSSProperties = {
   background: 'var(--lk-accent-soft)',
   color: 'var(--lk-accent)',
-  boxShadow: 'var(--lk-sh-1)',
 };
 
-const footerStyle: CSSProperties = {
+const navItemCollapsedStyle: CSSProperties = {
+  ...navItemStyle,
+  justifyContent: 'center',
+  padding: 0,
+  height: 40,
+  width: 40,
+  margin: '0 auto',
+};
+
+const contentStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 6,
-  padding: 8,
-  borderTop: '1px solid var(--lk-border)',
+  flex: 1,
+  minHeight: 0,
+  overflow: 'hidden',
 };
 
 const resizeHandleStyle: CSSProperties = {
@@ -197,12 +157,6 @@ export function WorkspaceSidebar({
   const shouldRender = isAppMode(routeMode);
   const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
-  const activeItem = ITEMS.find((item) => item.id === mode) ?? ITEMS[0];
-  const compactModeSwitch = expandedSidebarWidth < 280;
-  const activeIndex = Math.max(
-    0,
-    ITEMS.findIndex((item) => item.id === mode),
-  );
 
   const goTo = useCallback(
     (next: AppMode) => {
@@ -231,10 +185,10 @@ export function WorkspaceSidebar({
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      const match = /^Digit([1-4])$/.exec(event.code);
+      const match = /^Digit([1-8])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
-      const nextMode = SHORTCUT_MODES[index];
+      const nextMode = ITEMS[index]?.id;
       if (!nextMode) return;
       event.preventDefault();
       goTo(nextMode);
@@ -293,11 +247,7 @@ export function WorkspaceSidebar({
   return (
     <aside
       className="lk-workspace-sidebar"
-      style={{
-        ...sidebarStyle,
-        width,
-        transition: resizing ? 'none' : sidebarStyle.transition,
-      }}
+      style={{ ...sidebarStyle, width, transition: resizing ? 'none' : sidebarStyle.transition }}
       aria-label={ariaLabel}
     >
       <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
@@ -308,7 +258,6 @@ export function WorkspaceSidebar({
             iconOnly
             aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
             aria-expanded={!sidebarCollapsed}
-            title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
             onClick={toggleSidebarCollapsed}
           >
             <Icon name="Menu" size="sm" />
@@ -317,69 +266,49 @@ export function WorkspaceSidebar({
         {!sidebarCollapsed && headerAccessory && <div style={{ flex: 1, minWidth: 0 }}>{headerAccessory}</div>}
       </div>
 
-      {!sidebarCollapsed && <div style={contentStyle}>{children}</div>}
-
-      <div style={{ ...footerStyle, marginTop: 'auto' }}>
-        <div style={modeDropdownStyle}>
-          {sidebarCollapsed ? (
-            <Tooltip label={`Modo atual: ${activeItem.label}`}>
-              <button
-                type="button"
-                aria-label={`Modo atual: ${activeItem.label}`}
-                title={activeItem.label}
-                onClick={() => goTo(activeItem.id)}
-                style={collapsedModeButtonStyle}
-              >
-                <Icon name={activeItem.icon} size="sm" />
-              </button>
-            </Tooltip>
-          ) : (
-            <div
-              style={{
-                ...modeSwitchBaseStyle,
-                gridTemplateColumns: compactModeSwitch ? `repeat(${ITEMS.length}, 32px)` : `repeat(${ITEMS.length}, minmax(0, 1fr))`,
-                width: compactModeSwitch ? 'max-content' : '100%',
-                maxWidth: '100%',
-                marginInline: compactModeSwitch ? 'auto' : undefined,
-              }}
+      {/* Navigation Rail */}
+      <nav style={navRailStyle} aria-label="Navegação principal">
+        {ITEMS.map((item, index) => {
+          const active = item.id === mode;
+          if (sidebarCollapsed) {
+            return (
+              <Tooltip key={item.id} label={`${item.label} · Alt+${index + 1}`}>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-current={active ? 'page' : undefined}
+                  aria-keyshortcuts={`Alt+${index + 1}`}
+                  onClick={() => goTo(item.id)}
+                  onKeyDown={(e) => handleKeyDown(e, index)}
+                  style={{ ...navItemCollapsedStyle, ...(active ? navItemActiveStyle : {}) }}
+                >
+                  <Icon name={item.icon} size="sm" />
+                </button>
+              </Tooltip>
+            );
+          }
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              aria-current={active ? 'page' : undefined}
+              aria-keyshortcuts={`Alt+${index + 1}`}
+              title={`${item.label} · Alt+${index + 1}`}
+              onClick={() => goTo(item.id)}
+              onKeyDown={(e) => handleKeyDown(e, index)}
+              style={{ ...navItemStyle, ...(active ? navItemActiveStyle : {}) }}
             >
-              <div
-                aria-hidden="true"
-                style={{
-                  ...modeSwitchIndicatorBaseStyle,
-                  width: compactModeSwitch ? 32 : `calc((100% - 6px) / ${ITEMS.length})`,
-                  transform: compactModeSwitch ? `translateX(${activeIndex * 32}px)` : `translateX(${activeIndex * 100}%)`,
-                }}
-              />
-              {ITEMS.map((item, index) => {
-                const active = item.id === mode;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    aria-current={active ? 'page' : undefined}
-                    aria-keyshortcuts={`Alt+${index + 1}`}
-                    title={`${item.label} · Alt+${index + 1}`}
-                    onClick={() => goTo(item.id)}
-                    onKeyDown={(event) => {
-                      handleKeyDown(event, index);
-                    }}
-                    style={{
-                      ...modeSwitchButtonStyle,
-                      color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                      padding: compactModeSwitch ? 0 : modeSwitchButtonStyle.padding,
-                    }}
-                  >
-                    <Icon name={item.icon} size="sm" />
-                    {!compactModeSwitch && <span>{item.label}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+              <Icon name={item.icon} size="sm" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Page-specific sidebar content */}
+      {!sidebarCollapsed && children && <div style={contentStyle}>{children}</div>}
+
       {!sidebarCollapsed && (
         <hr
           tabIndex={0}
@@ -389,7 +318,6 @@ export function WorkspaceSidebar({
           aria-valuemin={minWidth}
           aria-valuemax={maxWidth}
           aria-valuenow={expandedSidebarWidth}
-          title="Arraste para redimensionar"
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
           style={{ ...resizeHandleStyle, background: resizing ? 'var(--lk-accent)' : resizeHandleStyle.background }}

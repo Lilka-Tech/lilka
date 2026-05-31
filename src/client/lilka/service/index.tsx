@@ -17,8 +17,8 @@ export function setApiTokenGetter(getter: () => Promise<string | null>) {
 // --- Local tRPC (lilka server, port 3000) ---
 type LocalRouter = AnyRouter;
 
-const localTrpcContext = createContext(null as never);
-const apiTrpcContext = createContext(null as never);
+const localTrpcContext = createContext<any>(null);
+const apiTrpcContext = createContext<any>(null);
 
 const localTrpc = createTRPCReact<LocalRouter>({ context: localTrpcContext }) as any;
 export const trpc = localTrpc;
