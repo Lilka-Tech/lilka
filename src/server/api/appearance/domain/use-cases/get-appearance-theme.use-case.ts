@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import { AppearanceSourceContract } from '../contracts/appearance-source.contract';
 import type { MarketplaceAppearanceThemeResponse } from '../dtos/marketplace-appearance.dto';

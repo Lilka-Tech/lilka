@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { CatalogEntitlementEntity } from './domain/entities/catalog-entitlement.entity';
 import { PublishedCatalogArtifactEntity } from './domain/entities/published-catalog-artifact.entity';

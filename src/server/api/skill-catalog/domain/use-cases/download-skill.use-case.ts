@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
-import { assertCatalogDownloadAllowed } from '@/server/api/shared/domain/policies/catalog-download-access.policy';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
+import { assertCatalogDownloadAllowed } from '@/server/shared/marketplace/policies/catalog-download-access.policy';
 import type { SkillSourceContract } from '../contracts/skill-source.contract';
 import { SKILL_SOURCES } from '../contracts/skill-sources.token';
 import type { SkillCatalogEntryEntity } from '../entities/skill-catalog-entry.entity';
