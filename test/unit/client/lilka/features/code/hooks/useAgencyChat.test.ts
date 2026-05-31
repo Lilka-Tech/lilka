@@ -36,7 +36,7 @@ describe('useAgencyChat module internals', () => {
 
   it('tracks current task id for raw agents and agencies', () => {
     const source = readFileSync(join(__dirname, '../../../../../../../src/client/lilka/features/code/hooks/useAgencyChat.ts'), 'utf-8');
-    expect(source).toContain('currentTaskIdRef.current = taskIdRef.current');
+    expect(source).toContain('currentTaskIdRef.current = currentTaskId');
     expect(source).toContain("if (typeof part.taskId === 'string') currentTaskIdRef.current = part.taskId");
   });
 

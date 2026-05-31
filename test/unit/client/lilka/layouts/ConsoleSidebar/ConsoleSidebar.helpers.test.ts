@@ -27,7 +27,6 @@ describe('ConsoleSidebar helpers', () => {
   beforeEach(() => {
     installLocalStorage();
   });
-
   afterEach(() => {
     Reflect.deleteProperty(globalThis, 'localStorage');
   });
@@ -44,27 +43,24 @@ describe('ConsoleSidebar helpers', () => {
     expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'mcp' && item.label === 'MCP')).toBe(true);
   });
 
-  it('includes tools as a console navigation item', () => {
-    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'tools' && item.label === 'Tools')).toBe(true);
+  it('includes skills as a console navigation item', () => {
+    expect(CONSOLE_NAV_ITEMS.some((item) => item.id === 'skills' && item.label === 'Skills')).toBe(true);
   });
 
   it('does not include agent or agency management in console navigation', () => {
     const navIds = CONSOLE_NAV_ITEMS.map((item) => item.id as string);
-
     expect(navIds.includes('agents')).toBe(false);
     expect(navIds.includes('agencies')).toBe(false);
   });
 
   it('persists appearance as the selected console nav', () => {
     writeStoredConsoleNav('appearance');
-
     expect(globalThis.localStorage.getItem(CONSOLE_NAV_STORAGE_KEY)).toBe('appearance');
     expect(readStoredConsoleNav()).toBe('appearance');
   });
 
   it('migrates the old settings nav to appearance', () => {
     globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'settings');
-
     expect(readStoredConsoleNav()).toBe('appearance');
   });
 
@@ -78,21 +74,12 @@ describe('ConsoleSidebar helpers', () => {
 
   it('persists mcp as the selected console nav', () => {
     writeStoredConsoleNav('mcp');
-
     expect(globalThis.localStorage.getItem(CONSOLE_NAV_STORAGE_KEY)).toBe('mcp');
     expect(readStoredConsoleNav()).toBe('mcp');
   });
 
-  it('persists tools as the selected console nav', () => {
-    writeStoredConsoleNav('tools');
-
-    expect(globalThis.localStorage.getItem(CONSOLE_NAV_STORAGE_KEY)).toBe('tools');
-    expect(readStoredConsoleNav()).toBe('tools');
-  });
-
   it('falls back to the default nav for stale values', () => {
     globalThis.localStorage.setItem(CONSOLE_NAV_STORAGE_KEY, 'billing');
-
     expect(readStoredConsoleNav()).toBe(DEFAULT_CONSOLE_NAV);
   });
 });

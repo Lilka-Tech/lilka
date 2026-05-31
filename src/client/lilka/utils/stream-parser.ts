@@ -7,7 +7,7 @@ export interface ParsedStream {
   addChunk: (rawChunk: string) => void;
 }
 
-function createStreamParser(): ParsedStream {
+export function createStreamParser(): ParsedStream {
   const chunks: StreamChunk[] = [];
 
   const addChunk = (rawChunk: string) => {
