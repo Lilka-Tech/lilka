@@ -15,8 +15,8 @@ import { SkillCatalogRouter } from './inbound/routers/skill-catalog.router';
 import { HuggingFaceSourceAdapter } from './outbound/adapters/huggingface-source.adapter';
 import { SkillRegistrySourceAdapter } from './outbound/adapters/skillregistry-source.adapter';
 import { SkillsShSourceAdapter } from './outbound/adapters/skills-sh-source.adapter';
-import { GithubSkillContentHelper } from './outbound/helpers/github-skill-content.helper';
 import { TypeOrmSkillCatalogRepository } from './outbound/adapters/typeorm-skill-catalog.repository';
+import { GithubSkillContentHelper } from './outbound/helpers/github-skill-content.helper';
 import { SkillCatalogSeed } from './outbound/seed/skill-catalog.seed';
 
 @Module({

@@ -21,7 +21,7 @@ export class DownloadSkillUseCase {
   async execute(ref: string, userId: string | null = null): Promise<SkillCatalogEntryEntity> {
     this.logger.info(`Downloading skill ref=${ref}`);
 
-    let entry = await this.repository.findByRef(ref);
+    const entry = await this.repository.findByRef(ref);
 
     if (entry?.files?.length) {
       return this.returnCachedEntry(entry, userId);

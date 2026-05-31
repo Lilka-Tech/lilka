@@ -35,10 +35,4 @@ export class TriggerEntity {
 
   @Column({ nullable: true })
   timezone!: string | null;
-
-  @Column({ nullable: true, unique: true })
-  webhookSlug!: string | null;
-
-  @Column({ nullable: true })
-  webhookSecret!: string | null;
 }

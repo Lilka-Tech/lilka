@@ -3,7 +3,7 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
-import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { JsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
@@ -28,7 +28,7 @@ export class McpEntity {
   @ZodColumn({}, z.string().min(1))
   name!: string;
 
-  @ZodColumn({ type: 'varchar' }, z.enum(McpTransport))
+  @ZodColumn({ type: 'varchar' }, z.preprocess(normalizeMcpTransport, z.enum(McpTransport)))
   transport!: McpTransport;
 
   @ZodColumn({ nullable: true }, z.string().optional())

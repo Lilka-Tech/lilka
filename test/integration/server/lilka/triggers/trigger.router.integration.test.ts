@@ -29,19 +29,6 @@ describe('TriggerRouter integration', () => {
     triggerId = trigger.id;
   });
 
-  it('creates a webhook trigger through router', async () => {
-    const trigger = await triggerRouter.createTrigger({
-      name: 'Webhook Trigger',
-      type: 'webhook' as any,
-      webhookSlug: 'router-webhook',
-      webhookSecret: 'secret',
-      agencyId: '00000000-0000-0000-0000-000000000000',
-      isActive: false,
-    });
-    expect(trigger.webhookPath).toBe('/webhook/triggers/router-webhook');
-    await triggerRouter.deleteTrigger({ id: trigger.id });
-  });
-
   it('queries triggers through router', async () => {
     const triggers = await triggerRouter.queryTriggers();
     expect(triggers.length).toBeGreaterThanOrEqual(1);

@@ -16,8 +16,6 @@ export type TriggerCreateData = {
   filePattern?: string;
   cronExpression?: string;
   timezone?: string;
-  webhookSlug?: string;
-  webhookSecret?: string;
 };
 
 export type TriggerUpdateData = {
@@ -32,8 +30,6 @@ export type TriggerUpdateData = {
   filePattern?: string | null;
   cronExpression?: string | null;
   timezone?: string | null;
-  webhookSlug?: string | null;
-  webhookSecret?: string | null;
 };
 
 const UPDATABLE_FIELDS = [
@@ -47,8 +43,6 @@ const UPDATABLE_FIELDS = [
   'filePattern',
   'cronExpression',
   'timezone',
-  'webhookSlug',
-  'webhookSecret',
 ] as const satisfies ReadonlyArray<keyof Omit<TriggerUpdateData, 'id'>>;
 
 @Injectable()
@@ -70,13 +64,6 @@ export class TriggerRepository {
   findById(id: string): Promise<TriggerEntity | null> {
     this.logger.info(`input=${id}`);
     const result = this.repo.findOne({ where: { id: id as string } });
-    this.logger.info('completed');
-    return result;
-  }
-
-  findByWebhookSlug(webhookSlug: string): Promise<TriggerEntity | null> {
-    this.logger.info(`input=${webhookSlug}`);
-    const result = this.repo.findOne({ where: { webhookSlug } });
     this.logger.info('completed');
     return result;
   }

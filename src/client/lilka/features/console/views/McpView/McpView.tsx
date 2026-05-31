@@ -8,14 +8,15 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { trpc } from '@/client/lilka/service';
 
-type DraftTransport = 'stdio' | 'sse';
+type DraftTransport = 'stdio' | 'streamable-http';
+type ServerTransport = DraftTransport | 'sse';
 type ConnectStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'disconnected';
 type ServerStatus = { status: ConnectStatus; lastError: string | null };
 
 type McpServer = {
   id: string;
   name: string;
-  transport: DraftTransport;
+  transport: ServerTransport;
   command?: string | null;
   args?: string[] | null;
   url?: string | null;
@@ -44,6 +45,14 @@ const emptyDraft = (): McpDraft => ({
   url: '',
   env: '',
 });
+
+function normalizeTransport(transport: ServerTransport): DraftTransport {
+  return transport === 'sse' ? 'streamable-http' : transport;
+}
+
+function isRemoteTransport(transport: DraftTransport | ServerTransport): boolean {
+  return normalizeTransport(transport) === 'streamable-http';
+}
 
 const splitStyle: CSSProperties = {
   flex: 1,
@@ -130,7 +139,7 @@ function formatEnv(envData: Record<string, string> | null | undefined): string {
 function draftFromServer(mcp: McpServer): McpDraft {
   return {
     name: mcp.name,
-    transport: mcp.transport,
+    transport: normalizeTransport(mcp.transport),
     command: mcp.command ?? '',
     args: formatArgs(mcp.args),
     url: mcp.url ?? '',
@@ -139,8 +148,12 @@ function draftFromServer(mcp: McpServer): McpDraft {
 }
 
 function endpointLabel(mcp: McpServer): string {
-  if (mcp.transport === 'sse') return mcp.url ?? 'URL não configurada';
+  if (isRemoteTransport(mcp.transport)) return mcp.url ?? 'URL não configurada';
   return [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') || 'Comando não configurado';
+}
+
+function transportLabel(transport: DraftTransport | ServerTransport): DraftTransport {
+  return normalizeTransport(transport);
 }
 
 /**
@@ -260,7 +273,7 @@ export function McpView() {
     const name = draft.name.trim();
     const command = draft.command.trim();
     const url = draft.url.trim();
-    if (!name || (draft.transport === 'stdio' && !command) || (draft.transport === 'sse' && !url)) return;
+    if (!name || (draft.transport === 'stdio' && !command) || (isRemoteTransport(draft.transport) && !url)) return;
 
     setFormError(null);
     setStatusMessage(null);
@@ -270,7 +283,7 @@ export function McpView() {
       transport: draft.transport,
       command: draft.transport === 'stdio' ? command : undefined,
       args: draft.transport === 'stdio' ? parseArgs(draft.args) : undefined,
-      url: draft.transport === 'sse' ? url : undefined,
+      url: isRemoteTransport(draft.transport) ? url : undefined,
       envData: parseEnv(draft.env),
     };
 
@@ -379,7 +392,7 @@ export function McpView() {
                       className="lk-mono"
                       style={{ fontSize: 11.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                     >
-                      {mcp.transport} · {status === 'idle' ? 'não testado' : status}
+                      {transportLabel(mcp.transport)} · {status === 'idle' ? 'não testado' : status}
                     </div>
                   </div>
                 </button>
@@ -424,7 +437,7 @@ export function McpView() {
                     style={inputStyle}
                   >
                     <option value="stdio">stdio</option>
-                    <option value="sse">sse</option>
+                    <option value="streamable-http">streamable-http</option>
                   </select>
                 </label>
               </div>

@@ -2,6 +2,7 @@ import { inflateRawSync } from 'node:zlib';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExternalCatalogHttpAdapter } from '@/server/api/catalog-publishing/outbound/adapters/external-catalog-http.adapter';
+import { APPEARANCE_CATALOG_PLACEHOLDER_TOKENS } from '@/server/shared/marketplace/appearance-catalog.constants';
 import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
 import {
   AppearanceSourceContract,
@@ -9,7 +10,6 @@ import {
   type AppearanceSourceThemeResult,
   type OpenVsxExtensionSummary,
 } from '../../domain/contracts/appearance-source.contract';
-import { APPEARANCE_CATALOG_PLACEHOLDER_TOKENS } from '@/server/shared/marketplace/appearance-catalog.constants';
 import { VscodeIconConverter, type VscodeIconThemeJson } from '../mappers/vscode-icon.converter';
 import { VscodeThemeConverter, type VscodeThemeJson } from '../mappers/vscode-theme.converter';
 
@@ -137,17 +137,13 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
     if (!parsed) return null;
 
     try {
-      const latest = await this.httpClient.getJson<OpenVsxExtensionSummary>(
-        `${this.env.openVsxBaseUrl}/${parsed.namespace}/${parsed.name}/latest`,
-      );
+      const latest = await this.httpClient.getJson<OpenVsxExtensionSummary>(`${this.env.openVsxBaseUrl}/${parsed.namespace}/${parsed.name}/latest`);
       if (isOpenVsxExtensionSummary(latest)) return latest;
     } catch (err) {
       this.logger.warn(`OpenVSX latest lookup failed for ${ref}: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    const results = category === 'Icon Themes'
-      ? await this.searchExtensions(parsed.name, 8)
-      : await this.searchExtensions(parsed.name, 8, category);
+    const results = category === 'Icon Themes' ? await this.searchExtensions(parsed.name, 8) : await this.searchExtensions(parsed.name, 8, category);
     return results.find((extension) => extension.namespace === parsed.namespace && extension.name === parsed.name) ?? null;
   }
 
@@ -175,9 +171,7 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
 
       return null;
     } catch (err) {
-      this.logger.warn(
-        `OpenVSX theme conversion failed for ${extension.namespace}.${extension.name}: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.warn(`OpenVSX theme conversion failed for ${extension.namespace}.${extension.name}: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   }
@@ -215,9 +209,7 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
 
       return null;
     } catch (err) {
-      this.logger.warn(
-        `OpenVSX icon conversion failed for ${extension.namespace}.${extension.name}: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.warn(`OpenVSX icon conversion failed for ${extension.namespace}.${extension.name}: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   }
@@ -239,9 +231,7 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
     return null;
   }
 
-  private async downloadAndReadVsix(
-    extension: OpenVsxExtensionSummary,
-  ): Promise<{ archive: VsixArchive; packageJson: VsixPackageJson } | null> {
+  private async downloadAndReadVsix(extension: OpenVsxExtensionSummary): Promise<{ archive: VsixArchive; packageJson: VsixPackageJson } | null> {
     const downloadUrl = await this.resolveDownloadUrl(extension);
     if (!downloadUrl) return null;
 

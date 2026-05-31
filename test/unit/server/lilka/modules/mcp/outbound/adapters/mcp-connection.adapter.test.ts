@@ -75,9 +75,9 @@ describe('McpConnectionAdapter security', () => {
     await expect(
       adapter.connect({
         id: '00000000-0000-0000-0000-000000000002' as UUID,
-        name: 'Local SSE',
-        transport: McpTransport.SSE,
-        url: 'https://127.0.0.1/sse',
+        name: 'Local remote MCP',
+        transport: McpTransport.STREAMABLE_HTTP,
+        url: 'https://127.0.0.1/mcp',
       } as any),
     ).rejects.toThrow('MCP remote URL host is not allowed');
     expect(remoteUrls).toHaveLength(0);
