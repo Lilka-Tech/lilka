@@ -48,7 +48,7 @@ export class ExternalCatalogHttpAdapter {
     return typeof body === 'string' && body.trim().length > 0 ? body : null;
   }
 
-  async getText(url: string): Promise<string | null> {
+  async downloadText(url: string): Promise<string | null> {
     const [response, error] = await this.httpPort.get<string>({
       url,
       timeout: EXTERNAL_CATALOG_DOWNLOAD_TIMEOUT_MS,
