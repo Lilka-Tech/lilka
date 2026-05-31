@@ -1,8 +1,8 @@
 // @ts-nocheck
 
-import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { LilkaPackage } from '@/server/lilka/packages/domain/types/package.types';
 import type { SaveRemoteSkillInput } from '@/server/lilka/skills/domain/types/skill-catalog.types';
+import { isAppearanceCatalogPlaceholder } from '@/server/shared/marketplace/appearance-catalog.constants';
 import type { MarketItem } from './types';
 
 type DownloadedSkill = {

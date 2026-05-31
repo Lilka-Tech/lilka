@@ -245,11 +245,7 @@ export function WorkspaceSidebar({
   if (!shouldRender) return null;
 
   return (
-    <aside
-      className="lk-workspace-sidebar"
-      style={{ ...sidebarStyle, width, transition: resizing ? 'none' : sidebarStyle.transition }}
-      aria-label={ariaLabel}
-    >
+    <aside className="lk-workspace-sidebar" style={{ ...sidebarStyle, width, transition: resizing ? 'none' : sidebarStyle.transition }} aria-label={ariaLabel}>
       <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
         <Tooltip label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
           <Button

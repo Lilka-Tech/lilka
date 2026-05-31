@@ -1159,7 +1159,7 @@ function PipelineEntryPanel({
   );
 }
 
-function TerminalDetail({ label, subtitle }: { label: string; subtitle: string }) {
+function _TerminalDetail({ label, subtitle }: { label: string; subtitle: string }) {
   return (
     <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
       <div style={sectionLabel}>Flow</div>

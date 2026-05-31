@@ -8,10 +8,10 @@ export function getElectronAPI(): ElectronAPI | null {
   return window.electronAPI ?? null;
 }
 
-export function getPlatform(): NodeJS.Platform | null {
+function getPlatform(): NodeJS.Platform | null {
   return window.electronAPI?.platform ?? null;
 }
 
-export function getAppVersion(): string | null {
+function getAppVersion(): string | null {
   return window.electronAPI?.appVersion ?? null;
 }

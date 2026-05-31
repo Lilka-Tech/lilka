@@ -95,8 +95,8 @@ export function FeatureCard({ item, onOpen, onInstall }: FeatureCardProps) {
         </span>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {item.tags.slice(0, 3).map((t, index) => (
-            <Chip key={`${item.id}-${t}-${index}`} style={{ fontSize: 10 }}>
+          {item.tags.slice(0, 3).map((t) => (
+            <Chip key={`${item.id}-${t}`} style={{ fontSize: 10 }}>
               {t}
             </Chip>
           ))}

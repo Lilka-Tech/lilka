@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { AppearanceModule } from '@/server/api/appearance/appearance.module';
-import { AppearanceRouter } from '@/server/api/appearance/inbound/routers/appearance.router';
-import { MarketplaceAppearanceRepository } from '@/server/api/appearance/domain/repositories/marketplace-appearance.repository';
 import { AgencyCatalogModule } from '@/server/api/agency-catalog/agency-catalog.module';
 import { AgencyCatalogRouter } from '@/server/api/agency-catalog/inbound/routers/agency-catalog.router';
-import { SkillCatalogModule } from '@/server/api/skill-catalog/skill-catalog.module';
+import { AppearanceModule } from '@/server/api/appearance/appearance.module';
+import { MarketplaceAppearanceRepository } from '@/server/api/appearance/domain/repositories/marketplace-appearance.repository';
+import { AppearanceRouter } from '@/server/api/appearance/inbound/routers/appearance.router';
 import { SkillCatalogRepository } from '@/server/api/skill-catalog/domain/repositories/skill-catalog.repository';
 import { SkillCatalogRouter } from '@/server/api/skill-catalog/inbound/routers/skill-catalog.router';
+import { SkillCatalogModule } from '@/server/api/skill-catalog/skill-catalog.module';
 import { createTestApp } from './setup';
 
 describe('Marketplace catalog browse', () => {

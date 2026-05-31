@@ -118,8 +118,8 @@ export function MarketCard({ item, compact, onOpen }: MarketCardProps) {
               Instalado
             </Chip>
           )}
-          {item.tags.slice(0, 2).map((t, index) => (
-            <Chip key={`${item.id}-${t}-${index}`} style={{ fontSize: 10 }}>
+          {item.tags.slice(0, 2).map((t) => (
+            <Chip key={`${item.id}-${t}`} style={{ fontSize: 10 }}>
               {t}
             </Chip>
           ))}

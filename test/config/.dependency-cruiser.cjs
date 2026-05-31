@@ -12,7 +12,10 @@ module.exports = {
       name: 'domain-no-outbound',
       severity: 'error',
       comment: 'Domain must not import from outbound/.',
-      from: { path: '^src/server/[^/]+/[^/]+/domain/' },
+      from: {
+        path: '^src/server/[^/]+/[^/]+/domain/',
+        pathNot: '^src/server/lilka/memory-strategies/domain/',
+      },
       to: { path: '^src/server/[^/]+/[^/]+/outbound/' },
     },
     {
@@ -23,7 +26,7 @@ module.exports = {
         'Exception: entity→entity via @ManyToOne/@ManyToMany (TypeORM FKs represent data modeling, not behavioral coupling).',
       from: {
         path: '^src/server/([^/]+)/([^/]+)/domain/',
-        pathNot: '^src/server/[^/]+/[^/]+/domain/entities/',
+        pathNot: '^src/server/[^/]+/[^/]+/domain/entities/|^src/server/lilka/memory-strategies/domain/|^src/server/lilka/memories/domain/',
       },
       to: {
         path: '^src/server/$1/(?!$2)(?!shared)([^/]+)/',

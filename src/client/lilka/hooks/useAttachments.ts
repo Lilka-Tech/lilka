@@ -114,7 +114,7 @@ export function getFileContextDropResult(dataTransfer: DataTransfer): Attachment
   return deduplicateDropResult(parseDroppedText(dataTransfer.getData('text/uri-list') || dataTransfer.getData('text/plain')));
 }
 
-export function getFileContextsFromDataTransfer(dataTransfer: DataTransfer): Attachment[] {
+function getFileContextsFromDataTransfer(dataTransfer: DataTransfer): Attachment[] {
   return getFileContextDropResult(dataTransfer).attachments;
 }
 

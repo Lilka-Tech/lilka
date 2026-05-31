@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
 import { WorkspaceChromeProvider } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -33,8 +33,15 @@ const persistentSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight:
 const hiddenPersistentSurfaceStyle: CSSProperties = { ...persistentSurfaceStyle, display: 'none' };
 
 const fallbackStyle: CSSProperties = {
-  flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-  padding: 32, background: 'var(--lk-bg)', color: 'var(--lk-fg-3)', fontSize: 12,
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 32,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
 };
 
 function RouteFallback({ title, message = 'Preparando a tela solicitada.' }: { title: string; message?: string }) {
@@ -78,16 +85,16 @@ export function AppShell() {
 }
 
 function AppShellRoutes() {
-  const { mode, setMode } = useAppMode();
   const location = useLocation();
-  const navigate = useNavigate();
   const isCoworkRoute = pathnameMode(location.pathname) === 'cowork';
   const [hasVisitedCowork, setHasVisitedCowork] = useState(isCoworkRoute);
 
   useEffect(() => {
     if (!isElectron()) return;
     document.body.dataset.electron = 'true';
-    return () => { delete document.body.dataset.electron; };
+    return () => {
+      delete document.body.dataset.electron;
+    };
   }, []);
 
   useEffect(() => {
@@ -111,20 +118,83 @@ function AppShellRoutes() {
         <div style={routeContainerStyle}>
           <Routes>
             {/* New primary routes */}
-            <Route path="/scout/*" element={<Suspense fallback={<RouteFallback title="Abrindo Scout" />}><ChatPage /></Suspense>} />
-            <Route path="/forge/*" element={<Suspense fallback={<RouteFallback title="Abrindo Forge" />}><CodePage /></Suspense>} />
-            <Route path="/vault/*" element={<Suspense fallback={<RouteFallback title="Abrindo Vault" />}><VaultPage /></Suspense>} />
-            <Route path="/logs/*" element={<Suspense fallback={<RouteFallback title="Abrindo Logs" />}><VaultPage /></Suspense>} />
-            <Route path="/agents/*" element={<Suspense fallback={<RouteFallback title="Abrindo Agents" />}><AgentsPage /></Suspense>} />
-            <Route path="/agencies/*" element={<Suspense fallback={<RouteFallback title="Abrindo Agencies" />}><AgenciesPage /></Suspense>} />
-            <Route path="/projects/*" element={<Suspense fallback={<RouteFallback title="Abrindo Projects" />}><ProjectsPage /></Suspense>} />
+            <Route
+              path="/scout/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Scout" />}>
+                  <ChatPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/forge/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Forge" />}>
+                  <CodePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/vault/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Vault" />}>
+                  <VaultPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/logs/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Logs" />}>
+                  <VaultPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/agents/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Agents" />}>
+                  <AgentsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/agencies/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Agencies" />}>
+                  <AgenciesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/projects/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
+                  <ProjectsPage />
+                </Suspense>
+              }
+            />
             <Route path="/cowork/*" element={null} />
 
             {/* Shared conversation */}
-            <Route path="/share/:token" element={<Suspense fallback={<RouteFallback title="Abrindo conversa compartilhada" />}><SharedConversationPage /></Suspense>} />
+            <Route
+              path="/share/:token"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo conversa compartilhada" />}>
+                  <SharedConversationPage />
+                </Suspense>
+              }
+            />
 
             {/* Mobile */}
-            <Route path="/mobile/*" element={<Suspense fallback={<RouteFallback title="Abrindo Mobile" />}><MobilePage /></Suspense>} />
+            <Route
+              path="/mobile/*"
+              element={
+                <Suspense fallback={<RouteFallback title="Abrindo Mobile" />}>
+                  <MobilePage />
+                </Suspense>
+              }
+            />
 
             {/* Legacy redirects */}
             <Route path="/console/*" element={<Navigate to="/vault" replace />} />

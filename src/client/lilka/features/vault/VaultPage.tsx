@@ -1,14 +1,12 @@
 // @ts-nocheck
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  type ConsoleNavId,
-  OPEN_COMMAND_PALETTE_EVENT,
-  readStoredConsoleNav,
-  writeStoredConsoleNav,
-} from '@/client/lilka/layouts/ConsoleSidebar';
-import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useNavigate } from 'react-router-dom';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
+import { type ConsoleNavId, OPEN_COMMAND_PALETTE_EVENT, readStoredConsoleNav, writeStoredConsoleNav } from '@/client/lilka/layouts/ConsoleSidebar';
+import { CONSOLE_NAV_ITEMS } from '@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers';
+import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { AiView } from '../console/views/AiView';
 import { AppearanceView } from '../console/views/AppearanceView';
 import { CommandPalette } from '../console/views/CommandPalette';
@@ -19,9 +17,6 @@ import { McpView } from '../console/views/McpView/McpView';
 import { MemoriesView } from '../console/views/MemoriesView';
 import { SkillsView } from '../console/views/SkillsView';
 import { TriggersView } from '../console/views/TriggersView';
-import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { CONSOLE_NAV_ITEMS } from '@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers';
 
 const rootStyle: CSSProperties = {
   flex: 1,
@@ -95,7 +90,9 @@ export function VaultPage() {
   useEffect(() => {
     const openPalette = () => setPaletteOpen(true);
     window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, openPalette);
-    return () => { window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, openPalette); };
+    return () => {
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, openPalette);
+    };
   }, []);
 
   return (

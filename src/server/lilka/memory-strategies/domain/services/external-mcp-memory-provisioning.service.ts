@@ -1,11 +1,11 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
+import type { McpTool } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { ConnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
 import { DisconnectMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/disconnect-mcp.use-case';
-import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
-import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
-import type { McpTool } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import {
   DEFAULT_EXTERNAL_MCP_PROVIDER_ID,
@@ -100,12 +100,7 @@ export class ExternalMcpMemoryProvisioningService {
     return this.connectMcpUseCase.execute(mcpId);
   }
 
-  private resolveToolName(
-    mcpName: string,
-    tools: McpTool[],
-    sourceToolName: string,
-    configuredToolName?: string | null,
-  ): string | null {
+  private resolveToolName(mcpName: string, tools: McpTool[], sourceToolName: string, configuredToolName?: string | null): string | null {
     if (configuredToolName && tools.some((tool) => tool.name === configuredToolName)) {
       return configuredToolName;
     }
