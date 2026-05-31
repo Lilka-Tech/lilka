@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
-import { arePublishedArtifactsEqual } from '@/server/api/catalog-publishing/domain/policies/published-artifact-comparison.policy';
+import { arePublishedArtifactsEqual } from '@/server/shared/marketplace/policies/published-artifact-comparison.policy';
 import { SkillCatalogEntryEntity } from '../../domain/entities/skill-catalog-entry.entity';
 import { SkillCatalogRepository } from '../../domain/repositories/skill-catalog.repository';
 

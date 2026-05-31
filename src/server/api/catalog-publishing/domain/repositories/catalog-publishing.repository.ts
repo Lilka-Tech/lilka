@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import type { SaveCatalogArtifactInput } from '../dtos/catalog-publishing.commands';
 import type { PublishedCatalogArtifactEntity } from '../entities/published-catalog-artifact.entity';
 

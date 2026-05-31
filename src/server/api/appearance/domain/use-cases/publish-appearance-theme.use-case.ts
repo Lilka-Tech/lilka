@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import type { MarketplaceAppearanceThemePayload, MarketplaceAppearanceThemeResponse } from '../dtos/marketplace-appearance.dto';
 import { MarketplaceAppearanceRepository } from '../repositories/marketplace-appearance.repository';
 

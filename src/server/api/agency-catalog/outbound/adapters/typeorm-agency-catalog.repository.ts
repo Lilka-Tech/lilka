@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type FindOptionsWhere, Repository } from 'typeorm';
-import { arePublishedArtifactsEqual } from '@/server/api/catalog-publishing/domain/policies/published-artifact-comparison.policy';
+import { arePublishedArtifactsEqual } from '@/server/shared/marketplace/policies/published-artifact-comparison.policy';
 import { AgencyCatalogEntryEntity } from '../../domain/entities/agency-catalog-entry.entity';
 import { AgencyCatalogRepository } from '../../domain/repositories/agency-catalog.repository';
 

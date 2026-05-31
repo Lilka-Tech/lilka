@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { CatalogArtifactStore } from '@/server/shared/marketplace/contracts/catalog-artifact-store.contract';
 import { MARKETPLACE_PUBLISHER_LILKA } from '@/server/shared/marketplace/marketplace-seed.constants';
 import { AgencyCatalogRepository } from '../../domain/repositories/agency-catalog.repository';
 import { MARKETPLACE_SEED_AGENCY_PACKAGES } from './data/marketplace-seed-packages';
