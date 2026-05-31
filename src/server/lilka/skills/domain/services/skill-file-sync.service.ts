@@ -17,33 +17,31 @@ export class SkillFileSyncService {
 
   assertSafeRelativePath(relativePath: string): void {
     this.logger.info(`Validating relative path: ${relativePath}`);
-    if (relativePath.includes('..')) {
-      throw new Error('File path cannot contain ".."');
-    }
     SkillFilePathPolicy.assertSkillFilePath(relativePath);
   }
 
   async createDefaultFiles(skill: { id: string; name: string; description?: string | null }): Promise<void> {
     this.logger.info(`Creating default files for skill: ${skill.id}`);
-    await this.fileRepo.create({
-      path: 'SKILL.md',
-      content: `# ${skill.name}\n\n${skill.description ?? ''}`,
-      skill: { id: skill.id },
-    });
-
-    await this.fileRepo.create({
-      path: 'manifest.json',
-      content: JSON.stringify(
-        {
-          name: skill.name,
-          description: skill.description ?? '',
-          scripts: [],
-        },
-        null,
-        2,
-      ),
-      skill: { id: skill.id },
-    });
+    await Promise.all([
+      this.fileRepo.create({
+        path: 'SKILL.md',
+        content: `# ${skill.name}\n\n${skill.description ?? ''}`,
+        skill: { id: skill.id },
+      }),
+      this.fileRepo.create({
+        path: 'manifest.json',
+        content: JSON.stringify(
+          {
+            name: skill.name,
+            description: skill.description ?? '',
+            scripts: [],
+          },
+          null,
+          2,
+        ),
+        skill: { id: skill.id },
+      }),
+    ]);
   }
 
   async removeSkillDirectory(skillName: string): Promise<void> {
@@ -78,10 +76,10 @@ export class SkillFileSyncService {
 
   async syncToFilesystem(skillId: string): Promise<void> {
     this.logger.info(`Syncing skill to filesystem: ${skillId}`);
-    const skill = await this.repo.findById(skillId);
+    const [skill, rawFiles] = await Promise.all([this.repo.findById(skillId), this.fileRepo.findBySkillId(skillId)]);
     if (!skill) return;
 
-    const files = SkillFilePathPolicy.filterSkillFiles(await this.fileRepo.findBySkillId(skillId));
+    const files = SkillFilePathPolicy.filterSkillFiles(rawFiles);
     await this.filesystemService.syncSkillToFilesystem(
       skill.name,
       files.map((file) => ({ path: file.path, content: file.content })),
@@ -91,6 +89,9 @@ export class SkillFileSyncService {
   async syncFiles(skillId: string, files: Array<{ path: string; content: string }>): Promise<void> {
     this.logger.info(`Syncing files for skill: ${skillId}, count=${files.length}`);
     const allowedFiles = SkillFilePathPolicy.filterSkillFiles(files);
+    for (const file of allowedFiles) {
+      this.assertSafeRelativePath(file.path);
+    }
     const existingFiles = await this.fileRepo.findBySkillId(skillId);
     const existingByPath = new Map(existingFiles.map((file) => [file.path, file]));
 

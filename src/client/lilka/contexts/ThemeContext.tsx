@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedColorTheme } from '@/server/shared/schemas/appearance-schemas';
-import { BUILTIN_COLOR_THEME_ID } from '@/server/shared/schemas/appearance-schemas';
+import { BUILTIN_COLOR_THEME_ID, ResolvedColorThemeSchema } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';
@@ -77,24 +77,35 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-function toResolvedColorTheme(value: unknown): ResolvedColorTheme {
-  const theme = value as {
-    id?: unknown;
-    name?: unknown;
-    description?: unknown;
-    tokens?: unknown;
-    preview?: unknown;
-  };
-  return {
+export function toResolvedColorTheme(value: unknown): ResolvedColorTheme {
+  const parsed = ResolvedColorThemeSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+
+  const theme = isRecord(value)
+    ? (value as {
+        id?: unknown;
+        label?: unknown;
+        name?: unknown;
+        description?: unknown;
+        sourceExtensionId?: unknown;
+        uiTheme?: unknown;
+        tokens?: unknown;
+        preview?: unknown;
+        warnings?: unknown;
+      })
+    : {};
+
+  const fallback = {
     id: typeof theme.id === 'string' ? theme.id : BUILTIN_COLOR_THEME_ID,
-    manifestVersion: '1.0',
-    type: 'theme',
-    name: typeof theme.name === 'string' ? theme.name : 'Lilka Theme',
-    description: typeof theme.description === 'string' ? theme.description : undefined,
-    semver: '1.0.0',
+    label: typeof theme.label === 'string' ? theme.label : typeof theme.name === 'string' ? theme.name : 'Lilka Theme',
+    sourceExtensionId: typeof theme.sourceExtensionId === 'string' ? theme.sourceExtensionId : 'builtin',
+    uiTheme: isColorUiTheme(theme.uiTheme) ? theme.uiTheme : undefined,
     tokens: isStringRecord(theme.tokens) ? theme.tokens : {},
     preview: isRecord(theme.preview) ? (theme.preview as ResolvedColorTheme['preview']) : undefined,
+    warnings: Array.isArray(theme.warnings) ? theme.warnings.filter((warning): warning is string => typeof warning === 'string') : [],
   };
+
+  return ResolvedColorThemeSchema.parse(fallback);
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
@@ -103,4 +114,8 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isColorUiTheme(value: unknown): value is ResolvedColorTheme['uiTheme'] {
+  return value === 'vs-dark' || value === 'vs-light' || value === 'hc-black' || value === 'hc-light';
 }

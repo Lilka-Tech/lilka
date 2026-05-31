@@ -1,8 +1,12 @@
-import type { DirectoryEntry } from '@/server/lilka/filesystem/domain/dtos/filesystem.dto';
-
 /**
- * Client-side aliases for filesystem DTO shapes. Re-exported here so
- * components don't have to reach into the server folder path each time and so
- * we can swap the import surface later if we ever publish a generated client.
+ * Client-side shape used by the cowork explorer. The generated filesystem DTO
+ * can include wider metadata, but this view only relies on this stable subset.
  */
-export type EnrichedFile = Omit<DirectoryEntry, 'mtime' | 'size'> & Partial<Pick<DirectoryEntry, 'mtime' | 'size'>> & { mimeHint?: string };
+export interface EnrichedFile {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  mtime?: string;
+  size?: number;
+  mimeHint?: string;
+}

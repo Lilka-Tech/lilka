@@ -54,3 +54,10 @@ export const JoinByInviteInputSchema = z.object({
   inviteCode: z.string().min(1),
 });
 export type JoinByInviteInput = z.infer<typeof JoinByInviteInputSchema>;
+
+export const DeleteProjectInputSchema = z.string();
+export type DeleteProjectInput = z.infer<typeof DeleteProjectInputSchema>;
+
+export const MutationSuccessResponseSchema = z.object({
+  success: z.boolean(),
+});

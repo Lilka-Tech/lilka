@@ -7,6 +7,8 @@ describe('SkillFileSyncService', () => {
     const service = new SkillFileSyncService(createPinoLoggerMock() as any, {} as any, {} as any, {} as any);
 
     expect(() => service.assertSafeRelativePath('../SKILL.md')).toThrow('File path cannot contain ".."');
+    expect(() => service.assertSafeRelativePath('/tmp/SKILL.md')).toThrow('File path must be relative');
+    expect(() => service.assertSafeRelativePath('C:\\tmp\\SKILL.md')).toThrow('File path must be relative');
   });
 
   it('rejects operating-system metadata files in relative paths', async () => {

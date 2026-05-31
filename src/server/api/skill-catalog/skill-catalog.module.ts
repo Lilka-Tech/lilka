@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UsersModule } from '../users/users.module';
+import { GlobalModule } from '@/server/shared/modules/global.module';
+import { CatalogPublishingModule } from '../catalog-publishing/catalog-publishing.module';
+import { UserAccountsModule } from '../users/user-accounts.module';
 import type { SkillSourceContract } from './domain/contracts/skill-source.contract';
 import { SKILL_SOURCES } from './domain/contracts/skill-sources.token';
 import { SkillCatalogEntryEntity } from './domain/entities/skill-catalog-entry.entity';
 import { SkillCatalogRepository } from './domain/repositories/skill-catalog.repository';
+import { CountPublishedSkillsByPublisherUseCase } from './domain/use-cases/count-published-skills-by-publisher.use-case';
 import { DownloadSkillUseCase } from './domain/use-cases/download-skill.use-case';
 import { PublishSkillUseCase } from './domain/use-cases/publish-skill.use-case';
 import { SearchSkillCatalogUseCase } from './domain/use-cases/search-skill-catalog.use-case';
@@ -12,16 +15,21 @@ import { SkillCatalogRouter } from './inbound/routers/skill-catalog.router';
 import { HuggingFaceSourceAdapter } from './outbound/adapters/huggingface-source.adapter';
 import { SkillRegistrySourceAdapter } from './outbound/adapters/skillregistry-source.adapter';
 import { SkillsShSourceAdapter } from './outbound/adapters/skills-sh-source.adapter';
+import { GithubSkillContentHelper } from './outbound/helpers/github-skill-content.helper';
 import { TypeOrmSkillCatalogRepository } from './outbound/adapters/typeorm-skill-catalog.repository';
+import { SkillCatalogSeed } from './outbound/seed/skill-catalog.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SkillCatalogEntryEntity]), UsersModule],
+  imports: [GlobalModule, CatalogPublishingModule, TypeOrmModule.forFeature([SkillCatalogEntryEntity]), UserAccountsModule],
   providers: [
     SkillCatalogRouter,
+    SkillCatalogSeed,
     { provide: SkillCatalogRepository, useClass: TypeOrmSkillCatalogRepository },
     SearchSkillCatalogUseCase,
+    CountPublishedSkillsByPublisherUseCase,
     PublishSkillUseCase,
     DownloadSkillUseCase,
+    GithubSkillContentHelper,
     SkillsShSourceAdapter,
     HuggingFaceSourceAdapter,
     SkillRegistrySourceAdapter,
@@ -31,6 +39,6 @@ import { TypeOrmSkillCatalogRepository } from './outbound/adapters/typeorm-skill
       inject: [SkillsShSourceAdapter, HuggingFaceSourceAdapter, SkillRegistrySourceAdapter],
     },
   ],
-  exports: [SearchSkillCatalogUseCase, DownloadSkillUseCase, PublishSkillUseCase],
+  exports: [CountPublishedSkillsByPublisherUseCase],
 })
 export class SkillCatalogModule {}

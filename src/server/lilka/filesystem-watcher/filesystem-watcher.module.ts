@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { PersistentFolderWatchContract } from './domain/contracts/persistent-folder-watch.contract';
 import { PersistentWatchRegistryContract } from './domain/contracts/persistent-watch-registry.contract';
 import { SyncWatchContract } from './domain/contracts/sync-watch.contract';
 import { FilesystemWatcherEntity } from './domain/entities/filesystem-watcher.entity';
@@ -39,10 +40,14 @@ import { ChokidarSyncWatchAdapter } from './outbound/adapters/chokidar-sync-watc
       useClass: ChokidarSyncWatchAdapter,
     },
     {
+      provide: PersistentFolderWatchContract,
+      useExisting: ChokidarPersistentWatchAdapter,
+    },
+    {
       provide: PersistentWatchRegistryContract,
       useExisting: PersistentWatchManagerService,
     },
   ],
-  exports: [PersistentWatchRegistryContract, RegisterPersistentWatchUseCase, UpdatePersistentWatchUseCase, UnregisterPersistentWatchUseCase],
+  exports: [PersistentWatchRegistryContract],
 })
 export class FilesystemWatcherModule {}

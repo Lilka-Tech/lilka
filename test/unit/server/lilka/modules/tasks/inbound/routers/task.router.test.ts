@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toTaskListResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { toTaskListResponse } from '@/server/lilka/tasks/inbound/mappers/task-response.mapper';
 import { TaskRouter } from '@/server/lilka/tasks/inbound/routers/task.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -9,7 +9,7 @@ describe('TaskRouter', () => {
       {
         id: '1',
         type: 'raw',
-        status: 'pending',
+        status: 'pending' as any,
         input: 'test',
         createdAt: new Date(),
         updatedAt: new Date(),

@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'bun:test';
 import { DeleteCommandUseCase } from '@/server/lilka/commands/domain/use-cases/delete-command.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 
 const loggerStub = { info: () => {} } as any;
+const commandId = '00000000-0000-0000-0000-000000000202' as UUID;
 
 describe('DeleteCommandUseCase', () => {
   it('deletes a command via repository', async () => {
-    let deletedId: string | undefined;
+    let deletedId: UUID | undefined;
 
     const useCase = new DeleteCommandUseCase(loggerStub, {
-      deleteCommand: async (id: string) => {
+      deleteCommand: async (id: UUID) => {
         deletedId = id;
         return { id, name: 'deleted' };
       },
     } as any);
 
-    const result = await useCase.execute('cmd-1');
-    expect(deletedId).toBe('cmd-1');
-    expect(result.id).toBe('cmd-1');
+    const result = await useCase.execute(commandId);
+    expect(deletedId).toBe(commandId);
+    expect(result.id).toBe(commandId);
   });
 });

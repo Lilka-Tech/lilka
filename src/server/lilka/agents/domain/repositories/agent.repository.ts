@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../entities/agent.entity';
 
@@ -20,6 +21,8 @@ export class AgentRepository {
   constructor(
     @InjectRepository(AgentEntity)
     private readonly repository: Repository<AgentEntity>,
+    @InjectRepository(ToolCallPermissionEntity)
+    private readonly toolCallPermissionRepository: Repository<ToolCallPermissionEntity>,
     @InjectPinoLogger(AgentRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -59,7 +62,7 @@ export class AgentRepository {
 
     this.logger.info(`Agent ${result.id} created`);
 
-    return result;
+    return await this.findAgentById(result.id);
   }
 
   async deleteAgent(id: UUID): Promise<AgentEntity> {
@@ -82,7 +85,42 @@ export class AgentRepository {
   async updateAgent(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    await this.repository.update(id, data as QueryDeepPartialEntity<AgentEntity>);
+    const { id: _ignoredId, toolCallPermissions, skills, ...agentData } = data as DeepPartial<AgentEntity> & { id?: UUID };
+    const hasAgentUpdates = Object.keys(agentData).length > 0;
+    const nextSkillIds = skills?.map((skill) => skill.id).filter((skillId): skillId is UUID => Boolean(skillId));
+
+    if (toolCallPermissions || nextSkillIds) {
+      await this.toolCallPermissionRepository.manager.transaction(async (manager) => {
+        if (hasAgentUpdates) {
+          await manager.getRepository(AgentEntity).update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
+        }
+
+        if (nextSkillIds) {
+          const current = await manager.getRepository(AgentEntity).findOne({ where: { id }, relations: ['skills'] });
+          const currentSkillIds = current?.skills?.map((skill) => skill.id) ?? [];
+          await manager.createQueryBuilder().relation(AgentEntity, 'skills').of(id).addAndRemove(nextSkillIds, currentSkillIds);
+        }
+
+        const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
+        if (toolCallPermissions) {
+          await permissionRepository.delete({ agentId: id });
+          if (toolCallPermissions.length > 0) {
+            await permissionRepository.save(
+              toolCallPermissions.map((permission) =>
+                permissionRepository.create({
+                  agentId: id,
+                  kind: permission.kind,
+                  toolId: permission.toolId ?? null,
+                  mcpId: permission.mcpId ?? null,
+                }),
+              ),
+            );
+          }
+        }
+      });
+    } else if (hasAgentUpdates) {
+      await this.repository.update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
+    }
 
     this.logger.info(`Agent ${id} updated`);
 

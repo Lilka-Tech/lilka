@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
+import { mergeTerminalSessionPolicy } from '../policies/merge-terminal-session.policy';
+import { TERMINAL_SESSION_POLICY, type TerminalSessionPolicy } from '../policies/terminal-session.policy';
 
 type ManagedSession = {
   meta: TerminalSession;
@@ -11,9 +13,17 @@ type ManagedSession = {
   disposables: Array<{ dispose(): void }>;
   outputBuffer: string[];
   outputBufferSize: number;
+  ttlTimer: ReturnType<typeof setTimeout>;
 };
 
 const MAX_OUTPUT_BUFFER_SIZE = 200_000;
+
+export type ShellCommandResult = {
+  output: string;
+  exitCode: number | null;
+  signal?: number;
+  timedOut: boolean;
+};
 
 @Injectable()
 export class TerminalSessionService {
@@ -25,12 +35,20 @@ export class TerminalSessionService {
     private readonly ptyContract: TerminalPtyContract,
     @InjectPinoLogger(TerminalSessionService.name)
     private readonly logger: PinoLogger,
+    @Optional()
+    @Inject(TERMINAL_SESSION_POLICY)
+    policy?: Partial<TerminalSessionPolicy>,
   ) {
     this.sessionEmitter.setMaxListeners(100);
     this.outputEmitter.setMaxListeners(100);
+    this.policy = mergeTerminalSessionPolicy(policy);
   }
 
+  private readonly policy: TerminalSessionPolicy;
+
   create(options: { cols: number; rows: number; cwd: string }): TerminalSession {
+    this.enforceSessionQuota();
+
     const id = randomUUID();
     const shell = process.env.SHELL || '/bin/zsh';
 
@@ -55,7 +73,9 @@ export class TerminalSessionService {
       disposables: [],
       outputBuffer: [],
       outputBufferSize: 0,
+      ttlTimer: setTimeout(() => this.expireSession(id), this.policy.sessionTtlMs),
     };
+    managed.ttlTimer.unref?.();
 
     const onDataDisposable = pty.onData((data) => {
       this.appendOutput(managed, data);
@@ -82,6 +102,7 @@ export class TerminalSessionService {
     if (!session) {
       throw new NotFoundException(`Terminal session ${sessionId} not found`);
     }
+    this.enforceInputLimit(data);
     session.pty.write(data);
   }
 
@@ -125,6 +146,79 @@ export class TerminalSessionService {
     for (const [id] of this.sessions) {
       this.destroy(id);
     }
+  }
+
+  async runCommand(options: { cwd: string; command: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
+    const timeoutMs = Math.min(options.timeoutMs ?? this.policy.maxShellCommandTimeoutMs, this.policy.maxShellCommandTimeoutMs);
+    const shell = process.env.SHELL || '/bin/zsh';
+    let output = '';
+    let exitCode: number | null = null;
+    let signal: number | undefined;
+    let timedOut = false;
+    let settled = false;
+
+    const pty = this.ptyContract.spawn({
+      cols: 80,
+      rows: 24,
+      cwd: options.cwd,
+      shell,
+      args: ['-c', options.command],
+      env: this.sanitizeEnv(),
+    });
+
+    const finish = (result: ShellCommandResult): ShellCommandResult => {
+      if (settled) return result;
+      settled = true;
+      clearTimeout(timer);
+      abortListener?.();
+      try {
+        pty.kill();
+      } catch (err) {
+        this.logger.error('Failed to kill ephemeral shell', err);
+      }
+      for (const disposable of disposables) {
+        disposable.dispose();
+      }
+      return result;
+    };
+
+    const disposables = [
+      pty.onData((data) => {
+        output += data;
+        if (output.length > MAX_OUTPUT_BUFFER_SIZE) {
+          output = output.slice(-MAX_OUTPUT_BUFFER_SIZE);
+        }
+      }),
+      pty.onExit((event) => {
+        exitCode = event.exitCode;
+        signal = event.signal;
+        resolveWait?.();
+      }),
+    ];
+
+    let resolveWait: (() => void) | undefined;
+    const exitPromise = new Promise<void>((resolve) => {
+      resolveWait = resolve;
+    });
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      resolveWait?.();
+    }, timeoutMs);
+
+    const abortListener = options.abortSignal
+      ? () => {
+          timedOut = true;
+          resolveWait?.();
+        }
+      : undefined;
+    if (abortListener) {
+      options.abortSignal?.addEventListener('abort', abortListener, { once: true });
+    }
+
+    this.logger.info(`Running ephemeral shell command in ${options.cwd}`);
+    await exitPromise;
+    return finish({ output, exitCode, signal, timedOut });
   }
 
   async *subscribeOutput(sessionId: string, signal?: AbortSignal, options?: { replay?: boolean }): AsyncGenerator<TerminalOutput> {
@@ -193,6 +287,7 @@ export class TerminalSessionService {
   private removeSession(sessionId: string, session: ManagedSession): void {
     if (!this.sessions.has(sessionId)) return;
 
+    clearTimeout(session.ttlTimer);
     for (const d of session.disposables) {
       d.dispose();
     }
@@ -213,6 +308,34 @@ export class TerminalSessionService {
 
   private publishSessions(): void {
     this.sessionEmitter.emit('terminal.sessions', this.list());
+  }
+
+  private expireSession(sessionId: string): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+
+    const msg = `\r\n\x1b[33m[terminal session expired after ${this.policy.sessionTtlMs}ms]\x1b[0m\r\n`;
+    this.appendOutput(session, msg);
+    this.outputEmitter.emit(`terminal.output.${sessionId}`, msg);
+
+    try {
+      session.pty.kill();
+    } catch (err) {
+      this.logger.error(`Failed to kill expired terminal session ${sessionId}`, err);
+    }
+
+    this.removeSession(sessionId, session);
+  }
+
+  private enforceSessionQuota(): void {
+    if (this.sessions.size < this.policy.maxSessions) return;
+    throw new HttpException(`Terminal session quota exceeded: maximum ${this.policy.maxSessions} active sessions allowed`, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  private enforceInputLimit(data: string): void {
+    const byteLength = Buffer.byteLength(data, 'utf8');
+    if (byteLength <= this.policy.maxInputBytes) return;
+    throw new PayloadTooLargeException(`Terminal input exceeds maximum ${this.policy.maxInputBytes} bytes`);
   }
 
   private sanitizeEnv(): Record<string, string> {

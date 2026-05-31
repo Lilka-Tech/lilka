@@ -51,7 +51,7 @@ function makeAgent(overrides: Partial<AgentResponse> & { id: string; name: strin
 
 function buildAgentMap(agents: AgentResponse[]): Map<string, AgentResponse> {
   const map = new Map<string, AgentResponse>();
-  for (const agent of agents) map.set(agent.id, agent);
+  for (const agent of agents) map.set(String(agent.id), agent);
   return map;
 }
 

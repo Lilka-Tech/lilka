@@ -25,10 +25,26 @@ export type WorkspaceContext = {
 
 export type ParsedUserPrompt = Extract<MessageContentPart, { type: 'text' | 'file' }>;
 
+export type AttachedSkillMetadata = {
+  id: string;
+  name: string;
+  description: string;
+  files?: Array<{ path: string }>;
+};
+
+export type SubagentDiscoveryContext = {
+  depth?: number;
+  executeSubagent: (toolName: string, args: Record<string, unknown>) => Promise<unknown>;
+};
+
 export type ToolSetBuildOptions = {
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
+  mcpUseMode?: AgentCapabilityMode;
+  workspaceCwd?: string;
   skillRefs?: string[];
+  attachedSkills?: AttachedSkillMetadata[];
+  subagentDiscovery?: SubagentDiscoveryContext;
   currentDepth?: number;
   maxDepth?: number;
   subagentToolNames?: string[];

@@ -17,9 +17,7 @@ export class RemoveConversationFromProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,
-  ) {
-    this.logger.setContext(RemoveConversationFromProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: RemoveConversationInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId })}`);

@@ -22,8 +22,7 @@ export class ConnectMcpUseCase {
     const mcp = await this.mcpRepository.findById(id);
 
     if (this.mcpConnection.isConnected(id)) {
-      await this.mcpConnection.disconnect(id);
-      await this.mcpToolRepository.deleteByMcpId(id);
+      await Promise.all([this.mcpConnection.disconnect(id), this.mcpToolRepository.deleteByMcpId(id)]);
     }
 
     const discoveredTools = await this.mcpConnection.connect(mcp);

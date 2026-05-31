@@ -44,5 +44,6 @@ describe('UserRouter integration', () => {
     const seller = await userRouter.getSellerProfile(myProfile.id);
     expect(seller.id).toBe(myProfile.id);
     expect(seller.displayName).toBe('Updated User');
+    expect('email' in seller).toBe(false);
   });
 });

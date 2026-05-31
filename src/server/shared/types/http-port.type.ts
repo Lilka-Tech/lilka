@@ -7,6 +7,7 @@ export interface HttpRequestOptions {
   query?: Record<string, string | number | boolean>;
   timeout?: number;
   failureLogLevel?: 'error' | 'debug';
+  responseType?: 'auto' | 'arrayBuffer' | 'json' | 'text';
 }
 
 export interface HttpResponse<T> {

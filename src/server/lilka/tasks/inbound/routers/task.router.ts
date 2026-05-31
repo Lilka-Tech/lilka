@@ -22,10 +22,9 @@ import {
   TaskExecutionTimelineResponseSchema,
   TaskListResponseSchema,
   TaskResponseSchema,
-  toTaskListResponse,
-  toTaskResponse,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
+import { toTaskListResponse, toTaskResponse } from '@/server/lilka/tasks/inbound/mappers/task-response.mapper';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskLiveEventService } from '../../domain/services/task-live-event.service';
 import type { QueryTasksFilter } from '../../domain/types/task.types';
@@ -156,7 +155,8 @@ export class TaskRouter {
   })
   async deleteTask(@Input() data: { id: string }) {
     this.logger.info(`Deleting task with id ${data.id}`);
-    return this.deleteTaskUseCase.execute(data.id);
+    const task = await this.deleteTaskUseCase.execute(data.id);
+    return task ? toTaskResponse(task) : null;
   }
 
   @Mutation({

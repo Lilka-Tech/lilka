@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { DISABLED_TASK_PROGRESS_ID, useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
@@ -9,7 +9,6 @@ import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { EntitySelection } from '../types';
 
 const CODE_CHAT_STORAGE_KEY = 'lilka:code:chat';
-const DISABLED_TASK_ID = '00000000-0000-0000-0000-000000000000';
 
 type AgencyStepsSource = {
   steps?: Array<{ id: string; name: string; order?: number; agent?: { id: string; name: string } | null }>;
@@ -114,7 +113,6 @@ export function useAgencyChat() {
   const [progressSteps, setProgressSteps] = useState<AgencyProgressStep[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [activeAgencyTask, setActiveAgencyTask] = useState<CodeAgencyTask | null>(null);
-  const [liveProgressLines, setLiveProgressLines] = useState<LiveProgressLine[]>([]);
   const [pendingStartTaskId, setPendingStartTaskId] = useState<string | null>(null);
   const selectionKey = selection ? `${selection.type}:${selection.id}` : null;
   const taskIdRef = useRef<string | null>(null);
@@ -134,15 +132,9 @@ export function useAgencyChat() {
     },
   );
   const activeTaskQuery = trpc.taskRouter.queryTaskById.useQuery(
-    { id: activeTaskId ?? DISABLED_TASK_ID },
+    { id: activeTaskId ?? DISABLED_TASK_PROGRESS_ID },
     {
       enabled: !!activeTaskId,
-    },
-  );
-  const activeTaskTimelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
-    { taskId: activeTaskId ?? DISABLED_TASK_ID },
-    {
-      enabled: !!activeTaskId && selection?.type === 'agency',
     },
   );
 
@@ -153,21 +145,6 @@ export function useAgencyChat() {
   useEffect(() => {
     if (activeTaskQuery.data) setActiveAgencyTask(activeTaskQuery.data);
   }, [activeTaskQuery.data]);
-
-  useEffect(() => {
-    const timeline = activeTaskTimelineQuery.data;
-    if (!timeline) return;
-    setActiveAgencyTask(timeline.task);
-    const eventLines = (timeline.events ?? [])
-      .map((event) => toLiveProgressLine(event as unknown as Record<string, unknown>))
-      .filter((line): line is LiveProgressLine => Boolean(line));
-    const messageLines = timeline.messages.flatMap((message) =>
-      (message.streamParts ?? [])
-        .map((part) => toLiveProgressLine({ ...part, taskId: timeline.task.id, stepId: message.stepId ?? undefined }))
-        .filter((line): line is LiveProgressLine => Boolean(line)),
-    );
-    setLiveProgressLines(eventLines.length > 0 ? eventLines : messageLines);
-  }, [activeTaskTimelineQuery.data]);
 
   useEffect(() => {
     if (isStreaming) return;
@@ -209,7 +186,6 @@ export function useAgencyChat() {
     setMessages([]);
     setActiveTaskId(null);
     setActiveAgencyTask(null);
-    setLiveProgressLines([]);
     setPendingStartTaskId(null);
     currentTaskIdRef.current = null;
     stepContextRef.current = null;
@@ -319,7 +295,11 @@ export function useAgencyChat() {
         part.type === 'reasoning-start' ||
         part.type === 'reasoning-end' ||
         part.type === 'tool-call' ||
-        part.type === 'tool-result'
+        part.type === 'tool-result' ||
+        part.type === 'tool-error' ||
+        part.type === 'tool-output-available' ||
+        part.type === 'tool-output-error' ||
+        part.type === 'tool-output-denied'
       ) {
         streamHandler.handleStreamEvent(part as unknown as StreamEvent);
       }
@@ -349,45 +329,40 @@ export function useAgencyChat() {
     return () => window.clearTimeout(timer);
   }, [addErrorMessage, pendingStartTaskId, startTask]);
 
-  trpc.taskRouter.subscribeTaskExecutionEvents.useSubscription(
-    { taskId: activeTaskId ?? DISABLED_TASK_ID },
-    {
-      enabled: !!activeTaskId && selection?.type === 'agency',
-      onData: (raw) => {
-        const part = raw as unknown as Record<string, unknown>;
-        const line = toLiveProgressLine(part);
-        if (line) setLiveProgressLines((current) => appendLiveProgressLine(current, line));
+  const handleTaskComplete = useCallback(() => {
+    setProgressSteps((prev) => prev.map((step) => (step.status === 'run' ? { ...step, status: 'done' } : step)));
+    stepContextRef.current = null;
+    currentTaskIdRef.current = null;
+    setActiveTaskId(null);
+    setIsStreaming(false);
+    void activeTaskQuery.refetch();
+  }, [activeTaskQuery]);
 
-        if (part.type === 'done') {
-          setProgressSteps((prev) => prev.map((step) => (step.status === 'run' ? { ...step, status: 'done' } : step)));
-          stepContextRef.current = null;
-          currentTaskIdRef.current = null;
-          setActiveTaskId(null);
-          setIsStreaming(false);
-          void activeTaskQuery.refetch();
-          void activeTaskTimelineQuery.refetch();
-          return;
-        }
-
-        if (part.type === 'error') {
-          addErrorMessage(new Error(typeof part.error === 'string' ? part.error : 'Agency execution failed'));
-          stepContextRef.current = null;
-          currentTaskIdRef.current = null;
-          setActiveTaskId(null);
-          setIsStreaming(false);
-          void activeTaskQuery.refetch();
-          void activeTaskTimelineQuery.refetch();
-          return;
-        }
-
-        handleAgencyStreamPart(part);
-      },
-      onError: (err) => {
-        addErrorMessage(err);
-        setIsStreaming(false);
-      },
+  const handleTaskError = useCallback(
+    (err: Error) => {
+      addErrorMessage(err);
+      stepContextRef.current = null;
+      currentTaskIdRef.current = null;
+      setActiveTaskId(null);
+      setIsStreaming(false);
+      void activeTaskQuery.refetch();
     },
+    [activeTaskQuery, addErrorMessage],
   );
+
+  const liveTaskProgress = useLiveTaskProgress<CodeAgencyTask>({
+    taskId: activeTaskId,
+    enabled: selection?.type === 'agency',
+    onTimelineTask: setActiveAgencyTask,
+    onEvent: handleAgencyStreamPart,
+    onComplete: handleTaskComplete,
+    onError: handleTaskError,
+  });
+
+  useEffect(() => {
+    if (!selectionKey?.startsWith('agency:')) return;
+    liveTaskProgress.reset();
+  }, [selectionKey, liveTaskProgress.reset]);
 
   const sendMessage = useCallback(
     async (prompt: string) => {
@@ -401,7 +376,7 @@ export function useAgencyChat() {
         try {
           const progress = buildProgressStepsFromAgency(agencyQuery.data as AgencyStepsSource | null | undefined);
           setProgressSteps(progress);
-          setLiveProgressLines([]);
+          liveTaskProgress.reset();
           setActiveAgencyTask(null);
           streamHandler.reset();
           stepContextRef.current = null;
@@ -434,7 +409,9 @@ export function useAgencyChat() {
           if (!task) throw new Error('Task creation failed');
           taskIdRef.current = task.id;
         }
-        currentTaskIdRef.current = taskIdRef.current;
+        const currentTaskId = taskIdRef.current;
+        if (!currentTaskId) throw new Error('Task creation failed');
+        currentTaskIdRef.current = currentTaskId;
         if (cancelledRef.current) {
           if (taskIdRef.current) cancelTaskById(taskIdRef.current);
           return;
@@ -443,7 +420,7 @@ export function useAgencyChat() {
         streamHandler.reset();
         streamControllerRef.current = executeStream({
           input: {
-            taskId: taskIdRef.current,
+            taskId: currentTaskId,
             userPrompt: prompt,
             agentId: selection.id,
           },
@@ -470,7 +447,7 @@ export function useAgencyChat() {
         setIsStreaming(false);
       }
     },
-    [selection, agencyQuery.data, createTask, streamHandler, addErrorMessage, cancelTaskById],
+    [selection, agencyQuery.data, createTask, streamHandler, addErrorMessage, cancelTaskById, liveTaskProgress.reset],
   );
 
   const clearMessages = useCallback(() => {
@@ -479,8 +456,8 @@ export function useAgencyChat() {
     currentTaskIdRef.current = null;
     setActiveTaskId(null);
     setActiveAgencyTask(null);
-    setLiveProgressLines([]);
-  }, []);
+    liveTaskProgress.reset();
+  }, [liveTaskProgress.reset]);
 
   const stopGeneration = useCallback(() => {
     const currentTaskId = currentTaskIdRef.current;
@@ -503,7 +480,7 @@ export function useAgencyChat() {
     setSelection,
     progressSteps,
     activeAgencyTask,
-    liveProgressLines,
+    liveProgressLines: liveTaskProgress.lines,
     sendMessage,
     clearMessages,
     stopGeneration,

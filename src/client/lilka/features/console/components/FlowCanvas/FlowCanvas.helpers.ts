@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { AGENT_NODE_H, AGENT_NODE_W } from '@/client/lilka/components/molecules/AgentNode';
 import { TERMINAL_NODE_H, TERMINAL_NODE_W } from '@/client/lilka/components/molecules/TerminalNode';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';

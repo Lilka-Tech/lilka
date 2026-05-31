@@ -121,7 +121,7 @@ describe('ExecuteTaskUseCase', () => {
   it('persists final output when task completes', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       output: null,
       agencyId: 'a-1',
       agency: { id: 'a-1' },
@@ -174,7 +174,7 @@ describe('ExecuteTaskUseCase', () => {
   it('iterates agency steps calling messageService.generateStepMessage per step', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'initial input',
       output: null,
       agencyId: 'a-1',
@@ -240,7 +240,7 @@ describe('ExecuteTaskUseCase', () => {
   it('returns to the configured step when a quality gate fails', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'initial input',
       output: null,
       agencyId: 'a-1',
@@ -325,7 +325,7 @@ describe('ExecuteTaskUseCase', () => {
   it('bypasses a quality gate after max retries and records the bypass in the final output', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'initial input',
       output: null,
       agencyId: 'a-1',
@@ -401,7 +401,7 @@ describe('ExecuteTaskUseCase', () => {
 
     await useCase.execute(task.id);
 
-    expect(task.status).toBe('completed');
+    expect(task.status).toBe('completed' as any);
     expect(streamCalls.map((call) => call.stepId)).toEqual(['plan', 'review', 'plan', 'review', 'plan', 'review', 'final']);
     expect(streamCalls[6].input).toContain('liberada por bypass');
     expect(task.output).toContain('FINAL OK');
@@ -414,7 +414,7 @@ describe('ExecuteTaskUseCase', () => {
   it('records every loop iteration as a distinct step attempt', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'ideia inicial',
       output: null,
       agencyId: 'a-1',
@@ -483,7 +483,7 @@ describe('ExecuteTaskUseCase', () => {
   it('executes sub-agencies and records the parent and nested step history', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'briefing',
       output: null,
       agencyId: 'root-agency',
@@ -552,7 +552,7 @@ describe('ExecuteTaskUseCase', () => {
   it('runs parallel child agents concurrently and combines their outputs', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'base',
       output: null,
       agencyId: 'a-1',
@@ -637,7 +637,7 @@ describe('ExecuteTaskUseCase', () => {
   it('aborts sibling parallel branches when one branch fails', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'base',
       output: null,
       agencyId: 'a-1',
@@ -734,7 +734,7 @@ describe('ExecuteTaskUseCase', () => {
   });
 
   it('emits task.updated event when status changes during execution', async () => {
-    const task = { id: 't-1', status: 'pending', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
+    const task = { id: 't-1', status: 'pending' as any, output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
     const emittedEvents: string[] = [];
     msgService = {
       generateStepMessage: async () => {
@@ -787,7 +787,7 @@ describe('ExecuteTaskUseCase', () => {
   it('does not publish model chunks through task live events', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'initial input',
       output: null,
       agencyId: 'a-1',
@@ -854,7 +854,7 @@ describe('ExecuteTaskUseCase', () => {
   it('keeps a running task cancelled when cancellation aborts execution', async () => {
     const task = {
       id: 't-1',
-      status: 'pending',
+      status: 'pending' as any,
       input: 'initial input',
       output: null,
       agencyId: 'a-1',
@@ -942,7 +942,7 @@ describe('ExecuteTaskUseCase', () => {
   });
 
   it('fails the task when the hard execution timeout aborts a stuck stream', async () => {
-    const task = { id: 't-1', status: 'pending', input: 'initial input', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
+    const task = { id: 't-1', status: 'pending' as any, input: 'initial input', output: null, agencyId: 'a-1', agency: { id: 'a-1' } } as any;
     const registry = new TaskAbortRegistryService(createPinoLoggerMock() as any);
     const shortTimeoutRegistry = {
       register: (taskId: string) => registry.register(taskId, 5),

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { redactSecrets, summarizeCommand, summarizeCommandWithArgs } from '@/server/shared/helpers/log-redaction.helper';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 interface CommandParseResult {
@@ -30,7 +31,7 @@ export class BashAdapter {
   ) {}
 
   async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
-    this.logger.info(`command=${command.slice(0, 50)} timeout=${timeout}`);
+    this.logger.info(`command=${summarizeCommand(command)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
 
@@ -47,13 +48,14 @@ export class BashAdapter {
       return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.error(`error=${err.message}`);
-      throw new Error(`Command failed: ${err.message}`);
+      const safeMessage = redactSecrets(err.message);
+      this.logger.error(`error=${safeMessage}`);
+      throw new Error(`Command failed: ${safeMessage}`);
     }
   }
 
   async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal): Promise<string> {
-    this.logger.info(`command=${command} args=${args.length} timeout=${timeout}`);
+    this.logger.info(`command=${summarizeCommandWithArgs(command, args)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
 
@@ -69,8 +71,9 @@ export class BashAdapter {
       return result.stdout;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.error(`error=${err.message}`);
-      throw new Error(`Command failed: ${err.message}`);
+      const safeMessage = redactSecrets(err.message);
+      this.logger.error(`error=${safeMessage}`);
+      throw new Error(`Command failed: ${safeMessage}`);
     }
   }
 

@@ -17,6 +17,11 @@ export interface CodeExplorerVisibilityOptions {
   rootPath?: string;
 }
 
+type DirectoryEntry = {
+  name: string;
+  isDirectory: boolean;
+};
+
 export const DEFAULT_CODE_EXPLORER_HIDDEN_PATTERNS = [
   '.*',
   '!.specs',
@@ -99,7 +104,7 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
 
   const loadDirectory = useCallback(
     async (dirPath: string): Promise<FileNode[]> => {
-      const entries = await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath });
+      const entries = (await trpcClient.filesystemRouter.listDirectory.query({ path: dirPath })) as DirectoryEntry[];
       return entries
         .map((entry) => ({
           name: entry.name,

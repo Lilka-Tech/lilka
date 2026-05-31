@@ -21,12 +21,25 @@ describe('ToolSetBuilderAdapter', () => {
       parametersSchema: { type: 'object', properties: {} },
     });
     const workspaceDispatcher: any = {
-      getSchema: (name: string) => (name.startsWith('file_') || name.startsWith('spawn_') ? definition(name) : undefined),
-      has: (name: string) => name.startsWith('file_') || name.startsWith('spawn_'),
+      getSchema: (name: string) =>
+        name.startsWith('file_') || name.startsWith('spawn_') || name.startsWith('read_skill') || name.startsWith('execute_skill')
+          ? definition(name)
+          : undefined,
+      has: (name: string) => name.startsWith('file_') || name.startsWith('spawn_') || name.startsWith('read_skill') || name.startsWith('execute_skill'),
       execute: async () => ({}),
     };
     const toolRegistry: any = {
-      get: (name: string) => (name === 'git_status' ? definition(name) : undefined),
+      get: (name: string) => {
+        if (name === 'git_status') return definition(name);
+        if (name === 'search_skills') return definition(name);
+        if (name === 'git_reset_hard') {
+          return {
+            ...definition(name),
+            execute: async () => 'reset',
+          };
+        }
+        return undefined;
+      },
     };
     return new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, toolRegistry, workspaceDispatcher, discoveryService);
   };
@@ -42,22 +55,85 @@ describe('ToolSetBuilderAdapter', () => {
       expect(keys).toEqual(['file_read', 'file_write']);
     });
 
-    it('returns discovery tools in progressive tool mode', async () => {
+    it('returns discovery tools in discovery tool mode', async () => {
       const adapter = createAdapter();
       const permissions = [{ tool: { name: 'file_read' } }, { tool: { name: 'git_status' } }, { tool: { name: 'search_skills' } }];
 
-      const tools = (await adapter.buildToolSet(permissions as any, { toolUseMode: AgentCapabilityMode.PROGRESSIVE })) as Record<string, unknown>;
+      const tools = (await adapter.buildToolSet(permissions as any, { toolUseMode: AgentCapabilityMode.DISCOVERY })) as Record<string, unknown>;
 
-      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
+      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
       expect(tools.file_read).toBeUndefined();
       expect(tools.git_status).toBeUndefined();
       expect(tools.search_skills).toBeUndefined();
+    });
+
+    it('returns discovery MCP tools only when mcpUseMode is discovery', async () => {
+      const discoveryService: any = {
+        search: () => [],
+        execute: async () => ({}),
+        findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
+        executeMcp: async () => ({}),
+      };
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+      const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
+      const adapterWithMcp = new ToolSetBuilderAdapter(
+        createPinoLoggerMock() as any,
+        domainService,
+        discoveryBuilder,
+        { get: () => undefined } as any,
+        { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
+        discoveryService,
+      );
+
+      const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
+      const tools = (await adapterWithMcp.buildToolSet(permissions as any, {
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DISCOVERY,
+      })) as Record<string, unknown>;
+
+      expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'find_mcp']);
+    });
+
+    it('returns direct MCP tools when mcpUseMode is direct', async () => {
+      const discoveryService: any = {
+        search: () => [],
+        execute: async () => ({}),
+        findMcp: async () => [{ name: 'myserver_tool', description: 'mcp tool', parameters: {} }],
+        executeMcp: async () => ({}),
+      };
+      const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService);
+      const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
+      const adapterWithMcp = new ToolSetBuilderAdapter(
+        createPinoLoggerMock() as any,
+        domainService,
+        discoveryBuilder,
+        { get: () => undefined } as any,
+        { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
+        discoveryService,
+      );
+
+      const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
+      const tools = (await adapterWithMcp.buildToolSet(permissions as any, {
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
+      })) as Record<string, unknown>;
+
+      expect(Object.keys(tools)).toEqual(['myserver_tool']);
     });
 
     it('handles empty permissions without exposing tools', async () => {
       const adapter = createAdapter();
       const tools = (await adapter.buildToolSet([])) as Record<string, unknown>;
       expect(Object.keys(tools)).toHaveLength(0);
+    });
+
+    it('exposes destructive git tools when permission is granted', async () => {
+      const adapter = createAdapter();
+      const tools = (await adapter.buildToolSet([{ tool: { name: 'git_reset_hard' } }] as any)) as Record<string, any>;
+
+      const result = await tools.git_reset_hard.execute({});
+
+      expect(result).toBe('reset');
     });
 
     it('filters null/undefined tool permissions', async () => {
@@ -79,6 +155,79 @@ describe('ToolSetBuilderAdapter', () => {
       })) as Record<string, unknown>;
 
       expect(Object.keys(tools)).toEqual(['file_read']);
+    });
+
+    it('routes subagent tools through discovery in discovery tool mode', async () => {
+      const adapter = createAdapter();
+      const permissions = [{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }];
+
+      const tools = (await adapter.buildToolSet(permissions as any, {
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      })) as Record<string, unknown>;
+
+      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
+      expect(tools.spawn_subagent).toBeUndefined();
+      expect(tools.file_read).toBeUndefined();
+    });
+
+    it('includes subagent tools in discovery permitted names for execute_tool', async () => {
+      let discoveryPermittedNames: string[] = [];
+      const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
+      const discoveryService: any = {
+        search: () => [],
+        execute: async () => ({}),
+        findMcp: () => [],
+        executeMcp: async () => ({}),
+      };
+      const discoveryBuilder = {
+        build: (permittedNames: string[]) => {
+          discoveryPermittedNames = permittedNames;
+          return {};
+        },
+      };
+      const adapter = new ToolSetBuilderAdapter(
+        createPinoLoggerMock() as any,
+        domainService,
+        discoveryBuilder as any,
+        { get: () => undefined } as any,
+        { getSchema: () => undefined, has: () => false, execute: async () => ({}) } as any,
+        discoveryService,
+      );
+
+      await adapter.buildToolSet([{ tool: { name: 'spawn_subagent' } }, { tool: { name: 'file_read' } }] as any, {
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        subagentToolNames: ['spawn_subagent', 'spawn_subagent_team'],
+      });
+
+      expect(discoveryPermittedNames).toEqual(['spawn_subagent', 'file_read']);
+    });
+
+    it('exposes read_skill and execute_skill_script directly when skill mode is direct, excluding search_skills', async () => {
+      const adapter = createAdapter();
+      const permissions = [{ tool: { name: 'search_skills' } }, { tool: { name: 'read_skill' } }, { tool: { name: 'execute_skill_script' } }];
+
+      const tools = (await adapter.buildToolSet(permissions as any, {
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        skillRefs: ['installed:skill-1'],
+      })) as Record<string, unknown>;
+
+      expect(Object.keys(tools).sort()).toEqual(['execute_skill_script', 'read_skill']);
+      expect(tools.search_skills).toBeUndefined();
+    });
+
+    it('routes skill access tools through discovery in discovery skill mode', async () => {
+      const adapter = createAdapter();
+      const permissions = [{ tool: { name: 'read_skill' } }, { tool: { name: 'execute_skill_script' } }];
+
+      const tools = (await adapter.buildToolSet(permissions as any, {
+        skillUseMode: AgentCapabilityMode.DISCOVERY,
+        skillRefs: ['installed:skill-1'],
+      })) as Record<string, unknown>;
+
+      expect(Object.keys(tools)).toEqual(['search_tools', 'execute_tool']);
+      expect(tools.read_skill).toBeUndefined();
+      expect(tools.execute_skill_script).toBeUndefined();
     });
 
     it('accepts args, arguments and parameters aliases for executable discovery tools', () => {

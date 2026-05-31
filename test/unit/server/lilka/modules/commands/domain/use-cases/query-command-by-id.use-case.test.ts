@@ -1,23 +1,28 @@
 import { describe, expect, it } from 'bun:test';
 import { QueryCommandByIdUseCase } from '@/server/lilka/commands/domain/use-cases/query-command-by-id.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 
 const loggerStub = { info: () => {} } as any;
+const commandId = '00000000-0000-0000-0000-000000000203' as UUID;
+const missingCommandId = '00000000-0000-0000-0000-000000000204' as UUID;
 
 describe('QueryCommandByIdUseCase', () => {
   it('queries a command by id', async () => {
     const useCase = new QueryCommandByIdUseCase(loggerStub, {
-      findCommandById: async (id: string) => ({ id, name: 'c' }),
+      findCommandById: async (id: UUID) => ({ id, name: 'c' }),
     } as any);
 
-    const command = await useCase.execute('cmd-1');
-    expect(command?.id).toBe('cmd-1');
+    const command = await useCase.execute(commandId);
+    expect(command?.id).toBe(commandId);
   });
 
   it('returns null if not found', async () => {
     const useCase = new QueryCommandByIdUseCase(loggerStub, {
-      findCommandById: async () => { throw new Error('not found'); },
+      findCommandById: async () => {
+        throw new Error('not found');
+      },
     } as any);
 
-    expect(useCase.execute('missing')).rejects.toThrow();
+    expect(useCase.execute(missingCommandId)).rejects.toThrow();
   });
 });

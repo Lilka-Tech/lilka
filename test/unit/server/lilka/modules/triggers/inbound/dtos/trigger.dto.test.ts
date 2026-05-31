@@ -4,7 +4,7 @@ import { CreateTriggerSchema, UpdateTriggerSchema } from '@/server/lilka/trigger
 describe('Trigger DTOs', () => {
   it('validates CreateTriggerSchema with file-watch type', () => {
     const result = CreateTriggerSchema.safeParse({
-      type: 'file-watch',
+      type: 'file-watch' as any,
       folderPath: '/watch/dir',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
     });
@@ -13,7 +13,7 @@ describe('Trigger DTOs', () => {
 
   it('validates CreateTriggerSchema with cron type', () => {
     const result = CreateTriggerSchema.safeParse({
-      type: 'cron',
+      type: 'cron' as any,
       cronExpression: '0 * * * *',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
     });
@@ -22,7 +22,7 @@ describe('Trigger DTOs', () => {
 
   it('validates CreateTriggerSchema with webhook type', () => {
     const result = CreateTriggerSchema.safeParse({
-      type: 'webhook',
+      type: 'webhook' as any,
       name: 'Order webhook',
       webhookSlug: 'order-created',
       webhookSecret: 'secret',
@@ -41,7 +41,7 @@ describe('Trigger DTOs', () => {
 
   it('rejects empty folderPath in CreateTriggerSchema', () => {
     const result = CreateTriggerSchema.safeParse({
-      type: 'file-watch',
+      type: 'file-watch' as any,
       folderPath: '',
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
     });

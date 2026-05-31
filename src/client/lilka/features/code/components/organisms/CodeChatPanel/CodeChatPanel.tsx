@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyTaskWorkspace } from '@/client/lilka/components/molecules/AgencyTaskWorkspace';
 import { deriveAvatar, deriveColor } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg } from '@/client/lilka/components/molecules/AgentMsg';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
@@ -19,7 +18,8 @@ import { PromptAssistPanel, usePromptAssist } from '@/client/lilka/components/mo
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { getFileContextsFromDataTransfer, useAttachments } from '@/client/lilka/hooks/useAttachments';
+import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
+import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -27,6 +27,10 @@ const CODE_CHAT_SIDE_MIN_WIDTH = 320;
 const CODE_CHAT_SIDE_MAX_WIDTH = 680;
 const CODE_CHAT_BOTTOM_MIN_HEIGHT = 220;
 const CODE_CHAT_BOTTOM_MAX_HEIGHT = 520;
+
+function responseText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
 const asideStyle: CSSProperties = {
   width: 400,
@@ -87,7 +91,7 @@ export interface CodeChatPanelProps {
 export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }: CodeChatPanelProps) {
   const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat();
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
-  const { attachments, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
+  const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');
   const [assistIndex, setAssistIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
@@ -119,8 +123,9 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
 
   const startChat = useCallback(
     (agent: AgentResponse) => {
-      setSelection({ type: 'agent', id: agent.id, name: agent.name });
-      onActiveTargetChange?.(agent.name);
+      const name = responseText(agent.name);
+      setSelection({ type: 'agent', id: responseText(agent.id), name });
+      onActiveTargetChange?.(name);
       clearMessages();
       setInput('');
       clearAttachments();
@@ -130,8 +135,9 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
 
   const startTask = useCallback(
     (agency: AgencyResponse) => {
-      setSelection({ type: 'agency', id: agency.id, name: agency.name });
-      onActiveTargetChange?.(agency.name);
+      const name = responseText(agency.name);
+      setSelection({ type: 'agency', id: responseText(agency.id), name });
+      onActiveTargetChange?.(name);
       clearMessages();
       setInput('');
       clearAttachments();
@@ -237,7 +243,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
     (event: ReactDragEvent<HTMLElement>) => {
       event.preventDefault();
       setDragActive(false);
-      addAttachments(getFileContextsFromDataTransfer(event.dataTransfer));
+      addAttachments(getFileContextDropResult(event.dataTransfer));
     },
     [addAttachments],
   );
@@ -414,6 +420,11 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                       onRemove={() => removeAttachment(attachment.id)}
                     />
                   ))}
+                </div>
+              )}
+              {attachmentFeedback && (
+                <div style={{ color: 'var(--lk-warn)', fontSize: 12, marginBottom: 6 }} role="status">
+                  {attachmentFeedback}
                 </div>
               )}
 

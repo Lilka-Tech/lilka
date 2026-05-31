@@ -1,9 +1,10 @@
-import { type CSSProperties, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/response-dtos/project.response-dto';
+import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
 export interface ProjectsSidebarProps {
   projects: ProjectListItemResponse[];
@@ -11,50 +12,6 @@ export interface ProjectsSidebarProps {
   onSelectProject: (projectId: string) => void;
   onNewProject: (values: ProjectFormValues) => void;
 }
-
-const projectItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 8px',
-  borderRadius: 6,
-  cursor: 'pointer',
-  fontSize: 12.5,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
-  border: 'none',
-  width: '100%',
-  textAlign: 'left',
-  transition: 'background 0.12s, color 0.12s',
-};
-
-const projectItemDefaultStyle: CSSProperties = {
-  ...projectItemStyle,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-};
-
-const projectItemActiveStyle: CSSProperties = {
-  ...projectItemStyle,
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-};
-
-const emojiStyle: CSSProperties = {
-  fontSize: 14,
-  lineHeight: 1,
-  flexShrink: 0,
-  width: 20,
-  textAlign: 'center',
-};
-
-const nameStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
 
 /**
  * ProjectsSidebar — organism that displays a searchable, sorted list of
@@ -133,22 +90,17 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
 
       {/* Project list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {filtered.map((project) => {
-          const isActive = project.id === activeProjectId;
-          return (
-            <button
-              key={project.id}
-              type="button"
-              onClick={() => onSelectProject(project.id)}
-              style={isActive ? projectItemActiveStyle : projectItemDefaultStyle}
-              aria-current={isActive ? 'true' : undefined}
-              title={project.name}
-            >
-              <span style={emojiStyle}>{project.emoji || '📁'}</span>
-              <span style={nameStyle}>{project.name}</span>
-            </button>
-          );
-        })}
+        {filtered.map((project) => (
+          <EntityListItem
+            key={project.id}
+            emoji={project.emoji}
+            fallbackEmoji="📁"
+            name={project.name}
+            typeLabel="Projeto"
+            active={project.id === activeProjectId}
+            onClick={() => onSelectProject(project.id)}
+          />
+        ))}
 
         {filtered.length === 0 && (
           <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>

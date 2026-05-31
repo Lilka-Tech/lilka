@@ -1,9 +1,8 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
-import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { TaskImprovementSignalContract } from '../contracts/improvement-signal.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import type { UpdateTaskInput } from '../types/task.types';
@@ -14,7 +13,7 @@ export class UpdateTaskUseCase {
     private readonly taskRepository: TaskRepository,
     @InjectPinoLogger(UpdateTaskUseCase.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly createImprovementSignalUseCase?: CreateImprovementSignalUseCase,
+    @Optional() private readonly improvementSignals?: TaskImprovementSignalContract,
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
@@ -35,13 +34,12 @@ export class UpdateTaskUseCase {
   }
 
   private async captureStepValidationSignals(task: TaskEntity, data: UpdateTaskInput): Promise<void> {
-    if (!this.createImprovementSignalUseCase || !data.stepExecutions?.length) return;
+    if (!this.improvementSignals || !data.stepExecutions?.length) return;
 
     for (const record of data.stepExecutions) {
       const validation = record.validation;
       if (!validation || validation.status === 'pending') continue;
-      await this.createImprovementSignalUseCase.execute({
-        type: ImprovementSignalType.STEP_VALIDATION,
+      await this.improvementSignals.createStepValidationSignal({
         scopeType: record.agentId ? MemoryScopeType.AGENT : task.agencyId ? MemoryScopeType.AGENCY : MemoryScopeType.USER,
         scopeId: (record.agentId ?? task.agencyId ?? null) as UUID | null,
         content: validation.feedback?.trim() || `Step ${record.stepName} validation changed to ${validation.status}`,

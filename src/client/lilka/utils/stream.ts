@@ -3,6 +3,16 @@ import { trpcClient } from '@/client/lilka/service';
 import type { ConversationStreamInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import type { SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
+export {
+  createStreamUiState,
+  getTextDelta,
+  parseStreamUiEvent,
+  reduceParsedStreamUiEvent,
+  reduceStreamEventState,
+  reduceStreamTextDelta,
+  serializePayload as serializeStreamUiPayload,
+} from './stream-event-state';
+
 export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
 
@@ -91,21 +101,31 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
     resolvePromise = resolve;
   });
 
-  const finish = () => {
+  const cleanupSubscription = () => {
+    const currentSubscription = subscription;
+    subscription = null;
+    currentSubscription?.unsubscribe();
+  };
+  const settle = (notify?: () => void) => {
     if (settled) return;
     settled = true;
-    subscription?.unsubscribe();
-    subscription = null;
-    resolvePromise();
+    try {
+      notify?.();
+    } finally {
+      cleanupSubscription();
+      resolvePromise();
+    }
+  };
+  const finish = () => {
+    settle();
   };
   const fail = (err: unknown) => {
-    if (settled) return;
-    settled = true;
-    const msg = extractErrorMessage(err);
-    const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
-    const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg);
-    onError?.(error);
-    finish();
+    settle(() => {
+      const msg = extractErrorMessage(err);
+      const isTimeout = /timeout|aborted|network.*(closed|reset|disconnected)/i.test(msg);
+      const error = new Error(isTimeout ? 'Timeout: a conexão foi encerrada.' : msg);
+      onError?.(error);
+    });
   };
 
   const controller: StreamController = {
@@ -123,7 +143,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
   }
 
   try {
-    subscription = trpcClient.messageRouter.generateConversationStream.subscribe(input as ConversationStreamInput, {
+    const nextSubscription = trpcClient.messageRouter.generateConversationStream.subscribe(input as ConversationStreamInput, {
       onData: (streamPart) => {
         if (!streamPart || typeof streamPart !== 'object') return;
         const part = streamPart as { type?: string } & Record<string, unknown>;
@@ -134,18 +154,22 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
           const text = p.text ?? p.textDelta ?? p.delta ?? '';
           if (text) onChunk?.(text);
         } else if (
+          part.type === 'reasoning' ||
           part.type === 'reasoning-delta' ||
           part.type === 'reasoning-start' ||
           part.type === 'reasoning-end' ||
           part.type === 'tool-call' ||
-          part.type === 'tool-result'
+          part.type === 'tool-result' ||
+          part.type === 'tool-error' ||
+          part.type === 'tool-output-available' ||
+          part.type === 'tool-output-error' ||
+          part.type === 'tool-output-denied'
         ) {
           onStreamEvent?.(part as unknown as StreamEvent);
         } else if (typeof part.type === 'string' && part.type.startsWith('subagent-')) {
           onSubagentEvent?.(part as unknown as SubagentStreamEvent);
         } else if (part.type === 'error') {
           fail((part as { error?: unknown }).error ?? new Error('Erro na geração'));
-          subscription?.unsubscribe();
         }
       },
       onError: (err) => {
@@ -155,6 +179,11 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
         finish();
       },
     });
+    if (settled) {
+      nextSubscription.unsubscribe();
+    } else {
+      subscription = nextSubscription;
+    }
   } catch (err) {
     fail(err);
   }

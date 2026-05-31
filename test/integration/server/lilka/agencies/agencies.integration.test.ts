@@ -27,14 +27,14 @@ afterAll(async () => {
 });
 
 describe('AgencyService integration', () => {
-  let agencyId: string;
+  let agencyId: any;
 
   it('creates an agency', async () => {
     const agency = await createAgency.execute({
       name: 'IntegrationAgency',
       description: 'An integration test agency',
       outputPath: '/tmp/output',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
     });
     expect(agency.id).toBeDefined();
     expect(agency.name).toBe('IntegrationAgency');

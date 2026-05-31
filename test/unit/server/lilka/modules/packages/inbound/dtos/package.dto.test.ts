@@ -54,12 +54,12 @@ describe('LilkaPackageSchema', () => {
     manifestVersion: '1.0',
     semver: '1.0.0',
     entrypoint: { kind: 'flow', name: 'Test Agency' },
-    type: 'agency',
+    type: 'agency' as any,
     exportedAt: new Date('2026-04-03T00:00:00.000Z'),
     agency: {
       name: 'Test Agency',
       description: 'A test agency',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
       steps: [
         {
           name: 'Step 1',
@@ -152,7 +152,7 @@ describe('LilkaPackageSchema', () => {
             subAgency: {
               name: 'Sub Agency',
               description: 'A nested agency',
-              outputFormat: 'md',
+              outputFormat: 'md' as any,
               steps: [],
             },
             parallelChildren: [],

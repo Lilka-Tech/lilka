@@ -20,12 +20,6 @@ export class UserEntity {
   @Column({ type: 'text', nullable: true })
   bio!: string | null;
 
-  @Column({ type: 'varchar', default: 'auto' })
-  toolExecutionMode!: string;
-
-  @Column({ default: true })
-  enableStreaming!: boolean;
-
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
 

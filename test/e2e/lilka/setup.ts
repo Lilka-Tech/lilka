@@ -6,17 +6,24 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { AppearanceIconsModule } from '@/server/lilka/appearance-icons/appearance-icons.module';
+import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appearance-themes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
+import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
+import { PackagesModule } from '@/server/lilka/packages/packages.module';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
-import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
-import { ToolsSeed } from '@/server/lilka/tools/outbound/seed/tool.seed';
-import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
+import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
+import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
+import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
@@ -31,7 +38,11 @@ class NoOpSeed {
 
 import { TRPCModule } from 'nestjs-trpc';
 
-export async function createE2EApp(modules: any[] = []) {
+type E2EAppOptions = {
+  runToolBootstrap?: boolean;
+};
+
+export async function createE2EApp(modules: any[] = [], options: E2EAppOptions = {}) {
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot({
@@ -57,15 +68,15 @@ export async function createE2EApp(modules: any[] = []) {
   try {
     builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   } catch {}
-  try {
-    builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
-  } catch {}
-  try {
-    builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
-  } catch {}
-  try {
-    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
-  } catch {}
+
+  if (!options.runToolBootstrap) {
+    try {
+      builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
+    } catch {}
+    try {
+      builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+    } catch {}
+  }
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
@@ -85,7 +96,15 @@ export const e2eModules = {
   steps: StepsModule,
   skills: SkillsModule,
   tools: ToolsModule,
+  'workspace-tools': WorkspaceToolsModule,
   triggers: TriggersModule,
   agencies: AgencyModule,
   tasks: TasksModule,
+  projects: ProjectsModule,
+  conversations: ConversationsModule,
+  messages: MessagesModule,
+  packages: PackagesModule,
+  filesystem: FilesystemModule,
+  'appearance-themes': AppearanceThemesModule,
+  'appearance-icons': AppearanceIconsModule,
 };

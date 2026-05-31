@@ -61,6 +61,12 @@ export const ExecuteSkillCatalogScriptOutputSchema = z.object({
   stderr: z.string(),
 });
 
+export const SaveRemoteSkillInputSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+  files: z.array(z.object({ path: z.string(), content: z.string() })).min(1),
+});
+
 export type SkillCatalogSource = z.infer<typeof SkillCatalogSourceSchema>;
 export type SearchSkillCatalogInput = z.infer<typeof SearchSkillCatalogInputSchema>;
 export type ReadSkillCatalogInput = z.infer<typeof ReadSkillCatalogInputSchema>;
@@ -71,3 +77,4 @@ export type SkillCatalogResult = z.infer<typeof SkillCatalogResultSchema>;
 export type ReadSkillCatalogOutput = z.infer<typeof ReadSkillCatalogOutputSchema>;
 export type InstallCatalogSkillOutput = z.infer<typeof InstallCatalogSkillOutputSchema>;
 export type ExecuteSkillCatalogScriptOutput = z.infer<typeof ExecuteSkillCatalogScriptOutputSchema>;
+export type SaveRemoteSkillInput = z.infer<typeof SaveRemoteSkillInputSchema>;

@@ -1,6 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import '@/server/shared/zod/typeorm-zod.schema';
-import { Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
@@ -13,7 +13,8 @@ export class ModelEntity {
   @ZodProperty(UuidSchema)
   id!: UUID;
 
-  @ManyToOne(() => ProviderEntity)
+  @ManyToOne(() => ProviderEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'providerId' })
   provider!: Relation<ProviderEntity>;
 
   @ZodColumn({}, z.string().min(1))

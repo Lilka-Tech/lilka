@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
-import { McpToolMapper } from '../../outbound/mappers/mcp-tool.mapper';
 import type { McpDiscoveredTool } from '../contracts/mcp-connection.contract';
 import { McpEntity, type McpTool } from '../entities/mcp.entity';
 
@@ -14,7 +13,6 @@ export class McpToolRepository {
     private readonly repository: Repository<McpEntity>,
     @InjectPinoLogger(McpToolRepository.name)
     private readonly logger: PinoLogger,
-    private readonly mapper: McpToolMapper,
   ) {}
 
   async findByMcpNames(mcpNames: string[]): Promise<McpTool[]> {
@@ -24,7 +22,7 @@ export class McpToolRepository {
       return [];
     }
 
-    const normalizedNames = mcpNames.map((name) => this.mapper.normalizeMcpName(name));
+    const normalizedNames = mcpNames.map((name) => this.normalizeMcpName(name));
     const mcps = await this.repository.find();
     const tools = mcps.flatMap((mcp) => mcp.tools ?? []);
     const filtered = tools.filter((tool) => normalizedNames.some((name) => tool.name.startsWith(`${name}_`)));
@@ -54,7 +52,7 @@ export class McpToolRepository {
       return [];
     }
 
-    const tools = discoveredTools.map((discovered) => this.mapper.toEntity(mcp, discovered));
+    const tools = discoveredTools.map((discovered) => this.toEntity(mcp, discovered));
     await this.repository.update(mcp.id, { tools } as QueryDeepPartialEntity<McpEntity>);
 
     this.logger.info({ mcpId: mcp.id, count: tools.length }, 'MCP tools replaced');
@@ -78,5 +76,20 @@ export class McpToolRepository {
     await this.repository.update({ id: In(mcpIds) }, { tools: [] } as QueryDeepPartialEntity<McpEntity>);
 
     this.logger.info({ count: mcpIds.length }, 'MCP tools deleted for multiple servers');
+  }
+
+  private normalizeMcpName(name: string): string {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+
+  private toEntity(mcp: McpEntity, discovered: McpDiscoveredTool): McpTool {
+    return {
+      mcpId: mcp.id,
+      name: `${this.normalizeMcpName(mcp.name)}_${discovered.sourceName}`,
+      sourceName: discovered.sourceName,
+      description: discovered.description,
+      group: 'mcp',
+      parametersSchema: discovered.parametersSchema,
+    };
   }
 }

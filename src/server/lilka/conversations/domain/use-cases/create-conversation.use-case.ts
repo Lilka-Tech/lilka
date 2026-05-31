@@ -20,6 +20,8 @@ export class CreateConversationUseCase {
       title: data.title,
       kind: data.kind,
       surface: data.surface ?? ConversationSurface.CHAT,
+      targetId: data.targetId ?? null,
+      targetName: data.targetName ?? null,
       projectId: data.projectId ?? null,
     });
 

@@ -15,9 +15,7 @@ export class ActivateAppearanceIconUseCase {
   async execute(id: UUID): Promise<AppearanceIconEntity> {
     this.logger.info(`Activating appearance icon with id ${id}`);
 
-    await this.iconRepository.deactivateAllAppearanceIcons();
-
-    const activatedIcon = await this.iconRepository.updateAppearanceIcon(id, { isActive: true });
+    const activatedIcon = await this.iconRepository.activateAppearanceIcon(id);
 
     this.logger.info(`Appearance icon with id ${activatedIcon.id} activated`);
 

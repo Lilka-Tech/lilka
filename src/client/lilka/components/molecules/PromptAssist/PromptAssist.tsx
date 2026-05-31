@@ -5,6 +5,9 @@ import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSys
 import { trpc } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
+type PromptCommand = { name: string; description?: string };
+type PromptSkill = { name: string; description?: string };
+
 export interface PromptFileCandidate {
   path: string;
   name: string;
@@ -124,7 +127,7 @@ export function usePromptAssist({ value, fileCandidates = [], limit = 8 }: UsePr
   const options = useMemo<PromptAssistOption[]>(() => {
     if (!trigger) return [];
     if (trigger.kind === 'command') {
-      return (commandsQuery.data ?? [])
+      return ((commandsQuery.data ?? []) as PromptCommand[])
         .filter((command) => scoreText(command.name, trigger.query))
         .slice(0, limit)
         .map((command) => ({
@@ -135,7 +138,7 @@ export function usePromptAssist({ value, fileCandidates = [], limit = 8 }: UsePr
         }));
     }
     if (trigger.kind === 'skill') {
-      return (skillsQuery.data ?? [])
+      return ((skillsQuery.data ?? []) as PromptSkill[])
         .filter((skill) => scoreText(skill.name, trigger.query))
         .slice(0, limit)
         .map((skill) => ({

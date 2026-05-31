@@ -15,11 +15,7 @@ import {
   type QueryExportInputType,
   QueryExportOutput,
 } from '../dtos/package.dto';
-
-function normalizeExportInput(input: QueryExportInputType): { id: string; semver: string | undefined } {
-  if (typeof input === 'string') return { id: input, semver: undefined };
-  return { id: input.id, semver: input.semver };
-}
+import { normalizeExportInput } from '../mappers/package-export-input.mapper';
 
 @Router()
 export class PackageRouter {

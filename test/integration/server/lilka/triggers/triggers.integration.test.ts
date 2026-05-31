@@ -31,7 +31,7 @@ describe('TriggerService integration', () => {
 
   it('creates a trigger', async () => {
     const trigger = await createTrigger.execute({
-      type: 'file-watch',
+      type: 'file-watch' as any,
       folderPath: '/tmp/test-watch',
       agencyId: '00000000-0000-0000-0000-000000000000',
       isActive: false,

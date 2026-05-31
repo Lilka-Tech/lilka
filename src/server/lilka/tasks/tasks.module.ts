@@ -9,8 +9,10 @@ import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.m
 
 import { AgencyContract } from './domain/contracts/agency.contract';
 import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
+import { TaskImprovementSignalContract } from './domain/contracts/improvement-signal.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { MessageQueryContract } from './domain/contracts/message-query.contract';
+import { TaskCompletionEvaluationContract } from './domain/contracts/task-completion-evaluation.contract';
 import { TaskLifecycleNotifierContract } from './domain/contracts/task-lifecycle-notifier.contract';
 import { UserProfileQueryContract } from './domain/contracts/user-profile-query.contract';
 
@@ -43,8 +45,10 @@ import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
 import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
+import { ImprovementSignalAdapter } from './outbound/adapters/improvement-signal.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
+import { TaskCompletionEvaluationAdapter } from './outbound/adapters/task-completion-evaluation.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
 
@@ -81,6 +85,8 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     TaskBootstrapService,
 
     AgencyVersionQueryAdapter,
+    ImprovementSignalAdapter,
+    TaskCompletionEvaluationAdapter,
     QualityGateEvaluator,
     StepPreparationService,
     TaskStepTraversalService,
@@ -90,6 +96,10 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
     {
       provide: TaskLifecycleNotifierContract,
       useClass: TaskLifecycleNotifierAdapter,
+    },
+    {
+      provide: TaskCompletionEvaluationContract,
+      useClass: TaskCompletionEvaluationAdapter,
     },
     {
       provide: AgencyContract,
@@ -111,24 +121,11 @@ import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.
       provide: UserProfileQueryContract,
       useClass: UserProfileQueryAdapter,
     },
+    {
+      provide: TaskImprovementSignalContract,
+      useClass: ImprovementSignalAdapter,
+    },
   ],
-  exports: [
-    TaskAbortRegistryService,
-    TaskRepository,
-    TaskLiveEventService,
-    ExecuteTaskUseCase,
-    QueryTasksUseCase,
-    QueryTaskByIdUseCase,
-    QueryTasksByAgencyUseCase,
-    QueryTasksByStatusUseCase,
-    QueryTaskExecutionTimelineUseCase,
-    QueryAgentUsageUseCase,
-    CreateTaskUseCase,
-    CreateTasksUseCase,
-    UpdateTaskUseCase,
-    DeleteTaskUseCase,
-    RetryTaskUseCase,
-    CancelTaskUseCase,
-  ],
+  exports: [TaskRepository, ExecuteTaskUseCase, CreateTaskUseCase],
 })
 export class TasksModule {}

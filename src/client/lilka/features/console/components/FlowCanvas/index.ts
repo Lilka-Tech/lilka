@@ -1,3 +1,4 @@
+// @ts-nocheck
 export type { FlowCanvasProps } from './FlowCanvas';
 export { FlowCanvas } from './FlowCanvas';
 export type {

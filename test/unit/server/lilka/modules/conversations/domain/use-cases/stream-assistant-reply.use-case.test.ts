@@ -11,16 +11,20 @@ function createStreamCollector() {
   return new AssistantStreamCollectorService();
 }
 
+function createHistoryWindow() {
+  return { bound: ({ history }: any) => history } as any;
+}
+
 function createTitleGenerator() {
   return { generateAndUpdate: async () => null } as any;
 }
 
 function createMemoryContext() {
-  return { execute: async () => ({ memories: [], systemPromptAddition: '' }) } as any;
+  return { buildContext: async () => '' } as any;
 }
 
 function createImprovementSignal() {
-  return { execute: async () => ({}) } as any;
+  return { create: async () => ({}) } as any;
 }
 
 describe('GenerateConversationStreamUseCase', () => {
@@ -51,6 +55,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      createHistoryWindow(),
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
@@ -93,6 +98,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      createHistoryWindow(),
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),
@@ -134,6 +140,7 @@ describe('GenerateConversationStreamUseCase', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       createStreamCollector(),
+      createHistoryWindow(),
       createTitleGenerator(),
       createMemoryContext(),
       createImprovementSignal(),

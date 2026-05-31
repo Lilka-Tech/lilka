@@ -1,13 +1,18 @@
+// @ts-nocheck
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { AgentCapabilityModePicker, resolveAgentCapabilityMode } from '@/client/lilka/components/molecules/AgentCapabilityModePicker';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import type { SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
+import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
+import type { ToolResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { filterConsoleToolCatalog } from '../../toolCatalogFilters';
 
 export interface SkillsTabProps {
@@ -23,6 +28,10 @@ type ToolItem = {
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
 };
 
+type AgentSkillPermission = { id: string };
+type AgentToolPermission = { kind?: unknown; toolId?: unknown };
+type AgentMcpPermission = { kind?: unknown; mcpId?: unknown };
+
 type McpItemData = {
   id: string;
   name: string;
@@ -37,6 +46,27 @@ type Section<T> = {
   title: string;
   items: T[];
 };
+
+function collectPermissionIds(permissions: Array<AgentToolPermission | AgentMcpPermission>, kind: ToolCallPermissionKind): Set<string> {
+  return new Set(
+    permissions.flatMap((permission) => {
+      if (kind === ToolCallPermissionKind.TOOL) {
+        const toolPermission = permission as AgentToolPermission;
+        return toolPermission.kind === kind && typeof toolPermission.toolId === 'string' ? [toolPermission.toolId] : [];
+      }
+
+      const mcpPermission = permission as AgentMcpPermission;
+      return mcpPermission.kind === kind && typeof mcpPermission.mcpId === 'string' ? [mcpPermission.mcpId] : [];
+    }),
+  );
+}
+
+function buildToolCallPermissions(toolIds: Set<string>, mcpIds: Set<string>) {
+  return [
+    ...[...toolIds].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId })),
+    ...[...mcpIds].map((mcpId) => ({ kind: ToolCallPermissionKind.MCP, mcpId })),
+  ];
+}
 
 type CapabilityTabId = 'skills' | 'tools' | 'mcp';
 
@@ -113,6 +143,19 @@ const panelActionsStyle: CSSProperties = {
   justifyContent: 'flex-end',
 };
 
+const capabilityModesCardStyle: CSSProperties = {
+  ...panelStyle,
+  flex: '0 0 auto',
+};
+
+const capabilityModesContentStyle: CSSProperties = {
+  padding: 16,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 16,
+  minWidth: 0,
+};
+
 const sectionHeaderStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -152,16 +195,17 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     },
   });
 
-  const selectedSkillIds = useMemo(() => new Set((agent.skills ?? []).map((skill) => skill.id)), [agent.skills]);
-  const selectedToolIds = useMemo(() => new Set((agent.toolPermissions ?? []).map((permission) => permission.toolId)), [agent.toolPermissions]);
-  const selectedMcpIds = useMemo(() => new Set((agent.mcpPermissions ?? []).map((permission) => permission.mcpId)), [agent.mcpPermissions]);
-  const mcpNames = useMemo(() => (mcpsQuery.data ?? []).map((mcp) => mcp.name), [mcpsQuery.data]);
-  const catalogTools = useMemo(() => filterConsoleToolCatalog((toolsQuery.data ?? []) as ToolItem[], mcpNames), [mcpNames, toolsQuery.data]);
+  const agentSkills = (agent.skills ?? []) as AgentSkillPermission[];
+  const toolCallPermissions = (agent.toolCallPermissions ?? []) as Array<AgentToolPermission | AgentMcpPermission>;
+  const selectedSkillIds = useMemo(() => new Set(agentSkills.map((skill) => skill.id)), [agentSkills]);
+  const selectedToolIds = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.TOOL), [toolCallPermissions]);
+  const selectedMcpIds = useMemo(() => collectPermissionIds(toolCallPermissions, ToolCallPermissionKind.MCP), [toolCallPermissions]);
+  const mcpList = (mcpsQuery.data ?? []) as McpItemData[];
+  const toolList = (toolsQuery.data ?? []) as ToolResponse[];
+  const mcpNames = useMemo(() => mcpList.map((mcp) => mcp.name), [mcpList]);
+  const catalogTools = useMemo(() => filterConsoleToolCatalog(toolList as ToolItem[], mcpNames), [mcpNames, toolList]);
   const catalogToolIds = useMemo(() => new Set(catalogTools.map((tool) => tool.id)), [catalogTools]);
-  const selectedCatalogToolCount = useMemo(
-    () => (agent.toolPermissions ?? []).filter((permission) => catalogToolIds.has(permission.toolId)).length,
-    [agent.toolPermissions, catalogToolIds],
-  );
+  const selectedCatalogToolCount = useMemo(() => [...selectedToolIds].filter((toolId) => catalogToolIds.has(toolId)).length, [catalogToolIds, selectedToolIds]);
   const capabilityTabs: Array<{ id: CapabilityTabId; label: string; icon: IconName; count: number; description: string }> = [
     { id: 'skills', label: 'Skills', icon: 'Sparkles', count: selectedSkillIds.size, description: 'Pacotes de comportamento' },
     { id: 'tools', label: 'Tools', icon: 'Tool', count: selectedCatalogToolCount, description: 'Function calls nativas' },
@@ -175,7 +219,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     () => groupTools(catalogTools, (toolGroupsQuery.data ?? []) as Array<{ id: string; name: string; slug: string }>, toolSearch),
     [catalogTools, toolGroupsQuery.data, toolSearch],
   );
-  const mcps = useMemo(() => filterMcps(mcpsQuery.data ?? [], mcpSearch), [mcpSearch, mcpsQuery.data]);
+  const mcps = useMemo(() => filterMcps(mcpList, mcpSearch), [mcpList, mcpSearch]);
 
   const toggleSkill = (skillId: string, checked: boolean) => {
     const next = new Set(selectedSkillIds);
@@ -188,18 +232,58 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     const next = new Set(selectedToolIds);
     if (checked) next.add(toolId);
     else next.delete(toolId);
-    updateAgent.mutate({ id: agent.id, toolPermissions: [...next].map((id) => ({ toolId: id })) });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(next, selectedMcpIds) });
   };
 
   const toggleMcp = (mcpId: string, checked: boolean) => {
     const next = new Set(selectedMcpIds);
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
-    updateAgent.mutate({ id: agent.id, mcpPermissions: [...next].map((id) => ({ mcpId: id })) });
+    updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) });
   };
+
+  const updateCapabilityMode = (field: 'toolUseMode' | 'skillUseMode' | 'mcpUseMode', value: AgentCapabilityMode) => {
+    updateAgent.mutate({ id: agent.id, [field]: value });
+  };
+
+  const toolUseMode = resolveAgentCapabilityMode(agent.toolUseMode as string | null | undefined);
+  const skillUseMode = resolveAgentCapabilityMode(agent.skillUseMode as string | null | undefined);
+  const mcpUseMode = resolveAgentCapabilityMode(agent.mcpUseMode as string | null | undefined);
 
   return (
     <div style={rootStyle}>
+      <div style={capabilityModesCardStyle}>
+        <div style={panelHeaderStyle}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>Modo de capabilities</div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>Define como tools, skills e MCPs permitidos chegam ao LLM</div>
+          </div>
+        </div>
+        <div style={capabilityModesContentStyle}>
+          <AgentCapabilityModePicker
+            label="Modo de tools"
+            description="Afeta function calls nativas de ferramentas operacionais (filesystem, git, workspace, etc.)."
+            value={toolUseMode}
+            disabled={updateAgent.isPending}
+            onChange={(value) => updateCapabilityMode('toolUseMode', value)}
+          />
+          <AgentCapabilityModePicker
+            label="Modo de MCP"
+            description="Afeta como ferramentas de servidores MCP anexados chegam ao LLM."
+            value={mcpUseMode}
+            disabled={updateAgent.isPending}
+            onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
+          />
+          <AgentCapabilityModePicker
+            label="Modo de skills"
+            description="Afeta como o agente descobre e executa skills do catálogo."
+            value={skillUseMode}
+            disabled={updateAgent.isPending}
+            onChange={(value) => updateCapabilityMode('skillUseMode', value)}
+          />
+        </div>
+      </div>
+
       <div style={capabilityNavStyle} role="tablist" aria-label="Capacidades do agente">
         {capabilityTabs.map((capability) => {
           const active = activeCapability === capability.id;

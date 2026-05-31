@@ -1,13 +1,21 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { AgentEntity } from '../../domain/entities/agent.entity';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import type { CreateAgentInput, DeleteAgentInput, QueryAgentByIdInput, UpdateAgentInput } from '../dtos/agent.dto';
-import { AgentListResponseSchema, AgentResponseSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, UpdateAgentSchema } from '../dtos/agent.dto';
+import type { AgentListResponse, AgentResponse, CreateAgentInput, DeleteAgentInput, QueryAgentByIdInput, UpdateAgentInput } from '../dtos/agent.dto';
+import {
+  AgentListResponseSchema,
+  AgentResponseSchema,
+  CreateAgentSchema,
+  DeleteAgentSchema,
+  QueryAgentByIdSchema,
+  toAgentListResponse,
+  toAgentResponse,
+  UpdateAgentSchema,
+} from '../dtos/agent.dto';
 
 @Router()
 export class AgentRouter {
@@ -24,59 +32,59 @@ export class AgentRouter {
   @Query({
     output: AgentListResponseSchema,
   })
-  async queryAgents(): Promise<AgentEntity[]> {
+  async queryAgents(): Promise<AgentListResponse> {
     this.logger.info('Querying agents');
 
     const agents = await this.queryAgentsUseCase.execute();
 
-    return agents;
+    return toAgentListResponse(agents);
   }
 
   @Query({
     input: QueryAgentByIdSchema,
     output: AgentResponseSchema,
   })
-  async queryAgentById(@Input() data: QueryAgentByIdInput): Promise<AgentEntity> {
+  async queryAgentById(@Input() data: QueryAgentByIdInput): Promise<AgentResponse> {
     this.logger.info(`Querying agent with id ${data.id}`);
 
     const agent = await this.queryAgentByIdUseCase.execute(data.id);
 
-    return agent;
+    return toAgentResponse(agent);
   }
 
   @Mutation({
     input: CreateAgentSchema,
     output: AgentResponseSchema,
   })
-  async createAgent(@Input() data: CreateAgentInput): Promise<AgentEntity> {
+  async createAgent(@Input() data: CreateAgentInput): Promise<AgentResponse> {
     this.logger.info(`Creating agent with name ${data.name}`);
 
     const agent = await this.createAgentUseCase.execute(data);
 
-    return agent;
+    return toAgentResponse(agent);
   }
 
   @Mutation({
     input: UpdateAgentSchema,
     output: AgentResponseSchema,
   })
-  async updateAgent(@Input() data: UpdateAgentInput): Promise<AgentEntity> {
+  async updateAgent(@Input() data: UpdateAgentInput): Promise<AgentResponse> {
     this.logger.info(`Updating agent with id ${data.id}`);
 
     const agent = await this.updateAgentUseCase.execute(data.id, data);
 
-    return agent;
+    return toAgentResponse(agent);
   }
 
   @Mutation({
     input: DeleteAgentSchema,
     output: AgentResponseSchema,
   })
-  async deleteAgent(@Input() data: DeleteAgentInput): Promise<AgentEntity> {
+  async deleteAgent(@Input() data: DeleteAgentInput): Promise<AgentResponse> {
     this.logger.info(`Deleting agent with id ${data.id}`);
 
     const agent = await this.deleteAgentUseCase.execute(data.id);
 
-    return agent;
+    return toAgentResponse(agent);
   }
 }

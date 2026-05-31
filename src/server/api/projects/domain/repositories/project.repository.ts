@@ -7,6 +7,8 @@ export abstract class ProjectRepository {
   abstract findByOwnerId(ownerId: string): Promise<ProjectEntity[]>;
   abstract findByMemberId(userId: string): Promise<ProjectEntity[]>;
   abstract save(project: Partial<ProjectEntity>): Promise<ProjectEntity>;
+  abstract createWithOwnerMember(project: Partial<ProjectEntity>, ownerId: string): Promise<ProjectEntity>;
+  abstract updateSnapshotIfVersionMatches(id: string, expectedVersion: number, snapshot: Record<string, unknown>): Promise<ProjectEntity | null>;
   abstract delete(id: string): Promise<void>;
   abstract findMember(projectId: string, userId: string): Promise<ProjectMemberEntity | null>;
   abstract addMember(data: Partial<ProjectMemberEntity>): Promise<ProjectMemberEntity>;

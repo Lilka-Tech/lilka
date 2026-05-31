@@ -16,13 +16,13 @@ afterAll(async () => {
 });
 
 describe('AgencyRouter integration', () => {
-  let agencyId: string;
+  let agencyId: any;
 
   it('creates an agency through router', async () => {
     const agency = await agencyRouter.createAgency({
       name: 'Test Agency',
       description: 'Test agency description',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
     });
     expect(agency).not.toBeNull();
     expect(agency!.id).toBeDefined();

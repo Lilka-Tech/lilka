@@ -20,14 +20,12 @@ export const SkillCatalogScriptSchema = z.object({
   args: z.record(z.string(), z.string()).optional(),
 });
 
-export const SkillCatalogEntryOutputSchema = z.object({
+export const SkillCatalogListingOutputSchema = z.object({
   id: z.string(),
   ref: z.string(),
   name: z.string(),
   description: z.string(),
   source: z.string(),
-  files: z.array(SkillCatalogFileSchema).nullable(),
-  scripts: z.array(SkillCatalogScriptSchema).nullable(),
   version: z.string().nullable(),
   publisherId: z.string().nullable(),
   price: z.number(),
@@ -35,6 +33,15 @@ export const SkillCatalogEntryOutputSchema = z.object({
   status: z.string(),
   tags: z.array(z.string()),
   downloadCount: z.number(),
+});
+
+export const SkillPackageArtifactOutputSchema = z.object({
+  files: z.array(SkillCatalogFileSchema).nullable(),
+  scripts: z.array(SkillCatalogScriptSchema).nullable(),
+});
+
+export const SkillCatalogEntryOutputSchema = SkillCatalogListingOutputSchema.extend({
+  artifact: SkillPackageArtifactOutputSchema,
 });
 
 export const PublishSkillInputSchema = z.object({

@@ -42,7 +42,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const utils = trpc.useUtils();
   const writeFileMutation = trpc.filesystemRouter.writeFile.useMutation();
   const createDirectoryMutation = trpc.filesystemRouter.createDirectory.useMutation();
-  const moveFileMutation = trpc.filesystemRouter.moveFile.useMutation();
+  const movePathMutation = trpc.filesystemRouter.movePath.useMutation();
   const deleteFileMutation = trpc.filesystemRouter.deleteFile.useMutation();
   const deleteDirectoryMutation = trpc.filesystemRouter.deleteDirectory.useMutation();
   const copyPathMutation = trpc.filesystemRouter.copyPath.useMutation();
@@ -76,7 +76,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const settle = useCallback(async () => {
     void utils.filesystemRouter.listDirectory.invalidate();
     void utils.filesystemRouter.getFileStat.invalidate();
-    void utils.gitRouter.status.invalidate();
+    void utils.gitStatusRouter.queryGitStatus.invalidate();
     await options.onActionSettled?.();
   }, [options, utils]);
 
@@ -98,11 +98,11 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
       if (!nextName || nextName === entry.name) return;
       const destination = joinWorkspacePath(workspaceFileParentPath(entry.path), nextName);
       await run(async () => {
-        await moveFileMutation.mutateAsync({ source: entry.path, destination });
+        await movePathMutation.mutateAsync({ sourcePath: entry.path, destinationPath: destination });
         options.onPathMoved?.(entry.path, destination, entry.isDirectory);
       });
     },
-    [moveFileMutation, options, promptUser, run],
+    [movePathMutation, options, promptUser, run],
   );
 
   const deleteEntry = useCallback(
@@ -122,7 +122,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
     async (entry: WorkspaceFileEntry) => {
       const destination = await nextAvailableDuplicatePath(entry.path);
       await run(async () => {
-        await copyPathMutation.mutateAsync({ source: entry.path, destination });
+        await copyPathMutation.mutateAsync({ sourcePath: entry.path, destinationPath: destination });
         options.onPathCreated?.(destination, entry.isDirectory);
       });
     },
@@ -186,7 +186,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
     isRunning:
       writeFileMutation.isPending ||
       createDirectoryMutation.isPending ||
-      moveFileMutation.isPending ||
+      movePathMutation.isPending ||
       deleteFileMutation.isPending ||
       deleteDirectoryMutation.isPending ||
       copyPathMutation.isPending,

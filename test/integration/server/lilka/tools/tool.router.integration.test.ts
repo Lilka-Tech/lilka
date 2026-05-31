@@ -18,8 +18,7 @@ afterAll(async () => {
 describe('ToolRouter integration', () => {
   it('queries tools through router', async () => {
     const tools = await toolRouter.queryTools();
-    // Tools are seeded by ToolsSeed on bootstrap by default unless overridden
-    // In our test setup we don't override ToolsSeed in createTestApp (unlike E2E setup)
+    // Tools are synced by ToolBootstrapService on bootstrap unless overridden in createTestApp
     expect(tools).toBeDefined();
   });
 

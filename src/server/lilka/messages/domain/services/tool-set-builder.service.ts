@@ -15,12 +15,11 @@ export class ToolSetBuilderService {
 
   extractPermittedNames(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): string[] {
     this.logPermissionCount('extractPermittedNames', permissions);
-    return this.toolPermissionNames(permissions).filter((name) => !this.isSubagentTool(name, options) && !this.isSkillAccessTool(name));
-  }
-
-  extractSubagentNames(permissions: ToolCallPermissionEntity[], options?: ToolSetBuildOptions): string[] {
-    this.logPermissionCount('extractSubagentNames', permissions);
-    return this.toolPermissionNames(permissions).filter((name) => this.isSubagentTool(name, options) && !this.shouldSkipSubagentTool(name, options));
+    return this.toolPermissionNames(permissions).filter((name) => {
+      if (this.isSkillAccessTool(name)) return false;
+      if (this.isSubagentTool(name, options) && this.shouldSkipSubagentTool(name, options)) return false;
+      return true;
+    });
   }
 
   extractSkillAccessNames(options?: ToolSetBuildOptions): string[] {

@@ -21,29 +21,30 @@ export class SyncAllModelsUseCase {
   async execute(): Promise<SyncAllModelsResult> {
     this.logger.info('Syncing models for all providers');
     const providers = await this.queryProvidersUseCase.execute();
-    let synced = 0;
-    const failed: Array<{ provider: string; error: string }> = [];
-
-    for (const provider of providers) {
-      const isLocal = ProviderClassifier.isLocal(provider.name);
-      if (!provider.apiKey && !isLocal) continue;
-
-      try {
-        await this.modelSync.seedModels(
-          provider.id,
-          {
-            name: provider.name,
-            baseUrl: provider.baseUrl,
-            authFields: provider.authFields,
-          },
-          provider.apiKey,
-        );
-        synced++;
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        failed.push({ provider: provider.name, error });
-      }
-    }
+    const syncableProviders = providers.filter((provider) => provider.apiKey || ProviderClassifier.isLocal(provider.name));
+    const results = await Promise.all(
+      syncableProviders.map(async (provider) => {
+        try {
+          await this.modelSync.seedModels(
+            provider.id,
+            {
+              name: provider.name,
+              baseUrl: provider.baseUrl,
+              authFields: provider.authFields,
+            },
+            provider.apiKey,
+          );
+          return { synced: true, provider: provider.name };
+        } catch (err) {
+          const error = err instanceof Error ? err.message : String(err);
+          return { synced: false, provider: provider.name, error };
+        }
+      }),
+    );
+    const synced = results.filter((result) => result.synced).length;
+    const failed = results
+      .filter((result): result is { synced: false; provider: string; error: string } => !result.synced)
+      .map(({ provider, error }) => ({ provider, error }));
 
     this.logger.info(`Completed syncing models: ${synced} synced, ${failed.length} failed`);
     return { synced, failed };

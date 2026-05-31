@@ -3,6 +3,10 @@ import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
 export type ToolParametersSchema = Record<string, unknown>;
 
+export type ToolDbSource = 'internal' | 'instruction';
+
+export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
+
 export type ToolDefinition = {
   name: string;
   description: string;
@@ -10,6 +14,12 @@ export type ToolDefinition = {
   parametersSchema: ToolParametersSchema;
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
   execute?: (args: any, abortSignal?: AbortSignal) => Promise<unknown>;
+  /** When false, ToolMetadataSyncSeed skips persisting this tool. Default: true. */
+  persist?: boolean;
+  /** Postgres `source` column on first create. Default: internal. */
+  dbSource?: ToolDbSource;
+  /** Where runtime execution is handled when execute is absent. */
+  executeIn?: ToolExecuteIn;
 };
 
 export const ToolQueryFilterSchema = z.object({

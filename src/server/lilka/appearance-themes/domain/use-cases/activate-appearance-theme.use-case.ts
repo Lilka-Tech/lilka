@@ -15,9 +15,7 @@ export class ActivateAppearanceThemeUseCase {
   async execute(id: UUID): Promise<AppearanceThemeEntity> {
     this.logger.info(`Activating appearance theme with id ${id}`);
 
-    await this.themeRepository.deactivateAllAppearanceThemes();
-
-    const activatedTheme = await this.themeRepository.updateAppearanceTheme(id, { isActive: true });
+    const activatedTheme = await this.themeRepository.activateAppearanceTheme(id);
 
     this.logger.info(`Appearance theme activated with id ${activatedTheme.id}`);
 

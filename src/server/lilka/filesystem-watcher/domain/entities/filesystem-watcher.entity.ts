@@ -3,6 +3,7 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
@@ -30,6 +31,9 @@ export class FilesystemWatcherEntity {
   @UpdateDateColumn()
   updatedAt!: Date;
 
-  @ManyToOne('AgencyEntity', (agency: { watchers?: unknown[] }) => agency.watchers)
-  agency!: Relation<{ id: UUID; watchers?: unknown[] }>;
+  @ManyToOne(
+    () => AgencyEntity,
+    (agency) => agency.watchers,
+  )
+  agency!: Relation<AgencyEntity>;
 }

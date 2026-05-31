@@ -17,9 +17,7 @@ export class LinkAgencyToProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly agencyLookupContract: AgencyLookupContract,
-  ) {
-    this.logger.setContext(LinkAgencyToProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: LinkAgencyInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, agencyId: data.agencyId })}`);

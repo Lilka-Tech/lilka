@@ -3,15 +3,18 @@ import {
   type AppearanceFileIconName,
   type AppearanceSettings,
   type AppearanceWorkspacePreferences,
+  AppearanceWorkspacePreferencesSchema,
   BUILTIN_COLOR_THEME_ID,
   BUILTIN_ICON_THEME_ID,
+  CodeActivityPlacementSchema,
+  CodeChatPlacementSchema,
+  CodePanelPlacementSchema,
   type ColorThemeManifest,
+  WorkspaceNavPlacementSchema,
 } from '@/server/shared/schemas/appearance-schemas';
 import { trpc } from '../service';
 
-const DEFAULT_CODE_HIDDEN_FILE_PATTERNS: readonly string[] = [
-  'node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt',
-];
+const DEFAULT_CODE_HIDDEN_FILE_PATTERNS: readonly string[] = ['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt'];
 
 export type WorkspacePreferences = AppearanceWorkspacePreferences;
 
@@ -19,6 +22,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences = {
   workspaceNavPlacement: 'left',
   codeActivityPlacement: 'left',
   codeChatPlacement: 'right',
+  codePanelPlacement: 'bottom',
   codeHideConfiguredFiles: true,
   codeShowGitIgnoredFiles: false,
   codeHiddenFilePatterns: [...DEFAULT_CODE_HIDDEN_FILE_PATTERNS],
@@ -60,14 +64,47 @@ interface WorkspacePreferencesContextValue {
 }
 
 const WorkspacePreferencesContext = createContext<WorkspacePreferencesContextValue | null>(null);
-const WORKSPACE_PREFERENCES_STORAGE_KEY = 'lilka:workspace-preferences';
+export const WORKSPACE_PREFERENCES_STORAGE_KEY = 'lilka:workspace-preferences';
 
-function readStoredPreferences(): WorkspacePreferences {
+function readStoredPreferencePayload(value: string | null): unknown {
+  if (!value) return null;
   try {
-    const raw = localStorage.getItem(WORKSPACE_PREFERENCES_STORAGE_KEY);
-    return raw ? { ...DEFAULT_WORKSPACE_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_WORKSPACE_PREFERENCES;
+    return JSON.parse(value);
   } catch {
-    return DEFAULT_WORKSPACE_PREFERENCES;
+    return null;
+  }
+}
+
+export function normalizeWorkspacePreferences(value: unknown): WorkspacePreferences {
+  if (!isRecord(value)) return { ...DEFAULT_WORKSPACE_PREFERENCES };
+
+  const next: WorkspacePreferences = { ...DEFAULT_WORKSPACE_PREFERENCES };
+  const workspaceNavPlacement = WorkspaceNavPlacementSchema.safeParse(value.workspaceNavPlacement);
+  if (workspaceNavPlacement.success) next.workspaceNavPlacement = workspaceNavPlacement.data;
+
+  const codeActivityPlacement = CodeActivityPlacementSchema.safeParse(value.codeActivityPlacement);
+  if (codeActivityPlacement.success) next.codeActivityPlacement = codeActivityPlacement.data;
+
+  const codeChatPlacement = CodeChatPlacementSchema.safeParse(value.codeChatPlacement);
+  if (codeChatPlacement.success) next.codeChatPlacement = codeChatPlacement.data;
+
+  const codePanelPlacement = CodePanelPlacementSchema.safeParse(value.codePanelPlacement);
+  if (codePanelPlacement.success) next.codePanelPlacement = codePanelPlacement.data;
+
+  if (typeof value.codeHideConfiguredFiles === 'boolean') next.codeHideConfiguredFiles = value.codeHideConfiguredFiles;
+  if (typeof value.codeShowGitIgnoredFiles === 'boolean') next.codeShowGitIgnoredFiles = value.codeShowGitIgnoredFiles;
+  if (Array.isArray(value.codeHiddenFilePatterns)) {
+    next.codeHiddenFilePatterns = value.codeHiddenFilePatterns.filter((pattern): pattern is string => typeof pattern === 'string');
+  }
+
+  return next;
+}
+
+export function readStoredPreferences(): WorkspacePreferences {
+  try {
+    return normalizeWorkspacePreferences(readStoredPreferencePayload(localStorage.getItem(WORKSPACE_PREFERENCES_STORAGE_KEY)));
+  } catch {
+    return { ...DEFAULT_WORKSPACE_PREFERENCES };
   }
 }
 
@@ -150,7 +187,9 @@ export function WorkspacePreferencesProvider({ children }: { children: ReactNode
     : BUILTIN_COLOR_THEME_ID;
 
   const updatePreferences = useCallback((next: Partial<WorkspacePreferences>) => {
-    setPreferences((current) => ({ ...current, ...next }));
+    const parsed = AppearanceWorkspacePreferencesSchema.partial().safeParse(next);
+    if (!parsed.success) return;
+    setPreferences((current) => AppearanceWorkspacePreferencesSchema.parse({ ...current, ...parsed.data }));
   }, []);
 
   const applyTheme = useCallback(

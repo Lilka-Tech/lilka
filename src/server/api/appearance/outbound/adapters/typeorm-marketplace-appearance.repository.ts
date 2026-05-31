@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import type { MarketplaceAppearanceIconPayload, MarketplaceAppearanceThemePayload } from '../../domain/dtos/marketplace-appearance.dto';
 import { MarketplaceAppearanceIconEntity } from '../../domain/entities/marketplace-appearance-icon.entity';
 import { MarketplaceAppearanceThemeEntity } from '../../domain/entities/marketplace-appearance-theme.entity';
@@ -35,6 +35,25 @@ export class TypeOrmMarketplaceAppearanceRepository extends MarketplaceAppearanc
       ui: payload.ui ?? null,
       editor: payload.editor ?? null,
       preview: payload.preview ?? null,
+      artifactId: payload.artifactId ?? existing?.artifactId ?? null,
+      publisherId: payload.publisherId ?? existing?.publisherId ?? null,
+      status: payload.status ?? existing?.status ?? 'published',
+      publishedAt: payload.publishedAt ?? existing?.publishedAt ?? null,
+    });
+  }
+
+  listThemes(query: string, limit: number): Promise<MarketplaceAppearanceThemeEntity[]> {
+    const order = { downloadCount: 'DESC', publishedAt: 'DESC', createdAt: 'DESC', id: 'ASC' } as const;
+    if (!query.trim()) {
+      return this.themeRepository.find({ where: { status: 'published' }, order, take: limit });
+    }
+    return this.themeRepository.find({
+      where: [
+        { name: ILike(`%${query}%`), status: 'published' },
+        { description: ILike(`%${query}%`), status: 'published' },
+      ],
+      order,
+      take: limit,
     });
   }
 
@@ -54,6 +73,25 @@ export class TypeOrmMarketplaceAppearanceRepository extends MarketplaceAppearanc
       definition: payload.definition,
       assets: payload.assets,
       fallback: payload.fallback ?? null,
+      artifactId: payload.artifactId ?? existing?.artifactId ?? null,
+      publisherId: payload.publisherId ?? existing?.publisherId ?? null,
+      status: payload.status ?? existing?.status ?? 'published',
+      publishedAt: payload.publishedAt ?? existing?.publishedAt ?? null,
+    });
+  }
+
+  listIcons(query: string, limit: number): Promise<MarketplaceAppearanceIconEntity[]> {
+    const order = { downloadCount: 'DESC', publishedAt: 'DESC', createdAt: 'DESC', id: 'ASC' } as const;
+    if (!query.trim()) {
+      return this.iconRepository.find({ where: { status: 'published' }, order, take: limit });
+    }
+    return this.iconRepository.find({
+      where: [
+        { name: ILike(`%${query}%`), status: 'published' },
+        { description: ILike(`%${query}%`), status: 'published' },
+      ],
+      order,
+      take: limit,
     });
   }
 }

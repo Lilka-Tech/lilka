@@ -22,6 +22,5 @@ import { GitServiceAdapter } from './outbound/adapters/git-service.adapter';
       useClass: GitServiceAdapter,
     },
   ],
-  exports: [GetCurrentBranchUseCase, GetGitStatusUseCase, StageFileUseCase, UnstageFileUseCase],
 })
 export class GitStatusModule {}

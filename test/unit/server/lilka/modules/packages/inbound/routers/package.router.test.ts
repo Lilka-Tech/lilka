@@ -5,7 +5,7 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('PackageRouter', () => {
   it('delegates exportAgency to export-agency use-case', async () => {
-    const mockPackage = { version: '1.0', type: 'agency' };
+    const mockPackage = { version: '1.0', type: 'agency' as any };
     const router = new PackageRouter(createPinoLoggerMock() as any, { execute: async () => mockPackage } as any, {} as any, {} as any, {} as any, {} as any);
     const result = await router.exportAgency('agency-1');
     expect(result).toEqual(mockPackage as any);

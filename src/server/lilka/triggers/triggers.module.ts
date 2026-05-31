@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
+import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
 import { TaskExecutionContract } from './domain/contracts/task-execution.contract';
@@ -21,6 +23,7 @@ import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter
 import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-runtime-registration.adapter';
 import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
 
+@Global()
 @Module({
   imports: [TypeOrmModule.forFeature([TriggerEntity]), TasksModule, FilesystemWatcherModule, SchedulerModule],
   providers: [
@@ -46,17 +49,15 @@ import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
       provide: TaskExecutionContract,
       useClass: TaskExecutionAdapter,
     },
+    {
+      provide: FileChangeHandlerContract,
+      useExisting: FireFileWatchTriggerUseCase,
+    },
+    {
+      provide: CronTickHandlerContract,
+      useExisting: FireCronTriggerUseCase,
+    },
   ],
-  exports: [
-    QueryTriggersUseCase,
-    QueryTriggerByIdUseCase,
-    CreateTriggerUseCase,
-    UpdateTriggerUseCase,
-    DeleteTriggerUseCase,
-    ChangeTriggerStatusUseCase,
-    FireWebhookTriggerUseCase,
-    FireFileWatchTriggerUseCase,
-    FireCronTriggerUseCase,
-  ],
+  exports: [QueryTriggersUseCase, CreateTriggerUseCase, UpdateTriggerUseCase, DeleteTriggerUseCase, FileChangeHandlerContract, CronTickHandlerContract],
 })
 export class TriggersModule {}

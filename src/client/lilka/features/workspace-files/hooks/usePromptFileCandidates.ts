@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import type { PromptFileCandidate } from '@/client/lilka/components/molecules/PromptAssist';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
-import { createGitIgnoredPathMatcher } from '@/client/lilka/features/workspace-files/gitIgnorePathMatcher';
+import { createGitIgnoredPathMatcher, type GitIgnoreStatusEntry } from '@/client/lilka/features/workspace-files/gitIgnorePathMatcher';
 import { trpc } from '@/client/lilka/service';
 import type { AppearanceSpace, ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 
@@ -34,16 +34,19 @@ export function createPromptFileCandidate(entry: PromptDirectoryEntry, icon: Ico
 
 export function useRootPromptFileCandidates(space: AppearanceSpace = 'code'): PromptFileCandidate[] {
   const rootFilesQuery = trpc.filesystemRouter.listDirectory.useQuery({ path: '.' }, { staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
-  const gitStatusQuery = trpc.gitRouter.status.useQuery({ cwd: '.' }, { retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
+  const gitStatusQuery = trpc.gitStatusRouter.queryGitStatus.useQuery({ cwd: '.' }, { retry: false, staleTime: ROOT_PROMPT_FILE_CANDIDATES_STALE_TIME_MS });
   const fileIconFor = useFileSystemIconResolver(space);
 
-  const isGitIgnoredPath = useMemo(
-    () => createGitIgnoredPathMatcher(gitStatusQuery.data?.root ?? '.', gitStatusQuery.data?.ignoredPaths ?? [], gitStatusQuery.data?.entries ?? []),
-    [gitStatusQuery.data?.entries, gitStatusQuery.data?.ignoredPaths, gitStatusQuery.data?.root],
-  );
+  const isGitIgnoredPath = useMemo(() => {
+    const status = gitStatusQuery.data as { root?: string; ignoredPaths?: string[]; entries?: GitIgnoreStatusEntry[] } | undefined;
+    return createGitIgnoredPathMatcher(status?.root ?? '.', status?.ignoredPaths ?? [], status?.entries ?? []);
+  }, [gitStatusQuery.data]);
 
   const visibleEntries = useMemo(
-    () => (rootFilesQuery.data ?? []).filter((entry) => isPromptFileCandidateVisible(entry, isGitIgnoredPath)).slice(0, ROOT_PROMPT_FILE_CANDIDATES_LIMIT),
+    () =>
+      ((rootFilesQuery.data ?? []) as unknown as PromptDirectoryEntry[])
+        .filter((entry) => isPromptFileCandidateVisible(entry, isGitIgnoredPath))
+        .slice(0, ROOT_PROMPT_FILE_CANDIDATES_LIMIT),
     [isGitIgnoredPath, rootFilesQuery.data],
   );
 

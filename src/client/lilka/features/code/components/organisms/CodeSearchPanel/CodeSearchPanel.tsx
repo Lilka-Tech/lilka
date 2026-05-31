@@ -4,6 +4,12 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useDebouncedCallback } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 
+type SearchHit = {
+  filePath: string;
+  line: number;
+  content: string;
+};
+
 const asideStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
@@ -73,7 +79,7 @@ export function CodeSearchPanel() {
   }, []);
 
   const grouped = useMemo(() => {
-    const data = searchQuery.data ?? [];
+    const data = (searchQuery.data ?? []) as SearchHit[];
     const byFile = new Map<string, Array<{ line: number; content: string }>>();
     for (const r of data) {
       const arr = byFile.get(r.filePath) ?? [];

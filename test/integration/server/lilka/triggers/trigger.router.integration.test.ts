@@ -20,7 +20,7 @@ describe('TriggerRouter integration', () => {
   it('creates a trigger through router', async () => {
     const trigger = await triggerRouter.createTrigger({
       name: 'Test Trigger',
-      type: 'cron',
+      type: 'cron' as any,
       cronExpression: '* * * * *',
       agencyId: '00000000-0000-0000-0000-000000000000',
       isActive: false,
@@ -32,7 +32,7 @@ describe('TriggerRouter integration', () => {
   it('creates a webhook trigger through router', async () => {
     const trigger = await triggerRouter.createTrigger({
       name: 'Webhook Trigger',
-      type: 'webhook',
+      type: 'webhook' as any,
       webhookSlug: 'router-webhook',
       webhookSecret: 'secret',
       agencyId: '00000000-0000-0000-0000-000000000000',

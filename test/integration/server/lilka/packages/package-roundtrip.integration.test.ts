@@ -111,7 +111,7 @@ describe('Package Roundtrip', () => {
     const agency = agencyRepo.create({
       name: 'Roundtrip Agency',
       description: 'Test agency',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
     });
     const savedAgency = await agencyRepo.save(agency);
 
@@ -134,7 +134,7 @@ describe('Package Roundtrip', () => {
     expect(result.createdIds.agents).toHaveLength(1);
 
     const importedAgency = await agencyRepo.findOne({
-      where: { id: result.createdIds.agencies[0] },
+      where: { id: result.createdIds.agencies[0] } as any,
     });
     expect(importedAgency).not.toBeNull();
     const importedSteps = await stepRepo.find({

@@ -120,6 +120,10 @@ function addAncestorStatuses(statuses: Map<string, GitTreeStatus>, relativePath:
   }
 }
 
+function statusForAncestor(status: GitTreeStatus): GitTreeStatus {
+  return status.kind === 'deleted' ? GIT_STATUS_META.modified : status;
+}
+
 function buildDeletedNodesByParent(
   projectRoot: string,
   statusEntries: GitStatusEntry[],
@@ -130,7 +134,7 @@ function buildDeletedNodesByParent(
     if (statusKindForEntry(entry) !== 'deleted') continue;
     const normalizedPath = normalizeGitPath(entry.path);
     const name = fileName(normalizedPath);
-    if (visibilityOptions.isVisiblePath && !visibilityOptions.isVisiblePath(normalizedPath)) continue;
+    if (visibilityOptions.isVisiblePath && !visibilityOptions.isVisiblePath(joinGitRootPath(projectRoot, normalizedPath))) continue;
     const parent = parentPath(normalizedPath);
     const nodes = nodesByParent.get(parent) ?? [];
     nodes.push({
@@ -165,7 +169,7 @@ export function createGitStatusDecorationSnapshot(
   const ancestorStatusByPath = new Map<string, GitTreeStatus>();
   for (const [changedPath, changedStatus] of exactStatusByPath) {
     if (changedStatus.kind === 'ignored') continue;
-    addAncestorStatuses(ancestorStatusByPath, changedPath, changedStatus);
+    addAncestorStatuses(ancestorStatusByPath, changedPath, statusForAncestor(changedStatus));
   }
 
   const ignoredPathSet = new Set(

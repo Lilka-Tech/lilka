@@ -17,6 +17,8 @@ import { AiContract } from './domain/contracts/ai.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
+import { ImprovementSignalContract } from './domain/contracts/improvement-signal.contract';
+import { MemoryContextContract } from './domain/contracts/memory-context.contract';
 import { ProgressiveInstructionContract } from './domain/contracts/progressive-instruction.contract';
 import { SkillContract } from './domain/contracts/skill.contract';
 import { StepContextContract } from './domain/contracts/step-context.contract';
@@ -26,6 +28,7 @@ import { UserSettingsContract } from './domain/contracts/user-settings.contract'
 import { MessageEntity } from './domain/entities/message.entity';
 import { MessagesRepository } from './domain/repositories/messages.repository';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
+import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { ConversationTitleService } from './domain/services/conversation-title.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
@@ -42,6 +45,8 @@ import { AiAdapter } from './outbound/adapters/ai.adapter';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
+import { ImprovementSignalAdapter } from './outbound/adapters/improvement-signal.adapter';
+import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
@@ -49,6 +54,7 @@ import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.a
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
+import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
 @Module({
   imports: [
@@ -72,6 +78,7 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     GenerateTaskStepMessageUseCase,
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
+    ConversationHistoryWindowService,
     ConversationTitleService,
     MessageQueryService,
     MessageStreamService,
@@ -80,6 +87,7 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     PromptDirectiveResolverService,
     ToolSetBuilderService,
     AiStreamMapper,
+    AiStreamLogRedactorService,
     MessageRouter,
 
     { provide: AiContract, useClass: AiAdapter },
@@ -89,11 +97,13 @@ import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
     { provide: CommandContract, useClass: CommandAdapter },
     { provide: SkillContract, useClass: SkillAdapter },
     { provide: FileContentContract, useClass: FileContentAdapter },
+    { provide: MemoryContextContract, useClass: MemoryContextAdapter },
+    { provide: ImprovementSignalContract, useClass: ImprovementSignalAdapter },
     { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
   ],
-  exports: [GenerateTaskStepMessageUseCase, MessageQueryService, MessageStreamService],
+  exports: [GenerateTaskStepMessageUseCase, MessageQueryService],
 })
 export class MessagesModule {}

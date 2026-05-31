@@ -38,6 +38,7 @@ function createInMemoryProjectRepository() {
         visibility: data.visibility ?? ProjectVisibility.PRIVATE,
         ownerId: data.ownerId ?? null,
         inviteCode: data.inviteCode ?? null,
+        remoteVersion: data.remoteVersion ?? 0,
         createdAt: now,
         updatedAt: now,
       };

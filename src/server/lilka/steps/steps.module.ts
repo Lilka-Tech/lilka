@@ -25,6 +25,6 @@ import { StepRouter } from './inbound/routers/step.router';
     UpdateStepUseCase,
     DeleteStepUseCase,
   ],
-  exports: [QueryStepsUseCase, QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase, StepRepository],
+  exports: [QueryStepByIdUseCase, QueryStepsByAgencyUseCase, CreateStepUseCase, UpdateStepUseCase, DeleteStepUseCase, StepRepository],
 })
 export class StepsModule {}

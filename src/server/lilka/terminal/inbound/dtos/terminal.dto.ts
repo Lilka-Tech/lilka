@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_TERMINAL_SESSION_POLICY } from '../../domain/policies/terminal-session.policy';
 
 export const CreateTerminalInput = z.object({
   cols: z.number().int().min(1).default(80),
@@ -8,7 +9,9 @@ export const CreateTerminalInput = z.object({
 
 export const TerminalWriteInput = z.object({
   sessionId: z.uuid(),
-  data: z.string(),
+  data: z.string().refine((data) => Buffer.byteLength(data, 'utf8') <= DEFAULT_TERMINAL_SESSION_POLICY.maxInputBytes, {
+    message: `Terminal input exceeds maximum ${DEFAULT_TERMINAL_SESSION_POLICY.maxInputBytes} bytes`,
+  }),
 });
 
 export const TerminalResizeInput = z.object({

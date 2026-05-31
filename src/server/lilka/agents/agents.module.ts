@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
@@ -11,7 +12,7 @@ import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentSeed } from './outbound/seed/agents.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity])],
+  imports: [TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity])],
   providers: [AgentRouter, AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase, AgentSeed],
   exports: [AgentRepository, QueryAgentsUseCase, QueryAgentByIdUseCase, CreateAgentUseCase, UpdateAgentUseCase, DeleteAgentUseCase],
 })

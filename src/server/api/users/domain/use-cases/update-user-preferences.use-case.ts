@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { UpdatePreferencesInput } from '../../inbound/dtos/user.dto';
+import type { UpdateUserPreferencesCommand } from '../dtos/user.commands';
 import type { UserEntity } from '../entities/user.entity';
 import { UserRepository } from '../repositories/user.repository';
 
@@ -12,12 +12,10 @@ export class UpdateUserPreferencesUseCase {
     private readonly userRepository: UserRepository,
   ) {}
 
-  async execute(externalIdentity: string, data: UpdatePreferencesInput): Promise<UserEntity> {
+  async execute(externalIdentity: string, data: UpdateUserPreferencesCommand): Promise<UserEntity> {
     this.logger.info(`Updating preferences for ${externalIdentity}`);
     const user = await this.userRepository.findByExternalIdentity(externalIdentity);
     if (!user) throw new NotFoundException('User not found');
-    if (data.toolExecutionMode !== undefined) user.toolExecutionMode = data.toolExecutionMode;
-    if (data.enableStreaming !== undefined) user.enableStreaming = data.enableStreaming;
     if (data.defaultTemperature !== undefined) user.defaultTemperature = data.defaultTemperature;
     if (data.defaultMaxTokens !== undefined) user.defaultMaxTokens = data.defaultMaxTokens ?? null;
     if (data.defaultTopP !== undefined) user.defaultTopP = data.defaultTopP ?? null;

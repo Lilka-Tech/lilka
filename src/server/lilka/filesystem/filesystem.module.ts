@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { FileSearchContract } from './domain/contracts/file-search.contract';
 import { LocalFilesystemContract } from './domain/contracts/local-filesystem.contract';
 import { FilesystemSnapshotEntity } from './domain/entities/filesystem-snapshot.entity';
 import { FilesystemSnapshotRepository } from './domain/repositories/filesystem-snapshot.repository';
-import { FileValidationService } from './domain/services/file-validation.service';
 import { CopyPathUseCase } from './domain/use-cases/copy-path.use-case';
 import { CreateDirectoryUseCase } from './domain/use-cases/create-directory.use-case';
 import { DeleteDirectoryUseCase } from './domain/use-cases/delete-directory.use-case';
@@ -54,23 +54,6 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
       useClass: GrepFileSearchAdapter,
     },
   ],
-  exports: [
-    FileValidationService,
-    FilesystemSnapshotRepository,
-    LocalFilesystemContract,
-    ListDirectoryUseCase,
-    ReadFileUseCase,
-    ReadFileBinaryUseCase,
-    GetFileStatUseCase,
-    DiffFilesUseCase,
-    SearchFilesUseCase,
-    WriteFileUseCase,
-    DeleteFileUseCase,
-    CreateDirectoryUseCase,
-    DeleteDirectoryUseCase,
-    MovePathUseCase,
-    CopyPathUseCase,
-    RestoreFilesystemStateUseCase,
-  ],
+  exports: [FilesystemSnapshotRepository, ReadFileUseCase, ReadFileBinaryUseCase, GetFileStatUseCase],
 })
 export class FilesystemModule {}

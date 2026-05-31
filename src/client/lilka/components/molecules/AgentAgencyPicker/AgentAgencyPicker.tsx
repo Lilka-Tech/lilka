@@ -7,6 +7,9 @@ import { buildEntry, type PickerEntry, type PickerKind } from './AgentAgencyPick
 
 export type { PickerKind } from './AgentAgencyPicker.helpers';
 
+type PickerAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
+type PickerAgency = { id: string; name: string; emoji?: string | null; steps?: unknown[] | null };
+
 export interface AgentAgencyPickerValue {
   kind: PickerKind;
   id: string;
@@ -37,8 +40,10 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const entries = useMemo<PickerEntry[]>(() => {
-    const agents = (agentsQuery.data ?? []).map((a) => buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }));
-    const agencies = (agenciesQuery.data ?? []).map((a) =>
+    const agents = ((agentsQuery.data ?? []) as PickerAgent[]).map((a) =>
+      buildEntry({ id: a.id, name: a.name, role: a.description || 'Agente', kind: 'agent', emoji: a.emoji }),
+    );
+    const agencies = ((agenciesQuery.data ?? []) as PickerAgency[]).map((a) =>
       buildEntry({
         id: a.id,
         name: a.name,

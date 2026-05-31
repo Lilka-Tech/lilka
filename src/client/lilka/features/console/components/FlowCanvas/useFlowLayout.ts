@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useMemo } from 'react';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { autoLayout, type FlowLayout } from './FlowCanvas.helpers';

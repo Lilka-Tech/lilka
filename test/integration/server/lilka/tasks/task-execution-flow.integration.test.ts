@@ -41,6 +41,10 @@ class ScenarioAiContract extends AiContract {
     yield { type: 'text-delta', textDelta: output };
     return { text: output, streamParts: [] };
   }
+
+  async generateConversationTitle() {
+    return 'Scenario title';
+  }
 }
 
 // Skipped: Task execution flow requires full runtime with working AI mock injection.
@@ -93,9 +97,9 @@ describe.skip('Task execution flow integration', () => {
       supportsTools: true,
       supportsStreaming: true,
     });
-    const mcp = await app.get<Repository<McpEntity>>(getRepositoryToken(McpEntity)).save({
+    await app.get<Repository<McpEntity>>(getRepositoryToken(McpEntity)).save({
       name: 'scenario-mcp',
-      transport: 'stdio',
+      transport: 'stdio' as any,
       command: 'scenario-mcp',
     });
 
@@ -121,14 +125,14 @@ describe.skip('Task execution flow integration', () => {
     const subAgency = await createAgency.execute({
       name: 'Scenario Sub Agency',
       description: 'Nested flow',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
     });
     await createStep.execute({ agencyId: subAgency.id, name: 'Sub agency worker', order: 0, agentId: subAgent.id });
 
     const agency = await createAgency.execute({
       name: 'Scenario Runtime Agency',
       description: 'Loop, parallel, subagency and validator',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
     });
     const refineStep = await createStep.execute({ agencyId: agency.id, name: 'Refine idea', order: 0, agentId: refiner.id, numberOfReexecutions: 3 });
     const parallelStep = await createStep.execute({ agencyId: agency.id, name: 'Parallel review', order: 1 });
@@ -145,7 +149,7 @@ describe.skip('Task execution flow integration', () => {
       maxRetries: 2,
     });
 
-    const task = await taskRepository.create({ type: 'agency', agencyId: agency.id, input: 'ideia base' });
+    const task = await taskRepository.create({ type: 'agency' as any, agencyId: agency.id, input: 'ideia base' });
     const progress: any[] = [];
     const messageChunks: any[] = [];
     const collectProgress = (async () => {
@@ -178,7 +182,7 @@ describe.skip('Task execution flow integration', () => {
     await collectMessageChunks;
 
     const saved = await taskRepository.findById(task!.id);
-    expect(saved?.status).toBe('completed');
+    expect(saved?.status).toBe('completed' as any);
     expect(saved?.output).toContain('"passed":true');
     expect(saved?.stepExecutions?.filter((record) => record.stepId === refineStep.id)).toHaveLength(3);
     expect(saved?.stepExecutions?.filter((record) => record.stepId === parallelStep.id)).toHaveLength(2);

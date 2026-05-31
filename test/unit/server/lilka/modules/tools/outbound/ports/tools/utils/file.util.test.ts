@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../../../../../utils/logger.mock';
 
 describe('file.util', () => {

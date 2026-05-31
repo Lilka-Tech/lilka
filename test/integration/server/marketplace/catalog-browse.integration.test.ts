@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'bun:test';
+import { AppearanceModule } from '@/server/api/appearance/appearance.module';
+import { AppearanceRouter } from '@/server/api/appearance/inbound/routers/appearance.router';
+import { MarketplaceAppearanceRepository } from '@/server/api/appearance/domain/repositories/marketplace-appearance.repository';
+import { AgencyCatalogModule } from '@/server/api/agency-catalog/agency-catalog.module';
+import { AgencyCatalogRouter } from '@/server/api/agency-catalog/inbound/routers/agency-catalog.router';
+import { SkillCatalogModule } from '@/server/api/skill-catalog/skill-catalog.module';
+import { SkillCatalogRepository } from '@/server/api/skill-catalog/domain/repositories/skill-catalog.repository';
+import { SkillCatalogRouter } from '@/server/api/skill-catalog/inbound/routers/skill-catalog.router';
+import { createTestApp } from './setup';
+
+describe('Marketplace catalog browse', () => {
+  it('returns agency catalog entries after seed', async () => {
+    const { app } = await createTestApp([AgencyCatalogModule]);
+    const router = app.get(AgencyCatalogRouter);
+
+    const result = await router.browseAgencies({ page: 1, limit: 24 });
+
+    expect(result.entries.length).toBeGreaterThanOrEqual(1);
+    expect(result.entries.some((entry) => entry.type === 'agent')).toBe(true);
+    expect(result.entries.some((entry) => entry.type === 'agency')).toBe(true);
+
+    await app.close();
+  });
+
+  it('returns valid appearance catalog listings', async () => {
+    const { app } = await createTestApp([AppearanceModule]);
+    const router = app.get(AppearanceRouter);
+
+    const themes = await router.browseCatalogThemes({ query: '', limit: 24 });
+    const icons = await router.browseCatalogIcons({ query: '', limit: 24 });
+
+    expect(Array.isArray(themes)).toBe(true);
+    expect(Array.isArray(icons)).toBe(true);
+
+    for (const theme of themes) {
+      expect(typeof theme.id).toBe('string');
+      expect(typeof theme.marketplaceId).toBe('string');
+      expect(Array.isArray(theme.tags)).toBe(true);
+      expect(theme.publishedAt === null || typeof theme.publishedAt === 'string').toBe(true);
+    }
+
+    await app.close();
+  });
+
+  it('filters appearance catalog listings by query', async () => {
+    const { app, moduleRef } = await createTestApp([AppearanceModule]);
+    const router = app.get(AppearanceRouter);
+    const repository = moduleRef.get(MarketplaceAppearanceRepository);
+
+    await repository.saveTheme({
+      marketplaceId: 'openvsx:dracula-theme.dracula',
+      name: 'Dracula',
+      description: 'Dark theme',
+      tokens: { '--bg': '#000' },
+      publisherId: 'openvsx',
+      status: 'published',
+      publishedAt: new Date(),
+    });
+    await repository.saveTheme({
+      marketplaceId: 'openvsx:github.github-vscode-theme',
+      name: 'GitHub',
+      description: 'Light theme',
+      tokens: { '--bg': '#fff' },
+      publisherId: 'openvsx',
+      status: 'published',
+      publishedAt: new Date(),
+    });
+
+    const matches = await router.browseCatalogThemes({ query: 'dracula', limit: 24 });
+    const misses = await router.browseCatalogThemes({ query: 'nonexistent-theme', limit: 24 });
+
+    expect(matches.some((theme) => theme.name === 'Dracula')).toBe(true);
+    expect(misses).toHaveLength(0);
+
+    await app.close();
+  });
+
+  it('searches cached skills in the catalog', async () => {
+    const { app, moduleRef } = await createTestApp([SkillCatalogModule]);
+    const router = app.get(SkillCatalogRouter);
+    const repository = moduleRef.get(SkillCatalogRepository);
+
+    await repository.upsertByRef({
+      ref: 'skills-sh:owner/plan-skill',
+      name: 'Plan Skill',
+      description: 'Planning helper',
+      source: 'skills-sh',
+      status: 'published',
+      downloadCount: 2,
+      lastIndexedAt: new Date(),
+    });
+    await repository.upsertByRef({
+      ref: 'skills-sh:owner/review-skill',
+      name: 'Review Skill',
+      description: 'Review helper',
+      source: 'skills-sh',
+      status: 'published',
+      downloadCount: 1,
+      lastIndexedAt: new Date(),
+    });
+
+    const matches = await router.searchSkills({ query: 'plan', limit: 24 });
+    const misses = await router.searchSkills({ query: 'missing-skill', limit: 24 });
+    const all = await router.searchSkills({ query: '', limit: 24 });
+
+    expect(matches.some((skill) => skill.name === 'Plan Skill')).toBe(true);
+    expect(misses).toHaveLength(0);
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    for (const entry of all) {
+      expect(Array.isArray(entry.tags)).toBe(true);
+    }
+
+    await app.close();
+  });
+});

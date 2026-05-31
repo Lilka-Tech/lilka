@@ -19,6 +19,7 @@ import {
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/types/skill.types';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { RemoteSkillImportService } from '../../domain/services/remote-skill-import.service';
 import {
   type ExecuteSkillCatalogScriptInput,
   ExecuteSkillCatalogScriptInputSchema,
@@ -26,6 +27,8 @@ import {
   InstallCatalogSkillInputSchema,
   type ReadSkillCatalogInput,
   ReadSkillCatalogInputSchema,
+  type SaveRemoteSkillInput,
+  SaveRemoteSkillInputSchema,
   type SearchSkillCatalogInput,
   SearchSkillCatalogInputSchema,
 } from '../../domain/types/skill-catalog.types';
@@ -80,6 +83,7 @@ export class SkillRouter {
     private readonly readSkillCatalogFileUseCase: ReadSkillCatalogFileUseCase,
     private readonly installCatalogSkillUseCase: InstallCatalogSkillUseCase,
     private readonly executeSkillCatalogScriptUseCase: ExecuteSkillCatalogScriptUseCase,
+    private readonly remoteSkillImportService: RemoteSkillImportService,
     private readonly querySkillFilesUseCase: QuerySkillFilesUseCase,
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
     private readonly updateSkillFileUseCase: UpdateSkillFileUseCase,
@@ -183,6 +187,16 @@ export class SkillRouter {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
+  }
+
+  @Mutation({
+    input: SaveRemoteSkillInputSchema,
+    output: InstallCatalogSkillOutput,
+  })
+  async saveRemoteSkill(@Input() input: SaveRemoteSkillInput) {
+    this.logger.info(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
+    const result = await this.remoteSkillImportService.importFiles(input);
+    return { success: true, skillId: result.skillId };
   }
 
   @Mutation({

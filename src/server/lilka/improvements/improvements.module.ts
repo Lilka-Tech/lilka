@@ -8,12 +8,19 @@ import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { SkillsModule } from '../skills/skills.module';
 import { EvaluatorContextContract } from './domain/contracts/evaluator-context.contract';
+import {
+  AgentImprovementTargetContract,
+  MemoryImprovementTargetContract,
+  SkillFileImprovementTargetContract,
+} from './domain/contracts/improvement-targets.contract';
+import { SelfImprovementAgentContract } from './domain/contracts/self-improvement-agent.contract';
+import { SignalEvaluationAiContract, SignalEvaluationConfigContract } from './domain/contracts/signal-evaluation-ai.contract';
+import { SignalEvaluationToolSetContract } from './domain/contracts/signal-evaluation-tool-set.contract';
 import { ImprovementPolicyEntity } from './domain/entities/improvement-policy.entity';
 import { ImprovementProposalEntity } from './domain/entities/improvement-proposal.entity';
 import { ImprovementRevisionEntity } from './domain/entities/improvement-revision.entity';
 import { ImprovementSignalEntity } from './domain/entities/improvement-signal.entity';
 import { ImprovementRepository } from './domain/repositories/improvement.repository';
-import { EvaluatorToolSetService } from './domain/services/evaluator-tool-set.service';
 import { ImprovementApplicationService } from './domain/services/improvement-application.service';
 import { ImprovementSchedulerService } from './domain/services/improvement-scheduler.service';
 import { SignalEvaluatorService } from './domain/services/signal-evaluator.service';
@@ -27,7 +34,14 @@ import { QueryImprovementSignalsUseCase } from './domain/use-cases/query-improve
 import { RejectImprovementProposalUseCase } from './domain/use-cases/reject-improvement-proposal.use-case';
 import { UpdateImprovementPolicyUseCase } from './domain/use-cases/update-improvement-policy.use-case';
 import { ImprovementRouter } from './inbound/routers/improvement.router';
+import { AgentImprovementTargetAdapter } from './outbound/adapters/agent-improvement-target.adapter';
 import { EvaluatorContextAdapter } from './outbound/adapters/evaluator-context.adapter';
+import { MemoryImprovementTargetAdapter } from './outbound/adapters/memory-improvement-target.adapter';
+import { SelfImprovementAgentAdapter } from './outbound/adapters/self-improvement-agent.adapter';
+import { SelfImprovementSignalEvaluationConfigAdapter } from './outbound/adapters/self-improvement-signal-evaluation-config.adapter';
+import { SignalEvaluationAiAdapter } from './outbound/adapters/signal-evaluation-ai.adapter';
+import { SignalEvaluationToolSetAdapter } from './outbound/adapters/signal-evaluation-tool-set.adapter';
+import { SkillFileImprovementTargetAdapter } from './outbound/adapters/skill-file-improvement-target.adapter';
 import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent.seed';
 
 @Module({
@@ -60,12 +74,18 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
     // Evaluator infrastructure
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
-    EvaluatorToolSetService,
     SignalEvaluatorService,
     ImprovementSchedulerService,
     SelfImprovementAgentSeed,
     { provide: EvaluatorContextContract, useClass: EvaluatorContextAdapter },
+    { provide: AgentImprovementTargetContract, useClass: AgentImprovementTargetAdapter },
+    { provide: SkillFileImprovementTargetContract, useClass: SkillFileImprovementTargetAdapter },
+    { provide: MemoryImprovementTargetContract, useClass: MemoryImprovementTargetAdapter },
+    { provide: SelfImprovementAgentContract, useClass: SelfImprovementAgentAdapter },
+    { provide: SignalEvaluationConfigContract, useClass: SelfImprovementSignalEvaluationConfigAdapter },
+    { provide: SignalEvaluationAiContract, useClass: SignalEvaluationAiAdapter },
+    { provide: SignalEvaluationToolSetContract, useClass: SignalEvaluationToolSetAdapter },
   ],
-  exports: [CreateImprovementSignalUseCase, CreateImprovementProposalUseCase, QueryImprovementPoliciesUseCase, SignalEvaluatorService],
+  exports: [CreateImprovementSignalUseCase, SignalEvaluatorService],
 })
 export class ImprovementsModule {}

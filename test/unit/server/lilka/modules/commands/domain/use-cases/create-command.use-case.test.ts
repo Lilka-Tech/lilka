@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 
 const loggerStub = { info: () => {} } as any;
+const commandId = '00000000-0000-0000-0000-000000000201' as UUID;
+const agentId = '00000000-0000-0000-0000-000000000301' as UUID;
 
 describe('CreateCommandUseCase', () => {
   it('creates a command via repository', async () => {
@@ -10,18 +13,18 @@ describe('CreateCommandUseCase', () => {
     const useCase = new CreateCommandUseCase(loggerStub, {
       createCommand: async (data: any) => {
         savedData = data;
-        return { ...data, id: 'cmd-1' };
+        return { ...data, id: commandId };
       },
     } as any);
 
     const result = await useCase.execute({
       name: 'Test',
       description: 'A test command',
-      agentId: 'agent-1',
+      agentId,
     });
 
     expect(savedData.name).toBe('Test');
-    expect(savedData.agentId).toBe('agent-1');
-    expect(result.id).toBe('cmd-1');
+    expect(savedData.agentId).toBe(agentId);
+    expect(result.id).toBe(commandId);
   });
 });

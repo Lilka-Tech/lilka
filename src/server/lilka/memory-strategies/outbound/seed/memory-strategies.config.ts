@@ -31,13 +31,18 @@ export const MEMORY_STRATEGY_CONFIGS = [
   },
   {
     kind: MemoryStrategyKind.EXTERNAL_MCP,
-    name: 'External MCP',
-    description: 'Retrieves memories from an external MCP such as mempalace when configured.',
+    name: 'MemPalace (MCP externo)',
+    description: 'Busca memórias no MemPalace via MCP. Ao ativar, o servidor MCP é instalado e conectado automaticamente.',
     enabled: false,
     config: {
+      provider: 'mempalace',
       mcpId: null,
+      mcpName: 'MemPalace',
       searchToolName: null,
       readToolName: null,
+      searchSourceToolName: 'mempalace_search',
+      readSourceToolName: 'mempalace_status',
+      searchLimit: 5,
     },
   },
 ] as const;

@@ -39,10 +39,9 @@ export class SkillScriptService {
 
   async executeScript(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
     this.logger.info(`input=skillId="${skillId}", scriptName="${scriptName}"`);
-    const skill = await this.repo.findById(skillId);
+    const [skill, scripts] = await Promise.all([this.repo.findById(skillId), this.getSkillScripts(skillId)]);
     if (!skill) throw new Error('Skill not found');
 
-    const scripts = await this.getSkillScripts(skillId);
     const script = scripts.find((item) => item.name === scriptName);
     if (!script) throw new Error(`Script "${scriptName}" not found`);
 

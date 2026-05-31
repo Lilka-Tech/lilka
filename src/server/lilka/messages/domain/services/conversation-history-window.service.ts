@@ -1,0 +1,94 @@
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { EnvAdapter } from '@/server/shared/modules/env/env.adapter';
+import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
+import type { MessageEntity } from '../entities/message.entity';
+
+type BoundHistoryInput = {
+  history: MessageEntity[];
+  currentPrompt: ParsedUserPrompt[];
+  model: ModelEntity;
+  maxOutputTokens?: number;
+  contextOverhead?: string[];
+};
+
+@Injectable()
+export class ConversationHistoryWindowService {
+  constructor(
+    private readonly env: EnvAdapter,
+    @InjectPinoLogger(ConversationHistoryWindowService.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  bound(input: BoundHistoryInput): MessageEntity[] {
+    const maxMessages = this.env.lilkaAiHistoryMaxMessages;
+    const countWindow = maxMessages <= 0 ? [] : input.history.slice(-maxMessages);
+    const tokenWindow = this.boundByModelContext(countWindow, input);
+
+    this.logger.info(
+      `Bound conversation history: ${JSON.stringify({
+        loaded: input.history.length,
+        maxMessages,
+        afterCountLimit: countWindow.length,
+        afterModelLimit: tokenWindow.length,
+        contextWindow: input.model.contextWindow ?? null,
+      })}`,
+    );
+
+    return tokenWindow;
+  }
+
+  private boundByModelContext(history: MessageEntity[], input: BoundHistoryInput): MessageEntity[] {
+    if (!input.model.contextWindow || input.model.contextWindow <= 0) return history;
+
+    const currentPromptTokens = this.estimatePromptTokens(input.currentPrompt);
+    const outputTokens = input.maxOutputTokens ?? 0;
+    const reserveTokens = this.env.lilkaAiHistoryContextReserveTokens;
+    const contextOverheadTokens = this.estimateTextTokens((input.contextOverhead ?? []).filter(Boolean).join('\n'));
+    const historyBudget = input.model.contextWindow - currentPromptTokens - contextOverheadTokens - outputTokens - reserveTokens;
+
+    if (historyBudget <= 0) return [];
+
+    const selected: MessageEntity[] = [];
+    let selectedTokens = 0;
+
+    for (const message of [...history].reverse()) {
+      const messageTokens = this.estimateMessageTokens(message);
+      if (selectedTokens + messageTokens > historyBudget) break;
+      selectedTokens += messageTokens;
+      selected.push(message);
+    }
+
+    return selected.reverse();
+  }
+
+  private estimatePromptTokens(prompt: ParsedUserPrompt[]): number {
+    return this.estimateTextTokens(
+      prompt
+        .map((part) => {
+          if (part.type === 'text') return part.text;
+          return [part.name, part.url, part.path, part.mediaType, part.textPreview].filter(Boolean).join('\n');
+        })
+        .join('\n'),
+    );
+  }
+
+  private estimateMessageTokens(message: MessageEntity): number {
+    return this.estimateTextTokens(
+      [
+        message.role,
+        message.input,
+        message.output,
+        typeof message.content === 'string' ? message.content : JSON.stringify(message.content),
+        message.providerOptions ? JSON.stringify(message.providerOptions) : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  }
+
+  private estimateTextTokens(text: string): number {
+    return Math.ceil(text.length / 4);
+  }
+}

@@ -1,9 +1,10 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { trpc } from '@/client/lilka/service';
+import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { DrawerShell } from '../DrawerShell';
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -15,45 +16,6 @@ export interface AgencyConfigDrawerProps {
   onSaved?: () => void;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Styles (same drawer pattern as JsonDrawer)                         */
-/* ------------------------------------------------------------------ */
-
-const backdropStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  background: 'oklch(0.2 0.01 300 / 0.35)',
-  display: 'flex',
-  justifyContent: 'flex-end',
-  zIndex: 60,
-};
-
-const panelStyle: CSSProperties = {
-  width: 560,
-  maxWidth: '95vw',
-  height: '100%',
-  background: 'var(--lk-panel)',
-  borderLeft: '1px solid var(--lk-border)',
-  display: 'flex',
-  flexDirection: 'column',
-  boxShadow: 'var(--lk-sh-pop)',
-  position: 'relative',
-  zIndex: 1,
-};
-
-const backdropButtonStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  border: 0,
-  background: 'transparent',
-  cursor: 'default',
-  padding: 0,
-};
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
-
 /**
  * AgencyConfigDrawer — right-side drawer with the agency config form
  * (name, emoji, description). Reuses the same form logic as
@@ -63,18 +25,15 @@ const backdropButtonStyle: CSSProperties = {
  */
 export function AgencyConfigDrawer({ agencyId, onClose, onSaved }: AgencyConfigDrawerProps) {
   return (
-    <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar configuração" onClick={onClose} style={backdropButtonStyle} />
-      <div style={panelStyle} role="dialog" aria-modal="true" aria-label="Configuração da agência">
-        <AgencyConfigPanel agencyId={agencyId} onSaved={onSaved} onClose={onClose} />
-      </div>
-    </div>
+    <DrawerShell title="Configuração" icon="Settings" ariaLabel="Configuração da agência" closeBackdropLabel="Fechar configuração" onClose={onClose}>
+      <AgencyConfigPanel agencyId={agencyId} onSaved={onSaved} onClose={onClose} />
+    </DrawerShell>
   );
 }
 
-export function AgencyConfigPanel({ agencyId, onClose, onSaved }: AgencyConfigDrawerProps) {
+export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps) {
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId });
-  const agency = agencyQuery.data ?? null;
+  const agency = (agencyQuery.data ?? null) as AgencyResponse | null;
 
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
@@ -99,15 +58,6 @@ export function AgencyConfigPanel({ agencyId, onClose, onSaved }: AgencyConfigDr
     setErrorMessage(null);
     setSavedMessage(null);
   }, [agency]);
-
-  /* Close on Escape */
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const handleDiscard = () => {
     if (!agency) return;
@@ -141,13 +91,6 @@ export function AgencyConfigPanel({ agencyId, onClose, onSaved }: AgencyConfigDr
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-        <Icon name="Settings" size="sm" />
-        <div style={{ fontWeight: 600, fontSize: 13 }}>Configuração</div>
-        <div style={{ flex: 1 }} />
-        {onClose && <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />}
-      </div>
-
       <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando…</div>}
 

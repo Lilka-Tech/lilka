@@ -29,7 +29,7 @@ describe('ProvidersRepository', () => {
       accessToken: 'extra-update-secret',
     } as any);
 
-    const logged = logger.info.mock.calls.map(([message]) => String(message)).join('\n');
+    const logged = (logger.info.mock.calls as unknown[][]).map(([message]) => String(message)).join('\n');
     expect(logged).toContain('"id":"p-1"');
     expect(logged).toContain('"name":"OpenAI"');
     expect(logged).toContain('"hasApiKey":true');

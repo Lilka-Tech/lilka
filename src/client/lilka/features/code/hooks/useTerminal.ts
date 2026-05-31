@@ -114,7 +114,8 @@ export function useTerminal({ sessionId, onError }: UseTerminalOptions) {
       { sessionId: currentSessionId },
       {
         onData: (payload) => {
-          if (payload?.data) terminal.write(payload.data);
+          const terminalPayload = payload as { data?: string } | undefined;
+          if (terminalPayload?.data) terminal.write(terminalPayload.data);
         },
         onError: (err) => {
           terminal.write('\r\n\x1b[31m[Terminal connection error]\x1b[0m\r\n');

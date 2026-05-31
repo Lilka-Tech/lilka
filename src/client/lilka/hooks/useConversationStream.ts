@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc, trpcClient } from '@/client/lilka/service';
-import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
+import {
+  createStreamUiState,
+  parseStreamUiEvent,
+  reduceParsedStreamUiEvent,
+  type StreamUiPart,
+  type StreamUiToolCall,
+} from '@/client/lilka/utils/stream-event-state';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
@@ -105,14 +111,9 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
       }
 
       setError(null);
-      const accumulator: ConversationStreamingState = { text: '', toolCalls: [], parts: [], agencySteps: [] };
-      let rawText = '';
-      let completedReasoningText = '';
-      let currentTextPart: (AgentMsgPart & { type: 'text' }) | null = null;
-      let currentReasoningPart: (AgentMsgPart & { type: 'reasoning' }) | null = null;
-      let currentAgentName: string | null = null;
-      let currentStepName: string | null = null;
-      setStreaming({ ...accumulator });
+      const streamState = createStreamUiState();
+      const agencySteps: ConversationAgencyStep[] = [];
+      setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [] });
 
       return new Promise<void>((resolve) => {
         let settled = false;
@@ -137,96 +138,43 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
               const p = part as { type?: string } & Record<string, unknown>;
-              if (p.type === 'conversation-created') {
-                return;
-              }
-              if (p.type === 'text-delta') {
-                const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
-                if (!text) return;
-                const previousText = accumulator.text;
-                rawText += text;
-                accumulator.text = stripInlineReasoningTags(rawText);
-                appendTextPart(accumulator.text.slice(previousText.length), getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
-              } else if (p.type === 'reasoning-start') {
-                closeReasoningPart();
-                currentTextPart = null;
-                currentReasoningPart = {
-                  type: 'reasoning',
-                  text: '',
-                  isActive: true,
-                  agentName: getPartAgentName(p) ?? currentAgentName,
-                  stepName: getPartStepName(p) ?? currentStepName,
-                };
-                accumulator.parts.push(currentReasoningPart);
-              } else if (p.type === 'reasoning-delta' || p.type === 'reasoning') {
-                const text = (p as { text?: string }).text ?? (p as { textDelta?: string }).textDelta ?? (p as { delta?: string }).delta ?? '';
-                appendReasoningPart(text, getPartAgentName(p) ?? currentAgentName, getPartStepName(p) ?? currentStepName);
-              } else if (p.type === 'reasoning-end') {
-                closeReasoningPart();
-              } else if (p.type === 'tool-call') {
-                const agentName = getPartAgentName(p) ?? currentAgentName;
-                const stepName = getPartStepName(p) ?? currentStepName;
-                const toolCall: AgentMsgToolCall = {
-                  id: getToolCallId(p),
-                  name: typeof p.toolName === 'string' ? p.toolName : typeof p.name === 'string' ? p.name : 'tool',
-                  input: serializePayload(p.input ?? p.args ?? {}),
-                  agentName,
-                  stepName,
-                };
-                const existingToolCall = findToolCall(toolCall.id, toolCall.name, false);
-                const renderedToolCall = existingToolCall ?? toolCall;
-                if (existingToolCall) {
-                  existingToolCall.name = toolCall.name;
-                  existingToolCall.input = toolCall.input || existingToolCall.input;
-                  existingToolCall.agentName = agentName;
-                  existingToolCall.stepName = stepName;
-                } else {
-                  accumulator.toolCalls.push(toolCall);
-                }
-                upsertToolCallPart(renderedToolCall, agentName, stepName);
-                currentTextPart = null;
-              } else if (p.type === 'tool-result' || p.type === 'tool-output-available' || p.type === 'tool-output-error' || p.type === 'tool-output-denied') {
-                const id = getToolCallId(p);
-                const name =
-                  typeof p.toolName === 'string'
-                    ? p.toolName
-                    : typeof p.name === 'string'
-                      ? p.name
-                      : id
-                        ? (accumulator.toolCalls.find((toolCall) => toolCall.id === id)?.name ?? 'tool')
-                        : 'tool';
-                const output =
-                  p.type === 'tool-output-denied'
-                    ? serializePayload({ error: 'Tool output denied' })
-                    : p.type === 'tool-output-error'
-                      ? serializePayload({ error: p.errorText ?? p.error ?? p.output ?? 'Tool output failed' })
-                      : serializePayload(p.output ?? p.result ?? '');
-                const match = findToolCall(id, name, true);
-                if (match) match.out = output;
-                else accumulator.toolCalls.push({ id, name, input: '', out: output });
-                const partMatch = findToolCallPart(id, name);
-                if (partMatch) partMatch.toolCall.out = output;
-                else
-                  accumulator.parts.push({
-                    type: 'tool-call',
-                    toolCall: { id, name, input: '', out: output, agentName: currentAgentName, stepName: currentStepName },
-                  });
-              } else if (p.type === 'step-start') {
-                currentAgentName = getPartAgentName(p) ?? getPartStepName(p) ?? null;
-                currentStepName = getPartStepName(p) ?? null;
-                upsertAgencyStep(accumulator, p, 'run');
+              if (p.type === 'conversation-created') return;
+              if (p.type === 'step-start') {
+                const parsed = parseStreamUiEvent(p);
+                if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
+                upsertAgencyStep(agencySteps, p, 'run');
               } else if (p.type === 'step-done') {
-                upsertAgencyStep(accumulator, p, 'done');
+                upsertAgencyStep(agencySteps, p, 'done');
               } else if (p.type === 'quality-gate-result') {
-                upsertAgencyStep(accumulator, p, p.passed === false ? 'error' : 'done');
+                upsertAgencyStep(agencySteps, p, p.passed === false ? 'error' : 'done');
+              } else if (
+                p.type === 'text-delta' ||
+                p.type === 'reasoning-start' ||
+                p.type === 'reasoning-delta' ||
+                p.type === 'reasoning' ||
+                p.type === 'reasoning-end' ||
+                p.type === 'tool-call' ||
+                p.type === 'tool-result' ||
+                p.type === 'tool-error' ||
+                p.type === 'tool-output-available' ||
+                p.type === 'tool-output-error' ||
+                p.type === 'tool-output-denied'
+              ) {
+                const parsed = parseStreamUiEvent(p);
+                if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
+              } else if (p.type === 'error') {
+                const parsed = parseStreamUiEvent(p);
+                setError(new Error(parsed?.type === 'error' ? parsed.message : 'Erro na geração'));
+                settle();
+                return;
               } else {
                 return;
               }
               setStreaming({
-                text: accumulator.text,
-                toolCalls: [...accumulator.toolCalls],
-                parts: [...accumulator.parts],
-                agencySteps: [...accumulator.agencySteps],
+                text: streamState.text,
+                toolCalls: streamState.toolCalls.map(toAgentToolCall),
+                parts: streamState.parts.map(toAgentPart),
+                agencySteps: [...agencySteps],
               });
             },
             onError: (err: unknown) => {
@@ -243,76 +191,6 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
         } else {
           subscriptionRef.current = { id: streamId, unsubscribe: () => sub.unsubscribe(), resolve: settle };
         }
-
-        function appendTextPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
-          if (!text) return;
-          closeReasoningPart();
-          if (currentTextPart && currentTextPart.agentName === agentName && currentTextPart.stepName === stepName) {
-            currentTextPart.text += text;
-            return;
-          }
-          currentTextPart = { type: 'text', text, agentName, stepName };
-          currentReasoningPart = null;
-          accumulator.parts.push(currentTextPart);
-        }
-
-        function appendReasoningPart(text: string, agentName: string | null | undefined, stepName: string | null | undefined) {
-          if (!currentReasoningPart || currentReasoningPart.agentName !== agentName || currentReasoningPart.stepName !== stepName) {
-            closeReasoningPart();
-            currentReasoningPart = { type: 'reasoning', text: '', isActive: true, agentName, stepName };
-            currentTextPart = null;
-            accumulator.parts.push(currentReasoningPart);
-          }
-          const delta = extractReasoningDelta(text);
-          if (delta) currentReasoningPart.text += delta;
-        }
-
-        function closeReasoningPart() {
-          if (!currentReasoningPart) return;
-          currentReasoningPart.isActive = false;
-          if (currentReasoningPart.text) completedReasoningText += currentReasoningPart.text;
-          currentReasoningPart = null;
-        }
-
-        function extractReasoningDelta(text: string) {
-          if (!text || !currentReasoningPart) return text;
-          const currentText = currentReasoningPart.text;
-          const fullSeenText = `${completedReasoningText}${currentText}`;
-          if (fullSeenText && text.startsWith(fullSeenText)) return text.slice(fullSeenText.length);
-          if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
-          if (completedReasoningText && text.startsWith(completedReasoningText)) return text.slice(completedReasoningText.length);
-          return text;
-        }
-
-        function findToolCall(id: string | undefined, name: string, includeCompleted: boolean) {
-          return [...accumulator.toolCalls].reverse().find((toolCall) => {
-            if (id) return toolCall.id === id;
-            if (toolCall.name !== name) return false;
-            return includeCompleted || !toolCall.out;
-          });
-        }
-
-        function findToolCallPart(id: string | undefined, name: string) {
-          return [...accumulator.parts]
-            .reverse()
-            .find(
-              (messagePart): messagePart is AgentMsgPart & { type: 'tool-call' } =>
-                messagePart.type === 'tool-call' && (id ? messagePart.toolCall.id === id : messagePart.toolCall.name === name),
-            );
-        }
-
-        function upsertToolCallPart(toolCall: AgentMsgToolCall, agentName: string | null | undefined, stepName: string | null | undefined) {
-          closeReasoningPart();
-          const existingPart = findToolCallPart(toolCall.id, toolCall.name);
-          if (existingPart) {
-            existingPart.toolCall.name = toolCall.name;
-            existingPart.toolCall.input = toolCall.input || existingPart.toolCall.input;
-            existingPart.toolCall.agentName = agentName;
-            existingPart.toolCall.stepName = stepName;
-            return;
-          }
-          accumulator.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
-        }
       });
     },
     [agentId, cancel, conversationId, utils],
@@ -328,10 +206,33 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
   };
 }
 
-function upsertAgencyStep(accumulator: ConversationStreamingState, part: Record<string, unknown>, status: ConversationAgencyStep['status']): void {
+function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
+  return {
+    id: toolCall.id,
+    name: toolCall.name,
+    input: toolCall.input,
+    out: toolCall.out,
+    agentName: toolCall.agentName,
+    stepName: toolCall.stepName,
+  };
+}
+
+function toAgentPart(part: StreamUiPart): AgentMsgPart {
+  if (part.type === 'tool-call') {
+    return {
+      type: 'tool-call',
+      toolCall: toAgentToolCall(part.toolCall),
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
+  }
+  return part;
+}
+
+function upsertAgencyStep(agencySteps: ConversationAgencyStep[], part: Record<string, unknown>, status: ConversationAgencyStep['status']): void {
   const id = typeof part.stepId === 'string' ? part.stepId : typeof part.stepName === 'string' ? part.stepName : 'step';
   const name = typeof part.stepName === 'string' ? part.stepName : id;
-  const existing = accumulator.agencySteps.find((step) => step.id === id);
+  const existing = agencySteps.find((step) => step.id === id);
   const next: ConversationAgencyStep = {
     id,
     name,
@@ -343,7 +244,7 @@ function upsertAgencyStep(accumulator: ConversationStreamingState, part: Record<
     returnToStepId: typeof part.returnToStepId === 'string' ? part.returnToStepId : existing?.returnToStepId,
   };
 
-  for (const step of accumulator.agencySteps) {
+  for (const step of agencySteps) {
     if (status === 'run' && step.status === 'run' && step.id !== id) {
       step.status = 'done';
     }
@@ -353,28 +254,7 @@ function upsertAgencyStep(accumulator: ConversationStreamingState, part: Record<
     Object.assign(existing, next);
     return;
   }
-  accumulator.agencySteps.push(next);
-}
-
-function serializePayload(value: unknown): string {
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
-function getPartAgentName(part: Record<string, unknown>): string | null {
-  return typeof part.agentName === 'string' ? part.agentName : null;
-}
-
-function getPartStepName(part: Record<string, unknown>): string | null {
-  return typeof part.stepName === 'string' ? part.stepName : null;
-}
-
-function getToolCallId(part: Record<string, unknown>): string | undefined {
-  return typeof part.toolCallId === 'string' ? part.toolCallId : typeof part.id === 'string' ? part.id : undefined;
+  agencySteps.push(next);
 }
 
 function extractStreamErrorMessage(err: unknown): string {

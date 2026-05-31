@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpEntity } from '../entities/mcp.entity';
 
@@ -40,7 +41,7 @@ export class McpRepository {
   }
 
   async create(data: DeepPartial<McpEntity>): Promise<McpEntity> {
-    this.logger.info(`Creating MCP with data ${JSON.stringify(data)}`);
+    this.logger.info(`Creating MCP with data ${summarizeToolArgs(data as Record<string, unknown>)}`);
 
     const result = await this.repository.save(data);
 

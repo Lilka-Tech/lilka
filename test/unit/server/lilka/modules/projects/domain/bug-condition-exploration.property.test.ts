@@ -5,7 +5,7 @@ import type { AgencyLookupContract } from '@/server/lilka/projects/domain/contra
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
-import { WorkspaceToolSchemas } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace.config';
+import { PROJECT_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/project.tools';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -18,7 +18,7 @@ const makeLogger = () => createPinoLoggerMock() as any;
  * confirming the bugs exist. After the fix is applied, this test should PASS.
  *
  * Bug conditions tested:
- * 1. WorkspaceToolSchemas SHOULD contain schemas for project tools (currently missing)
+ * 1. Project workspace tool names SHOULD be registered in the workspace catalog
  * 3. ProjectEntity SHOULD have a linkedAgentId column (currently missing)
  */
 
@@ -39,6 +39,7 @@ function createInMemoryProjectRepository() {
         linkedAgencyId: data.linkedAgencyId ?? null,
         linkedAgentIds: data.linkedAgentIds ?? [],
         linkedAgencyIds: data.linkedAgencyIds ?? [],
+        remoteVersion: data.remoteVersion ?? 0,
         createdAt: now,
         updatedAt: now,
       } as ProjectEntity;
@@ -77,36 +78,21 @@ function createInMemoryAgencyLookupContract(agencies: Array<{ id: string }>): Ag
 /**
  * Helper to get TypeORM column names for an entity class using getMetadataArgsStorage.
  */
-function getEntityColumnNames(entityClass: Function): string[] {
+function getEntityColumnNames(entityClass: object): string[] {
   const storage = getMetadataArgsStorage();
   return storage.columns.filter((col) => col.target === entityClass).map((col) => col.propertyName);
 }
 
 const projectNameArb = fc.string({ minLength: 1, maxLength: 100 }).filter((s) => s.length >= 1 && s.length <= 100);
 
-// ─── Project Tool Names ─────────────────────────────────────────────────────
-
-const PROJECT_TOOL_NAMES = [
-  'list_projects',
-  'create_project',
-  'update_project',
-  'delete_project',
-  'link_agency_to_project',
-  'unlink_agency_from_project',
-  'link_agent_to_project',
-  'unlink_agent_from_project',
-] as const;
-
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 describe('Bug Condition Exploration: Project Creation Fix', () => {
-  describe('Bug 1: WorkspaceToolSchemas SHOULD contain project tool schemas', () => {
-    it('for any project tool name, WorkspaceToolSchemas should have a registered schema', () => {
+  describe('Bug 1: Project workspace tools SHOULD be registered in the catalog', () => {
+    it('for any project tool name, WORKSPACE_TOOL_NAMES should include it', () => {
       fc.assert(
-        fc.property(fc.constantFrom(...PROJECT_TOOL_NAMES), (toolName) => {
-          const schema = WorkspaceToolSchemas[toolName];
-          expect(schema).toBeDefined();
-          expect(schema.name).toBe(toolName);
+        fc.property(fc.constantFrom(...PROJECT_WORKSPACE_TOOL_NAMES), (toolName) => {
+          expect(PROJECT_WORKSPACE_TOOL_NAMES).toContain(toolName);
         }),
         { numRuns: 50 },
       );

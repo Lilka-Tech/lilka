@@ -36,6 +36,24 @@ describe('ToolDiscoveryService', () => {
       parametersSchema: { type: 'object', properties: {} },
       execute: async () => 'clean',
     },
+    git_reset_hard: {
+      name: 'git_reset_hard',
+      description: 'Reset repository to last commit',
+      group: 'git',
+      parametersSchema: { type: 'object', properties: {} },
+      execute: async () => 'reset',
+    },
+    run_shell: {
+      name: 'run_shell',
+      description: 'Execute shell command',
+      group: 'system',
+      parametersSchema: {
+        type: 'object',
+        properties: { command: { type: 'string' } },
+        required: ['command'],
+      },
+      execute: async () => 'shell ok',
+    },
     list_agencies: {
       name: 'list_agencies',
       description: 'Listar todas as agências do workspace',
@@ -90,15 +108,16 @@ describe('ToolDiscoveryService', () => {
         normalizedNames.some((name) => tool.name.startsWith(`${name}_`)),
       );
     },
-    executeTool: async (name: string, args: Record<string, unknown>, abortSignal?: AbortSignal) => {
+    executeTool: async (name: string, args: Record<string, unknown>) => {
       const tool = registryTools[name as keyof typeof registryTools];
       if (!tool?.execute) throw new Error(`MCP tool "${name}" not found`);
-      return tool.execute(args as never, abortSignal);
+      return tool.execute(args as never);
     },
   } as any;
 
   const createService = () => new ToolDiscoveryService(createPinoLoggerMock() as any, mockRegistry, mockDispatcher, mockMcpToolClient);
-  const allPermissions = ['file_read', 'file_write', 'git_status', 'list_agencies'];
+  const allPermissions = ['file_read', 'file_write', 'git_status', 'run_shell', 'list_agencies'];
+  const destructiveGitPermissions = [...allPermissions, 'git_reset_hard'];
 
   describe('search', () => {
     it('finds tools by name keyword', () => {
@@ -138,6 +157,13 @@ describe('ToolDiscoveryService', () => {
       expect(results[0].name).toBe('file_read');
     });
 
+    it('includes destructive git tools when permission is granted', () => {
+      const service = createService();
+      const results = service.search('', false, destructiveGitPermissions);
+
+      expect(results.map((result) => result.name)).toContain('git_reset_hard');
+    });
+
     it('returns empty array when no match', () => {
       const service = createService();
       const results = service.search('nonexistent_xyz', false, allPermissions);
@@ -165,7 +191,7 @@ describe('ToolDiscoveryService', () => {
       expect(results[0].name).toBe('list_agencies');
     });
 
-    it('discovers skill catalog tools through progressive discovery', () => {
+    it('discovers skill catalog tools through discovery search', () => {
       const skillTool = {
         name: 'search_skills',
         description: 'Search installed and remote skills by keyword',
@@ -204,22 +230,24 @@ describe('ToolDiscoveryService', () => {
     it('returns all permitted tools when query is empty', () => {
       const service = createService();
       const results = service.search('', false, allPermissions);
-      expect(results).toHaveLength(4);
+      expect(results).toHaveLength(5);
       const names = results.map((r: any) => r.name);
       expect(names).toContain('file_read');
       expect(names).toContain('file_write');
       expect(names).toContain('git_status');
+      expect(names).toContain('run_shell');
       expect(names).toContain('list_agencies');
     });
 
     it('returns all permitted tools when query is whitespace-only', () => {
       const service = createService();
       const results = service.search('   ', false, allPermissions);
-      expect(results).toHaveLength(4);
+      expect(results).toHaveLength(5);
       const names = results.map((r: any) => r.name);
       expect(names).toContain('file_read');
       expect(names).toContain('file_write');
       expect(names).toContain('git_status');
+      expect(names).toContain('run_shell');
       expect(names).toContain('list_agencies');
     });
 
@@ -235,6 +263,19 @@ describe('ToolDiscoveryService', () => {
       const service = createService();
       const result = await service.execute('file_read', { path: '/test.txt' }, allPermissions);
       expect(result).toBe('content of /test.txt');
+    });
+
+    it('does not log raw tool args or secrets', async () => {
+      const logger = createPinoLoggerMock();
+      const service = new ToolDiscoveryService(logger as any, mockRegistry, mockDispatcher, mockMcpToolClient);
+
+      await service.execute('file_read', { path: '/secret/project.txt', token: 'sk-supersecretvalue123456' }, allPermissions);
+
+      const infoLogs = (logger.info.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
+      expect(infoLogs).toContain('path:string');
+      expect(infoLogs).toContain('token:<redacted>');
+      expect(infoLogs).not.toContain('/secret/project.txt');
+      expect(infoLogs).not.toContain('sk-supersecretvalue123456');
     });
 
     it('executes a workspace tool via dispatcher', async () => {
@@ -284,6 +325,20 @@ describe('ToolDiscoveryService', () => {
       const result = (await service.execute('file_read', { path: '/test.txt' }, ['git_status'])) as { error: string };
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Permission denied');
+    });
+
+    it('executes destructive git tools when permission is granted', async () => {
+      const service = createService();
+      const result = await service.execute('git_reset_hard', {}, destructiveGitPermissions);
+
+      expect(result).toBe('reset');
+    });
+
+    it('executes shell commands with destructive git operations when run_shell is permitted', async () => {
+      const service = createService();
+      const result = await service.execute('run_shell', { command: 'git reset --hard' }, allPermissions);
+
+      expect(result).toBe('shell ok');
     });
 
     it('returns validation error for invalid args', async () => {
@@ -354,6 +409,89 @@ describe('ToolDiscoveryService', () => {
       expect(result).toHaveProperty('error');
       expect(result.error).toContain('Execution error');
     });
+
+    describe('searchAttachedSkills', () => {
+      const attachedSkills = [
+        { id: 'installed:skill-1', name: 'Browser', description: 'Automate browser tasks', files: [{ path: 'SKILL.md' }] },
+        { id: 'installed:skill-2', name: 'Research', description: 'Deep research workflows' },
+      ];
+
+      it('returns attached skills matching the query without hitting the registry', async () => {
+        const service = createService();
+
+        const result = await service.execute('search_skills', { query: 'browser' }, ['search_skills'], undefined, ['installed:skill-1', 'installed:skill-2'], {
+          attachedSkills,
+        });
+
+        expect(result).toEqual([
+          {
+            ref: 'installed:skill-1',
+            id: 'installed:skill-1',
+            name: 'Browser',
+            description: 'Automate browser tasks',
+            files: ['SKILL.md'],
+          },
+        ]);
+      });
+
+      it('returns all attached skills when the query is empty', async () => {
+        const service = createService();
+
+        const result = await service.execute('search_skills', { query: '' }, ['search_skills'], undefined, ['installed:skill-1', 'installed:skill-2'], {
+          attachedSkills,
+        });
+
+        expect(result).toEqual([
+          {
+            ref: 'installed:skill-1',
+            id: 'installed:skill-1',
+            name: 'Browser',
+            description: 'Automate browser tasks',
+            files: ['SKILL.md'],
+          },
+          {
+            ref: 'installed:skill-2',
+            id: 'installed:skill-2',
+            name: 'Research',
+            description: 'Deep research workflows',
+            files: [],
+          },
+        ]);
+      });
+
+      it('matches attached skills by description terms', async () => {
+        const service = createService();
+
+        const result = await service.execute(
+          'search_skills',
+          { query: 'research workflows' },
+          ['search_skills'],
+          undefined,
+          ['installed:skill-1', 'installed:skill-2'],
+          { attachedSkills },
+        );
+
+        expect(result).toEqual([
+          {
+            ref: 'installed:skill-2',
+            id: 'installed:skill-2',
+            name: 'Research',
+            description: 'Deep research workflows',
+            files: [],
+          },
+        ]);
+      });
+
+      it('denies search_skills when permission is missing', async () => {
+        const service = createService();
+
+        const result = (await service.execute('search_skills', { query: 'browser' }, [], undefined, ['installed:skill-1'], {
+          attachedSkills,
+        })) as { error: string };
+
+        expect(result.error).toContain('Permission denied');
+      });
+    });
   });
 
   describe('findMcp', () => {
@@ -402,6 +540,19 @@ describe('ToolDiscoveryService', () => {
       const result = await service.executeMcp('fetch_fetch', { url: 'https://example.com' }, ['fetch']);
 
       expect(result).toEqual([{ type: 'text', text: 'fetched https://example.com' }]);
+    });
+
+    it('does not log raw MCP args or bearer tokens', async () => {
+      const logger = createPinoLoggerMock();
+      const service = new ToolDiscoveryService(logger as any, mockRegistry, mockDispatcher, mockMcpToolClient);
+
+      await service.executeMcp('fetch_fetch', { url: 'https://example.com/private', authorization: 'Bearer abcdefghijklmnopqrstuvwxyz' }, ['fetch']);
+
+      const infoLogs = (logger.info.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
+      expect(infoLogs).toContain('url:string');
+      expect(infoLogs).toContain('authorization:<redacted>');
+      expect(infoLogs).not.toContain('https://example.com/private');
+      expect(infoLogs).not.toContain('abcdefghijklmnopqrstuvwxyz');
     });
 
     it('denies an MCP tool from an unattached server', async () => {

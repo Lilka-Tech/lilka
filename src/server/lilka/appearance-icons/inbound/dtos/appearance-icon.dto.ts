@@ -1,5 +1,6 @@
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
+import { ResolvedIconSchema } from '@/server/shared/schemas/appearance-schemas';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 
@@ -21,7 +22,7 @@ export const SearchMarketplaceAppearanceIconsInputSchema = z.object({
 });
 
 export const InstallMarketplaceAppearanceIconInputSchema = z.object({
-  marketplaceId: UuidSchema,
+  marketplaceId: z.string().trim().min(1),
   activate: z.boolean(),
 });
 
@@ -51,11 +52,7 @@ export const ResolveAppearanceIconsInputSchema = z.object({
   icons: z.array(ResolveAppearanceIconInputSchema).min(1).max(500),
 });
 
-export const ResolvedAppearanceIconSchema = z.object({
-  type: z.enum(['asset', 'fallback']),
-  src: z.string().optional(),
-  label: z.string(),
-});
+export const ResolvedAppearanceIconSchema = ResolvedIconSchema;
 
 export const ResolvedAppearanceIconListResponseSchema = z.array(ResolvedAppearanceIconSchema);
 
@@ -63,7 +60,19 @@ export const DeleteAppearanceIconResponseSchema = z.object({
   success: z.boolean(),
 });
 
+export const SaveAppearanceIconInputSchema = z.object({
+  id: UuidSchema.nullable().optional(),
+  marketplaceId: z.string().trim().min(1).nullable().optional(),
+  activate: z.boolean().optional(),
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().nullable().optional(),
+  definition: z.record(z.string(), z.unknown()),
+  assets: z.record(z.string(), z.string()),
+  fallback: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+
 export type AppearanceIconIdInput = z.infer<typeof AppearanceIconIdInputSchema>;
+export type SaveAppearanceIconInput = z.infer<typeof SaveAppearanceIconInputSchema>;
 export type SearchMarketplaceAppearanceIconsInput = z.infer<typeof SearchMarketplaceAppearanceIconsInputSchema>;
 export type InstallMarketplaceAppearanceIconInput = z.infer<typeof InstallMarketplaceAppearanceIconInputSchema>;
 export type PublishMarketplaceAppearanceIconInput = z.infer<typeof PublishMarketplaceAppearanceIconInputSchema>;

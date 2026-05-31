@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.mappers';
+import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
 
 const mapper = new WorkspaceToolsMappers();
 

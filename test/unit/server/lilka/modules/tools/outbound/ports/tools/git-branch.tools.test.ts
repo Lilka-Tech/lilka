@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
-import { GitBranchToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-branch.config';
+import { GitBranchToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-branch.tools';
 import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
 
 describe('GitBranchToolsProvider', () => {

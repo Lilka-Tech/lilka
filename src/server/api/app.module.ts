@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
+import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
 import { ProjectsModule } from './projects/projects.module';
 import { SkillCatalogModule } from './skill-catalog/skill-catalog.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
@@ -32,6 +33,7 @@ const LogModule = LoggerModule.forRoot({
     TRPCModule.forRoot({ context: MarketplaceTrpcContext }),
     LogModule,
     OrmModule,
+    CatalogPublishingModule,
     UsersModule,
     SkillCatalogModule,
     AgencyCatalogModule,

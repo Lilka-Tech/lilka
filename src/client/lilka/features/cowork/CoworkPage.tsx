@@ -3,6 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import {
+  type GitStatusEntry,
   type GitTreeStatus,
   useGitStatusDecorations,
   useWorkspaceFileActions,
@@ -62,6 +63,12 @@ const gridColumnStyle: CSSProperties = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const COWORK_HIDDEN_PATHS_STORAGE_KEY = 'lilka:cowork:hiddenPaths';
+
+type CoworkGitStatusResponse = {
+  root: string;
+  entries: GitStatusEntry[];
+  ignoredPaths: string[];
+};
 
 function readStoredCoworkHiddenPaths(): string[] {
   try {
@@ -173,10 +180,11 @@ export function CoworkPage() {
   const folderWatchInput = useMemo(() => ({ path: fullPath }), [fullPath]);
 
   const folderEntries = trpc.filesystemRouter.listDirectory.useQuery({ path: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
-  const gitStatus = trpc.gitRouter.status.useQuery({ cwd: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
-  const gitRoot = gitStatus.data?.root || fullPath;
-  const statusEntries = useMemo(() => gitStatus.data?.entries ?? [], [gitStatus.data?.entries]);
-  const ignoredPaths = useMemo(() => gitStatus.data?.ignoredPaths ?? [], [gitStatus.data?.ignoredPaths]);
+  const gitStatus = trpc.gitStatusRouter.queryGitStatus.useQuery({ cwd: fullPath }, { retry: false, enabled: pathSegments.length > 0 });
+  const gitStatusData = gitStatus.data as unknown as CoworkGitStatusResponse | undefined;
+  const gitRoot = gitStatusData?.root || fullPath;
+  const statusEntries = useMemo<GitStatusEntry[]>(() => (gitStatusData?.entries ?? []) as GitStatusEntry[], [gitStatusData?.entries]);
+  const ignoredPaths = useMemo<string[]>(() => gitStatusData?.ignoredPaths ?? [], [gitStatusData?.ignoredPaths]);
   const { deletedChildrenForPath, statusForPath } = useGitStatusDecorations(gitRoot, statusEntries, ignoredPaths, {});
 
   const clearScheduledReload = useCallback(() => {
@@ -300,7 +308,7 @@ export function CoworkPage() {
   };
 
   // Derived view data: raw listing → search box → selected grouping.
-  const listedFiles = folderEntries.data ?? [];
+  const listedFiles = (folderEntries.data ?? []) as unknown as EnrichedFile[];
   const deletedFiles = useMemo<EnrichedFile[]>(
     () =>
       deletedChildrenForPath(fullPath).map((node) => ({

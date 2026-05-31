@@ -14,8 +14,8 @@ let queryAgents: QueryAgentsUseCase;
 let queryAgentById: QueryAgentByIdUseCase;
 let updateAgent: UpdateAgentUseCase;
 let deleteAgent: DeleteAgentUseCase;
-let providerId: string;
-let _modelId: string;
+let providerId: any;
+let _modelId: any;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 describe('AgentService integration', () => {
-  let agentId: string;
+  let agentId: any;
 
   it('creates an agent', async () => {
     const agent = await createAgent.execute({

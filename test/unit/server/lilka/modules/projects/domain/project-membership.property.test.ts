@@ -26,6 +26,7 @@ function createInMemoryProjectRepository() {
         linkedAgencyId: data.linkedAgencyId ?? null,
         linkedAgentIds: data.linkedAgentIds ?? [],
         linkedAgencyIds: data.linkedAgencyIds ?? [],
+        remoteVersion: data.remoteVersion ?? 0,
         createdAt: now,
         updatedAt: now,
       } as ProjectEntity;

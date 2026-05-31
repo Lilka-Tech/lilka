@@ -138,11 +138,10 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const { TypeOrmModule } = require('@nestjs/typeorm');
   const { LoggerModule } = require('nestjs-pino');
   const { GlobalModule } = require('@/server/shared/modules/global.module');
-  const { WorkspaceToolsProvider } = require('@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider');
-  const { WorkspaceToolsPermissionsSeed } = require('@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed');
+  const { WorkspaceToolsPermissionsSeed } = require('@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed');
   const { ProvidersSeed } = require('@/server/lilka/providers/outbound/seed/provider.seed');
   const { ModelPreferenceSeed } = require('@/server/lilka/user-settings/outbound/seed/model-preference.seed');
-  const { ToolsSeed } = require('@/server/lilka/tools/outbound/seed/tool.seed');
+  const { ToolBootstrapService } = require('@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service');
   const { Injectable } = require('@nestjs/common');
   const { Test } = require('@nestjs/testing');
 
@@ -196,10 +195,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
     builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   } catch {}
   try {
-    builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
-  } catch {}
-  try {
-    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
+    builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
   } catch {}
   try {
     builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);

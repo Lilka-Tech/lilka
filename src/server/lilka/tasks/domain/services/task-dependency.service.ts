@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskRepository } from '../repositories/task.repository';
-import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
 
 @Injectable()
 export class TaskDependencyService {
@@ -10,12 +9,12 @@ export class TaskDependencyService {
     @InjectPinoLogger(TaskDependencyService.name)
     private readonly logger: PinoLogger,
     private readonly repo: TaskRepository,
-    private readonly executeTaskUseCase: ExecuteTaskUseCase,
   ) {}
 
-  async tryRunPending() {
+  async tryRunPending(): Promise<string[]> {
     this.logger.info(`input=`);
     const tasks = await this.repo.findByStatus(TaskStatus.PENDING);
+    const readyTaskIds: string[] = [];
 
     for (const task of tasks) {
       if (!task.dependsOnTaskId) continue;
@@ -26,12 +25,10 @@ export class TaskDependencyService {
       const ready = task.targetStepId ? dependency.completedStepIds?.includes(task.targetStepId) : dependency.status === TaskStatus.COMPLETED;
 
       if (ready) {
-        this.executeTaskUseCase.execute(task.id).catch((err) => {
-          const stack = err instanceof Error ? err.stack || err.message : String(err);
-          this.logger.error(`Execution error for task ${task.id}: ${stack}`, err);
-        });
+        readyTaskIds.push(task.id);
       }
     }
     this.logger.info(`completed`);
+    return readyTaskIds;
   }
 }

@@ -41,7 +41,68 @@ export const RestoreFilesystemStateSchema = z.object({
   snapshots: z.array(FilesystemSchemas.full.partial()),
 });
 
-export const FilesystemResponseSchema = FilesystemSchemas.full;
+export const FilesystemRestoreFailureSchema = z.object({
+  path: z.string(),
+  message: z.string(),
+});
+
+export const FilesystemRestoreResponseSchema = z.object({
+  operation: z.literal('restore'),
+  status: z.enum(['success', 'partial', 'failed']),
+  success: z.boolean(),
+  path: z.string(),
+  size: z.number(),
+  existedBefore: z.boolean(),
+  isDirectory: z.boolean(),
+  totalCount: z.number(),
+  restoredCount: z.number(),
+  failedCount: z.number(),
+  restoredPaths: z.array(z.string()),
+  failures: z.array(FilesystemRestoreFailureSchema),
+});
+
+export const FilesystemResponseSchema = z
+  .object({
+    id: z.string().optional(),
+    snapshotGroupId: z.string().nullable().optional(),
+    operation: z.string().nullable().optional(),
+    path: z.string(),
+    previousPath: z.string().nullable().optional(),
+    nextPath: z.string().nullable().optional(),
+    existedBefore: z.boolean().optional(),
+    isDirectory: z.boolean(),
+    isFile: z.boolean().optional(),
+    isSymbolicLink: z.boolean().optional(),
+    content: z.any().nullable().optional(),
+    contentHash: z.string().nullable().optional(),
+    size: z.number(),
+    mtimeMs: z.number().nullable().optional(),
+    name: z.string().optional(),
+    extension: z.string().optional(),
+    atime: z.string().optional(),
+    ctime: z.string().optional(),
+    birthtime: z.string().optional(),
+    accessed: z.string().optional(),
+    modified: z.string().optional(),
+    created: z.string().optional(),
+    base64: z.string().optional(),
+    mimeType: z.string().optional(),
+    success: z.boolean().optional(),
+    snapshotId: z.string().optional(),
+    filePath: z.string().optional(),
+    line: z.number().optional(),
+    identical: z.boolean().optional(),
+    hashA: z.string().optional(),
+    hashB: z.string().optional(),
+    sizeA: z.number().optional(),
+    sizeB: z.number().optional(),
+    mode: z.number().optional(),
+    uid: z.number().optional(),
+    gid: z.number().optional(),
+    permissions: z.string().optional(),
+    stringContent: z.string().optional(),
+  })
+  .loose();
 export const FilesystemListResponseSchema = z.array(FilesystemResponseSchema);
 
 export type ListDirectoryInput = z.infer<typeof ListDirectorySchema>;

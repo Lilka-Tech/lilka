@@ -1,0 +1,306 @@
+import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
+
+export interface StreamUiToolCall {
+  id?: string;
+  name: string;
+  input: string;
+  out?: string;
+  rawInput?: unknown;
+  rawOutput?: unknown;
+  agentName?: string | null;
+  stepName?: string | null;
+}
+
+export type StreamUiPart =
+  | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
+  | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
+  | { type: 'tool-call'; toolCall: StreamUiToolCall; agentName?: string | null; stepName?: string | null };
+
+export interface StreamUiState {
+  text: string;
+  rawText: string;
+  reasoning: string;
+  completedReasoning: string;
+  isReasoning: boolean;
+  toolCalls: StreamUiToolCall[];
+  parts: StreamUiPart[];
+  currentTextPart: (StreamUiPart & { type: 'text' }) | null;
+  currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
+  currentAgentName: string | null;
+  currentStepName: string | null;
+}
+
+export type ParsedStreamUiEvent =
+  | { type: 'text-delta'; text: string; rawEvent: Record<string, unknown> }
+  | { type: 'reasoning-start'; rawEvent: Record<string, unknown> }
+  | { type: 'reasoning-delta'; text: string; rawEvent: Record<string, unknown> }
+  | { type: 'reasoning-end'; rawEvent: Record<string, unknown> }
+  | { type: 'tool-call'; rawEvent: Record<string, unknown> }
+  | { type: 'tool-result'; rawEvent: Record<string, unknown> }
+  | { type: 'step-start'; rawEvent: Record<string, unknown> }
+  | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
+
+export function createStreamUiState(): StreamUiState {
+  return {
+    text: '',
+    rawText: '',
+    reasoning: '',
+    completedReasoning: '',
+    isReasoning: false,
+    toolCalls: [],
+    parts: [],
+    currentTextPart: null,
+    currentReasoningPart: null,
+    currentAgentName: null,
+    currentStepName: null,
+  };
+}
+
+export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | null {
+  if (!rawEvent || typeof rawEvent !== 'object') return null;
+  const event = rawEvent as Record<string, unknown>;
+  const type = typeof event.type === 'string' ? event.type : null;
+
+  if (type === 'text-delta') {
+    const text = getTextDelta(event);
+    return text ? { type, text, rawEvent: event } : null;
+  }
+  if (type === 'reasoning-start') return { type, rawEvent: event };
+  if (type === 'reasoning-delta' || type === 'reasoning') return { type: 'reasoning-delta', text: getTextDelta(event), rawEvent: event };
+  if (type === 'reasoning-end') return { type, rawEvent: event };
+  if (type === 'tool-call') return { type, rawEvent: event };
+  if (type === 'tool-result' || type === 'tool-error' || type === 'tool-output-available' || type === 'tool-output-error' || type === 'tool-output-denied') {
+    return { type: 'tool-result', rawEvent: event };
+  }
+  if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
+  return null;
+}
+
+export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
+  if (!text) return state;
+  const previousText = state.text;
+  state.rawText += text;
+  state.text = stripInlineReasoningTags(state.rawText);
+  appendTextPart(
+    state,
+    state.text.slice(previousText.length),
+    getPartAgentName(rawEvent) ?? state.currentAgentName,
+    getPartStepName(rawEvent) ?? state.currentStepName,
+  );
+  return state;
+}
+
+export function reduceStreamEventState(state: StreamUiState, rawEvent: unknown): StreamUiState {
+  const parsed = parseStreamUiEvent(rawEvent);
+  if (!parsed || parsed.type === 'error') return state;
+  return reduceParsedStreamUiEvent(state, parsed);
+}
+
+export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<ParsedStreamUiEvent, { type: 'error' }>): StreamUiState {
+  const event = parsed.rawEvent;
+
+  if (parsed.type === 'text-delta') return reduceStreamTextDelta(state, parsed.text, event);
+
+  if (parsed.type === 'reasoning-start') {
+    closeReasoningPart(state);
+    state.isReasoning = true;
+    state.currentTextPart = null;
+    state.currentReasoningPart = {
+      type: 'reasoning',
+      text: '',
+      isActive: true,
+      agentName: getPartAgentName(event) ?? state.currentAgentName,
+      stepName: getPartStepName(event) ?? state.currentStepName,
+    };
+    state.parts.push(state.currentReasoningPart);
+    return state;
+  }
+
+  if (parsed.type === 'reasoning-delta') {
+    appendReasoningPart(state, parsed.text, getPartAgentName(event) ?? state.currentAgentName, getPartStepName(event) ?? state.currentStepName);
+    return state;
+  }
+
+  if (parsed.type === 'reasoning-end') {
+    closeReasoningPart(state);
+    return state;
+  }
+
+  if (parsed.type === 'tool-call') {
+    const agentName = getPartAgentName(event) ?? state.currentAgentName;
+    const stepName = getPartStepName(event) ?? state.currentStepName;
+    const id = getToolCallId(event);
+    const name = getToolName(event, id);
+    const rawInput = event.input ?? event.args ?? '';
+    const toolCall: StreamUiToolCall = {
+      id,
+      name,
+      input: serializePayload(rawInput),
+      rawInput,
+      agentName,
+      stepName,
+    };
+    const existing = findToolCall(state, id, name, false);
+    const rendered = existing ?? toolCall;
+    if (existing) {
+      existing.name = name;
+      existing.input = toolCall.input || existing.input;
+      existing.rawInput = toolCall.rawInput ?? existing.rawInput;
+      existing.agentName = agentName;
+      existing.stepName = stepName;
+    } else {
+      state.toolCalls.push(toolCall);
+    }
+    upsertToolCallPart(state, rendered, agentName, stepName);
+    state.currentTextPart = null;
+    return state;
+  }
+
+  if (parsed.type === 'tool-result') {
+    const id = getToolCallId(event);
+    const name = getToolName(event, id);
+    const rawOutput = getToolResultOutput(event);
+    const output = serializePayload(rawOutput);
+    const match = findToolCall(state, id, name, true);
+    if (match) {
+      match.out = output;
+      match.rawOutput = rawOutput;
+    } else {
+      state.toolCalls.push({ id, name, input: '', out: output, rawOutput, agentName: state.currentAgentName, stepName: state.currentStepName });
+    }
+    upsertToolCallPart(state, match ?? state.toolCalls[state.toolCalls.length - 1], state.currentAgentName, state.currentStepName);
+    return state;
+  }
+
+  if (parsed.type === 'step-start') {
+    state.currentAgentName = getPartAgentName(event) ?? getPartStepName(event) ?? null;
+    state.currentStepName = getPartStepName(event) ?? null;
+  }
+
+  return state;
+}
+
+export function getTextDelta(event: Record<string, unknown>): string {
+  return typeof event.text === 'string'
+    ? event.text
+    : typeof event.textDelta === 'string'
+      ? event.textDelta
+      : typeof event.delta === 'string'
+        ? event.delta
+        : '';
+}
+
+export function serializePayload(value: unknown): string {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function getPartAgentName(part: Record<string, unknown> | undefined): string | null {
+  return typeof part?.agentName === 'string' ? part.agentName : null;
+}
+
+export function getPartStepName(part: Record<string, unknown> | undefined): string | null {
+  return typeof part?.stepName === 'string' ? part.stepName : null;
+}
+
+export function getToolCallId(part: Record<string, unknown>): string | undefined {
+  return typeof part.toolCallId === 'string' ? part.toolCallId : typeof part.id === 'string' ? part.id : undefined;
+}
+
+function getToolName(part: Record<string, unknown>, id: string | undefined): string {
+  if (typeof part.toolName === 'string') return part.toolName;
+  if (typeof part.name === 'string') return part.name;
+  return id ?? 'tool';
+}
+
+function getToolResultOutput(event: Record<string, unknown>): unknown {
+  if (event.type === 'tool-output-denied') return { error: 'Tool output denied' };
+  if (event.type === 'tool-error') return { error: event.error ?? event.output ?? 'Tool execution failed' };
+  if (event.type === 'tool-output-error') return { error: event.errorText ?? event.error ?? event.output ?? 'Tool output failed' };
+  return event.output ?? event.result ?? '';
+}
+
+function appendTextPart(state: StreamUiState, text: string, agentName: string | null | undefined, stepName: string | null | undefined): void {
+  if (!text) return;
+  closeReasoningPart(state);
+  if (state.currentTextPart && state.currentTextPart.agentName === agentName && state.currentTextPart.stepName === stepName) {
+    state.currentTextPart.text += text;
+    return;
+  }
+  state.currentTextPart = { type: 'text', text, agentName, stepName };
+  state.currentReasoningPart = null;
+  state.parts.push(state.currentTextPart);
+}
+
+function appendReasoningPart(state: StreamUiState, text: string, agentName: string | null | undefined, stepName: string | null | undefined): void {
+  if (!state.currentReasoningPart || state.currentReasoningPart.agentName !== agentName || state.currentReasoningPart.stepName !== stepName) {
+    closeReasoningPart(state);
+    state.isReasoning = true;
+    state.currentReasoningPart = { type: 'reasoning', text: '', isActive: true, agentName, stepName };
+    state.currentTextPart = null;
+    state.parts.push(state.currentReasoningPart);
+  }
+  const delta = extractReasoningDelta(state, text);
+  if (!delta) return;
+  state.isReasoning = true;
+  state.reasoning += delta;
+  state.currentReasoningPart.text += delta;
+}
+
+function closeReasoningPart(state: StreamUiState): void {
+  state.isReasoning = false;
+  if (!state.currentReasoningPart) return;
+  state.currentReasoningPart.isActive = false;
+  if (state.currentReasoningPart.text) state.completedReasoning += state.currentReasoningPart.text;
+  state.currentReasoningPart = null;
+}
+
+function extractReasoningDelta(state: StreamUiState, text: string): string {
+  if (!text || !state.currentReasoningPart) return text;
+  const currentText = state.currentReasoningPart.text;
+  const fullSeenText = `${state.completedReasoning}${currentText}`;
+  if (fullSeenText && text.startsWith(fullSeenText)) return text.slice(fullSeenText.length);
+  if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
+  if (state.completedReasoning && text.startsWith(state.completedReasoning)) return text.slice(state.completedReasoning.length);
+  return text;
+}
+
+function findToolCall(state: StreamUiState, id: string | undefined, name: string, includeCompleted: boolean): StreamUiToolCall | undefined {
+  return [...state.toolCalls].reverse().find((toolCall) => {
+    if (id) return toolCall.id === id;
+    if (toolCall.name !== name) return false;
+    return includeCompleted || !toolCall.out;
+  });
+}
+
+function upsertToolCallPart(state: StreamUiState, toolCall: StreamUiToolCall, agentName: string | null | undefined, stepName: string | null | undefined): void {
+  closeReasoningPart(state);
+  const existingPart = [...state.parts]
+    .reverse()
+    .find(
+      (messagePart): messagePart is StreamUiPart & { type: 'tool-call' } =>
+        messagePart.type === 'tool-call' && (toolCall.id ? messagePart.toolCall.id === toolCall.id : messagePart.toolCall.name === toolCall.name),
+    );
+  if (existingPart) {
+    existingPart.toolCall = toolCall;
+    existingPart.agentName = agentName;
+    existingPart.stepName = stepName;
+    return;
+  }
+  state.parts.push({ type: 'tool-call', toolCall, agentName, stepName });
+}
+
+function extractStreamEventErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (error && typeof error === 'object') {
+    const e = error as { message?: string; error?: string; data?: { error?: { message?: string } }; shape?: { message?: string } };
+    return e.shape?.message || e.data?.error?.message || e.message || e.error || 'Erro na geração';
+  }
+  return 'Erro na geração';
+}

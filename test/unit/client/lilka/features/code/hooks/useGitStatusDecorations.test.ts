@@ -59,7 +59,7 @@ describe('createGitStatusDecorationSnapshot', () => {
         isDirectory: false,
       },
     ]);
-    expect(snapshot.statusForPath('/repo/src', true)?.kind).toBe('deleted');
+    expect(snapshot.statusForPath('/repo/src', true)?.kind).toBe('modified');
   });
 
   it('treats ignored paths emitted by wildcard .gitignore rules as ignored decorations', () => {
@@ -149,7 +149,7 @@ describe('createGitStatusDecorationSnapshot', () => {
     expect(snapshot.statusForPath('/repo/src/renamed.ts', false)?.kind).toBe('renamed');
     expect(snapshot.statusForPath('/repo/src/removed.ts', false)?.kind).toBe('deleted');
     expect(snapshot.statusForPath('/repo/scratch.txt', false)?.kind).toBe('untracked');
-    expect(snapshot.statusForPath('/repo/src', true)?.kind).toBe('deleted');
+    expect(snapshot.statusForPath('/repo/src', true)?.kind).toBe('renamed');
   });
 
   it('marks staged entries distinctly and decorates dirty folders from the repository root', () => {
@@ -208,7 +208,7 @@ describe('createGitStatusDecorationSnapshot', () => {
 
     expect(snapshot.statusForPath('~/workspace/repo/src/app.ts', false)?.kind).toBe('modified');
     expect(snapshot.statusForPath('~/workspace/repo/src/new-file.ts', false)?.kind).toBe('untracked');
-    expect(snapshot.statusForPath('~/workspace/repo/src', true)?.kind).toBe('deleted');
+    expect(snapshot.statusForPath('~/workspace/repo/src', true)?.kind).toBe('untracked');
     expect(snapshot.deletedChildrenForPath('~/workspace/repo/src')).toEqual([
       {
         name: 'removed.ts',

@@ -16,7 +16,12 @@ export class UpdateAgentUseCase {
   async execute(id: UUID, data: DeepPartial<AgentEntity>): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const agent = await this.agentRepository.updateAgent(id, data);
+    const { modelId, skillIds, ...agentData } = data as DeepPartial<AgentEntity> & { modelId?: string | null; skillIds?: string[] };
+    const agent = await this.agentRepository.updateAgent(id, {
+      ...agentData,
+      ...(modelId !== undefined ? { model: modelId ? { id: modelId } : null } : {}),
+      ...(skillIds ? { skills: skillIds.map((skillId) => ({ id: skillId })) } : {}),
+    });
 
     this.logger.info(`Agent with id ${id} updated`);
 

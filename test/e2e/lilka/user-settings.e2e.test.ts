@@ -24,8 +24,6 @@ afterAll(async () => {
 describe('User Settings E2E', () => {
   it('creates and updates settings', async () => {
     const settings = settingsRepo.create({
-      toolExecutionMode: 'auto',
-      enableStreaming: true,
       defaultTemperature: 0.7,
       defaultTimeout: 60000,
     });
@@ -36,8 +34,8 @@ describe('User Settings E2E', () => {
 
     const updated = await updateUserSettingsUseCase.execute({
       id: saved.id,
-      toolExecutionMode: 'manual',
+      defaultTemperature: 0.5,
     });
-    expect(updated!.toolExecutionMode).toBe('manual');
+    expect(updated!.defaultTemperature).toBeCloseTo(0.5);
   });
 });

@@ -1,7 +1,7 @@
 import { type Auth0Client, createAuth0Client, type User } from '@auth0/auth0-spa-js';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { env } from '../lib/env';
-import { trpc } from '../service';
+import { setApiTokenGetter } from '../service';
 
 interface AuthContextValue {
   isAuthenticated: boolean;
@@ -10,12 +10,14 @@ interface AuthContextValue {
   isAuthEnabled: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  getAccessToken: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const AUTH0_DOMAIN = env.VITE_AUTH0_DOMAIN;
 const AUTH0_CLIENT_ID = env.VITE_AUTH0_CLIENT_ID;
+const AUTH0_AUDIENCE = env.VITE_AUTH0_AUDIENCE;
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [client, setClient] = useState<Auth0Client | null>(null);
@@ -24,9 +26,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
 
   const isAuthEnabled = Boolean(AUTH0_DOMAIN && AUTH0_CLIENT_ID);
-
-  const linkProfileMutation = trpc.userProfileRouter.linkProfile.useMutation();
-  const unlinkProfileMutation = trpc.userProfileRouter.unlinkProfile.useMutation();
 
   useEffect(() => {
     if (!isAuthEnabled) {
@@ -42,6 +41,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const auth0 = await createAuth0Client({
         domain: AUTH0_DOMAIN,
         clientId: AUTH0_CLIENT_ID,
+        authorizationParams: AUTH0_AUDIENCE ? { audience: AUTH0_AUDIENCE } : undefined,
       });
       setClient(auth0);
 
@@ -51,19 +51,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (auth0User?.sub && auth0User.email && auth0User.name) {
           setUser(auth0User);
           setIsAuthenticated(true);
-          linkProfileMutation.mutate({
-            auth0Id: auth0User.sub,
-            email: auth0User.email,
-            name: auth0User.name,
-            avatarUrl: auth0User.picture ?? null,
-          });
         }
       }
       setIsLoading(false);
     };
 
     init();
-  }, [isAuthEnabled, linkProfileMutation]);
+  }, [isAuthEnabled]);
 
   const login = useCallback(async () => {
     if (!client) return;
@@ -73,26 +67,32 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (auth0User?.sub && auth0User.email && auth0User.name) {
       setUser(auth0User);
       setIsAuthenticated(true);
-      linkProfileMutation.mutate({
-        auth0Id: auth0User.sub,
-        email: auth0User.email,
-        name: auth0User.name,
-        avatarUrl: auth0User.picture ?? null,
-      });
     }
-  }, [client, linkProfileMutation]);
+  }, [client]);
 
   const logout = useCallback(async () => {
     if (!client) return;
     await client.logout({ openUrl: false });
     setUser(null);
     setIsAuthenticated(false);
-    unlinkProfileMutation.mutate();
-  }, [client, unlinkProfileMutation]);
+  }, [client]);
+
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
+    if (!client) return null;
+    try {
+      return await client.getTokenSilently();
+    } catch {
+      return null;
+    }
+  }, [client]);
+
+  useEffect(() => {
+    setApiTokenGetter(getAccessToken);
+  }, [getAccessToken]);
 
   const value = useMemo(
-    () => ({ isAuthenticated, isLoading, user, isAuthEnabled, login, logout }),
-    [isAuthenticated, isLoading, user, isAuthEnabled, login, logout],
+    () => ({ isAuthenticated, isLoading, user, isAuthEnabled, login, logout, getAccessToken }),
+    [isAuthenticated, isLoading, user, isAuthEnabled, login, logout, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

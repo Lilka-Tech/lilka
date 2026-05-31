@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import type { UUID } from 'node:crypto';
 import fc from 'fast-check';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { QueryConversationsUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversations.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -54,7 +54,7 @@ function createInMemoryConversationRepository(conversations: InMemoryConversatio
 /**
  * Arbitrary: generates a UUID string.
  */
-const uuidArb = fc.uuid();
+const uuidArb = fc.uuid().map((id) => id as UUID);
 
 /**
  * Arbitrary: generates a single conversation with a specified projectId.

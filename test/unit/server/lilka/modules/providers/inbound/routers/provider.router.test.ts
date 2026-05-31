@@ -67,7 +67,7 @@ describe('ProviderRouter', () => {
       accessToken: 'extra-update-secret',
     } as any);
 
-    const logged = logger.info.mock.calls.map(([message]) => String(message)).join('\n');
+    const logged = (logger.info.mock.calls as unknown[][]).map(([message]) => String(message)).join('\n');
     expect(logged).toContain('"id":"19b55104-414f-47ac-8223-f44c59fefab3"');
     expect(logged).toContain('"name":"OpenAI"');
     expect(logged).toContain('"hasApiKey":true');

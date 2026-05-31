@@ -12,7 +12,7 @@ describe('AgencyVersionRepository', () => {
       id: versionId,
       agencyId,
       version: 2,
-      snapshotJson: { name: 'Restored agency' },
+      snapshotJson: { name: 'Restored agency', description: 'Restored description' },
       isCurrent: true,
     };
 

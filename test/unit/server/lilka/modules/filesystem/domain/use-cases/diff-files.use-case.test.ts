@@ -25,9 +25,7 @@ describe('DiffFilesUseCase', () => {
     readFileBinaryUseCase.execute
       .mockResolvedValueOnce({ base64: Buffer.from('alpha').toString('base64'), mimeType: 'text/plain' })
       .mockResolvedValueOnce({ base64: Buffer.from('beta').toString('base64'), mimeType: 'text/plain' });
-    getFileStatUseCase.execute
-      .mockResolvedValueOnce({ size: 5 })
-      .mockResolvedValueOnce({ size: 4 });
+    getFileStatUseCase.execute.mockResolvedValueOnce({ size: 5 }).mockResolvedValueOnce({ size: 4 });
 
     const result = await useCase.execute({ pathA: '/tmp/a.txt', pathB: '/tmp/b.txt' });
 

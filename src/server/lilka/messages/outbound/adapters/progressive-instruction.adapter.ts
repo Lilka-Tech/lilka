@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
+import {
+  PROGRESSIVE_MCP_INSTRUCTIONS_NAME,
+  PROGRESSIVE_SKILL_INSTRUCTIONS_NAME,
+  PROGRESSIVE_TOOL_INSTRUCTIONS_NAME,
+} from '@/server/lilka/tools/outbound/tools/runtime';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 
-export const PROGRESSIVE_TOOL_INSTRUCTIONS_NAME = 'progressive_tool_instructions';
-export const PROGRESSIVE_SKILL_INSTRUCTIONS_NAME = 'progressive_skill_instructions';
+export { PROGRESSIVE_MCP_INSTRUCTIONS_NAME, PROGRESSIVE_SKILL_INSTRUCTIONS_NAME, PROGRESSIVE_TOOL_INSTRUCTIONS_NAME };
 
 @Injectable()
 export class ProgressiveInstructionAdapter implements ProgressiveInstructionContract {
@@ -20,6 +24,10 @@ export class ProgressiveInstructionAdapter implements ProgressiveInstructionCont
 
   async querySkillInstructions(): Promise<string> {
     return this.queryInstruction(PROGRESSIVE_SKILL_INSTRUCTIONS_NAME);
+  }
+
+  async queryMcpInstructions(): Promise<string> {
+    return this.queryInstruction(PROGRESSIVE_MCP_INSTRUCTIONS_NAME);
   }
 
   private async queryInstruction(name: string): Promise<string> {

@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'console' | 'chat' | 'cowork' | 'code';
+export type AppMode = 'console' | 'studio' | 'cowork' | 'code';
 
-export const APP_MODES: readonly AppMode[] = ['console', 'chat', 'cowork', 'code'];
+export const APP_MODES: readonly AppMode[] = ['console', 'studio', 'cowork', 'code'];
 
 interface AppModeContextValue {
   mode: AppMode;
@@ -16,10 +16,15 @@ const AppModeContext = createContext<AppModeContextValue | null>(null);
 
 const isAppMode = (value: unknown): value is AppMode => typeof value === 'string' && (APP_MODES as readonly string[]).includes(value);
 
+/** Normalizes a persisted mode value, migrating the legacy 'chat' surface to 'studio'. */
+export const normalizeStoredMode = (raw: string | null): AppMode => {
+  if (raw === 'chat') return 'studio';
+  return isAppMode(raw) ? raw : DEFAULT_MODE;
+};
+
 const readStoredMode = (): AppMode => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return isAppMode(raw) ? raw : DEFAULT_MODE;
+    return normalizeStoredMode(localStorage.getItem(STORAGE_KEY));
   } catch {
     return DEFAULT_MODE;
   }

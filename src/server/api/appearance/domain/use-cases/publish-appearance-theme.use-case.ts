@@ -1,13 +1,43 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
 import type { MarketplaceAppearanceThemePayload, MarketplaceAppearanceThemeResponse } from '../dtos/marketplace-appearance.dto';
 import { MarketplaceAppearanceRepository } from '../repositories/marketplace-appearance.repository';
 
 @Injectable()
 export class PublishAppearanceThemeUseCase {
-  constructor(private readonly appearanceRepository: MarketplaceAppearanceRepository) {}
+  constructor(
+    private readonly appearanceRepository: MarketplaceAppearanceRepository,
+    private readonly catalogPublishing: CatalogArtifactStore,
+  ) {}
 
   async execute(payload: MarketplaceAppearanceThemePayload): Promise<MarketplaceAppearanceThemeResponse> {
-    return this.toResponse(await this.appearanceRepository.saveTheme(payload));
+    const marketplaceId = this.appearanceRepository.resolveMarketplaceId(payload.marketplaceId);
+    const ref = marketplaceId;
+    const existing = await this.appearanceRepository.findThemeByMarketplaceId(marketplaceId);
+    const artifactPayload = {
+      tokens: payload.tokens,
+      background: payload.background ?? null,
+      ui: payload.ui ?? null,
+      editor: payload.editor ?? null,
+      preview: payload.preview ?? null,
+    };
+    const artifact = await this.catalogPublishing.saveArtifact({
+      ref,
+      kind: 'appearance-theme',
+      version: randomUUID(),
+      publisherId: existing?.publisherId ?? 'system',
+      payload: artifactPayload,
+    });
+    const theme = await this.appearanceRepository.saveTheme({
+      ...payload,
+      marketplaceId,
+      artifactId: artifact.id,
+    });
+    if (existing?.publisherId) {
+      await this.catalogPublishing.grantEntitlement(ref, existing.publisherId, 'owner');
+    }
+    return this.toResponse(theme);
   }
 
   toResponse(theme: {

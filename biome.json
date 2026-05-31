@@ -66,8 +66,7 @@
       "!src/client/lilka/service",
       "!src/client/lilka/dist-electron",
       "!src/client/website/globals.css",
-      "!src/client/lilka/trpc",
-      "!src/server/lilka/marketplace-proxy/outbound/trpc"
+      "!src/client/lilka/trpc"
     ]
   },
   "overrides": [
@@ -100,6 +99,41 @@
     },
     {
       "includes": ["src/client/lilka/lib/env.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/lilka/tools/outbound/tools/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/server/lilka/tools/outbound/tools/tool-result.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noStaticOnlyClass": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/server/lilka/skills/domain/types/skill-catalog.types.ts",
+        "src/server/shared/modules/env/env.port.ts",
+        "src/server/shared/types/exec-file.type.ts",
+        "src/server/shared/types/uuid.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

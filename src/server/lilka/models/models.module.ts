@@ -34,20 +34,6 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     ModelsSeed,
     ModelCapabilitySeed,
   ],
-  exports: [
-    ModelsSeed,
-    ModelCapabilitySeed,
-    QueryModelsUseCase,
-    QueryModelByIdUseCase,
-    QueryModelsByProviderUseCase,
-    QueryModelsByIdsUseCase,
-    CreateModelUseCase,
-    UpdateModelUseCase,
-    DeleteModelUseCase,
-    UpdateCapabilitiesUseCase,
-    BulkUpdateCapabilitiesUseCase,
-    SyncProviderModelsUseCase,
-    ModelsRepository,
-  ],
+  exports: [ModelsSeed, ModelCapabilitySeed, ModelsRepository],
 })
 export class ModelsModule {}

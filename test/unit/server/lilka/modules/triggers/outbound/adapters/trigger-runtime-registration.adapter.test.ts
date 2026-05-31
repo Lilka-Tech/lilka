@@ -86,20 +86,32 @@ describe('TriggerRuntimeRegistrationAdapter', () => {
     expect(cronRegistry.register).not.toHaveBeenCalled();
   });
 
-  it('re-registers active triggers on update notification', () => {
+  it('updates active file-watch triggers without unregistering the previous watch first', () => {
     const { adapter, watchRegistry, cronRegistry } = createAdapter();
 
     adapter.notifyUpdated(fileWatchTrigger);
 
-    expect(watchRegistry.unregister).toHaveBeenCalledWith('t-file');
+    expect(watchRegistry.unregister).not.toHaveBeenCalled();
     expect(cronRegistry.unregister).toHaveBeenCalledWith('t-file');
-    expect(watchRegistry.register).toHaveBeenCalledWith({
+    expect(watchRegistry.update).toHaveBeenCalledWith({
       subscriberId: 't-file',
       folderPath: '/tmp/project',
       filePattern: '\\.ts$',
       watchForAdditions: true,
       watchForModifications: false,
     });
+  });
+
+  it('does not unregister a file-watch trigger when update validation fails', () => {
+    const { adapter, watchRegistry, cronRegistry } = createAdapter();
+    watchRegistry.update.mockImplementation(() => {
+      throw new Error('invalid pattern');
+    });
+
+    expect(() => adapter.notifyUpdated(fileWatchTrigger)).toThrow('invalid pattern');
+
+    expect(watchRegistry.unregister).not.toHaveBeenCalled();
+    expect(cronRegistry.unregister).toHaveBeenCalledWith('t-file');
   });
 
   it('unregisters inactive triggers on update notification', () => {
@@ -110,6 +122,20 @@ describe('TriggerRuntimeRegistrationAdapter', () => {
     expect(watchRegistry.unregister).toHaveBeenCalledWith('t-cron');
     expect(cronRegistry.unregister).toHaveBeenCalledWith('t-cron');
     expect(cronRegistry.register).not.toHaveBeenCalled();
+  });
+
+  it('updates active cron triggers through the cron registry update path', () => {
+    const { adapter, watchRegistry, cronRegistry } = createAdapter();
+
+    adapter.notifyUpdated(cronTrigger);
+
+    expect(watchRegistry.unregister).toHaveBeenCalledWith('t-cron');
+    expect(cronRegistry.unregister).not.toHaveBeenCalled();
+    expect(cronRegistry.update).toHaveBeenCalledWith({
+      subscriberId: 't-cron',
+      cronExpression: '0 9 * * *',
+      timezone: 'UTC',
+    });
   });
 
   it('unregisters both registries on delete notification', () => {

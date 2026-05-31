@@ -22,10 +22,7 @@ describe('WriteFileUseCase', () => {
   });
 
   it('should write content to a new file', async () => {
-    // FileValidationService uses realpathSync which requires the path to exist
-    // writeFile can only write to paths where the parent directory exists and the file already exists
     const filePath = join(testDir, 'test.txt');
-    await fs.writeFile(filePath, '');
     const result = await useCase.execute(filePath, 'hello world');
     expect(result).toBeDefined();
     expect(result.path).toBe(filePath);
@@ -33,9 +30,12 @@ describe('WriteFileUseCase', () => {
     expect(written).toBe('hello world');
   });
 
-  it('should reject writing to a non-existent path', async () => {
+  it('should write content to a nested new file', async () => {
     const filePath = join(testDir, 'nested', 'deep', 'file.ts');
-    await expect(useCase.execute(filePath, 'export const x = 1;')).rejects.toThrow();
+    const result = await useCase.execute(filePath, 'export const x = 1;');
+    expect(result).toBeDefined();
+    expect(result.path).toBe(filePath);
+    await expect(fs.readFile(filePath, 'utf-8')).resolves.toBe('export const x = 1;');
   });
 
   it('should overwrite existing file', async () => {

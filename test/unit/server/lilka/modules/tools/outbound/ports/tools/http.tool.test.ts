@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
-import { HttpToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
+import { HttpToolsProvider } from '@/server/lilka/tools/outbound/tools/system/general/http.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
@@ -50,7 +50,7 @@ describe('HttpToolsProvider', () => {
     });
 
     expect(stub.lastOptions?.url).toBe('https://example.com/api');
-    expect(stub.lastOptions?.method).toBe('POST');
+    expect(stub.lastOptions?.method).toBe('POST' as any);
     expect(stub.lastOptions?.timeoutMs).toBe(30_000);
     expect(result).toContain('Status: 201');
     expect(result).toContain('hello');

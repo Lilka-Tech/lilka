@@ -17,9 +17,7 @@ export class UpdateProjectUseCase {
     @InjectPinoLogger(UpdateProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
-  ) {
-    this.logger.setContext(UpdateProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: UpdateProjectInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ id: data.id })}`);

@@ -1,29 +1,42 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { FileChangeEvent } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
+import { type FolderFileChangeEvent, PersistentFolderWatchContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-folder-watch.contract';
+import { WatchFilePatternError } from '@/server/lilka/filesystem-watcher/domain/policies/watch-file-pattern.policy';
 import { PersistentWatchManagerService } from '@/server/lilka/filesystem-watcher/domain/services/persistent-watch-manager.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
+class FakePersistentFolderWatchAdapter extends PersistentFolderWatchContract {
+  readonly acquired: string[] = [];
+  readonly released: string[] = [];
+  private handler?: (event: FolderFileChangeEvent) => void;
+
+  setHandler(handler: (event: FolderFileChangeEvent) => void): void {
+    this.handler = handler;
+  }
+
+  acquire(folderPath: string): void {
+    this.acquired.push(folderPath);
+  }
+
+  release(folderPath: string): void {
+    this.released.push(folderPath);
+  }
+
+  emit(folderPath: string, filePath: string, event: 'add' | 'change'): void {
+    this.handler?.({ folderPath, filePath, event });
+  }
+}
+
 describe('PersistentWatchManagerService', () => {
-  let folderWatch: {
-    acquire: ReturnType<typeof mock>;
-    release: ReturnType<typeof mock>;
-    setHandler: ReturnType<typeof mock>;
-  };
+  let folderWatch: FakePersistentFolderWatchAdapter;
   let fileChangeHandler: { handle: ReturnType<typeof mock> };
-  let dispatch: (folderPath: string, filePath: string, event: 'add' | 'change') => void;
   let service: PersistentWatchManagerService;
 
   beforeEach(() => {
-    folderWatch = {
-      acquire: mock(() => {}),
-      release: mock(() => {}),
-      setHandler: mock((handler: (event: { folderPath: string; filePath: string; event: 'add' | 'change' }) => void) => {
-        dispatch = (folderPath, filePath, event) => handler({ folderPath, filePath, event });
-      }),
-    };
+    folderWatch = new FakePersistentFolderWatchAdapter();
     fileChangeHandler = { handle: mock(async () => {}) };
 
-    service = new PersistentWatchManagerService(createPinoLoggerMock() as any, folderWatch as any, fileChangeHandler as any);
+    service = new PersistentWatchManagerService(createPinoLoggerMock() as any, folderWatch, fileChangeHandler as any);
     service.onModuleInit();
   });
 
@@ -35,19 +48,77 @@ describe('PersistentWatchManagerService', () => {
       watchForModifications: true,
     });
 
-    expect(folderWatch.acquire).toHaveBeenCalledWith('/tmp/project');
+    expect(folderWatch.acquired).toEqual(['/tmp/project']);
   });
 
-  it('skips registration when file pattern is invalid', () => {
+  it('rejects registration when file pattern is invalid', () => {
+    expect(() =>
+      service.register({
+        subscriberId: 'sub-1',
+        folderPath: '/tmp/project',
+        filePattern: '[invalid',
+        watchForAdditions: true,
+        watchForModifications: true,
+      }),
+    ).toThrow(WatchFilePatternError);
+
+    expect(folderWatch.acquired).toEqual([]);
+  });
+
+  it('rejects registration when file pattern is excessive', () => {
+    expect(() =>
+      service.register({
+        subscriberId: 'sub-1',
+        folderPath: '/tmp/project',
+        filePattern: '(a+)+$',
+        watchForAdditions: true,
+        watchForModifications: true,
+      }),
+    ).toThrow(WatchFilePatternError);
+
+    expect(() =>
+      service.register({
+        subscriberId: 'sub-2',
+        folderPath: '/tmp/project',
+        filePattern: '^(a|aa)+$',
+        watchForAdditions: true,
+        watchForModifications: true,
+      }),
+    ).toThrow(WatchFilePatternError);
+
+    expect(() =>
+      service.register({
+        subscriberId: 'sub-3',
+        folderPath: '/tmp/project',
+        filePattern: 'a'.repeat(257),
+        watchForAdditions: true,
+        watchForModifications: true,
+      }),
+    ).toThrow(WatchFilePatternError);
+
+    expect(folderWatch.acquired).toEqual([]);
+  });
+
+  it('keeps the previous watch when an updated pattern is invalid', () => {
     service.register({
       subscriberId: 'sub-1',
       folderPath: '/tmp/project',
-      filePattern: '[invalid',
       watchForAdditions: true,
       watchForModifications: true,
     });
 
-    expect(folderWatch.acquire).not.toHaveBeenCalled();
+    expect(() =>
+      service.update({
+        subscriberId: 'sub-1',
+        folderPath: '/tmp/new',
+        filePattern: '[invalid',
+        watchForAdditions: true,
+        watchForModifications: true,
+      }),
+    ).toThrow(WatchFilePatternError);
+
+    expect(folderWatch.released).toEqual([]);
+    expect(folderWatch.acquired).toEqual(['/tmp/project']);
   });
 
   it('updates a watch and moves folder references when folder path changes', () => {
@@ -65,8 +136,8 @@ describe('PersistentWatchManagerService', () => {
       watchForModifications: true,
     });
 
-    expect(folderWatch.release).toHaveBeenCalledWith('/tmp/old');
-    expect(folderWatch.acquire).toHaveBeenCalledWith('/tmp/new');
+    expect(folderWatch.released).toEqual(['/tmp/old']);
+    expect(folderWatch.acquired).toEqual(['/tmp/old', '/tmp/new']);
   });
 
   it('unregisters a watch and releases the folder', () => {
@@ -79,7 +150,7 @@ describe('PersistentWatchManagerService', () => {
 
     service.unregister('sub-1');
 
-    expect(folderWatch.release).toHaveBeenCalledWith('/tmp/project');
+    expect(folderWatch.released).toEqual(['/tmp/project']);
   });
 
   it('dispatches file events with folder, event-type, and pattern filtering', async () => {
@@ -103,10 +174,10 @@ describe('PersistentWatchManagerService', () => {
       watchForModifications: true,
     });
 
-    dispatch('/tmp/project', '/tmp/project/index.ts', 'add');
-    dispatch('/tmp/project', '/tmp/project/readme.md', 'add');
-    dispatch('/tmp/project', '/tmp/project/index.ts', 'change');
-    dispatch('/tmp/other', '/tmp/other/index.ts', 'add');
+    folderWatch.emit('/tmp/project', '/tmp/project/index.ts', 'add');
+    folderWatch.emit('/tmp/project', '/tmp/project/readme.md', 'add');
+    folderWatch.emit('/tmp/project', '/tmp/project/index.ts', 'change');
+    folderWatch.emit('/tmp/other', '/tmp/other/index.ts', 'add');
 
     await Promise.resolve();
 

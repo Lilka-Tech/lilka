@@ -2,12 +2,9 @@ import { z } from 'zod';
 import type { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
-import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 export const UpdateUserSettingsSchema = z.object({
   id: z.uuid(),
-  toolExecutionMode: z.enum(ToolExecutionMode).optional(),
-  enableStreaming: z.boolean().optional(),
   defaultTemperature: z.number().min(0).max(2).optional(),
   defaultMaxTokens: z.number().int().positive().optional(),
   defaultTopP: z.number().min(0).max(1).optional(),
@@ -32,8 +29,6 @@ export const QueryModelPreferencesSchema = z.uuid();
 
 export const UserSettingsResponseSchema = z.object({
   id: z.uuid(),
-  toolExecutionMode: z.enum(ToolExecutionMode),
-  enableStreaming: z.boolean(),
   defaultTemperature: z.number().nullable(),
   defaultMaxTokens: z.number().nullable(),
   defaultTopP: z.number().nullable(),
@@ -52,7 +47,17 @@ export const ModelPreferenceResponseSchema = z.object({
 export const ModelPreferenceListResponseSchema = ModelPreferenceResponseSchema.array();
 export const RemoveModelPreferenceResponseSchema = z.boolean();
 
+export const SaveRemotePreferencesSchema = z.object({
+  defaultTemperature: z.number().min(0).max(2).optional(),
+  defaultMaxTokens: z.number().int().positive().nullable().optional(),
+  defaultTopP: z.number().min(0).max(1).nullable().optional(),
+  defaultPresencePenalty: z.number().min(-2).max(2).nullable().optional(),
+  defaultFrequencyPenalty: z.number().min(-2).max(2).nullable().optional(),
+  defaultTimeout: z.number().int().positive().optional(),
+});
+
 export type UpdateUserSettingsInput = z.infer<typeof UpdateUserSettingsSchema>;
+export type SaveRemotePreferencesInput = z.infer<typeof SaveRemotePreferencesSchema>;
 export type AddModelPreferenceInput = z.infer<typeof AddModelPreferenceSchema>;
 export type RemoveModelPreferenceInput = z.infer<typeof RemoveModelPreferenceSchema>;
 export type UserSettingsResponse = z.infer<typeof UserSettingsResponseSchema>;
@@ -61,8 +66,6 @@ export type ModelPreferenceResponse = z.infer<typeof ModelPreferenceResponseSche
 export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettingsResponse {
   return {
     id: entity.id,
-    toolExecutionMode: entity.toolExecutionMode,
-    enableStreaming: entity.enableStreaming,
     defaultTemperature: entity.defaultTemperature ?? null,
     defaultMaxTokens: entity.defaultMaxTokens ?? null,
     defaultTopP: entity.defaultTopP ?? null,

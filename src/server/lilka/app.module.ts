@@ -5,10 +5,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
-import { CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
-import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
-import { FireFileWatchTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-file-watch-trigger.use-case';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AgencyModule } from './agencies/agencies.module';
@@ -27,6 +23,7 @@ import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
 import { MemoryStrategiesModule } from './memory-strategies/memory-strategies.module';
+import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
 import { PackagesModule } from './packages/packages.module';
@@ -41,7 +38,6 @@ import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-per
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
-
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
@@ -98,17 +94,36 @@ const DomainModules = [
   UserSettingsModule,
 ];
 
+function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {
+  if (!cause || typeof cause !== 'object') return null;
+  const candidate = cause as Partial<PromptDirectiveFileMentionErrorCause>;
+  if (candidate.promptDirectiveError !== true || typeof candidate.code !== 'string' || typeof candidate.displayMessage !== 'string') return null;
+  return {
+    promptDirectiveError: true,
+    code: candidate.code,
+    displayMessage: candidate.displayMessage,
+  } as PromptDirectiveFileMentionErrorCause;
+}
+
 @Module({
-  imports: [TRPCModule.forRoot({}), GlobalModule, EnvModule, LogModule, OrmModule, ...DomainModules],
-  providers: [
-    {
-      provide: FileChangeHandlerContract,
-      useExisting: FireFileWatchTriggerUseCase,
-    },
-    {
-      provide: CronTickHandlerContract,
-      useExisting: FireCronTriggerUseCase,
-    },
+  imports: [
+    TRPCModule.forRoot({
+      errorFormatter({ shape, error }) {
+        const promptDirective = toPromptDirectiveError(error.cause);
+        return {
+          ...shape,
+          data: {
+            ...shape.data,
+            ...(promptDirective ? { promptDirective } : {}),
+          },
+        };
+      },
+    }),
+    GlobalModule,
+    EnvModule,
+    LogModule,
+    OrmModule,
+    ...DomainModules,
   ],
 })
 export class AppModule {}

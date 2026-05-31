@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import type { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -46,6 +47,37 @@ const SPACE_BEFORE_NEWLINE_PATTERN = /[ \t]+\n/g;
 const SPACE_AFTER_NEWLINE_PATTERN = /\n[ \t]+/g;
 const EXCESSIVE_NEWLINES_PATTERN = /\n{3,}/g;
 const WHITESPACE_PATTERN = /\s/;
+const MAX_FILE_MENTIONS = 8;
+const MAX_FILE_MENTION_BYTES = 128 * 1024;
+const MAX_FILE_MENTION_CHARS = 128 * 1024;
+
+export type PromptDirectiveFileMentionErrorCode =
+  | 'PROMPT_DIRECTIVE_TOO_MANY_FILES'
+  | 'PROMPT_DIRECTIVE_FILE_TOO_LARGE'
+  | 'PROMPT_DIRECTIVE_NOT_A_FILE'
+  | 'PROMPT_DIRECTIVE_INVALID_FILE_PATH';
+
+export type PromptDirectiveFileMentionErrorCause = {
+  promptDirectiveError: true;
+  code: PromptDirectiveFileMentionErrorCode;
+  displayMessage: string;
+};
+
+export class PromptDirectiveFileMentionError extends TRPCError {
+  readonly directiveCode: PromptDirectiveFileMentionErrorCode;
+  readonly displayMessage: string;
+
+  constructor(code: PromptDirectiveFileMentionErrorCode, displayMessage: string) {
+    super({
+      code: 'BAD_REQUEST',
+      message: displayMessage,
+      cause: { promptDirectiveError: true, code, displayMessage } satisfies PromptDirectiveFileMentionErrorCause,
+    });
+    this.name = 'PromptDirectiveFileMentionError';
+    this.directiveCode = code;
+    this.displayMessage = displayMessage;
+  }
+}
 
 @Injectable()
 export class PromptDirectiveResolverService {
@@ -155,10 +187,12 @@ export class PromptDirectiveResolverService {
     if (mentions.length === 0) return { prompt, parts: [], fileMentions: [] };
 
     this.logger.info(`Resolving file mention directives: ${mentions.length}`);
+    this.assertFileMentionCount(mentions);
     const parts: ParsedUserPrompt[] = [];
     const fileMentions: string[] = [];
 
     for (const mention of mentions) {
+      await this.assertFileMentionReadable(mention.path);
       const part = await this.toFileMentionPart(mention.path);
       if (!part) continue;
       fileMentions.push(mention.path);
@@ -189,6 +223,7 @@ export class PromptDirectiveResolverService {
 
   private async toFileMentionPart(path: string): Promise<Extract<ParsedUserPrompt, { type: 'file' }> | null> {
     const content = await this.fileContentContract.readText(path);
+    this.assertFileMentionContentLength(content);
     if (!content) return null;
     return {
       type: 'file',
@@ -198,6 +233,44 @@ export class PromptDirectiveResolverService {
       textPreview: content,
       delivery: 'text',
     };
+  }
+
+  private assertFileMentionCount(mentions: FileMention[]): void {
+    if (mentions.length > MAX_FILE_MENTIONS) {
+      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_TOO_MANY_FILES', `Too many file mentions. Maximum allowed is ${MAX_FILE_MENTIONS}.`);
+    }
+  }
+
+  private async assertFileMentionReadable(path: string): Promise<void> {
+    this.assertFileMentionPath(path);
+    const stat = await this.fileContentContract.stat(path);
+    if (!stat.isFile) {
+      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_NOT_A_FILE', `File mention must point to a regular file: ${path}`);
+    }
+    if (stat.size > MAX_FILE_MENTION_BYTES) {
+      throw new PromptDirectiveFileMentionError(
+        'PROMPT_DIRECTIVE_FILE_TOO_LARGE',
+        `File mention is too large. Maximum allowed size is ${MAX_FILE_MENTION_BYTES} bytes.`,
+      );
+    }
+  }
+
+  private assertFileMentionPath(path: string): void {
+    if (!path.trim()) {
+      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_INVALID_FILE_PATH', 'File mention path is required.');
+    }
+    if (path.includes('\0') || path.split(/[\\/]+/).includes('..')) {
+      throw new PromptDirectiveFileMentionError('PROMPT_DIRECTIVE_INVALID_FILE_PATH', `Invalid file mention path: ${path}`);
+    }
+  }
+
+  private assertFileMentionContentLength(content: string): void {
+    if (content.length > MAX_FILE_MENTION_CHARS) {
+      throw new PromptDirectiveFileMentionError(
+        'PROMPT_DIRECTIVE_FILE_TOO_LARGE',
+        `File mention is too large. Maximum allowed content length is ${MAX_FILE_MENTION_CHARS} characters.`,
+      );
+    }
   }
 
   private findNamedDirectiveMatches<T extends { id: string; name: string }>(prompt: string, marker: string, candidates: T[]): Array<NamedDirectiveMatch<T>> {

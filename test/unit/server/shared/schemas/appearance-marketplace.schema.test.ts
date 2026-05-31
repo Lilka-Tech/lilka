@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { ListingType } from '@/server/shared/enums/marketplace/listing-type.enum';
 import {
   APPEARANCE_VSCODE_COLOR_TOKEN_TO_LILKA_TOKEN,
   AppearanceIconThemeArtifactSchema,
@@ -11,7 +12,6 @@ import {
   LILKA_DEFAULT_THEME_TOKENS,
   MarketplaceAppearanceExtensionSchema,
 } from '@/server/shared/schemas/appearance-schemas';
-import { ListingType } from '@/server/shared/enums/marketplace/listing-type.enum';
 
 describe('appearance marketplace schemas', () => {
   test('accepts a valid theme artifact', () => {
@@ -113,7 +113,7 @@ describe('appearance marketplace schemas', () => {
   });
 
   test('accepts all marketplace listing types', () => {
-    const types = Object.values(ListingType);
+    const types = Object.values(ListingType).map(String);
     expect(types).toEqual(['agency', 'agent', 'skill', 'theme', 'iconTheme']);
   });
 

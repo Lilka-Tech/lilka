@@ -10,6 +10,8 @@ import {
   type RemoveModelPreferenceInput,
   RemoveModelPreferenceResponseSchema,
   RemoveModelPreferenceSchema,
+  type SaveRemotePreferencesInput,
+  SaveRemotePreferencesSchema,
   toModelPreferenceListResponse,
   toModelPreferenceResponse,
   toUserSettingsResponse,
@@ -17,6 +19,7 @@ import {
   UpdateUserSettingsSchema,
   UserSettingsResponseSchema,
 } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
+import type { UserSettingsUpdateData } from '../../domain/repositories/user-settings.repository';
 import { AddModelPreferenceUseCase } from '../../domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '../../domain/use-cases/get-or-create-default-user-settings.use-case';
 import { GetUserSettingsByIdUseCase } from '../../domain/use-cases/get-user-settings-by-id.use-case';
@@ -93,5 +96,25 @@ export class UserSettingsRouter {
     const preferences = await this.queryModelPreferencesUseCase.execute(settingsId);
 
     return toModelPreferenceListResponse(preferences, settingsId);
+  }
+
+  @Mutation({
+    input: SaveRemotePreferencesSchema,
+    output: UserSettingsResponseSchema,
+  })
+  async saveRemotePreferences(@Input() data: SaveRemotePreferencesInput) {
+    this.logger.info('Saving remote preferences locally');
+
+    const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
+    const payload: UserSettingsUpdateData = { id: settings.id };
+    if (data.defaultTemperature != null) payload.defaultTemperature = data.defaultTemperature;
+    if (data.defaultMaxTokens != null) payload.defaultMaxTokens = data.defaultMaxTokens;
+    if (data.defaultTopP != null) payload.defaultTopP = data.defaultTopP;
+    if (data.defaultPresencePenalty != null) payload.defaultPresencePenalty = data.defaultPresencePenalty;
+    if (data.defaultFrequencyPenalty != null) payload.defaultFrequencyPenalty = data.defaultFrequencyPenalty;
+    if (data.defaultTimeout != null) payload.defaultTimeout = data.defaultTimeout;
+    const updated = await this.updateUserSettingsUseCase.execute(payload);
+
+    return toUserSettingsResponse(updated ?? settings);
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trpc } from '@/client/lilka/service';
-import type { UpdateAgentInput } from '@/server/lilka/agents/domain/dtos/agent.dto';
+import type { UpdateAgentInput } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
 type AgentPatch = Omit<UpdateAgentInput, 'id'>;
 type AgentField = keyof AgentPatch;

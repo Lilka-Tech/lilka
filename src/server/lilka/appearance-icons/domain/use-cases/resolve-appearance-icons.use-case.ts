@@ -45,7 +45,7 @@ export class ResolveAppearanceIconsUseCase {
       return this.buildFallbackResult(assetKey);
     }
 
-    return { type: 'asset' as const, src: iconSource, label: assetKey };
+    return { type: 'image' as const, src: iconSource, label: assetKey };
   }
 
   private buildFallbackResult(label: string) {

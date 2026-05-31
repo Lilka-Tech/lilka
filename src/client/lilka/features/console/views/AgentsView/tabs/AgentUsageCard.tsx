@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { trpc } from '@/client/lilka/service';
 

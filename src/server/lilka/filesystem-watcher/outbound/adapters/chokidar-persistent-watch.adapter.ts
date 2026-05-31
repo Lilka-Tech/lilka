@@ -1,12 +1,7 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import * as chokidar from 'chokidar';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-
-export type FolderFileChangeEvent = {
-  folderPath: string;
-  filePath: string;
-  event: 'add' | 'change';
-};
+import { type FolderFileChangeEvent, PersistentFolderWatchContract } from '../../domain/contracts/persistent-folder-watch.contract';
 
 interface FolderEntry {
   watcher: chokidar.FSWatcher;
@@ -14,7 +9,7 @@ interface FolderEntry {
 }
 
 @Injectable()
-export class ChokidarPersistentWatchAdapter implements OnApplicationShutdown {
+export class ChokidarPersistentWatchAdapter implements PersistentFolderWatchContract, OnApplicationShutdown {
   private readonly folders = new Map<string, FolderEntry>();
   private handler?: (event: FolderFileChangeEvent) => void;
 

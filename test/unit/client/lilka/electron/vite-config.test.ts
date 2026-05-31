@@ -86,4 +86,30 @@ describe('Vite + Electron configuration smoke tests', () => {
       }
     });
   });
+
+  describe('Monaco code splitting', () => {
+    it('keeps Monaco out of optimized startup dependencies', async () => {
+      delete process.env.ELECTRON;
+
+      const config = await loadViteConfig();
+
+      expect(config.optimizeDeps?.exclude).toContain('monaco-editor');
+      expect(config.optimizeDeps?.include ?? []).not.toContain('monaco-editor');
+    });
+
+    it('emits Monaco modules into a dedicated build chunk', async () => {
+      delete process.env.ELECTRON;
+
+      const config = await loadViteConfig();
+      const output = config.build?.rollupOptions?.output;
+      const outputOptions = Array.isArray(output) ? output[0] : output;
+      const manualChunks = outputOptions?.manualChunks;
+
+      expect(typeof manualChunks).toBe('function');
+      if (typeof manualChunks !== 'function') return;
+
+      expect(manualChunks('/repo/node_modules/monaco-editor/esm/vs/editor/editor.api.js', { getModuleIds: function* () {} })).toBe('monaco-editor');
+      expect(manualChunks('/repo/src/client/lilka/features/chat/ChatPage.tsx', { getModuleIds: function* () {} })).toBeUndefined();
+    });
+  });
 });

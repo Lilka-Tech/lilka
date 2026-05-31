@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProvidersRepository } from '../repositories/providers.repository';
 import { ProviderClassifier } from '../services/provider-classifier.service';
@@ -14,7 +14,10 @@ export class DeleteProviderUseCase {
   async execute(id: string): Promise<void> {
     this.logger.info(`Deleting provider: ${id}`);
     const provider = await this.providersRepository.findById(id);
-    if (provider && ProviderClassifier.isKnown(provider.name)) {
+    if (!provider) {
+      throw new NotFoundException(`Provider ${id} not found`);
+    }
+    if (ProviderClassifier.isKnown(provider.name)) {
       throw new ForbiddenException('System providers cannot be deleted');
     }
     await this.providersRepository.delete(id);

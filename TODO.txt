@@ -1,0 +1,7 @@
+Vejo nas opções de criar trigger a opção webhook, mas no momento não temos isso ainda, então remova tanto no client quanto no server qualquer referencia a trigger via webhook, implementaremos isso num futuro, mas no momento vamos manter o repositorio limpo quanto a isso
+
+Vejo que na aba de servidores mcp tem na hora de criar a opção sse, para que seria isso? nas opções de transporte temos stdio e sse, mas em mcps isso realmente existe?
+
+No campo de tools temos todas as tools agrupadas bonitinhas, isso está correto, quaro apenas que o usuário possa fazer toggles nos grupos, ou seja, recolher/esconder as tools por grupo, compactando a tela
+
+A busca por skills, temas e icones deve buscar tanto no banco de dados local do servidor (ou seja na api) quanto nos provedores existentes, de skill, tema e icones

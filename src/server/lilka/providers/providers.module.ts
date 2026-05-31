@@ -34,6 +34,5 @@ import { ProvidersSeed } from './outbound/seed/provider.seed';
       useClass: ModelSyncAdapter,
     },
   ],
-  exports: [QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase, SyncAllModelsUseCase],
 })
 export class ProvidersModule {}

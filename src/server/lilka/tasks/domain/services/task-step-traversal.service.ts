@@ -8,6 +8,7 @@ import { StepPreparationService } from './step-preparation.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
+import { accumulateStepUsage } from './task-usage.helper';
 
 @Injectable()
 export class TaskStepTraversalService {
@@ -141,17 +142,8 @@ export class TaskStepTraversalService {
       abortSignal,
     );
     this.cancellationHandler.throwIfCancelled(taskId, abortSignal);
-    this.accumulateUsage(result.usage, usage);
+    accumulateStepUsage(result.usage, usage);
     return result.output;
-  }
-
-  private accumulateUsage(
-    streamUsage: NonNullable<Awaited<ReturnType<MessageContract['generateStepMessage']>>['usage']> | undefined,
-    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
-  ): void {
-    if (!streamUsage) return;
-    usage.tokensIn += streamUsage.inputTokens ?? streamUsage.promptTokens ?? 0;
-    usage.tokensOut += streamUsage.outputTokens ?? streamUsage.completionTokens ?? 0;
   }
 
   private nextAttempt(runtime: ExecutionRuntime, stepId: string): number {

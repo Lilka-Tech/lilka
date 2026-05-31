@@ -40,10 +40,12 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
 
   notifyUpdated(trigger: TriggerEntity): void {
     this.logger.info({ triggerId: trigger.id, type: trigger.type }, 'Updating trigger registration');
-    this.unregisterTrigger(trigger);
-    if (trigger.isActive) {
-      this.registerTrigger(trigger);
+    if (!trigger.isActive) {
+      this.unregisterTrigger(trigger);
+      return;
     }
+
+    this.updateTrigger(trigger);
   }
 
   notifyDeleted(trigger: TriggerEntity): void {
@@ -67,6 +69,40 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
     if (trigger.type === TriggerType.CRON) {
       if (!trigger.cronExpression) return;
       this.cronRegistry.register({
+        subscriberId: trigger.id,
+        cronExpression: trigger.cronExpression,
+        timezone: trigger.timezone ?? undefined,
+      });
+    }
+  }
+
+  private updateTrigger(trigger: TriggerEntity): void {
+    if (trigger.type === TriggerType.FILE_WATCH) {
+      if (!trigger.folderPath) {
+        this.watchRegistry.unregister(trigger.id);
+        this.cronRegistry.unregister(trigger.id);
+        return;
+      }
+
+      this.cronRegistry.unregister(trigger.id);
+      this.watchRegistry.update({
+        subscriberId: trigger.id,
+        folderPath: trigger.folderPath,
+        filePattern: trigger.filePattern ?? undefined,
+        watchForAdditions: trigger.watchForAdditions,
+        watchForModifications: trigger.watchForModifications,
+      });
+      return;
+    }
+
+    if (trigger.type === TriggerType.CRON) {
+      if (!trigger.cronExpression) {
+        this.unregisterTrigger(trigger);
+        return;
+      }
+
+      this.watchRegistry.unregister(trigger.id);
+      this.cronRegistry.update({
         subscriberId: trigger.id,
         cronExpression: trigger.cronExpression,
         timezone: trigger.timezone ?? undefined,

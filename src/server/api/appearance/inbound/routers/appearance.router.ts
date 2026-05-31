@@ -2,11 +2,13 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { AppearanceSourceContract } from '../../domain/contracts/appearance-source.contract';
+import { BrowseAppearanceCatalogUseCase } from '../../domain/use-cases/browse-appearance-catalog.use-case';
 import { GetAppearanceIconUseCase } from '../../domain/use-cases/get-appearance-icon.use-case';
 import { GetAppearanceThemeUseCase } from '../../domain/use-cases/get-appearance-theme.use-case';
 import { PublishAppearanceIconUseCase } from '../../domain/use-cases/publish-appearance-icon.use-case';
 import { PublishAppearanceThemeUseCase } from '../../domain/use-cases/publish-appearance-theme.use-case';
 import {
+  AppearanceCatalogListingOutputSchema,
   type AppearanceIconPayload,
   AppearanceIconPayloadSchema,
   AppearanceIconResponseSchema,
@@ -45,12 +47,13 @@ export class AppearanceRouter {
     private readonly publishIconUseCase: PublishAppearanceIconUseCase,
     private readonly getIconUseCase: GetAppearanceIconUseCase,
     private readonly appearanceSource: AppearanceSourceContract,
+    private readonly browseCatalogUseCase: BrowseAppearanceCatalogUseCase,
   ) {}
 
   @Mutation({ input: AppearanceThemePayloadSchema, output: AppearanceThemeResponseSchema })
   async publishTheme(@Input() payload: AppearanceThemePayload) {
     this.logger.info(`Publishing theme name=${payload.name}`);
-    return this.publishThemeUseCase.execute(payload as never);
+    return this.publishThemeUseCase.execute(payload);
   }
 
   @Query({ input: z.string(), output: AppearanceThemeResponseSchema })
@@ -62,7 +65,7 @@ export class AppearanceRouter {
   @Mutation({ input: AppearanceIconPayloadSchema, output: AppearanceIconResponseSchema })
   async publishIcon(@Input() payload: AppearanceIconPayload) {
     this.logger.info(`Publishing icon name=${payload.name}`);
-    return this.publishIconUseCase.execute(payload as never);
+    return this.publishIconUseCase.execute(payload);
   }
 
   @Query({ input: z.string(), output: AppearanceIconResponseSchema })
@@ -74,12 +77,24 @@ export class AppearanceRouter {
   @Query({ input: BrowseAppearanceInputSchema, output: BrowseThemeResultSchema.array() })
   async browseThemes(@Input() input: BrowseAppearanceInput) {
     this.logger.info(`Browsing themes query="${input.query}"`);
-    return this.appearanceSource.searchThemes(input.query, input.limit);
+    return this.appearanceSource.listThemes(input.query, input.limit);
   }
 
   @Query({ input: BrowseAppearanceInputSchema, output: BrowseIconResultSchema.array() })
   async browseIcons(@Input() input: BrowseAppearanceInput) {
     this.logger.info(`Browsing icons query="${input.query}"`);
-    return this.appearanceSource.searchIcons(input.query, input.limit);
+    return this.appearanceSource.listIcons(input.query, input.limit);
+  }
+
+  @Query({ input: BrowseAppearanceInputSchema, output: AppearanceCatalogListingOutputSchema.array() })
+  async browseCatalogThemes(@Input() input: BrowseAppearanceInput) {
+    this.logger.info(`Browsing catalog themes query="${input.query}"`);
+    return this.browseCatalogUseCase.browseThemes(input.query, input.limit);
+  }
+
+  @Query({ input: BrowseAppearanceInputSchema, output: AppearanceCatalogListingOutputSchema.array() })
+  async browseCatalogIcons(@Input() input: BrowseAppearanceInput) {
+    this.logger.info(`Browsing catalog icons query="${input.query}"`);
+    return this.browseCatalogUseCase.browseIcons(input.query, input.limit);
   }
 }

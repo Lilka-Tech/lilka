@@ -24,6 +24,9 @@ export class SkillCatalogEntryEntity {
   scripts!: Array<{ name: string; description?: string; args?: Record<string, string> }> | null;
 
   @Column({ nullable: true })
+  artifactId!: string | null;
+
+  @Column({ nullable: true })
   version!: string | null;
 
   @Column({ nullable: true })

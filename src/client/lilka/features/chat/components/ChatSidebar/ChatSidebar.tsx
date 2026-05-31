@@ -44,8 +44,9 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   const dayMs = 24 * 60 * 60 * 1000;
 
   for (const conversation of conversations) {
-    const updated = new Date(conversation.updatedAt).getTime();
-    const section = getConversationSection(conversation.updatedAt, (now - updated) / dayMs);
+    const updatedAt = toDate(conversation.updatedAt);
+    const updated = updatedAt.getTime();
+    const section = getConversationSection(updatedAt, (now - updated) / dayMs);
     const current = sections.get(section.key) ?? { ...section, items: [] };
     current.items.push(conversation);
     sections.set(section.key, current);
@@ -54,13 +55,12 @@ function bucketConversations(conversations: ConversationListItemResponse[]): Con
   return [...sections.values()];
 }
 
-function getConversationSection(iso: string, diffDays: number): Omit<ConversationSection, 'items'> {
+function getConversationSection(date: Date, diffDays: number): Omit<ConversationSection, 'items'> {
   if (diffDays < 1) return { key: 'today', label: 'Hoje' };
   if (diffDays < 2) return { key: 'yesterday', label: 'Ontem' };
   if (diffDays < 7) return { key: 'week', label: '7 dias anteriores' };
   if (diffDays < 30) return { key: 'month', label: '30 dias anteriores' };
 
-  const date = new Date(iso);
   const month = date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   return {
     key: `${date.getFullYear()}-${date.getMonth()}`,
@@ -68,8 +68,9 @@ function getConversationSection(iso: string, diffDays: number): Omit<Conversatio
   };
 }
 
-function formatWhen(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
+function formatWhen(value: Date | string): string {
+  const date = toDate(value);
+  const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60000);
   if (minutes < 1) return 'agora';
   if (minutes < 60) return `há ${minutes}m`;
@@ -78,7 +79,11 @@ function formatWhen(iso: string): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'ontem';
   if (days < 7) return `há ${days} dias`;
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
+
+function toDate(value: Date | string): Date {
+  return value instanceof Date ? value : new Date(value);
 }
 
 function getTargetLabel(conversation: ConversationListItemResponse, targetIdentity: TargetIdentityMap): string {

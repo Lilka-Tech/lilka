@@ -38,7 +38,7 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter 
   });
 
   const conversations = useMemo(() => {
-    const data = list.data ?? [];
+    const data = (list.data ?? []) as unknown as ConversationListItemResponse[];
     if (surface === 'all') return data;
     return data.filter((conversation) => inferConversationSurface(conversation) === surface);
   }, [list.data, surface]);

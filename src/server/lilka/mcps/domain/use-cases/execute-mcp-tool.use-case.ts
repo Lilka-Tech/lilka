@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpToolRepository } from '../repositories/mcp-tool.repository';
 
@@ -32,8 +33,9 @@ export class ExecuteMcpToolUseCase {
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`MCP tool ${name} execution failed: ${message}`);
-      return { error: `Execution error: ${message}` };
+      const safeMessage = redactSecrets(message);
+      this.logger.error(`MCP tool ${name} execution failed: ${safeMessage}`);
+      return { error: `Execution error: ${safeMessage}` };
     }
   }
 }

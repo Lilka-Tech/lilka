@@ -71,11 +71,12 @@ describe('FilesystemRouter integration', () => {
     const source = path.join(testDir, 'copy-source.txt');
     const destination = path.join(testDir, 'copy-target.txt');
     await fs.writeFile(source, 'copy me');
-    // validatePath requires destination to exist, but copyPath uses errorOnExist: true
-    // This means copyPath cannot work for new destinations — verify it throws
-    await expect(
-      filesystemRouter.copyPath({ sourcePath: source, destinationPath: destination }),
-    ).rejects.toThrow();
+
+    const copyResult = await filesystemRouter.copyPath({ sourcePath: source, destinationPath: destination });
+    expect(copyResult).toBeDefined();
+
+    const copied = await filesystemRouter.readFile({ path: destination });
+    expect(copied.stringContent).toBe('copy me');
   });
 
   it('deletes a file through router', async () => {

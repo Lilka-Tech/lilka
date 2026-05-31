@@ -31,14 +31,5 @@ import { FilesystemSnapshotStorageAdapter } from './outbound/adapters/filesystem
       useClass: FilesystemSnapshotStorageAdapter,
     },
   ],
-  exports: [
-    CreateVersioningUseCase,
-    QueryFilesystemVersioningsUseCase,
-    QueryFilesystemVersioningByIdUseCase,
-    GetRollbackDataUseCase,
-    MarkAppliedUseCase,
-    MarkFailedUseCase,
-    MarkRolledBackUseCase,
-  ],
 })
 export class FilesystemVersioningModule {}

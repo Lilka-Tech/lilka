@@ -43,7 +43,11 @@ export class HttpPort {
       return this.handleFailure<T>(url, options, error);
     }
 
-    return this.handleSuccess<T>(response);
+    try {
+      return await this.handleSuccess<T>(response, options);
+    } catch (error) {
+      return this.handleFailure<T>(url, options, error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   private buildRequestOptions(method: RequestMethod, options: HttpRequestOptions): UndiciRequestOptions {
@@ -55,6 +59,7 @@ export class HttpPort {
       },
       body: this.stringifyBody(options.body),
       signal: this.createTimeoutSignal(options.timeout),
+      maxRedirections: 5,
     };
   }
 
@@ -62,8 +67,8 @@ export class HttpPort {
     return RequestMethod[method];
   }
 
-  private async handleSuccess<T>(response: Dispatcher.ResponseData): Promise<Result<HttpResponse<T>>> {
-    const body = await this.parseResponseBody<T>(response);
+  private async handleSuccess<T>(response: Dispatcher.ResponseData, options: HttpRequestOptions): Promise<Result<HttpResponse<T>>> {
+    const body = await this.parseResponseBody<T>(response, options.responseType ?? 'auto');
 
     this.logger.debug({ statusCode: response.statusCode }, 'HTTP response');
 
@@ -100,16 +105,27 @@ export class HttpPort {
     return url.toString();
   }
 
-  private async parseResponseBody<T>(response: Dispatcher.ResponseData): Promise<T> {
+  private async parseResponseBody<T>(response: Dispatcher.ResponseData, responseType: HttpRequestOptions['responseType']): Promise<T> {
+    if (responseType === 'arrayBuffer') {
+      return (await response.body.arrayBuffer()) as T;
+    }
+
     const text = await response.body.text();
 
     if (!text) {
       return null as T;
     }
 
+    if (responseType === 'text') {
+      return text as T;
+    }
+
     try {
       return JSON.parse(text) as T;
     } catch {
+      if (responseType === 'json') {
+        throw new Error('Invalid JSON response body');
+      }
       return text as T;
     }
   }

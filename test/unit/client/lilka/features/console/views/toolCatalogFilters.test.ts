@@ -41,4 +41,46 @@ describe('toolCatalogFilters', () => {
 
     expect(result).toEqual([]);
   });
+
+  it('filters runtime discovery tools from the catalog', () => {
+    const result = filterConsoleToolCatalog(
+      [
+        { id: 'native', name: 'file_read', groupId: 'filesystem', group: { id: 'filesystem', slug: 'filesystem' } },
+        { id: 'search', name: 'search_tools', groupId: null, group: null },
+        { id: 'execute', name: 'execute_tool', groupId: null, group: null },
+        { id: 'find', name: 'find_mcp', groupId: null, group: null },
+        { id: 'exec-mcp', name: 'execute_mcp', groupId: null, group: null },
+        { id: 'tool-help', name: 'progressive_tool_instructions', groupId: null, group: null },
+      ],
+      [],
+    );
+
+    expect(result.map((tool) => tool.id)).toEqual(['native']);
+  });
+
+  it('filters skill access tools from the catalog', () => {
+    const result = filterConsoleToolCatalog(
+      [
+        { id: 'native', name: 'file_read', groupId: 'filesystem', group: { id: 'filesystem', slug: 'filesystem' } },
+        { id: 'search-skills', name: 'search_skills', groupId: null, group: null },
+        { id: 'read-skill', name: 'read_skill', groupId: null, group: null },
+        { id: 'exec-skill', name: 'execute_skill_script', groupId: null, group: null },
+      ],
+      [],
+    );
+
+    expect(result.map((tool) => tool.id)).toEqual(['native']);
+  });
+
+  it('filters instruction-source tools from the catalog', () => {
+    const result = filterConsoleToolCatalog(
+      [
+        { id: 'native', name: 'file_read', groupId: 'filesystem', group: { id: 'filesystem', slug: 'filesystem' } },
+        { id: 'skill-help', name: 'progressive_skill_instructions', source: 'instruction', groupId: null, group: null },
+      ],
+      [],
+    );
+
+    expect(result.map((tool) => tool.id)).toEqual(['native']);
+  });
 });

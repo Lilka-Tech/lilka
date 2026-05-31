@@ -1,0 +1,37 @@
+import { Injectable } from '@nestjs/common';
+import { AgencyTools } from './lilka/agency.tools';
+import { AgentTools } from './lilka/agent.tools';
+import { CommandTools } from './lilka/command.tools';
+import { McpTools } from './lilka/mcp.tools';
+import { ProjectTools } from './lilka/project.tools';
+import { SkillTools } from './lilka/skill.tools';
+import { StepTools } from './lilka/step.tools';
+import { TaskTools } from './lilka/task.tools';
+import { TriggerTools } from './lilka/trigger.tools';
+
+@Injectable()
+export class LilkaToolsOrchestrator {
+  constructor(
+    private readonly agencyTools: AgencyTools,
+    private readonly agentTools: AgentTools,
+    private readonly projectTools: ProjectTools,
+    private readonly stepTools: StepTools,
+    private readonly commandTools: CommandTools,
+    private readonly skillTools: SkillTools,
+    private readonly mcpTools: McpTools,
+    private readonly triggerTools: TriggerTools,
+    private readonly taskTools: TaskTools,
+  ) {}
+
+  registerAll(): void {
+    this.agencyTools.registerAll();
+    this.agentTools.registerAll();
+    this.projectTools.registerAll();
+    this.stepTools.registerAll();
+    this.commandTools.registerAll();
+    this.skillTools.registerAll();
+    this.mcpTools.registerAll();
+    this.triggerTools.registerAll();
+    this.taskTools.registerAll();
+  }
+}

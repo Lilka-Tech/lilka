@@ -8,7 +8,7 @@ describe('McpRouter', () => {
       {
         id: '1',
         name: 'Test',
-        transport: 'stdio',
+        transport: 'stdio' as any,
         createdAt: new Date(),
         updatedAt: new Date(),
         tools: [],
