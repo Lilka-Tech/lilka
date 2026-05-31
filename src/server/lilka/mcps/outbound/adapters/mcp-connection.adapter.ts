@@ -3,6 +3,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Injectable, InternalServerErrorException, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
@@ -141,13 +142,13 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   private async createTransport(mcp: McpEntity): Promise<McpClientTransport | null> {
     const config = (await this.securityPolicy.validateConfigWithResolvedHost(mcp)) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
 
-    if (config.transport === 'stdio' && config.command) {
+    if (config.transport === McpTransport.STDIO && config.command) {
       const args = config.args || [];
       const env = this.securityPolicy.buildStdioEnvironment(config.envData);
       return new StdioClientTransport({ command: config.command, args, env });
     }
 
-    if (config.transport === 'sse' && config.url) {
+    if (isRemoteMcpTransport(config.transport) && config.url) {
       return new StreamableHTTPClientTransport(new URL(config.url));
     }
 

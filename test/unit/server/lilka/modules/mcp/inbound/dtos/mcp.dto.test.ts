@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { CreateMcpSchema } from '@/server/lilka/mcps/inbound/dtos/mcp.dto';
+import { CreateMcpSchema, McpResponseSchema } from '@/server/lilka/mcps/inbound/dtos/mcp.dto';
 
 const ORIGINAL_ALLOWLIST = process.env.LILKA_MCP_STDIO_ALLOWLIST;
 
@@ -21,13 +21,41 @@ describe('MCP DTOs', () => {
     expect(result.success).toBe(true);
   });
 
-  it('validates CreateMcpSchema for sse transport', () => {
+  it('validates CreateMcpSchema for streamable-http transport', () => {
     const result = CreateMcpSchema.safeParse({
-      name: 'SSE MCP',
+      name: 'Remote MCP',
+      transport: 'streamable-http',
+      url: 'https://mcp.example.com/mcp',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('normalizes legacy sse transport input', () => {
+    const result = CreateMcpSchema.safeParse({
+      name: 'Legacy Remote MCP',
       transport: 'sse',
       url: 'https://mcp.example.com/sse',
     });
     expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.transport).toBe('streamable-http');
+    }
+  });
+
+  it('normalizes legacy sse transport in responses', () => {
+    const result = McpResponseSchema.safeParse({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Legacy Remote MCP',
+      transport: 'sse',
+      url: 'https://mcp.example.com/sse',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.transport).toBe('streamable-http');
+    }
   });
 
   it('rejects denied stdio commands', () => {
@@ -45,7 +73,7 @@ describe('MCP DTOs', () => {
   it('rejects private remote URLs', () => {
     const result = CreateMcpSchema.safeParse({
       name: 'Local MCP',
-      transport: 'sse',
+      transport: 'streamable-http',
       url: 'https://127.0.0.1/sse',
     });
 

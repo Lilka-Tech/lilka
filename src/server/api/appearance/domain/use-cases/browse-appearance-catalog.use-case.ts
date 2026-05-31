@@ -1,10 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import {
-  MARKETPLACE_PUBLISHER_OPENVSX,
-  SEED_ICON_QUERIES,
-  SEED_THEME_QUERIES,
-} from '@/server/shared/marketplace/marketplace-seed.constants';
+import { MARKETPLACE_PUBLISHER_OPENVSX, SEED_ICON_QUERIES, SEED_THEME_QUERIES } from '@/server/shared/marketplace/marketplace-seed.constants';
 import { AppearanceSourceContract, type AppearanceSourceIconResult, type AppearanceSourceThemeResult } from '../contracts/appearance-source.contract';
 import type { MarketplaceAppearanceIconEntity } from '../entities/marketplace-appearance-icon.entity';
 import type { MarketplaceAppearanceThemeEntity } from '../entities/marketplace-appearance-theme.entity';
@@ -41,10 +37,8 @@ export class BrowseAppearanceCatalogUseCase {
     this.logger.info(`Browsing catalog themes query="${query}" limit=${limit}`);
     const local = await this.repository.listThemes(query, limit);
     const listings = local.map(toThemeListing);
-    if (listings.length >= limit) return listings.slice(0, limit);
-    if (listings.length > 0 && query.trim().length > 0) return listings;
 
-    const live = await this.fetchLiveThemes(query, limit - listings.length);
+    const live = await this.fetchLiveThemes(query, limit);
     return filterListingsByQuery(dedupeListings([...listings, ...live]), query).slice(0, limit);
   }
 
@@ -52,10 +46,8 @@ export class BrowseAppearanceCatalogUseCase {
     this.logger.info(`Browsing catalog icons query="${query}" limit=${limit}`);
     const local = await this.repository.listIcons(query, limit);
     const listings = local.map(toIconListing);
-    if (listings.length >= limit) return listings.slice(0, limit);
-    if (listings.length > 0 && query.trim().length > 0) return listings;
 
-    const live = await this.fetchLiveIcons(query, limit - listings.length);
+    const live = await this.fetchLiveIcons(query, limit);
     return filterListingsByQuery(dedupeListings([...listings, ...live]), query).slice(0, limit);
   }
 
@@ -170,10 +162,7 @@ function toIconListing(icon: MarketplaceAppearanceIconEntity): AppearanceCatalog
   return normalizeListing(icon, icon.publisherId ?? MARKETPLACE_PUBLISHER_OPENVSX);
 }
 
-function normalizeListing(
-  entry: MarketplaceAppearanceThemeEntity | MarketplaceAppearanceIconEntity,
-  source: string,
-): AppearanceCatalogListing {
+function normalizeListing(entry: MarketplaceAppearanceThemeEntity | MarketplaceAppearanceIconEntity, source: string): AppearanceCatalogListing {
   return {
     id: entry.id,
     marketplaceId: entry.marketplaceId,

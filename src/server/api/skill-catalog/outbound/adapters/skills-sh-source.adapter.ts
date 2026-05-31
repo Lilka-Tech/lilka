@@ -73,13 +73,9 @@ export class SkillsShSourceAdapter extends SkillSourceContract {
 
   private toSearchResult(item: SkillsShSearchItem): SkillSourceResult {
     const id = typeof item.id === 'string' ? item.id : `${item.source}/${item.skillId}`;
-    const name = typeof item.name === 'string' ? item.name : id.split('/').pop() ?? id;
+    const name = typeof item.name === 'string' ? item.name : (id.split('/').pop() ?? id);
     const description =
-      typeof item.description === 'string'
-        ? item.description
-        : typeof item.source === 'string'
-          ? `Skill from ${item.source}`
-          : `Skill from ${id}`;
+      typeof item.description === 'string' ? item.description : typeof item.source === 'string' ? `Skill from ${item.source}` : `Skill from ${id}`;
 
     return {
       ref: `skills-sh:${id}`,

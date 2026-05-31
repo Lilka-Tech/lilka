@@ -18,15 +18,16 @@ export class TypeOrmSkillCatalogRepository extends SkillCatalogRepository {
     return this.repo.findOne({ where: { ref } });
   }
 
-  async search(query: string, limit: number): Promise<SkillCatalogEntryEntity[]> {
+  async search(query: string, limit: number, source?: string): Promise<SkillCatalogEntryEntity[]> {
     const order = { downloadCount: 'DESC', publishedAt: 'DESC', createdAt: 'DESC', id: 'ASC' } as const;
+    const statusFilter = source ? { status: 'published', source } : { status: 'published' };
     if (!query.trim()) {
-      return this.repo.find({ where: { status: 'published' }, order, take: limit });
+      return this.repo.find({ where: statusFilter, order, take: limit });
     }
     return this.repo.find({
       where: [
-        { name: ILike(`%${query}%`), status: 'published' },
-        { description: ILike(`%${query}%`), status: 'published' },
+        { ...statusFilter, name: ILike(`%${query}%`) },
+        { ...statusFilter, description: ILike(`%${query}%`) },
       ],
       order,
       take: limit,

@@ -35,11 +35,15 @@ type AgentMcpPermission = { kind?: unknown; mcpId?: unknown };
 type McpItemData = {
   id: string;
   name: string;
-  transport: 'sse' | 'stdio';
+  transport: 'stdio' | 'streamable-http' | 'sse';
   command?: string | null;
   args?: string[] | null;
   url?: string | null;
 };
+
+function mcpTransportLabel(transport: McpItemData['transport']): 'stdio' | 'streamable-http' {
+  return transport === 'sse' ? 'streamable-http' : transport;
+}
 
 type Section<T> = {
   id: string;
@@ -164,6 +168,17 @@ const sectionHeaderStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const sectionHeaderButtonStyle: CSSProperties = {
+  ...sectionHeaderStyle,
+  width: '100%',
+  border: 0,
+  background: 'transparent',
+  color: 'var(--lk-fg)',
+  cursor: 'pointer',
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
+};
+
 const itemStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'flex-start',
@@ -182,6 +197,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [skillSearch, setSkillSearch] = useState('');
   const [toolSearch, setToolSearch] = useState('');
   const [mcpSearch, setMcpSearch] = useState('');
+  const [collapsedToolGroupIds, setCollapsedToolGroupIds] = useState<Set<string>>(() => new Set());
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -240,6 +256,15 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     if (checked) next.add(mcpId);
     else next.delete(mcpId);
     updateAgent.mutate({ id: agent.id, toolCallPermissions: buildToolCallPermissions(selectedToolIds, next) });
+  };
+
+  const toggleToolGroup = (groupId: string) => {
+    setCollapsedToolGroupIds((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
   };
 
   const updateCapabilityMode = (field: 'toolUseMode' | 'skillUseMode' | 'mcpUseMode', value: AgentCapabilityMode) => {
@@ -355,7 +380,15 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             <input value={toolSearch} onChange={(event) => setToolSearch(event.target.value)} placeholder="Buscar tool..." style={inputStyle} />
             {toolsQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando tools...</div>}
             {toolSections.map((section) => (
-              <ToolSection key={section.id} section={section} selected={selectedToolIds} disabled={updateAgent.isPending} onToggle={toggleTool} />
+              <ToolSection
+                key={section.id}
+                section={section}
+                selected={selectedToolIds}
+                disabled={updateAgent.isPending}
+                collapsed={collapsedToolGroupIds.has(section.id)}
+                onGroupToggle={() => toggleToolGroup(section.id)}
+                onToggle={toggleTool}
+              />
             ))}
             {!toolsQuery.isLoading && toolSections.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma tool encontrada.</div>}
           </div>
@@ -398,14 +431,15 @@ function McpItem({
   disabled: boolean;
   onToggle: (id: string, checked: boolean) => void;
 }) {
-  const endpoint = mcp.transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
+  const transport = mcpTransportLabel(mcp.transport);
+  const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
     <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
       <Toggle on={selected} disabled={disabled} onChange={(checked) => onToggle(mcp.id, checked)} ariaLabel={`Alternar MCP ${mcp.name}`} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mcp.name}</div>
-          <Chip className="lk-mono">{mcp.transport}</Chip>
+          <Chip className="lk-mono">{transport}</Chip>
         </div>
         <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
           {endpoint || 'Sem endpoint configurado'}
@@ -455,33 +489,45 @@ function ToolSection({
   section,
   selected,
   disabled,
+  collapsed,
+  onGroupToggle,
   onToggle,
 }: {
   section: Section<ToolItem>;
   selected: Set<string>;
   disabled: boolean;
+  collapsed: boolean;
+  onGroupToggle: () => void;
   onToggle: (id: string, checked: boolean) => void;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={sectionHeaderStyle}>
-        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+      <button type="button" style={sectionHeaderButtonStyle} aria-expanded={!collapsed} onClick={onGroupToggle}>
+        <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{section.title}</span>
         <Chip className="lk-mono">{section.items.length}</Chip>
-      </div>
-      {section.items.map((tool) => (
-        <div key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-          <Toggle on={selected.has(tool.id)} disabled={disabled} onChange={(checked) => onToggle(tool.id, checked)} ariaLabel={`Alternar tool ${tool.name}`} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>
-              {tool.name}
+      </button>
+      {!collapsed
+        ? section.items.map((tool) => (
+            <div key={tool.id} style={{ ...itemStyle, borderColor: selected.has(tool.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+              <Toggle
+                on={selected.has(tool.id)}
+                disabled={disabled}
+                onChange={(checked) => onToggle(tool.id, checked)}
+                ariaLabel={`Alternar tool ${tool.name}`}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="lk-mono" style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                  {tool.name}
+                </div>
+                <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
+                  {tool.description}
+                </div>
+              </div>
             </div>
-            <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, overflowWrap: 'anywhere' }}>
-              {tool.description}
-            </div>
-          </div>
-        </div>
-      ))}
+          ))
+        : null}
     </div>
   );
 }

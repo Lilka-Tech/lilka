@@ -75,11 +75,7 @@ export class HuggingFaceSourceAdapter extends SkillSourceContract {
 
   private async fetchSkillMarkdown(modelId: string): Promise<string | null> {
     const slug = modelId.split('/').pop() ?? modelId;
-    const resolveCandidates = [
-      'SKILL.md',
-      `skills/${slug}/SKILL.md`,
-      `${slug}/SKILL.md`,
-    ];
+    const resolveCandidates = ['SKILL.md', `skills/${slug}/SKILL.md`, `${slug}/SKILL.md`];
 
     for (const branch of HUB_BRANCHES) {
       for (const candidate of resolveCandidates) {
@@ -96,11 +92,7 @@ export class HuggingFaceSourceAdapter extends SkillSourceContract {
       }
     }
 
-    return this.githubSkillContent.fetchSkillMarkdownFromRepo(
-      HUGGINGFACE_OFFICIAL_SKILLS_REPO.owner,
-      HUGGINGFACE_OFFICIAL_SKILLS_REPO.repo,
-      [slug],
-    );
+    return this.githubSkillContent.fetchSkillMarkdownFromRepo(HUGGINGFACE_OFFICIAL_SKILLS_REPO.owner, HUGGINGFACE_OFFICIAL_SKILLS_REPO.repo, [slug]);
   }
 
   private async fetchHubResolveFile(modelId: string, branch: string, path: string): Promise<string | null> {

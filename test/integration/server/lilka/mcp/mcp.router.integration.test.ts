@@ -5,14 +5,18 @@ import { createTestApp, modules } from '../setup';
 
 let app: any;
 let mcpRouter: McpRouter;
+const ORIGINAL_ALLOWLIST = process.env.LILKA_MCP_STDIO_ALLOWLIST;
 
 beforeAll(async () => {
+  process.env.LILKA_MCP_STDIO_ALLOWLIST = 'echo';
   ({ app } = await createTestApp([modules.mcps, modules.tools]));
   mcpRouter = app.get(McpRouter);
 });
 
 afterAll(async () => {
   await app.close();
+  if (ORIGINAL_ALLOWLIST === undefined) delete process.env.LILKA_MCP_STDIO_ALLOWLIST;
+  else process.env.LILKA_MCP_STDIO_ALLOWLIST = ORIGINAL_ALLOWLIST;
 });
 
 describe('McpRouter integration', () => {
@@ -22,7 +26,8 @@ describe('McpRouter integration', () => {
     const result = await mcpRouter.createMcp({
       name: 'TestMCP',
       transport: 'stdio' as any,
-      command: 'echo "hello"',
+      command: 'echo',
+      args: ['hello'],
     });
     expect(result.id).toBeDefined();
     expect(result.name).toBe('TestMCP');

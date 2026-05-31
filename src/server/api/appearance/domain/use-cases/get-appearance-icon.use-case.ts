@@ -18,7 +18,7 @@ export class GetAppearanceIconUseCase {
   async execute(marketplaceId: string): Promise<MarketplaceAppearanceIconResponse> {
     let icon = await this.appearanceRepository.getIconByMarketplaceId(marketplaceId);
 
-    if (isAppearanceCatalogPlaceholder(icon.definition)) {
+    if (isAppearanceCatalogPlaceholder(icon.definition as Record<string, string>)) {
       const resolved = await this.appearanceSource.resolveIcon(marketplaceId);
       if (resolved) {
         icon = await this.appearanceRepository.saveIcon({

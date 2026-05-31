@@ -14,13 +14,11 @@ import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/c
 import { DeleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/delete-trigger.use-case';
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { FireFileWatchTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-file-watch-trigger.use-case';
-import { FireWebhookTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-webhook-trigger.use-case';
 import { QueryTriggerByIdUseCase } from '@/server/lilka/triggers/domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
 import { TriggerRouter } from '@/server/lilka/triggers/inbound/routers/trigger.router';
 import { TriggerRuntimeRegistrationAdapter } from '@/server/lilka/triggers/outbound/adapters/trigger-runtime-registration.adapter';
-import { WebhookRouteAdapter } from '@/server/lilka/triggers/outbound/adapters/webhook-route.adapter';
 
 export const taskExecutionMock = {
   createAgencyTask: async () => [{ id: 'task-1' }, null] as const,
@@ -53,11 +51,9 @@ export async function createTriggersTestApp() {
       UpdateTriggerUseCase,
       DeleteTriggerUseCase,
       ChangeTriggerStatusUseCase,
-      FireWebhookTriggerUseCase,
       FireFileWatchTriggerUseCase,
       FireCronTriggerUseCase,
       TriggerRuntimeRegistrationAdapter,
-      WebhookRouteAdapter,
       {
         provide: TriggerRuntimeNotifierContract,
         useExisting: TriggerRuntimeRegistrationAdapter,

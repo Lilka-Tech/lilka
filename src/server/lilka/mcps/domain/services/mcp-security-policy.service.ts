@@ -2,7 +2,7 @@ import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { DeepPartial } from 'typeorm';
-import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { isRemoteMcpTransport, McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { McpEntity } from '../entities/mcp.entity';
 
 const ALLOWLIST_ENV = 'LILKA_MCP_STDIO_ALLOWLIST';
@@ -30,12 +30,13 @@ type McpConfigInput = McpConfig | DeepPartial<McpEntity>;
 export class McpSecurityPolicyService {
   validateConfig(config: McpConfigInput): McpConfigInput {
     const mcpConfig = config as McpConfig;
+    const transport = normalizeMcpTransport(mcpConfig.transport);
     if (mcpConfig.transport === McpTransport.STDIO) {
       return { ...config, ...this.validateStdioConfig(mcpConfig) };
     }
 
-    if (mcpConfig.transport === McpTransport.SSE) {
-      return { ...config, ...this.validateRemoteConfig(mcpConfig) };
+    if (transport === McpTransport.STREAMABLE_HTTP) {
+      return { ...config, ...this.validateRemoteConfig({ ...mcpConfig, transport: McpTransport.STREAMABLE_HTTP }) };
     }
 
     return config;
@@ -45,7 +46,7 @@ export class McpSecurityPolicyService {
     const validated = this.validateConfig(config);
     const mcpConfig = validated as McpConfig;
 
-    if (mcpConfig.transport === McpTransport.SSE && mcpConfig.url && !this.privateNetworksAllowed()) {
+    if (isRemoteMcpTransport(mcpConfig.transport) && mcpConfig.url && !this.privateNetworksAllowed()) {
       const url = new URL(mcpConfig.url);
       await this.assertResolvedHostAllowed(url.hostname);
     }

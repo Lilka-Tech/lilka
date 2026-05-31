@@ -14,14 +14,12 @@ import { CreateTriggerUseCase } from './domain/use-cases/create-trigger.use-case
 import { DeleteTriggerUseCase } from './domain/use-cases/delete-trigger.use-case';
 import { FireCronTriggerUseCase } from './domain/use-cases/fire-cron-trigger.use-case';
 import { FireFileWatchTriggerUseCase } from './domain/use-cases/fire-file-watch-trigger.use-case';
-import { FireWebhookTriggerUseCase } from './domain/use-cases/fire-webhook-trigger.use-case';
 import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.use-case';
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
 import { TriggerRouter } from './inbound/routers/trigger.router';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
 import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-runtime-registration.adapter';
-import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
 
 @Global()
 @Module({
@@ -35,12 +33,10 @@ import { WebhookRouteAdapter } from './outbound/adapters/webhook-route.adapter';
     UpdateTriggerUseCase,
     DeleteTriggerUseCase,
     ChangeTriggerStatusUseCase,
-    FireWebhookTriggerUseCase,
     FireFileWatchTriggerUseCase,
     FireCronTriggerUseCase,
     TriggerRuntimeRegistrationAdapter,
     TaskExecutionAdapter,
-    WebhookRouteAdapter,
     {
       provide: TriggerRuntimeNotifierContract,
       useExisting: TriggerRuntimeRegistrationAdapter,

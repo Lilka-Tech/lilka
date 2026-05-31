@@ -7,6 +7,7 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 
 export interface WorkspaceAgencySummary {
   id: string;
@@ -54,14 +55,14 @@ export interface WorkspaceSkillSummary {
 export interface WorkspaceMcpSummary {
   id: string;
   name: string;
-  transport: string;
+  transport: McpTransport;
   command?: string;
   url?: string;
 }
 
 export interface WorkspaceTriggerSummary {
   id: string;
-  type: 'file-watch' | 'cron' | 'webhook';
+  type: 'file-watch' | 'cron';
   name: string | null;
   folderPath: string | null;
   agencyId: string;
@@ -71,8 +72,6 @@ export interface WorkspaceTriggerSummary {
   filePattern: string | null;
   cronExpression: string | null;
   timezone: string | null;
-  webhookSlug: string | null;
-  webhookPath: string | null;
 }
 
 export interface WorkspaceTaskSummary {
@@ -145,7 +144,7 @@ export class WorkspaceToolsMappers {
     return {
       id: mcp.id,
       name: mcp.name,
-      transport: mcp.transport,
+      transport: normalizeMcpTransport(mcp.transport) as McpTransport,
       ...(mcp.command ? { command: mcp.command } : {}),
       ...(mcp.url ? { url: mcp.url } : {}),
     };
@@ -164,8 +163,6 @@ export class WorkspaceToolsMappers {
       filePattern: trigger.filePattern ?? null,
       cronExpression: trigger.cronExpression ?? null,
       timezone: trigger.timezone ?? null,
-      webhookSlug: trigger.webhookSlug ?? null,
-      webhookPath: trigger.webhookSlug ? `/webhook/triggers/${trigger.webhookSlug}` : null,
     };
   }
 

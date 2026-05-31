@@ -95,7 +95,7 @@ describe('Architecture: no forbidden patterns', () => {
 
   it('should not use REST decorators (@Get, @Post, @Controller)', async () => {
     const srcFiles = findFilesRecursive('src/server', /\.ts$/);
-    const webhookControllers = new Set(['stripe-webhook.controller.ts', 'webhook-trigger.controller.ts']);
+    const webhookControllers = new Set(['stripe-webhook.controller.ts']);
     for (const file of srcFiles) {
       if (webhookControllers.has(file.split('/').pop() ?? '')) continue;
       const content = await Bun.file(file).text();

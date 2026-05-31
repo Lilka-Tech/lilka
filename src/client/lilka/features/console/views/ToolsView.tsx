@@ -87,11 +87,18 @@ const sectionStyle: CSSProperties = {
 };
 
 const sectionHeaderStyle: CSSProperties = {
+  width: '100%',
   padding: '12px 14px',
+  border: 0,
   borderBottom: '1px solid var(--lk-divider)',
+  background: 'transparent',
+  color: 'var(--lk-fg)',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
+  cursor: 'pointer',
+  textAlign: 'left',
+  fontFamily: 'var(--lk-ff)',
 };
 
 const cardGridStyle: CSSProperties = {
@@ -125,6 +132,7 @@ const stateBoxStyle: CSSProperties = {
 export function ToolsView() {
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(() => new Set());
   const toolsQuery = trpc.toolRouter.queryTools.useQuery();
   const groupsQuery = trpc.toolGroupRouter.queryToolGroups.useQuery();
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
@@ -141,6 +149,14 @@ export function ToolsView() {
   const hasVisibleTools = sections.length > 0;
   const hasBlockingLoadError = Boolean(loadError && !hasVisibleTools);
   const hasDegradedLoadError = Boolean(loadError && hasVisibleTools);
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroupIds((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  };
 
   return (
     <section style={rootStyle} aria-label="Tools do Console">
@@ -183,45 +199,50 @@ export function ToolsView() {
         {!isLoading && !hasBlockingLoadError && sections.length === 0 ? (
           <div style={stateBoxStyle}>Nenhuma tool encontrada.</div>
         ) : (
-          sections.map((section) => <ToolSectionView key={section.id} section={section} />)
+          sections.map((section) => (
+            <ToolSectionView key={section.id} section={section} collapsed={collapsedGroupIds.has(section.id)} onToggle={() => toggleGroup(section.id)} />
+          ))
         )}
       </div>
     </section>
   );
 }
 
-function ToolSectionView({ section }: { section: ToolSection }) {
+function ToolSectionView({ section, collapsed, onToggle }: { section: ToolSection; collapsed: boolean; onToggle: () => void }) {
   return (
     <section style={sectionStyle}>
-      <div style={sectionHeaderStyle}>
-        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+      <button type="button" style={sectionHeaderStyle} aria-expanded={!collapsed} onClick={onToggle}>
+        <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+        <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 650 }}>{section.title}</div>
           {section.description ? <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{section.description}</div> : null}
         </div>
         <Chip className="lk-mono">{section.items.length}</Chip>
-      </div>
-      <div style={cardGridStyle}>
-        {section.items.map((tool) => (
-          <article key={tool.id} style={toolCardStyle}>
-            <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', marginTop: 2, flexShrink: 0 }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-                <div className="lk-mono" style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, fontWeight: 700, overflowWrap: 'anywhere' }}>
-                  {tool.name}
+      </button>
+      {!collapsed ? (
+        <div style={cardGridStyle}>
+          {section.items.map((tool) => (
+            <article key={tool.id} style={toolCardStyle}>
+              <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', marginTop: 2, flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+                  <div className="lk-mono" style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, fontWeight: 700, overflowWrap: 'anywhere' }}>
+                    {tool.name}
+                  </div>
+                  <Chip tone={tool.isActive === false ? 'default' : 'ok'}>{tool.isActive === false ? 'inativa' : 'ativa'}</Chip>
                 </div>
-                <Chip tone={tool.isActive === false ? 'default' : 'ok'}>{tool.isActive === false ? 'inativa' : 'ativa'}</Chip>
+                <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.4, marginTop: 4, overflowWrap: 'anywhere' }}>{tool.description}</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  <Chip className="lk-mono">{tool.source}</Chip>
+                  {tool.version ? <Chip className="lk-mono">v{tool.version}</Chip> : null}
+                  {tool.parametersSchema ? <Chip>schema</Chip> : null}
+                </div>
               </div>
-              <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.4, marginTop: 4, overflowWrap: 'anywhere' }}>{tool.description}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                <Chip className="lk-mono">{tool.source}</Chip>
-                {tool.version ? <Chip className="lk-mono">v{tool.version}</Chip> : null}
-                {tool.parametersSchema ? <Chip>schema</Chip> : null}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import type { DeepPartial } from 'typeorm';
 import { createEntitySchemas } from 'typeorm-zod';
 import { z } from 'zod';
-import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { LEGACY_SSE_MCP_TRANSPORT, McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { McpEntity, McpToolSchema } from '../../domain/entities/mcp.entity';
@@ -16,7 +16,7 @@ export const McpSchemas = createEntitySchemas(McpEntity, {
 
 const CreateMcpBaseSchema = z.object({
   name: z.string().min(1),
-  transport: z.enum(McpTransport),
+  transport: z.preprocess(normalizeMcpTransport, z.enum(McpTransport)),
   command: z.string().optional(),
   args: z.array(z.string()).optional(),
   url: z.string().url().optional(),
@@ -71,6 +71,7 @@ export const DisconnectMcpSchema = z.object({
 
 export const McpToolResponseSchema = McpToolSchema;
 export const McpResponseSchema = McpSchemas.full.extend({
+  transport: z.preprocess((transport) => (transport === LEGACY_SSE_MCP_TRANSPORT ? McpTransport.STREAMABLE_HTTP : transport), z.enum(McpTransport)),
   tools: z.array(McpToolResponseSchema).optional(),
 });
 export const McpListResponseSchema = z.array(McpResponseSchema);

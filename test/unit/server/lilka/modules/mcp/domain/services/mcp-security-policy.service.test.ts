@@ -65,17 +65,17 @@ describe('McpSecurityPolicyService', () => {
   it('rejects remote MCP URLs with non-https protocols or private hosts', () => {
     const policy = new McpSecurityPolicyService();
 
-    expect(() => policy.validateConfig({ transport: McpTransport.SSE, url: 'http://example.com/sse' })).toThrow(BadRequestException);
-    expect(() => policy.validateConfig({ transport: McpTransport.SSE, url: 'https://127.0.0.1/sse' })).toThrow(BadRequestException);
-    expect(() => policy.validateConfig({ transport: McpTransport.SSE, url: 'https://[::ffff:127.0.0.1]/sse' })).toThrow(BadRequestException);
-    expect(() => policy.validateConfig({ transport: McpTransport.SSE, url: 'https://user:pass@example.com/sse' })).toThrow(BadRequestException);
-    expect(() => policy.validateConfig({ transport: McpTransport.SSE, url: 'https://metadata.internal/sse' })).toThrow(BadRequestException);
+    expect(() => policy.validateConfig({ transport: McpTransport.STREAMABLE_HTTP, url: 'http://example.com/mcp' })).toThrow(BadRequestException);
+    expect(() => policy.validateConfig({ transport: McpTransport.STREAMABLE_HTTP, url: 'https://127.0.0.1/mcp' })).toThrow(BadRequestException);
+    expect(() => policy.validateConfig({ transport: McpTransport.STREAMABLE_HTTP, url: 'https://[::ffff:127.0.0.1]/mcp' })).toThrow(BadRequestException);
+    expect(() => policy.validateConfig({ transport: McpTransport.STREAMABLE_HTTP, url: 'https://user:pass@example.com/mcp' })).toThrow(BadRequestException);
+    expect(() => policy.validateConfig({ transport: McpTransport.STREAMABLE_HTTP, url: 'https://metadata.internal/mcp' })).toThrow(BadRequestException);
   });
 
   it('rejects remote MCP hosts that resolve to private addresses', async () => {
     const policy = new McpSecurityPolicyService();
 
-    await expect(policy.validateConfigWithResolvedHost({ transport: McpTransport.SSE, url: 'https://127.0.0.1.nip.io/sse' })).rejects.toThrow(
+    await expect(policy.validateConfigWithResolvedHost({ transport: McpTransport.STREAMABLE_HTTP, url: 'https://127.0.0.1.nip.io/mcp' })).rejects.toThrow(
       'private address',
     );
   });

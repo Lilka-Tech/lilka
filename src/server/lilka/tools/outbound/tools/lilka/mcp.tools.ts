@@ -37,7 +37,7 @@ export class McpTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'List all configured MCP (Model Context Protocol) servers. ' +
-          'Returns id, name, transport type (stdio/sse) and discovered tools for each MCP. ' +
+          'Returns id, name, transport type (stdio/streamable-http) and discovered tools for each MCP. ' +
           'MCPs provide external tools that can be used by agents after connecting.',
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
@@ -51,19 +51,23 @@ export class McpTools {
         description:
           'Create a new MCP server configuration without connecting it. Two transport types: ' +
           '"stdio" (runs a local command, e.g. bunx @modelcontextprotocol/server-filesystem) or ' +
-          '"sse" (connects to an HTTP URL). For stdio, provide command and args. For sse, provide url.',
+          '"streamable-http" (connects to a remote MCP HTTP URL). For stdio, provide command and args. For streamable-http, provide url.',
         parametersSchema: {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'Identifier name for the MCP (e.g. "filesystem", "github")' },
-            transport: { type: 'string', enum: ['stdio', 'sse'], description: 'Transport type: "stdio" (local command) or "sse" (HTTP)' },
+            transport: {
+              type: 'string',
+              enum: ['stdio', 'streamable-http'],
+              description: 'Transport type: "stdio" (local command) or "streamable-http" (remote HTTP)',
+            },
             command: { type: 'string', description: 'Command to execute (for stdio). Examples: "bunx", "node"' },
             args: {
               type: 'array',
               items: { type: 'string' },
               description: 'Command arguments (for stdio). Example: ["@modelcontextprotocol/server-filesystem", "/tmp"]',
             },
-            url: { type: 'string', description: 'SSE server URL (for sse). Example: "http://localhost:3001/sse"' },
+            url: { type: 'string', description: 'Remote MCP URL (for streamable-http). Example: "https://mcp.example.com/mcp"' },
             envData: {
               type: 'object',
               additionalProperties: { type: 'string' },
@@ -100,10 +104,10 @@ export class McpTools {
           properties: {
             id: { type: 'string', description: 'ID of the MCP to update' },
             name: { type: 'string', description: 'New name' },
-            transport: { type: 'string', enum: ['stdio', 'sse'], description: 'New transport type' },
+            transport: { type: 'string', enum: ['stdio', 'streamable-http'], description: 'New transport type' },
             command: { type: 'string', description: 'New command (for stdio)' },
             args: { type: 'array', items: { type: 'string' }, description: 'New arguments (for stdio)' },
-            url: { type: 'string', description: 'New URL (for sse)' },
+            url: { type: 'string', description: 'New URL (for streamable-http)' },
             envData: { type: 'object', additionalProperties: { type: 'string' }, description: 'New environment variables' },
           },
           required: ['id'],

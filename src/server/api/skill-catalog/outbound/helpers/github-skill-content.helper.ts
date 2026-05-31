@@ -43,10 +43,7 @@ export class GithubSkillContentHelper {
     if (rawContent) return rawContent;
 
     try {
-      const data = await this.httpClient.getJson<GitHubContentResponse>(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${path}`,
-        { ref: branch },
-      );
+      const data = await this.httpClient.getJson<GitHubContentResponse>(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, { ref: branch });
       if (!data?.content || data.encoding !== 'base64') return null;
       return Buffer.from(data.content.replace(/\n/g, ''), 'base64').toString('utf8');
     } catch {

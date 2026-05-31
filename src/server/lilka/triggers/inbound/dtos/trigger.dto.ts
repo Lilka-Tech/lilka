@@ -35,13 +35,6 @@ const NullableFilePatternSchema = z
     { message: 'Invalid regular expression' },
   );
 
-const WebhookSlugSchema = z
-  .string()
-  .min(3)
-  .max(80)
-  .regex(/^[a-z0-9][a-z0-9-_]*$/u, 'Use lowercase letters, numbers, hyphens or underscores')
-  .optional();
-
 const FileWatchCreateSchema = z.object({
   type: z.literal(TriggerType.FILE_WATCH),
   name: z.string().min(1).optional(),
@@ -62,16 +55,7 @@ const CronCreateSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-const WebhookCreateSchema = z.object({
-  type: z.literal(TriggerType.WEBHOOK),
-  name: z.string().min(1).optional(),
-  webhookSlug: WebhookSlugSchema,
-  webhookSecret: z.string().min(1).optional(),
-  agencyId: z.uuid(),
-  isActive: z.boolean().default(true),
-});
-
-export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreateSchema, CronCreateSchema, WebhookCreateSchema]);
+export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreateSchema, CronCreateSchema]);
 
 export const UpdateTriggerSchema = z
   .object({
@@ -86,8 +70,6 @@ export const UpdateTriggerSchema = z
     filePattern: NullableFilePatternSchema,
     cronExpression: z.string().nullable().optional(),
     timezone: z.string().nullable().optional(),
-    webhookSlug: WebhookSlugSchema.nullable().optional(),
-    webhookSecret: z.string().min(1).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.type === TriggerType.CRON && data.cronExpression === undefined) {
@@ -124,9 +106,6 @@ export const TriggerResponseSchema = z.object({
   filePattern: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
   timezone: z.string().nullable().optional(),
-  webhookSlug: z.string().nullable().optional(),
-  webhookSecret: z.string().nullable().optional(),
-  webhookPath: z.string().nullable().optional(),
 });
 
 export const TriggerListResponseSchema = TriggerResponseSchema.array();
@@ -150,9 +129,6 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     filePattern: entity.filePattern ?? null,
     cronExpression: entity.cronExpression ?? null,
     timezone: entity.timezone ?? null,
-    webhookSlug: entity.webhookSlug ?? null,
-    webhookSecret: entity.webhookSecret ?? null,
-    webhookPath: entity.webhookSlug ? `/webhook/triggers/${entity.webhookSlug}` : null,
   };
 }
 

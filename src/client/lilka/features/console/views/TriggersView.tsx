@@ -12,11 +12,10 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { config } from '@/client/lilka/config';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 
-type TriggerType = 'file-watch' | 'cron' | 'webhook';
+type TriggerType = 'file-watch' | 'cron';
 type WatchMode = 'file-edit' | 'folder-add-edit';
 
 interface TriggerFormState {
@@ -29,8 +28,6 @@ interface TriggerFormState {
   filePattern: string;
   cronExpression: string;
   timezone: string;
-  webhookSlug: string;
-  webhookSecret: string;
 }
 
 const splitStyle: CSSProperties = {
@@ -100,14 +97,6 @@ const labelStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   textTransform: 'uppercase',
 };
-
-const helperStyle: CSSProperties = {
-  fontSize: 11.5,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg-3)',
-};
-
-const webhookBaseUrl = config.trpcUrl.replace(/\/trpc\/?$/u, '');
 
 export function TriggersView() {
   const utils = trpc.useUtils();
@@ -203,12 +192,10 @@ export function TriggersView() {
     updateTrigger.mutate({ id: selected.id, ...payload } as never);
   };
 
-  const endpoint = form.webhookSlug.trim() ? `${webhookBaseUrl}/webhook/triggers/${form.webhookSlug.trim()}` : null;
-
   return (
     <>
       <TopBar
-        title={<TopBarTitle icon="Bolt" title="Triggers" subtitle="Disparos por arquivo, cron e webhook." />}
+        title={<TopBarTitle icon="Bolt" title="Triggers" subtitle="Disparos por arquivo e cron." />}
         right={
           <>
             <Button size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={() => void utils.triggerRouter.queryTriggers.invalidate()}>
@@ -226,7 +213,7 @@ export function TriggersView() {
           <div style={railListStyle}>
             {statusMessage && <div style={{ color: 'var(--lk-ok)', fontSize: 12, padding: '0 2px' }}>{statusMessage}</div>}
             {triggers.length === 0 && !isCreating ? (
-              <EmptyState icon={Bolt} title="Nenhum trigger" description="Crie um trigger para disparar uma agência por arquivo, cron ou webhook." />
+              <EmptyState icon={Bolt} title="Nenhum trigger" description="Crie um trigger para disparar uma agência por arquivo ou cron." />
             ) : (
               triggers.map((trigger) => {
                 const active = trigger.id === selectedId && !isCreating;
@@ -278,7 +265,6 @@ export function TriggersView() {
                   <select value={form.type} onChange={(event) => setFormValue(setForm, 'type', event.target.value as TriggerType)} style={inputStyle}>
                     <option value="file-watch">Arquivo/Pasta</option>
                     <option value="cron">Cron</option>
-                    <option value="webhook">Webhook</option>
                   </select>
                 </Field>
               </div>
@@ -354,34 +340,6 @@ export function TriggersView() {
                 </>
               )}
 
-              {form.type === 'webhook' && (
-                <>
-                  <Field label="Slug">
-                    <input
-                      value={form.webhookSlug}
-                      onChange={(event) => setFormValue(setForm, 'webhookSlug', slugify(event.target.value))}
-                      style={inputStyle}
-                      placeholder="pedido-criado"
-                    />
-                  </Field>
-                  <Field label="Segredo">
-                    <input
-                      value={form.webhookSecret}
-                      onChange={(event) => setFormValue(setForm, 'webhookSecret', event.target.value)}
-                      style={inputStyle}
-                      placeholder="Opcional"
-                    />
-                  </Field>
-                  {endpoint && (
-                    <div style={{ ...panelStyle, background: 'var(--lk-bg-2)', display: 'grid', gap: 8 }}>
-                      <span style={labelStyle}>Endpoint</span>
-                      <code style={{ fontSize: 12, color: 'var(--lk-fg)', wordBreak: 'break-all' }}>{endpoint}</code>
-                      <span style={helperStyle}>Use POST e envie o segredo no header x-lilka-webhook-secret, na query secret ou no corpo.</span>
-                    </div>
-                  )}
-                </>
-              )}
-
               {formError && <p style={{ margin: 0, color: 'var(--lk-err)', fontSize: 12 }}>{formError}</p>}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -420,7 +378,6 @@ export function TriggersView() {
               <SummaryLine label="Tipo" value={typeLabel(form.type)} />
               <SummaryLine label="Disparo" value={triggerDescription(form)} />
               <SummaryLine label="Status" value={form.isActive ? 'Ativo' : 'Pausado'} />
-              {form.type === 'webhook' && endpoint && <SummaryLine label="Endpoint" value={endpoint} />}
             </aside>
           </section>
         ) : (
@@ -478,8 +435,6 @@ function emptyForm(agencyId = ''): TriggerFormState {
     filePattern: '',
     cronExpression: '0 9 * * 1-5',
     timezone: 'America/Sao_Paulo',
-    webhookSlug: '',
-    webhookSecret: '',
   };
 }
 
@@ -494,8 +449,6 @@ function formFromTrigger(trigger: TriggerResponse): TriggerFormState {
     filePattern: trigger.filePattern ?? '',
     cronExpression: trigger.cronExpression ?? '',
     timezone: trigger.timezone ?? '',
-    webhookSlug: trigger.webhookSlug ?? '',
-    webhookSecret: trigger.webhookSecret ?? '',
   };
 }
 
@@ -515,8 +468,6 @@ function buildPayload(form: TriggerFormState) {
       filePattern: form.filePattern.trim() || undefined,
       cronExpression: null,
       timezone: null,
-      webhookSlug: null,
-      webhookSecret: null,
     };
   }
   if (form.type === 'cron') {
@@ -530,21 +481,9 @@ function buildPayload(form: TriggerFormState) {
       filePattern: null,
       cronExpression,
       timezone: form.timezone.trim() || null,
-      webhookSlug: null,
-      webhookSecret: null,
     };
   }
-  return {
-    ...base,
-    folderPath: null,
-    watchForAdditions: false,
-    watchForModifications: false,
-    filePattern: null,
-    cronExpression: null,
-    timezone: null,
-    webhookSlug: form.webhookSlug.trim() || undefined,
-    webhookSecret: form.webhookSecret.trim() || undefined,
-  };
+  return null;
 }
 
 function setFormValue<TKey extends keyof TriggerFormState>(
@@ -557,26 +496,16 @@ function setFormValue<TKey extends keyof TriggerFormState>(
 
 function typeLabel(type: TriggerType): string {
   if (type === 'cron') return 'Cron';
-  if (type === 'webhook') return 'Webhook';
   return 'Arquivo/Pasta';
 }
 
 function iconForType(type: TriggerType): IconName {
   if (type === 'cron') return 'Clock';
-  if (type === 'webhook') return 'Web';
   return 'Folder';
 }
 
 function triggerDescription(form: TriggerFormState): string {
   if (form.type === 'cron') return form.cronExpression || 'Cron não definido';
-  if (form.type === 'webhook') return form.webhookSlug ? `/webhook/triggers/${form.webhookSlug}` : 'Webhook sem slug';
   if (form.watchMode === 'file-edit') return `Edição em ${form.folderPath || 'arquivo/pasta não definido'}`;
   return `Adição ou edição em ${form.folderPath || 'pasta não definida'}`;
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]+/gu, '-')
-    .replace(/^-+|-+$/gu, '');
 }
