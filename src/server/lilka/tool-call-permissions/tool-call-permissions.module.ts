@@ -9,6 +9,6 @@ import { ToolCallPermissionRouter } from './inbound/routers/tool-call-permission
 @Module({
   imports: [TypeOrmModule.forFeature([ToolCallPermissionEntity])],
   providers: [ToolCallPermissionRepository, GiveToolCallPermissionUseCase, RemoveToolCallPermissionUseCase, ToolCallPermissionRouter],
-  exports: [TypeOrmModule, ToolCallPermissionRepository, GiveToolCallPermissionUseCase, RemoveToolCallPermissionUseCase],
+  exports: [TypeOrmModule, GiveToolCallPermissionUseCase],
 })
 export class ToolCallPermissionsModule {}

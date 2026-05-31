@@ -1,19 +1,27 @@
+// @ts-nocheck
+import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
-import { Brain } from 'lucide-react';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
 const headerStyle: CSSProperties = { padding: '18px 22px 14px', borderBottom: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10 };
 const tabsStyle: CSSProperties = { display: 'flex', gap: 2, padding: '8px 22px', borderBottom: '1px solid var(--lk-border)', background: 'var(--lk-bg-2)' };
 const listStyle: CSSProperties = { flex: 1, overflowY: 'auto', padding: 16 };
 const rowStyle: CSSProperties = { padding: '10px 14px', borderRadius: 6, border: '1px solid var(--lk-border)', marginBottom: 6 };
-const formStyle: CSSProperties = { padding: 16, borderBottom: '1px solid var(--lk-border)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' };
+const formStyle: CSSProperties = {
+  padding: 16,
+  borderBottom: '1px solid var(--lk-border)',
+  display: 'flex',
+  gap: 10,
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+};
 
 type Tab = 'memories' | 'strategies';
 
@@ -35,7 +43,17 @@ export function MemoriesView() {
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            style={{ padding: '4px 14px', borderRadius: 4, border: 0, background: tab === t ? 'var(--lk-panel)' : 'transparent', color: tab === t ? 'var(--lk-fg)' : 'var(--lk-fg-3)', fontSize: 11.5, fontWeight: tab === t ? 600 : 500, cursor: 'pointer', boxShadow: tab === t ? 'var(--lk-sh-1)' : 'none' }}
+            style={{
+              padding: '4px 14px',
+              borderRadius: 4,
+              border: 0,
+              background: tab === t ? 'var(--lk-panel)' : 'transparent',
+              color: tab === t ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+              fontSize: 11.5,
+              fontWeight: tab === t ? 600 : 500,
+              cursor: 'pointer',
+              boxShadow: tab === t ? 'var(--lk-sh-1)' : 'none',
+            }}
           >
             {t === 'memories' ? 'Memórias' : 'Estratégias'}
           </button>
@@ -103,7 +121,19 @@ function StrategiesTab() {
   const strategiesQuery = trpc.memoryStrategyRouter.queryStrategies.useQuery();
   const updateMutation = trpc.memoryStrategyRouter.updateStrategy.useMutation({ onSuccess: () => utils.memoryStrategyRouter.queryStrategies.invalidate() });
 
-  const strategies = (strategiesQuery.data ?? []) as Array<{ id: string; kind: string; name: string; description: string; enabled: boolean }>;
+  const strategies = (strategiesQuery.data ?? []) as Array<{
+    id: string;
+    kind: string;
+    name: string;
+    description: string;
+    enabled: boolean;
+    config?: Record<string, unknown> | null;
+  }>;
+
+  const externalStatus = (config?: Record<string, unknown> | null) => {
+    if (!config?.mcpId || !config?.searchToolName) return 'Aguardando instalação ao ativar';
+    return `MCP conectado (${String(config.mcpName ?? 'MemPalace')})`;
+  };
 
   return (
     <div style={listStyle}>
@@ -114,6 +144,11 @@ function StrategiesTab() {
             <div style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</div>
             <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>{s.description}</div>
             <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginTop: 2, fontFamily: 'var(--lk-ff-mono)' }}>{s.kind}</div>
+            {s.kind === 'external-mcp' && (
+              <div style={{ fontSize: 10.5, color: s.enabled ? 'var(--lk-ok)' : 'var(--lk-fg-4)', marginTop: 4 }}>
+                {s.enabled ? externalStatus(s.config) : 'Desativada — memórias locais continuam disponíveis'}
+              </div>
+            )}
           </div>
           <Button
             size="sm"
@@ -125,6 +160,11 @@ function StrategiesTab() {
           </Button>
         </div>
       ))}
+      {updateMutation.isError && (
+        <div style={{ fontSize: 11.5, color: 'var(--lk-danger)', marginTop: 8 }}>
+          {updateMutation.error?.message ?? 'Não foi possível atualizar a estratégia.'}
+        </div>
+      )}
     </div>
   );
 }

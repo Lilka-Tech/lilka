@@ -47,8 +47,8 @@ export function MessagesList({ conversation, streaming, agencySteps }: MessagesL
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const assistantEntry = useMemo(
-    () => buildEntry({ id: conversation.targetId, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
-    [conversation.targetId, conversation.targetName, conversation.kind],
+    () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
+    [conversation.id, conversation.targetId, conversation.targetName, conversation.kind],
   );
 
   const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);

@@ -168,13 +168,14 @@ function AppShellRoutes() {
               }
             />
             <Route
-              path="/chat/*"
+              path="/studio/*"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo Chat" message="Preparando conversas e contexto." />}>
+                <Suspense fallback={<RouteFallback title="Abrindo Studio" message="Preparando conversas e contexto." />}>
                   <ChatPage />
                 </Suspense>
               }
             />
+            <Route path="/chat/*" element={<Navigate to="/studio" replace />} />
             <Route
               path="/share/:token"
               element={

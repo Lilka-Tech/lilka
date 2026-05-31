@@ -21,13 +21,15 @@ export const PublishAgencyInputSchema = z.object({
 });
 export type PublishAgencyInput = z.infer<typeof PublishAgencyInputSchema>;
 
-export const AgencyCatalogEntryOutputSchema = z.object({
+export const AgencyCatalogEntryIdInputSchema = z.string();
+export type AgencyCatalogEntryIdInput = z.infer<typeof AgencyCatalogEntryIdInputSchema>;
+
+export const AgencyCatalogListingOutputSchema = z.object({
   id: z.string(),
   ref: z.string(),
   name: z.string(),
   description: z.string(),
   type: z.string(),
-  packageJson: z.record(z.string(), z.unknown()),
   version: z.string().nullable(),
   publisherId: z.string(),
   price: z.number(),
@@ -37,8 +39,16 @@ export const AgencyCatalogEntryOutputSchema = z.object({
   downloadCount: z.number(),
 });
 
+export const AgencyPackageArtifactOutputSchema = z.object({
+  packageJson: z.record(z.string(), z.unknown()),
+});
+
+export const AgencyCatalogEntryOutputSchema = AgencyCatalogListingOutputSchema.extend({
+  artifact: AgencyPackageArtifactOutputSchema,
+});
+
 export const BrowseAgencyCatalogOutputSchema = z.object({
-  entries: z.array(AgencyCatalogEntryOutputSchema),
+  entries: z.array(AgencyCatalogListingOutputSchema),
   total: z.number(),
   page: z.number(),
 });

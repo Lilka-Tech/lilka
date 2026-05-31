@@ -6,6 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
+import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 
 const MCP_CONNECTION_TIMEOUT_MS = 30_000;
 type McpClientTransport = StdioClientTransport | StreamableHTTPClientTransport;
@@ -18,6 +19,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   constructor(
     @InjectPinoLogger(McpConnectionAdapter.name)
     private readonly logger: PinoLogger,
+    private readonly securityPolicy: McpSecurityPolicyService,
   ) {}
 
   async connect(mcp: McpEntity): Promise<McpDiscoveredTool[]> {
@@ -86,7 +88,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
       await this.disconnect(mcp.id);
     }
 
-    const transport = this.createTransport(mcp);
+    const transport = await this.createTransport(mcp);
     if (!transport) {
       throw new InternalServerErrorException(`Invalid configuration for MCP ${mcp.name}`);
     }
@@ -136,15 +138,17 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }));
   }
 
-  private createTransport(mcp: McpEntity): McpClientTransport | null {
-    if (mcp.transport === 'stdio' && mcp.command) {
-      const args = mcp.args || [];
-      const env = { ...process.env, ...(mcp.envData || {}) } as Record<string, string>;
-      return new StdioClientTransport({ command: mcp.command, args, env });
+  private async createTransport(mcp: McpEntity): Promise<McpClientTransport | null> {
+    const config = (await this.securityPolicy.validateConfigWithResolvedHost(mcp)) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
+
+    if (config.transport === 'stdio' && config.command) {
+      const args = config.args || [];
+      const env = this.securityPolicy.buildStdioEnvironment(config.envData);
+      return new StdioClientTransport({ command: config.command, args, env });
     }
 
-    if (mcp.transport === 'sse' && mcp.url) {
-      return new StreamableHTTPClientTransport(new URL(mcp.url));
+    if (config.transport === 'sse' && config.url) {
+      return new StreamableHTTPClientTransport(new URL(config.url));
     }
 
     this.logger.error({ mcpId: mcp.id }, 'Invalid MCP transport configuration');

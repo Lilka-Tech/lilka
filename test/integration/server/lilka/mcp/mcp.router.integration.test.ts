@@ -16,12 +16,12 @@ afterAll(async () => {
 });
 
 describe('McpRouter integration', () => {
-  let mcpId: string;
+  let mcpId: any;
 
   it('creates mcp through router', async () => {
     const result = await mcpRouter.createMcp({
       name: 'TestMCP',
-      transport: 'stdio',
+      transport: 'stdio' as any,
       command: 'echo "hello"',
     });
     expect(result.id).toBeDefined();

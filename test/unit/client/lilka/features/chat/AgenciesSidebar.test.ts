@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+
+type AgencyResponse = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+};
 
 /**
  * Unit tests for AgenciesSidebar component logic.

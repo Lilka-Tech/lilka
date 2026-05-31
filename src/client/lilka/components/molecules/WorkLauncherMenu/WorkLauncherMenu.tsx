@@ -15,6 +15,10 @@ export interface WorkLauncherMenuProps {
   disabled?: boolean;
 }
 
+type LauncherEntry =
+  | { kind: 'agent'; id: string; name: string; emoji?: string | null; description?: string | null; raw: AgentResponse }
+  | { kind: 'agency'; id: string; name: string; emoji?: string | null; description?: string | null; steps: unknown[]; raw: AgencyResponse };
+
 const panelStyle: CSSProperties = {
   position: 'absolute',
   top: 'calc(100% + 6px)',
@@ -50,11 +54,30 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
 
   const normalizedQuery = query.trim().toLowerCase();
-  const agents = useMemo(() => {
-    return (agentsQuery.data ?? []).filter((agent) => matches(`${agent.name} ${agent.description ?? ''}`, normalizedQuery));
+  const agents = useMemo<LauncherEntry[]>(() => {
+    return ((agentsQuery.data ?? []) as AgentResponse[])
+      .map((agent) => ({
+        kind: 'agent' as const,
+        id: readString(agent.id),
+        name: readString(agent.name),
+        emoji: readNullableString(agent.emoji),
+        description: readNullableString(agent.description),
+        raw: agent,
+      }))
+      .filter((agent) => matches(`${agent.name} ${agent.description ?? ''}`, normalizedQuery));
   }, [agentsQuery.data, normalizedQuery]);
-  const agencies = useMemo(() => {
-    return (agenciesQuery.data ?? []).filter((agency) => matches(`${agency.name} ${agency.description ?? ''}`, normalizedQuery));
+  const agencies = useMemo<LauncherEntry[]>(() => {
+    return ((agenciesQuery.data ?? []) as AgencyResponse[])
+      .map((agency) => ({
+        kind: 'agency' as const,
+        id: readString(agency.id),
+        name: readString(agency.name),
+        emoji: readNullableString(agency.emoji),
+        description: readNullableString(agency.description),
+        steps: Array.isArray(agency.steps) ? agency.steps : [],
+        raw: agency,
+      }))
+      .filter((agency) => matches(`${agency.name} ${agency.description ?? ''}`, normalizedQuery));
   }, [agenciesQuery.data, normalizedQuery]);
   const isLoading = mode === 'chat' ? agentsQuery.isLoading : agenciesQuery.isLoading;
   const entries = mode === 'chat' ? agents : agencies;
@@ -97,8 +120,8 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
                   key={entry.id}
                   role="menuitem"
                   onClick={() => {
-                    if (mode === 'chat') onStartChat(entry as AgentResponse);
-                    else onStartTask(entry as AgencyResponse);
+                    if (entry.kind === 'agent') onStartChat(entry.raw);
+                    else onStartTask(entry.raw);
                     setOpen(false);
                     setQuery('');
                   }}
@@ -110,7 +133,7 @@ export function WorkLauncherMenu({ onStartChat, onStartTask, disabled = false }:
                       {entry.name}
                     </div>
                     <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {mode === 'chat' ? entry.description || 'Agente' : formatStepCount((entry as AgencyResponse).steps?.length ?? 0)}
+                      {entry.kind === 'agent' ? entry.description || 'Agente' : formatStepCount(entry.steps.length)}
                     </div>
                   </div>
                 </button>
@@ -135,6 +158,14 @@ function formatStepCount(count: number): string {
 function matches(value: string, query: string): boolean {
   if (!query) return true;
   return value.toLowerCase().includes(query);
+}
+
+function readString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function readNullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
 }
 
 function modeStyle(active: boolean): CSSProperties {

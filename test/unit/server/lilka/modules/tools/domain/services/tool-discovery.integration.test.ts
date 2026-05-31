@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/domain/services/workspace-tool-dispatcher.service';
 import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { DirToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/dir.config';
-import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-ops.config';
-import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-read.config';
-import { FileWriteToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-write.config';
-import { HttpToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
-import { GitToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git.tool';
+import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
+import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
+import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
+import { FileWriteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-write.tools';
+import { HttpToolsProvider } from '@/server/lilka/tools/outbound/tools/system/general/http.tools';
+import { GitToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git.tools';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class MockHttpToolsProvider {
@@ -50,13 +50,13 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
   const fileReadProvider = new FileReadToolsProvider(fileValidator);
 
   const registry = new ToolRegistryAdapter(
-    createPinoLoggerMock() as any,
     new MockHttpToolsProvider() as unknown as HttpToolsProvider,
     new MockFileOpsToolsProvider() as unknown as FileOpsToolsProvider,
     fileReadProvider,
     new MockFileWriteToolsProvider() as unknown as FileWriteToolsProvider,
     new MockDirToolsProvider() as unknown as DirToolsProvider,
     new MockGitToolsProvider() as unknown as GitToolsProvider,
+    { build: () => ({}) } as any,
   );
   const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry);
   const mcpToolClient = {

@@ -23,6 +23,6 @@ import { NodeCronScheduleAdapter } from './outbound/adapters/node-cron-schedule.
       useExisting: CronJobManagerService,
     },
   ],
-  exports: [CronJobRegistryContract, RegisterCronJobUseCase, UpdateCronJobUseCase, UnregisterCronJobUseCase],
+  exports: [CronJobRegistryContract],
 })
 export class SchedulerModule {}

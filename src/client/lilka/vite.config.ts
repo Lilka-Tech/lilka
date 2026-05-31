@@ -32,20 +32,26 @@ const config = defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
+      '/api/trpc': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
     },
   },
   optimizeDeps: {
-    include: [
-      'monaco-editor',
-      'monaco-editor/esm/vs/language/json/jsonMode',
-      'monaco-editor/esm/vs/language/typescript/tsMode',
-      'monaco-editor/esm/vs/basic-languages/typescript/typescript',
-      'monaco-editor/esm/vs/basic-languages/javascript/javascript',
-    ],
+    exclude: ['monaco-editor'],
   },
   build: {
     outDir: '../../../dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('monaco-editor')) return 'monaco-editor';
+        },
+      },
+    },
   },
 });
 

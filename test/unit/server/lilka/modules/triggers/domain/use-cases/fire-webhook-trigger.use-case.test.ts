@@ -11,7 +11,7 @@ describe('FireWebhookTriggerUseCase', () => {
       {
         findByWebhookSlug: async () => ({
           id: 'trigger-1',
-          type: 'webhook',
+          type: 'webhook' as any,
           name: 'Deploy',
           agencyId: 'agency-1',
           isActive: true,
@@ -20,7 +20,7 @@ describe('FireWebhookTriggerUseCase', () => {
       } as any,
       {
         createAgencyTask: async (agencyId: string, input: string) => {
-          createdTask = { type: 'agency', agencyId, input };
+          createdTask = { type: 'agency' as any, agencyId, input };
           return [{ id: 'task-1' }, null];
         },
       } as any,
@@ -40,7 +40,7 @@ describe('FireWebhookTriggerUseCase', () => {
       {
         findByWebhookSlug: async () => ({
           id: 'trigger-1',
-          type: 'webhook',
+          type: 'webhook' as any,
           agencyId: 'agency-1',
           isActive: true,
           webhookSecret: 'secret',

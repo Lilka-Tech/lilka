@@ -72,6 +72,8 @@ interface CodeGitStatusSnapshot {
   ignoredPaths: string[];
 }
 
+type ClientGitStatusResponse = CodeGitStatusSnapshot;
+
 function isSpecsNode(node: FileNode): boolean {
   return node.isDirectory && node.name === '.specs';
 }
@@ -82,6 +84,11 @@ function isAiSpecFile(node: FileNode): boolean {
 
 function iconColorForStatus(status: GitTreeStatus | null, fallback: string): string {
   return status?.kind === 'ignored' ? 'var(--lk-fg-4)' : fallback;
+}
+
+function GitStatusSlot({ status }: { status: GitTreeStatus | null }) {
+  if (status) return <WorkspaceGitStatusBadge status={status} compact />;
+  return <span aria-hidden="true" style={{ width: 14, flexShrink: 0 }} />;
 }
 
 function startFileDrag(event: DragEvent<HTMLElement>, node: FileNode): void {
@@ -121,8 +128,6 @@ function FileRow({
 }: FileRowProps) {
   const pad = treeRowPaddingLeft(depth);
   const gitStatus = statusForPath(node.path, node.isDirectory);
-  const ignored = gitStatus?.kind === 'ignored';
-  const statusBackground = gitStatus && !ignored ? `color-mix(in srgb, ${gitStatus.color} 10%, transparent)` : 'transparent';
 
   if (node.isDirectory) {
     const accent = isSpecsNode(node);
@@ -145,8 +150,7 @@ function FileRow({
             gap: 4,
             padding: `3px 6px 3px ${pad}px`,
             border: 0,
-            borderLeft: gitStatus ? `2px solid ${gitStatus.color}` : '2px solid transparent',
-            background: statusBackground,
+            background: 'transparent',
             cursor: 'pointer',
             color: rowColor,
             fontFamily: 'inherit',
@@ -154,6 +158,7 @@ function FileRow({
             minHeight: 22,
           }}
         >
+          <GitStatusSlot status={gitStatus} />
           <Icon
             name="ChevR"
             size="sm"
@@ -172,7 +177,6 @@ function FileRow({
             color={iconColorForStatus(gitStatus, accent ? 'var(--lk-accent)' : 'var(--lk-fg-3)')}
           />
           <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
-          {gitStatus && <WorkspaceGitStatusBadge status={gitStatus} />}
         </button>
         {children.map((child) => (
           <FileRow
@@ -210,8 +214,7 @@ function FileRow({
         gap: 4,
         padding: `3px 6px 3px ${treeRowPaddingLeft(depth, TREE_FILE_ICON_OFFSET)}px`,
         border: 0,
-        borderLeft: gitStatus ? `2px solid ${gitStatus.color}` : '2px solid transparent',
-        background: active ? 'var(--lk-panel)' : statusBackground,
+        background: active ? 'var(--lk-panel)' : 'transparent',
         cursor: 'pointer',
         color: rowColor,
         fontSize: 12,
@@ -220,6 +223,7 @@ function FileRow({
       disabled={gitStatus?.kind === 'deleted'}
       title={gitStatus?.kind === 'deleted' ? `${node.name} (${gitStatus.title})` : node.name}
     >
+      <GitStatusSlot status={gitStatus} />
       <FileSystemIconGlyph
         icon={fileIconFor(node.name, false, false)}
         resolvedIcon={resolvedIconForPath(node.path)}
@@ -239,7 +243,6 @@ function FileRow({
         {node.name}
       </span>
       {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 9, height: 9 }} />}
-      {gitStatus && <WorkspaceGitStatusBadge status={gitStatus} />}
     </button>
   );
 }
@@ -290,7 +293,7 @@ export function CodeExplorer({ refreshToken = 0 }: CodeExplorerProps) {
       setGitStatusSnapshot(null);
       return;
     }
-    const status = await trpcClient.gitRouter.status.query({ cwd: projectRoot });
+    const status = (await trpcClient.gitStatusRouter.queryGitStatus.query({ cwd: projectRoot })) as unknown as ClientGitStatusResponse;
     setGitStatusSnapshot({
       root: status.root,
       entries: status.entries,

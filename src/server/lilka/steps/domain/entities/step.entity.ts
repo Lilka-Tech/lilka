@@ -17,7 +17,11 @@ export class StepEntity {
   @ZodColumn({ type: 'uuid' }, UuidSchema)
   agencyId!: UUID;
 
-  @ManyToOne(() => AgencyEntity, { onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => AgencyEntity,
+    (agency) => agency.steps,
+    { onDelete: 'CASCADE' },
+  )
   @JoinColumn({ name: 'agencyId' })
   agency!: Relation<AgencyEntity>;
 

@@ -8,12 +8,12 @@ function makeValidAgencyPackage(): LilkaPackage {
     manifestVersion: '1.0',
     semver: '1.0.0',
     entrypoint: { kind: 'flow', name: 'Test' },
-    type: 'agency',
+    type: 'agency' as any,
     exportedAt: new Date(),
     agency: {
       name: 'Test',
       description: 'Test',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
       steps: [
         {
           name: 'Step 1',

@@ -1,0 +1,48 @@
+import { describe, expect, it, mock } from 'bun:test';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+describe('AgentRepository', () => {
+  it('replaces tool-call permissions in a transaction when updating an agent', async () => {
+    const agent = { id: 'agent-1', name: 'Agent' } as any;
+    const agentTransactionRepository = {
+      update: mock(async () => ({ affected: 1 })),
+    };
+    const permissionTransactionRepository = {
+      create: mock((data: unknown) => data),
+      delete: mock(async () => ({ affected: 2 })),
+      save: mock(async (data: unknown) => data),
+    };
+    const manager = {
+      getRepository: mock((entity: { name: string }) => (entity.name === 'AgentEntity' ? agentTransactionRepository : permissionTransactionRepository)),
+    };
+    const transaction = mock(async (callback: (input: typeof manager) => Promise<void>) => callback(manager));
+    const agentRepository = {
+      findOne: mock(async () => agent),
+      update: mock(async () => ({ affected: 1 })),
+    };
+    const permissionRepository = {
+      manager: { transaction },
+    };
+    const repository = new AgentRepository(agentRepository as any, permissionRepository as any, createPinoLoggerMock() as any);
+
+    const result = await repository.updateAgent('agent-1' as any, {
+      name: 'Updated',
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1' },
+        { kind: ToolCallPermissionKind.MCP, mcpId: 'mcp-1' },
+      ] as any,
+    });
+
+    expect(result).toBe(agent);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(agentRepository.update).not.toHaveBeenCalled();
+    expect(agentTransactionRepository.update).toHaveBeenCalledWith('agent-1', { name: 'Updated' });
+    expect(permissionTransactionRepository.delete).toHaveBeenCalledWith({ agentId: 'agent-1' });
+    expect(permissionTransactionRepository.save).toHaveBeenCalledWith([
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.TOOL, toolId: 'tool-1', mcpId: null },
+      { agentId: 'agent-1', kind: ToolCallPermissionKind.MCP, toolId: null, mcpId: 'mcp-1' },
+    ]);
+  });
+});

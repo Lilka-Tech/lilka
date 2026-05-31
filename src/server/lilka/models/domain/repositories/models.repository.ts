@@ -65,7 +65,7 @@ export class ModelsRepository {
   async findByProvider(providerId: string): Promise<ModelEntity[]> {
     this.logger.info(`Querying models by provider ${providerId}`);
 
-    const models = await this.repo.find({ where: { provider: { id: providerId as UUID } } });
+    const models = await this.repo.find({ where: { provider: { id: providerId as UUID } }, relations: ['provider'] });
 
     this.logger.info(`Found ${models.length} models for provider ${providerId}`);
 
@@ -98,10 +98,11 @@ export class ModelsRepository {
     });
 
     const result = await this.repo.save(model);
+    const hydrated = await this.findById(result.id);
 
     this.logger.info(`Model ${result.id} created`);
 
-    return result;
+    return hydrated ?? result;
   }
 
   async update(id: string, data: ModelUpdatePayload): Promise<void> {

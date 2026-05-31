@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceIconEntity } from '../entities/appearance-icon.entity';
 
@@ -10,6 +10,7 @@ export class AppearanceIconRepository {
   constructor(
     @InjectRepository(AppearanceIconEntity)
     private readonly iconRepository: Repository<AppearanceIconEntity>,
+    private readonly dataSource: DataSource,
     @InjectPinoLogger(AppearanceIconRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -36,7 +37,7 @@ export class AppearanceIconRepository {
     return icon;
   }
 
-  async findAppearanceIconByMarketplaceId(marketplaceId: UUID): Promise<AppearanceIconEntity> {
+  async findAppearanceIconByMarketplaceId(marketplaceId: string): Promise<AppearanceIconEntity> {
     this.logger.info(`Querying appearance icon with marketplace id ${marketplaceId}`);
 
     const icon = await this.iconRepository.findOne({ where: { marketplaceId } });
@@ -46,6 +47,10 @@ export class AppearanceIconRepository {
     this.logger.info(`Appearance icon with marketplace id ${marketplaceId} found`);
 
     return icon;
+  }
+
+  async findAppearanceIconByMarketplaceIdOrNull(marketplaceId: string): Promise<AppearanceIconEntity | null> {
+    return this.iconRepository.findOne({ where: { marketplaceId } });
   }
 
   async findAppearanceIconByName(name: string): Promise<AppearanceIconEntity | null> {
@@ -61,7 +66,10 @@ export class AppearanceIconRepository {
   async findActiveAppearanceIcon(): Promise<AppearanceIconEntity> {
     this.logger.info('Querying active appearance icon');
 
-    const icon = await this.iconRepository.findOne({ where: { isActive: true } });
+    const icon = await this.iconRepository.findOne({
+      where: { isActive: true },
+      order: { updatedAt: 'DESC' },
+    });
 
     if (!icon) throw new NotFoundException(`Active appearance icon not found`);
 
@@ -95,9 +103,25 @@ export class AppearanceIconRepository {
   async deactivateAllAppearanceIcons(): Promise<void> {
     this.logger.info('Deactivating appearance icons');
 
-    const result = await this.iconRepository.update({ isActive: true }, { isActive: false });
+    const result = await this.iconRepository.createQueryBuilder().update(AppearanceIconEntity).set({ isActive: false }).execute();
 
-    this.logger.info(`Deactivated ${result.affected} appearance icons`);
+    this.logger.info(`Deactivated ${result.affected ?? 0} appearance icons`);
+  }
+
+  async activateAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
+    this.logger.info(`Activating appearance icon with id ${id}`);
+
+    const activatedIcon = await this.dataSource.transaction(async (manager) => {
+      await manager.createQueryBuilder().update(AppearanceIconEntity).set({ isActive: false }).execute();
+      await manager.update(AppearanceIconEntity, { id }, { isActive: true });
+      const icon = await manager.findOne(AppearanceIconEntity, { where: { id } });
+      if (!icon) throw new NotFoundException(`Appearance icon with id ${id} not found`);
+      return icon;
+    });
+
+    this.logger.info(`Appearance icon activated with id ${activatedIcon.id}`);
+
+    return activatedIcon;
   }
 
   async deleteAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {

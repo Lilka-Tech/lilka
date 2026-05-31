@@ -1,0 +1,26 @@
+import { Injectable } from '@nestjs/common';
+import { stepCountIs, streamText, type ToolSet } from 'ai';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import { type RunSignalEvaluationInput, SignalEvaluationAiContract } from '../../domain/contracts/signal-evaluation-ai.contract';
+
+@Injectable()
+export class SignalEvaluationAiAdapter implements SignalEvaluationAiContract {
+  constructor(private readonly aiPort: AiPort) {}
+
+  async run(input: RunSignalEvaluationInput): Promise<void> {
+    const result = streamText({
+      model: this.aiPort.getModelInstance(input.config.model as AiModelConfig),
+      system: input.config.systemPrompt,
+      messages: [{ role: 'user', content: input.userPrompt }],
+      tools: input.tools as ToolSet,
+      temperature: input.config.temperature ?? 0.3,
+      ...(input.config.reasoningEffort != null
+        ? { providerOptions: { openai: { reasoningEffort: input.config.reasoningEffort }, anthropic: { reasoningEffort: input.config.reasoningEffort } } }
+        : {}),
+      stopWhen: stepCountIs(input.maxSteps),
+    });
+
+    await result.text;
+  }
+}

@@ -1,0 +1,132 @@
+// @ts-nocheck
+import { useMemo, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
+import {
+  getActiveThemeId,
+  type LocalAppearanceTheme,
+  mapLocalAppearanceThemes,
+  mapThemeManifests,
+  type ThemeDraft,
+  themeDraftToArtifact,
+  validateThemeArtifact,
+} from './appearanceView.mappers';
+
+export function buildAppearanceThemesModel(data: unknown, activeThemeIdOverride?: string | null) {
+  const localThemes = mapLocalAppearanceThemes(data);
+  const activeThemeId = activeThemeIdOverride ?? getActiveThemeId(localThemes);
+  return {
+    activeThemeId,
+    availableThemes: mapThemeManifests(localThemes),
+    localThemes,
+  };
+}
+
+export function useAppearanceThemes() {
+  const utils = trpc.useUtils();
+  const themesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery();
+  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, {
+    placeholderData: (previous) => previous,
+  });
+  const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
+
+  const syncActiveThemeCache = (theme: { id: string; isActive?: boolean }) => {
+    utils.appearanceThemeRouter.queryActiveAppearanceTheme.setData(undefined, theme as never);
+    utils.appearanceThemeRouter.queryAppearanceThemes.setData(undefined, (current) => {
+      if (!Array.isArray(current)) return current;
+      return current.map((entry) => {
+        const id = typeof entry?.id === 'string' ? entry.id : '';
+        return { ...entry, isActive: id === theme.id };
+      });
+    });
+  };
+
+  const activateTheme = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
+    onSuccess: (theme) => {
+      syncActiveThemeCache(theme);
+      setPendingThemeId(null);
+      setMessage(`Tema "${theme.name}" selecionado.`);
+    },
+    onError: () => {
+      setPendingThemeId(null);
+    },
+  });
+  const deleteTheme = trpc.appearanceThemeRouter.deleteAppearanceTheme.useMutation({
+    onSuccess: () => {
+      void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+      void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+      setMessage('Tema deletado.');
+    },
+  });
+  const saveThemeMutation = trpc.appearanceThemeRouter.saveAppearanceTheme.useMutation({
+    onSuccess: (theme) => {
+      void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
+      void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+      setMessage(`Tema "${theme.name}" salvo.`);
+    },
+  });
+
+  const activeThemeIdFromQuery = typeof activeThemeQuery.data?.id === 'string' ? activeThemeQuery.data.id : undefined;
+  const {
+    activeThemeId: activeThemeIdFromList,
+    availableThemes,
+    localThemes,
+  } = useMemo(() => buildAppearanceThemesModel(themesQuery.data, activeThemeIdFromQuery), [themesQuery.data, activeThemeIdFromQuery]);
+  const activeThemeId = pendingThemeId ?? activeThemeIdFromQuery ?? activeThemeIdFromList;
+  const busy = activateTheme.isPending || deleteTheme.isPending || saveThemeMutation.isPending;
+
+  const selectTheme = async (id: string) => {
+    if (!id || activateTheme.isPending) return;
+    setErrorMessage(null);
+    setMessage(null);
+    setPendingThemeId(id);
+    try {
+      await activateTheme.mutateAsync({ id });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema.');
+    }
+  };
+
+  const removeTheme = async (id: string) => {
+    setErrorMessage(null);
+    setMessage(null);
+    try {
+      await deleteTheme.mutateAsync({ id });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema.');
+    }
+  };
+
+  const saveTheme = async (draft: ThemeDraft): Promise<LocalAppearanceTheme | null> => {
+    setErrorMessage(null);
+    setMessage(null);
+    const artifact = themeDraftToArtifact(draft);
+    const validationError = validateThemeArtifact(artifact);
+    if (validationError) {
+      setErrorMessage(validationError);
+      return null;
+    }
+
+    try {
+      const savedTheme = await saveThemeMutation.mutateAsync({ ...artifact, id: draft.id });
+      return mapLocalAppearanceThemes([savedTheme])[0] ?? null;
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao salvar tema.');
+      return null;
+    }
+  };
+
+  return {
+    activeThemeId,
+    availableThemes,
+    busy,
+    errorMessage,
+    isLoading: themesQuery.isLoading,
+    localThemes,
+    message,
+    removeTheme,
+    saveTheme,
+    selectTheme,
+  };
+}

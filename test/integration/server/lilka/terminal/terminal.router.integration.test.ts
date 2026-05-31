@@ -62,7 +62,7 @@ describe('TerminalRouter integration', () => {
       rows: 30,
     });
 
-    const result = terminalRouter.subscribe({ sessionId });
+    const result = terminalRouter.subscribe({ sessionId }, {} as any);
     expect(result).toBeDefined();
 
     const deleteResult = await terminalRouter.destroySession({ sessionId });

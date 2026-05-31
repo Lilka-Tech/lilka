@@ -42,6 +42,7 @@ function createInMemoryProjectRepositoryWithDefaults() {
         visibility: data.visibility ?? ProjectVisibility.PRIVATE,
         ownerId: data.ownerId ?? null,
         inviteCode: data.inviteCode ?? crypto.randomUUID().slice(0, 8),
+        remoteVersion: data.remoteVersion ?? 0,
         createdAt: now,
         updatedAt: now,
       };

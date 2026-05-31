@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { Store } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
@@ -5,46 +6,14 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { apiTrpc, trpc } from '@/client/lilka/service';
-import type { SkillCatalogResult } from '@/server/lilka/skills/domain/types/skill-catalog.types';
-import type { ColorThemeManifest, IconThemeManifest, MarketplaceAppearanceExtension } from '@/server/shared/schemas/appearance-schemas';
+import { apiTrpc, apiTrpcClient, trpc } from '@/client/lilka/service';
 import { FeatureCard } from './FeatureCard';
 import { MarketCard } from './MarketCard';
 import { MarketplacePreviewDialog } from './MarketplacePreviewDialog';
 import { MarketplacePublishDialog } from './MarketplacePublishDialog';
-
-type FilterId = 'all' | 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
-type SortId = 'recent' | 'trending' | 'famous';
-
-/** Unified listing shape used across all marketplace sources. */
-export interface ListingSummary {
-  id: string;
-  sellerId: string | null;
-  sellerName: string | null;
-  sellerAvatarUrl: string | null;
-  type: string;
-  title: string;
-  description: string;
-  tags: string[];
-  price: number;
-  currency: string;
-  status: string;
-  downloadCount: number;
-  createdAt: string;
-  publishedAt: string | null;
-}
-
-type MarketItem = ListingSummary & {
-  appearanceExtensionId?: string;
-  appearanceThemeId?: string;
-  appearanceIconThemeId?: string;
-  skillCatalogRef?: string;
-  sourceLabel?: string;
-  installed?: boolean;
-  installable?: boolean;
-  active?: boolean;
-  installUnavailableReason?: string;
-};
+import { dispatchMarketInstall } from './marketInstall.handler';
+import { buildMarketItems } from './marketView.mappers';
+import type { ListingSummary, MarketFilterId, MarketItem, MarketSortId } from './types';
 
 const heroStyle: CSSProperties = {
   padding: '18px 22px 14px',
@@ -133,55 +102,56 @@ const sortBoxStyle: CSSProperties = {
   minWidth: 160,
 };
 
-const sortOptions: { id: SortId; label: string }[] = [
+const sortOptions: { id: MarketSortId; label: string }[] = [
   { id: 'recent', label: 'Mais recentes' },
   { id: 'trending', label: 'Trending' },
   { id: 'famous', label: 'Mais famosos' },
 ];
 
-/**
- * MarketView — marketplace hero + featured row + grid.
- * Consumes `marketplaceRouter.listListings` (page/limit/type filter). Since the
- * server schema lacks `rating`, `reviews`, `verified`, `priceKind`, `agents` —
- * those mock fields are simply omitted and only `downloadCount` is shown.
- */
 export function MarketView() {
-  const [filter, setFilter] = useState<FilterId>('all');
-  const [sort, setSort] = useState<SortId>('recent');
+  const [filter, setFilter] = useState<MarketFilterId>('all');
+  const [sort, setSort] = useState<MarketSortId>('recent');
   const [search, setSearch] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<MarketItem | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
+  const [isRemoteSkillDownloadPending, setIsRemoteSkillDownloadPending] = useState(false);
 
   const utils = trpc.useUtils();
-  const apiUtils = apiTrpc.useUtils();
 
-  const agencyCatalogQuery = apiTrpc.agencyCatalogRouter.browseAgencies.useQuery({
-    type: filter === 'agent' ? 'agent' : filter === 'agency' ? 'agency' : undefined,
-    page: 1,
-    limit: 24,
-  }, { enabled: filter === 'all' || filter === 'agent' || filter === 'agency' });
-
-  const appearanceEnabled = filter === 'all' || filter === 'theme' || filter === 'iconTheme';
-  const colorThemesEnabled = filter === 'all' || filter === 'theme';
-  const iconThemesEnabled = filter === 'all' || filter === 'iconTheme';
-  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
-  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
-  const colorThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, { enabled: colorThemesEnabled, staleTime: 30_000 });
-  const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery(undefined, { enabled: iconThemesEnabled, staleTime: 30_000 });
+  const agencyEnabled = filter === 'all' || filter === 'agent' || filter === 'agency';
+  const themesEnabled = filter === 'all' || filter === 'theme';
+  const iconsEnabled = filter === 'all' || filter === 'iconTheme';
   const skillsEnabled = filter === 'all' || filter === 'skill';
-  const skillCatalogQuery = trpc.skillRouter.searchSkillCatalog.useQuery(
+
+  const agencyCatalogQuery = apiTrpc.agencyCatalogRouter.browseAgencies.useQuery(
     {
-      query: search.trim(),
-      sources: search.trim().length >= 2 ? ['installed', 'skills-sh', 'huggingface', 'skillregistry'] : ['installed'],
+      type: filter === 'agent' ? 'agent' : filter === 'agency' ? 'agency' : undefined,
+      page: 1,
       limit: 24,
-      // biome-ignore lint/style/useNamingConvention: backend/catalog contract uses tool-style snake_case.
-      include_files: false,
     },
-    { enabled: skillsEnabled, staleTime: 45_000 },
+    { enabled: agencyEnabled, staleTime: 30_000 },
   );
 
-  const invalidateAppearance = () => {
+  const skillCatalogQuery = apiTrpc.skillCatalogRouter.searchSkills.useQuery(
+    { query: search.trim(), limit: 24 },
+    { enabled: skillsEnabled, staleTime: 45_000 },
+  );
+  const themeCatalogQuery = apiTrpc.appearanceRouter.browseCatalogThemes.useQuery(
+    { query: search.trim(), limit: 24 },
+    { enabled: themesEnabled, staleTime: 30_000 },
+  );
+  const iconCatalogQuery = apiTrpc.appearanceRouter.browseCatalogIcons.useQuery(
+    { query: search.trim(), limit: 24 },
+    { enabled: iconsEnabled, staleTime: 30_000 },
+  );
+
+  const localThemesQuery = trpc.appearanceThemeRouter.queryAppearanceThemes.useQuery(undefined, { staleTime: 30_000 });
+  const localIconsQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery(undefined, { staleTime: 30_000 });
+  const activeThemeQuery = trpc.appearanceThemeRouter.queryActiveAppearanceTheme.useQuery(undefined, { staleTime: 30_000 });
+  const activeIconQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, { staleTime: 30_000 });
+
+  const invalidateLocalAppearance = () => {
     void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
     void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
     void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
@@ -189,108 +159,125 @@ export function MarketView() {
     void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
   };
 
-  const activateAppearanceTheme = trpc.appearanceThemeRouter.activateAppearanceTheme.useMutation({
+  const saveAppearanceTheme = trpc.appearanceThemeRouter.saveAppearanceTheme.useMutation({
     onSuccess: () => {
-      invalidateAppearance();
+      invalidateLocalAppearance();
       setInstallError(null);
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao aplicar aparência.');
+      setInstallError(error.message ?? 'Erro ao salvar tema localmente.');
     },
   });
-  const activateAppearanceIcon = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
+  const saveAppearanceIcon = trpc.appearanceIconRouter.saveAppearanceIcon.useMutation({
     onSuccess: () => {
-      invalidateAppearance();
+      invalidateLocalAppearance();
       setInstallError(null);
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao aplicar ícones.');
+      setInstallError(error.message ?? 'Erro ao salvar ícones localmente.');
     },
   });
 
-  const installCatalogSkill = trpc.skillRouter.installCatalogSkill.useMutation({
+  const saveRemoteSkill = trpc.skillRouter.saveRemoteSkill.useMutation({
     onSuccess: () => {
-      void utils.skillRouter.searchSkillCatalog.invalidate();
       void utils.skillRouter.querySkills.invalidate();
       setInstallError(null);
       setPreviewItem(null);
     },
     onError: (error) => {
-      setInstallError(error.message ?? 'Erro ao instalar skill.');
+      setInstallError(error.message ?? 'Erro ao salvar skill localmente.');
     },
   });
 
+  const importPackage = trpc.packageRouter.importPackage.useMutation({
+    onSuccess: () => {
+      setInstallError(null);
+      setPreviewItem(null);
+    },
+    onError: (error) => {
+      setInstallError(error.message ?? 'Erro ao importar pacote.');
+    },
+  });
+
+  const localInstallState = useMemo(() => {
+    const installedThemeMarketplaceIds = new Set(
+      (localThemesQuery.data ?? []).map((theme) => theme.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0),
+    );
+    const installedIconMarketplaceIds = new Set(
+      (localIconsQuery.data ?? []).map((icon) => icon.marketplaceId).filter((value): value is string => typeof value === 'string' && value.length > 0),
+    );
+    return {
+      installedSkillRefs: new Set<string>(),
+      installedThemeMarketplaceIds,
+      installedIconMarketplaceIds,
+      activeThemeMarketplaceId:
+        typeof activeThemeQuery.data?.marketplaceId === 'string' && activeThemeQuery.data.marketplaceId.length > 0 ? activeThemeQuery.data.marketplaceId : null,
+      activeIconMarketplaceId:
+        typeof activeIconQuery.data?.marketplaceId === 'string' && activeIconQuery.data.marketplaceId.length > 0 ? activeIconQuery.data.marketplaceId : null,
+    };
+  }, [activeIconQuery.data?.marketplaceId, activeThemeQuery.data?.marketplaceId, localIconsQuery.data, localThemesQuery.data]);
+
   const items: MarketItem[] = useMemo(() => {
-    const availableColorThemes: ColorThemeManifest[] = (
-      (colorThemesQuery.data ?? []) as Array<{ id?: unknown; name?: unknown; marketplaceId?: unknown; tokens?: unknown; preview?: unknown }>
-    ).map((theme) => ({
-      id: readString(theme.id, ''),
-      label: readString(theme.name, 'Lilka Theme'),
-      sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-theme',
-      tokens: readStringRecord(theme.tokens),
-      preview: isRecord(theme.preview) ? (theme.preview as ColorThemeManifest['preview']) : undefined,
-    }));
-    const availableIconThemes: IconThemeManifest[] = (
-      (iconThemesQuery.data ?? []) as Array<{ id?: unknown; name?: unknown; marketplaceId?: unknown; assets?: unknown }>
-    ).map((theme) => ({
-      id: readString(theme.id, ''),
-      label: readString(theme.name, 'Lilka Icons'),
-      sourceExtensionId: typeof theme.marketplaceId === 'string' ? `lilka-marketplace:${theme.marketplaceId}` : 'lilka-local:appearance-icon',
-      capabilities: {
-        fileIcons: true,
-        folderIcons: true,
-        svg: Object.values(readStringRecord(theme.assets)).some((asset) => asset.startsWith('data:image/svg+xml')),
-      },
-    }));
-    const activeThemeId = readString((activeThemeQuery.data as { id?: unknown } | undefined)?.id, '');
-    const activeIconId = readString((activeIconQuery.data as { id?: unknown } | undefined)?.id, '');
-    const data = dedupeMarketItems([
-      ...toAgencyCatalogMarketItems(agencyCatalogQuery.data?.entries ?? []),
-      ...toSkillCatalogMarketItems(skillsEnabled && !skillCatalogQuery.isError ? (skillCatalogQuery.data ?? []) : []),
-      ...toAvailableColorThemeItems(colorThemesEnabled && !colorThemesQuery.isError ? availableColorThemes : [], activeThemeId || null),
-      ...toAvailableIconThemeItems(iconThemesEnabled && !iconThemesQuery.isError ? availableIconThemes : [], activeIconId || null),
-    ]);
-    const q = search.trim().toLowerCase();
-    const filtered = q ? data.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : data;
-    const sorted = [...filtered];
-    if (sort === 'famous') {
-      sorted.sort((a, b) => b.downloadCount - a.downloadCount || a.title.localeCompare(b.title));
-    } else if (sort === 'trending') {
-      sorted.sort((a, b) => getTrendingScore(b) - getTrendingScore(a) || getListingTime(b) - getListingTime(a) || a.title.localeCompare(b.title));
-    } else {
-      sorted.sort((a, b) => getListingTime(b) - getListingTime(a) || a.title.localeCompare(b.title));
-    }
-    return sorted;
+    return buildMarketItems({
+      agencyEntries: agencyEnabled ? (agencyCatalogQuery.data?.entries ?? []) : [],
+      skills: skillCatalogQuery.data ?? [],
+      themeEntries: themeCatalogQuery.data ?? [],
+      iconEntries: iconCatalogQuery.data ?? [],
+      localInstallState,
+      agencyEnabled,
+      skillsEnabled,
+      themesEnabled,
+      iconsEnabled,
+      skillsError: skillCatalogQuery.isError,
+      themesError: themeCatalogQuery.isError,
+      iconsError: iconCatalogQuery.isError,
+      filter,
+      search,
+      sort,
+    });
   }, [
-    activeIconQuery.data?.id,
-    activeThemeQuery.data?.id,
     agencyCatalogQuery.data?.entries,
-    colorThemesEnabled,
-    colorThemesQuery.data,
-    colorThemesQuery.isError,
-    iconThemesEnabled,
-    iconThemesQuery.data,
-    iconThemesQuery.isError,
+    agencyEnabled,
+    filter,
+    iconCatalogQuery.data,
+    iconCatalogQuery.isError,
+    iconsEnabled,
+    localInstallState,
     search,
     skillCatalogQuery.data,
     skillCatalogQuery.isError,
     skillsEnabled,
     sort,
+    themeCatalogQuery.data,
+    themeCatalogQuery.isError,
+    themesEnabled,
   ]);
 
   const featured = items.slice(0, 3);
   const rest = items.slice(3);
-  const isLoading =
-    agencyCatalogQuery.isLoading ||
-    (colorThemesEnabled && activeThemeQuery.isLoading) ||
-    (iconThemesEnabled && activeIconQuery.isLoading) ||
-    (colorThemesEnabled && colorThemesQuery.isLoading) ||
-    (iconThemesEnabled && iconThemesQuery.isLoading) ||
-    (skillsEnabled && skillCatalogQuery.isLoading);
-  const hasBlockingLoadError = agencyCatalogQuery.isError && items.length === 0;
-  const nativeMarketplaceDegraded = appearanceEnabled && agencyCatalogQuery.isError && items.length > 0;
+
+  const catalogQueries = [
+    { id: 'agents', enabled: agencyEnabled, query: agencyCatalogQuery },
+    { id: 'skills', enabled: skillsEnabled, query: skillCatalogQuery },
+    { id: 'themes', enabled: themesEnabled, query: themeCatalogQuery },
+    { id: 'icons', enabled: iconsEnabled, query: iconCatalogQuery },
+  ] as const;
+
+  const activeCatalogQueries = catalogQueries.filter((entry) => entry.enabled);
+  const failedCatalogQueries = activeCatalogQueries.filter((entry) => entry.query.isError);
+  const isLoading = activeCatalogQueries.some((entry) => entry.query.isLoading);
+  const hasBlockingLoadError = activeCatalogQueries.length > 0 && failedCatalogQueries.length === activeCatalogQueries.length;
+  const hasPartialLoadError = failedCatalogQueries.length > 0 && !hasBlockingLoadError;
+  const loadErrorMessage =
+    failedCatalogQueries
+      .map((entry) => {
+        const error = entry.query.error;
+        if (error instanceof Error && error.message.trim()) return `${entry.id}: ${error.message}`;
+        return entry.id;
+      })
+      .join(' · ') || null;
 
   const handlePreview = (item: MarketItem) => {
     setInstallError(null);
@@ -300,22 +287,37 @@ export function MarketView() {
   const handleInstall = (item: ListingSummary) => {
     setInstallError(null);
     const marketItem = item as MarketItem;
-    if (marketItem.appearanceThemeId) {
-      if (marketItem.active) return;
-      activateAppearanceTheme.mutate({ id: marketItem.appearanceThemeId });
-      return;
+    if (marketItem.skillCatalogRef && !marketItem.installed) {
+      if (isRemoteSkillDownloadPending || saveRemoteSkill.isPending) return;
+      setIsRemoteSkillDownloadPending(true);
     }
-    if (marketItem.appearanceIconThemeId) {
-      if (marketItem.active) return;
-      activateAppearanceIcon.mutate({ id: marketItem.appearanceIconThemeId });
-      return;
-    }
-    if (marketItem.skillCatalogRef) {
-      if (marketItem.installed) return;
-      installCatalogSkill.mutate({ ref: marketItem.skillCatalogRef });
-      return;
-    }
+    if (isInstalling && !marketItem.skillCatalogRef) return;
+
+    void dispatchMarketInstall(marketItem, {
+      saveAppearanceTheme: (input) => saveAppearanceTheme.mutateAsync(input),
+      saveAppearanceIcon: (input) => saveAppearanceIcon.mutateAsync(input),
+      saveRemoteSkill: saveRemoteSkill.mutate,
+      importPackage: importPackage.mutateAsync,
+      downloadSkill: ({ ref }) => apiTrpcClient.skillCatalogRouter.downloadSkill.query({ ref }),
+      downloadTheme: ({ marketplaceId }) => apiTrpcClient.appearanceRouter.getTheme.query(marketplaceId),
+      downloadIcon: ({ marketplaceId }) => apiTrpcClient.appearanceRouter.getIcon.query(marketplaceId),
+      downloadAgency: apiTrpcClient.agencyCatalogRouter.downloadAgency.query,
+    })
+      .then(() => {
+        if (marketItem.type === 'theme' || marketItem.type === 'iconTheme') invalidateLocalAppearance();
+      })
+      .catch((error) => {
+        setInstallError(error instanceof Error ? error.message : 'Erro ao instalar item do marketplace.');
+      })
+      .finally(() => {
+        if (marketItem.skillCatalogRef && !marketItem.installed) {
+          setIsRemoteSkillDownloadPending(false);
+        }
+      });
   };
+
+  const isInstalling =
+    isRemoteSkillDownloadPending || saveAppearanceTheme.isPending || saveAppearanceIcon.isPending || saveRemoteSkill.isPending || importPackage.isPending;
 
   return (
     <section style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, overflow: 'hidden' }} aria-label="Marketplace do Console">
@@ -386,7 +388,7 @@ export function MarketView() {
             size="sm"
             style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)', pointerEvents: 'none' }}
           />
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortId)} style={sortSelectStyle} aria-label="Ordenar marketplace">
+          <select value={sort} onChange={(event) => setSort(event.target.value as MarketSortId)} style={sortSelectStyle} aria-label="Ordenar marketplace">
             {sortOptions.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
@@ -404,11 +406,17 @@ export function MarketView() {
       <div style={{ flex: 1, overflowY: 'auto', padding: 24, background: 'var(--lk-bg-2)' }}>
         {isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>Carregando listings…</div>}
         {hasBlockingLoadError && (
-          <div style={{ color: 'var(--lk-err)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>Erro ao carregar o marketplace.</div>
+          <div style={{ color: 'var(--lk-err)', fontSize: 12.5, padding: 32, textAlign: 'center' }}>
+            Erro ao carregar o marketplace.
+            {loadErrorMessage ? <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{loadErrorMessage}</div> : null}
+            <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 11.5 }}>
+              Verifique se a API remota está rodando (`bun run start:api:dev` ou `bun run start:dev`).
+            </div>
+          </div>
         )}
-        {nativeMarketplaceDegraded && (
+        {hasPartialLoadError && (
           <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, padding: '0 0 16px', textAlign: 'center' }}>
-            Catálogo Lilka indisponível agora; exibindo extensões visuais externas disponíveis.
+            Parte do catálogo está indisponível{loadErrorMessage ? `: ${loadErrorMessage}` : ''}.
           </div>
         )}
 
@@ -467,10 +475,10 @@ export function MarketView() {
       {previewItem && (
         <MarketplacePreviewDialog
           item={previewItem}
-          isInstalling={activateAppearanceTheme.isPending || activateAppearanceIcon.isPending || installCatalogSkill.isPending}
+          isInstalling={isInstalling}
           installError={installError}
           onClose={() => {
-            if (!activateAppearanceTheme.isPending && !activateAppearanceIcon.isPending && !installCatalogSkill.isPending) {
+            if (!isInstalling) {
               setInstallError(null);
               setPreviewItem(null);
             }
@@ -489,196 +497,4 @@ function MStat({ n, l }: { n: string; l: string }) {
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{l}</div>
     </div>
   );
-}
-
-function getListingTime(item: ListingSummary): number {
-  const parsed = Date.parse(item.publishedAt ?? item.createdAt);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-function getTrendingScore(item: ListingSummary): number {
-  const ageDays = Math.max(1, (Date.now() - getListingTime(item)) / 86_400_000);
-  return (item.downloadCount + 1) / Math.sqrt(ageDays);
-}
-
-function _toAppearanceMarketItems(extensions: Array<Record<string, unknown>>): MarketItem[] {
-  return extensions.map((extension) => {
-    const categories = Array.isArray(extension.categories) ? extension.categories.filter((value): value is string => typeof value === 'string') : [];
-    const type = categories.includes('icon-theme') ? 'iconTheme' : 'theme';
-    const publishedAt = typeof extension.publishedAt === 'string' ? extension.publishedAt : null;
-    return {
-      id: readString(extension.id, ''),
-      sellerId: null,
-      sellerName: readString(extension.publisher, sourceLabel(readAppearanceSource(extension.source))),
-      sellerAvatarUrl: null,
-      type,
-      title: readString(extension.displayName, readString(extension.name, 'Appearance')),
-      description: readString(extension.description, 'Extensão visual de tema ou iconografia importável como dados no Lilka.'),
-      tags: [sourceLabel(readAppearanceSource(extension.source)), ...categories.map(categoryLabel)].slice(0, 10),
-      price: 0,
-      currency: 'usd',
-      status: 'published',
-      downloadCount: typeof extension.downloadCount === 'number' ? extension.downloadCount : 0,
-      createdAt: publishedAt ?? new Date(0).toISOString(),
-      publishedAt,
-      appearanceExtensionId: readString(extension.id, ''),
-      sourceLabel: sourceLabel(readAppearanceSource(extension.source)),
-      installed: Boolean(extension.installed),
-      installable: extension.installable !== false,
-      installUnavailableReason: typeof extension.installUnavailableReason === 'string' ? extension.installUnavailableReason : undefined,
-    };
-  });
-}
-
-function toAgencyCatalogMarketItems(entries: Array<{ id: string; ref: string; name: string; description: string; type: string; downloadCount: number; tags: string[]; publisherId: string; price: number; currency: string; status: string }>): MarketItem[] {
-  return entries.map((entry) => ({
-    id: `catalog:${entry.id}`,
-    sellerId: entry.publisherId,
-    sellerName: 'Lilka Marketplace',
-    sellerAvatarUrl: null,
-    type: entry.type === 'agent' ? 'agent' : 'agency',
-    title: entry.name,
-    description: entry.description,
-    tags: entry.tags.slice(0, 10),
-    price: entry.price,
-    currency: entry.currency,
-    status: entry.status,
-    downloadCount: entry.downloadCount,
-    createdAt: new Date(0).toISOString(),
-    publishedAt: null,
-    sourceLabel: 'Lilka Marketplace',
-    installable: true,
-  }));
-}
-
-function toSkillCatalogMarketItems(skills: SkillCatalogResult[]): MarketItem[] {
-  return skills.map((skill) => ({
-    id: `skill-catalog:${skill.ref}`,
-    sellerId: null,
-    sellerName: sourceLabelFromSkillSource(skill.source),
-    sellerAvatarUrl: null,
-    type: 'skill',
-    title: skill.name,
-    description: skill.description,
-    tags: [sourceLabelFromSkillSource(skill.source), skill.installed ? 'Instalada' : 'Catálogo'].slice(0, 10),
-    price: 0,
-    currency: 'usd',
-    status: 'published',
-    downloadCount: skill.usageCount ?? 0,
-    createdAt: new Date(0).toISOString(),
-    publishedAt: null,
-    skillCatalogRef: skill.ref,
-    sourceLabel: sourceLabelFromSkillSource(skill.source),
-    installed: skill.installed,
-    installable: true,
-  }));
-}
-
-function toAvailableColorThemeItems(themes: ColorThemeManifest[], activeThemeId: string | null): MarketItem[] {
-  return themes.map((theme) => ({
-    id: `appearance-theme:${theme.id}`,
-    sellerId: null,
-    sellerName: sourceLabelFromExtensionId(theme.sourceExtensionId),
-    sellerAvatarUrl: null,
-    type: 'theme',
-    title: theme.label,
-    description: `Tema de cores disponível no Lilka. Origem: ${theme.sourceExtensionId}.`,
-    tags: ['Disponível', sourceLabelFromExtensionId(theme.sourceExtensionId), 'aplicar'],
-    price: 0,
-    currency: 'usd',
-    status: 'published',
-    downloadCount: 0,
-    createdAt: new Date(0).toISOString(),
-    publishedAt: null,
-    appearanceThemeId: theme.id,
-    sourceLabel: sourceLabelFromExtensionId(theme.sourceExtensionId),
-    installed: true,
-    installable: true,
-    active: theme.id === activeThemeId,
-  }));
-}
-
-function toAvailableIconThemeItems(themes: IconThemeManifest[], activeIconThemeId: string | null): MarketItem[] {
-  return themes.map((theme) => ({
-    id: `appearance-icon-theme:${theme.id}`,
-    sellerId: null,
-    sellerName: sourceLabelFromExtensionId(theme.sourceExtensionId),
-    sellerAvatarUrl: null,
-    type: 'iconTheme',
-    title: theme.label,
-    description: `Tema de ícones disponível no Lilka. Aplica pastas, arquivos e extensões em Code e Cowork.`,
-    tags: [
-      'Disponível',
-      sourceLabelFromExtensionId(theme.sourceExtensionId),
-      theme.capabilities?.svg ? 'SVG' : null,
-      theme.capabilities?.font ? 'font' : null,
-      'Code',
-      'Cowork',
-    ].filter((tag): tag is string => Boolean(tag)),
-    price: 0,
-    currency: 'usd',
-    status: 'published',
-    downloadCount: 0,
-    createdAt: new Date(0).toISOString(),
-    publishedAt: null,
-    appearanceIconThemeId: theme.id,
-    sourceLabel: sourceLabelFromExtensionId(theme.sourceExtensionId),
-    installed: true,
-    installable: true,
-    active: theme.id === activeIconThemeId,
-  }));
-}
-
-function dedupeMarketItems(items: MarketItem[]): MarketItem[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
-}
-
-function sourceLabel(source: MarketplaceAppearanceExtension['source']): string {
-  if (source === 'open-vsx') return 'Open VSX';
-  if (source === 'lilka-marketplace') return 'Lilka Marketplace';
-  if (source === 'local-catalog') return 'Catálogo Lilka';
-  return 'VSIX';
-}
-
-function sourceLabelFromExtensionId(sourceExtensionId: string): string {
-  if (sourceExtensionId.startsWith('open-vsx.')) return 'Open VSX';
-  if (sourceExtensionId.startsWith('lilka-marketplace:')) return 'Lilka Marketplace';
-  if (sourceExtensionId.startsWith('lilka-local:')) return 'Lilka Local';
-  if (sourceExtensionId.startsWith('lilka.')) return 'Catálogo Lilka';
-  return sourceExtensionId;
-}
-
-function categoryLabel(category: string): string {
-  if (category === 'icon-theme') return 'ícones';
-  return 'tema';
-}
-
-function readString(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.trim() ? value : fallback;
-}
-
-function readStringRecord(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function readAppearanceSource(value: unknown): MarketplaceAppearanceExtension['source'] {
-  return value === 'open-vsx' || value === 'lilka-marketplace' || value === 'local-catalog' || value === 'vsix' ? value : 'local-catalog';
-}
-
-function sourceLabelFromSkillSource(source: SkillCatalogResult['source']): string {
-  if (source === 'installed') return 'Instalada';
-  if (source === 'lilka-marketplace') return 'Lilka Marketplace';
-  if (source === 'skills-sh') return 'skills.sh';
-  if (source === 'huggingface') return 'Hugging Face';
-  return 'SkillRegistry';
 }

@@ -72,6 +72,5 @@ import { SkillPackageMapper } from './outbound/mappers/skill-package.mapper';
     { provide: AgencyImporterContract, useClass: AgencyImporterAdapter },
     { provide: StepImporterContract, useClass: StepImporterAdapter },
   ],
-  exports: [ExportAgencyUseCase, ExportAgentUseCase, ExportSkillUseCase, ImportPackageUseCase, PackageValidatorService],
 })
 export class PackagesModule {}

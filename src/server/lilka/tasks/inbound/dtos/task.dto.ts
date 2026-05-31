@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -7,39 +6,47 @@ import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../doma
 export namespace TaskDto {
   export const TaskTypeEnum = z.enum(TaskType);
   export const TaskStatusEnum = z.enum(TaskStatus);
-  export const StepExecutionValidation = z.object({
-    status: z.enum(['pending', 'approved', 'changes_requested']).default('pending'),
-    feedback: z.string().optional(),
-    updatedAt: z.string().optional(),
-  });
-  export const StepExecutionRecord = z.object({
-    stepId: z.string(),
-    stepName: z.string(),
-    parentStepId: z.string().nullable().optional(),
-    agentId: z.string().nullable().optional(),
-    agentName: z.string().nullable().optional(),
-    agentVersionId: z.string().nullable().optional(),
-    agentVersionLabel: z.string().nullable().optional(),
-    input: z.string(),
-    output: z.string().nullable().optional(),
-    status: z.enum(['running', 'completed', 'failed', 'skipped']),
-    attempt: z.number().optional(),
-    startedAt: z.string().optional(),
-    completedAt: z.string().optional(),
-    validation: StepExecutionValidation.optional(),
-  });
-  export const AgentVersionSnapshot = z.object({
-    stepId: z.string(),
-    agentId: z.string().nullable(),
-    agentName: z.string().nullable(),
-    agentVersionId: z.string().nullable().optional(),
-    agentVersionLabel: z.string().nullable().optional(),
-  });
-  export const AgencyVersionRecord = z.object({
-    id: z.string(),
-    versionLabel: z.string(),
-    isCurrent: z.boolean(),
-  });
+  export const StepExecutionValidation = z
+    .object({
+      status: z.enum(['pending', 'approved', 'changes_requested']).default('pending'),
+      feedback: z.string().optional(),
+      updatedAt: z.string().optional(),
+    })
+    .strict();
+  export const StepExecutionRecord = z
+    .object({
+      stepId: z.string(),
+      stepName: z.string(),
+      parentStepId: z.string().nullable().optional(),
+      agentId: z.string().nullable().optional(),
+      agentName: z.string().nullable().optional(),
+      agentVersionId: z.string().nullable().optional(),
+      agentVersionLabel: z.string().nullable().optional(),
+      input: z.string(),
+      output: z.string().nullable().optional(),
+      status: z.enum(['running', 'completed', 'failed', 'skipped']),
+      attempt: z.number().optional(),
+      startedAt: z.string().optional(),
+      completedAt: z.string().optional(),
+      validation: StepExecutionValidation.optional(),
+    })
+    .strict();
+  export const AgentVersionSnapshot = z
+    .object({
+      stepId: z.string(),
+      agentId: z.string().nullable(),
+      agentName: z.string().nullable(),
+      agentVersionId: z.string().nullable().optional(),
+      agentVersionLabel: z.string().nullable().optional(),
+    })
+    .strict();
+  export const AgencyVersionRecord = z
+    .object({
+      id: z.string(),
+      versionLabel: z.string(),
+      isCurrent: z.boolean(),
+    })
+    .strict();
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
@@ -84,42 +91,48 @@ export namespace TaskDto {
     agentId: z.uuid(),
     days: z.number().int().positive().max(90).default(7),
   });
-  export const QueryAgentUsageOutput = z.object({
-    executions: z.number(),
-    tokensTotal: z.number(),
-    costUsdTotal: z.number(),
-    durationMsAvg: z.number().nullable(),
-  });
-  export const TaskResponse = z.object({
-    id: z.string(),
-    type: TaskTypeEnum,
-    status: TaskStatusEnum,
-    input: z.string().nullable(),
-    output: z.string().nullable().optional(),
-    agencyId: z.string().nullable().optional(),
-    stepId: z.string().nullable().optional(),
-    commandId: z.string().nullable().optional(),
-    agentId: z.string().nullable().optional(),
-    targetStepId: z.string().nullable().optional(),
-    dependsOnTaskId: z.string().nullable().optional(),
-    completedStepIds: z.string().array().nullish(),
-    stepExecutions: StepExecutionRecord.array().nullish(),
-    agencyVersionId: z.string().nullable().optional(),
-    agencyVersionLabel: z.string().nullable().optional(),
-    agentVersions: AgentVersionSnapshot.array().nullish(),
-    tokensIn: z.number().nullable().optional(),
-    tokensOut: z.number().nullable().optional(),
-    costUsd: z.number().nullable().optional(),
-    durationMs: z.number().nullable().optional(),
-    createdAt: z.coerce.date(),
-    updatedAt: z.coerce.date().optional(),
-  });
-  export const TaskExecutionTimeline = z.object({
-    task: TaskResponse,
-    messages: z.array(TaskExecutionMessageSchema),
-    events: z.array(TaskExecutionEventSchema).default([]),
-    isLive: z.boolean(),
-  });
+  export const QueryAgentUsageOutput = z
+    .object({
+      executions: z.number(),
+      tokensTotal: z.number(),
+      costUsdTotal: z.number(),
+      durationMsAvg: z.number().nullable(),
+    })
+    .strict();
+  export const TaskResponse = z
+    .object({
+      id: z.string(),
+      type: TaskTypeEnum,
+      status: TaskStatusEnum,
+      input: z.string().nullable(),
+      output: z.string().nullable().optional(),
+      agencyId: z.string().nullable().optional(),
+      stepId: z.string().nullable().optional(),
+      commandId: z.string().nullable().optional(),
+      agentId: z.string().nullable().optional(),
+      targetStepId: z.string().nullable().optional(),
+      dependsOnTaskId: z.string().nullable().optional(),
+      completedStepIds: z.string().array().nullish(),
+      stepExecutions: StepExecutionRecord.array().nullish(),
+      agencyVersionId: z.string().nullable().optional(),
+      agencyVersionLabel: z.string().nullable().optional(),
+      agentVersions: AgentVersionSnapshot.array().nullish(),
+      tokensIn: z.number().nullable().optional(),
+      tokensOut: z.number().nullable().optional(),
+      costUsd: z.number().nullable().optional(),
+      durationMs: z.number().nullable().optional(),
+      createdAt: z.coerce.date(),
+      updatedAt: z.coerce.date().optional(),
+    })
+    .strict();
+  export const TaskExecutionTimeline = z
+    .object({
+      task: TaskResponse,
+      messages: z.array(TaskExecutionMessageSchema),
+      events: z.array(TaskExecutionEventSchema).default([]),
+      isLive: z.boolean(),
+    })
+    .strict();
 }
 
 export type CreateTaskInput = z.infer<typeof TaskDto.CreateInput>;
@@ -149,38 +162,7 @@ export const TaskResponseSchema = TaskDto.TaskResponse;
 export const TaskListResponseSchema = TaskDto.TaskResponse.array();
 export const TaskExecutionEventResponseSchema = TaskExecutionEventSchema;
 export const TaskExecutionTimelineResponseSchema = TaskDto.TaskExecutionTimeline.nullable();
-export const DeleteTaskResponseSchema = z.any();
+export const DeleteTaskResponseSchema = TaskResponseSchema.nullable();
 
 export type TaskResponse = z.infer<typeof TaskResponseSchema>;
 export type TaskExecutionTimelineResponse = z.infer<typeof TaskExecutionTimelineResponseSchema>;
-
-export function toTaskResponse(entity: TaskEntity): TaskResponse {
-  return {
-    id: entity.id,
-    type: entity.type,
-    status: entity.status,
-    input: entity.input ?? null,
-    output: entity.output ?? null,
-    agencyId: entity.agencyId ?? null,
-    stepId: entity.stepId ?? null,
-    commandId: entity.commandId ?? null,
-    agentId: entity.agentId ?? null,
-    targetStepId: entity.targetStepId ?? null,
-    dependsOnTaskId: entity.dependsOnTaskId ?? null,
-    completedStepIds: entity.completedStepIds ?? null,
-    stepExecutions: entity.stepExecutions ?? null,
-    agencyVersionId: entity.agencyVersionId ?? null,
-    agencyVersionLabel: entity.agencyVersionLabel ?? null,
-    agentVersions: entity.agentVersions ?? null,
-    tokensIn: entity.tokensIn ?? null,
-    tokensOut: entity.tokensOut ?? null,
-    costUsd: entity.costUsd ?? null,
-    durationMs: entity.durationMs ?? null,
-    createdAt: entity.createdAt,
-    updatedAt: entity.updatedAt,
-  };
-}
-
-export function toTaskListResponse(entities: TaskEntity[]): TaskResponse[] {
-  return entities.map((entity) => toTaskResponse(entity));
-}

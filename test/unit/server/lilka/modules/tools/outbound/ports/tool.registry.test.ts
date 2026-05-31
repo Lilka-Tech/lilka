@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'bun:test';
-import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { GitValidationService } from '@/server/lilka/tools/domain/services/git-validation.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { DirToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/dir.config';
-import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-ops.config';
-import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-read.config';
-import { FileWriteToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/file-write.config';
-import { HttpToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/general-tools/http.tool';
-import { GitToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git.tool';
-import { GitBranchToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-branch.config';
-import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-core.config';
-import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-remote.config';
-import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-stash.config';
-import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/git-tools/git-tag.config';
+import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
+import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
+import { FileOpsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-ops.tools';
+import { FileReadToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-read.tools';
+import { FileWriteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/file-write.tools';
+import { HttpToolsProvider } from '@/server/lilka/tools/outbound/tools/system/general/http.tools';
+import { GitToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git.tools';
+import { GitBranchToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-branch.tools';
+import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-core.tools';
+import { GitRemoteToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-remote.tools';
+import { GitStashToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-stash.tools';
+import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-tag.tools';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -48,7 +49,9 @@ const buildRegistry = () => {
     new GitTagToolsProvider(bash, gitValidator),
   );
 
-  return new ToolRegistry(loggerMock, httpTools, fileOpsTools, fileReadTools, fileWriteTools, dirTools, gitTools);
+  const shellTools = new ShellToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
+
+  return new ToolRegistry(httpTools, fileOpsTools, fileReadTools, fileWriteTools, dirTools, gitTools, shellTools);
 };
 
 describe('ToolRegistry', () => {
@@ -61,6 +64,7 @@ describe('ToolRegistry', () => {
     expect(all.git_status).toBeDefined();
     expect(all.calculate).toBeDefined();
     expect(all.http_request).toBeDefined();
+    expect(all.run_shell).toBeDefined();
   });
 
   it('registers and unregisters tools', () => {

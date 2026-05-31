@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { JsonTools } from '@/server/lilka/tools/outbound/registry/tools/general-tools/json.tool';
+import { JsonTools } from '@/server/lilka/tools/outbound/tools/system/general/json.tools';
 
 describe('JsonTools', () => {
   it('has json_parse tool', () => {

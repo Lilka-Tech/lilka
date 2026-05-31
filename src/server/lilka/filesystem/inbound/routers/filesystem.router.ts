@@ -35,6 +35,7 @@ import {
   DiffFilesSchema,
   FilesystemListResponseSchema,
   FilesystemResponseSchema,
+  FilesystemRestoreResponseSchema,
   GetFileStatSchema,
   ListDirectorySchema,
   MovePathSchema,
@@ -122,7 +123,7 @@ export class FilesystemRouter {
     return this.copyPathUseCase.execute(data.sourcePath, data.destinationPath);
   }
 
-  @Mutation({ input: RestoreFilesystemStateSchema, output: FilesystemResponseSchema })
+  @Mutation({ input: RestoreFilesystemStateSchema, output: FilesystemRestoreResponseSchema })
   async restoreFilesystemState(@Input() data: RestoreFilesystemStateInput) {
     return this.restoreFilesystemStateUseCase.execute(data.snapshots as unknown as FilesystemSnapshotEntity[]);
   }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -11,6 +11,7 @@ import { TaskRepository } from '../repositories/task.repository';
 import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service';
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
+import { TaskDependencyService } from '../services/task-dependency.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
@@ -31,6 +32,7 @@ export class ExecuteTaskUseCase {
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly stepPrep: StepPreparationService,
     private readonly taskStepTraversal: TaskStepTraversalService,
+    @Optional() private readonly taskDependencyService?: TaskDependencyService,
   ) {}
 
   async execute(taskId: string): Promise<void> {
@@ -57,12 +59,12 @@ export class ExecuteTaskUseCase {
         durationMs: Date.now() - startedAt,
       });
 
-      this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
+      await this.taskLifecycleNotifier.notifyCompleted(task.id, task.agencyId ?? null);
     } catch (err) {
       if (isTaskCancelledError(err)) {
         const refreshed = await this.repo.findById(task.id);
         if (refreshed) {
-          this.taskLifecycleNotifier.notifyUpdated(refreshed);
+          await this.notifyUpdated(refreshed);
           this.liveEvents.publishTask(refreshed);
         }
         this.logger.info(`Task ${task.id} cancelled`);
@@ -100,7 +102,7 @@ export class ExecuteTaskUseCase {
 
     const refreshed = await this.repo.findById(task.id);
     if (refreshed) {
-      this.taskLifecycleNotifier.notifyUpdated(refreshed);
+      await this.notifyUpdated(refreshed);
       this.liveEvents.publishTask(refreshed);
       if (status === TaskStatus.COMPLETED) {
         this.liveEvents.publish(task.id, {
@@ -185,7 +187,7 @@ export class ExecuteTaskUseCase {
   private async persistTaskUpdate(input: TaskUpdatePayload): Promise<TaskEntity | null> {
     const refreshed = await this.repo.update(input);
     if (refreshed) {
-      this.taskLifecycleNotifier.notifyUpdated(refreshed);
+      await this.notifyUpdated(refreshed);
       this.liveEvents.publishTask(refreshed);
     }
     return refreshed;
@@ -207,5 +209,23 @@ export class ExecuteTaskUseCase {
       agencyVersionLabel: current?.versionLabel ?? 'draft',
       agentVersions,
     });
+  }
+
+  private async notifyUpdated(task: TaskEntity): Promise<void> {
+    await this.taskLifecycleNotifier.notifyUpdated(task);
+    await this.runReadyPendingTasks(task.id);
+  }
+
+  private async runReadyPendingTasks(sourceTaskId: string): Promise<void> {
+    if (!this.taskDependencyService) return;
+
+    const readyTaskIds = await this.taskDependencyService.tryRunPending();
+    for (const taskId of readyTaskIds) {
+      if (taskId === sourceTaskId) continue;
+      this.execute(taskId).catch((error) => {
+        const stack = error instanceof Error ? error.stack || error.message : String(error);
+        this.logger.error(`Execution error for task ${taskId}: ${stack}`, error);
+      });
+    }
   }
 }

@@ -16,7 +16,18 @@ export type AppearanceSourceIconResult = {
   fallback: Record<string, unknown> | null;
 };
 
+export type OpenVsxExtensionSummary = {
+  namespace: string;
+  name: string;
+  displayName?: string;
+  description?: string;
+  version: string;
+  files?: { download?: string };
+};
+
 export abstract class AppearanceSourceContract {
-  abstract searchThemes(query: string, limit: number): Promise<AppearanceSourceThemeResult[]>;
-  abstract searchIcons(query: string, limit: number): Promise<AppearanceSourceIconResult[]>;
+  abstract listThemes(query: string, limit: number): Promise<AppearanceSourceThemeResult[]>;
+  abstract listIcons(query: string, limit: number): Promise<AppearanceSourceIconResult[]>;
+  abstract resolveTheme(ref: string): Promise<AppearanceSourceThemeResult | null>;
+  abstract resolveIcon(ref: string): Promise<AppearanceSourceIconResult | null>;
 }

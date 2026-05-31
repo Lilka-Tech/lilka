@@ -10,9 +10,11 @@ import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
+  type AttachedSkillMetadata,
   type MessageStreamChunk,
   type ParsedUserPrompt,
   SUBAGENT_TOOL_NAMES,
+  type SubagentDiscoveryContext,
   type SubagentGenerationResult,
   type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
@@ -21,7 +23,11 @@ import { ProgressiveInstructionContract } from '../../domain/contracts/progressi
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
+import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
+import { formatDirectSkillMetadata } from '../../domain/services/skill-context.formatter';
+import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
+import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
 
 interface GenerateStreamParams {
   agent: AgentEntity;
@@ -47,6 +53,8 @@ export class AiAdapter implements AiContract {
     private readonly subagentExecutor: SubagentExecutorContract,
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly aiStreamMapper: AiStreamMapper,
+    private readonly conversationHistoryWindow: ConversationHistoryWindowService,
+    private readonly logRedactor: AiStreamLogRedactorService,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -54,17 +62,36 @@ export class AiAdapter implements AiContract {
     const { agent, userSettings, parsedPrompt, history, model } = params;
 
     const settings = this.toCallSettings(agent, userSettings, params.abortSignal);
-    const message = this.toModelMessages(parsedPrompt, history);
     const toolCallPermissions = this.getToolCallPermissions(agent);
     const tools = (await this.toolSetBuilderContract.buildToolSet(toolCallPermissions, {
       toolUseMode: agent.toolUseMode,
       skillUseMode: agent.skillUseMode,
+      mcpUseMode: agent.mcpUseMode,
+      workspaceCwd: params.context?.currentPath,
       skillRefs: this.getSkillRefs(agent),
+      attachedSkills: this.getAttachedSkills(agent),
+      subagentDiscovery: this.buildSubagentDiscovery(agent, model, params.userSettings, params.abortSignal),
       subagentToolNames: [...SUBAGENT_TOOL_NAMES],
       abortSignal: params.abortSignal,
     })) as ToolSet;
+    const systemPrompt = await this.buildSystemPrompt(agent, params.context, params.memoryContext);
+    const providerOptions = this.buildProviderOptions(model, agent);
+    const historyWindow = this.conversationHistoryWindow.bound({
+      history,
+      currentPrompt: parsedPrompt,
+      model,
+      maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
+      contextOverhead: [systemPrompt, this.stringifyForHistoryBudget(tools), this.stringifyForHistoryBudget(providerOptions)],
+    });
+    this.logger.info(
+      `historyWindow=${JSON.stringify({
+        inputMessages: history.length,
+        sentMessages: historyWindow.length,
+      })}`,
+    );
+    const message = this.toModelMessages(parsedPrompt, historyWindow);
 
-    const result = await this.buildStreamResult(agent, settings, message, model, tools, params.context, params.memoryContext);
+    const result = this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
     this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
     const state = this.aiStreamMapper.createState();
@@ -163,31 +190,41 @@ export class AiAdapter implements AiContract {
     return yield* stream;
   }
 
-  private async buildStreamResult(
-    agent: AgentEntity,
+  private buildStreamResult(
     settings: CallSettings,
     message: ModelMessage[],
     model: ModelEntity,
     tools: ToolSet,
-    context?: WorkspaceContext,
-    memoryContext?: string,
+    systemPrompt: string,
+    providerOptions: Record<string, unknown>,
   ) {
-    const systemPrompt = [
+    return this.aiStreamMapper.buildStreamResult({
+      settings,
+      model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
+      providerOptions,
+      systemPrompt,
+      messages: message,
+      tools,
+    });
+  }
+
+  private async buildSystemPrompt(agent: AgentEntity, context?: WorkspaceContext, memoryContext?: string): Promise<string> {
+    const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
+    const skillDirectMetadata = agent.skillUseMode === AgentCapabilityMode.DIRECT && agent.skills?.length ? formatDirectSkillMetadata(agent.skills) : '';
+    const skillInstructions = agent.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
+    const mcpInstructions = agent.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
+
+    return [
       agent.systemPrompt || '',
-      await this.formatProgressiveInstructions(agent),
+      toolInstructions,
+      skillDirectMetadata,
+      skillInstructions,
+      mcpInstructions,
       this.formatMemoryContext(memoryContext),
       this.formatWorkspaceContext(context),
     ]
       .filter(Boolean)
       .join('\n\n');
-    return this.aiStreamMapper.buildStreamResult({
-      settings,
-      model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
-      providerOptions: this.buildProviderOptions(model, agent),
-      systemPrompt,
-      messages: message,
-      tools,
-    });
   }
 
   private buildProviderOptions(model: ModelEntity, agent?: AgentEntity): Record<string, unknown> {
@@ -197,6 +234,7 @@ export class AiAdapter implements AiContract {
     if (providerName === 'openrouter' && this.isReasoningModel(model.name)) {
       options.providerOptions = {
         ...(options.providerOptions as Record<string, unknown> | undefined),
+        // biome-ignore lint/style/useNamingConvention: OpenRouter provider option uses its documented wire key
         openrouter: { reasoning: { max_tokens: 256 } },
       };
     }
@@ -217,6 +255,63 @@ export class AiAdapter implements AiContract {
 
   private getSkillRefs(agent: AgentEntity): string[] {
     return (agent.skills ?? []).flatMap((skill) => [skill.id, skill.name]).filter(Boolean);
+  }
+
+  private getAttachedSkills(agent: AgentEntity): AttachedSkillMetadata[] {
+    return (agent.skills ?? []).map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      files: ((skill.files ?? []) as Array<{ path: string }>).map((file) => ({ path: file.path })),
+    }));
+  }
+
+  private buildSubagentDiscovery(
+    agent: AgentEntity,
+    model: ModelEntity,
+    userSettings: UserSettingsEntity,
+    abortSignal?: AbortSignal,
+  ): SubagentDiscoveryContext {
+    return {
+      depth: 1,
+      executeSubagent: async (toolName, args) => {
+        const stream =
+          toolName === 'spawn_subagent'
+            ? this.subagentExecutor.executeSubagentStream({
+                parentAgent: agent,
+                model,
+                prompt: String(args.prompt ?? ''),
+                systemPrompt: String(args.systemPrompt ?? ''),
+                depth: 1,
+                userSettings,
+                abortSignal,
+              })
+            : this.subagentExecutor.executeTeamStream({
+                parentAgent: agent,
+                model,
+                objective: String(args.objective ?? ''),
+                suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
+                leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
+                depth: 1,
+                userSettings,
+                abortSignal,
+              });
+        return drainSubagentStream(stream);
+      },
+    };
+  }
+
+  private stringifyForHistoryBudget(value: unknown): string {
+    try {
+      return (
+        JSON.stringify(value, (_key, item) => {
+          if (typeof item === 'function') return '[function]';
+          return item;
+        }) ?? ''
+      );
+    } catch {
+      return '';
+    }
   }
 
   private toCallSettings(agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
@@ -346,15 +441,6 @@ export class AiAdapter implements AiContract {
     return `Contexto de memória:\n${trimmed}`;
   }
 
-  private async formatProgressiveInstructions(agent: AgentEntity): Promise<string> {
-    return [
-      agent.toolUseMode === AgentCapabilityMode.PROGRESSIVE ? await this.progressiveInstructionService.queryToolInstructions() : '',
-      agent.skillUseMode === AgentCapabilityMode.PROGRESSIVE ? await this.progressiveInstructionService.querySkillInstructions() : '',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  }
-
   private sanitizeTitle(title: string): string {
     const normalized = title
       .replace(/^["'“”]+|["'“”]+$/g, '')
@@ -364,33 +450,12 @@ export class AiAdapter implements AiContract {
   }
 
   private logChunk(chunk: TextStreamPart<ToolSet>): void {
-    switch (chunk.type) {
-      case 'finish':
-        this.logger.info(`[stream:finish] usage=${JSON.stringify(chunk.totalUsage)} finishReason="${chunk.finishReason}"`);
-        break;
-      case 'finish-step':
-        this.logger.info(`[stream:step-finish] finishReason="${chunk.finishReason}" usage=${JSON.stringify(chunk.usage)}`);
-        break;
-      case 'error':
-        this.logger.error(`[stream:error] ${this.describeError(chunk.error)}`);
-        break;
-      case 'tool-call':
-        if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)) {
-          this.logger.info(`[stream:tool-call] id="${chunk.toolCallId}" tool="${chunk.toolName}" input=${JSON.stringify(chunk.input)}`);
-        }
-        break;
-      case 'tool-result':
-        this.logger.info(`[stream:tool-result] id="${chunk.toolCallId}" tool="${chunk.toolName}" output=${JSON.stringify(chunk.output).slice(0, 500)}`);
-        break;
-      case 'tool-error':
-        this.logger.info(`[stream:tool-error] id="${chunk.toolCallId}" tool="${chunk.toolName}" error=${JSON.stringify(chunk.error).slice(0, 500)}`);
-        break;
+    const message = this.logRedactor.formatChunk(chunk);
+    if (!message) return;
+    if (chunk.type === 'error') {
+      this.logger.error(message);
+      return;
     }
-  }
-
-  private describeError(error: unknown): string {
-    if (error instanceof Error) return error.message;
-    if (typeof error === 'string') return error;
-    return JSON.stringify(error).slice(0, 300);
+    this.logger.info(message);
   }
 }

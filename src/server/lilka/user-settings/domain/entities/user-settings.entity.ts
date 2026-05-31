@@ -1,16 +1,9 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 
 @Entity()
 export class UserSettingsEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
-
-  @Column({ type: 'varchar', default: ToolExecutionMode.AUTO })
-  toolExecutionMode!: ToolExecutionMode;
-
-  @Column({ default: true })
-  enableStreaming!: boolean;
 
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;

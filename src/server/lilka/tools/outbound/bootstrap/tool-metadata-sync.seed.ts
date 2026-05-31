@@ -1,0 +1,90 @@
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { MCP_TOOL_GROUP } from '../../domain/types/tool.types';
+import { CreateToolUseCase } from '../../domain/use-cases/create-tool.use-case';
+import { DeleteToolUseCase } from '../../domain/use-cases/delete-tool.use-case';
+import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
+import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
+import { UpdateToolUseCase } from '../../domain/use-cases/update-tool.use-case';
+import { ToolRegistryAdapter as ToolRegistry } from '../adapters/tool-registry.adapter';
+import { isRuntimeCatalogTool } from '../tools/runtime';
+
+@Injectable()
+export class ToolMetadataSyncSeed {
+  constructor(
+    private readonly queryToolsUseCase: QueryToolsUseCase,
+    private readonly createToolUseCase: CreateToolUseCase,
+    private readonly updateToolUseCase: UpdateToolUseCase,
+    private readonly deleteToolUseCase: DeleteToolUseCase,
+    private readonly findToolGroupBySlugUseCase: FindToolGroupBySlugUseCase,
+    private readonly toolRegistry: ToolRegistry,
+    @InjectPinoLogger(ToolMetadataSyncSeed.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  async sync(): Promise<void> {
+    const groupCache = new Map<string, string>();
+
+    for (const tool of this.toolRegistry.values()) {
+      if (tool.persist === false) {
+        continue;
+      }
+
+      if (tool.group === MCP_TOOL_GROUP) {
+        await this.removePersistedMcpTool(tool.name);
+        continue;
+      }
+
+      const groupId = await this.resolveGroupId(tool.group, groupCache);
+      const existing = await this.queryToolsUseCase.execute({ name: tool.name });
+
+      if (existing.length === 0) {
+        await this.createToolUseCase.execute({
+          name: tool.name,
+          description: tool.description,
+          parametersSchema: tool.parametersSchema,
+          source: tool.dbSource ?? 'internal',
+          groupId,
+        });
+      } else if (!existing[0].groupId && groupId) {
+        await this.updateToolUseCase.execute(existing[0].id, { groupId });
+      }
+    }
+
+    this.validateRegistry();
+  }
+
+  private validateRegistry(): void {
+    for (const tool of this.toolRegistry.values()) {
+      if (!tool.group) {
+        this.logger.warn(`Tool "${tool.name}" has no group`);
+      }
+      if (tool.execute && tool.executeIn) {
+        this.logger.warn(`Tool "${tool.name}" has both execute and executeIn`);
+      }
+      if (isRuntimeCatalogTool(tool)) {
+        if (tool.execute) {
+          this.logger.warn(`Runtime catalog tool "${tool.name}" must not define execute`);
+        }
+        continue;
+      }
+      if (!tool.execute && !tool.executeIn && tool.dbSource !== 'instruction') {
+        this.logger.warn(`Tool "${tool.name}" has no execute handler and no executeIn`);
+      }
+    }
+  }
+
+  private async resolveGroupId(slug: string, cache: Map<string, string>): Promise<string | null> {
+    if (!slug) return null;
+    const cached = cache.get(slug);
+    if (cached) return cached;
+    const group = await this.findToolGroupBySlugUseCase.execute(slug);
+    if (group) cache.set(slug, group.id);
+    return group?.id ?? null;
+  }
+
+  private async removePersistedMcpTool(name: string): Promise<void> {
+    const existing = await this.queryToolsUseCase.execute({ name });
+    await Promise.all(existing.map((tool) => this.deleteToolUseCase.execute(tool.id)));
+  }
+}

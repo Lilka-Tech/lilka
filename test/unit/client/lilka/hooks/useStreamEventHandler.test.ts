@@ -1,62 +1,51 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { useStreamEventHandler } from '@/client/lilka/hooks/useStreamEventHandler';
+import { createStreamUiState, parseStreamUiEvent, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 
-/**
- * Regression coverage for Bug 2 (chat chunk rendering): the server's
- * TextDelta/Reasoning handlers emit chunks shaped with `textDelta` (legacy),
- * while the AI SDK pass-through emits `text` (current). The handler must
- * accept both so the chat renders regardless of which code path produced
- * the chunk.
- *
- * This is a source-level tripwire — if someone narrows the fallback chain
- * back to only `event.text`, this file will fail and point them at the
- * bug that caused it.
- */
-describe('useStreamEventHandler reasoning-delta shape tolerance', () => {
+describe('useStreamEventHandler shared stream reducer', () => {
   it('exports the expected handler surface', () => {
     expect(typeof useStreamEventHandler).toBe('function');
   });
 
-  it('reasoning-delta handler accepts text, textDelta and delta field names', () => {
-    const source = readFileSync(join(__dirname, '../../../../../src/client/lilka/hooks/useStreamEventHandler.ts'), 'utf-8');
-    // Locate the reasoning-delta case body and assert it consults every
-    // known field name. Order matters: AI SDK `text` first, then the legacy
-    // handler output `textDelta`, then a defensive `delta` fallback.
-    const caseStart = source.indexOf("case 'reasoning-delta'");
-    expect(caseStart).toBeGreaterThan(-1);
-    const caseBody = source.slice(caseStart, caseStart + 800);
-    expect(caseBody).toContain('e.text');
-    expect(caseBody).toContain('e.textDelta');
-    expect(caseBody).toContain('e.delta');
-  });
-});
+  it('keeps ordered text, reasoning, and tool events in render parts', () => {
+    const state = createStreamUiState();
+    reduceStreamEventState(state, { type: 'text-delta', text: 'hello ' });
+    reduceStreamEventState(state, { type: 'reasoning-start' });
+    reduceStreamEventState(state, { type: 'reasoning-delta', text: 'thinking' });
+    reduceStreamEventState(state, { type: 'reasoning-end' });
+    reduceStreamEventState(state, { type: 'tool-call', toolCallId: 'tool-1', toolName: 'search', args: { q: 'lilka' } });
+    reduceStreamEventState(state, { type: 'tool-result', toolCallId: 'tool-1', toolName: 'search', result: { ok: true } });
+    reduceStreamEventState(state, { type: 'text-delta', text: 'done' });
 
-/**
- * Regression coverage for Bug: chat tool-call/tool-result chunks render
- * empty args/result. The server's ToolHandler normalises SDK chunks from
- * `input`/`output` to `args`/`result`, but if the chunk ever reaches the
- * client with the raw SDK shape (pass-through path or future refactor),
- * the handler must still pick it up. Mirror the server-side defensive
- * coalescing (`c.args ?? c.input`, `c.result ?? c.output`).
- */
-describe('useStreamEventHandler tool-call/tool-result shape tolerance', () => {
-  it('tool-call handler reads both args and input field names', () => {
-    const source = readFileSync(join(__dirname, '../../../../../src/client/lilka/hooks/useStreamEventHandler.ts'), 'utf-8');
-    const caseStart = source.indexOf("case 'tool-call'");
-    expect(caseStart).toBeGreaterThan(-1);
-    const caseBody = source.slice(caseStart, caseStart + 800);
-    expect(caseBody).toContain('e.args');
-    expect(caseBody).toContain('e.input');
+    expect(state.text).toBe('hello done');
+    expect(state.parts.map((part) => part.type)).toEqual(['text', 'reasoning', 'tool-call', 'text']);
+    expect(state.toolCalls[0]).toMatchObject({ id: 'tool-1', name: 'search', input: '{"q":"lilka"}', out: '{"ok":true}' });
   });
 
-  it('tool-result handler reads both result and output field names', () => {
-    const source = readFileSync(join(__dirname, '../../../../../src/client/lilka/hooks/useStreamEventHandler.ts'), 'utf-8');
-    const caseStart = source.indexOf("case 'tool-result'");
-    expect(caseStart).toBeGreaterThan(-1);
-    const caseBody = source.slice(caseStart, caseStart + 800);
-    expect(caseBody).toContain('e.result');
-    expect(caseBody).toContain('e.output');
+  it('merges duplicate reasoning and tool events instead of appending duplicates', () => {
+    const state = createStreamUiState();
+    reduceStreamEventState(state, { type: 'reasoning-delta', text: 'a' });
+    reduceStreamEventState(state, { type: 'reasoning-delta', textDelta: 'ab' });
+    reduceStreamEventState(state, { type: 'reasoning-delta', delta: 'abc' });
+    reduceStreamEventState(state, { type: 'tool-call', toolCallId: 'same', toolName: 'search', args: { q: 'first' } });
+    reduceStreamEventState(state, { type: 'tool-call', toolCallId: 'same', toolName: 'search', input: { q: 'second' } });
+    reduceStreamEventState(state, { type: 'tool-result', toolCallId: 'same', toolName: 'search', output: 'ok' });
+
+    expect(state.reasoning).toBe('abc');
+    expect(state.parts.filter((part) => part.type === 'reasoning')).toHaveLength(1);
+    expect(state.toolCalls).toHaveLength(1);
+    expect(state.parts.filter((part) => part.type === 'tool-call')).toHaveLength(1);
+    expect(state.toolCalls[0]).toMatchObject({ input: '{"q":"second"}', out: 'ok' });
+  });
+
+  it('parses error events without mutating accumulated state', () => {
+    const state = createStreamUiState();
+    reduceStreamEventState(state, { type: 'text-delta', text: 'before' });
+    const parsed = parseStreamUiEvent({ type: 'error', error: { message: 'upstream failed' } });
+    reduceStreamEventState(state, { type: 'error', error: { message: 'upstream failed' } });
+
+    expect(parsed).toMatchObject({ type: 'error', message: 'upstream failed' });
+    expect(state.text).toBe('before');
+    expect(state.parts).toHaveLength(1);
   });
 });

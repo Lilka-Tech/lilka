@@ -63,7 +63,8 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      from: {},
+      comment: 'Entity↔entity cycles are allowed for TypeORM bidirectional relations; other cycles remain forbidden.',
+      from: { pathNot: '^src/server/[^/]+/[^/]+/domain/entities/' },
       to: { circular: true },
     },
   ],
@@ -72,7 +73,7 @@ module.exports = {
     tsPreCompilationDeps: true,
     doNotFollow: { path: 'node_modules' },
     exclude: {
-      path: ['src/client/lilka/trpc/', 'src/server/lilka/marketplace-proxy/outbound/trpc/', 'dist/', 'node_modules/'],
+      path: ['src/client/lilka/trpc/', 'dist/', 'node_modules/'],
     },
     enhancedResolveOptions: {
       exportsFields: ['exports'],

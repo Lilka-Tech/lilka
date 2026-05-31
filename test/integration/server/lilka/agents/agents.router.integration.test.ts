@@ -6,8 +6,8 @@ import { createTestApp, modules } from '../setup';
 
 let app: any;
 let agentRouter: AgentRouter;
-let providerId: string;
-let _modelId: string;
+let providerId: any;
+let _modelId: any;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
@@ -30,7 +30,7 @@ afterAll(async () => {
 });
 
 describe('AgentRouter integration', () => {
-  let agentId: string;
+  let agentId: any;
 
   it('creates an agent through router', async () => {
     const agent = await agentRouter.createAgent({
@@ -59,6 +59,23 @@ describe('AgentRouter integration', () => {
     const updated = await agentRouter.updateAgent({ id: agentId, name: 'UpdatedRouterAgent' });
     expect(updated).not.toBeNull();
     expect(updated!.name).toBe('UpdatedRouterAgent');
+  });
+
+  it('persists capability modes through update and query', async () => {
+    const updated = await agentRouter.updateAgent({
+      id: agentId,
+      toolUseMode: 'progressive' as any,
+      skillUseMode: 'progressive' as any,
+      mcpUseMode: 'direct' as any,
+    });
+    expect(updated.toolUseMode).toBe('progressive');
+    expect(updated.skillUseMode).toBe('progressive');
+    expect(updated.mcpUseMode).toBe('direct');
+
+    const found = await agentRouter.queryAgentById({ id: agentId });
+    expect(found.toolUseMode).toBe('progressive');
+    expect(found.skillUseMode).toBe('progressive');
+    expect(found.mcpUseMode).toBe('direct');
   });
 
   it('deletes an agent through router', async () => {

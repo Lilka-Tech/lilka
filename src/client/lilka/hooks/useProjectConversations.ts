@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
+import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 const PROJECT_CONVERSATIONS_STALE_TIME_MS = 15_000;
 
@@ -17,7 +18,7 @@ export function useProjectConversations(projectId?: string | null) {
     { enabled: Boolean(projectId), staleTime: PROJECT_CONVERSATIONS_STALE_TIME_MS },
   );
 
-  const conversations = useMemo(() => (projectId ? (list.data ?? []) : []), [list.data, projectId]);
+  const conversations = useMemo(() => (projectId ? ((list.data ?? []) as unknown as ConversationListItemResponse[]) : []), [list.data, projectId]);
 
   return {
     conversations,

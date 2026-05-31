@@ -7,8 +7,8 @@ import { DEFAULT_SYSTEM_PROMPT, TURBO_SYSTEM_PROMPT } from './agent-system.promp
 
 @Injectable()
 export class AgentSeed implements OnApplicationBootstrap {
-  private readonly DEFAULT_AGENT_NAME = 'Lilka';
-  private readonly TURBO_AGENT_NAME = 'Turbo';
+  private readonly defaultAgentName = 'Lilka';
+  private readonly turboAgentName = 'Turbo';
 
   constructor(
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
@@ -23,47 +23,51 @@ export class AgentSeed implements OnApplicationBootstrap {
 
   private async seedDefaultAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === this.DEFAULT_AGENT_NAME);
+    const existing = agents.find((a) => a.name === this.defaultAgentName);
 
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: DEFAULT_SYSTEM_PROMPT,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
       });
       return;
     }
 
     await this.createAgentUseCase.execute({
-      name: this.DEFAULT_AGENT_NAME,
+      name: this.defaultAgentName,
       description: 'General-purpose assistant agent. Answers questions, helps with tasks, and runs commands.',
       systemPrompt: DEFAULT_SYSTEM_PROMPT,
       temperature: 0.7,
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
     });
   }
 
   private async seedTurboAgent() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === this.TURBO_AGENT_NAME);
+    const existing = agents.find((a) => a.name === this.turboAgentName);
 
     if (existing) {
       await this.updateAgentUseCase.execute(existing.id, {
         systemPrompt: TURBO_SYSTEM_PROMPT,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
       });
       return;
     }
 
     await this.createAgentUseCase.execute({
-      name: this.TURBO_AGENT_NAME,
+      name: this.turboAgentName,
       description: 'Middleware agent that interacts with the main assistant like a human expert would, iterating until reaching the best result.',
       systemPrompt: TURBO_SYSTEM_PROMPT,
       temperature: 0.4,
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
     });
   }
 }

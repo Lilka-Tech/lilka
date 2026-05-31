@@ -4,6 +4,9 @@ import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improv
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+
+const targetId = '00000000-0000-0000-0000-000000000001' as UUID;
 
 describe('CreateImprovementProposalUseCase', () => {
   it('keeps proposals pending when policy requests review', async () => {
@@ -16,9 +19,9 @@ describe('CreateImprovementProposalUseCase', () => {
 
     const proposal = await useCase.execute({
       scopeType: MemoryScopeType.AGENT,
-      scopeId: '00000000-0000-0000-0000-000000000001',
+      scopeId: targetId,
       targetType: ImprovementTargetType.AGENT_PROMPT,
-      targetId: '00000000-0000-0000-0000-000000000001',
+      targetId,
       title: 'Improve prompt',
       rationale: 'feedback',
       proposedChange: { systemPrompt: 'new prompt' },
@@ -43,15 +46,15 @@ describe('CreateImprovementProposalUseCase', () => {
 
     const proposal = await useCase.execute({
       scopeType: MemoryScopeType.AGENT,
-      scopeId: '00000000-0000-0000-0000-000000000001',
+      scopeId: targetId,
       targetType: ImprovementTargetType.AGENT_PROMPT,
-      targetId: '00000000-0000-0000-0000-000000000001',
+      targetId,
       title: 'Improve prompt',
       rationale: 'feedback',
       proposedChange: { systemPrompt: 'new prompt' },
     });
 
-    expect(appliedBy).toBe('auto');
+    expect(appliedBy).toBe('auto' as any);
     expect(proposal.status).toBe(ImprovementProposalStatus.APPLIED);
   });
 });

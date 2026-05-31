@@ -1,24 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { stepCountIs, streamText } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { SELF_IMPROVEMENT_AGENT_NAME } from '../../outbound/seed/self-improvement-agent.seed';
+import { SignalEvaluationAiContract, SignalEvaluationConfigContract } from '../contracts/signal-evaluation-ai.contract';
+import { SignalEvaluationToolSetContract, type SubmittedProposal } from '../contracts/signal-evaluation-tool-set.contract';
 import type { ImprovementSignalEntity } from '../entities/improvement-signal.entity';
 import { ImprovementRepository } from '../repositories/improvement.repository';
-import { EvaluatorToolSetService, type SubmittedProposal } from './evaluator-tool-set.service';
 
 @Injectable()
 export class SignalEvaluatorService {
   constructor(
     @InjectPinoLogger(SignalEvaluatorService.name)
     private readonly logger: PinoLogger,
-    private readonly agentRepository: AgentRepository,
-    private readonly aiPort: AiPort,
+    private readonly evaluationConfig: SignalEvaluationConfigContract,
+    private readonly evaluationAi: SignalEvaluationAiContract,
     private readonly repository: ImprovementRepository,
-    private readonly evaluatorToolSet: EvaluatorToolSetService,
+    private readonly evaluatorToolSet: SignalEvaluationToolSetContract,
   ) {}
 
   async evaluateConversation(conversationId: UUID): Promise<SubmittedProposal[]> {
@@ -41,59 +37,38 @@ export class SignalEvaluatorService {
   }
 
   private async evaluate(signals: ImprovementSignalEntity[]): Promise<SubmittedProposal[]> {
-    const agent = await this.resolveAgent();
-    if (!agent?.model) {
-      this.logger.warn('Self-Improvement agent has no model configured, skipping evaluation');
+    const config = await this.evaluationConfig.query();
+    if (!config) {
+      this.logger.warn('Signal evaluation has no model configured, skipping evaluation');
       return [];
     }
 
     const firstSignal = signals[0];
     const { tools, proposals } = this.evaluatorToolSet.build(firstSignal.scopeType, firstSignal.scopeId ?? null, firstSignal.id);
+    const signalIds = signals.map((s) => s.id);
 
     const userPrompt = this.formatSignalsPrompt(signals);
 
     try {
-      const result = streamText({
-        model: this.aiPort.getModelInstance(this.toModelConfig(agent.model)),
-        system: agent.systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
+      await this.evaluationAi.run({
+        config,
+        userPrompt,
         tools,
-        temperature: agent.temperature ?? 0.3,
-        ...(agent.reasoningEffort != null
-          ? { providerOptions: { openai: { reasoningEffort: agent.reasoningEffort }, anthropic: { reasoningEffort: agent.reasoningEffort } } }
-          : {}),
-        stopWhen: stepCountIs(15),
+        maxSteps: 15,
       });
 
-      await result.text;
-
-      await this.repository.markSignalsAsProcessed(signals.map((s) => s.id));
+      await this.repository.markSignalsAsProcessed(signalIds);
       this.logger.info(`Evaluation complete: ${proposals.length} proposals created`);
       return proposals;
     } catch (error) {
       this.logger.error(`Evaluation failed: ${error instanceof Error ? error.message : String(error)}`);
+      if (proposals.length > 0) {
+        await this.repository.markSignalsAsProcessed(signalIds);
+        this.logger.warn(`Evaluation failed after ${proposals.length} proposals were created; marked signals as processed to avoid duplicate proposals`);
+        return proposals;
+      }
       return [];
     }
-  }
-
-  private async resolveAgent() {
-    const agents = await this.agentRepository.findAllAgents();
-    return agents.find((a) => a.name === SELF_IMPROVEMENT_AGENT_NAME) ?? null;
-  }
-
-  private toModelConfig(model: {
-    name: string;
-    provider?: { name?: string; apiKey?: string; baseUrl?: string; authFields?: unknown[] } | null;
-  }): AiModelConfig {
-    return {
-      name: model.name,
-      provider: {
-        name: model.provider?.name ?? '',
-        apiKey: model.provider?.apiKey ?? '',
-        baseUrl: model.provider?.baseUrl ?? '',
-        authFields: (model.provider?.authFields ?? []) as AiModelConfig['provider']['authFields'],
-      },
-    };
   }
 
   private formatSignalsPrompt(signals: ImprovementSignalEntity[]): string {

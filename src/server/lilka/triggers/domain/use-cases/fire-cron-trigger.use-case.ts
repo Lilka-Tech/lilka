@@ -1,20 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CronTickEvent, CronTickHandlerContract } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
+type CronTickEvent = {
+  subscriberId: string;
+  cronExpression: string;
+  firedAt?: Date;
+};
+
 @Injectable()
-export class FireCronTriggerUseCase extends CronTickHandlerContract {
+export class FireCronTriggerUseCase {
   constructor(
     @InjectPinoLogger(FireCronTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
     private readonly taskExecution: TaskExecutionContract,
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');

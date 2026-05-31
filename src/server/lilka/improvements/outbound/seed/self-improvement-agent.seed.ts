@@ -28,6 +28,7 @@ export class SelfImprovementAgentSeed implements OnApplicationBootstrap {
         systemPrompt: SELF_IMPROVEMENT_SYSTEM_PROMPT,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
       });
       this.logger.info('Self-Improvement agent updated');
       return;
@@ -41,6 +42,7 @@ export class SelfImprovementAgentSeed implements OnApplicationBootstrap {
       reasoningEffort: 0.7,
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
     });
     this.logger.info('Self-Improvement agent created');
   }

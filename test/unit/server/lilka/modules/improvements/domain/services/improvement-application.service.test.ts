@@ -16,14 +16,20 @@ function makeService(overrides: Record<string, any> = {}) {
   };
   const service = new ImprovementApplicationService(
     repository,
-    { execute: async () => ({ id: 'agent-1', systemPrompt: 'old prompt' }), ...overrides.queryAgent } as any,
-    { execute: async (_id: string, data: any) => ({ id: 'agent-1', systemPrompt: data.systemPrompt }), ...overrides.updateAgent } as any,
-    { findById: async () => ({ id: 'file-1', path: 'SKILL.md', content: 'old skill' }), ...overrides.skillFileRepository } as any,
-    { execute: async (data: any) => ({ id: data.id, path: 'SKILL.md', content: data.content }), ...overrides.updateSkillFile } as any,
-    { execute: async (data: any) => ({ id: 'memory-1', ...data }), ...overrides.createMemory } as any,
-    { execute: async (data: any) => ({ id: data.id, title: data.title, content: data.content }), ...overrides.updateMemory } as any,
     {
-      findMemoryById: async () => ({
+      queryById: async () => ({ id: 'agent-1', systemPrompt: 'old prompt' }),
+      updateSystemPrompt: async (_id: string, systemPrompt: string) => ({ id: 'agent-1', systemPrompt }),
+      ...overrides.agentTargets,
+    } as any,
+    {
+      findById: async () => ({ id: 'file-1', path: 'SKILL.md', content: 'old skill' }),
+      updateContent: async (id: string, content: string) => ({ id, path: 'SKILL.md', content }),
+      ...overrides.skillFileTargets,
+    } as any,
+    {
+      create: async (data: any) => ({ id: 'memory-1', ...data }),
+      update: async (data: any) => ({ id: data.id, title: data.title, content: data.content }),
+      findById: async () => ({
         id: 'memory-1',
         scopeType: MemoryScopeType.PROJECT,
         scopeId: '00000000-0000-0000-0000-000000000001',
@@ -31,7 +37,7 @@ function makeService(overrides: Record<string, any> = {}) {
         content: 'Old content',
         active: true,
       }),
-      ...overrides.memoryRepository,
+      ...overrides.memoryTargets,
     } as any,
   );
   return { service, revisions };
@@ -63,10 +69,10 @@ describe('ImprovementApplicationService', () => {
   it('applies skill file changes through the skill file use case', async () => {
     let updatedContent = '';
     const { service, revisions } = makeService({
-      updateSkillFile: {
-        execute: async (data: any) => {
-          updatedContent = data.content;
-          return { id: data.id, path: 'SKILL.md', content: data.content };
+      skillFileTargets: {
+        updateContent: async (id: string, content: string) => {
+          updatedContent = content;
+          return { id, path: 'SKILL.md', content };
         },
       },
     });
@@ -114,8 +120,8 @@ describe('ImprovementApplicationService', () => {
 
   it('updates memory entries with full before and after snapshots', async () => {
     const { service, revisions } = makeService({
-      updateMemory: {
-        execute: async (data: any) => ({
+      memoryTargets: {
+        update: async (data: any) => ({
           id: data.id,
           scopeType: MemoryScopeType.PROJECT,
           scopeId: '00000000-0000-0000-0000-000000000001',

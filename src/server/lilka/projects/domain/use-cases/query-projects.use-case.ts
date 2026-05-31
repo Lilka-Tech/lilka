@@ -9,9 +9,7 @@ export class QueryProjectsUseCase {
     @InjectPinoLogger(QueryProjectsUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
-  ) {
-    this.logger.setContext(QueryProjectsUseCase.name);
-  }
+  ) {}
 
   async execute(): Promise<ProjectEntity[]> {
     this.logger.info(`input=${JSON.stringify({})}`);

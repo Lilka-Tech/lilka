@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';

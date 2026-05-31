@@ -11,7 +11,6 @@ import {
 } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyTaskWorkspace } from '@/client/lilka/components/molecules/AgencyTaskWorkspace';
 import { type PickerKind } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { AgentMsg, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
@@ -22,12 +21,15 @@ import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { getFileContextsFromDataTransfer, useAttachments } from '@/client/lilka/hooks/useAttachments';
+import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
+import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 
 export interface CoworkChatPanelProps {
   fileCandidates?: PromptFileCandidate[];
@@ -40,10 +42,20 @@ type CoworkTarget = {
   id: string;
 };
 
+type CoworkPickerItem = {
+  id: string;
+  name: string;
+  emoji?: string | null;
+};
+
 const COWORK_CONVERSATION_TITLE = 'Organizar pasta';
 const LEGACY_COWORK_CONVERSATION_TITLES = ['Organizar Downloads'];
 const COWORK_CHAT_MIN_WIDTH = 320;
 const COWORK_CHAT_MAX_WIDTH = 640;
+
+function responseText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
 const asideStyle: CSSProperties = {
   width: 380,
@@ -118,7 +130,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const { conversations, create } = useConversations({ surface: 'cowork' });
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
-  const { attachments, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
+  const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const inputRef = useRef<HTMLInputElement>(null);
   const resizeStartRef = useRef<{ x: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
@@ -129,7 +141,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
 
   // 1. Default agent: first available agent, else null.
   const defaultAgent = useMemo(() => {
-    const agents = agentsQuery.data ?? [];
+    const agents = (agentsQuery.data ?? []) as unknown as CoworkPickerItem[];
     return agents[0] ?? null;
   }, [agentsQuery.data]);
 
@@ -138,7 +150,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   // Seed the picker with the default agent once it arrives.
   useEffect(() => {
     if (!pickerValue && defaultAgent) {
-      setPickerValue({ kind: 'agent', id: defaultAgent.id });
+      setPickerValue({ kind: 'agent', id: responseText(defaultAgent.id) });
     }
   }, [defaultAgent, pickerValue]);
 
@@ -146,7 +158,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   const effectiveKind = pickerValue?.kind ?? null;
   const selectedTarget = useMemo(() => {
     if (!pickerValue) return null;
-    const source = pickerValue.kind === 'agent' ? agentsQuery.data : agenciesQuery.data;
+    const source = (pickerValue.kind === 'agent' ? agentsQuery.data : agenciesQuery.data) as unknown as CoworkPickerItem[] | undefined;
     return source?.find((item) => item.id === pickerValue.id) ?? null;
   }, [agenciesQuery.data, agentsQuery.data, pickerValue]);
 
@@ -183,13 +195,14 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
     let convoId = conversation?.id;
     if (!convoId) {
       const next = await create.mutateAsync({
-        kind: effectiveKind,
-        surface: 'cowork',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.COWORK,
         targetId: effectiveTargetId,
         title: titleFromPrompt(raw),
       });
       convoId = next.id;
     }
+    if (!convoId) return;
     setActiveConversationId(convoId);
     setIsDraftOpen(false);
     setComposerText('');
@@ -199,7 +212,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
 
   const startChat = useCallback(
     (agent: AgentResponse) => {
-      setPickerValue({ kind: 'agent', id: agent.id });
+      setPickerValue({ kind: 'agent', id: responseText(agent.id) });
       setActiveConversationId(null);
       setIsDraftOpen(true);
       setPendingSend(null);
@@ -212,7 +225,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
 
   const startTask = useCallback(
     (agency: AgencyResponse) => {
-      setPickerValue({ kind: 'agency', id: agency.id });
+      setPickerValue({ kind: 'agency', id: responseText(agency.id) });
       setActiveConversationId(null);
       setPendingSend(null);
       setComposerText('');
@@ -259,7 +272,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
     (event: ReactDragEvent<HTMLElement>) => {
       event.preventDefault();
       setDragActive(false);
-      addAttachments(getFileContextsFromDataTransfer(event.dataTransfer));
+      addAttachments(getFileContextDropResult(event.dataTransfer));
     },
     [addAttachments],
   );
@@ -362,8 +375,8 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
         <ActiveStream
           key={conversation.id}
           conversationId={conversation.id}
-          targetKind={conversation.kind}
-          targetId={conversation.targetId}
+          targetKind={conversation.kind as PickerKind}
+          targetId={conversation.targetId as string}
           targetName={selectedTarget?.name ?? conversation.targetName ?? 'Assistente'}
           pendingSend={pendingSend}
           onPendingSendConsumed={() => setPendingSend(null)}
@@ -386,6 +399,11 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
                   onRemove={() => removeAttachment(attachment.id)}
                 />
               ))}
+            </div>
+          )}
+          {attachmentFeedback && (
+            <div style={{ color: 'var(--lk-warn)', fontSize: 12, marginBottom: 8 }} role="status">
+              {attachmentFeedback}
             </div>
           )}
           <div style={composerRow}>

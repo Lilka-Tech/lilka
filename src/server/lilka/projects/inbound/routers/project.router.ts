@@ -20,12 +20,14 @@ import {
   ProjectListResponseSchema,
   QueryProjectByIdInput,
   type RemoveConversationInput,
-  toProjectDetailResponse,
-  toProjectListResponse,
+  SaveRemoteProjectsInputSchema,
   type UnlinkAgencyInput,
   type UnlinkAgentInput,
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
+import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import { ProjectRepository } from '../../domain/repositories/project.repository';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
@@ -54,6 +56,7 @@ export class ProjectRouter {
     private readonly unlinkAgencyFromProjectUseCase: UnlinkAgencyFromProjectUseCase,
     private readonly addConversationToProjectUseCase: AddConversationToProjectUseCase,
     private readonly removeConversationFromProjectUseCase: RemoveConversationFromProjectUseCase,
+    private readonly projectRepository: ProjectRepository,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -64,9 +67,7 @@ export class ProjectRouter {
     return toProjectDetailResponse(project, queryResult?.conversationIds ?? []);
   }
 
-  @Query({
-    output: ProjectListResponseSchema,
-  })
+  @Query({ output: ProjectListResponseSchema })
   async queryProjects() {
     this.logger.info('input={}');
     const projects = await this.queryProjectsUseCase.execute();
@@ -74,125 +75,114 @@ export class ProjectRouter {
     return toProjectListResponse(projects);
   }
 
-  @Query({
-    input: QueryProjectByIdInput,
-    output: ProjectDetailResponseSchema.nullable(),
-  })
+  @Query({ input: QueryProjectByIdInput, output: ProjectDetailResponseSchema.nullable() })
   async queryProjectById(@Input() data: { id: string }) {
     this.logger.info(`input=${JSON.stringify(data)}`);
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
-    this.logger.info('completed found=true');
     return toProjectDetailResponse(queryResult.project, queryResult.conversationIds);
   }
 
-  @Mutation({
-    input: MutationCreateProjectInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })
   async createProject(@Input() data: CreateProjectInput) {
     this.logger.info(`Creating project with name ${data.name}`);
-
     const [project, createErr] = await this.createProjectUseCase.execute(data);
     if (createErr || !project) throw createErr || new Error('Failed to create project');
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationUpdateProjectInput,
-    output: ProjectDetailResponseSchema.nullable(),
-  })
+  @Mutation({ input: MutationUpdateProjectInput, output: ProjectDetailResponseSchema.nullable() })
   async updateProject(@Input() data: UpdateProjectInput) {
     this.logger.info(`Updating project with id ${data.id}`);
-
     const project = await this.updateProjectUseCase.execute(data);
-
     return project ? await this.toProjectDetail(project) : null;
   }
 
-  @Mutation({
-    input: MutationDeleteProjectInput,
-    output: DeleteProjectResponseSchema,
-  })
+  @Mutation({ input: MutationDeleteProjectInput, output: DeleteProjectResponseSchema })
   async deleteProject(@Input() data: { id: string }) {
     this.logger.info(`Deleting project with id ${data.id}`);
-
     await this.deleteProjectUseCase.execute(data.id);
-
     return { success: true };
   }
 
-  @Mutation({
-    input: MutationLinkAgentInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationLinkAgentInput, output: ProjectDetailResponseSchema })
   async linkAgent(@Input() data: LinkAgentInput) {
-    this.logger.info(`Linking agent ${data.agentId} to project ${data.projectId}`);
-
     const project = await this.linkAgentToProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationUnlinkAgentInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationUnlinkAgentInput, output: ProjectDetailResponseSchema })
   async unlinkAgent(@Input() data: UnlinkAgentInput) {
-    this.logger.info(`Unlinking agent ${data.agentId} from project ${data.projectId}`);
-
     const project = await this.unlinkAgentFromProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationLinkAgencyInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationLinkAgencyInput, output: ProjectDetailResponseSchema })
   async linkAgency(@Input() data: LinkAgencyInput) {
-    this.logger.info(`Linking agency ${data.agencyId} to project ${data.projectId}`);
-
     const project = await this.linkAgencyToProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationUnlinkAgencyInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationUnlinkAgencyInput, output: ProjectDetailResponseSchema })
   async unlinkAgency(@Input() data: UnlinkAgencyInput) {
-    this.logger.info(`Unlinking agency ${data.agencyId} from project ${data.projectId}`);
-
     const project = await this.unlinkAgencyFromProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationAddConversationInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationAddConversationInput, output: ProjectDetailResponseSchema })
   async addConversation(@Input() data: AddConversationInput) {
-    this.logger.info(`Adding conversation ${data.conversationId} to project ${data.projectId}`);
-
     const project = await this.addConversationToProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
   }
 
-  @Mutation({
-    input: MutationRemoveConversationInput,
-    output: ProjectDetailResponseSchema,
-  })
+  @Mutation({ input: MutationRemoveConversationInput, output: ProjectDetailResponseSchema })
   async removeConversation(@Input() data: RemoveConversationInput) {
-    this.logger.info(`Removing conversation ${data.conversationId} from project ${data.projectId}`);
-
     const project = await this.removeConversationFromProjectUseCase.execute(data);
-
     return this.toProjectDetail(project);
+  }
+
+  @Mutation({ input: SaveRemoteProjectsInputSchema, output: ProjectListResponseSchema })
+  async saveRemoteProjects(
+    @Input() remotes: Array<{
+      id: string;
+      name: string;
+      emoji: string | null;
+      description: string | null;
+      visibility: ProjectVisibility;
+      inviteCode?: string | null;
+      version: number;
+    }>,
+  ) {
+    this.logger.info(`Saving ${remotes.length} remote projects locally`);
+
+    const locals = await this.projectRepository.findAll();
+    const localByRemoteId = new Map(locals.filter((p) => p.remoteId).map((p) => [p.remoteId, p]));
+
+    for (const remote of remotes) {
+      const existing = localByRemoteId.get(remote.id);
+      if (existing) {
+        await this.projectRepository.update(existing.id, {
+          name: remote.name,
+          emoji: remote.emoji,
+          description: remote.description,
+          visibility: remote.visibility,
+          remoteVersion: remote.version,
+        });
+      } else {
+        await this.projectRepository.create({
+          name: remote.name,
+          emoji: remote.emoji,
+          description: remote.description,
+          visibility: remote.visibility,
+          inviteCode: remote.inviteCode ?? null,
+          remoteId: remote.id,
+          remoteVersion: remote.version,
+        });
+      }
+    }
+
+    const updated = await this.projectRepository.findAll();
+    return toProjectListResponse(updated);
   }
 }

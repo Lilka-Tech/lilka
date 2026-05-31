@@ -1,26 +1,19 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { ActivateAppearanceIconUseCase } from '../../domain/use-cases/activate-appearance-icon.use-case';
 import { DeleteAppearanceIconUseCase } from '../../domain/use-cases/delete-appearance-icon.use-case';
-import { InstallMarketplaceAppearanceIconUseCase } from '../../domain/use-cases/install-marketplace-appearance-icon.use-case';
-import { PublishMarketplaceAppearanceIconUseCase } from '../../domain/use-cases/publish-marketplace-appearance-icon.use-case';
 import { QueryActiveAppearanceIconUseCase } from '../../domain/use-cases/query-active-appearance-icon.use-case';
 import { QueryAppearanceIconsUseCase } from '../../domain/use-cases/query-appearance-icons.use-case';
 import { ResolveAppearanceIconsUseCase } from '../../domain/use-cases/resolve-appearance-icons.use-case';
-import type {
-  AppearanceIconIdInput,
-  InstallMarketplaceAppearanceIconInput,
-  PublishMarketplaceAppearanceIconInput,
-  ResolveAppearanceIconsInput,
-} from '../dtos/appearance-icon.dto';
+import { SaveAppearanceIconUseCase } from '../../domain/use-cases/save-appearance-icon.use-case';
+import type { AppearanceIconIdInput, ResolveAppearanceIconsInput, SaveAppearanceIconInput } from '../dtos/appearance-icon.dto';
 import {
   AppearanceIconIdInputSchema,
   AppearanceIconListResponseSchema,
   AppearanceIconResponseSchema,
   DeleteAppearanceIconResponseSchema,
-  InstallMarketplaceAppearanceIconInputSchema,
-  PublishMarketplaceAppearanceIconInputSchema,
   ResolveAppearanceIconsInputSchema,
   ResolvedAppearanceIconListResponseSchema,
+  SaveAppearanceIconInputSchema,
 } from '../dtos/appearance-icon.dto';
 
 @Router()
@@ -28,11 +21,10 @@ export class AppearanceIconRouter {
   constructor(
     private readonly queryAppearanceIconsUseCase: QueryAppearanceIconsUseCase,
     private readonly queryActiveAppearanceIconUseCase: QueryActiveAppearanceIconUseCase,
-    private readonly installMarketplaceAppearanceIconUseCase: InstallMarketplaceAppearanceIconUseCase,
-    private readonly publishMarketplaceAppearanceIconUseCase: PublishMarketplaceAppearanceIconUseCase,
     private readonly activateAppearanceIconUseCase: ActivateAppearanceIconUseCase,
     private readonly deleteAppearanceIconUseCase: DeleteAppearanceIconUseCase,
     private readonly resolveAppearanceIconsUseCase: ResolveAppearanceIconsUseCase,
+    private readonly saveAppearanceIconUseCase: SaveAppearanceIconUseCase,
   ) {}
 
   @Query({ output: AppearanceIconListResponseSchema })
@@ -45,14 +37,9 @@ export class AppearanceIconRouter {
     return this.queryActiveAppearanceIconUseCase.execute();
   }
 
-  @Mutation({ input: InstallMarketplaceAppearanceIconInputSchema, output: AppearanceIconResponseSchema })
-  async installMarketplaceAppearanceIcon(@Input() input: InstallMarketplaceAppearanceIconInput) {
-    return this.installMarketplaceAppearanceIconUseCase.execute(input);
-  }
-
-  @Mutation({ input: PublishMarketplaceAppearanceIconInputSchema, output: AppearanceIconResponseSchema })
-  async publishMarketplaceAppearanceIcon(@Input() input: PublishMarketplaceAppearanceIconInput) {
-    return this.publishMarketplaceAppearanceIconUseCase.execute(input.id);
+  @Mutation({ input: SaveAppearanceIconInputSchema, output: AppearanceIconResponseSchema })
+  async saveAppearanceIcon(@Input() input: SaveAppearanceIconInput) {
+    return this.saveAppearanceIconUseCase.execute(input);
   }
 
   @Mutation({ input: AppearanceIconIdInputSchema, output: AppearanceIconResponseSchema })
@@ -62,7 +49,8 @@ export class AppearanceIconRouter {
 
   @Mutation({ input: AppearanceIconIdInputSchema, output: DeleteAppearanceIconResponseSchema })
   async deleteAppearanceIcon(@Input() input: AppearanceIconIdInput) {
-    return this.deleteAppearanceIconUseCase.execute(input.id);
+    await this.deleteAppearanceIconUseCase.execute(input.id);
+    return { success: true };
   }
 
   @Query({ input: ResolveAppearanceIconsInputSchema, output: ResolvedAppearanceIconListResponseSchema })

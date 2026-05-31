@@ -4,7 +4,7 @@ import { RetryTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/retry-ta
 describe('RetryTaskUseCase', () => {
   it('resets failed task and dispatches execution', async () => {
     const failed = { id: 't-1', status: 'failed' };
-    const pending = { id: 't-1', status: 'pending' };
+    const pending = { id: 't-1', status: 'pending' as any };
     const findByIdCalls: string[] = [];
     let resetCalled = false;
     let executedId = '';

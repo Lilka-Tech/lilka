@@ -27,32 +27,34 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     this.logger.info(`input=permissions.length=${permissions.length}`);
     const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
+    const mcpUseMode = options?.mcpUseMode ?? AgentCapabilityMode.DIRECT;
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
     const permittedMcpNames = this.domainService.extractPermittedMcpNames(permissions);
-    const subagentNames = this.domainService.extractSubagentNames(permissions, options);
     const skillNames = this.domainService.extractSkillAccessNames(options);
-    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...subagentNames];
+    const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
+    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...directSkillNames];
     const progressiveNames = [
-      ...(toolUseMode === AgentCapabilityMode.PROGRESSIVE ? permittedNames : []),
-      ...(skillUseMode === AgentCapabilityMode.PROGRESSIVE ? skillNames : []),
+      ...(toolUseMode === AgentCapabilityMode.DISCOVERY ? permittedNames : []),
+      ...(skillUseMode === AgentCapabilityMode.DISCOVERY ? skillNames : []),
     ];
 
     const tools: DomainToolSet = {};
-    Object.assign(tools, this.buildDirectTools(directNames, options?.abortSignal));
+    Object.assign(tools, this.buildDirectTools(directNames, options));
 
-    if (toolUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
+    if (mcpUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
       Object.assign(tools, await this.buildDirectMcpTools(permittedMcpNames, options?.abortSignal));
     }
 
-    if (progressiveNames.length > 0 || (toolUseMode === AgentCapabilityMode.PROGRESSIVE && permittedMcpNames.length > 0)) {
+    const includeDiscoveryMcp = mcpUseMode === AgentCapabilityMode.DISCOVERY && permittedMcpNames.length > 0;
+    if (progressiveNames.length > 0 || includeDiscoveryMcp) {
       Object.assign(
         tools,
-        this.discoveryBuilder.build(
-          progressiveNames,
-          toolUseMode === AgentCapabilityMode.PROGRESSIVE ? permittedMcpNames : [],
-          options?.abortSignal,
-          options?.skillRefs ?? [],
-        ) as DomainToolSet,
+        this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
+          abortSignal: options?.abortSignal,
+          permittedSkillRefs: options?.skillRefs ?? [],
+          attachedSkills: options?.attachedSkills,
+          subagentDiscovery: options?.subagentDiscovery,
+        }) as DomainToolSet,
       );
     }
 
@@ -60,16 +62,39 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return tools;
   }
 
-  private buildDirectTools(names: string[], abortSignal?: AbortSignal): DomainToolSet {
+  private buildDirectTools(names: string[], options?: ToolSetBuildOptions): DomainToolSet {
     const tools: DomainToolSet = {};
-    for (const name of Array.from(new Set(names))) {
+    const abortSignal = options?.abortSignal;
+    const workspaceCwd = options?.workspaceCwd;
+    const skillRefs = options?.skillRefs ?? [];
+    const permittedNames = Array.from(new Set(names));
+    for (const name of permittedNames) {
       const definition = this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name);
       if (!definition) continue;
 
       const execute = definition.execute
-        ? async (input: unknown) => definition.execute?.(this.toToolInput(input), abortSignal)
+        ? async (input: unknown) => {
+            const args = this.toToolInput(input);
+
+            if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
+              return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+            }
+
+            if (definition.name === 'run_shell' && workspaceCwd && !args.cwd) {
+              args.cwd = workspaceCwd;
+            }
+            return definition.execute?.(args, abortSignal);
+          }
         : this.workspaceDispatcher.has(definition.name)
-          ? async (input: unknown) => this.workspaceDispatcher.execute(definition.name, this.toToolInput(input), abortSignal)
+          ? async (input: unknown) => {
+              const args = this.toToolInput(input);
+
+              if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
+                return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+              }
+
+              return this.workspaceDispatcher.execute(definition.name, args, abortSignal);
+            }
           : undefined;
 
       tools[definition.name] = tool({
@@ -79,6 +104,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       } as never) as unknown as DomainToolSet[string];
     }
     return tools;
+  }
+
+  private requiresSkillRef(name: string): boolean {
+    return name === 'read_skill' || name === 'execute_skill_script';
+  }
+
+  private isSkillRefPermitted(ref: unknown, permittedSkillRefs: string[]): boolean {
+    if (typeof ref !== 'string') return false;
+    const normalizedRef = ref.trim().toLowerCase();
+    return permittedSkillRefs.some((item) => {
+      const normalizedItem = item.trim().toLowerCase();
+      return normalizedRef === normalizedItem || normalizedRef.endsWith(`:${normalizedItem}`);
+    });
   }
 
   private async buildDirectMcpTools(permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<DomainToolSet> {

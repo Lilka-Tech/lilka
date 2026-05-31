@@ -7,8 +7,6 @@ describe('UserSettingsRouter', () => {
   it('delegates queryUserSettings to the proper use-case', async () => {
     const settings = {
       id: 's-1',
-      toolExecutionMode: 'auto',
-      enableStreaming: true,
       defaultTemperature: 0.7,
       defaultMaxTokens: null,
       defaultTopP: null,

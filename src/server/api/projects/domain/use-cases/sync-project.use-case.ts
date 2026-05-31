@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { SyncProjectInput } from '../../inbound/dtos/project.dto';
+import type { SyncProjectCommand } from '../dtos/project.commands';
 import { ProjectRepository } from '../repositories/project.repository';
 
 export type SyncResult = {
@@ -17,7 +17,7 @@ export class SyncProjectUseCase {
     private readonly repository: ProjectRepository,
   ) {}
 
-  async execute(userId: string, input: SyncProjectInput): Promise<SyncResult> {
+  async execute(userId: string, input: SyncProjectCommand): Promise<SyncResult> {
     this.logger.info(`Syncing project id=${input.id} clientVersion=${input.version}`);
     const project = await this.repository.findById(input.id);
     if (!project) throw new NotFoundException('Project not found');
@@ -32,10 +32,14 @@ export class SyncProjectUseCase {
       return { status: 'conflict', version: project.version, snapshot: project.snapshot };
     }
 
-    // Accept update
-    project.snapshot = input.snapshot;
-    project.version = project.version + 1;
-    const saved = await this.repository.save(project);
+    const saved = await this.repository.updateSnapshotIfVersionMatches(project.id, input.version, input.snapshot);
+    if (!saved) {
+      const latest = await this.repository.findById(input.id);
+      if (!latest) throw new NotFoundException('Project not found');
+      this.logger.info(`Conflict detected during atomic update: client=${input.version} server=${latest.version}`);
+      return { status: 'conflict', version: latest.version, snapshot: latest.snapshot };
+    }
+
     this.logger.info(`Project synced id=${saved.id} newVersion=${saved.version}`);
     return { status: 'ok', version: saved.version, snapshot: saved.snapshot };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { toToolListResponse } from '@/server/lilka/tools/inbound/dtos/tool.dto';
+import { toToolListResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
 import { ToolRouter } from '@/server/lilka/tools/inbound/routers/tool.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 

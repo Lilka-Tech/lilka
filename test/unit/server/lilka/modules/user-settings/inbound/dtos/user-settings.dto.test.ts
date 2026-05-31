@@ -5,7 +5,6 @@ describe('UserSettings DTOs', () => {
   it('validates UpdateUserSettingsSchema', () => {
     const result = UpdateUserSettingsSchema.safeParse({
       id: '550e8400-e29b-41d4-a716-446655440000',
-      toolExecutionMode: 'manual',
       defaultTemperature: 0.5,
     });
     expect(result.success).toBe(true);

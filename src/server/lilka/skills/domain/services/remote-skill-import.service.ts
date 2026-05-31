@@ -4,7 +4,9 @@ import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
+import { ManifestScriptSchema } from '../types/skill.types';
 import { CreateSkillUseCase } from '../use-cases/create-skill.use-case';
+import { DeleteSkillUseCase } from '../use-cases/delete-skill.use-case';
 import { QuerySkillByNameUseCase } from '../use-cases/query-skill-by-name.use-case';
 import { UpdateSkillUseCase } from '../use-cases/update-skill.use-case';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
@@ -45,6 +47,7 @@ export class RemoteSkillImportService {
     private readonly createSkillUseCase: CreateSkillUseCase,
     private readonly updateSkillUseCase: UpdateSkillUseCase,
     private readonly fileSyncService: SkillFileSyncService,
+    private readonly deleteSkillUseCase: DeleteSkillUseCase,
   ) {}
 
   async importFromGitHub(input: RemoteSkillImportInput): Promise<{ skillId: string }> {
@@ -55,6 +58,7 @@ export class RemoteSkillImportService {
       await ExecHelper.execFile('git', ['clone', '--depth=1', repoUrl, workspace], { timeout: 60_000 });
       const skillDir = await this.resolveSkillDirectory(workspace, input.skillName);
       const files = await this.readSkillFiles(skillDir);
+      this.validateImportedFiles(files);
       const skillMd = files.find((file) => file.path === 'SKILL.md');
       const name = input.displayName || input.skillName || path.basename(skillDir);
       const description = input.description || this.extractDescription(skillMd?.content, name);
@@ -70,11 +74,10 @@ export class RemoteSkillImportService {
       const skill = existing ?? createdResult;
       if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${name}"`);
 
+      await this.syncImportedFiles(skill.id, files, !existing);
       if (existing && existing.description !== description) {
         await this.updateSkillUseCase.execute({ id: existing.id, description });
       }
-
-      await this.fileSyncService.syncFiles(skill.id, files);
       this.logger.info(`completed skillId=${skill.id}`);
       return { skillId: skill.id };
     } finally {
@@ -84,6 +87,7 @@ export class RemoteSkillImportService {
 
   async importFiles(input: { name: string; description: string; files: Array<{ path: string; content: string }> }): Promise<{ skillId: string }> {
     this.logger.info(`input=${JSON.stringify({ name: input.name, files: input.files.length })}`);
+    this.validateImportedFiles(input.files);
     const skillMd = input.files.find((file) => file.path === 'SKILL.md');
     const existing = await this.querySkillByNameUseCase.execute(input.name);
     const [createdResult, createError] = existing
@@ -95,10 +99,10 @@ export class RemoteSkillImportService {
         });
     const skill = existing ?? createdResult;
     if (createError || !skill) throw createError ?? new Error(`Failed to import skill "${input.name}"`);
+    await this.syncImportedFiles(skill.id, input.files, !existing);
     if (existing && existing.description !== input.description) {
       await this.updateSkillUseCase.execute({ id: existing.id, description: input.description });
     }
-    await this.fileSyncService.syncFiles(skill.id, input.files);
     this.logger.info(`completed skillId=${skill.id}`);
     return { skillId: skill.id };
   }
@@ -151,6 +155,50 @@ export class RemoteSkillImportService {
       return true;
     });
     return files.sort((left, right) => left.path.localeCompare(right.path));
+  }
+
+  private async syncImportedFiles(skillId: string, files: Array<{ path: string; content: string }>, deleteOnFailure: boolean): Promise<void> {
+    try {
+      await this.fileSyncService.syncFiles(skillId, files);
+    } catch (error) {
+      if (deleteOnFailure) {
+        await this.deleteSkillUseCase.execute(skillId);
+      }
+      throw error;
+    }
+  }
+
+  private validateImportedFiles(files: Array<{ path: string; content: string }>): void {
+    for (const file of files) {
+      SkillFilePathPolicy.assertSkillFilePath(file.path);
+    }
+    if (!files.some((file) => file.path === 'SKILL.md')) {
+      throw new Error('Imported skill must include SKILL.md');
+    }
+    const manifest = files.find((file) => file.path === 'manifest.json');
+    if (!manifest) return;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(manifest.content);
+    } catch {
+      throw new Error('Invalid skill manifest.json');
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid skill manifest.json');
+    }
+
+    const scripts = (parsed as { scripts?: unknown }).scripts;
+    if (scripts == null) return;
+
+    const result = ManifestScriptSchema.array().safeParse(scripts);
+    if (!result.success) {
+      throw new Error('Invalid skill manifest.json');
+    }
+    for (const script of result.data) {
+      SkillFilePathPolicy.assertSkillFilePath(script.entrypoint);
+    }
   }
 
   private async walk(dir: string, visitor: (fullPath: string, entry: fs.Dirent) => Promise<boolean> | boolean): Promise<void> {

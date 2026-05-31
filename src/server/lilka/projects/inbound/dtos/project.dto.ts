@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -60,6 +60,17 @@ export const ProjectDetailResponseSchema = ProjectListItemResponseSchema.extend(
 export const ProjectListResponseSchema = ProjectListItemResponseSchema.array();
 export const DeleteProjectResponseSchema = z.object({ success: z.boolean() });
 
+export const SaveRemoteProjectSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  emoji: z.string().nullable(),
+  description: z.string().nullable(),
+  visibility: z.enum(ProjectVisibility),
+  inviteCode: z.string().nullable().optional(),
+  version: z.number(),
+});
+export const SaveRemoteProjectsInputSchema = z.array(SaveRemoteProjectSchema);
+
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;
 export type LinkAgencyInput = z.infer<typeof LinkAgencySchema>;
@@ -70,27 +81,3 @@ export type AddConversationInput = z.infer<typeof AddConversationSchema>;
 export type RemoveConversationInput = z.infer<typeof RemoveConversationSchema>;
 export type ProjectListItemResponse = z.infer<typeof ProjectListItemResponseSchema>;
 export type ProjectDetailResponse = z.infer<typeof ProjectDetailResponseSchema>;
-
-export function toProjectListItemResponse(entity: ProjectEntity): ProjectListItemResponse {
-  return {
-    id: entity.id,
-    name: entity.name,
-    emoji: entity.emoji ?? null,
-    description: entity.description ?? null,
-    linkedAgentIds: entity.linkedAgentIds ?? [],
-    linkedAgencyIds: entity.linkedAgencyIds ?? (entity.linkedAgencyId ? [entity.linkedAgencyId] : []),
-    createdAt: entity.createdAt.toISOString(),
-    updatedAt: entity.updatedAt.toISOString(),
-  };
-}
-
-export function toProjectDetailResponse(entity: ProjectEntity, conversationIds: string[]): ProjectDetailResponse {
-  return {
-    ...toProjectListItemResponse(entity),
-    conversationIds,
-  };
-}
-
-export function toProjectListResponse(entities: ProjectEntity[]): ProjectListItemResponse[] {
-  return entities.map((entity) => toProjectListItemResponse(entity));
-}

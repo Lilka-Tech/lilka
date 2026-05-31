@@ -4,9 +4,9 @@ import { TerminalPtyContract, type TerminalPtyHandle } from '../../domain/contra
 
 @Injectable()
 export class BunPtyAdapter extends TerminalPtyContract {
-  spawn(options: { cols: number; rows: number; cwd: string; shell: string; env: Record<string, string> }): TerminalPtyHandle {
+  spawn(options: { cols: number; rows: number; cwd: string; shell: string; args?: string[]; env: Record<string, string> }): TerminalPtyHandle {
     const shell = options.shell || process.env.SHELL || '/bin/zsh';
-    const proc = spawn(shell, [], {
+    const proc = spawn(shell, options.args ?? [], {
       name: 'xterm-256color',
       cols: options.cols,
       rows: options.rows,

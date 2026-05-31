@@ -13,6 +13,6 @@ export class ModelPreferenceEntity {
   @ManyToOne(() => UserSettingsEntity, { onDelete: 'CASCADE' })
   userSettings!: UserSettingsEntity;
 
-  @ManyToOne(() => ModelEntity, { nullable: true })
+  @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: ModelEntity | null;
 }

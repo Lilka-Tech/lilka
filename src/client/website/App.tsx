@@ -1,15 +1,18 @@
 import { Bot, ChevronRight, Globe, Network, Rocket, Shield, Zap } from 'lucide-react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { getWebsiteConfig } from './config';
 
 export function App() {
+  const { lilkaAppUrl } = getWebsiteConfig();
+
   return (
     <div className="min-h-screen bg-bg text-fg font-sans flex flex-col">
-      <Header />
+      <Header lilkaAppUrl={lilkaAppUrl} />
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home lilkaAppUrl={lilkaAppUrl} />} />
           <Route path="/sobre" element={<About />} />
-          <Route path="/precos" element={<Pricing />} />
+          <Route path="/precos" element={<Pricing lilkaAppUrl={lilkaAppUrl} />} />
         </Routes>
       </main>
       <Footer />
@@ -17,7 +20,11 @@ export function App() {
   );
 }
 
-function Header() {
+type AppLinkProps = {
+  lilkaAppUrl: string;
+};
+
+function Header({ lilkaAppUrl }: AppLinkProps) {
   const location = useLocation();
   const isActive = (path: string) => location.pathname === path;
 
@@ -48,11 +55,11 @@ function Header() {
           </li>
         </ul>
         <div className="flex items-center gap-4">
-          <a href="http://localhost:5173" className="hidden md:block text-sm font-medium text-fg-muted hover:text-fg transition-colors">
+          <a href={lilkaAppUrl} className="hidden md:block text-sm font-medium text-fg-muted hover:text-fg transition-colors">
             Login
           </a>
           <a
-            href="http://localhost:5173"
+            href={lilkaAppUrl}
             className="px-4 py-2 bg-white text-black text-sm font-medium rounded-md hover:bg-gray-200 transition-colors flex items-center gap-2"
           >
             Acessar App <ChevronRight className="w-4 h-4" />
@@ -63,7 +70,7 @@ function Header() {
   );
 }
 
-function Home() {
+function Home({ lilkaAppUrl }: AppLinkProps) {
   return (
     <div className="space-y-32 py-16">
       <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 text-center">
@@ -80,7 +87,7 @@ function Home() {
         </p>
         <div className="flex items-center justify-center gap-4">
           <a
-            href="http://localhost:5173"
+            href={lilkaAppUrl}
             className="px-8 py-4 bg-primary text-black font-semibold rounded-lg hover:bg-orange-600 transition-colors flex items-center gap-2 text-lg"
           >
             Começar Gratuitamente <Rocket className="w-5 h-5" />
@@ -125,7 +132,7 @@ function Home() {
             Junte-se à revolução da IA. Crie sua primeira agência em menos de 5 minutos e veja a mágica acontecer.
           </p>
           <a
-            href="http://localhost:5173"
+            href={lilkaAppUrl}
             className="relative z-10 inline-flex px-8 py-4 bg-white text-black font-semibold rounded-lg hover:bg-gray-200 transition-colors items-center gap-2"
           >
             Criar minha conta
@@ -175,7 +182,7 @@ function About() {
   );
 }
 
-function Pricing() {
+function Pricing({ lilkaAppUrl }: AppLinkProps) {
   return (
     <div className="max-w-6xl mx-auto px-6 py-24 space-y-16">
       <div className="space-y-6 text-center">
@@ -202,7 +209,7 @@ function Pricing() {
               <ChevronRight className="w-4 h-4 text-primary" /> Acesso ao Marketplace
             </li>
           </ul>
-          <a href="http://localhost:5173" className="w-full py-3 text-center bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm font-medium">
+          <a href={lilkaAppUrl} className="w-full py-3 text-center bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-sm font-medium">
             Começar Agora
           </a>
         </div>
@@ -234,7 +241,7 @@ function Pricing() {
             </li>
           </ul>
           <a
-            href="http://localhost:5173"
+            href={lilkaAppUrl}
             className="w-full py-3 text-center bg-primary text-black hover:bg-orange-600 rounded-lg transition-colors text-sm font-semibold"
           >
             Assinar Pro

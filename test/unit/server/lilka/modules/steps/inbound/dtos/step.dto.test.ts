@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import { CreateStepSchema, StepResponseSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+
+const stepResponse = {
+  id: '550e8400-e29b-41d4-a716-446655440001',
+  agencyId: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Step 1',
+  description: null,
+  order: 1,
+  numberOfReexecutions: null,
+  agentId: null,
+  subAgencyId: null,
+  parentId: null,
+  isQualityGate: false,
+  returnToStepId: null,
+  maxRetries: 3,
+};
 
 describe('Step DTOs', () => {
   it('validates CreateStepSchema', () => {
@@ -15,6 +30,41 @@ describe('Step DTOs', () => {
       agencyId: '550e8400-e29b-41d4-a716-446655440000',
       name: '',
     });
+    expect(result.success).toBe(false);
+  });
+
+  it('validates explicit StepResponseSchema payloads with recursive parallel children', () => {
+    const result = StepResponseSchema.safeParse({
+      ...stepResponse,
+      parallelChildren: [
+        {
+          ...stepResponse,
+          id: '550e8400-e29b-41d4-a716-446655440002',
+          name: 'Parallel child',
+          parentId: '550e8400-e29b-41d4-a716-446655440001',
+          parallelChildren: [],
+        },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects unknown StepResponseSchema fields', () => {
+    const result = StepResponseSchema.safeParse({
+      ...stepResponse,
+      agency: { id: '550e8400-e29b-41d4-a716-446655440000', name: 'Agency' },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects invalid recursive step children', () => {
+    const result = StepResponseSchema.safeParse({
+      ...stepResponse,
+      parallelChildren: [{ id: '550e8400-e29b-41d4-a716-446655440002' }],
+    });
+
     expect(result.success).toBe(false);
   });
 });

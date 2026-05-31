@@ -11,9 +11,7 @@ export class DeleteProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,
-  ) {
-    this.logger.setContext(DeleteProjectUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<void> {
     this.logger.info(`input=${JSON.stringify({ id })}`);

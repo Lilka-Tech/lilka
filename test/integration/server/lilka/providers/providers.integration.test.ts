@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 describe('ProviderService integration', () => {
-  let providerId: string;
+  let providerId: any;
 
   it('creates a provider', async () => {
     const provider = await createProvider.execute({

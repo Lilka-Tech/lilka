@@ -3,6 +3,9 @@ import '@/server/shared/zod/typeorm-zod.schema';
 import { CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { DomainLanguageModelUsage, DomainProviderMetadata, MessageContentPart, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -50,23 +53,27 @@ export class MessageEntity {
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   conversationId?: UUID | null;
 
-  @ManyToOne('ConversationEntity', 'messages', { nullable: true, onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => ConversationEntity,
+    (conversation) => conversation.messages,
+    { nullable: true, onDelete: 'CASCADE' },
+  )
   @JoinColumn({ name: 'conversationId' })
-  conversation?: Relation<{ id: UUID; messages?: unknown[] }> | null;
+  conversation?: Relation<ConversationEntity> | null;
 
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   taskId?: UUID | null;
 
-  @ManyToOne('TaskEntity', { nullable: true, onDelete: 'CASCADE' })
+  @ManyToOne(() => TaskEntity, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'taskId' })
-  task?: Relation<{ id: string }> | null;
+  task?: Relation<TaskEntity> | null;
 
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   stepId?: UUID | null;
 
-  @ManyToOne('StepEntity', { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => StepEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'stepId' })
-  step?: Relation<{ id: string }> | null;
+  step?: Relation<StepEntity> | null;
 
   @CreateDateColumn()
   createdAt!: Date;

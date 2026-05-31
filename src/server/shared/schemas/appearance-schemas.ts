@@ -394,6 +394,9 @@ export const AppearanceWorkspacePreferencesSchema = z.object({
   codeActivityPlacement: CodeActivityPlacementSchema.default('left'),
   codeChatPlacement: CodeChatPlacementSchema.default('right'),
   codePanelPlacement: CodePanelPlacementSchema.default('bottom'),
+  codeHideConfiguredFiles: z.boolean().default(true),
+  codeShowGitIgnoredFiles: z.boolean().default(false),
+  codeHiddenFilePatterns: z.array(z.string()).default(['node_modules', '.git', '.DS_Store', 'dist', 'build', '.cache', '.next', '.nuxt']),
 });
 
 export const AppearanceSettingsSchema = z.object({

@@ -36,9 +36,40 @@ export class TypeOrmProjectRepository extends ProjectRepository {
   async save(project: Partial<ProjectEntity>): Promise<ProjectEntity> {
     if (project.id) {
       await this.projectRepo.update(project.id, project as QueryDeepPartialEntity<ProjectEntity>);
-      return (await this.projectRepo.findOne({ where: { id: project.id } }))!;
+      const saved = await this.projectRepo.findOne({ where: { id: project.id } });
+      if (!saved) throw new Error(`Project not found after update: ${project.id}`);
+      return saved;
     }
     return this.projectRepo.save(this.projectRepo.create(project));
+  }
+
+  async createWithOwnerMember(project: Partial<ProjectEntity>, ownerId: string): Promise<ProjectEntity> {
+    return this.projectRepo.manager.transaction(async (manager) => {
+      const projectRepository = manager.getRepository(ProjectEntity);
+      const memberRepository = manager.getRepository(ProjectMemberEntity);
+      const savedProject = await projectRepository.save(projectRepository.create(project));
+      await memberRepository.save(
+        memberRepository.create({
+          projectId: savedProject.id,
+          userId: ownerId,
+          role: 'owner',
+        }),
+      );
+      return savedProject;
+    });
+  }
+
+  async updateSnapshotIfVersionMatches(id: string, expectedVersion: number, snapshot: Record<string, unknown>): Promise<ProjectEntity | null> {
+    const result = await this.projectRepo.update(
+      { id, version: expectedVersion },
+      {
+        snapshot: snapshot as QueryDeepPartialEntity<ProjectEntity>['snapshot'],
+        version: expectedVersion + 1,
+      },
+    );
+
+    if (!result.affected) return null;
+    return this.findById(id);
   }
 
   async delete(id: string): Promise<void> {

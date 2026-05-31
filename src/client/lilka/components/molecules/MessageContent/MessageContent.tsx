@@ -3,14 +3,29 @@ import { Icon } from '../../atoms/Icon';
 
 export type RenderableMessageContent = string | ConversationMessageContentPart[];
 
+type MediaPart = Exclude<ConversationMessageContentPart, { type: 'text' }>;
+
+function mediaName(part: MediaPart): string {
+  if (part.name) return part.name;
+  const source = part.path ?? part.url ?? '';
+  const cleaned = source.split(/[?#]/)[0] ?? '';
+  const base = cleaned.split('/').filter(Boolean).pop();
+  return base || 'arquivo';
+}
+
+function mediaType(part: MediaPart): string | undefined {
+  return part.mimeType ?? part.mediaType;
+}
+
+function isImagePart(part: MediaPart): boolean {
+  return part.type === 'image' || (mediaType(part)?.startsWith('image/') ?? false);
+}
+
 export function messageContentToText(content: RenderableMessageContent | null | undefined): string {
   if (!content) return '';
   if (typeof content === 'string') return content;
   return content
-    .map((part) => {
-      if (part.type === 'text') return part.text;
-      return `[arquivo: ${part.name}]`;
-    })
+    .map((part) => (part.type === 'text' ? part.text : `[arquivo: ${mediaName(part)}]`))
     .filter(Boolean)
     .join('\n');
 }
@@ -19,21 +34,21 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
   const parts = typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {parts.map((part, index) => {
-        const key = part.type === 'text' ? `text-${index}-${part.text.slice(0, 16)}` : `${part.type}-${part.attachmentId}`;
+      {parts.map((part) => {
         if (part.type === 'text') {
           return (
-            <span key={key} style={{ whiteSpace: 'pre-wrap' }}>
+            <span key={`text-${part.text.slice(0, 32)}`} style={{ whiteSpace: 'pre-wrap' }}>
               {part.text}
             </span>
           );
         }
-        if (part.type === 'image' && part.dataUrl) {
+        const key = `${part.type}-${part.url ?? part.attachmentId ?? part.path ?? mediaName(part)}`;
+        if (isImagePart(part) && part.dataUrl) {
           return (
             <img
               key={key}
               src={part.dataUrl}
-              alt={part.name}
+              alt={mediaName(part)}
               style={{
                 width: 'min(280px, 100%)',
                 maxHeight: 220,
@@ -45,10 +60,12 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             />
           );
         }
+        const type = mediaType(part);
+        const sizeLabel = typeof part.size === 'number' ? ` · ${(part.size / 1024).toFixed(1)} KB` : '';
         return (
           <span
             key={key}
-            title={`${part.name} · ${part.mimeType} · ${(part.size / 1024).toFixed(1)} KB`}
+            title={`${mediaName(part)}${type ? ` · ${type}` : ''}${sizeLabel}`}
             style={{
               display: 'inline-flex',
               width: 'fit-content',
@@ -65,7 +82,7 @@ export function MessageContent({ content }: { content: RenderableMessageContent 
             }}
           >
             <Icon name="File" size="sm" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{part.name}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mediaName(part)}</span>
           </span>
         );
       })}

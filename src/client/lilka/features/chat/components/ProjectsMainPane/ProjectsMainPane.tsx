@@ -1,17 +1,46 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/response-dtos/project.response-dto';
+import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+
+type ClientConversationListItem = Omit<ConversationListItemResponse, 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ClientProjectListItem = Omit<ProjectListItemResponse, 'createdAt' | 'updatedAt' | 'linkedAgentIds' | 'linkedAgencyIds'> & {
+  id: string;
+  name: string;
+  emoji?: string | null;
+  description?: string | null;
+  linkedAgentIds: string[];
+  linkedAgencyIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ProjectAgentItem = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+};
+
+type ProjectAgencyItem = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+};
 
 export interface ProjectsMainPaneProps {
-  project: ProjectListItemResponse | null;
-  projects: ProjectListItemResponse[];
-  conversations: ConversationListItemResponse[];
-  agents: AgentResponse[];
-  agencies: AgencyResponse[];
+  project: ClientProjectListItem | null;
+  projects: ClientProjectListItem[];
+  conversations: ClientConversationListItem[];
+  agents: ProjectAgentItem[];
+  agencies: ProjectAgencyItem[];
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onSelectProject: (projectId: string) => void;
@@ -307,7 +336,7 @@ export function ProjectsMainPane({
           <div style={listStyle}>
             {conversations.map((conversation) => (
               <div key={conversation.id} style={itemStyle}>
-                <Icon name={conversation.kind === 'agency' ? 'Agency' : 'Agents'} size="sm" />
+                <Icon name={conversation.kind === ConversationKind.AGENCY ? 'Agency' : 'Agents'} size="sm" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {conversation.title}

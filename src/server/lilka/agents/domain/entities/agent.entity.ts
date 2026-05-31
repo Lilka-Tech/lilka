@@ -5,6 +5,7 @@ import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
@@ -33,7 +34,10 @@ export class AgentEntity {
   @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
   skillUseMode!: AgentCapabilityMode;
 
-  @ManyToOne(() => ModelEntity, { nullable: true })
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  mcpUseMode!: AgentCapabilityMode;
+
+  @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;
 
   @ManyToMany(() => SkillEntity)
@@ -62,7 +66,9 @@ export class AgentEntity {
   @ZodColumn({ type: 'float', nullable: true }, z.number().min(0).max(1).nullable().optional())
   reasoningEffort?: number | null;
 
-  @OneToMany('ToolCallPermissionEntity', (permission: { agent: AgentEntity }) => permission.agent)
-  // biome-ignore lint/suspicious/noExplicitAny: String target avoids an entity import cycle while preserving the loaded relation shape.
-  toolCallPermissions!: Relation<any>[];
+  @OneToMany(
+    () => ToolCallPermissionEntity,
+    (permission) => permission.agent,
+  )
+  toolCallPermissions!: Relation<ToolCallPermissionEntity>[];
 }

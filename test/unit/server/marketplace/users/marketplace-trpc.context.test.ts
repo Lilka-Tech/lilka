@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
 
 const jwtVerifyMock = mock(async (token: string) => {
@@ -25,7 +25,11 @@ mock.module('jose', () => ({
   jwtVerify: jwtVerifyMock,
 }));
 
-const { MarketplaceTrpcContext } = await import('@/server/api/users/inbound/middlewares/marketplace-trpc.context');
+let MarketplaceTrpcContext: any;
+
+beforeAll(async () => {
+  ({ MarketplaceTrpcContext } = require('@/server/api/users/inbound/middlewares/marketplace-trpc.context'));
+});
 
 const ORIGINAL_ENV = {
   API_DEV_AUTH: process.env.API_DEV_AUTH,
@@ -124,15 +128,27 @@ describe('MarketplaceTrpcContext', () => {
     });
   });
 
-  it('does not create a user when JWT audience verification fails', async () => {
+  it('ignores bearer tokens when Auth0 is not configured locally', async () => {
+    const { context } = buildContext();
+
+    const result = await context.create(createOptions('Bearer local-token'));
+
+    expect(result.userId).toBeNull();
+    expect(result.externalIdentity).toBeNull();
+    expect(jwtVerifyMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects bearer tokens when JWT audience verification fails', async () => {
     process.env.AUTH0_DOMAIN = 'example.auth0.com';
     process.env.AUTH0_AUDIENCE = 'https://api.lilka.test';
     const { context } = buildContext();
 
-    const result = await context.create(createOptions('Bearer wrong-audience'));
+    await expect(context.create(createOptions('Bearer wrong-audience'))).rejects.toThrow('Invalid bearer token');
 
-    expect(result.userId).toBeNull();
-    expect(result.externalIdentity).toBeNull();
+    expect(jwtVerifyMock).toHaveBeenCalledWith('wrong-audience', 'jwks', {
+      issuer: 'https://example.auth0.com/',
+      audience: 'https://api.lilka.test',
+    });
   });
 
   it('rejects API_DEV_AUTH outside local development and tests', () => {

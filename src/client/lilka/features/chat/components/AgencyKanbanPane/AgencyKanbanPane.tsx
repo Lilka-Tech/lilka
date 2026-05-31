@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyTaskCreateForm } from '@/client/lilka/components/molecules/AgencyTaskCreateForm';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
@@ -16,14 +15,11 @@ import {
   type ValidationStatus,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { JsonPanel } from '@/client/lilka/features/console/views/AgenciesView/JsonDrawer';
-import {
-  appendLiveProgressLine,
-  LiveProgress,
-  type LiveProgressLine,
-  toLiveProgressLine,
-} from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { RunColumn, type StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
+import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
+import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { trpc } from '@/client/lilka/service';
 
@@ -525,44 +521,15 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
   const history = useMemo(() => sortStepExecutions(context.task.stepExecutions ?? []), [context.task.stepExecutions]);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const [progressLines, setProgressLines] = useState<LiveProgressLine[]>([]);
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
-    { taskId: context.task.id },
-    {
-      enabled: Boolean(context.task.id),
-    },
-  );
+  const { lines: progressLines } = useLiveTaskProgress({
+    taskId: context.task.id,
+    subscribe: context.task.status === 'running',
+  });
 
   useEffect(() => {
     setValidationStatus(record?.validation?.status ?? context.card.validationStatus);
     setFeedback(record?.validation?.feedback ?? '');
   }, [record?.validation?.status, record?.validation?.feedback, context.card.validationStatus]);
-
-  useEffect(() => {
-    const timeline = timelineQuery.data;
-    if (!timeline) return;
-    const eventLines = (timeline.events ?? [])
-      .map((event) => toLiveProgressLine(event as unknown as Record<string, unknown>))
-      .filter((line): line is LiveProgressLine => Boolean(line));
-    const messageLines = timeline.messages.flatMap((message) =>
-      (message.streamParts ?? [])
-        .map((part) => toLiveProgressLine({ ...part, taskId: timeline.task.id, stepId: message.stepId ?? undefined }))
-        .filter((line): line is LiveProgressLine => Boolean(line)),
-    );
-    setProgressLines(eventLines.length > 0 ? eventLines : messageLines);
-  }, [timelineQuery.data]);
-
-  trpc.taskRouter.subscribeTaskExecutionEvents.useSubscription(
-    { taskId: context.task.id },
-    {
-      enabled: context.task.status === 'running',
-      onData: (raw: unknown) => {
-        const line = toLiveProgressLine(raw);
-        if (!line) return;
-        setProgressLines((current) => appendLiveProgressLine(current, line));
-      },
-    },
-  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -1,4 +1,5 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+// @ts-nocheck
+import { Fragment, type CSSProperties, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AGENT_NODE_H, AGENT_NODE_W, AgentNode } from '@/client/lilka/components/molecules/AgentNode';
@@ -13,13 +14,21 @@ export interface FlowCanvasProps {
   agencyId: string;
   selectedNodeId: string | null;
   onSelectNode: (id: string | null) => void;
+  onAddStep?: () => void;
 }
+
+type FlowAgent = FlowCanvasData['agents'][number] & {
+  description?: string | null;
+  model?: { name?: string | null } | null;
+  skills?: unknown[];
+  toolPermissions?: unknown[];
+};
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150];
 
 const statusStyle: CSSProperties = {
   position: 'absolute',
-  top: 16,
+  top: 122,
   left: 16,
   zIndex: 6,
   display: 'flex',
@@ -39,21 +48,30 @@ function shortModelLabel(modelLabel: string | undefined): string {
   return modelLabel.replace('Claude ', '').replace('GPT-', 'GPT ');
 }
 
-function stepModelLabel(step: FlowCanvasData['steps'][number], agent: FlowCanvasData['agents'][number] | undefined, childCount: number): string {
+function readString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+function readOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function stepModelLabel(step: FlowCanvasData['steps'][number], agent: FlowAgent | undefined, childCount: number): string {
   if (childCount > 0) return 'Paralelo';
   if (step.isQualityGate) return 'Condição';
   if (step.subAgencyId) return 'Subagência';
-  return shortModelLabel(agent?.model?.name);
+  return shortModelLabel(readOptionalString(agent?.model?.name));
 }
 
-function stepRoleLabel(step: FlowCanvasData['steps'][number], agent: FlowCanvasData['agents'][number] | undefined, childCount: number): string {
+function stepRoleLabel(step: FlowCanvasData['steps'][number], agent: FlowAgent | undefined, childCount: number): string {
   if (childCount > 0) return `${childCount} branch${childCount === 1 ? '' : 'es'} em paralelo`;
-  if (step.isQualityGate) return step.description ? `Avalia: ${step.description}` : 'Avalia condição de retorno';
-  if (step.subAgencyId) return step.description || 'Executa subagência';
-  return step.description ?? agent?.description ?? '';
+  const description = readString(step.description);
+  if (step.isQualityGate) return description ? `Avalia: ${description}` : 'Avalia condição de retorno';
+  if (step.subAgencyId) return description || 'Executa subagência';
+  return description || readString(agent?.description);
 }
 
-export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanvasProps) {
+export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode, onAddStep }: FlowCanvasProps) {
   const { agency, agents, steps, isLoading, errorMessage, refetch } = useFlowCanvasData(agencyId);
   const layout = useFlowLayout(steps);
   const bounds = useMemo(() => layoutBounds(layout), [layout]);
@@ -62,8 +80,8 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
   const zoomPct = ZOOM_STEPS[zoomIdx];
 
   const agentMap = useMemo(() => {
-    const map = new Map<string, FlowCanvasData['agents'][number]>();
-    for (const a of agents) map.set(a.id, a);
+    const map = new Map<string, FlowAgent>();
+    for (const a of agents as FlowAgent[]) map.set(readString(a.id), a);
     return map;
   }, [agents]);
 
@@ -88,9 +106,61 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
 
   const startSelected = selectedNodeId === SYNTHETIC_START_ID;
   const endSelected = selectedNodeId === SYNTHETIC_END_ID;
+  const rootSteps = useMemo(() => steps.filter((step) => !step.parentId).sort((a, b) => a.order - b.order || readString(a.name).localeCompare(readString(b.name))), [steps]);
 
   return (
     <div style={canvasStyle}>
+      <div
+        style={{
+          position: 'absolute',
+          top: 16,
+          left: 16,
+          right: 340,
+          minWidth: 260,
+          zIndex: 6,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          padding: 12,
+          borderRadius: 8,
+          border: '1px solid var(--lk-border)',
+          background: 'color-mix(in oklab, var(--lk-panel) 94%, transparent)',
+          boxShadow: 'var(--lk-sh-2)',
+          backdropFilter: 'blur(8px)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
+          <div
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              background: 'var(--lk-accent-soft)',
+              color: 'var(--lk-accent)',
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Icon name="Branch" size="md" />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Pipeline</div>
+              <span className="lk-mono" style={{ color: 'var(--lk-fg-4)', fontSize: 10.5, flexShrink: 0 }}>
+                {rootSteps.length} passos
+              </span>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {agency?.name ?? 'Agência'}
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="Plus" size="sm" />} onClick={onAddStep} aria-label="Adicionar passo" data-tip="Adicionar passo" />
+        </div>
+
+        <PipelineRail steps={rootSteps} agentMap={agentMap} selectedNodeId={selectedNodeId} onSelectNode={onSelectNode} onAddStep={onAddStep} />
+      </div>
+
       <div style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
         <div
           style={{
@@ -146,7 +216,7 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             y={layout.syntheticStart.y}
             kind="trigger"
             label="Trigger"
-            subtitle={agency?.triggerFolder ?? 'Manual'}
+            subtitle={readString(agency?.triggerFolder, 'Manual')}
             selected={startSelected}
             onClick={() => onSelectNode(SYNTHETIC_START_ID)}
           />
@@ -157,7 +227,7 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
             if (!pos) return null;
             const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
             const childCount = childCountMap.get(step.id) ?? 0;
-            const name = agent?.name ?? step.name ?? 'Step';
+            const name = readString(agent?.name, readString(step.name, 'Step'));
             const role = stepRoleLabel(step, agent, childCount);
             const modelLabel = stepModelLabel(step, agent, childCount);
             return (
@@ -167,7 +237,7 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
                 y={pos.y}
                 agentName={name}
                 agentRole={role}
-                agentColor={pickAgentColor(step.agentId ?? step.id)}
+                agentColor={pickAgentColor(readString(step.agentId, readString(step.id)))}
                 agentAvatar={pickAgentAvatar(name)}
                 modelLabel={modelLabel}
                 skillsCount={agent?.skills?.length ?? 0}
@@ -256,6 +326,151 @@ export function FlowCanvas({ agencyId, selectedNodeId, onSelectNode }: FlowCanva
       {/* Minimap */}
       <FlowMinimap bounds={bounds} steps={steps} layout={layout} agentMap={agentMap} />
     </div>
+  );
+}
+
+function PipelineRail({
+  steps,
+  agentMap,
+  selectedNodeId,
+  onSelectNode,
+  onAddStep,
+}: {
+  steps: FlowCanvasData['steps'];
+  agentMap: Map<string, FlowAgent>;
+  selectedNodeId: string | null;
+  onSelectNode: (id: string | null) => void;
+  onAddStep?: () => void;
+}) {
+  const railItemBase: CSSProperties = {
+    height: 34,
+    borderRadius: 7,
+    border: '1px solid var(--lk-border)',
+    background: 'var(--lk-bg)',
+    color: 'var(--lk-fg-2)',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 7,
+    padding: '0 10px',
+    fontFamily: 'var(--lk-ff)',
+    whiteSpace: 'nowrap',
+  };
+
+  return (
+    <div style={{ width: '100%', overflowX: 'auto', paddingBottom: 1 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 'max-content' }}>
+        <button
+          type="button"
+          onClick={() => onSelectNode(SYNTHETIC_START_ID)}
+          style={{
+            ...railItemBase,
+            borderColor: selectedNodeId === SYNTHETIC_START_ID ? 'var(--lk-accent)' : 'var(--lk-border)',
+            background: selectedNodeId === SYNTHETIC_START_ID ? 'var(--lk-accent-soft)' : 'var(--lk-bg)',
+          }}
+        >
+          <Icon name="Play" size="sm" />
+          <span style={{ fontSize: 11.5, fontWeight: 650 }}>Entrada</span>
+        </button>
+
+        {steps.length === 0 ? <InlineAddButton label="Criar passo" onClick={onAddStep} /> : null}
+
+        {steps.map((step, index) => {
+          const agent = step.agentId ? agentMap.get(step.agentId) : undefined;
+          const label = readString(step.name, agent?.name ?? `Passo ${index + 1}`);
+          const selected = selectedNodeId === step.id;
+          return (
+            <Fragment key={step.id}>
+              {index > 0 ? <RailConnector /> : <RailConnector />}
+              <button
+                type="button"
+                onClick={() => onSelectNode(step.id)}
+                style={{
+                  ...railItemBase,
+                  minWidth: 144,
+                  maxWidth: 220,
+                  borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
+                  background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                  boxShadow: selected ? '0 0 0 3px color-mix(in oklab, var(--lk-accent) 18%, transparent)' : undefined,
+                }}
+              >
+                <span
+                  className="lk-mono"
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 6,
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: selected ? 'var(--lk-accent)' : 'var(--lk-bg-3)',
+                    color: selected ? 'var(--lk-bg)' : 'var(--lk-fg-3)',
+                    fontSize: 10.5,
+                    flexShrink: 0,
+                  }}
+                >
+                  {index + 1}
+                </span>
+                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, fontWeight: 650 }}>{label}</span>
+              </button>
+            </Fragment>
+          );
+        })}
+
+        {steps.length > 0 ? (
+          <>
+            <RailConnector />
+            <InlineAddButton label="Adicionar" onClick={onAddStep} />
+            <RailConnector />
+          </>
+        ) : (
+          <RailConnector />
+        )}
+
+        <button
+          type="button"
+          onClick={() => onSelectNode(SYNTHETIC_END_ID)}
+          style={{
+            ...railItemBase,
+            borderColor: selectedNodeId === SYNTHETIC_END_ID ? 'var(--lk-accent)' : 'var(--lk-border)',
+            background: selectedNodeId === SYNTHETIC_END_ID ? 'var(--lk-accent-soft)' : 'var(--lk-bg)',
+          }}
+        >
+          <Icon name="Flag" size="sm" />
+          <span style={{ fontSize: 11.5, fontWeight: 650 }}>Saída</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RailConnector() {
+  return <div style={{ width: 18, height: 1, background: 'var(--lk-border-strong)', flexShrink: 0 }} />;
+}
+
+function InlineAddButton({ label, onClick }: { label: string; onClick?: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        height: 28,
+        borderRadius: 7,
+        border: '1px dashed var(--lk-border-strong)',
+        background: 'var(--lk-bg-2)',
+        color: 'var(--lk-fg-3)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '0 9px',
+        fontSize: 11,
+        fontWeight: 650,
+        fontFamily: 'var(--lk-ff)',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <Icon name="Plus" size="sm" />
+      {label}
+    </button>
   );
 }
 

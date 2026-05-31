@@ -1,12 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { SkillFileEntity } from './skill-file.entity';
 import { SkillGroupEntity } from './skill-group.entity';
-
-type SkillFileRelation = {
-  id: string;
-  path: string;
-  content: string;
-  skill: unknown;
-};
 
 @Entity()
 export class SkillEntity {
@@ -29,8 +23,11 @@ export class SkillEntity {
   @JoinColumn({ name: 'groupId' })
   group!: SkillGroupEntity | null;
 
-  @OneToMany('SkillFileEntity', 'skill')
-  files?: Relation<SkillFileRelation[]>;
+  @OneToMany(
+    () => SkillFileEntity,
+    (file) => file.skill,
+  )
+  files?: Relation<SkillFileEntity[]>;
 
   /** @deprecated Legacy column. Will be removed once all skills are migrated to SkillFileEntity. */
   @Column({ type: 'text', nullable: true })

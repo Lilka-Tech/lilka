@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { type DeepPartial, type FindOptionsWhere, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 
@@ -17,7 +17,9 @@ export class ConversationRepository {
   async findAll(): Promise<ConversationEntity[]> {
     this.logger.info('Finding all conversations');
 
+    const where: FindOptionsWhere<ConversationEntity> = {};
     const conversations = await this.repository.find({
+      where,
       order: { updatedAt: 'DESC' },
     });
 
@@ -29,8 +31,11 @@ export class ConversationRepository {
   async findAllByProjectId(projectId: UUID): Promise<ConversationEntity[]> {
     this.logger.info(`Finding conversations for project ${projectId}`);
 
+    const where: FindOptionsWhere<ConversationEntity> = {};
+    if (projectId) where.projectId = projectId;
+
     const conversations = await this.repository.find({
-      where: { projectId },
+      where,
       order: { updatedAt: 'DESC' },
     });
 

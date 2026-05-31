@@ -1,6 +1,6 @@
 import { Column, Entity, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { SkillEntity } from './skill.entity';
+import { SkillEntity } from './skill.entity';
 
 @Entity()
 export class SkillFileEntity {
@@ -13,6 +13,10 @@ export class SkillFileEntity {
   @Column('text')
   content!: string;
 
-  @ManyToOne('SkillEntity', 'files', { onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => SkillEntity,
+    (skill) => skill.files,
+    { onDelete: 'CASCADE' },
+  )
   skill!: Relation<SkillEntity>;
 }

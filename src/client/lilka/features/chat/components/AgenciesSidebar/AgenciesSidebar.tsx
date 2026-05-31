@@ -1,68 +1,23 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+
+type AgencySidebarItem = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+};
 
 export interface AgenciesSidebarProps {
-  agencies: AgencyResponse[];
+  agencies: AgencySidebarItem[];
   activeAgencyId: string | null;
   onSelectAgency: (id: string) => void;
   onNewAgency: () => void;
   isLoading?: boolean;
 }
-
-const agencyItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 8px',
-  borderRadius: 6,
-  cursor: 'pointer',
-  fontSize: 12.5,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
-  border: 'none',
-  width: '100%',
-  textAlign: 'left',
-  transition: 'background 0.12s, color 0.12s',
-};
-
-const agencyItemDefaultStyle: CSSProperties = {
-  ...agencyItemStyle,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-};
-
-const agencyItemActiveStyle: CSSProperties = {
-  ...agencyItemStyle,
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-};
-
-const emojiStyle: CSSProperties = {
-  fontSize: 14,
-  lineHeight: 1,
-  flexShrink: 0,
-  width: 20,
-  textAlign: 'center',
-};
-
-const nameStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const descriptionStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
 
 export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNewAgency, isLoading }: AgenciesSidebarProps) {
   const [query, setQuery] = useState('');
@@ -100,25 +55,18 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, onNe
 
       {/* Agency list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {filtered.map((agency) => {
-          const isActive = agency.id === activeAgencyId;
-          return (
-            <button
-              key={agency.id}
-              type="button"
-              onClick={() => onSelectAgency(agency.id)}
-              style={isActive ? agencyItemActiveStyle : agencyItemDefaultStyle}
-              aria-current={isActive ? 'true' : undefined}
-              title={agency.name}
-            >
-              <span style={emojiStyle}>{agency.emoji || '🤖'}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={nameStyle}>{agency.name}</div>
-                <div style={descriptionStyle}>{agency.description || 'Selecione para gerenciar tasks'}</div>
-              </div>
-            </button>
-          );
-        })}
+        {filtered.map((agency) => (
+          <EntityListItem
+            key={agency.id}
+            emoji={agency.emoji}
+            fallbackEmoji="🏢"
+            name={agency.name}
+            typeLabel="Agência"
+            meta={agency.description || 'Selecione para gerenciar tasks'}
+            active={agency.id === activeAgencyId}
+            onClick={() => onSelectAgency(agency.id)}
+          />
+        ))}
 
         {isLoading && filtered.length === 0 && <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 

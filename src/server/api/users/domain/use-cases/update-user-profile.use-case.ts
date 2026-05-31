@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { UpdateProfileInput } from '../../inbound/dtos/user.dto';
+import type { UpdateUserProfileCommand } from '../dtos/user.commands';
 import type { UserEntity } from '../entities/user.entity';
 import { UserRepository } from '../repositories/user.repository';
 
@@ -12,7 +12,7 @@ export class UpdateUserProfileUseCase {
     private readonly userRepository: UserRepository,
   ) {}
 
-  async execute(externalIdentity: string, data: UpdateProfileInput): Promise<UserEntity> {
+  async execute(externalIdentity: string, data: UpdateUserProfileCommand): Promise<UserEntity> {
     this.logger.info(`Updating profile for ${externalIdentity}`);
     const user = await this.userRepository.findByExternalIdentity(externalIdentity);
     if (!user) throw new NotFoundException('User not found');

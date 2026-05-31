@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { FileValidationService } from '@/server/lilka/filesystem/domain/services/file-validation.service';
-import { DirToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/file-system-tools/dir.config';
+import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../../../../utils/logger.mock';
 
 describe('DirToolsProvider', () => {

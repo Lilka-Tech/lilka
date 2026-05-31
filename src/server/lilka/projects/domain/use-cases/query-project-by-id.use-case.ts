@@ -18,9 +18,7 @@ export class QueryProjectByIdUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,
-  ) {
-    this.logger.setContext(QueryProjectByIdUseCase.name);
-  }
+  ) {}
 
   async execute(id: string): Promise<Result<ProjectWithConversations | null>> {
     this.logger.info(`input=${JSON.stringify({ id })}`);

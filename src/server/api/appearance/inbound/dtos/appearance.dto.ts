@@ -1,39 +1,38 @@
 import { z } from 'zod';
+import {
+  type MarketplaceAppearanceIconPayload,
+  MarketplaceAppearanceIconPayloadSchema,
+  MarketplaceAppearanceIconResponseSchema,
+  type MarketplaceAppearanceThemePayload,
+  MarketplaceAppearanceThemePayloadSchema,
+  MarketplaceAppearanceThemeResponseSchema,
+} from '../../domain/dtos/marketplace-appearance.dto';
 
-export const AppearanceThemePayloadSchema = z.object({
-  marketplaceId: z.string().optional(),
-  name: z.string().min(1),
-  description: z.string().nullable().optional(),
-  tokens: z.record(z.string(), z.string()),
-  background: z.record(z.string(), z.unknown()).nullable().optional(),
-  ui: z.record(z.string(), z.unknown()).nullable().optional(),
-  editor: z.record(z.string(), z.unknown()).nullable().optional(),
-  preview: z.record(z.string(), z.unknown()).nullable().optional(),
-});
-export type AppearanceThemePayload = z.infer<typeof AppearanceThemePayloadSchema>;
-
-export const AppearanceThemeResponseSchema = AppearanceThemePayloadSchema.extend({
-  id: z.string(),
-  marketplaceId: z.string(),
-});
-
-export const AppearanceIconPayloadSchema = z.object({
-  marketplaceId: z.string().optional(),
-  name: z.string().min(1),
-  description: z.string().nullable().optional(),
-  definition: z.record(z.string(), z.unknown()),
-  assets: z.record(z.string(), z.string()),
-  fallback: z.record(z.string(), z.unknown()).nullable().optional(),
-});
-export type AppearanceIconPayload = z.infer<typeof AppearanceIconPayloadSchema>;
-
-export const AppearanceIconResponseSchema = AppearanceIconPayloadSchema.extend({
-  id: z.string(),
-  marketplaceId: z.string(),
-});
+export const AppearanceThemePayloadSchema = MarketplaceAppearanceThemePayloadSchema;
+export const AppearanceThemeResponseSchema = MarketplaceAppearanceThemeResponseSchema;
+export const AppearanceIconPayloadSchema = MarketplaceAppearanceIconPayloadSchema;
+export const AppearanceIconResponseSchema = MarketplaceAppearanceIconResponseSchema;
+export type AppearanceThemePayload = MarketplaceAppearanceThemePayload;
+export type AppearanceIconPayload = MarketplaceAppearanceIconPayload;
 
 export const BrowseAppearanceInputSchema = z.object({
   query: z.string().optional().default(''),
   limit: z.number().int().min(1).max(100).default(50),
 });
 export type BrowseAppearanceInput = z.infer<typeof BrowseAppearanceInputSchema>;
+
+export const AppearanceCatalogListingOutputSchema = z.object({
+  id: z.string(),
+  marketplaceId: z.string(),
+  name: z.string(),
+  description: z.string(),
+  publisherId: z.string().nullable(),
+  source: z.string(),
+  price: z.number(),
+  currency: z.string(),
+  status: z.string(),
+  tags: z.array(z.string()),
+  downloadCount: z.number(),
+  publishedAt: z.string().nullable(),
+});
+export type AppearanceCatalogListingOutput = z.infer<typeof AppearanceCatalogListingOutputSchema>;

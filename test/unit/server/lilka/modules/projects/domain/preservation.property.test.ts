@@ -6,8 +6,7 @@ import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/c
 import { QueryProjectsUseCase } from '@/server/lilka/projects/domain/use-cases/query-projects.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '@/server/lilka/projects/domain/use-cases/unlink-agency-from-project.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
-import { WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
-import { WorkspaceToolSchemas } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace.config';
+import { WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/workspace-tool-names';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const makeLogger = () => createPinoLoggerMock() as any;
@@ -38,6 +37,7 @@ function createInMemoryProjectRepository() {
         description: data.description ?? null,
         linkedAgentIds: data.linkedAgentIds ?? [],
         linkedAgencyIds: data.linkedAgencyIds ?? [],
+        remoteVersion: data.remoteVersion ?? 0,
         createdAt: now,
         updatedAt: now,
       } as ProjectEntity;
@@ -75,11 +75,20 @@ const descriptionArb = fc.option(fc.string({ minLength: 1, maxLength: 500 }), { 
 const AGENCY_TOOLS = ['list_agencies', 'create_agency', 'update_agency', 'delete_agency'] as const;
 const AGENT_TOOLS = ['list_agents', 'create_agent', 'update_agent', 'delete_agent'] as const;
 const SKILL_TOOLS = ['list_skills', 'create_skill', 'update_skill', 'delete_skill'] as const;
-const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'delete_mcp'] as const;
+const MCP_TOOLS = ['list_mcps', 'create_mcp', 'update_mcp', 'connect_mcp', 'disconnect_mcp', 'delete_mcp'] as const;
 const TRIGGER_TOOLS = ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger'] as const;
-const STEP_TOOLS = ['list_steps', 'create_step', 'update_step', 'delete_step'] as const;
+const STEP_TOOLS = ['list_steps', 'create_step', 'add_parallel_step', 'set_step_sub_agency', 'update_step', 'delete_step'] as const;
+const COMMAND_TOOLS = ['create_command'] as const;
 
-const ALL_EXISTING_WORKSPACE_TOOLS = [...AGENCY_TOOLS, ...AGENT_TOOLS, ...SKILL_TOOLS, ...MCP_TOOLS, ...TRIGGER_TOOLS, ...STEP_TOOLS] as const;
+const ALL_EXISTING_WORKSPACE_TOOLS = [
+  ...AGENCY_TOOLS,
+  ...AGENT_TOOLS,
+  ...SKILL_TOOLS,
+  ...MCP_TOOLS,
+  ...TRIGGER_TOOLS,
+  ...STEP_TOOLS,
+  ...COMMAND_TOOLS,
+] as const;
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
@@ -153,19 +162,11 @@ describe('Preservation: Existing Operations Unchanged', () => {
     });
   });
 
-  describe('Preservation 2: Workspace tools existentes estão registradas em WorkspaceToolSchemas', () => {
-    it('for any existing workspace tool, the schema is registered with correct name and group', () => {
+  describe('Preservation 2: Workspace tools existentes estão no catálogo WORKSPACE_TOOL_NAMES', () => {
+    it('for any existing workspace tool, the name is registered in the workspace catalog', () => {
       fc.assert(
         fc.property(fc.constantFrom(...ALL_EXISTING_WORKSPACE_TOOLS), (toolName) => {
-          const schema = WorkspaceToolSchemas[toolName];
-          expect(schema).toBeDefined();
-          expect(schema.name).toBe(toolName);
-          expect(schema.group).toBe(WORKSPACE_TOOL_GROUP);
-          expect(schema.description).toBeDefined();
-          expect(typeof schema.description).toBe('string');
-          expect(schema.description.length).toBeGreaterThan(0);
-          expect(schema.parametersSchema).toBeDefined();
-          expect(schema.parametersSchema.type).toBe('object');
+          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
         }),
         { numRuns: 100 },
       );
@@ -174,8 +175,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
     it('agency CRUD tools are all registered', () => {
       fc.assert(
         fc.property(fc.constantFrom(...AGENCY_TOOLS), (toolName) => {
-          expect(WorkspaceToolSchemas[toolName]).toBeDefined();
-          expect(WorkspaceToolSchemas[toolName].name).toBe(toolName);
+          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
         }),
         { numRuns: 20 },
       );
@@ -184,8 +184,7 @@ describe('Preservation: Existing Operations Unchanged', () => {
     it('agent CRUD tools are all registered', () => {
       fc.assert(
         fc.property(fc.constantFrom(...AGENT_TOOLS), (toolName) => {
-          expect(WorkspaceToolSchemas[toolName]).toBeDefined();
-          expect(WorkspaceToolSchemas[toolName].name).toBe(toolName);
+          expect(WORKSPACE_TOOL_NAMES).toContain(toolName);
         }),
         { numRuns: 20 },
       );

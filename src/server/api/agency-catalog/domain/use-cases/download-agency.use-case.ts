@@ -1,5 +1,7 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { assertCatalogDownloadAllowed } from '@/server/api/shared/domain/policies/catalog-download-access.policy';
 import type { AgencyCatalogEntryEntity } from '../entities/agency-catalog-entry.entity';
 import { AgencyCatalogRepository } from '../repositories/agency-catalog.repository';
 
@@ -9,16 +11,20 @@ export class DownloadAgencyUseCase {
     @InjectPinoLogger(DownloadAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: AgencyCatalogRepository,
+    private readonly catalogPublishing: CatalogArtifactStore,
   ) {}
 
   async execute(id: string, userId: string | null): Promise<AgencyCatalogEntryEntity> {
     this.logger.info(`Downloading agency id=${id}`);
     const entry = await this.repository.findById(id);
     if (!entry) throw new NotFoundException('Entry not found');
-    if (entry.status !== 'published' && entry.publisherId !== userId) throw new ForbiddenException('Not available');
-    if (entry.price > 0 && entry.publisherId !== userId) throw new ForbiddenException('Purchase required');
+    const hasEntitlement = await this.catalogPublishing.hasEntitlement(entry.ref, userId);
+    assertCatalogDownloadAllowed({ publisherId: entry.publisherId, status: entry.status, price: entry.price, userId, hasEntitlement });
+    const artifact = entry.artifactId
+      ? await this.catalogPublishing.findArtifactById(entry.artifactId)
+      : await this.catalogPublishing.findArtifactByRefAndVersion(entry.ref, entry.version);
     await this.repository.incrementDownloadCount(id);
     this.logger.info(`Downloaded id=${id}`);
-    return entry;
+    return { ...entry, packageJson: artifact?.payload ?? entry.packageJson };
   }
 }

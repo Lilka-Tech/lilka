@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const MarketplaceAppearanceThemePayloadSchema = z.object({
   marketplaceId: z.string().nullable().optional(),
+  artifactId: z.uuid().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
   tokens: z.record(z.string(), z.string()),
@@ -9,6 +10,9 @@ export const MarketplaceAppearanceThemePayloadSchema = z.object({
   ui: z.record(z.string(), z.unknown()).nullable().optional(),
   editor: z.record(z.string(), z.unknown()).nullable().optional(),
   preview: z.record(z.string(), z.unknown()).nullable().optional(),
+  publisherId: z.string().nullable().optional(),
+  status: z.string().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
 });
 
 export const MarketplaceAppearanceThemeResponseSchema = MarketplaceAppearanceThemePayloadSchema.extend({
@@ -18,11 +22,15 @@ export const MarketplaceAppearanceThemeResponseSchema = MarketplaceAppearanceThe
 
 export const MarketplaceAppearanceIconPayloadSchema = z.object({
   marketplaceId: z.string().nullable().optional(),
+  artifactId: z.uuid().nullable().optional(),
   name: z.string().min(1),
   description: z.string().nullable().optional(),
   definition: z.record(z.string(), z.unknown()),
   assets: z.record(z.string(), z.string()),
   fallback: z.record(z.string(), z.unknown()).nullable().optional(),
+  publisherId: z.string().nullable().optional(),
+  status: z.string().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
 });
 
 export const MarketplaceAppearanceIconResponseSchema = MarketplaceAppearanceIconPayloadSchema.extend({

@@ -44,16 +44,16 @@ describe('resolveAppearanceFileIcon', () => {
       name: 'VS Code Icons',
       definition: {
         fileExtensions: {
-          ts: 'Typescript',
+          ts: 'Code',
         },
         fileNames: {
-          'package.json': 'PackageJson',
+          'package.json': 'Box',
         },
       },
       fallback: {},
     });
 
-    expect(resolveAppearanceFileIcon(theme, { name: 'index.ts', isDirectory: false })).toBe('Typescript');
-    expect(resolveAppearanceFileIcon(theme, { name: 'package.json', isDirectory: false })).toBe('PackageJson');
+    expect(resolveAppearanceFileIcon(theme, { name: 'index.ts', isDirectory: false })).toBe('Code');
+    expect(resolveAppearanceFileIcon(theme, { name: 'package.json', isDirectory: false })).toBe('Box');
   });
 });

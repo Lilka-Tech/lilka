@@ -1,8 +1,176 @@
-import { describe, expect, it } from 'bun:test';
-import { executeStream } from '@/client/lilka/utils/stream';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { createStreamUiState, parseStreamUiEvent, reduceStreamEventState } from '@/client/lilka/utils/stream';
+
+type StreamHandlers = {
+  onData: (streamPart: unknown) => void;
+  onError: (err: unknown) => void;
+  onComplete: () => void;
+};
+
+let handlers: StreamHandlers | null = null;
+const unsubscribeMock = mock(() => {});
+const subscribeMock = mock((_input: unknown, nextHandlers: StreamHandlers) => {
+  handlers = nextHandlers;
+  return { unsubscribe: unsubscribeMock };
+});
+
+mock.module('@/client/lilka/service', () => ({
+  trpcClient: {
+    messageRouter: {
+      generateConversationStream: {
+        subscribe: subscribeMock,
+      },
+    },
+  },
+}));
+
+const { executeStream } = require('@/client/lilka/utils/stream') as typeof import('@/client/lilka/utils/stream');
+
+async function expectSettled(promise: Promise<void> | undefined) {
+  expect(promise).toBeDefined();
+  const result = await Promise.race([promise?.then(() => 'settled' as const), new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), 50))]);
+  expect(result).toBe('settled');
+}
 
 describe('stream utility', () => {
+  beforeEach(() => {
+    handlers = null;
+    subscribeMock.mockClear();
+    unsubscribeMock.mockClear();
+  });
+
   it('exports executeStream function', () => {
     expect(typeof executeStream).toBe('function');
+  });
+
+  it('cleans up and resolves exactly once when cancelled', async () => {
+    const onError = mock();
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onError,
+    });
+
+    controller.cancel();
+    controller.cancel();
+    handlers?.onComplete();
+
+    await expectSettled(controller.promise);
+    expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect((onError.mock.calls[0]?.[0] as Error).message).toBe('Cancelled by user');
+  });
+
+  it('cleans up and resolves exactly once when the stream errors', async () => {
+    const onError = mock();
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onError,
+    });
+
+    handlers?.onError(new Error('upstream failed'));
+    handlers?.onComplete();
+
+    await expectSettled(controller.promise);
+    expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect((onError.mock.calls[0]?.[0] as Error).message).toBe('upstream failed');
+  });
+
+  it('cleans up and resolves exactly once when completed', async () => {
+    const onError = mock();
+    const onChunk = mock();
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onChunk,
+      onError,
+    });
+
+    handlers?.onData({ type: 'text-delta', text: 'done' });
+    handlers?.onComplete();
+    handlers?.onError(new Error('late error'));
+
+    await expectSettled(controller.promise);
+    expect(unsubscribeMock).toHaveBeenCalledTimes(1);
+    expect(onChunk).toHaveBeenCalledWith('done');
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('forwards all reducer-supported model stream event variants', async () => {
+    const onStreamEvent = mock();
+    const controller = executeStream({
+      input: { userPrompt: 'build it' },
+      onStreamEvent,
+    });
+
+    handlers?.onData({ type: 'reasoning', text: 'thinking' });
+    handlers?.onData({ type: 'tool-output-available', toolName: 'read', output: 'done' });
+    handlers?.onData({ type: 'tool-error', toolName: 'read', error: 'failed' });
+    handlers?.onData({ type: 'tool-output-error', toolName: 'read', errorText: 'nope' });
+    handlers?.onData({ type: 'tool-output-denied', toolName: 'read' });
+    handlers?.onComplete();
+
+    await expectSettled(controller.promise);
+    expect(onStreamEvent).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('common stream event state machine', () => {
+  it('preserves ordered text, reasoning and tool parts', () => {
+    const state = createStreamUiState();
+
+    reduceStreamEventState(state, { type: 'text-delta', text: 'Hello ' });
+    reduceStreamEventState(state, { type: 'reasoning-start' });
+    reduceStreamEventState(state, { type: 'reasoning-delta', text: 'think' });
+    reduceStreamEventState(state, { type: 'reasoning-end' });
+    reduceStreamEventState(state, { type: 'tool-call', toolName: 'search', args: { q: 'lilka' }, toolCallId: 'call-1' });
+    reduceStreamEventState(state, { type: 'tool-result', toolName: 'search', result: 'found', toolCallId: 'call-1' });
+    reduceStreamEventState(state, { type: 'text-delta', text: 'world' });
+
+    expect(state.text).toBe('Hello world');
+    expect(state.parts.map((part) => part.type)).toEqual(['text', 'reasoning', 'tool-call', 'text']);
+    expect(state.toolCalls[0].out).toBe('found');
+  });
+
+  it('merges duplicate text deltas and tool updates', () => {
+    const state = createStreamUiState();
+
+    reduceStreamEventState(state, { type: 'text-delta', text: 'A' });
+    reduceStreamEventState(state, { type: 'text-delta', text: 'B' });
+    reduceStreamEventState(state, { type: 'tool-call', toolName: 'read', input: 'one', id: 'tool-1' });
+    reduceStreamEventState(state, { type: 'tool-call', toolName: 'read', input: 'two', id: 'tool-1' });
+
+    expect(state.parts).toHaveLength(2);
+    expect(state.parts[0]).toEqual({ type: 'text', text: 'AB', agentName: null, stepName: null });
+    expect(state.toolCalls).toHaveLength(1);
+    expect(state.toolCalls[0].input).toBe('two');
+  });
+
+  it('records errors without appending synthetic render parts', () => {
+    const state = createStreamUiState();
+
+    const event = parseStreamUiEvent({ type: 'error', error: 'failed' });
+    reduceStreamEventState(state, { type: 'error', error: 'failed' });
+
+    expect(event).toMatchObject({ type: 'error', message: 'failed' });
+    expect(state.parts).toEqual([]);
+  });
+
+  it('normalizes backend tool-error events as tool output failures', () => {
+    const state = createStreamUiState();
+
+    reduceStreamEventState(state, { type: 'tool-call', toolName: 'read', toolCallId: 'tool-1', input: { path: 'x' } });
+    reduceStreamEventState(state, { type: 'tool-error', toolName: 'read', toolCallId: 'tool-1', error: 'boom' });
+
+    expect(state.toolCalls[0].out).toBe('{"error":"boom"}');
+    expect(state.parts[0].type).toBe('tool-call');
+  });
+
+  it('marks bare reasoning deltas as actively reasoning', () => {
+    const state = createStreamUiState();
+
+    reduceStreamEventState(state, { type: 'reasoning', text: 'thinking' });
+
+    expect(state.isReasoning).toBe(true);
+    expect(state.currentReasoningPart?.text).toBe('thinking');
   });
 });

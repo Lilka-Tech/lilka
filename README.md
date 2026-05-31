@@ -1,18 +1,20 @@
 # Lilka
 
-Desktop-class AI development workspace. A React client paired with NestJS backends that orchestrate LLM providers, agents, skills, tools, and a marketplace — built for developers who want to chat with AI, edit code with terminal/LSP integration, organize files with an AI co-pilot, and compose multi-agent workflows.
+Desktop-class AI development workspace. A React client (web + Electron) paired with NestJS backends that orchestrate LLM providers, agents, skills, tools, and a marketplace — built for developers who want to chat with AI, edit code with terminal/LSP integration, organize files with an AI co-pilot, and compose multi-agent workflows.
 
 ## Features
 
 **Console** — Build and run multi-agent pipelines as visual DAGs. Configure agents with models, prompts, skills, and tool permissions. Watch executions stream in real time on a live kanban. Track agency versions and revert when needed.
 
-**Chat** — Persisted conversations with multimodal support (text, images, audio, documents). Tool approval workflows. Shareable conversation links.
+**Chat** — Persisted conversations with multimodal support (text, images, audio, documents). Tool approval workflows. Shareable conversation links. Memory strategies for context retention across conversations.
 
-**Code** — Integrated IDE with Monaco editor, terminal (xterm.js + bun-pty), LSP support, and agency-driven chat panel. File icon themes and color themes applied per workspace space.
+**Code** — Integrated IDE with Monaco editor, terminal (xterm.js + bun-pty), LSP support, and agency-driven chat panel. File icon themes and color themes applied per workspace space. Git status integration.
 
 **Cowork** — AI-assisted file manager. Scout classifies files in the background, suggests organization, detects duplicates, and provides smart folder views.
 
-**Marketplace** — Discover, install, and publish agencies, agents, skills, and appearance extensions. Appearance Marketplace for color themes and icon themes with local catalog, Open VSX (planned), and Lilka Marketplace (planned) sources.
+**Mobile** — Responsive mobile interface for on-the-go access.
+
+**Marketplace** — Discover, install, and publish agencies, skills, and appearance extensions. Appearance Marketplace for color themes and icon themes.
 
 **Appearance** — Customizable color themes, file icon themes per workspace space, product icon themes, and workspace layout preferences. Extensions installed without executing any extension code.
 
@@ -24,21 +26,19 @@ Embedded monorepo with hexagonal (Ports & Adapters) backend, Atomic Design front
 lilka/
 ├── src/
 │   ├── client/
-│   │   ├── lilka/          # React 19 + Vite workspace app
-│   │   └── website/        # Marketing website
+│   │   ├── lilka/          # React 19 + Vite workspace app (web + Electron)
+│   │   ├── website/        # Marketing website
+│   │   └── shared/         # Shared client utilities
 │   └── server/
 │       ├── lilka/          # Core API (port 3000)
-│       ├── marketplace/    # Marketplace API (port 3001)
+│       ├── api/            # Remote API (port 3001)
 │       └── shared/         # Shared schemas, helpers, infrastructure
 ├── test/
 │   ├── unit/               # Mirrors src/ structure
 │   ├── integration/        # BDD-style, by scope
 │   ├── e2e/                # UI interaction + DB assertions
+│   ├── config/             # Test configuration (bunfig, knip, depcruise)
 │   └── utils/              # Fixtures, helpers, factories
-├── docs/
-│   ├── product/            # What each module does (business)
-│   ├── structure/          # How the code is organized (architecture)
-│   └── tech/               # Stack, env vars, build notes
 ├── package.json
 ├── tsconfig.json
 ├── biome.json
@@ -55,6 +55,7 @@ lilka/
 | Validation | Zod 4 |
 | Database | TypeORM + SQLite |
 | Frontend | React 19 + Vite 8 |
+| Desktop | Electron |
 | Styling | Tailwind CSS + shadcn/ui + Radix |
 | State | TanStack Query + tRPC React client |
 | AI | Vercel AI SDK + 15 provider adapters |
@@ -64,7 +65,6 @@ lilka/
 | Billing | Stripe SDK |
 | Lint/Format | Biome |
 | Testing | bun test |
-
 
 ## Prerequisites
 
@@ -82,7 +82,7 @@ cd lilka
 # Install dependencies
 bun install
 
-# Start everything (server + client + marketplace)
+# Start everything (server + client + remote API)
 bun run start:dev
 ```
 
@@ -91,7 +91,9 @@ This starts three processes concurrently:
 | Process | URL | Description |
 |---|---|---|
 | Lilka Server | `http://localhost:3000` | Core API |
-| Marketplace Server | `http://localhost:3001` | Marketplace API |
+| Remote API | `http://localhost:3001` | Catalog, marketplace, identity, projects, and sharing API |
+
+The marketplace client talks to the remote API through `/api/trpc` (proxied by Vite in dev). Start the full stack with `bun run start:dev` so the API on port 3001 is available.
 | Lilka Client | `http://localhost:5173` | React workspace |
 
 Open `http://localhost:5173` in your browser.
@@ -99,14 +101,14 @@ Open `http://localhost:5173` in your browser.
 ### Starting individual services
 
 ```bash
-# Server only (with marketplace URL configured)
+# Server only (with remote API URL configured)
 bun run start:server:dev
 
 # Client only
 bun run start:client:dev
 
-# Marketplace server only
-bun run start:marketplace:dev
+# Remote API only
+bun run start:api:dev
 
 # Everything including the website
 bun run start:all:dev
@@ -118,10 +120,12 @@ bun run start:all:dev
 
 | Script | Description |
 |---|---|
-| `bun run start:dev` | Start server + client + marketplace concurrently |
+| `bun run start:dev` | Start server + client + remote API concurrently |
 | `bun run start:server:dev` | Start lilka server with hot reload |
 | `bun run start:client:dev` | Start Vite dev server for the client |
-| `bun run start:marketplace:dev` | Start marketplace server on port 3001 |
+| `bun run start:api:dev` | Start remote API on port 3001 |
+| `bun run start:marketplace:dev` | Compatibility alias for `start:api:dev` |
+| `bun run start:website:dev` | Start marketing website dev server |
 | `bun run start:all:dev` | Start all services including the website |
 
 ### Build
@@ -130,6 +134,8 @@ bun run start:all:dev
 |---|---|
 | `bun run build:client` | Build the client for production |
 | `bun run build:website` | Build the marketing website |
+| `bun run electron:dev` | Start Electron dev mode |
+| `bun run electron:build` | Build Electron app for distribution |
 
 ### Code Quality
 
@@ -153,13 +159,14 @@ bun run start:all:dev
 | `bun run test:lilka:e2e` | Run lilka e2e tests (sequential) |
 | `bun run test:marketplace` | Run all marketplace tests |
 | `bun run test:marketplace:unit` | Run marketplace unit tests only |
+| `bun run test:marketplace:integration` | Run marketplace integration tests (sequential) |
 
 ### Code Generation
 
 | Script | Description |
 |---|---|
-| `bun run trpc:generate` | Generate tRPC client types from lilka server |
-| `bun run trpc:marketplace:generate` | Generate tRPC types from marketplace server |
+| `bun run trpc:generate` | Generate tRPC client types from lilka server (output: `src/client/lilka/trpc/server.ts`) |
+| `bun run trpc:api:generate` | Generate tRPC client types from API server (output: `src/client/lilka/trpc/api.ts`) |
 
 ### Data
 
@@ -174,7 +181,6 @@ bun run start:all:dev
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | Server port |
-| `MARKETPLACE_API_URL` | `http://localhost:3001` | Marketplace server URL |
 | `AUTH0_DOMAIN` | — | Auth0 domain for JWT verification |
 | `STRIPE_SECRET_KEY` | — | Stripe API secret key |
 | `STRIPE_WEBHOOK_SECRET` | — | Stripe webhook signing secret |
@@ -185,7 +191,7 @@ bun run start:all:dev
 | `SCOUT_MODEL_NAME` | — | Model ID for Scout |
 | `SCOUT_API_KEY` | — | API key for Scout provider |
 
-### Marketplace Server (port 3001)
+### Remote API (port 3001)
 
 | Variable | Default | Description |
 |---|---|---|
@@ -196,6 +202,11 @@ bun run start:all:dev
 
 Client-side configuration uses Vite env files (`.env`, `.env.local`). See `src/client/lilka/lib/env.ts`.
 
+| Variable | Default | Description |
+|---|---|---|
+| `VITE_TRPC_URL` | `/trpc` | Lilka server tRPC endpoint |
+| `VITE_API_URL` | `http://localhost:3001/trpc` | Marketplace API tRPC endpoint |
+
 ## Project Structure
 
 ### Backend Modules (Lilka Server)
@@ -205,28 +216,45 @@ Each module follows hexagonal architecture: `domain/` (entities, contracts, use-
 | Module | Purpose |
 |---|---|
 | agencies | Multi-agent workflow orchestrators with visual DAG pipelines |
+| agency-versions | Version tracking and rollback for agencies |
 | agents | AI agent definitions with model, skill, and tool permissions |
-| appearance | Color themes, icon themes, marketplace catalog, extension installation |
-| attachments | Uploaded files for chat and multimodal prompts |
-| billing | Stripe checkout, subscriptions, and webhook sync |
+| appearance-icons | File icon theme management and resolution |
+| appearance-themes | Color theme management and installation |
 | commands | Reusable command definitions for workflows |
 | conversations | Persisted chat threads, share links, message history |
-| cowork | AI-assisted file classification, smart folders, duplicate detection |
 | filesystem | File system operations with MIME validation |
-| marketplace-proxy | Proxy to the marketplace server via tRPC |
-| mcp | Model Context Protocol server management |
+| filesystem-versioning | File version history and snapshots |
+| filesystem-watcher | Real-time file system change detection |
+| git-status | Git repository status tracking |
+| improvements | AI-driven code improvement suggestions |
+| lsp | Language Server Protocol integration |
+| mcps | Model Context Protocol server management |
+| memories | Conversation memory persistence |
+| memory-strategies | Configurable memory retention strategies |
 | messages | AI message streaming, subagent execution, tool approval |
 | models | AI model definitions, capabilities, provider mappings |
 | packages | Import/export for all domain entities |
+| projects | Workspace project management |
 | providers | AI provider management (OpenAI, Anthropic, Google, etc.) |
+| scheduler | Background task scheduling (cron-based) |
 | skills | File-based AI skill definitions with bash scripts |
 | steps | Atomic execution units within agencies |
 | tasks | Task execution with dependencies, streaming, and events |
 | terminal | Terminal/shell process lifecycle (bun-pty) |
+| tool-call-permissions | Tool invocation approval workflows |
 | tools | Tool definitions, discovery, validation, workspace registry |
 | triggers | Cron/watcher automation for scheduled tasks |
-| user-profile | User profile data |
 | user-settings | User settings and AI model preferences |
+
+### Backend Modules (Remote API)
+
+| Module | Purpose |
+|---|---|
+| agency-catalog | Agency discovery and publishing |
+| appearance | Theme and icon pack catalog |
+| projects | Shared project templates |
+| skill-catalog | Skill discovery and publishing |
+| users | User profiles and authentication |
 
 ### Frontend Features (Lilka Client)
 
@@ -236,14 +264,9 @@ Each module follows hexagonal architecture: `domain/` (entities, contracts, use-
 | chat | Conversation UI with streaming, multimodal input, share links |
 | code | Monaco editor, terminal, LSP, agency-driven chat panel |
 | cowork | File manager with AI classification, smart folders, duplicate detection |
-
-## Documentation
-
-Detailed documentation lives in `docs/`:
-
-- [`docs/product/`](docs/product/README.md) — What each module does (business rules, user stories)
-- [`docs/structure/`](docs/structure/README.md) — How the code is organized (architecture, Mermaid diagrams, contracts)
-- [`docs/tech/`](docs/tech/README.md) — Stack details, environment variables, build notes
+| mobile | Responsive mobile interface |
+| workspace-files | Workspace file tree, git-ignore awareness, file operations |
+| appearance | Theme resolution, icon theme application |
 
 ## License
 

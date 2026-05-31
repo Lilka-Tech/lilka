@@ -8,8 +8,10 @@ import type { MarketplaceAppearanceThemeEntity } from '../entities/marketplace-a
 export abstract class MarketplaceAppearanceRepository {
   abstract findThemeByMarketplaceId(marketplaceId: string): Promise<MarketplaceAppearanceThemeEntity | null>;
   abstract saveTheme(payload: MarketplaceAppearanceThemePayload): Promise<MarketplaceAppearanceThemeEntity>;
+  abstract listThemes(query: string, limit: number): Promise<MarketplaceAppearanceThemeEntity[]>;
   abstract findIconByMarketplaceId(marketplaceId: string): Promise<MarketplaceAppearanceIconEntity | null>;
   abstract saveIcon(payload: MarketplaceAppearanceIconPayload): Promise<MarketplaceAppearanceIconEntity>;
+  abstract listIcons(query: string, limit: number): Promise<MarketplaceAppearanceIconEntity[]>;
 
   async getThemeByMarketplaceId(marketplaceId: string): Promise<MarketplaceAppearanceThemeEntity> {
     const theme = await this.findThemeByMarketplaceId(marketplaceId);
@@ -23,7 +25,7 @@ export abstract class MarketplaceAppearanceRepository {
     return icon;
   }
 
-  protected resolveMarketplaceId(marketplaceId?: string | null): string {
+  resolveMarketplaceId(marketplaceId?: string | null): string {
     return marketplaceId ?? randomUUID();
   }
 }

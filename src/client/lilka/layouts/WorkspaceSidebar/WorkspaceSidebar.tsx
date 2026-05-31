@@ -15,7 +15,7 @@ interface WorkspaceNavItem {
 
 const ITEMS: readonly WorkspaceNavItem[] = [
   { id: 'console', label: 'Console', icon: 'Console' },
-  { id: 'chat', label: 'Chat', icon: 'Chat' },
+  { id: 'studio', label: 'Studio', icon: 'Chat' },
   { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
   { id: 'code', label: 'Code', icon: 'CodeM' },
 ];
@@ -180,8 +180,8 @@ export function WorkspaceSidebar({
   title: _title,
   icon: _icon,
   children,
-  width: expandedWidth = 224,
-  minWidth = 180,
+  width: expandedWidth = 288,
+  minWidth = 224,
   maxWidth = 520,
   headerAccessory,
   ariaLabel = 'Menu principal',

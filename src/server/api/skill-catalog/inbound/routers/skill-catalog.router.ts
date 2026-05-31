@@ -1,9 +1,7 @@
-import { ForbiddenException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { GetOrCreateUserUseCase } from '../../../users/domain/use-cases/get-or-create-user.use-case';
+import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
-import type { SkillCatalogEntryEntity } from '../../domain/entities/skill-catalog-entry.entity';
 import { DownloadSkillUseCase } from '../../domain/use-cases/download-skill.use-case';
 import { PublishSkillUseCase } from '../../domain/use-cases/publish-skill.use-case';
 import { SearchSkillCatalogUseCase } from '../../domain/use-cases/search-skill-catalog.use-case';
@@ -15,26 +13,10 @@ import {
   type SearchSkillsInput,
   SearchSkillsInputSchema,
   SkillCatalogEntryOutputSchema,
+  SkillCatalogListingOutputSchema,
 } from '../dtos/skill-catalog.dto';
-
-function toOutput(e: SkillCatalogEntryEntity) {
-  return {
-    id: e.id,
-    ref: e.ref,
-    name: e.name,
-    description: e.description,
-    source: e.source,
-    files: e.files,
-    scripts: e.scripts,
-    version: e.version,
-    publisherId: e.publisherId,
-    price: e.price,
-    currency: e.currency,
-    status: e.status,
-    tags: e.tags,
-    downloadCount: e.downloadCount,
-  };
-}
+import { toSkillCatalogDownloadOutput, toSkillCatalogListingOutput } from '../formatters/skill-catalog-response.formatter';
+import { toPublishSkillCommand } from '../mappers/skill-catalog-command.mapper';
 
 @Router()
 export class SkillCatalogRouter {
@@ -44,27 +26,27 @@ export class SkillCatalogRouter {
     private readonly searchUseCase: SearchSkillCatalogUseCase,
     private readonly publishUseCase: PublishSkillUseCase,
     private readonly downloadUseCase: DownloadSkillUseCase,
-    private readonly getOrCreateUserUseCase: GetOrCreateUserUseCase,
+    private readonly currentApiUser: CurrentApiUserContract,
   ) {}
 
-  @Query({ input: SearchSkillsInputSchema, output: SkillCatalogEntryOutputSchema.array() })
+  @Query({ input: SearchSkillsInputSchema, output: SkillCatalogListingOutputSchema.array() })
   async searchSkills(@Input() input: SearchSkillsInput) {
     this.logger.info(`Searching skills query="${input.query}"`);
     const results = await this.searchUseCase.execute(input.query, input.limit, input.source);
-    return results.map(toOutput);
+    return results.map(toSkillCatalogListingOutput);
   }
 
   @Mutation({ input: PublishSkillInputSchema, output: SkillCatalogEntryOutputSchema })
   async publishSkill(@Ctx() ctx: MarketplaceContextData, @Input() input: PublishSkillInput) {
     this.logger.info(`Publishing skill name="${input.name}"`);
-    if (!ctx.externalIdentity) throw new ForbiddenException('Authentication required');
-    const user = await this.getOrCreateUserUseCase.execute(ctx.externalIdentity, ctx.displayName, ctx.email, ctx.avatarUrl);
-    return toOutput(await this.publishUseCase.execute(user.id, input));
+    const userId = await this.currentApiUser.requireUserId(ctx);
+    return toSkillCatalogDownloadOutput(await this.publishUseCase.execute(userId, toPublishSkillCommand(input)));
   }
 
   @Query({ input: DownloadSkillInputSchema, output: SkillCatalogEntryOutputSchema })
-  async downloadSkill(@Input() input: DownloadSkillInput) {
+  async downloadSkill(@Ctx() ctx: MarketplaceContextData, @Input() input: DownloadSkillInput) {
     this.logger.info(`Downloading skill ref="${input.ref}"`);
-    return toOutput(await this.downloadUseCase.execute(input.ref));
+    const userId = await this.currentApiUser.optionalUserId(ctx);
+    return toSkillCatalogDownloadOutput(await this.downloadUseCase.execute(input.ref, userId));
   }
 }

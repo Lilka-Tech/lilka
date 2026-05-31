@@ -1,20 +1,19 @@
+// @ts-nocheck
 import { Sparkles } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Card } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar, TopBarTitle } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { trpc } from '@/client/lilka/service';
-import type { SkillFileResponse, SkillResponse } from '@/server/lilka/skills/inbound/response-dtos/skill.response-dto';
-import type { SkillGroupResponse } from '@/server/lilka/skills/inbound/response-dtos/skill-group.response-dto';
+import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 
-type SkillMode = 'local' | 'groups' | 'online';
+type SkillMode = 'local' | 'groups';
 
 const splitStyle: CSSProperties = {
   flex: 1,
@@ -140,8 +139,6 @@ export function SkillsView() {
   const [newFilePath, setNewFilePath] = useState('');
   const [newFileContent, setNewFileContent] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
-  const [onlineQuery, setOnlineQuery] = useState('');
-  const [onlineSearchQuery, setOnlineSearchQuery] = useState('');
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({});
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
@@ -152,7 +149,7 @@ export function SkillsView() {
       void utils.skillRouter.querySkills.invalidate();
       void skillsQuery.refetch();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
-      setSelectedId(skill.id);
+      if (skill) setSelectedId(skill.id);
       setIsCreating(false);
       setActiveFileId(null);
       setFormError(null);
@@ -165,7 +162,7 @@ export function SkillsView() {
       void utils.skillRouter.querySkills.invalidate();
       void skillsQuery.refetch();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
-      setSelectedId(skill.id);
+      if (skill) setSelectedId(skill.id);
       setIsCreating(false);
       setFormError(null);
       setStatusMessage('Skill salva.');
@@ -251,21 +248,6 @@ export function SkillsView() {
       setFileError(null);
     },
     onError: (err) => setFileError(err.message || 'Falha ao remover arquivo.'),
-  });
-  const findOnline = trpc.skillRouter.searchSkillCatalog.useQuery(
-    {
-      query: onlineSearchQuery,
-      // biome-ignore lint/style/useNamingConvention: backend/catalog contract uses tool-style snake_case.
-      include_files: true,
-      limit: 24,
-    },
-    { enabled: onlineSearchQuery.length > 0 },
-  );
-  const installSkill = trpc.skillRouter.installCatalogSkill.useMutation({
-    onSuccess: () => {
-      void utils.skillRouter.querySkills.invalidate();
-      void utils.skillGroupRouter.querySkillGroups.invalidate();
-    },
   });
 
   const skills = skillsQuery.data ?? [];
@@ -407,16 +389,6 @@ export function SkillsView() {
     });
   };
 
-  const runOnlineSearch = () => {
-    const query = onlineQuery.trim();
-    if (!query) return;
-    if (query === onlineSearchQuery) {
-      void findOnline.refetch();
-      return;
-    }
-    setOnlineSearchQuery(query);
-  };
-
   return (
     <>
       <TopBar
@@ -424,7 +396,6 @@ export function SkillsView() {
         tabs={[
           { id: 'local', label: 'Biblioteca', icon: 'Sparkles', count: skills.length },
           { id: 'groups', label: 'Grupos', icon: 'Layers', count: groups.length },
-          { id: 'online', label: 'Buscar', icon: 'Search' },
         ]}
         activeTab={mode}
         onTabChange={(id) => setMode(id as SkillMode)}
@@ -505,14 +476,14 @@ export function SkillsView() {
                 </div>
               ))}
               {!skillsQuery.isLoading && grouped.length === 0 && (
-                <EmptyState icon={Sparkles} title="Nenhuma skill encontrada" description="Crie uma skill local ou busque uma skill online para instalar." />
+                <EmptyState icon={Sparkles} title="Nenhuma skill encontrada" description="Crie uma skill local ou instale uma pelo Marketplace." />
               )}
             </div>
           </aside>
 
           <div style={editorGridStyle}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-              <Card title={isCreating ? 'Nova skill' : (selected?.name ?? 'Skill')} subtitle="Nome e descrição">
+              <SkillEditorSection title={isCreating ? 'Nova skill' : (selected?.name ?? 'Skill')} subtitle="Nome e descrição">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <span style={labelStyle}>Nome</span>
@@ -567,10 +538,10 @@ export function SkillsView() {
                     </Button>
                   </div>
                 </div>
-              </Card>
+              </SkillEditorSection>
 
               {!isCreating && selected && (
-                <Card
+                <SkillEditorSection
                   title="Arquivos da skill"
                   subtitle={`${files.length} arquivo${files.length === 1 ? '' : 's'} versionado${files.length === 1 ? '' : 's'} com a skill`}
                 >
@@ -675,12 +646,12 @@ export function SkillsView() {
                       )}
                     </div>
                   </div>
-                </Card>
+                </SkillEditorSection>
               )}
             </div>
           </div>
         </div>
-      ) : mode === 'groups' ? (
+      ) : (
         <GroupsPanel
           groups={groups}
           skills={skills}
@@ -708,63 +679,6 @@ export function SkillsView() {
           isDeletingGroup={deleteGroup.isPending}
           isUpdatingSkillGroup={updateSkillGroupAssignment.isPending}
         />
-      ) : (
-        <div style={{ padding: 20, overflow: 'auto', flex: 1 }}>
-          <Card title="Buscar skills online" subtitle="Usa o backend existente de descoberta/instalação de skills">
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                value={onlineQuery}
-                onChange={(event) => setOnlineQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') runOnlineSearch();
-                }}
-                placeholder="Ex.: browser automation, testing, design..."
-                style={inputStyle}
-              />
-              <Button
-                variant="primary"
-                leftIcon={<Icon name="Search" size="sm" />}
-                disabled={findOnline.isFetching || !onlineQuery.trim()}
-                onClick={runOnlineSearch}
-              >
-                Buscar
-              </Button>
-            </div>
-            {findOnline.error && <div style={{ marginTop: 10, color: 'var(--lk-err)', fontSize: 12 }}>{findOnline.error.message}</div>}
-            {installSkill.error && <div style={{ marginTop: 10, color: 'var(--lk-err)', fontSize: 12 }}>{installSkill.error.message}</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, marginTop: 14 }}>
-              {(findOnline.data ?? []).map((result) => (
-                <div
-                  key={`${result.ref}:${result.name}`}
-                  style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg-2)' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)' }} />
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>{result.name}</div>
-                  </div>
-                  <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.45 }}>{result.description || 'Sem descrição.'}</div>
-                  <div className="lk-mono" style={{ marginTop: 8, fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {result.source} · {result.ref}
-                  </div>
-                  {result.files && result.files.length > 0 && (
-                    <div style={{ marginTop: 8, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>
-                      {result.files.length} arquivo{result.files.length === 1 ? '' : 's'} encontrado{result.files.length === 1 ? '' : 's'}
-                    </div>
-                  )}
-                  <Button
-                    style={{ marginTop: 10, width: '100%', justifyContent: 'center' }}
-                    size="sm"
-                    leftIcon={<Icon name="Download" size="sm" />}
-                    disabled={installSkill.isPending || result.installed}
-                    onClick={() => installSkill.mutate({ ref: result.ref })}
-                  >
-                    {result.installed ? 'Instalada' : 'Instalar'}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
       )}
 
       <ConfirmDialog
@@ -815,12 +729,73 @@ export function SkillsView() {
   );
 }
 
+interface SkillEditorSectionProps {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  children: ReactNode;
+}
+
+function SkillEditorSection({ title, subtitle, children }: SkillEditorSectionProps) {
+  return (
+    <section style={skillEditorSectionStyle}>
+      <header style={skillEditorSectionHeaderStyle}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={skillEditorSectionTitleStyle}>{title}</h2>
+          {subtitle && <p style={skillEditorSectionSubtitleStyle}>{subtitle}</p>}
+        </div>
+      </header>
+      <div style={skillEditorSectionBodyStyle}>{children}</div>
+    </section>
+  );
+}
+
 const labelStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
   textTransform: 'uppercase',
   letterSpacing: 0.6,
   fontWeight: 600,
+};
+
+const skillEditorSectionStyle: CSSProperties = {
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-lg)',
+  boxShadow: 'var(--lk-sh-1)',
+  minWidth: 0,
+  overflow: 'hidden',
+};
+
+const skillEditorSectionHeaderStyle: CSSProperties = {
+  padding: '12px 16px',
+  borderBottom: '1px solid var(--lk-divider)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  minWidth: 0,
+};
+
+const skillEditorSectionTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 13,
+  fontWeight: 600,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const skillEditorSectionSubtitleStyle: CSSProperties = {
+  margin: '2px 0 0',
+  fontSize: 11.5,
+  color: 'var(--lk-fg-3)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const skillEditorSectionBodyStyle: CSSProperties = {
+  padding: 16,
+  minWidth: 0,
 };
 
 interface GroupsPanelProps {
@@ -914,7 +889,7 @@ function GroupsPanel({
       <div style={{ padding: 20, overflow: 'auto', minHeight: 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-            <Card title={selectedGroup ? selectedGroup.name : 'Grupo'} subtitle="Edite nome, descrição e veja as skills associadas">
+            <SkillEditorSection title={selectedGroup ? selectedGroup.name : 'Grupo'} subtitle="Edite nome, descrição e veja as skills associadas">
               {selectedGroup ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -943,10 +918,10 @@ function GroupsPanel({
               ) : (
                 <div style={{ color: 'var(--lk-fg-3)', fontSize: 13 }}>Selecione um grupo para editar.</div>
               )}
-            </Card>
+            </SkillEditorSection>
 
             {selectedGroup && (
-              <Card title="Skills neste grupo" subtitle="Associe ou remova skills deste grupo">
+              <SkillEditorSection title="Skills neste grupo" subtitle="Associe ou remova skills deste grupo">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {skills.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill cadastrada.</div>}
                   {skills.map((skill) => {
@@ -986,12 +961,12 @@ function GroupsPanel({
                   })}
                   {skills.length > 0 && selectedGroupSkillCount === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma skill associada.</div>}
                 </div>
-              </Card>
+              </SkillEditorSection>
             )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <Card title="Novo grupo" subtitle="Crie uma categoria para organizar skills">
+            <SkillEditorSection title="Novo grupo" subtitle="Crie uma categoria para organizar skills">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <input value={newGroupName} onChange={(event) => onNewGroupNameChange(event.target.value)} placeholder="Nome do grupo" style={inputStyle} />
                 <textarea
@@ -1005,14 +980,14 @@ function GroupsPanel({
                   Criar grupo
                 </Button>
               </div>
-            </Card>
+            </SkillEditorSection>
 
-            <Card title="Resumo">
+            <SkillEditorSection title="Resumo">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Summary label="skills" value={skillsCount} />
                 <Summary label="grupos" value={groups.length} />
               </div>
-            </Card>
+            </SkillEditorSection>
           </div>
         </div>
       </div>

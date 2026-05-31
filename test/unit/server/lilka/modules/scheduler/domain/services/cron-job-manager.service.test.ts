@@ -16,7 +16,7 @@ describe('CronJobManagerService', () => {
   beforeEach(() => {
     tickCallbacks = new Map();
     schedule = {
-      schedule: mock((subscriberId: string, config: { cronExpression: string; timezone?: string }, onTick: () => void) => {
+      schedule: mock((subscriberId: string, _config: { cronExpression: string; timezone?: string }, onTick: () => void) => {
         tickCallbacks.set(subscriberId, onTick);
         return true;
       }),

@@ -8,36 +8,37 @@ export const StepSchemas = createEntitySchemas(StepEntity, {
   omitFromUpdate: ['id'],
 });
 
-const AgencyShallowResponseSchema = z.object({ id: UuidSchema }).passthrough();
-const AgentShallowResponseSchema = z.object({ id: UuidSchema }).passthrough();
+export const CreateStepSchema = z
+  .object({
+    agencyId: UuidSchema,
+    agentId: UuidSchema.optional(),
+    subAgencyId: UuidSchema.optional(),
+    name: z.string().min(1),
+    description: z.string().optional(),
+    order: z.number().optional(),
+    parentId: UuidSchema.optional(),
+    numberOfReexecutions: z.number().optional(),
+    isQualityGate: z.boolean().optional(),
+    returnToStepId: UuidSchema.optional(),
+    maxRetries: z.number().int().min(1).max(10).optional(),
+  })
+  .strict();
 
-export const CreateStepSchema = z.object({
-  agencyId: UuidSchema,
-  agentId: UuidSchema.optional(),
-  subAgencyId: UuidSchema.optional(),
-  name: z.string().min(1),
-  description: z.string().optional(),
-  order: z.number().optional(),
-  parentId: UuidSchema.optional(),
-  numberOfReexecutions: z.number().optional(),
-  isQualityGate: z.boolean().optional(),
-  returnToStepId: UuidSchema.optional(),
-  maxRetries: z.number().int().min(1).max(10).optional(),
-});
-
-export const UpdateStepSchema = z.object({
-  id: UuidSchema,
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
-  order: z.number().optional(),
-  agentId: UuidSchema.nullable().optional(),
-  subAgencyId: UuidSchema.nullable().optional(),
-  parentId: UuidSchema.nullable().optional(),
-  numberOfReexecutions: z.number().optional(),
-  isQualityGate: z.boolean().optional(),
-  returnToStepId: UuidSchema.nullable().optional(),
-  maxRetries: z.number().int().min(1).max(10).optional(),
-});
+export const UpdateStepSchema = z
+  .object({
+    id: UuidSchema,
+    name: z.string().min(1).optional(),
+    description: z.string().optional(),
+    order: z.number().optional(),
+    agentId: UuidSchema.nullable().optional(),
+    subAgencyId: UuidSchema.nullable().optional(),
+    parentId: UuidSchema.nullable().optional(),
+    numberOfReexecutions: z.number().optional(),
+    isQualityGate: z.boolean().optional(),
+    returnToStepId: UuidSchema.nullable().optional(),
+    maxRetries: z.number().int().min(1).max(10).optional(),
+  })
+  .strict();
 
 export const QueryStepByIdSchema = UuidSchema;
 export const QueryStepsByAgencySchema = UuidSchema;
@@ -56,52 +57,39 @@ export const StepResponseSchema: z.ZodType<{
   isQualityGate?: boolean;
   returnToStepId?: string | null;
   maxRetries?: number;
-  parallelChildren?: unknown[];
-  agency?: unknown;
-  agent?: unknown;
-  subAgency?: unknown;
-  returnToStep?: unknown;
-  parent?: unknown;
-}> = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  order: z.number(),
-  numberOfReexecutions: z.number().nullable().optional(),
-  agencyId: z.string().optional(),
-  agentId: z.string().nullable().optional(),
-  subAgencyId: z.string().nullable().optional(),
-  parentId: z.string().nullable().optional(),
-  isQualityGate: z.boolean().optional(),
-  returnToStepId: z.string().nullable().optional(),
-  maxRetries: z.number().optional(),
-  parallelChildren: z.array(z.any()).optional(),
-  agency: z.lazy(() => AgencyShallowResponseSchema).optional(),
-  agent: z
-    .lazy(() => AgentShallowResponseSchema)
-    .nullable()
-    .optional(),
-  subAgency: z
-    .lazy(() => AgencyShallowResponseSchema)
-    .nullable()
-    .optional(),
-  returnToStep: z
-    .lazy(() => StepResponseSchema)
-    .nullable()
-    .optional(),
-  parent: z
-    .lazy(() => StepResponseSchema)
-    .nullable()
-    .optional(),
-});
+  parallelChildren?: StepResponse[];
+}> = z
+  .object({
+    id: UuidSchema,
+    name: z.string(),
+    description: z.string().nullable().optional(),
+    order: z.number(),
+    numberOfReexecutions: z.number().nullable().optional(),
+    agencyId: UuidSchema.optional(),
+    agentId: UuidSchema.nullable().optional(),
+    subAgencyId: UuidSchema.nullable().optional(),
+    parentId: UuidSchema.nullable().optional(),
+    isQualityGate: z.boolean().optional(),
+    returnToStepId: UuidSchema.nullable().optional(),
+    maxRetries: z.number().optional(),
+    parallelChildren: z.array(z.lazy(() => StepResponseSchema)).optional(),
+  })
+  .strict();
 
 export const StepListResponseSchema = z.array(StepResponseSchema);
-export const StepPagedListResponseSchema = z.object({
-  data: StepListResponseSchema,
-  total: z.number(),
-});
+export const StepPagedListResponseSchema = z
+  .object({
+    data: StepListResponseSchema,
+    total: z.number(),
+  })
+  .strict();
 
-export const DeleteStepResponseSchema = z.any();
+export const DeleteStepResponseSchema = z
+  .object({
+    affected: z.number().nullable().optional(),
+    raw: z.unknown().optional(),
+  })
+  .strict();
 
 export type CreateStepInput = z.infer<typeof CreateStepSchema>;
 export type UpdateStepInput = z.infer<typeof UpdateStepSchema>;

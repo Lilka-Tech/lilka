@@ -17,7 +17,7 @@ let queryModelsUc: QueryModelsUseCase;
 let queryModelsByProviderUc: QueryModelsByProviderUseCase;
 let syncProviderModelsUc: SyncProviderModelsUseCase;
 let createProvider: CreateProviderUseCase;
-let providerId: string;
+let providerId: any;
 
 beforeAll(async () => {
   ({ app } = await createTestApp([modules.providers, modules.models]));

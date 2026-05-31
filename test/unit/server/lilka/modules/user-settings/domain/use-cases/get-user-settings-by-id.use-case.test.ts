@@ -8,7 +8,7 @@ describe('GetUserSettingsByIdUseCase', () => {
     const userSettingsRepositoryMock = {
       findByIdWithPreferencesOrFail: async (id: string) => {
         capturedId = id;
-        return { id, toolExecutionMode: 'auto' };
+        return { id, defaultTemperature: 0.7 };
       },
     };
 

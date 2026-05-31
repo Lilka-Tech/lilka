@@ -14,9 +14,8 @@ import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
-import { WorkspaceToolsProvider } from '@/server/lilka/tools/outbound/registry/tools/lilka-workspace-tools/workspace-tools.provider';
-import { ToolsSeed } from '@/server/lilka/tools/outbound/seed/tool.seed';
-import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/seed/workspace-tools-permissions.seed';
+import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
+import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
@@ -56,13 +55,10 @@ export async function createTestApp(modules: any[] = []) {
     builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   } catch {}
   try {
-    builder.overrideProvider(ToolsSeed).useClass(NoOpSeed);
+    builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
   } catch {}
   try {
     builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
-  } catch {}
-  try {
-    builder.overrideProvider(WorkspaceToolsProvider).useClass(NoOpSeed);
   } catch {}
 
   const moduleRef = await builder.compile();

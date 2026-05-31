@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { TerminalPtyContract } from '@/server/lilka/terminal/domain/contracts/terminal-pty.contract';
 import { TerminalSessionService } from '@/server/lilka/terminal/domain/services/terminal-session.service';
 
 let ptyDataHandlers: Array<(data: string) => void> = [];
+const ptyKill = mock();
 const ptyResize = mock();
 const ptySpawn = mock();
+const ptyWrite = mock();
 
 class MockTerminalPtyContract extends TerminalPtyContract {
   spawn = ptySpawn.mockImplementation(() => ({
@@ -16,9 +18,9 @@ class MockTerminalPtyContract extends TerminalPtyContract {
       return { dispose: mock() };
     }),
     onExit: mock().mockReturnValue({ dispose: mock() }),
-    write: mock(),
+    write: ptyWrite,
     resize: ptyResize,
-    kill: mock(),
+    kill: ptyKill,
   }));
 }
 
@@ -37,7 +39,11 @@ describe('TerminalSessionService', () => {
     } as unknown as PinoLogger;
 
     ptySpawn.mockClear();
+    ptyKill.mockClear();
+    ptyKill.mockImplementation(() => undefined);
     ptyResize.mockClear();
+    ptyWrite.mockClear();
+    ptyWrite.mockImplementation(() => undefined);
     ptyDataHandlers = [];
 
     ptyContract = new MockTerminalPtyContract();
@@ -59,6 +65,28 @@ describe('TerminalSessionService', () => {
     expect(callArgs?.rows).toBe(24);
     expect(callArgs?.cwd).toBe('/tmp');
     expect(callArgs?.shell).toBe(process.env.SHELL || '/bin/zsh');
+  });
+
+  test('should enforce the active terminal session quota before spawning', () => {
+    terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { maxSessions: 1 });
+
+    terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+
+    expect(() => {
+      terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    }).toThrow('Terminal session quota exceeded: maximum 1 active sessions allowed');
+    expect(ptySpawn).toHaveBeenCalledTimes(1);
+  });
+
+  test('should expire sessions automatically after the configured TTL', async () => {
+    terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { sessionTtlMs: 5 });
+    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+
+    await new Promise((resolve) => setTimeout(resolve, 15));
+
+    expect(terminalSessionService.get(sessionInfo.id)).toBeUndefined();
+    expect(terminalSessionService.list()).toEqual([]);
+    expect(ptyKill).toHaveBeenCalledTimes(1);
   });
 
   test('should resize an existing terminal session', () => {
@@ -98,7 +126,9 @@ describe('TerminalSessionService', () => {
       terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
       const env = ptySpawn.mock.calls[0]?.[0]?.env as Record<string, string>;
       expect(env.TEST_API_KEY).toBeUndefined();
-      expect(env.PATH).toBe(process.env.PATH);
+      if (process.env.PATH !== undefined) {
+        expect(env.PATH).toBe(process.env.PATH);
+      }
     } finally {
       if (previousSecret === undefined) {
         delete process.env.TEST_API_KEY;
@@ -139,6 +169,16 @@ describe('TerminalSessionService', () => {
     expect(() => {
       terminalSessionService.write('invalid-id', 'echo test');
     }).toThrow(NotFoundException);
+  });
+
+  test('should reject input larger than the configured byte limit', () => {
+    terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { maxInputBytes: 4 });
+    const sessionInfo = terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+
+    expect(() => {
+      terminalSessionService.write(sessionInfo.id, '12345');
+    }).toThrow(PayloadTooLargeException);
+    expect(ptyWrite).not.toHaveBeenCalled();
   });
 
   test('should throw NotFoundException when resizing an invalid session', () => {

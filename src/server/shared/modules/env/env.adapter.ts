@@ -10,12 +10,28 @@ export class EnvAdapter {
     return this.configService.getOrThrow<number>('PORT');
   }
 
-  get marketplaceUrl(): string {
-    return this.configService.getOrThrow<string>('MARKETPLACE_API_URL');
-  }
-
   get openVsxBaseUrl(): string {
     return this.configService.getOrThrow<string>('OPEN_VSX_BASE_URL');
+  }
+
+  get skillsShBaseUrl(): string {
+    return this.configService.getOrThrow<string>('SKILLS_SH_BASE_URL');
+  }
+
+  get huggingFaceCatalogBaseUrl(): string {
+    return this.configService.getOrThrow<string>('HUGGINGFACE_CATALOG_BASE_URL');
+  }
+
+  get huggingFaceHubBaseUrl(): string {
+    return this.configService.getOrThrow<string>('HUGGINGFACE_HUB_BASE_URL');
+  }
+
+  get skillRegistryBaseUrl(): string {
+    return this.configService.getOrThrow<string>('SKILLREGISTRY_BASE_URL');
+  }
+
+  get skillRegistrySiteUrl(): string {
+    return this.skillRegistryBaseUrl.replace(/\/api\/?$/, '');
   }
 
   get isProduction(): boolean {
@@ -48,5 +64,13 @@ export class EnvAdapter {
 
   get authJwksUrl(): URL {
     return new URL(this.configService.getOrThrow<string>('AUTH_JWKS_URL'));
+  }
+
+  get lilkaAiHistoryMaxMessages(): number {
+    return this.configService.getOrThrow<number>('LILKA_AI_HISTORY_MAX_MESSAGES');
+  }
+
+  get lilkaAiHistoryContextReserveTokens(): number {
+    return this.configService.getOrThrow<number>('LILKA_AI_HISTORY_CONTEXT_RESERVE_TOKENS');
   }
 }

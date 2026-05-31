@@ -1,8 +1,9 @@
 import { Injectable, type OnApplicationShutdown, type OnModuleInit, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ChokidarPersistentWatchAdapter } from '../../outbound/adapters/chokidar-persistent-watch.adapter';
 import { FileChangeEvent, FileChangeHandlerContract } from '../contracts/file-change-handler.contract';
+import { PersistentFolderWatchContract } from '../contracts/persistent-folder-watch.contract';
 import { PersistentWatchConfig, PersistentWatchRegistryContract } from '../contracts/persistent-watch-registry.contract';
+import { compileWatchFilePattern } from '../policies/watch-file-pattern.policy';
 
 interface SubscriberEntry {
   config: PersistentWatchConfig;
@@ -16,7 +17,7 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
   constructor(
     @InjectPinoLogger(PersistentWatchManagerService.name)
     private readonly logger: PinoLogger,
-    private readonly folderWatch: ChokidarPersistentWatchAdapter,
+    private readonly folderWatch: PersistentFolderWatchContract,
     @Optional() private readonly fileChangeHandler?: FileChangeHandlerContract,
   ) {}
 
@@ -30,7 +31,6 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
     this.logger.info({ subscriberId: config.subscriberId, folderPath: config.folderPath }, 'Registering persistent watch');
 
     const pattern = this.compilePattern(config);
-    if (config.filePattern && !pattern) return;
 
     this.unregisterInternal(config.subscriberId);
     this.subscribers.set(config.subscriberId, { config, pattern });
@@ -43,7 +43,6 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
     this.logger.info({ subscriberId: config.subscriberId, folderPath: config.folderPath }, 'Updating persistent watch');
 
     const pattern = this.compilePattern(config);
-    if (config.filePattern && !pattern) return;
 
     const previous = this.subscribers.get(config.subscriberId);
     if (previous && previous.config.folderPath !== config.folderPath) {
@@ -79,13 +78,7 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
 
   private compilePattern(config: PersistentWatchConfig): RegExp | undefined {
     if (!config.filePattern) return undefined;
-
-    try {
-      return new RegExp(config.filePattern);
-    } catch {
-      this.logger.warn({ subscriberId: config.subscriberId, pattern: config.filePattern }, 'Invalid file pattern');
-      return undefined;
-    }
+    return compileWatchFilePattern(config.filePattern);
   }
 
   private dispatch(folderPath: string, filePath: string, event: 'add' | 'change'): void {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { trpc } from '@/client/lilka/service';
+import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
 const PROJECTS_STALE_TIME_MS = 30_000;
 
@@ -51,7 +52,7 @@ export function useProjects() {
     onSuccess: invalidate,
   });
 
-  const projects = useMemo(() => list.data ?? [], [list.data]);
+  const projects = useMemo(() => (list.data ?? []) as unknown as ProjectListItemResponse[], [list.data]);
 
   return {
     projects,

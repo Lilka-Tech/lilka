@@ -15,9 +15,7 @@ export class UnlinkAgencyFromProjectUseCase {
     @InjectPinoLogger(UnlinkAgencyFromProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
-  ) {
-    this.logger.setContext(UnlinkAgencyFromProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: UnlinkAgencyInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, agencyId: data.agencyId })}`);

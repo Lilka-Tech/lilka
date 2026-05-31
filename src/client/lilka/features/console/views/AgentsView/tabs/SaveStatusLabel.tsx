@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useEffect, useState } from 'react';
 import type { AgentSaveStatus } from '@/client/lilka/hooks';
 

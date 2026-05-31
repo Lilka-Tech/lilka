@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { ModelPurpose } from '@/server/shared/enums/ai/model-purpose.enum';
-import type { ToolExecutionMode } from '@/server/shared/enums/tools/tool-execution-mode.enum';
 import { ModelPreferenceEntity } from '../entities/model-preference.entity';
 import { UserSettingsEntity } from '../entities/user-settings.entity';
 
@@ -19,8 +18,6 @@ export type RemoveModelPreferenceData = {
 };
 
 export type UserSettingsUpdatePayload = {
-  toolExecutionMode?: ToolExecutionMode;
-  enableStreaming?: boolean;
   defaultTemperature?: number;
   defaultMaxTokens?: number;
   defaultTopP?: number;

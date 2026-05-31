@@ -5,13 +5,16 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { McpEntity, McpToolSchema } from '../../domain/entities/mcp.entity';
+import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
+
+const mcpSecurityPolicy = new McpSecurityPolicyService();
 
 export const McpSchemas = createEntitySchemas(McpEntity, {
   omitFromCreate: ['id', 'tools', 'createdAt', 'updatedAt'],
   omitFromUpdate: ['id', 'tools', 'createdAt', 'updatedAt'],
 });
 
-export const CreateMcpSchema = z.object({
+const CreateMcpBaseSchema = z.object({
   name: z.string().min(1),
   transport: z.enum(McpTransport),
   command: z.string().optional(),
@@ -20,11 +23,35 @@ export const CreateMcpSchema = z.object({
   envData: z.record(z.string(), z.string()).optional(),
 });
 
+export const CreateMcpSchema = CreateMcpBaseSchema.superRefine((value, ctx) => {
+  try {
+    mcpSecurityPolicy.validateConfig(value);
+  } catch (error) {
+    ctx.addIssue({
+      code: 'custom',
+      message: error instanceof Error ? error.message : 'Invalid MCP configuration',
+    });
+  }
+});
+
 export const UpdateMcpSchema = z
   .object({
     id: UuidSchema,
   })
-  .and(CreateMcpSchema.partial());
+  .and(
+    CreateMcpBaseSchema.partial().superRefine((value, ctx) => {
+      if (!value.transport) return;
+
+      try {
+        mcpSecurityPolicy.validateConfig(value);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : 'Invalid MCP configuration',
+        });
+      }
+    }),
+  );
 
 export const QueryMcpByIdSchema = z.object({
   id: UuidSchema,

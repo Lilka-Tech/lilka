@@ -4,6 +4,7 @@ import { McpConnectionContract } from './domain/contracts/mcp-connection.contrac
 import { McpEntity } from './domain/entities/mcp.entity';
 import { McpRepository } from './domain/repositories/mcp.repository';
 import { McpToolRepository } from './domain/repositories/mcp-tool.repository';
+import { McpSecurityPolicyService } from './domain/services/mcp-security-policy.service';
 import { ConnectMcpUseCase } from './domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from './domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from './domain/use-cases/delete-mcp.use-case';
@@ -15,7 +16,6 @@ import { QueryMcpsUseCase } from './domain/use-cases/query-mcps.use-case';
 import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { McpRouter } from './inbound/routers/mcp.router';
 import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter';
-import { McpToolMapper } from './outbound/mappers/mcp-tool.mapper';
 
 @Module({
   imports: [TypeOrmModule.forFeature([McpEntity])],
@@ -23,7 +23,7 @@ import { McpToolMapper } from './outbound/mappers/mcp-tool.mapper';
     McpRouter,
     McpRepository,
     McpToolRepository,
-    McpToolMapper,
+    McpSecurityPolicyService,
     QueryMcpsUseCase,
     QueryMcpToolsUseCase,
     QueryMcpByIdUseCase,
@@ -36,10 +36,11 @@ import { McpToolMapper } from './outbound/mappers/mcp-tool.mapper';
     McpConnectionAdapter,
     {
       provide: McpConnectionContract,
-      useClass: McpConnectionAdapter,
+      useExisting: McpConnectionAdapter,
     },
   ],
   exports: [
+    McpRepository,
     QueryMcpsUseCase,
     QueryMcpToolsUseCase,
     QueryMcpByIdUseCase,
@@ -49,6 +50,8 @@ import { McpToolMapper } from './outbound/mappers/mcp-tool.mapper';
     ConnectMcpUseCase,
     DisconnectMcpUseCase,
     ExecuteMcpToolUseCase,
+    McpConnectionAdapter,
+    McpConnectionContract,
   ],
 })
 export class McpsModule {}

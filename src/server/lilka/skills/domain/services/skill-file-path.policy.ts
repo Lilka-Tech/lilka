@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 const SYSTEM_FILE_NAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', 'ehthumbs.db']);
 const SYSTEM_DIRECTORY_NAMES = new Set(['__macosx', '.spotlight-v100', '.trashes', '.fseventsd', '$recycle.bin']);
 
@@ -16,6 +18,16 @@ function isSystemFilePath(relativePath: string): boolean {
 export const SkillFilePathPolicy = {
   isSystemFilePath,
   assertSkillFilePath(relativePath: string): void {
+    const normalized = relativePath.replace(/\\/g, '/').trim();
+    if (!normalized) {
+      throw new Error('File path cannot be empty');
+    }
+    if (path.isAbsolute(normalized) || /^[a-zA-Z]:\//.test(normalized)) {
+      throw new Error('File path must be relative');
+    }
+    if (toSegments(normalized).includes('..')) {
+      throw new Error('File path cannot contain ".."');
+    }
     if (isSystemFilePath(relativePath)) {
       throw new Error('Arquivos do sistema operacional não fazem parte de uma skill');
     }

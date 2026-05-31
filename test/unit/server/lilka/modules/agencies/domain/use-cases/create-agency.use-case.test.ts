@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
+import type { UUID } from '@/server/shared/types/uuid';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+
+const agencyId = '00000000-0000-0000-0000-000000000101' as UUID;
 
 describe('CreateAgencyUseCase', () => {
   it('creates agency and creates version', async () => {
@@ -10,7 +13,7 @@ describe('CreateAgencyUseCase', () => {
     const repo = {
       create: async (data: any) => {
         savedData = data;
-        return { ...data, id: 'new-id' };
+        return { ...data, id: agencyId };
       },
     } as any;
 
@@ -28,7 +31,7 @@ describe('CreateAgencyUseCase', () => {
     });
 
     expect(savedData.name).toBe('Test');
-    expect(versionedAgency.id).toBe('new-id');
-    expect(result.id).toBe('new-id');
+    expect(versionedAgency.id).toBe(agencyId);
+    expect(result.id).toBe(agencyId);
   });
 });

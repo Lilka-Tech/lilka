@@ -1,12 +1,7 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Query, Router } from 'nestjs-trpc';
-import {
-  QueryToolGroupBySlugInput,
-  ToolGroupListResponseSchema,
-  ToolGroupResponseSchema,
-  toToolGroupListResponse,
-  toToolGroupResponse,
-} from '@/server/lilka/tools/inbound/dtos/tool.dto';
+import { QueryToolGroupBySlugInput, ToolGroupListResponseSchema, ToolGroupResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
+import { toToolGroupListResponse, toToolGroupResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 import { QueryToolGroupsUseCase } from '../../domain/use-cases/query-tool-groups.use-case';
 

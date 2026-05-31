@@ -21,6 +21,9 @@ export class AgencyCatalogEntryEntity {
   packageJson!: Record<string, unknown>;
 
   @Column({ nullable: true })
+  artifactId!: string | null;
+
+  @Column({ nullable: true })
   version!: string | null;
 
   @Column()

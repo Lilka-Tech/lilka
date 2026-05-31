@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { CreateImprovementSignalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-signal.use-case';
-import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
@@ -11,9 +9,12 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
+import { ImprovementSignalContract } from '../contracts/improvement-signal.contract';
+import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { ConversationTitleService } from '../services/conversation-title.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
@@ -31,9 +32,10 @@ export class GenerateConversationStreamUseCase {
     private readonly promptDirectiveResolver: PromptDirectiveResolverService,
     private readonly localAttachmentResolver: LocalAttachmentResolverService,
     private readonly streamCollector: AssistantStreamCollectorService,
+    private readonly historyWindow: ConversationHistoryWindowService,
     private readonly conversationTitleService: ConversationTitleService,
-    private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
-    private readonly createImprovementSignalUseCase: CreateImprovementSignalUseCase,
+    private readonly memoryContext: MemoryContextContract,
+    private readonly improvementSignals: ImprovementSignalContract,
     @InjectPinoLogger(GenerateConversationStreamUseCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -104,10 +106,16 @@ export class GenerateConversationStreamUseCase {
       })}`,
     );
 
-    const history = await this.messagesRepository.findHistoryByConversationId(conversationId);
+    const loadedHistory = await this.messagesRepository.findHistoryByConversationId(conversationId);
+    const history = this.historyWindow.bound({
+      history: loadedHistory,
+      currentPrompt: parsedPrompt,
+      model: agent.model,
+      maxOutputTokens: agent.maxTokens ?? userSettings.defaultMaxTokens,
+    });
     await this.messagesRepository.createUserConversationMessage(conversationId, parsedPrompt);
-    this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: history.length })}`);
-    const memoryContext = await this.buildMemoryContextUseCase.execute({
+    this.logger.info(`Loaded conversation history: ${JSON.stringify({ conversationId, messages: loadedHistory.length, boundedMessages: history.length })}`);
+    const memoryContext = await this.memoryContext.buildContext({
       agentId: input.agentId,
       projectId: input.projectId ?? null,
       conversationId,
@@ -131,7 +139,8 @@ export class GenerateConversationStreamUseCase {
       });
 
       await this.messagesRepository.createAssistantConversationMessage(conversationId, generation);
-      await this.createImprovementSignalUseCase.execute({
+      assistantPersisted = true;
+      await this.captureImprovementSignal({
         type: ImprovementSignalType.EXECUTION_RESULT,
         scopeType: MemoryScopeType.CONVERSATION,
         scopeId: conversationId,
@@ -145,8 +154,6 @@ export class GenerateConversationStreamUseCase {
           finishReason: generation.finishReason ?? null,
         },
       });
-
-      assistantPersisted = true;
 
       await this.conversationService.touch(conversationId);
 
@@ -185,6 +192,14 @@ export class GenerateConversationStreamUseCase {
 
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private async captureImprovementSignal(input: Parameters<ImprovementSignalContract['create']>[0]): Promise<void> {
+    try {
+      await this.improvementSignals.create(input);
+    } catch (error) {
+      this.logger.warn(`Failed to capture improvement signal: ${this.errorMessage(error)}`);
+    }
   }
 
   private async resolveConversationId(input: {

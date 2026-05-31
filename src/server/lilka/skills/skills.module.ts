@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ToolsModule } from '../tools/tools.module';
+import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
@@ -39,7 +39,6 @@ import { UpdateSkillUseCase } from './domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from './domain/use-cases/update-skill-file.use-case';
 import { SkillRouter } from './inbound/routers/skill.router';
 import { SkillGroupRouter } from './inbound/routers/skill-group.router';
-import { ApiSkillCatalogSourceAdapter } from './outbound/adapters/catalog/api-skill-catalog-source.adapter';
 import { InstalledSkillCatalogSourceAdapter } from './outbound/adapters/catalog/installed-skill-catalog-source.adapter';
 
 import { SkillsRegistry } from './outbound/adapters/skill.registry';
@@ -49,7 +48,7 @@ import { SkillFilesystemAdapter } from './outbound/adapters/skill-filesystem.ada
 import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.parser';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity]), ToolsModule],
+  imports: [TypeOrmModule.forFeature([SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
     SkillGroupService,
     SkillRouter,
@@ -67,6 +66,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     SkillFrontmatterParser,
     SkillDirectoryScanner,
     SkillsRegistry,
+    BashAdapter,
     SkillBashAdapter,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,
@@ -89,11 +89,10 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
     GetSkillScriptsUseCase,
     ExecuteSkillScriptUseCase,
     InstalledSkillCatalogSourceAdapter,
-    ApiSkillCatalogSourceAdapter,
     {
       provide: SKILL_CATALOG_SOURCE,
-      useFactory: (installed: InstalledSkillCatalogSourceAdapter, api: ApiSkillCatalogSourceAdapter) => [installed, api],
-      inject: [InstalledSkillCatalogSourceAdapter, ApiSkillCatalogSourceAdapter],
+      useFactory: (installed: InstalledSkillCatalogSourceAdapter) => [installed],
+      inject: [InstalledSkillCatalogSourceAdapter],
     },
     {
       provide: SkillExecutionContract,
@@ -106,27 +105,15 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
   ],
   exports: [
     SkillGroupService,
-    SkillExecutionContract,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,
-    QuerySkillsByIdsUseCase,
-    QuerySkillByNameUseCase,
     CreateSkillUseCase,
     UpdateSkillUseCase,
-    DeleteSkillUseCase,
     DeleteSkillWithFileUseCase,
-    FindOnlineSkillsUseCase,
-    InstallSkillUseCase,
     SearchSkillCatalogUseCase,
     ReadSkillCatalogFileUseCase,
-    InstallCatalogSkillUseCase,
     ExecuteSkillCatalogScriptUseCase,
-    QuerySkillFilesUseCase,
-    CreateSkillFileUseCase,
     UpdateSkillFileUseCase,
-    DeleteSkillFileUseCase,
-    GetSkillScriptsUseCase,
-    ExecuteSkillScriptUseCase,
     SkillRepository,
     SkillFileRepository,
   ],

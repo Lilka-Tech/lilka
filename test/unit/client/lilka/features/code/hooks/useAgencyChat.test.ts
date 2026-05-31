@@ -45,9 +45,20 @@ describe('useAgencyChat module internals', () => {
     expect(source).toContain('type: TaskType.AGENCY');
     expect(source).toContain('autoStart: false');
     expect(source).toContain('startTask.mutate');
-    expect(source).toContain('queryTaskExecutionTimeline.useQuery');
-    expect(source).toContain('subscribeTaskExecutionEvents.useSubscription');
+    expect(source).toContain('useLiveTaskProgress');
+    expect(source).toContain('onComplete: handleTaskComplete');
+    expect(source).toContain('onError: handleTaskError');
     expect(source).not.toContain('subscribeToTaskMessages.useSubscription');
+  });
+
+  it('forwards task-scoped tool failure variants into the shared stream handler', () => {
+    const source = readFileSync(join(__dirname, '../../../../../../../src/client/lilka/features/code/hooks/useAgencyChat.ts'), 'utf-8');
+    const handlerStart = source.indexOf('const handleAgencyStreamPart = useCallback');
+    expect(handlerStart).toBeGreaterThan(-1);
+    const handlerBody = source.slice(handlerStart, handlerStart + 2600);
+    expect(handlerBody).toContain("part.type === 'tool-error'");
+    expect(handlerBody).toContain("part.type === 'tool-output-error'");
+    expect(handlerBody).toContain('streamHandler.handleStreamEvent');
   });
 
   it('does not stream agencies through direct Code conversations', () => {

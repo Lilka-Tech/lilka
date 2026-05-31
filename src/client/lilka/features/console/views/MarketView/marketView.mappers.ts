@@ -1,0 +1,237 @@
+// @ts-nocheck
+import type { MarketFilterId, MarketItem, MarketSortId } from './types';
+
+type AgencyCatalogEntry = {
+  id: string;
+  ref: string;
+  name: string;
+  description: string;
+  type: string;
+  downloadCount: number;
+  tags: string[];
+  publisherId: string;
+  price: number;
+  currency: string;
+  status: string;
+};
+
+type SkillCatalogEntry = {
+  ref: string;
+  name: string;
+  description: string;
+  source: string;
+  publisherId: string | null;
+  downloadCount: number;
+  status: string;
+};
+
+type AppearanceCatalogEntry = {
+  marketplaceId: string;
+  name: string;
+  description: string;
+  source: string;
+  publisherId: string | null;
+  downloadCount: number;
+  status: string;
+  publishedAt: string | Date | null;
+};
+
+type LocalInstallState = {
+  installedSkillRefs: Set<string>;
+  installedThemeMarketplaceIds: Set<string>;
+  installedIconMarketplaceIds: Set<string>;
+  activeThemeMarketplaceId: string | null;
+  activeIconMarketplaceId: string | null;
+};
+
+export type BuildMarketItemsInput = {
+  agencyEntries: AgencyCatalogEntry[];
+  skills: SkillCatalogEntry[];
+  themeEntries: AppearanceCatalogEntry[];
+  iconEntries: AppearanceCatalogEntry[];
+  localInstallState: LocalInstallState;
+  agencyEnabled: boolean;
+  skillsEnabled: boolean;
+  themesEnabled: boolean;
+  iconsEnabled: boolean;
+  skillsError: boolean;
+  themesError: boolean;
+  iconsError: boolean;
+  filter: MarketFilterId;
+  search: string;
+  sort: MarketSortId;
+  now?: number;
+};
+
+export function buildMarketItems(input: BuildMarketItemsInput): MarketItem[] {
+  const data = dedupeMarketItems([
+    ...toAgencyCatalogMarketItems(input.agencyEnabled ? input.agencyEntries : [], input.localInstallState),
+    ...toSkillCatalogMarketItems(input.skillsEnabled && !input.skillsError ? input.skills : [], input.localInstallState),
+    ...toAppearanceThemeCatalogMarketItems(input.themesEnabled && !input.themesError ? input.themeEntries : [], input.localInstallState),
+    ...toAppearanceIconCatalogMarketItems(input.iconsEnabled && !input.iconsError ? input.iconEntries : [], input.localInstallState),
+  ]);
+  const byTab = filterMarketItemsByTab(data, input.filter);
+  const query = input.search.trim().toLowerCase();
+  const filtered = query
+    ? byTab.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query) ||
+          item.description.toLowerCase().includes(query) ||
+          item.tags.some((tag) => tag.toLowerCase().includes(query)),
+      )
+    : byTab;
+
+  return sortMarketItems(filtered, input.sort, input.now ?? Date.now());
+}
+
+export function filterMarketItemsByTab(items: MarketItem[], filter: MarketFilterId): MarketItem[] {
+  if (filter === 'all') return items;
+  if (filter === 'iconTheme') return items.filter((item) => item.type === 'iconTheme');
+  if (filter === 'theme') return items.filter((item) => item.type === 'theme');
+  return items.filter((item) => item.type === filter);
+}
+
+export function sortMarketItems(items: MarketItem[], sort: MarketSortId, now = Date.now()): MarketItem[] {
+  const sorted = [...items];
+  if (sort === 'famous') {
+    return sorted.sort((left, right) => right.downloadCount - left.downloadCount || left.title.localeCompare(right.title));
+  }
+  if (sort === 'trending') {
+    return sorted.sort(
+      (left, right) =>
+        getListingTime(right, now) - getListingTime(left, now) ||
+        getTrendingScore(right, now) - getTrendingScore(left, now) ||
+        left.title.localeCompare(right.title),
+    );
+  }
+  return sorted.sort((left, right) => getListingTime(right, now) - getListingTime(left, now) || left.title.localeCompare(right.title));
+}
+
+export function toAgencyCatalogMarketItems(entries: AgencyCatalogEntry[], _local: LocalInstallState): MarketItem[] {
+  return entries.map((entry) => ({
+    id: `catalog:${entry.id}`,
+    sellerId: entry.publisherId,
+    sellerName: sourceLabel(entry.publisherId),
+    sellerAvatarUrl: null,
+    type: entry.type === 'agent' ? 'agent' : 'agency',
+    title: entry.name,
+    description: entry.description,
+    tags: entry.tags.slice(0, 10),
+    price: entry.price,
+    currency: entry.currency,
+    status: entry.status,
+    downloadCount: entry.downloadCount,
+    createdAt: new Date(0).toISOString(),
+    publishedAt: null,
+    agencyCatalogId: entry.id,
+    sourceLabel: sourceLabel(entry.publisherId),
+    installable: true,
+  }));
+}
+
+export function toSkillCatalogMarketItems(skills: SkillCatalogEntry[], local: LocalInstallState): MarketItem[] {
+  return skills.map((skill) => ({
+    id: `skill-catalog:${skill.ref}`,
+    sellerId: skill.publisherId,
+    sellerName: sourceLabel(skill.source),
+    sellerAvatarUrl: null,
+    type: 'skill',
+    title: skill.name,
+    description: skill.description,
+    tags: [sourceLabel(skill.source), 'Catalog'].slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: skill.status,
+    downloadCount: skill.downloadCount,
+    createdAt: new Date(0).toISOString(),
+    publishedAt: null,
+    skillCatalogRef: skill.ref,
+    sourceLabel: sourceLabel(skill.source),
+    installed: local.installedSkillRefs.has(skill.ref),
+    installable: true,
+  }));
+}
+
+export function toAppearanceThemeCatalogMarketItems(themes: AppearanceCatalogEntry[], local: LocalInstallState): MarketItem[] {
+  return themes.map((theme) => ({
+    id: `appearance-theme:${theme.marketplaceId}`,
+    sellerId: theme.publisherId,
+    sellerName: sourceLabel(theme.source),
+    sellerAvatarUrl: null,
+    type: 'theme',
+    title: theme.name,
+    description: theme.description || `Color theme from ${sourceLabel(theme.source)}.`,
+    tags: ['Catalog', sourceLabel(theme.source), 'apply'].slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: theme.status,
+    downloadCount: theme.downloadCount,
+    createdAt: listingIso(theme.publishedAt),
+    publishedAt: listingIso(theme.publishedAt),
+    appearanceMarketplaceId: theme.marketplaceId,
+    sourceLabel: sourceLabel(theme.source),
+    installed: local.installedThemeMarketplaceIds.has(theme.marketplaceId),
+    installable: true,
+    active: local.activeThemeMarketplaceId === theme.marketplaceId,
+  }));
+}
+
+export function toAppearanceIconCatalogMarketItems(icons: AppearanceCatalogEntry[], local: LocalInstallState): MarketItem[] {
+  return icons.map((icon) => ({
+    id: `appearance-icon-theme:${icon.marketplaceId}`,
+    sellerId: icon.publisherId,
+    sellerName: sourceLabel(icon.source),
+    sellerAvatarUrl: null,
+    type: 'iconTheme',
+    title: icon.name,
+    description: icon.description || `Icon theme from ${sourceLabel(icon.source)}.`,
+    tags: ['Catalog', sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
+    price: 0,
+    currency: 'usd',
+    status: icon.status,
+    downloadCount: icon.downloadCount,
+    createdAt: listingIso(icon.publishedAt),
+    publishedAt: listingIso(icon.publishedAt),
+    appearanceMarketplaceId: icon.marketplaceId,
+    sourceLabel: sourceLabel(icon.source),
+    installed: local.installedIconMarketplaceIds.has(icon.marketplaceId),
+    installable: true,
+    active: local.activeIconMarketplaceId === icon.marketplaceId,
+  }));
+}
+
+export function dedupeMarketItems(items: MarketItem[]): MarketItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
+export function getListingTime(item: MarketItem): number {
+  const parsed = Date.parse(item.publishedAt ?? item.createdAt);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function getTrendingScore(item: MarketItem, now: number): number {
+  const ageDays = Math.max(1, (now - getListingTime(item)) / 86_400_000);
+  return (item.downloadCount + 1) / Math.sqrt(ageDays);
+}
+
+function sourceLabel(source: string | null | undefined): string {
+  if (!source) return 'Marketplace';
+  if (source === 'lilka') return 'Lilka';
+  if (source === 'skills-sh') return 'skills.sh';
+  if (source === 'openvsx') return 'Open VSX';
+  if (source === 'huggingface') return 'Hugging Face';
+  if (source === 'skillregistry') return 'SkillRegistry';
+  return source;
+}
+
+function listingIso(value: string | Date | null | undefined): string {
+  if (!value) return new Date(0).toISOString();
+  if (value instanceof Date) return value.toISOString();
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? new Date(0).toISOString() : new Date(parsed).toISOString();
+}

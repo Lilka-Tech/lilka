@@ -1,11 +1,14 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import {
+  MARKETPLACE_PUBLISHER_OPENVSX,
+  SEED_ICON_QUERIES,
+  SEED_ICON_TARGET_COUNT,
+  SEED_THEME_QUERIES,
+  SEED_THEME_TARGET_COUNT,
+} from '@/server/shared/marketplace/marketplace-seed.constants';
 import { AppearanceSourceContract } from '../../domain/contracts/appearance-source.contract';
 import { MarketplaceAppearanceRepository } from '../../domain/repositories/marketplace-appearance.repository';
-
-const SEED_THEMES = ['Dracula', 'One Dark Pro', 'Tokyo Night', 'Catppuccin', 'Gruvbox', 'Nord', 'Solarized', 'Monokai Pro'];
-
-const SEED_ICONS = ['Material Icon Theme', 'vscode-icons', 'Catppuccin Icons'];
 
 @Injectable()
 export class AppearanceSeed implements OnModuleInit {
@@ -27,14 +30,19 @@ export class AppearanceSeed implements OnModuleInit {
   }
 
   private async seed(): Promise<void> {
-    // Seed themes
-    for (const query of SEED_THEMES) {
+    const seededThemes = new Set<string>();
+    for (const query of SEED_THEME_QUERIES) {
+      if (seededThemes.size >= SEED_THEME_TARGET_COUNT) break;
       try {
-        const results = await this.source.searchThemes(query, 1);
+        const results = await this.source.listThemes(query, 1);
         if (!results.length) continue;
         const theme = results[0];
+        if (seededThemes.has(theme.ref)) continue;
         const existing = await this.repository.findThemeByMarketplaceId(theme.ref);
-        if (existing) continue;
+        if (existing) {
+          seededThemes.add(theme.ref);
+          continue;
+        }
         await this.repository.saveTheme({
           marketplaceId: theme.ref,
           name: theme.name,
@@ -44,21 +52,30 @@ export class AppearanceSeed implements OnModuleInit {
           ui: null,
           editor: theme.editor,
           preview: theme.preview,
+          publisherId: MARKETPLACE_PUBLISHER_OPENVSX,
+          status: 'published',
+          publishedAt: new Date(),
         });
+        seededThemes.add(theme.ref);
         this.logger.info(`Seeded theme: ${theme.name}`);
-      } catch {
-        // Skip individual failures
+      } catch (err) {
+        this.logger.warn(`Skipped theme seed "${query}": ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
-    // Seed icons
-    for (const query of SEED_ICONS) {
+    const seededIcons = new Set<string>();
+    for (const query of SEED_ICON_QUERIES) {
+      if (seededIcons.size >= SEED_ICON_TARGET_COUNT) break;
       try {
-        const results = await this.source.searchIcons(query, 1);
+        const results = await this.source.listIcons(query, 1);
         if (!results.length) continue;
         const icon = results[0];
+        if (seededIcons.has(icon.ref)) continue;
         const existing = await this.repository.findIconByMarketplaceId(icon.ref);
-        if (existing) continue;
+        if (existing) {
+          seededIcons.add(icon.ref);
+          continue;
+        }
         await this.repository.saveIcon({
           marketplaceId: icon.ref,
           name: icon.name,
@@ -66,13 +83,17 @@ export class AppearanceSeed implements OnModuleInit {
           definition: icon.definition,
           assets: icon.assets,
           fallback: icon.fallback,
+          publisherId: MARKETPLACE_PUBLISHER_OPENVSX,
+          status: 'published',
+          publishedAt: new Date(),
         });
+        seededIcons.add(icon.ref);
         this.logger.info(`Seeded icon theme: ${icon.name}`);
-      } catch {
-        // Skip individual failures
+      } catch (err) {
+        this.logger.warn(`Skipped icon seed "${query}": ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
-    this.logger.info('Appearance seed complete');
+    this.logger.info(`Appearance seed complete (${seededThemes.size} themes, ${seededIcons.size} icons)`);
   }
 }

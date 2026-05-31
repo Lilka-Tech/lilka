@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { jsonSchema, type ToolSet, tool } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
-import {
-  DiscoveryTools,
-  EXECUTE_MCP_SCHEMA,
-  EXECUTE_TOOL_SCHEMA,
-  FIND_MCP_SCHEMA,
-  SEARCH_TOOLS_SCHEMA,
-} from '../registry/tools/discovery-tools/discovery.config';
+import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
+
+export type DiscoveryToolSetBuildOptions = {
+  abortSignal?: AbortSignal;
+  permittedSkillRefs?: string[];
+  attachedSkills?: AttachedSkillMetadata[];
+  subagentDiscovery?: SubagentDiscoveryContext;
+};
 
 @Injectable()
 export class DiscoveryToolSetBuilder {
@@ -18,34 +20,40 @@ export class DiscoveryToolSetBuilder {
     private readonly discoveryService: ToolDiscoveryService,
   ) {}
 
-  build(permittedNames: string[], permittedMcpNames: string[] = [], abortSignal?: AbortSignal, permittedSkillRefs: string[] = []): ToolSet {
+  build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): ToolSet {
     this.logger.info(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
-    return {
-      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
-      search_tools: tool({
+    const tools: ToolSet = {};
+    const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;
+    const discoveryContext = { attachedSkills, subagentDiscovery };
+
+    if (permittedNames.length > 0) {
+      tools.search_tools = tool({
         description: DiscoveryTools.search_tools.description,
         inputSchema: jsonSchema(SEARCH_TOOLS_SCHEMA),
         execute: async ({ query, include_schema }) => this.discoveryService.search(query, include_schema ?? false, permittedNames),
-      }),
-      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
-      execute_tool: tool({
+      });
+      tools.execute_tool = tool({
         description: DiscoveryTools.execute_tool.description,
         inputSchema: jsonSchema(EXECUTE_TOOL_SCHEMA),
-        execute: async (input) => this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames, abortSignal, permittedSkillRefs),
-      }),
-      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
-      find_mcp: tool({
+        execute: async (input) =>
+          this.discoveryService.execute(input.name, this.extractToolArgs(input), permittedNames, abortSignal, permittedSkillRefs, discoveryContext),
+      });
+    }
+
+    if (permittedMcpNames.length > 0) {
+      tools.find_mcp = tool({
         description: DiscoveryTools.find_mcp.description,
         inputSchema: jsonSchema(FIND_MCP_SCHEMA),
         execute: async ({ query, include_schema }) => this.discoveryService.findMcp(query, include_schema ?? false, permittedMcpNames),
-      }),
-      // biome-ignore lint/style/useNamingConvention: external LLM tool name exposed to the agent
-      execute_mcp: tool({
+      });
+      tools.execute_mcp = tool({
         description: DiscoveryTools.execute_mcp.description,
         inputSchema: jsonSchema(EXECUTE_MCP_SCHEMA),
         execute: async (input) => this.discoveryService.executeMcp(input.name, this.extractToolArgs(input), permittedMcpNames, abortSignal),
-      }),
-    };
+      });
+    }
+
+    return tools;
   }
 
   private extractToolArgs(input: {

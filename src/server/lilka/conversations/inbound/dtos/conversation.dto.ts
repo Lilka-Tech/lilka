@@ -4,24 +4,28 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
+// File/image parts are persisted in the domain shape produced by the prompt
+// parser and attachment resolver (`{ type, mediaType, url, delivery, ... }`),
+// not the upload-time DTO shape. Fields are optional so persisted history
+// (file/URL references and resolved attachments) round-trips through the
+// conversation output schema instead of failing validation.
+const ConversationMediaPartSchema = z.object({
+  attachmentId: z.string().optional(),
+  name: z.string().optional(),
+  mimeType: z.string().optional(),
+  mediaType: z.string().optional(),
+  url: z.string().optional(),
+  delivery: z.string().optional(),
+  size: z.number().optional(),
+  dataUrl: z.string().optional(),
+  textPreview: z.string().optional(),
+  path: z.string().optional(),
+});
+
 export const ConversationMessageContentPartSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({
-    type: z.literal('image'),
-    attachmentId: z.string(),
-    name: z.string(),
-    mimeType: z.string(),
-    size: z.number(),
-    dataUrl: z.string().optional(),
-  }),
-  z.object({
-    type: z.literal('file'),
-    attachmentId: z.string(),
-    name: z.string(),
-    mimeType: z.string(),
-    size: z.number(),
-    textPreview: z.string().optional(),
-  }),
+  ConversationMediaPartSchema.extend({ type: z.literal('image') }),
+  ConversationMediaPartSchema.extend({ type: z.literal('file') }),
 ]);
 
 const ConversationMessagePartSchema = z.discriminatedUnion('type', [
@@ -112,7 +116,7 @@ export const ConversationListItemResponseSchema = z.object({
   title: z.string(),
   kind: z.enum(ConversationKind),
   surface: z.enum(ConversationSurface),
-  targetId: z.string().optional(),
+  targetId: z.string().nullable().optional(),
   targetName: z.string().nullable().optional(),
   pinned: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
@@ -138,13 +142,11 @@ export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
 export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;
 export type ConversationSurfaceInput = `${ConversationSurface}`;
-export type ConversationResponse = Omit<z.infer<typeof ConversationResponseSchema>, 'surface' | 'targetId'> & {
+export type ConversationResponse = Omit<z.infer<typeof ConversationResponseSchema>, 'surface'> & {
   surface: ConversationSurfaceInput;
-  targetId: string;
 };
-export type ConversationListItemResponse = Omit<z.infer<typeof ConversationListItemResponseSchema>, 'surface' | 'targetId'> & {
+export type ConversationListItemResponse = Omit<z.infer<typeof ConversationListItemResponseSchema>, 'surface'> & {
   surface: ConversationSurfaceInput;
-  targetId: string;
 };
 export type ConversationListResponse = ConversationListItemResponse[];
 export type DeleteConversationResponse = z.infer<typeof DeleteConversationResponseSchema>;

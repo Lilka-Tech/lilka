@@ -10,7 +10,7 @@ describe('AgencyPackageMapper', () => {
       name: 'My Workflow',
       description: 'A test workflow',
       outputPath: '/Users/test/output',
-      outputFormat: 'md',
+      outputFormat: 'md' as any,
       triggerFolder: '/Users/test/watch',
       parentAgencyId: null,
       steps: [

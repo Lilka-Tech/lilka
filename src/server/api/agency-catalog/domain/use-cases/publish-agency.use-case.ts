@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { PublishAgencyInput } from '../../inbound/dtos/agency-catalog.dto';
+import { CatalogArtifactStore } from '@/server/api/shared/domain/contracts/catalog-artifact-store.contract';
+import { arePublishedArtifactsEqual } from '@/server/api/shared/domain/policies/published-artifact-comparison.policy';
+import type { PublishAgencyCommand } from '../dtos/publish-agency.command';
 import type { AgencyCatalogEntryEntity } from '../entities/agency-catalog-entry.entity';
 import { AgencyCatalogRepository } from '../repositories/agency-catalog.repository';
 
@@ -10,17 +12,34 @@ export class PublishAgencyUseCase {
     @InjectPinoLogger(PublishAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly repository: AgencyCatalogRepository,
+    private readonly catalogPublishing: CatalogArtifactStore,
   ) {}
 
-  async execute(publisherId: string, input: PublishAgencyInput): Promise<AgencyCatalogEntryEntity> {
+  async execute(publisherId: string, input: PublishAgencyCommand): Promise<AgencyCatalogEntryEntity> {
     this.logger.info(`Publishing ${input.type} name="${input.name}" by publisher=${publisherId}`);
     const ref = `${input.type}:${publisherId}/${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    const existing = await this.repository.findByRef(ref);
+    const existingArtifact = existing?.artifactId
+      ? await this.catalogPublishing.findArtifactById(existing.artifactId)
+      : await this.catalogPublishing.findArtifactByRefAndVersion(ref, existing?.version ?? null);
+    const existingPayload = existingArtifact?.payload ?? existing?.packageJson;
+    if (existing?.status === 'published' && !arePublishedArtifactsEqual(existingPayload, input.packageJson)) {
+      throw new ConflictException('Published package artifact is immutable');
+    }
+    const artifact = await this.catalogPublishing.saveArtifact({
+      ref,
+      kind: input.type,
+      version: input.version ?? null,
+      publisherId,
+      payload: input.packageJson,
+    });
     const entry = await this.repository.save({
       ref,
       name: input.name,
       description: input.description,
       type: input.type,
       packageJson: input.packageJson,
+      artifactId: artifact.id,
       version: input.version ?? null,
       publisherId,
       price: input.price,
@@ -29,6 +48,7 @@ export class PublishAgencyUseCase {
       status: 'published',
       publishedAt: new Date(),
     });
+    await this.catalogPublishing.grantEntitlement(ref, publisherId, 'owner');
     this.logger.info(`Published id=${entry.id} ref=${ref}`);
     return entry;
   }

@@ -2,7 +2,7 @@ import { FolderBrowser } from '@client/lilka/features/code/components/organisms/
 import { EditorProvider, useEditor } from '@client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@client/lilka/features/code/contexts/ProjectContext';
 import { TerminalProvider } from '@client/lilka/features/code/contexts/TerminalContext';
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/atoms/Icon';
 import { useWorkspaceChrome } from '../../contexts/WorkspaceChromeContext';
 import { useWorkspacePreferences } from '../../contexts/WorkspacePreferencesContext';
@@ -10,11 +10,13 @@ import { WorkspaceSidebar } from '../../layouts/WorkspaceSidebar';
 import { trpc } from '../../service';
 import { CodeActivityBar, type CodeActivityPanel } from './components/organisms/CodeActivityBar';
 import { CodeChatPanel } from './components/organisms/CodeChatPanel';
-import { CodeEditorArea, type CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
+import type { CodeWorkspaceChange } from './components/organisms/CodeEditorArea';
 import { CodeExplorer } from './components/organisms/CodeExplorer';
 import { CodeExplorerPanel } from './components/organisms/CodeExplorerPanel';
 import { CodeSearchPanel } from './components/organisms/CodeSearchPanel';
 import { CodeTerminalPanel } from './components/organisms/CodeTerminalPanel';
+
+const CodeEditorArea = lazy(() => import('./components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })));
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -61,6 +63,17 @@ const landingStyle: CSSProperties = {
   gap: 16,
   padding: 32,
   background: 'var(--lk-bg)',
+};
+
+const editorFallbackStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
 };
 
 const CODE_ACTIVE_PANEL_KEY = 'lilka:code:activePanel';
@@ -263,7 +276,7 @@ function CodePageInner() {
   const workspaceWatcherInput = useMemo(() => ({ path: projectRoot ?? '' }), [projectRoot]);
   const workspaceWatcherEnabled = !!projectRoot && pageVisible && !sidebarCollapsed && leftSidebarOpen && activePanel === 'files';
 
-  trpc.filesystemWatcherRouter.subscribeWorkspaceChanges.useSubscription(workspaceWatcherInput, {
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(workspaceWatcherInput, {
     enabled: workspaceWatcherEnabled,
     onData: () => {
       setExplorerRefreshToken((value) => value + 1);
@@ -399,7 +412,9 @@ function CodePageInner() {
         >
           {preferences.codeChatPlacement === 'left' && chatPanel}
           <div className="lk-code-editor-column" style={editorColumnStyle}>
-            <CodeEditorArea workspaceChange={workspaceChange} />
+            <Suspense fallback={<div style={editorFallbackStyle}>Carregando editor...</div>}>
+              <CodeEditorArea workspaceChange={workspaceChange} />
+            </Suspense>
           </div>
           {preferences.codeChatPlacement === 'right' && chatPanel}
           {preferences.codeChatPlacement === 'bottom' && chatPanel}

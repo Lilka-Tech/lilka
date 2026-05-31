@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import type { UUID } from 'node:crypto';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { ModelRouter } from '@/server/lilka/models/inbound/routers/model.router';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import type { UUID } from '@/server/shared/types/uuid';
 import { createTestApp, modules } from '../setup';
 
 let app: any;

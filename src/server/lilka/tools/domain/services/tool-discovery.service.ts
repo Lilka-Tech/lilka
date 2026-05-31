@@ -1,12 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import Ajv from 'ajv';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
+import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
+import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
+import { RuntimeCatalogPolicy } from './runtime-catalog-policy.service';
 import { WorkspaceToolDispatcher } from './workspace-tool-dispatcher.service';
 
 export type { ToolSearchResult as SearchResult } from '../types/tool.types';
+
+export type ToolDiscoveryExecuteContext = {
+  attachedSkills?: AttachedSkillMetadata[];
+  subagentDiscovery?: SubagentDiscoveryContext;
+};
 
 @Injectable()
 export class ToolDiscoveryService {
@@ -24,9 +33,7 @@ export class ToolDiscoveryService {
   search(query: string, includeSchema: boolean, permissions: string[]): SearchResult[] {
     this.logger.info(`input=query="${query}", includeSchema=${includeSchema}, permissions=${permissions.length}`);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const permSet = new Set(permissions);
-
-    const allTools = this.getAllPermittedTools(permSet);
+    const allTools = this.getAllPermittedTools(permissions);
 
     let result: SearchResult[];
     if (terms.length === 0) {
@@ -61,8 +68,43 @@ export class ToolDiscoveryService {
     permissions: string[],
     abortSignal?: AbortSignal,
     permittedSkillRefs: string[] = [],
+    context?: ToolDiscoveryExecuteContext,
   ): Promise<unknown> {
-    this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permissions=${permissions.length}`);
+    this.logger.info(`input=name="${name}", args=${summarizeToolArgs(args)}, permissions=${permissions.length}`);
+    if ((SUBAGENT_TOOL_NAMES as readonly string[]).includes(name)) {
+      if (!permissions.includes(name)) {
+        this.logger.info(`completed`);
+        return { error: `Permission denied for tool "${name}"` };
+      }
+      if (!context?.subagentDiscovery) {
+        this.logger.info(`completed`);
+        return { error: `Subagent tool "${name}" requires discovery execution context` };
+      }
+      try {
+        const result = await context.subagentDiscovery.executeSubagent(name, args);
+        this.logger.info(`completed`);
+        return result;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.info(`completed`);
+        return { error: `Execution error: ${message}` };
+      }
+    }
+
+    if (name === 'search_skills') {
+      if (!permissions.includes(name)) {
+        this.logger.info(`completed`);
+        return { error: `Permission denied for tool "${name}"` };
+      }
+      if (!context?.attachedSkills?.length) {
+        this.logger.info(`completed`);
+        return { error: 'No skills are attached to this agent' };
+      }
+      const result = this.searchAttachedSkills(String(args.query ?? ''), context.attachedSkills);
+      this.logger.info(`completed`);
+      return result;
+    }
+
     const tool = this.resolve(name);
     if (!tool) {
       this.logger.info(`completed`);
@@ -104,7 +146,6 @@ export class ToolDiscoveryService {
       } else {
         result = { error: `Tool "${name}" has no execute handler` };
       }
-      if (name === 'search_skills') result = this.filterSkillSearchResults(result, permittedSkillRefs);
       this.logger.info(`completed`);
       return result;
     } catch (err) {
@@ -138,7 +179,7 @@ export class ToolDiscoveryService {
   }
 
   async executeMcp(name: string, args: Record<string, unknown>, permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<unknown> {
-    this.logger.info(`input=name="${name}", args=${JSON.stringify(args)}, permittedMcpNames=${permittedMcpNames.length}`);
+    this.logger.info(`input=name="${name}", args=${summarizeToolArgs(args)}, permittedMcpNames=${permittedMcpNames.length}`);
     const tools = await this.mcpToolClient.listTools(permittedMcpNames);
     const tool = this.resolveMcpTool(name, tools);
     if (!tool) {
@@ -212,11 +253,13 @@ export class ToolDiscoveryService {
     return { valid: true };
   }
 
-  private getAllPermittedTools(permSet: Set<string>): ToolDefinition[] {
+  private getAllPermittedTools(permissions: string[]): ToolDefinition[] {
     const tools: ToolDefinition[] = [];
     const seen = new Set<string>();
+    const permSet = new Set(permissions);
 
     for (const tool of this.toolRegistry.values()) {
+      if (RuntimeCatalogPolicy.isRuntimeCatalogTool(tool)) continue;
       if (tool.group !== 'mcp' && permSet.has(tool.name) && !seen.has(tool.name)) {
         tools.push(tool);
         seen.add(tool.name);
@@ -231,6 +274,26 @@ export class ToolDiscoveryService {
     }
 
     return tools;
+  }
+
+  private searchAttachedSkills(query: string, attachedSkills: AttachedSkillMetadata[]): Array<Record<string, unknown>> {
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches =
+      terms.length === 0
+        ? attachedSkills
+        : attachedSkills.filter((skill) => {
+            const name = skill.name.toLowerCase();
+            const description = skill.description.toLowerCase();
+            return terms.every((term) => name.includes(term) || description.includes(term));
+          });
+
+    return matches.map((skill) => ({
+      ref: skill.id,
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      files: (skill.files ?? []).map((file) => file.path),
+    }));
   }
 
   private resolveMcpTool(name: string, tools: McpToolDescriptor[]): McpToolDescriptor | null {

@@ -7,7 +7,14 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 type DrawerTarget = 'workspace' | null;
 
 function getDrawerTarget(pathname: string): DrawerTarget {
-  if (pathname.startsWith('/chat') || pathname.startsWith('/code') || pathname.startsWith('/cowork') || pathname.startsWith('/console')) return 'workspace';
+  if (
+    pathname.startsWith('/studio') ||
+    pathname.startsWith('/chat') ||
+    pathname.startsWith('/code') ||
+    pathname.startsWith('/cowork') ||
+    pathname.startsWith('/console')
+  )
+    return 'workspace';
   return null;
 }
 

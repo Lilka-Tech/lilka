@@ -17,9 +17,7 @@ export class AddConversationToProjectUseCase {
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
     private readonly conversationProjectContract: ConversationProjectContract,
-  ) {
-    this.logger.setContext(AddConversationToProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: AddConversationInput): Promise<ProjectEntity> {
     this.logger.info(`input=${JSON.stringify({ projectId: data.projectId, conversationId: data.conversationId })}`);

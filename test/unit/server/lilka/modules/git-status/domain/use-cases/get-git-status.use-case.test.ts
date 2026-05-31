@@ -3,6 +3,7 @@ import { GitServiceContract } from '@/server/lilka/git-status/domain/contracts/g
 import type { GitStatusEntity } from '@/server/lilka/git-status/domain/entities/git-status.entity';
 import { GetGitStatusUseCase } from '@/server/lilka/git-status/domain/use-cases/get-git-status.use-case';
 import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
+import type { UUID } from '@/server/shared/types/uuid';
 
 const createLogger = () => ({ info: mock(() => {}), error: mock(() => {}) }) as any;
 
@@ -53,8 +54,11 @@ describe('GitStatusPorcelainParser', () => {
 describe('GetGitStatusUseCase', () => {
   it('delegates to GitServiceContract and returns the result', async () => {
     const expected: GitStatusEntity = {
+      id: '00000000-0000-0000-0000-000000000701' as UUID,
+      cwd: '/repo/src',
       entries: [{ path: 'src/app.ts', originalPath: undefined, indexStatus: ' ', workStatus: 'M', staged: false, unstaged: true, ignored: false }],
       branch: 'main',
+      detached: false,
       root: '/repo',
       ignoredPaths: ['node_modules/', '.env.local'],
     };

@@ -1,20 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { FileChangeEvent, FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
+type FileChangeEvent = {
+  subscriberId: string;
+  filePath: string;
+  event: 'add' | 'change';
+};
+
 @Injectable()
-export class FireFileWatchTriggerUseCase extends FileChangeHandlerContract {
+export class FireFileWatchTriggerUseCase {
   constructor(
     @InjectPinoLogger(FireFileWatchTriggerUseCase.name)
     private readonly logger: PinoLogger,
     private readonly queryTriggerByIdUseCase: QueryTriggerByIdUseCase,
     private readonly taskExecution: TaskExecutionContract,
-  ) {
-    super();
-  }
+  ) {}
 
   async handle(event: FileChangeEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, filePath: event.filePath, event: event.event }, 'File watch trigger fired');

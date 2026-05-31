@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -88,9 +88,14 @@ export class MarketplaceTrpcContext implements TRPCContext {
 
     if (authHeader?.startsWith(BEARER_PREFIX)) {
       const token = authHeader.slice(BEARER_PREFIX.length);
-      const payload = await this.verifyToken(token);
-      if (payload) {
+      if (!this.jwks || !this.auth0Domain) {
+        this.logger.warn('Ignoring bearer token because Auth0 is not configured on the marketplace API.');
+      } else {
+        const payload = await this.verifyToken(token);
         externalIdentity = payload.sub ?? null;
+        if (!externalIdentity) {
+          throw new UnauthorizedException('Invalid bearer token');
+        }
         displayName = payload.name ?? payload.nickname ?? 'User';
         email = payload.email ?? '';
         avatarUrl = payload.picture ?? null;
@@ -117,10 +122,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
     };
   }
 
-  private async verifyToken(token: string): Promise<Auth0UserPayload | null> {
-    if (!this.jwks || !this.auth0Domain) {
-      return null;
-    }
+  private async verifyToken(token: string): Promise<Auth0UserPayload> {
     try {
       const { payload } = await jwtVerify(token, this.jwks, {
         issuer: `https://${this.auth0Domain}/`,
@@ -129,7 +131,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
       return payload as Auth0UserPayload;
     } catch (err) {
       this.logger.warn(`JWT verification failed: ${(err as Error).message}`);
-      return null;
+      throw new UnauthorizedException('Invalid bearer token');
     }
   }
 }

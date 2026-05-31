@@ -29,8 +29,6 @@ describe('UserSettings use-cases integration', () => {
 
   it('creates settings directly via repository', async () => {
     const settings = settingsRepo.create({
-      toolExecutionMode: 'auto',
-      enableStreaming: true,
       defaultTemperature: 0.7,
       defaultTimeout: 60000,
     });
@@ -42,17 +40,15 @@ describe('UserSettings use-cases integration', () => {
   it('queries user settings by id', async () => {
     const found = await getUserSettingsByIdUseCase.execute(settingsId);
     expect(found.id).toBe(settingsId);
-    expect(found.toolExecutionMode).toBe('auto');
+    expect(found.defaultTemperature).toBeCloseTo(0.7);
   });
 
   it('updates user settings', async () => {
     const updated = await updateUserSettingsUseCase.execute({
       id: settingsId,
-      toolExecutionMode: 'manual',
       defaultTemperature: 0.5,
     });
     expect(updated).not.toBeNull();
-    expect(updated!.toolExecutionMode).toBe('manual');
     expect(updated!.defaultTemperature).toBeCloseTo(0.5);
   });
 

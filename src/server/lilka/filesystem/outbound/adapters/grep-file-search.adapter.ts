@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { ExecHelper } from '@server/shared/helpers/exec.helper';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FilesystemSnapshotEntity } from '@/server/lilka/filesystem/domain/entities/filesystem-snapshot.entity';
+import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { FileSearchContract } from '../../domain/contracts/file-search.contract';
-import { FileValidationService } from '../../domain/services/file-validation.service';
 import { FileSearchMapper } from '../mappers/file-search.mapper';
 
 @Injectable()

@@ -19,8 +19,7 @@ export class DisconnectMcpUseCase {
   async execute(id: UUID): Promise<McpEntity> {
     this.logger.info(`Disconnecting MCP with id ${id}`);
 
-    await this.mcpConnection.disconnect(id);
-    await this.mcpToolRepository.deleteByMcpId(id);
+    await Promise.all([this.mcpConnection.disconnect(id), this.mcpToolRepository.deleteByMcpId(id)]);
 
     const mcp = await this.mcpRepository.findById(id);
 

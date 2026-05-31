@@ -1,69 +1,24 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+
+type AgentSidebarItem = {
+  id: string;
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+};
 
 export interface AgentsSidebarProps {
-  agents: AgentResponse[];
+  agents: AgentSidebarItem[];
   activeAgentId: string | null;
   onSelectAgent: (id: string) => void | Promise<void>;
   onNewAgent: () => void;
   isLoading?: boolean;
   conversationCountByAgentId?: Record<string, number>;
 }
-
-const agentItemStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '6px 8px',
-  borderRadius: 6,
-  cursor: 'pointer',
-  fontSize: 12.5,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
-  border: 'none',
-  width: '100%',
-  textAlign: 'left',
-  transition: 'background 0.12s, color 0.12s',
-};
-
-const agentItemDefaultStyle: CSSProperties = {
-  ...agentItemStyle,
-  background: 'transparent',
-  color: 'var(--lk-fg)',
-};
-
-const agentItemActiveStyle: CSSProperties = {
-  ...agentItemStyle,
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-};
-
-const emojiStyle: CSSProperties = {
-  fontSize: 14,
-  lineHeight: 1,
-  flexShrink: 0,
-  width: 20,
-  textAlign: 'center',
-};
-
-const nameStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
-const descriptionStyle: CSSProperties = {
-  fontSize: 11,
-  color: 'var(--lk-fg-3)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
 
 export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent, isLoading, conversationCountByAgentId }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
@@ -102,26 +57,20 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent
       {/* Agent list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {filtered.map((agent) => {
-          const isActive = agent.id === activeAgentId;
           const conversationCount = conversationCountByAgentId?.[agent.id] ?? 0;
+          const meta =
+            conversationCount > 0 ? `${conversationCount} conversa${conversationCount === 1 ? '' : 's'}` : agent.description || 'Sem conversas ainda';
           return (
-            <div key={agent.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <button
-                type="button"
-                onClick={() => void onSelectAgent(agent.id)}
-                style={{ ...(isActive ? agentItemActiveStyle : agentItemDefaultStyle), flex: 1, minWidth: 0 }}
-                aria-current={isActive ? 'true' : undefined}
-                title={agent.name}
-              >
-                <span style={emojiStyle}>{agent.emoji || '🤖'}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={nameStyle}>{agent.name}</div>
-                  <div style={descriptionStyle}>
-                    {conversationCount > 0 ? `${conversationCount} conversa${conversationCount === 1 ? '' : 's'}` : agent.description || 'Sem conversas ainda'}
-                  </div>
-                </div>
-              </button>
-            </div>
+            <EntityListItem
+              key={agent.id}
+              emoji={agent.emoji}
+              fallbackEmoji="🤖"
+              name={agent.name}
+              typeLabel="Agente"
+              meta={meta}
+              active={agent.id === activeAgentId}
+              onClick={() => onSelectAgent(agent.id)}
+            />
           );
         })}
 

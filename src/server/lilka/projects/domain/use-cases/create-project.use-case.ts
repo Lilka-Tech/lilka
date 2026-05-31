@@ -18,9 +18,7 @@ export class CreateProjectUseCase {
     @InjectPinoLogger(CreateProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
-  ) {
-    this.logger.setContext(CreateProjectUseCase.name);
-  }
+  ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
     this.logger.info(`input=${JSON.stringify({ name: data.name })}`);

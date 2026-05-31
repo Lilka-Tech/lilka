@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -17,8 +18,24 @@ export class ConversationEntity {
   @Column({ type: 'varchar', default: ConversationSurface.CHAT })
   surface!: ConversationSurface;
 
-  @OneToMany('MessageEntity', 'conversation', { cascade: ['insert'], onDelete: 'CASCADE' })
-  messages?: Relation<Array<{ createdAt: Date; conversation?: unknown }>>;
+  @Column({ type: 'varchar', nullable: true })
+  targetId?: UUID | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  targetName?: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  pinned?: boolean;
+
+  @OneToMany(
+    () => MessageEntity,
+    (message) => message.conversation,
+    {
+      cascade: ['insert'],
+      onDelete: 'CASCADE',
+    },
+  )
+  messages?: Relation<MessageEntity[]>;
 
   @Column({ type: 'varchar', nullable: true })
   projectId?: UUID | null;

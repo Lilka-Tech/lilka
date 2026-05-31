@@ -6,6 +6,7 @@ import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 import { McpToolRepository } from '../repositories/mcp-tool.repository';
+import { McpSecurityPolicyService } from '../services/mcp-security-policy.service';
 
 @Injectable()
 export class UpdateMcpUseCase {
@@ -15,17 +16,28 @@ export class UpdateMcpUseCase {
     private readonly mcpRepository: McpRepository,
     private readonly mcpToolRepository: McpToolRepository,
     private readonly mcpConnection: McpConnectionContract,
+    private readonly securityPolicy: McpSecurityPolicyService,
   ) {}
 
   async execute(id: UUID, data: DeepPartial<McpEntity>): Promise<McpEntity> {
     this.logger.info(`Updating MCP with id ${id}`);
+
+    const current = await this.mcpRepository.findById(id);
+    const sanitizedConfig = (await this.securityPolicy.validateConfigWithResolvedHost({ ...current, ...data })) as DeepPartial<McpEntity>;
 
     if (this.mcpConnection.isConnected(id)) {
       await this.mcpConnection.disconnect(id);
       await this.mcpToolRepository.deleteByMcpId(id);
     }
 
-    const updated = await this.mcpRepository.update(id, data);
+    const updated = await this.mcpRepository.update(id, {
+      ...data,
+      transport: sanitizedConfig.transport,
+      command: sanitizedConfig.command,
+      args: sanitizedConfig.args,
+      url: sanitizedConfig.url,
+      envData: sanitizedConfig.envData,
+    });
 
     this.logger.info(`MCP with id ${id} updated`);
 

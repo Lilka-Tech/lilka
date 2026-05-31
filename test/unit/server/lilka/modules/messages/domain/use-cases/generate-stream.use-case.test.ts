@@ -12,11 +12,11 @@ function createStreamCollector() {
 }
 
 function createMemoryContext(context = '') {
-  return { execute: async () => context } as any;
+  return { buildContext: async () => context } as any;
 }
 
 function createImprovementSignals() {
-  return { execute: async () => ({ id: 'signal-1' }) } as any;
+  return { create: async () => ({ id: 'signal-1' }) } as any;
 }
 
 function createStepContext(step: Partial<{ id: string; name: string; description: string | null; agentId: string }> = {}) {
@@ -116,6 +116,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       } as any,
       {
         readText: async (path: string) => (path.includes('My File') ? 'quoted path content' : 'export const marked = true;'),
+        stat: async () => ({ size: 64, isFile: true }),
       } as any,
     );
 
@@ -232,6 +233,45 @@ describe('GenerateTaskStepMessageUseCase', () => {
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-call', toolName: 'read_file', input: { path: 'a.ts' } },
       { taskId: 'task-1', stepId: 'step-1', type: 'tool-result', toolName: 'read_file', output: 'ok' },
     ]);
+  });
+
+  it('does not duplicate assistant task messages when improvement signal capture fails', async () => {
+    let assistantMessages = 0;
+    const useCase = new GenerateTaskStepMessageUseCase(
+      { parse: (prompt: string) => [{ type: 'text', text: prompt }] } as any,
+      {
+        generateStream: async function* () {
+          yield { type: 'text-delta', text: 'hello' } as any;
+          return { text: 'hello', streamParts: [] };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultTemperature: 0 }) } as any,
+      {
+        createUserTaskMessage: async () => ({}),
+        createAssistantTaskMessage: async () => {
+          assistantMessages += 1;
+          return { id: 'message-1' };
+        },
+      } as any,
+      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      createStepContext(),
+      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      { resolve: async () => [] } as any,
+      createStreamCollector(),
+      { publishTaskChunk: () => {} } as any,
+      createMemoryContext(),
+      {
+        create: async () => {
+          throw new Error('signal unavailable');
+        },
+      } as any,
+      createLogger(),
+    );
+
+    const result = await useCase.execute({ taskId: 'task-1', stepId: 'step-1', input: 'prompt' });
+
+    expect(result.output).toBe('hello');
+    expect(assistantMessages).toBe(1);
   });
 
   it('throws when agent is not found', async () => {

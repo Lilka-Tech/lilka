@@ -2,7 +2,6 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'r
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgencyTaskCreateForm } from '@/client/lilka/components/molecules/AgencyTaskCreateForm';
 import {
   displayChatAgentName,
   findDefaultChatAgent,
@@ -12,13 +11,13 @@ import {
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
-import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { SidebarViewToggle } from '@/client/lilka/components/molecules/SidebarViewToggle';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { AgentConfigView } from '@/client/lilka/features/console/views/AgentsView/AgentConfigView';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { NewAgencyDialog } from '@/client/lilka/features/console/views/NewAgencyDialog';
+import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
@@ -28,7 +27,8 @@ import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import { readStoredSidebarView, writeStoredSidebarView } from './chatPageStorage';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { AgenciesSidebar } from './components/AgenciesSidebar';
 import { AgencyKanbanPane } from './components/AgencyKanbanPane';
 import { AgentsSidebar } from './components/AgentsSidebar';
@@ -40,6 +40,7 @@ import { ProjectsMainPane } from './components/ProjectsMainPane';
 import { ProjectsSidebar } from './components/ProjectsSidebar';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { type ChatAssistantMode, type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { uploadAttachments } from './uploadAttachments';
 
 const rootStyle: CSSProperties = {
@@ -77,28 +78,32 @@ const emptyStateStyle: CSSProperties = {
   padding: 32,
 };
 
-type ChatAssistantMode = 'default' | 'turbo';
-
-type UploadedChatAttachment = {
+type ChatAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
+type ChatAgency = {
   id: string;
   name: string;
-  mimeType: string;
-  size: number;
+  description?: string | null;
+  emoji?: string | null;
+  steps?: { name: string; agent?: { name?: string | null } | null }[];
 };
 
-type PendingInitialSend = {
-  conversationId: string;
-  text: string;
-  attachments?: UploadedChatAttachment[];
+type ClientConversationListItem = Omit<ConversationListItemResponse, 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ClientConversationResponse = Omit<ConversationResponse, 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
 };
 
 const CHAT_REFERENCE_DATA_STALE_TIME_MS = 30_000;
 
 function resolveAssistantForMode(
   mode: ChatAssistantMode,
-  defaultAgent: AgentResponse | null | undefined,
-  turboAgent: AgentResponse | null | undefined,
-): AgentResponse | null {
+  defaultAgent: ChatAgent | null | undefined,
+  turboAgent: ChatAgent | null | undefined,
+): ChatAgent | null {
   if (mode === 'turbo') return turboAgent ?? defaultAgent ?? null;
   return defaultAgent ?? turboAgent ?? null;
 }
@@ -161,35 +166,58 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 }
 
 export function ChatPage() {
-  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [isDraftOpen, setIsDraftOpen] = useState(false);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [activeAgencyId, setActiveAgencyId] = useState<string | null>(null);
-  const [activeAgentId, setActiveAgentId] = useState<string | null>(null);
-  const [previousConversationId, setPreviousConversationId] = useState<string | null>(null);
-  const [assistantMode, setAssistantMode] = useState<ChatAssistantMode>('default');
-  const [pendingInitialSend, setPendingInitialSend] = useState<PendingInitialSend | null>(null);
-  const [sidebarView, setSidebarView] = useState<SidebarView>(readStoredSidebarView);
-  const [newAgencyOpen, setNewAgencyOpen] = useState(false);
-  const [newAgentOpen, setNewAgentOpen] = useState(false);
+  const {
+    activeConversationId,
+    setActiveConversationId,
+    isDraftOpen,
+    setIsDraftOpen,
+    activeProjectId,
+    activeAgencyId,
+    setActiveAgencyId,
+    activeAgentId,
+    setActiveAgentId,
+    assistantMode,
+    setAssistantMode,
+    pendingInitialSend,
+    setPendingInitialSend,
+    sidebarView,
+    setSidebarView,
+    newAgencyOpen,
+    setNewAgencyOpen,
+    newAgentOpen,
+    setNewAgentOpen,
+    handleStartDraft,
+    handleInitialSendConsumed,
+    handleSelectProject,
+    handleOpenAgencyTasks,
+    handleSelectAgency,
+    handleSidebarViewChange,
+    handleClearProject,
+    handleSelectConversation,
+    handleManageAgent,
+  } = useChatShellState();
   const { conversations: allConversations, create } = useConversations({ surface: 'chat' });
   const { projects, create: createProject, linkAgent, unlinkAgent, linkAgency, unlinkAgency } = useProjects();
   const { conversations: projectConversations } = useProjectConversations(activeProjectId);
   const { sidebarCollapsed, setSidebarCollapsed } = useWorkspaceChrome();
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS });
-  const defaultAgent = useMemo(() => findDefaultChatAgent(agentsQuery.data ?? []), [agentsQuery.data]);
-  const turboAgent = useMemo(() => findTurboAgent(agentsQuery.data ?? []), [agentsQuery.data]);
-  const editableAgents = useMemo(() => (agentsQuery.data ?? []).filter((agent) => !isBuiltInChatAgent(agent)), [agentsQuery.data]);
+  const agents = useMemo(() => (agentsQuery.data ?? []) as ChatAgent[], [agentsQuery.data]);
+  const defaultAgent = useMemo(() => findDefaultChatAgent(agents), [agents]);
+  const turboAgent = useMemo(() => findTurboAgent(agents), [agents]);
+  const editableAgents = useMemo(() => agents.filter((agent) => !isBuiltInChatAgent(agent)), [agents]);
 
   // Query agencies to feed AgenciesSidebar
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS });
+  const agencies = useMemo(() => (agenciesQuery.data ?? []) as ChatAgency[], [agenciesQuery.data]);
+  const typedAllConversations = allConversations as unknown as ClientConversationListItem[];
+  const typedProjectConversations = projectConversations as unknown as ClientConversationListItem[];
   const targetIdentity = useMemo(() => {
     const map = new Map<string, { name: string; emoji?: string | null }>();
-    for (const agent of agentsQuery.data ?? []) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
-    for (const agency of agenciesQuery.data ?? []) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
+    for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name, emoji: agent.emoji });
+    for (const agency of agencies) map.set(`agency:${agency.id}`, { name: agency.name, emoji: agency.emoji });
     return map;
-  }, [agenciesQuery.data, agentsQuery.data]);
+  }, [agencies, agents]);
 
   // Agent delete state management (Req 5.5)
   const [pendingDeleteAgent, setPendingDeleteAgent] = useState(false);
@@ -214,29 +242,29 @@ export function ChatPage() {
   const conversations = useMemo(() => {
     if (activeProjectId) {
       // Filter project conversations to only chat-surface ones
-      return projectConversations.filter((c) => (c.surface ?? 'chat') === 'chat');
+      return typedProjectConversations.filter((c) => (c.surface ?? ConversationSurface.CHAT) === ConversationSurface.CHAT);
     }
-    return allConversations;
-  }, [activeProjectId, projectConversations, allConversations]);
+    return typedAllConversations;
+  }, [activeProjectId, typedProjectConversations, typedAllConversations]);
 
   const targetConversationCounts = useMemo(() => {
     const agents: Record<string, number> = {};
-    for (const conversation of allConversations) {
-      if (conversation.kind === 'agent') {
+    for (const conversation of typedAllConversations) {
+      if (conversation.kind === ConversationKind.AGENT && conversation.targetId) {
         agents[conversation.targetId] = (agents[conversation.targetId] ?? 0) + 1;
       }
     }
     return { agents };
-  }, [allConversations]);
+  }, [typedAllConversations]);
 
   const sidebarCounts = useMemo(
     () => ({
       conversations: conversations.length,
       projects: projects.length,
       agents: editableAgents.length,
-      agencies: agenciesQuery.data?.length ?? 0,
+      agencies: agencies.length,
     }),
-    [agenciesQuery.data?.length, conversations.length, editableAgents.length, projects.length],
+    [agencies.length, conversations.length, editableAgents.length, projects.length],
   );
 
   // Auto-select most recent conversation on first load.
@@ -244,14 +272,14 @@ export function ChatPage() {
     if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
       setActiveConversationId(conversations[0]?.id ?? null);
     }
-  }, [conversations, activeConversationId, isDraftOpen]);
+  }, [conversations, activeConversationId, isDraftOpen, setActiveConversationId]);
 
   // If the selected conversation disappears (deleted or project changed), fall back.
   useEffect(() => {
     if (activeConversationId && !conversations.find((c) => c.id === activeConversationId)) {
       setActiveConversationId(conversations[0]?.id ?? null);
     }
-  }, [conversations, activeConversationId]);
+  }, [conversations, activeConversationId, setActiveConversationId]);
 
   const active = isDraftOpen ? null : (conversations.find((c) => c.id === activeConversationId) ?? null);
   const activeKind = active?.kind;
@@ -263,13 +291,13 @@ export function ChatPage() {
   );
 
   useEffect(() => {
-    if (activeKind !== 'agent') return;
+    if (activeKind !== ConversationKind.AGENT) return;
     if (turboAgentId && activeTargetId === turboAgentId) {
       setAssistantMode('turbo');
       return;
     }
     setAssistantMode('default');
-  }, [activeKind, activeTargetId, turboAgentId]);
+  }, [activeKind, activeTargetId, turboAgentId, setAssistantMode]);
 
   useEffect(() => {
     if (editableAgents.length === 0) {
@@ -279,20 +307,12 @@ export function ChatPage() {
     if (!activeAgentId || !editableAgents.some((agent) => agent.id === activeAgentId)) {
       setActiveAgentId(editableAgents[0]?.id ?? null);
     }
-  }, [activeAgentId, editableAgents]);
+  }, [activeAgentId, editableAgents, setActiveAgentId]);
 
   useEffect(() => {
-    if (sidebarView !== 'agencies' || activeAgencyId || !agenciesQuery.data || agenciesQuery.data.length === 0) return;
-    setActiveAgencyId(agenciesQuery.data[0]?.id ?? null);
-  }, [activeAgencyId, agenciesQuery.data, sidebarView]);
-
-  const handleStartDraft = useCallback(() => {
-    setIsDraftOpen(true);
-    setActiveConversationId(null);
-    setActiveAgencyId(null);
-    setSidebarView('conversations');
-    writeStoredSidebarView('conversations');
-  }, []);
+    if (sidebarView !== 'agencies' || activeAgencyId || agencies.length === 0) return;
+    setActiveAgencyId(agencies[0]?.id ?? null);
+  }, [activeAgencyId, agencies, sidebarView, setActiveAgencyId]);
 
   const handleStartDraftSend = useCallback(
     async (text: string, attachments: ChatComposerAttachment[]) => {
@@ -309,8 +329,8 @@ export function ChatPage() {
       }
 
       const next = await create.mutateAsync({
-        kind: 'agent',
-        surface: 'chat',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
         targetId: selectedAgent.id,
         title: titleFromPrompt(text, attachments),
         ...(activeProjectId ? { projectId: activeProjectId } : {}),
@@ -320,7 +340,7 @@ export function ChatPage() {
       setIsDraftOpen(false);
       setActiveConversationId(next.id);
     },
-    [activeProjectId, assistantMode, create, defaultAgent, showError, showInfo, turboAgent],
+    [activeProjectId, assistantMode, create, defaultAgent, setActiveConversationId, setIsDraftOpen, setPendingInitialSend, showError, showInfo, turboAgent],
   );
 
   const handleAssistantModeChange = useCallback(
@@ -331,18 +351,8 @@ export function ChatPage() {
       }
       setAssistantMode(mode);
     },
-    [showError, turboAgent],
+    [setAssistantMode, showError, turboAgent],
   );
-
-  const handleInitialSendConsumed = useCallback((conversationId: string) => {
-    setPendingInitialSend((pending) => (pending?.conversationId === conversationId ? null : pending));
-  }, []);
-
-  const handleSelectProject = useCallback((projectId: string) => {
-    setIsDraftOpen(false);
-    setActiveProjectId(projectId);
-    setActiveConversationId(null);
-  }, []);
 
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
@@ -361,26 +371,17 @@ export function ChatPage() {
     async ({ targetId, title }: { targetId: string; title?: string }) => {
       if (!activeProjectId) return;
       const next = await create.mutateAsync({
-        kind: 'agent',
-        surface: 'chat',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
         targetId,
         title: title ?? 'Nova conversa',
         projectId: activeProjectId,
       });
       setActiveConversationId(next.id);
       setSidebarView('conversations');
-      writeStoredSidebarView('conversations');
     },
-    [activeProjectId, create],
+    [activeProjectId, create, setActiveConversationId, setSidebarView],
   );
-
-  const handleOpenAgencyTasks = useCallback((agencyId: string) => {
-    setIsDraftOpen(false);
-    setActiveConversationId(null);
-    setActiveAgencyId(agencyId);
-    setSidebarView('agencies');
-    writeStoredSidebarView('agencies');
-  }, []);
 
   const handleLinkProjectAgent = useCallback(
     (agentId: string) => {
@@ -438,66 +439,6 @@ export function ChatPage() {
     [activeProjectId, showError, showInfo, unlinkAgency],
   );
 
-  const handleSelectAgency = useCallback(
-    (agencyId: string) => {
-      // Save current conversation so we can restore it when switching back
-      if (activeConversationId) {
-        setPreviousConversationId(activeConversationId);
-      }
-      setActiveAgencyId(agencyId);
-    },
-    [activeConversationId],
-  );
-
-  const handleSidebarViewChange = useCallback(
-    (view: SidebarView) => {
-      setSidebarView(view);
-      writeStoredSidebarView(view);
-
-      if (view === 'conversations') {
-        // Restore previous conversation when switching back from agencies or agents (Req 7.2, 7.3)
-        if (previousConversationId) {
-          setActiveConversationId(previousConversationId);
-        }
-        setActiveAgencyId(null);
-        setPreviousConversationId(null);
-      } else if (view === 'agencies') {
-        // Save current conversation so we can restore it when switching back (Req 7.2)
-        if (activeConversationId) {
-          setPreviousConversationId(activeConversationId);
-        }
-      } else if (view === 'agents') {
-        // Save current conversation so we can restore it when switching back (Req 7.3)
-        if (activeConversationId) {
-          setPreviousConversationId(activeConversationId);
-        }
-      } else if (view === 'projects') {
-        // Clear agency state when switching to projects
-        setActiveAgencyId(null);
-        setPreviousConversationId(null);
-      }
-    },
-    [activeConversationId, previousConversationId],
-  );
-
-  const handleClearProject = useCallback(() => {
-    setIsDraftOpen(false);
-    setActiveProjectId(null);
-    setActiveConversationId(null);
-  }, []);
-
-  const handleSelectConversation = useCallback((conversationId: string | null) => {
-    setIsDraftOpen(false);
-    setActiveConversationId(conversationId);
-  }, []);
-
-  const handleManageAgent = useCallback((agentId: string) => {
-    setActiveAgentId(agentId);
-    setActiveAgencyId(null);
-    setSidebarView('agents');
-    writeStoredSidebarView('agents');
-  }, []);
-
   const handleRequestDeleteAgent = useCallback((agent: AgentResponse) => {
     setAgentToDelete(agent);
     setDeleteAgentError(null);
@@ -530,7 +471,7 @@ export function ChatPage() {
             <SidebarViewToggle view={sidebarView} onChange={handleSidebarViewChange} counts={sidebarCounts} />
           </div>
           <AgenciesSidebar
-            agencies={agenciesQuery.data ?? []}
+            agencies={agencies}
             activeAgencyId={activeAgencyId}
             onSelectAgency={handleSelectAgency}
             onNewAgency={() => setNewAgencyOpen(true)}
@@ -561,7 +502,7 @@ export function ChatPage() {
     // Default: conversations
     return (
       <ChatSidebar
-        conversations={conversations}
+        conversations={conversations as unknown as ConversationListItemResponse[]}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewChat={handleStartDraft}
@@ -582,9 +523,9 @@ export function ChatPage() {
         <ProjectsMainPane
           project={activeProject}
           projects={projects}
-          conversations={projectConversations.filter((conversation) => (conversation.surface ?? 'chat') === 'chat')}
-          agents={agentsQuery.data ?? []}
-          agencies={agenciesQuery.data ?? []}
+          conversations={typedProjectConversations.filter((conversation) => (conversation.surface ?? ConversationSurface.CHAT) === ConversationSurface.CHAT)}
+          agents={agents}
+          agencies={agencies}
           isSidebarCollapsed={sidebarCollapsed}
           onExpandSidebar={() => setSidebarCollapsed(false)}
           onSelectProject={handleSelectProject}
@@ -605,7 +546,7 @@ export function ChatPage() {
         return (
           <AgentConfigView
             key={selectedAgent.id}
-            agent={selectedAgent}
+            agent={selectedAgent as unknown as AgentResponse}
             onSelectAgent={setActiveAgentId}
             onRequestDelete={handleRequestDeleteAgent}
             isDeleting={deleteAgentMutation.isPending}
@@ -707,7 +648,7 @@ export function ChatPage() {
 }
 
 interface ActiveChatPaneProps {
-  conversation: ConversationListItemResponse;
+  conversation: ClientConversationListItem;
   isSidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onConversationDeleted: () => void;
@@ -717,8 +658,8 @@ interface ActiveChatPaneProps {
   onManageAgent: (agentId: string) => void;
   assistantMode: ChatAssistantMode;
   onAssistantModeChange: (mode: ChatAssistantMode) => void;
-  defaultAgent: AgentResponse | null | undefined;
-  turboAgent: AgentResponse | null | undefined;
+  defaultAgent: ChatAgent | null | undefined;
+  turboAgent: ChatAgent | null | undefined;
   pendingInitialSend: PendingInitialSend | null;
   onInitialSendConsumed: (conversationId: string) => void;
   onNewChat: () => void;
@@ -759,30 +700,38 @@ function ActiveChatPane({
 
   const selectedAssistant = resolveAssistantForMode(assistantMode, defaultAgent, turboAgent);
   const assistantModeAvailable = assistantMode === 'turbo' ? Boolean(turboAgent) : Boolean(defaultAgent ?? turboAgent);
+  const conversationTargetId = typeof conversation.targetId === 'string' ? conversation.targetId : undefined;
   const { messages, streaming, send, error, isLoading } = useConversationStream({
     conversationId: conversation.id,
-    agentId: conversation.kind === 'agent' ? selectedAssistant?.id : conversation.targetId,
+    agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
     taskId,
   });
 
   // Fetch the full agent record for `kind === 'agent'` so the assistant bubble
   // shows the canonical name (e.g. "Assistente Geral") instead of a truncated
   // `targetName` snapshot persisted on the conversation row.
-  const agentQuery = trpc.agentRouter.queryAgentById.useQuery({ id: conversation.targetId }, { enabled: conversation.kind === 'agent' });
-  const resolvedAgentName = agentQuery.data?.name ?? conversation.targetName ?? null;
-  const canManageAgent = conversation.kind === 'agent' && agentQuery.data ? !isBuiltInChatAgent(agentQuery.data) : false;
+  const agentQuery = trpc.agentRouter.queryAgentById.useQuery(
+    { id: conversationTargetId ?? '' },
+    { enabled: conversation.kind === ConversationKind.AGENT && Boolean(conversationTargetId) },
+  );
+  const agent = agentQuery.data as ChatAgent | undefined;
+  const resolvedAgentName = agent?.name ?? (typeof conversation.targetName === 'string' ? conversation.targetName : null);
+  const canManageAgent = conversation.kind === ConversationKind.AGENT && agent ? !isBuiltInChatAgent(agent) : false;
   const promptFileCandidates = useRootPromptFileCandidates('code');
 
   // Fetch agency steps (names only) when this is an agency conversation, to
   // drive `AgencyFlowInline`. Skipped for agent-kind conversations.
-  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: conversation.targetId }, { enabled: conversation.kind === 'agency' });
+  const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery(
+    { id: conversationTargetId ?? '' },
+    { enabled: conversation.kind === ConversationKind.AGENCY && Boolean(conversationTargetId) },
+  );
+  const agency = agencyQuery.data as ChatAgency | undefined;
 
   const agencySteps = useMemo(() => {
-    if (conversation.kind !== 'agency') return undefined;
-    const data = agencyQuery.data;
-    if (!data || !data.steps || data.steps.length === 0) return undefined;
-    return data.steps.map((s) => s.agent?.name ?? s.name);
-  }, [conversation.kind, agencyQuery.data]);
+    if (conversation.kind !== ConversationKind.AGENCY) return undefined;
+    if (!agency?.steps || agency.steps.length === 0) return undefined;
+    return agency.steps.map((s) => s.agent?.name ?? s.name);
+  }, [conversation.kind, agency]);
 
   const [shareOpen, setShareOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -817,20 +766,20 @@ function ActiveChatPane({
       return;
     }
     if (action === 'export-json' || action === 'export-md') {
-      const snapshot: ConversationResponse = {
+      const snapshot: ClientConversationResponse = {
         id: conversation.id,
         title: conversation.title,
         kind: conversation.kind,
         surface: conversation.surface,
-        targetId: conversation.targetId,
-        targetName: conversation.targetName,
+        targetId: conversationTargetId ?? '',
+        targetName: typeof conversation.targetName === 'string' ? conversation.targetName : null,
         pinned: conversation.pinned,
         createdAt: conversation.createdAt,
         updatedAt: conversation.updatedAt,
         messages,
       };
-      if (action === 'export-json') exportConversationAsJson(snapshot);
-      else exportConversationAsMarkdown(snapshot);
+      if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
+      else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
       onToastSuccess('Exportação iniciada');
     }
   };
@@ -859,13 +808,13 @@ function ActiveChatPane({
         )}
         <ConversationKindBadge kind={conversation.kind} />
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {conversation.kind === 'agency'
-            ? `${agencyQuery.data?.emoji ? `${agencyQuery.data.emoji} ` : ''}${agencyQuery.data?.name ?? conversation.targetName ?? 'Agência'}`
+          {conversation.kind === ConversationKind.AGENCY
+            ? `${agency?.emoji ? `${agency.emoji} ` : ''}${agency?.name ?? (typeof conversation.targetName === 'string' ? conversation.targetName : null) ?? 'Agência'}`
             : displayChatAgentName(resolvedAgentName)}
         </span>
         <div style={{ flex: 1 }} />
         {canManageAgent && (
-          <Button size="sm" onClick={() => onManageAgent(conversation.targetId)}>
+          <Button size="sm" onClick={() => conversationTargetId && onManageAgent(conversationTargetId)}>
             Gerenciar
           </Button>
         )}
@@ -879,18 +828,20 @@ function ActiveChatPane({
       </div>
 
       <MessagesList
-        conversation={{
-          id: conversation.id,
-          title: conversation.title,
-          kind: conversation.kind,
-          surface: conversation.surface,
-          targetId: conversation.targetId,
-          targetName: resolvedAgentName,
-          pinned: conversation.pinned,
-          createdAt: conversation.createdAt,
-          updatedAt: conversation.updatedAt,
-          messages,
-        }}
+        conversation={
+          {
+            id: conversation.id,
+            title: conversation.title,
+            kind: conversation.kind,
+            surface: conversation.surface,
+            targetId: conversationTargetId,
+            targetName: resolvedAgentName,
+            pinned: conversation.pinned,
+            createdAt: conversation.createdAt,
+            updatedAt: conversation.updatedAt,
+            messages,
+          } as unknown as ConversationResponse
+        }
         streaming={streaming}
         agencySteps={agencySteps}
       />
@@ -901,7 +852,7 @@ function ActiveChatPane({
         </div>
       )}
 
-      {conversation.kind === 'agency' ? (
+      {conversation.kind === ConversationKind.AGENCY ? (
         <AgencyTaskComposer
           agencyId={conversation.targetId}
           disabled={isLoading || streaming !== null}
@@ -991,7 +942,7 @@ function EmptyState({
             <Icon name="Menu" size="sm" />
           </Button>
         )}
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Chat</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg-2)' }}>Studio</div>
       </div>
       <div style={emptyStateStyle}>
         <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--lk-fg)' }}>Nova conversa</div>

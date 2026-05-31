@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../entities/appearance-theme.entity';
 
@@ -10,6 +10,7 @@ export class AppearanceThemeRepository {
   constructor(
     @InjectRepository(AppearanceThemeEntity)
     private readonly themeRepository: Repository<AppearanceThemeEntity>,
+    private readonly dataSource: DataSource,
     @InjectPinoLogger(AppearanceThemeRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -36,7 +37,7 @@ export class AppearanceThemeRepository {
     return theme;
   }
 
-  async findAppearanceThemeByMarketplaceId(marketplaceId: UUID): Promise<AppearanceThemeEntity> {
+  async findAppearanceThemeByMarketplaceId(marketplaceId: string): Promise<AppearanceThemeEntity> {
     this.logger.info(`Querying appearance theme with marketplace id ${marketplaceId}`);
 
     const theme = await this.themeRepository.findOne({ where: { marketplaceId } });
@@ -46,6 +47,10 @@ export class AppearanceThemeRepository {
     this.logger.info(`Appearance theme with marketplace id ${marketplaceId} found`);
 
     return theme;
+  }
+
+  async findAppearanceThemeByMarketplaceIdOrNull(marketplaceId: string): Promise<AppearanceThemeEntity | null> {
+    return this.themeRepository.findOne({ where: { marketplaceId } });
   }
 
   async findAppearanceThemeByName(name: string): Promise<AppearanceThemeEntity | null> {
@@ -61,7 +66,10 @@ export class AppearanceThemeRepository {
   async findActiveAppearanceTheme(): Promise<AppearanceThemeEntity> {
     this.logger.info('Querying active appearance theme');
 
-    const theme = await this.themeRepository.findOne({ where: { isActive: true } });
+    const theme = await this.themeRepository.findOne({
+      where: { isActive: true },
+      order: { updatedAt: 'DESC' },
+    });
 
     if (!theme) throw new NotFoundException(`Active appearance theme not found`);
 
@@ -95,9 +103,25 @@ export class AppearanceThemeRepository {
   async deactivateAllAppearanceThemes(): Promise<void> {
     this.logger.info('Deactivating appearance themes');
 
-    const result = await this.themeRepository.update({ isActive: true }, { isActive: false });
+    const result = await this.themeRepository.createQueryBuilder().update(AppearanceThemeEntity).set({ isActive: false }).execute();
 
-    this.logger.info(`Deactivated ${result.affected} appearance themes`);
+    this.logger.info(`Deactivated ${result.affected ?? 0} appearance themes`);
+  }
+
+  async activateAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {
+    this.logger.info(`Activating appearance theme with id ${id}`);
+
+    const activatedTheme = await this.dataSource.transaction(async (manager) => {
+      await manager.createQueryBuilder().update(AppearanceThemeEntity).set({ isActive: false }).execute();
+      await manager.update(AppearanceThemeEntity, { id }, { isActive: true });
+      const theme = await manager.findOne(AppearanceThemeEntity, { where: { id } });
+      if (!theme) throw new NotFoundException(`Appearance theme with id ${id} not found`);
+      return theme;
+    });
+
+    this.logger.info(`Appearance theme activated with id ${activatedTheme.id}`);
+
+    return activatedTheme;
   }
 
   async deleteAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {

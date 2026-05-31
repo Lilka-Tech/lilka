@@ -24,6 +24,6 @@ import { CommandRouter } from './inbound/routers/command.router';
     UpdateCommandUseCase,
     DeleteCommandUseCase,
   ],
-  exports: [QueryCommandsUseCase, QueryCommandByIdUseCase, QueryCommandsByAgentIdUseCase, QueryCommandsByAgentNamesUseCase, CreateCommandUseCase],
+  exports: [QueryCommandsUseCase, QueryCommandByIdUseCase, QueryCommandsByAgentNamesUseCase, CreateCommandUseCase],
 })
 export class CommandsModule {}

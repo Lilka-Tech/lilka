@@ -1,33 +1,38 @@
 import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
-import type { ToolDefinition } from '../../domain/types/tool.types';
-import { SubagentTools } from '../registry/tools/ai-specific-tools/subagent.config';
-import { DirToolsProvider } from '../registry/tools/file-system-tools/dir.config';
-import { FileOpsToolsProvider } from '../registry/tools/file-system-tools/file-ops.config';
-import { FileReadToolsProvider } from '../registry/tools/file-system-tools/file-read.config';
-import { FileWriteToolsProvider } from '../registry/tools/file-system-tools/file-write.config';
-import { HttpToolsProvider } from '../registry/tools/general-tools/http.tool';
-import { JsonTools } from '../registry/tools/general-tools/json.tool';
-import { MathTools } from '../registry/tools/general-tools/math.tool';
-import { GitToolsProvider } from '../registry/tools/git-tools/git.tool';
+import type { ToolDefinition, ToolExecuteIn } from '../../domain/types/tool.types';
+import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
+import { SubagentTools } from '../tools/system/ai/subagent.tools';
+import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
+import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
+import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
+import { FileReadToolsProvider } from '../tools/system/filesystem/file-read.tools';
+import { FileWriteToolsProvider } from '../tools/system/filesystem/file-write.tools';
+import { HttpToolsProvider } from '../tools/system/general/http.tools';
+import { JsonTools } from '../tools/system/general/json.tools';
+import { MathTools } from '../tools/system/general/math.tools';
+import { GitToolsProvider } from '../tools/system/git/git.tools';
+
+function withExecuteIn(tools: Record<string, ToolDefinition>, executeIn: ToolExecuteIn): Record<string, ToolDefinition> {
+  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, executeIn }]));
+}
 
 @Injectable()
 export class ToolRegistryAdapter implements ToolRegistryContract {
   private readonly tools: Record<string, ToolDefinition>;
 
   constructor(
-    @InjectPinoLogger(ToolRegistryAdapter.name)
-    private readonly logger: PinoLogger,
     private readonly httpToolsProvider: HttpToolsProvider,
     private readonly fileOpsToolsProvider: FileOpsToolsProvider,
     private readonly fileReadToolsProvider: FileReadToolsProvider,
     private readonly fileWriteToolsProvider: FileWriteToolsProvider,
     private readonly dirToolsProvider: DirToolsProvider,
     private readonly gitToolsProvider: GitToolsProvider,
+    private readonly shellToolsProvider: ShellToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
+      ...this.shellToolsProvider.build(),
       ...JsonTools,
       ...MathTools,
       ...this.fileOpsToolsProvider.build(),
@@ -35,56 +40,26 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.fileWriteToolsProvider.build(),
       ...this.dirToolsProvider.build(),
       ...this.gitToolsProvider.build(),
-      ...SubagentTools,
+      ...InstructionTools,
+      ...MetaDiscoveryTools,
+      ...withExecuteIn(SubagentTools, 'subagent'),
     };
   }
 
   get(name: string): ToolDefinition | undefined {
-    this.logger.info(`name=${name}`);
-    try {
-      const result = this.tools[name];
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return undefined;
-    }
+    return this.tools[name];
   }
 
   getAll(): Record<string, ToolDefinition> {
-    this.logger.info(`input=`);
-    try {
-      const result = { ...this.tools };
-      this.logger.info(`completed`);
-      return result;
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-      return {};
-    }
+    return { ...this.tools };
   }
 
   register(name: string, definition: ToolDefinition): void {
-    this.logger.info(`name=${name}`);
-    try {
-      this.tools[name] = definition;
-      this.logger.info(`completed`);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-    }
+    this.tools[name] = definition;
   }
 
   unregister(name: string): void {
-    this.logger.info(`name=${name}`);
-    try {
-      delete this.tools[name];
-      this.logger.info(`completed`);
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.error(`error=${error.message}`);
-    }
+    delete this.tools[name];
   }
 
   values(): ToolDefinition[] {

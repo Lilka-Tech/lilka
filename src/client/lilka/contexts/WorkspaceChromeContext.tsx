@@ -30,10 +30,11 @@ function readStoredSidebarWidths(): Partial<Record<AppMode, number>> {
   try {
     const raw = localStorage.getItem(SIDEBAR_WIDTHS_STORAGE_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as Partial<Record<AppMode, unknown>>;
+    const parsed = JSON.parse(raw) as Partial<Record<string, unknown>>;
     const next: Partial<Record<AppMode, number>> = {};
-    for (const mode of ['console', 'chat', 'cowork', 'code'] satisfies AppMode[]) {
-      const value = parsed[mode];
+    for (const mode of ['console', 'studio', 'cowork', 'code'] satisfies AppMode[]) {
+      // Back-compat: read the legacy 'chat' key into 'studio'.
+      const value = mode === 'studio' && parsed.studio === undefined ? parsed.chat : parsed[mode];
       if (typeof value === 'number' && Number.isFinite(value)) next[mode] = value;
     }
     return next;

@@ -35,7 +35,7 @@ export function createAppearanceIconThemeFromEntity(theme: unknown): AppearanceI
     manifestVersion: '1.0',
     type: 'iconTheme',
     name: readString(value.name, DEFAULT_APPEARANCE_ICON_THEME.name),
-    description: typeof value.description === 'string' ? value.description : undefined,
+    description: readString(value.description, DEFAULT_APPEARANCE_ICON_THEME.description),
     semver: '1.0.0',
     fileIcons: {
       ...createIconLookup(definition.fileExtensions, { prefixKeysWithDot: true }),

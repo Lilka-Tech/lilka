@@ -8,7 +8,7 @@ describe('TriggerRouter', () => {
     const triggers = [
       {
         id: '1',
-        type: 'file-watch',
+        type: 'file-watch' as any,
         agencyId: 'a',
         isActive: true,
         watchForAdditions: true,

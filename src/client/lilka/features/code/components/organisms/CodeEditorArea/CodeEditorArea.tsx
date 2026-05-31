@@ -47,6 +47,14 @@ interface CodeEditorAreaProps {
   workspaceChange?: CodeWorkspaceChange | null;
 }
 
+function filesystemContent(snapshot: unknown): string {
+  if (typeof snapshot === 'string') return snapshot;
+  if (!snapshot || typeof snapshot !== 'object') return '';
+  const value = snapshot as { content?: unknown; stringContent?: unknown };
+  if (typeof value.stringContent === 'string') return value.stringContent;
+  return typeof value.content === 'string' ? value.content : '';
+}
+
 /**
  * CodeEditorArea — re-skin of tabs + Monaco. Reuses `useEditorTabs`
  * (EditorContext) and `useMonacoEditor` from v0 so Monaco behaviour stays
@@ -106,7 +114,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
     trpcClient.filesystemRouter.readFile
       .query({ path: activeFilePath })
       .then((content) => {
-        monacoOpen(activeFilePath, content ?? '', file.language);
+        monacoOpen(activeFilePath, filesystemContent(content), file.language);
       })
       .catch((error) => {
         console.error('Failed to read file:', error);
@@ -127,7 +135,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       trpcClient.filesystemRouter.readFile
         .query({ path: file.path })
         .then((content) => {
-          replaceFileContent(file.path, content ?? '', file.language);
+          replaceFileContent(file.path, filesystemContent(content), file.language);
           markDirty(file.path, false);
           markChangedOnDisk(file.path, false);
         })
@@ -143,7 +151,7 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       trpcClient.filesystemRouter.readFile
         .query({ path })
         .then((content) => {
-          replaceFileContent(path, content ?? '', language);
+          replaceFileContent(path, filesystemContent(content), language);
           markDirty(path, false);
           markChangedOnDisk(path, false);
         })
@@ -182,12 +190,12 @@ export function CodeEditorArea({ workspaceChange = null }: CodeEditorAreaProps) 
       await trpcClient.filesystemRouter.writeFile.mutate({ path: activeFile.path, content });
       markDirty(activeFile.path, false);
       markChangedOnDisk(activeFile.path, false);
-      void utils.gitRouter.status.invalidate();
+      void utils.gitStatusRouter.queryGitStatus.invalidate();
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
       window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
     }
-  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitRouter.status]);
+  }, [activeFilePath, getContent, markChangedOnDisk, markDirty, openFiles, utils.gitStatusRouter.queryGitStatus]);
 
   const handleClosePaths = useCallback(
     (paths: string[]) => {

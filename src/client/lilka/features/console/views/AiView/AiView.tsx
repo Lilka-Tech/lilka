@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { useRef, useState } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';

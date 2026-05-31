@@ -15,13 +15,26 @@ export const AppearanceThemeIdInputSchema = z.object({
   id: UuidSchema,
 });
 
+export const SaveAppearanceThemeInputSchema = z.object({
+  id: UuidSchema.nullable().optional(),
+  marketplaceId: z.string().trim().min(1).nullable().optional(),
+  activate: z.boolean().optional(),
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().nullable().optional(),
+  tokens: z.record(z.string(), z.string()),
+  background: z.record(z.string(), z.unknown()).nullable().optional(),
+  ui: z.record(z.string(), z.unknown()).nullable().optional(),
+  editor: z.record(z.string(), z.unknown()).nullable().optional(),
+  preview: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+
 export const SearchMarketplaceAppearanceThemesInputSchema = z.object({
   query: z.string().trim().min(1).max(120),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
 export const InstallMarketplaceAppearanceThemeInputSchema = z.object({
-  marketplaceId: UuidSchema,
+  marketplaceId: z.string().trim().min(1),
   activate: z.boolean(),
 });
 
@@ -45,6 +58,7 @@ export const DeleteAppearanceThemeResponseSchema = z.object({
 });
 
 export type AppearanceThemeIdInput = z.infer<typeof AppearanceThemeIdInputSchema>;
+export type SaveAppearanceThemeInput = z.infer<typeof SaveAppearanceThemeInputSchema>;
 export type SearchMarketplaceAppearanceThemesInput = z.infer<typeof SearchMarketplaceAppearanceThemesInputSchema>;
 export type InstallMarketplaceAppearanceThemeInput = z.infer<typeof InstallMarketplaceAppearanceThemeInputSchema>;
 export type PublishMarketplaceAppearanceThemeInput = z.infer<typeof PublishMarketplaceAppearanceThemeInputSchema>;

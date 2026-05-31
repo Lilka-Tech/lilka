@@ -1,0 +1,98 @@
+// @ts-nocheck
+import { useMemo, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
+import { getActiveIconThemeId, mapIconThemeManifests, mapLocalAppearanceIconThemes } from './appearanceView.mappers';
+
+export function buildAppearanceIconsModel(data: unknown, activeIconThemeIdOverride?: string | null) {
+  const localIconThemes = mapLocalAppearanceIconThemes(data);
+  const activeIconThemeId = activeIconThemeIdOverride ?? getActiveIconThemeId(localIconThemes);
+  return {
+    activeIconThemeId,
+    availableIconThemes: mapIconThemeManifests(localIconThemes),
+    localIconThemes,
+  };
+}
+
+export function useAppearanceIcons() {
+  const utils = trpc.useUtils();
+  const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
+  const activeIconThemeQuery = trpc.appearanceIconRouter.queryActiveAppearanceIcon.useQuery(undefined, {
+    placeholderData: (previous) => previous,
+  });
+  const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingIconThemeId, setPendingIconThemeId] = useState<string | null>(null);
+
+  const syncActiveIconThemeCache = (theme: { id: string; isActive?: boolean }) => {
+    utils.appearanceIconRouter.queryActiveAppearanceIcon.setData(undefined, theme as never);
+    utils.appearanceIconRouter.queryAppearanceIcons.setData(undefined, (current) => {
+      if (!Array.isArray(current)) return current;
+      return current.map((entry) => {
+        const id = typeof entry?.id === 'string' ? entry.id : '';
+        return { ...entry, isActive: id === theme.id };
+      });
+    });
+  };
+
+  const activateIconTheme = trpc.appearanceIconRouter.activateAppearanceIcon.useMutation({
+    onSuccess: (theme) => {
+      syncActiveIconThemeCache(theme);
+      setPendingIconThemeId(null);
+      setMessage(`Tema de ícones "${theme.name}" selecionado.`);
+    },
+    onError: () => {
+      setPendingIconThemeId(null);
+    },
+  });
+  const deleteIconTheme = trpc.appearanceIconRouter.deleteAppearanceIcon.useMutation({
+    onSuccess: () => {
+      void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
+      void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
+      void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
+      setMessage('Tema de ícones deletado.');
+    },
+  });
+
+  const activeIconThemeIdFromQuery = typeof activeIconThemeQuery.data?.id === 'string' ? activeIconThemeQuery.data.id : undefined;
+  const {
+    activeIconThemeId: activeIconThemeIdFromList,
+    availableIconThemes,
+    localIconThemes,
+  } = useMemo(() => buildAppearanceIconsModel(iconThemesQuery.data, activeIconThemeIdFromQuery), [iconThemesQuery.data, activeIconThemeIdFromQuery]);
+  const activeIconThemeId = pendingIconThemeId ?? activeIconThemeIdFromQuery ?? activeIconThemeIdFromList;
+  const busy = activateIconTheme.isPending || deleteIconTheme.isPending;
+
+  const selectIconTheme = async (id: string) => {
+    if (!id || activateIconTheme.isPending) return;
+    setErrorMessage(null);
+    setMessage(null);
+    setPendingIconThemeId(id);
+    try {
+      await activateIconTheme.mutateAsync({ id });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao selecionar tema de ícones.');
+    }
+  };
+
+  const removeIconTheme = async (id: string) => {
+    setErrorMessage(null);
+    setMessage(null);
+    try {
+      await deleteIconTheme.mutateAsync({ id });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao deletar tema de ícones.');
+    }
+  };
+
+  return {
+    activeIconThemeId,
+    availableIconThemes,
+    busy,
+    errorMessage,
+    isLoading: iconThemesQuery.isLoading,
+    localIconThemes,
+    message,
+    removeIconTheme,
+    selectIconTheme,
+  };
+}

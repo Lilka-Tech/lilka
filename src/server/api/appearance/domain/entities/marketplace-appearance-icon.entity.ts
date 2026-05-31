@@ -8,6 +8,12 @@ export class MarketplaceAppearanceIconEntity {
   @Column({ type: 'varchar', unique: true })
   marketplaceId!: string;
 
+  @Column({ nullable: true })
+  artifactId!: string | null;
+
+  @Column({ nullable: true })
+  version!: string | null;
+
   @Column()
   name!: string;
 
