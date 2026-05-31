@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type AppMode = 'console' | 'studio' | 'cowork' | 'code';
+export type AppMode = 'cowork' | 'scout' | 'forge' | 'vault' | 'logs' | 'agents' | 'agencies' | 'projects';
 
-export const APP_MODES: readonly AppMode[] = ['console', 'studio', 'cowork', 'code'];
+export const APP_MODES: readonly AppMode[] = ['cowork', 'scout', 'forge', 'vault', 'logs', 'agents', 'agencies', 'projects'];
 
 interface AppModeContextValue {
   mode: AppMode;
@@ -10,15 +10,17 @@ interface AppModeContextValue {
 }
 
 const STORAGE_KEY = 'lilka:mode';
-const DEFAULT_MODE: AppMode = 'console';
+const DEFAULT_MODE: AppMode = 'scout';
 
 const AppModeContext = createContext<AppModeContextValue | null>(null);
 
 const isAppMode = (value: unknown): value is AppMode => typeof value === 'string' && (APP_MODES as readonly string[]).includes(value);
 
-/** Normalizes a persisted mode value, migrating the legacy 'chat' surface to 'studio'. */
+/** Normalizes a persisted mode value, migrating legacy surfaces. */
 export const normalizeStoredMode = (raw: string | null): AppMode => {
-  if (raw === 'chat') return 'studio';
+  if (raw === 'chat' || raw === 'studio') return 'scout';
+  if (raw === 'console') return 'vault';
+  if (raw === 'code') return 'forge';
   return isAppMode(raw) ? raw : DEFAULT_MODE;
 };
 
@@ -32,7 +34,6 @@ const readStoredMode = (): AppMode => {
 
 interface AppModeProviderProps {
   children: ReactNode;
-  /** Optional override (e.g. when route already pinned a mode). */
   initialMode?: AppMode;
 }
 
@@ -43,7 +44,7 @@ export function AppModeProvider({ children, initialMode }: AppModeProviderProps)
     try {
       localStorage.setItem(STORAGE_KEY, mode);
     } catch {
-      /* localStorage may be unavailable (private mode); ignore */
+      /* ignore */
     }
   }, [mode]);
 

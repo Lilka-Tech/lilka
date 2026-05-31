@@ -8,10 +8,17 @@ type DrawerTarget = 'workspace' | null;
 
 function getDrawerTarget(pathname: string): DrawerTarget {
   if (
+    pathname.startsWith('/scout') ||
+    pathname.startsWith('/forge') ||
+    pathname.startsWith('/cowork') ||
+    pathname.startsWith('/vault') ||
+    pathname.startsWith('/logs') ||
+    pathname.startsWith('/agents') ||
+    pathname.startsWith('/agencies') ||
+    pathname.startsWith('/projects') ||
     pathname.startsWith('/studio') ||
     pathname.startsWith('/chat') ||
     pathname.startsWith('/code') ||
-    pathname.startsWith('/cowork') ||
     pathname.startsWith('/console')
   )
     return 'workspace';

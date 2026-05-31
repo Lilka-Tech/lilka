@@ -854,7 +854,7 @@ function ActiveChatPane({
 
       {conversation.kind === ConversationKind.AGENCY ? (
         <AgencyTaskComposer
-          agencyId={conversation.targetId}
+          agencyId={conversation.targetId ?? ''}
           disabled={isLoading || streaming !== null}
           onCreated={() => onToastSuccess('Task criada')}
           onError={onToastError}
