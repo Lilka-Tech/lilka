@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { SidebarView } from '@/client/lilka/components/molecules/SidebarViewToggle';
-import { readStoredSidebarView, writeStoredSidebarView } from '../chatPageStorage';
+import { writeStoredSidebarView } from '../chatPageStorage';
 
 export type ChatAssistantMode = 'default' | 'turbo';
 
@@ -60,7 +60,7 @@ export function useChatShellState() {
   const [previousConversationId, setPreviousConversationId] = useState<string | null>(null);
   const [assistantMode, setAssistantMode] = useState<ChatAssistantMode>('default');
   const [pendingInitialSend, setPendingInitialSend] = useState<PendingInitialSend | null>(null);
-  const [sidebarView, setSidebarView] = useState<SidebarView>(readStoredSidebarView);
+  const [sidebarView, setSidebarView] = useState<SidebarView>('conversations');
   const [newAgencyOpen, setNewAgencyOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
 

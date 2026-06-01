@@ -2,7 +2,7 @@
 import { Command } from 'cmdk';
 import type { CSSProperties } from 'react';
 import { useEffect } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Kbd } from '@/client/lilka/components/atoms/Kbd';
 import type { AppMode } from '@/client/lilka/contexts/AppModeContext';
 import type { ConsoleNavId } from '@/client/lilka/layouts/ConsoleSidebar';
@@ -67,11 +67,15 @@ const groupHeadingStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: 'Console' | 'Chat' | 'Cowork' | 'CodeM' }> = [
-  { id: 'console', label: 'Console', icon: 'Console' },
-  { id: 'studio', label: 'Studio', icon: 'Chat' },
+const APP_MODE_ITEMS: Array<{ id: AppMode; label: string; icon: IconName }> = [
   { id: 'cowork', label: 'Cowork', icon: 'Cowork' },
-  { id: 'code', label: 'Code', icon: 'CodeM' },
+  { id: 'scout', label: 'Scout', icon: 'Search' },
+  { id: 'forge', label: 'Forge', icon: 'Terminal' },
+  { id: 'vault', label: 'Vault', icon: 'Box' },
+  { id: 'logs', label: 'Logs', icon: 'File' },
+  { id: 'agents', label: 'Agents', icon: 'Agents' },
+  { id: 'agencies', label: 'Agencies', icon: 'Agency' },
+  { id: 'projects', label: 'Projects', icon: 'FolderOpen' },
 ];
 
 /**

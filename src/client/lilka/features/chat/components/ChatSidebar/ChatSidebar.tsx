@@ -15,6 +15,7 @@ export interface ChatSidebarProps {
   onNewChat: () => void;
   sidebarView: SidebarView;
   onSidebarViewChange: (view: SidebarView) => void;
+  showViewToggle?: boolean;
   activeProjectId?: string | null;
   onClearProject?: () => void;
   viewCounts?: Partial<Record<SidebarView, number>>;
@@ -133,6 +134,7 @@ export function ChatSidebar({
   onNewChat,
   sidebarView,
   onSidebarViewChange,
+  showViewToggle = false,
   activeProjectId,
   onClearProject,
   viewCounts,
@@ -149,9 +151,11 @@ export function ChatSidebar({
 
   return (
     <WorkspaceSidebar title="Chat" icon="Chat" ariaLabel="Lista de conversas">
-      <div style={{ padding: '10px 10px 0' }}>
-        <SidebarViewToggle view={sidebarView} onChange={onSidebarViewChange} counts={viewCounts} />
-      </div>
+      {showViewToggle && (
+        <div style={{ padding: '10px 10px 0' }}>
+          <SidebarViewToggle view={sidebarView} onChange={onSidebarViewChange} counts={viewCounts} />
+        </div>
+      )}
 
       <div style={{ padding: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
         <Button variant="primary" size="sm" onClick={onNewChat} style={{ flex: 1, justifyContent: 'center', minWidth: 0 }}>

@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConversationKindBadge } from '@/client/lilka/components/atoms/ConversationKindBadge';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -166,6 +167,7 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 }
 
 export function ChatPage() {
+  const navigate = useNavigate();
   const {
     activeConversationId,
     setActiveConversationId,
@@ -194,7 +196,7 @@ export function ChatPage() {
     handleSidebarViewChange,
     handleClearProject,
     handleSelectConversation,
-    handleManageAgent,
+    handleManageAgent: _handleManageAgent,
   } = useChatShellState();
   const { conversations: allConversations, create } = useConversations({ surface: 'chat' });
   const { projects, create: createProject, linkAgent, unlinkAgent, linkAgency, unlinkAgency } = useProjects();
@@ -579,7 +581,7 @@ export function ChatPage() {
           onToastInfo={showInfo}
           onToastError={showError}
           onToastSuccess={showSuccess}
-          onManageAgent={handleManageAgent}
+          onManageAgent={() => navigate('/agents')}
           assistantMode={assistantMode}
           onAssistantModeChange={handleAssistantModeChange}
           defaultAgent={defaultAgent}
