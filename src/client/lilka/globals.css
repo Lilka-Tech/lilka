@@ -423,21 +423,7 @@ body[data-electron="true"] .lk-workspace-sidebar::before {
   -webkit-app-region: drag;
 }
 
-.lk-sidebar-resize-handle::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 3px;
-  width: 2px;
-  background: transparent;
-  transition: background 0.12s ease;
-}
 
-.lk-sidebar-resize-handle:hover::after,
-.lk-sidebar-resize-handle:focus-visible::after {
-  background: var(--lk-accent);
-}
 
 body[data-electron="true"] button,
 body[data-electron="true"] input,

@@ -75,8 +75,7 @@ const resizeHandleStyle: CSSProperties = {
   border: 0,
   margin: 0,
   padding: 0,
-  background:
-    'linear-gradient(to right, transparent 21px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 21px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 23px, transparent 23px)',
+  background: 'transparent',
   cursor: 'col-resize',
   zIndex: 3,
   touchAction: 'none',
@@ -211,12 +210,7 @@ export function WorkspaceSidebar({
           aria-valuetext={`${expandedSidebarWidth} pixels de largura`}
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
-          style={{
-            ...resizeHandleStyle,
-            background: resizing
-              ? 'linear-gradient(to right, transparent 21px, var(--lk-accent) 21px, var(--lk-accent) 23px, transparent 23px)'
-              : resizeHandleStyle.background,
-          }}
+          style={resizeHandleStyle}
         />
       )}
     </aside>
