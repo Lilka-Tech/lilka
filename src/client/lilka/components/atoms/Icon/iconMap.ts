@@ -37,6 +37,7 @@ import {
   LayoutGrid,
   List,
   Lock,
+  LogIn,
   Mail,
   Menu,
   MessageSquare,
@@ -66,6 +67,7 @@ import {
   Sun,
   Terminal,
   Trash2,
+  User,
   Users,
   Wrench,
   X,
@@ -132,6 +134,7 @@ export const iconMap = {
   Film,
   Music,
   Mail,
+  User,
   Prompt: MessageSquareText,
 
   // Status / favorites
@@ -156,6 +159,7 @@ export const iconMap = {
   Clock,
   List,
   Lock,
+  LogIn,
   Grid: LayoutGrid,
   PanelBottomClose,
   PanelBottomOpen,

@@ -171,14 +171,14 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
-  const [agentType, setAgentType] = useState<'internal' | 'acp' | 'system'>('internal');
+  const [agentType, setAgentType] = useState<'internal' | 'acp'>('internal');
   const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
   const [acpCommand, setAcpCommand] = useState('');
   const [acpArgs, setAcpArgs] = useState('');
   const [acpEnv, setAcpEnv] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isAcpType = agentType === 'acp' || agentType === 'system';
+  const isAcpType = agentType === 'acp';
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -293,14 +293,13 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
             <span style={fieldLabelStyle}>Tipo</span>
             <select
               value={agentType}
-              onChange={(e) => setAgentType(e.target.value as 'internal' | 'acp' | 'system')}
+              onChange={(e) => setAgentType(e.target.value as 'internal' | 'acp')}
               disabled={busy}
               style={controlStyle}
               aria-label="Tipo do agente"
             >
               <option value="internal">Interno (LLM)</option>
               <option value="acp">ACP (Agent Command Protocol)</option>
-              <option value="system">Sistema (destaque)</option>
             </select>
           </label>
           <label style={fieldStyle}>

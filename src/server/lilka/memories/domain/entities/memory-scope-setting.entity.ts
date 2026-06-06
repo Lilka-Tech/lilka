@@ -3,6 +3,7 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique, Updat
 import { ZodColumn, ZodProperty } from 'typeorm-zod';
 import { z } from 'zod';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema, NullableUuidSchema } from '@/server/shared/zod/zod.schema';
 
@@ -18,6 +19,9 @@ export class MemoryScopeSettingEntity {
 
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   scopeId?: string | null;
+
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  memoryStrategyId?: UUID | null;
 
   @Column({ default: true })
   enabled!: boolean;

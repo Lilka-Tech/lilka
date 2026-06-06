@@ -4,16 +4,23 @@ import { getOAuthConfig } from '../config/oauth-providers.config';
 import type { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
 import { OAuthTokenRefreshService } from './oauth-token-refresh.service';
 
-export type OAuthModel = { id: string; name: string };
+export type OAuthModel = {
+  id: string;
+  name: string;
+  contextWindow?: number | null;
+  supportsTools?: boolean;
+  supportsStreaming?: boolean;
+};
 
 const FALLBACK_CODEX_MODELS: OAuthModel[] = [
-  { id: 'gpt-4o', name: 'GPT-4o' },
-  { id: 'gpt-4o-mini', name: 'GPT-4o Mini' },
-  { id: 'o3', name: 'o3' },
-  { id: 'o3-mini', name: 'o3 Mini' },
-  { id: 'o4-mini', name: 'o4 Mini' },
-  { id: 'codex-mini', name: 'Codex Mini' },
+  { id: 'gpt-5.5', name: 'GPT-5.5', supportsTools: true, supportsStreaming: true },
+  { id: 'gpt-5.4', name: 'GPT-5.4', supportsTools: true, supportsStreaming: true },
+  { id: 'gpt-5.4-mini', name: 'GPT-5.4 Mini', supportsTools: true, supportsStreaming: true },
+  { id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex', supportsTools: true, supportsStreaming: true },
+  { id: 'gpt-5.2', name: 'GPT-5.2', supportsTools: true, supportsStreaming: true },
 ];
+
+const CODEX_CLIENT_VERSION = '0.130.0';
 
 @Injectable()
 export class OAuthModelDiscoveryService {
@@ -30,8 +37,14 @@ export class OAuthModelDiscoveryService {
 
     try {
       const token = await this.tokenRefresh.getValidToken(connection);
-      const response = await fetch(`${config.codexBaseUrl}/models`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const headers = new Headers([
+        ['Authorization', `Bearer ${token}`],
+        ['originator', 'codex_cli_rs'],
+      ]);
+      if (connection.accountId) headers.set('ChatGPT-Account-Id', connection.accountId);
+
+      const response = await fetch(`${config.codexBaseUrl}/models?client_version=${CODEX_CLIENT_VERSION}`, {
+        headers,
       });
 
       if (!response.ok) {
@@ -39,10 +52,18 @@ export class OAuthModelDiscoveryService {
         return FALLBACK_CODEX_MODELS;
       }
 
-      const data = (await response.json()) as { models?: Array<{ slug: string; name?: string }> };
+      const data = (await response.json()) as { models?: Array<Record<string, unknown>> };
       if (!data.models?.length) return FALLBACK_CODEX_MODELS;
 
-      return data.models.map((m) => ({ id: m.slug, name: m.name || m.slug }));
+      return data.models
+        .filter((m): m is Record<string, unknown> & { slug: string } => typeof m.slug === 'string')
+        .map((m) => ({
+          id: m.slug,
+          name: typeof m.display_name === 'string' ? m.display_name : typeof m.name === 'string' ? m.name : m.slug,
+          contextWindow: typeof m.context_window === 'number' ? m.context_window : null,
+          supportsTools: true,
+          supportsStreaming: true,
+        }));
     } catch (err) {
       this.logger.warn(`Model discovery error: ${err}, using fallback`);
       return FALLBACK_CODEX_MODELS;

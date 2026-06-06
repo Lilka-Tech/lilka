@@ -3,16 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { AgentsModule } from '../agents/agents.module';
+import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { MemoriesModule } from '../memories/memories.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { SkillsModule } from '../skills/skills.module';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { EvaluatorContextContract } from './domain/contracts/evaluator-context.contract';
-import {
-  AgentImprovementTargetContract,
-  MemoryImprovementTargetContract,
-  SkillFileImprovementTargetContract,
-} from './domain/contracts/improvement-targets.contract';
+import { AgentImprovementTargetContract, SkillFileImprovementTargetContract } from './domain/contracts/improvement-targets.contract';
 import { SelfImprovementAgentContract } from './domain/contracts/self-improvement-agent.contract';
 import { SignalEvaluationAiContract, SignalEvaluationConfigContract } from './domain/contracts/signal-evaluation-ai.contract';
 import { SignalEvaluationToolSetContract } from './domain/contracts/signal-evaluation-tool-set.contract';
@@ -36,7 +34,6 @@ import { UpdateImprovementPolicyUseCase } from './domain/use-cases/update-improv
 import { ImprovementRouter } from './inbound/routers/improvement.router';
 import { AgentImprovementTargetAdapter } from './outbound/adapters/agent-improvement-target.adapter';
 import { EvaluatorContextAdapter } from './outbound/adapters/evaluator-context.adapter';
-import { MemoryImprovementTargetAdapter } from './outbound/adapters/memory-improvement-target.adapter';
 import { SelfImprovementAgentAdapter } from './outbound/adapters/self-improvement-agent.adapter';
 import { SelfImprovementSignalEvaluationConfigAdapter } from './outbound/adapters/self-improvement-signal-evaluation-config.adapter';
 import { SignalEvaluationAiAdapter } from './outbound/adapters/signal-evaluation-ai.adapter';
@@ -53,6 +50,8 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
       ImprovementRevisionEntity,
       MessageEntity,
       ConversationEntity,
+      TaskEntity,
+      AgentEntity,
     ]),
     AgentsModule,
     SkillsModule,
@@ -80,7 +79,6 @@ import { SelfImprovementAgentSeed } from './outbound/seed/self-improvement-agent
     { provide: EvaluatorContextContract, useClass: EvaluatorContextAdapter },
     { provide: AgentImprovementTargetContract, useClass: AgentImprovementTargetAdapter },
     { provide: SkillFileImprovementTargetContract, useClass: SkillFileImprovementTargetAdapter },
-    { provide: MemoryImprovementTargetContract, useClass: MemoryImprovementTargetAdapter },
     { provide: SelfImprovementAgentContract, useClass: SelfImprovementAgentAdapter },
     { provide: SignalEvaluationConfigContract, useClass: SelfImprovementSignalEvaluationConfigAdapter },
     { provide: SignalEvaluationAiContract, useClass: SignalEvaluationAiAdapter },

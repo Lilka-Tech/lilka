@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.module';
+import { ProviderEntity } from '../providers/domain/entities/provider.entity';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
 import { BulkUpdateCapabilitiesUseCase } from './domain/use-cases/bulk-update-capabilities.use-case';
@@ -17,7 +19,7 @@ import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ModelEntity])],
+  imports: [TypeOrmModule.forFeature([ModelEntity, ProviderEntity]), OAuthConnectionsModule],
   providers: [
     ModelRouter,
     ModelsRepository,

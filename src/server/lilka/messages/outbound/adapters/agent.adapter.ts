@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 
@@ -22,8 +23,8 @@ export class AgentAdapter implements AgentContract {
         this.logger.info(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
-      const isAcp = agent.type === 'acp' || agent.type === 'system';
-      if (!agent.model && !isAcp) {
+      const usesExternalAcp = agent.type === AgentType.ACP || Boolean(agent.acpCommand);
+      if (!agent.model && !usesExternalAcp) {
         this.logger.info(`completed (model not found)`);
         throw new Error(`Agent ${id} has no model configured`);
       }

@@ -47,7 +47,11 @@ export class GenerateTaskStepMessageUseCase {
 
   async execute(input: {
     taskId: string;
-    stepId: string;
+    stepId?: string | null;
+    agentId?: string | null;
+    agencyId?: string | null;
+    stepName?: string;
+    stepDescription?: string | null;
     input: string;
     inputSource?: 'user-input' | 'previous-step-output';
     content?: StreamContentPart[];
@@ -60,6 +64,7 @@ export class GenerateTaskStepMessageUseCase {
       `Generating task message stream: ${JSON.stringify({
         taskId: input.taskId,
         stepId: input.stepId,
+        agentId: input.agentId,
         promptLength: input.input.length,
         contentParts: input.content?.length ?? 0,
         attachments: input.attachments?.length ?? 0,
@@ -71,7 +76,9 @@ export class GenerateTaskStepMessageUseCase {
     let partialText = '';
     let assistantPersisted = false;
 
-    const step = await this.stepContextService.queryTaskStepContext(input.stepId);
+    const step = await this.resolveStepContext(input);
+    const streamStepId = step.id;
+    const persistedStepId = input.stepId ? (input.stepId as UUID) : null;
     const agent = await this.agentService.queryAgentById(step.agentId);
     this.logger.info(
       `Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`,
@@ -96,7 +103,7 @@ export class GenerateTaskStepMessageUseCase {
       ...attachmentParts,
     ];
 
-    await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, input.stepId as UUID, parsedPrompt);
+    await this.messagesRepository.createUserTaskMessage(input.taskId as UUID, persistedStepId, parsedPrompt);
 
     this.logger.info(
       `Prepared task prompt: ${JSON.stringify({
@@ -109,6 +116,7 @@ export class GenerateTaskStepMessageUseCase {
     );
     const memoryContext = await this.memoryContext.buildContext({
       agentId: step.agentId as UUID,
+      agencyId: (step.agencyId ?? null) as UUID | null,
       conversationId: null,
       query: input.input,
     });
@@ -121,15 +129,17 @@ export class GenerateTaskStepMessageUseCase {
           agent,
           history: [],
           userPrompt: input.input,
+          workspaceCwd: input.context?.currentPath,
           abortSignal: input.abortSignal,
         });
       } else {
+        if (!model) throw new Error(`Agent ${agent.id} has no model configured`);
         resultStream = this.aiContract.generateStream({
           agent,
           userSettings,
           parsedPrompt,
           history: [],
-          model: model!,
+          model,
           context: input.context,
           memoryContext,
           taskId: input.taskId,
@@ -140,14 +150,14 @@ export class GenerateTaskStepMessageUseCase {
       const generation = await this.streamCollector.collect(
         resultStream,
         (chunk) => {
-          this.messageStream.publishTaskChunk(input.taskId, input.stepId, chunk);
+          this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
           input.onChunk?.(chunk);
         },
         (text) => {
           partialText += text;
         },
       );
-      const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, generation);
+      const assistantMessage = await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, generation);
       assistantPersisted = true;
       await this.captureImprovementSignal({
         type: ImprovementSignalType.EXECUTION_RESULT,
@@ -156,7 +166,7 @@ export class GenerateTaskStepMessageUseCase {
         content: generation.text || 'Task step generation completed.',
         source: 'message.generateTaskStepMessage',
         taskId: input.taskId as UUID,
-        stepId: input.stepId as UUID,
+        stepId: persistedStepId,
         messageId: assistantMessage.id,
         metadata: {
           usage: generation.usage ?? null,
@@ -171,7 +181,7 @@ export class GenerateTaskStepMessageUseCase {
       return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage };
     } catch (error) {
       if (!assistantPersisted && partialText.trim().length > 0) {
-        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, input.stepId as UUID, { text: partialText, streamParts: [] });
+        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, { text: partialText, streamParts: [] });
       }
       this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
       throw error;
@@ -196,6 +206,25 @@ export class GenerateTaskStepMessageUseCase {
     ];
 
     return sections.map(([title, content]) => `${title}:\n${content}`).join('\n\n');
+  }
+
+  private async resolveStepContext(input: {
+    stepId?: string | null;
+    agentId?: string | null;
+    agencyId?: string | null;
+    stepName?: string;
+    stepDescription?: string | null;
+  }) {
+    if (input.stepId) return this.stepContextService.queryTaskStepContext(input.stepId);
+    if (!input.agentId) throw new Error('Task agent execution requires agentId when stepId is not provided');
+    return {
+      id: `agent:${input.agentId}`,
+      name: input.stepName ?? 'Agent task',
+      description: input.stepDescription ?? null,
+      agentId: input.agentId,
+      agentName: null,
+      agencyId: input.agencyId ?? null,
+    };
   }
 
   private errorMessage(error: unknown): string {

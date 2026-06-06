@@ -103,7 +103,11 @@ export type TaskUpdatePayload = {
 
 export type TaskStepMessageInput = {
   taskId: string;
-  stepId: string;
+  stepId?: string | null;
+  agentId?: string | null;
+  agencyId?: string | null;
+  stepName?: string;
+  stepDescription?: string | null;
   input: string;
   inputSource?: 'user-input' | 'previous-step-output';
   content?: TaskStepMessageContentPart[];

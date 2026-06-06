@@ -12,8 +12,11 @@ export function buildAgentDuplicateInput(agent: AgentResponse): CreateAgentInput
     systemPrompt: agent.systemPrompt,
     modelId: agent.model?.id,
     skillIds: (agent.skills ?? []).map((skill) => skill.id),
-    toolPermissions: (agent.toolPermissions ?? []).map((permission) => ({ toolId: (permission as AgentToolPermission).toolId })),
-    mcpPermissions: (agent.mcpPermissions ?? []).map((permission) => ({ mcpId: (permission as AgentMcpPermission).mcpId })),
+    toolCallPermissions: (agent.toolCallPermissions ?? []).flatMap((permission) => {
+      if (permission.toolId) return [{ kind: 'tool' as const, toolId: (permission as AgentToolPermission).toolId }];
+      if (permission.mcpId) return [{ kind: 'mcp' as const, mcpId: (permission as AgentMcpPermission).mcpId }];
+      return [];
+    }),
     temperature: agent.temperature ?? undefined,
     maxTokens: agent.maxTokens ?? undefined,
     topP: agent.topP ?? undefined,

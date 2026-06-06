@@ -11,7 +11,16 @@ import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contr
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
-const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Memory Manager', 'Improvement Manager', 'Self-Improvement', 'Lilka', 'General Assistant']);
+const DEFAULT_AGENT_NAMES = new Set([
+  'Assistente Geral',
+  'Orch',
+  'Turbo',
+  'Memory Manager',
+  'Improvement Manager',
+  'Self-Improvement',
+  'Lilka',
+  'General Assistant',
+]);
 const PERMISSION_TOOL_GROUPS = new Set([WORKSPACE_TOOL_GROUP, SKILL_TOOL_GROUP, 'ai']);
 
 @Injectable()
@@ -36,8 +45,6 @@ export class WorkspaceToolsPermissionsSeed {
       .map((tool) => tool.name);
 
     for (const defaultAgent of defaultAgents) {
-      if ((defaultAgent.toolCallPermissions ?? []).length > 0) continue;
-
       for (const toolName of toolNames) {
         const tools = await this.queryToolsUseCase.execute({ name: toolName });
         const toolEntity = tools[0];

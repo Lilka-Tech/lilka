@@ -18,6 +18,7 @@ export class StepContextAdapter implements StepContextContract {
       description: step.description ?? null,
       agentId,
       agentName: step.agent?.name ?? null,
+      agencyId: step.agencyId ?? null,
     };
   }
 }

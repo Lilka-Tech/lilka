@@ -43,16 +43,6 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
         execute: async ({ skillId }) => this.context.querySkillFiles(skillId as UUID),
       }),
       // biome-ignore lint/style/useNamingConvention: LLM tool name
-      read_memories: tool({
-        description: 'Read memories for a given scope.',
-        inputSchema: jsonSchema<{ scopeType: string; scopeId: string | null }>({
-          type: 'object',
-          properties: { scopeType: { type: 'string' }, scopeId: { type: 'string', nullable: true } },
-          required: ['scopeType'],
-        }),
-        execute: async ({ scopeType: st, scopeId: si }) => this.context.queryMemories(st, (si as UUID) ?? null),
-      }),
-      // biome-ignore lint/style/useNamingConvention: LLM tool name
       list_signals: tool({
         description: 'List recent improvement signals for a scope.',
         inputSchema: jsonSchema<{ scopeType?: string; scopeId?: string | null }>({
@@ -74,7 +64,7 @@ export class SignalEvaluationToolSetAdapter implements SignalEvaluationToolSetCo
         }>({
           type: 'object',
           properties: {
-            targetType: { type: 'string', enum: Object.values(ImprovementTargetType) },
+            targetType: { type: 'string', enum: [ImprovementTargetType.AGENT_PROMPT, ImprovementTargetType.SKILL_FILE] },
             targetId: { type: 'string', nullable: true },
             title: { type: 'string' },
             rationale: { type: 'string' },

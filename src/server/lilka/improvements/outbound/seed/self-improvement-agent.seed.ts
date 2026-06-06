@@ -39,7 +39,7 @@ export class SelfImprovementAgentSeed implements OnApplicationBootstrap {
     this.logger.info('Creating Improvement Manager agent');
     await this.createAgentUseCase.execute({
       name: IMPROVEMENT_MANAGER_AGENT_NAME,
-      description: 'System agent that reviews interactions and proposes improvements to agents, skills, memories, and workflows.',
+      description: 'System agent that reviews interactions and proposes improvements to agent prompts and skills.',
       systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT,
       temperature: 0.3,
       reasoningEffort: 0.7,

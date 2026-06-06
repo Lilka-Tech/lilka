@@ -14,11 +14,14 @@ const ScopeSchema = z.object({
   scopeType: z.enum(MemoryScopeType),
   scopeId: z.uuid().nullable().optional(),
 });
+const ImprovementWritableTargetTypeSchema = z.enum([ImprovementTargetType.AGENT_PROMPT, ImprovementTargetType.SKILL_FILE]);
 
 export const QueryImprovementPoliciesSchema = ScopeSchema.partial().optional();
 export const UpdateImprovementPolicySchema = ScopeSchema.extend({
   mode: z.enum(ImprovementPolicyMode),
   inactivityTimeoutMinutes: z.number().int().positive().nullable().optional(),
+  evaluationCronExpression: z.string().min(1).nullable().optional(),
+  evaluationEnabled: z.boolean().optional(),
 });
 
 export const CreateImprovementSignalSchema = ScopeSchema.extend({
@@ -36,7 +39,7 @@ export const QueryImprovementSignalsSchema = ScopeSchema.partial()
   .optional();
 
 export const CreateImprovementProposalSchema = ScopeSchema.extend({
-  targetType: z.enum(ImprovementTargetType),
+  targetType: ImprovementWritableTargetTypeSchema,
   targetId: z.uuid().nullable().optional(),
   targetField: z.string().nullable().optional(),
   title: z.string().min(1).max(200),
@@ -66,6 +69,8 @@ export const ImprovementPolicyResponseSchema = z.object({
   scopeId: z.string().nullable(),
   mode: z.enum(ImprovementPolicyMode),
   inactivityTimeoutMinutes: z.number().nullable(),
+  evaluationCronExpression: z.string().nullable(),
+  evaluationEnabled: z.boolean(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -132,6 +137,8 @@ export function toPolicyResponse(entity: ImprovementPolicyEntity) {
     scopeId: entity.scopeId ?? null,
     mode: entity.mode,
     inactivityTimeoutMinutes: entity.inactivityTimeoutMinutes ?? 10,
+    evaluationCronExpression: entity.evaluationCronExpression ?? '*/2 * * * *',
+    evaluationEnabled: entity.evaluationEnabled ?? true,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };

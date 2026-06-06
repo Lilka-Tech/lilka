@@ -13,7 +13,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { AgentAutomationSection } from './AgentAutomationSection';
 import { AgentUsageCard } from './AgentUsageCard';
 import { AgentUsedByCard } from './AgentUsedByCard';
 import { SaveStatusLabel } from './SaveStatusLabel';
@@ -56,7 +55,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
 
-  const isAcpType = agent.type === 'acp' || agent.type === 'system';
+  const isAcpType = agent.type === 'acp' || Boolean(agent.acpCommand);
 
   const [name, setName] = useState(agent.name ?? '');
   const [emoji, setEmoji] = useState(agent.emoji ?? '');
@@ -427,7 +426,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         )}
         <AgentUsageCard agentId={agent.id} />
         <AgentUsedByCard agentId={agent.id} />
-        {agent.type === 'system' && <AgentAutomationSection agentId={agent.id} />}
       </div>
     </div>
   );

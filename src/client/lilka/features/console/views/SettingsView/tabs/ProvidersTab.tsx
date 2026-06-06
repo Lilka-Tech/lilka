@@ -107,11 +107,17 @@ export function ProvidersTab() {
 
   const handleConnect = async (providerName: string) => {
     setConnectingProvider(providerName);
+    const authWindow = window.open('about:blank', '_blank');
     try {
       const { authUrl } = await initOAuth.mutateAsync(providerName);
-      window.open(authUrl, '_blank');
+      if (authWindow) {
+        authWindow.location.href = authUrl;
+      } else {
+        window.location.href = authUrl;
+      }
       await completeOAuth.mutateAsync(providerName);
     } catch {
+      authWindow?.close();
       // Error handled by mutation state
     } finally {
       setConnectingProvider(null);
@@ -203,9 +209,7 @@ export function ProvidersTab() {
       {oauthProviders.data?.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 600 }}>Conectar via assinatura</div>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            Use modelos incluídos na sua assinatura sem precisar de uma API key separada.
-          </div>
+          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>Use modelos incluídos na sua assinatura sem precisar de uma API key separada.</div>
           {oauthProviders.data.map((op) => {
             const connection = oauthConnections.data?.find((c) => c.providerName === `${op.name}-account`);
             const isConnecting = connectingProvider === op.name;
@@ -235,12 +239,7 @@ export function ProvidersTab() {
                   {connection?.status === 'connected' ? (
                     <>
                       <Chip tone="ok">conectado</Chip>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={disconnectOAuth.isPending}
-                        onClick={() => disconnectOAuth.mutate(connection.id)}
-                      >
+                      <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
                         Desconectar
                       </Button>
                     </>
@@ -259,9 +258,7 @@ export function ProvidersTab() {
               </div>
             );
           })}
-          {completeOAuth.isError ? (
-            <InlineStatus tone="error">{completeOAuth.error?.message ?? 'Falha ao conectar conta.'}</InlineStatus>
-          ) : null}
+          {completeOAuth.isError ? <InlineStatus tone="error">{completeOAuth.error?.message ?? 'Falha ao conectar conta.'}</InlineStatus> : null}
         </div>
       ) : null}
 

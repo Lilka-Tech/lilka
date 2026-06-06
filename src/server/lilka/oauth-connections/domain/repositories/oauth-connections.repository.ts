@@ -9,6 +9,8 @@ export type OAuthConnectionCreateData = {
   providerName: string;
   accessToken: string;
   refreshToken: string;
+  idToken?: string;
+  accountId?: string;
   tokenExpiresAt?: Date;
   userEmail?: string;
   userName?: string;
@@ -39,16 +41,18 @@ export class OAuthConnectionsRepository {
       ...data,
       accessToken: encryptToken(data.accessToken),
       refreshToken: encryptToken(data.refreshToken),
+      idToken: data.idToken ? encryptToken(data.idToken) : undefined,
       status: 'connected' as OAuthConnectionStatus,
     });
     const saved = await this.repo.save(entity);
     return this.decryptEntity(saved);
   }
 
-  async updateTokens(id: string, accessToken: string, refreshToken: string, expiresAt?: Date): Promise<void> {
+  async updateTokens(id: string, accessToken: string, refreshToken: string, expiresAt?: Date, idToken?: string): Promise<void> {
     await this.repo.update(id, {
       accessToken: encryptToken(accessToken),
       refreshToken: encryptToken(refreshToken),
+      ...(idToken ? { idToken: encryptToken(idToken) } : {}),
       tokenExpiresAt: expiresAt,
       status: 'connected' as OAuthConnectionStatus,
     });
@@ -67,6 +71,7 @@ export class OAuthConnectionsRepository {
       ...entity,
       accessToken: decryptToken(entity.accessToken),
       refreshToken: decryptToken(entity.refreshToken),
+      idToken: entity.idToken ? decryptToken(entity.idToken) : undefined,
     };
   }
 }

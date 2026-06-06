@@ -16,6 +16,12 @@ export class OAuthConnectionEntity {
   @Column({ type: 'varchar' })
   refreshToken!: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  idToken?: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  accountId?: string;
+
   @Column({ type: 'datetime', nullable: true })
   tokenExpiresAt?: Date;
 

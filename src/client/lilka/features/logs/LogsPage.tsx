@@ -169,18 +169,21 @@ export function LogsPage() {
   const navigate = useNavigate();
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery({ take: 80 }, { staleTime: 15_000, retry: false });
   const conversationsQuery = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: 30_000, retry: false });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery({}, { staleTime: 30_000, retry: false });
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const conversations = useMemo(() => conversationsQuery.data ?? [], [conversationsQuery.data]);
+  const agentNames = useMemo(() => new Map((agentsQuery.data ?? []).map((agent) => [agent.id, agent.name])), [agentsQuery.data]);
 
   const timeline = useMemo<TimelineEvent[]>(() => {
     const taskEvents = tasks.flatMap((task): TimelineEvent[] => {
       const taskStatus = mapTaskStatus(task.status);
+      const taskAgentName = task.agentId ? agentNames.get(task.agentId) : null;
       const events: TimelineEvent[] = [
         {
           id: `task:${task.id}`,
-          title: formatTaskTitle(task.input, task.type),
-          subtitle: `${task.type} · ${shortId(task.id)}`,
+          title: taskAgentName ? `${taskAgentName}: ${formatTaskTitle(task.input, task.type)}` : formatTaskTitle(task.input, task.type),
+          subtitle: `${task.type}${taskAgentName ? ` · ${taskAgentName}` : ''} · ${shortId(task.id)}`,
           detail: task.output || task.stepExecutions?.at(-1)?.output || task.stepExecutions?.at(-1)?.input || 'Task sem payload registrado.',
           timestamp: toDate(task.updatedAt ?? task.createdAt),
           status: taskStatus,
@@ -190,10 +193,11 @@ export function LogsPage() {
       ];
       for (const [index, step] of (task.stepExecutions ?? []).entries()) {
         const stepStatus = mapStepStatus(step.status);
+        const stepAgentName = step.agentName ?? (step.agentId ? agentNames.get(step.agentId) : null) ?? 'Sem agente';
         events.push({
           id: `step:${task.id}:${step.stepId}:${step.attempt ?? index}`,
           title: step.stepName || 'Passo sem nome',
-          subtitle: `${step.agentName ?? 'Sem agente'} · ${shortId(task.id)}`,
+          subtitle: `${stepAgentName} · ${shortId(task.id)}`,
           detail: step.output || step.input || 'Passo sem payload registrado.',
           timestamp: toDate(step.completedAt ?? step.startedAt ?? task.updatedAt ?? task.createdAt),
           status: stepStatus,
@@ -218,7 +222,7 @@ export function LogsPage() {
     );
 
     return [...taskEvents, ...conversationEvents].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-  }, [conversations, tasks]);
+  }, [agentNames, conversations, tasks]);
 
   const visibleTimeline = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -239,7 +243,7 @@ export function LogsPage() {
     [conversations.length, tasks],
   );
 
-  const isLoading = tasksQuery.isLoading || conversationsQuery.isLoading;
+  const isLoading = tasksQuery.isLoading || conversationsQuery.isLoading || agentsQuery.isLoading;
   const hasBlockingError = tasksQuery.isError && conversationsQuery.isError;
   const hasPartialError = (tasksQuery.isError || conversationsQuery.isError) && !hasBlockingError;
   const recovery = buildLogsRecovery(tasksQuery.error, conversationsQuery.error);

@@ -93,7 +93,7 @@ export class MessagesRepository {
     return message;
   }
 
-  async createUserTaskMessage(taskId: UUID, stepId: UUID, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
+  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[]): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const result = await this.messageRepo.save({
@@ -103,7 +103,7 @@ export class MessagesRepository {
       taskId,
       task: { id: taskId },
       stepId,
-      step: { id: stepId },
+      ...(stepId ? { step: { id: stepId } } : {}),
     });
 
     this.logger.info(`Created user task message: ${result.id}`);
@@ -111,7 +111,7 @@ export class MessagesRepository {
     return result;
   }
 
-  async createAssistantTaskMessage(taskId: UUID, stepId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+  async createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult): Promise<MessageEntity> {
     const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
       `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
@@ -128,7 +128,7 @@ export class MessagesRepository {
       taskId,
       task: { id: taskId },
       stepId,
-      step: { id: stepId },
+      ...(stepId ? { step: { id: stepId } } : {}),
     });
 
     this.logger.info(`Message created: ${message.id}`);

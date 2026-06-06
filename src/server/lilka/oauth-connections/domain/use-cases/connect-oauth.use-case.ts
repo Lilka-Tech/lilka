@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { getOAuthConfig } from '../config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '../repositories/oauth-connections.repository';
 import { OAuthFlowService } from '../services/oauth-flow.service';
 import { OAuthModelDiscoveryService } from '../services/oauth-model-discovery.service';
-import { getOAuthConfig } from '../config/oauth-providers.config';
 
 @Injectable()
 export class ConnectOAuthUseCase {
@@ -27,6 +27,7 @@ export class ConnectOAuthUseCase {
 
     const tokens = await this.flowService.waitForCallback();
     const userInfo = this.extractUserInfo(tokens.idToken);
+    const accountId = this.extractAccountId(tokens.idToken) || this.extractAccountId(tokens.accessToken);
     const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : undefined;
 
     // Upsert: remove existing connection for same provider
@@ -37,6 +38,8 @@ export class ConnectOAuthUseCase {
       providerName: config.name,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
+      idToken: tokens.idToken,
+      accountId,
       tokenExpiresAt: expiresAt,
       userEmail: userInfo.email,
       userName: userInfo.name,
@@ -54,6 +57,16 @@ export class ConnectOAuthUseCase {
       return { email: payload.email, name: payload.name };
     } catch {
       return {};
+    }
+  }
+
+  private extractAccountId(token?: string): string | undefined {
+    if (!token) return undefined;
+    try {
+      const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+      return payload.chatgpt_account_id || payload['https://api.openai.com/auth']?.chatgpt_account_id || payload.organizations?.[0]?.id;
+    } catch {
+      return undefined;
     }
   }
 }

@@ -140,15 +140,17 @@ export class GenerateConversationStreamUseCase {
           agent,
           history,
           userPrompt: input.userPrompt,
+          workspaceCwd: input.context?.currentPath,
           abortSignal: input.abortSignal,
         });
       } else {
+        if (!agent.model) throw new Error(`Agent ${agent.id} has no model configured`);
         resultStream = this.aiContract.generateStream({
           agent,
           userSettings,
           parsedPrompt,
           history,
-          model: agent.model!,
+          model: agent.model,
           context: input.context,
           memoryContext,
           abortSignal: input.abortSignal,

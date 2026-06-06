@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ImprovementPolicyMode } from '@/server/shared/enums/improvements/improvement-policy-mode.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import type { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
@@ -28,6 +28,9 @@ export class CreateImprovementProposalUseCase {
   ) {}
 
   async execute(input: CreateImprovementProposalInput) {
+    if (input.targetType === 'memory') {
+      throw new BadRequestException('Memory changes must be handled by Memory Manager, not Improvement Manager');
+    }
     const policy = await this.repository.resolvePolicy({ scopeType: input.scopeType, scopeId: input.scopeId ?? null });
     const proposal = await this.repository.createProposal({
       ...input,
