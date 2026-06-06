@@ -12,8 +12,8 @@ import {
   InitOAuthFlowSchema,
   OAuthConnectionListSchema,
   OAuthSupportedProvidersSchema,
-  toOAuthConnectionResponse,
 } from '../dtos/oauth-connection.dto';
+import { OAuthConnectionFormatter } from '../formatters/oauth-connection.formatter';
 
 @Router()
 export class OAuthConnectionRouter {
@@ -23,6 +23,7 @@ export class OAuthConnectionRouter {
     private readonly connectUseCase: ConnectOAuthUseCase,
     private readonly disconnectUseCase: DisconnectOAuthUseCase,
     private readonly repo: OAuthConnectionsRepository,
+    private readonly formatter: OAuthConnectionFormatter,
   ) {}
 
   @Query({ output: OAuthSupportedProvidersSchema })
@@ -36,7 +37,7 @@ export class OAuthConnectionRouter {
   @Query({ output: OAuthConnectionListSchema })
   async oauthConnections() {
     const connections = await this.repo.findAll();
-    return connections.map(toOAuthConnectionResponse);
+    return connections.map((connection) => this.formatter.toConnectionResponse(connection));
   }
 
   @Mutation({ input: InitOAuthFlowSchema, output: InitOAuthFlowResponseSchema })
