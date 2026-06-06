@@ -21,16 +21,13 @@ export class MemoryContextService {
     const sections: string[] = [];
 
     for (const scope of scopes) {
-      const entries = await this.repository.queryMemories({
-        ...scope,
-        active: true,
-        query: input.query,
-        take: 12,
-      });
-      if (entries.length === 0) continue;
-      sections.push(
-        [`Scope: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`, ...entries.map((entry) => `- ${entry.title}: ${entry.content}`)].join('\n'),
-      );
+      const setting = await this.repository.findScopeSetting(scope);
+      if (setting?.enabled === false) continue;
+      const profile = await this.repository.findProfile(scope);
+      if (!profile?.active || !profile.content.trim()) continue;
+      const lines = [`Scope: ${scope.scopeType}${scope.scopeId ? `/${scope.scopeId}` : ''}`];
+      lines.push(`Principal: ${profile.content.trim()}`);
+      sections.push(lines.join('\n'));
     }
 
     if (sections.length === 0) return '';
@@ -43,8 +40,6 @@ export class MemoryContextService {
       input.projectId ? { scopeType: MemoryScopeType.PROJECT, scopeId: input.projectId } : null,
       input.agencyId ? { scopeType: MemoryScopeType.AGENCY, scopeId: input.agencyId } : null,
       input.agentId ? { scopeType: MemoryScopeType.AGENT, scopeId: input.agentId } : null,
-      input.skillId ? { scopeType: MemoryScopeType.SKILL, scopeId: input.skillId } : null,
-      input.conversationId ? { scopeType: MemoryScopeType.CONVERSATION, scopeId: input.conversationId } : null,
     ];
     return scopes.filter((scope): scope is MemoryScope => Boolean(scope));
   }

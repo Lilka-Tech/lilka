@@ -4,6 +4,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig, type OAuthProviderConfig } from '../config/oauth-providers.config';
 
+const CALLBACK_PATH = '/auth/callback';
+const CALLBACK_PORTS = [1455, 1457] as const;
+const CODEX_ORIGINATOR = 'codex_cli_rs';
+
 export type OAuthTokens = {
   accessToken: string;
   refreshToken: string;
@@ -14,6 +18,7 @@ export type OAuthTokens = {
 type PendingFlow = {
   config: OAuthProviderConfig;
   codeVerifier: string;
+  state: string;
   redirectUri: string;
   server: Server;
   resolve: (tokens: OAuthTokens) => void;
@@ -43,7 +48,8 @@ export class OAuthFlowService {
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
 
     const { port, server } = await this.startLoopbackServer();
-    const redirectUri = `http://127.0.0.1:${port}/callback`;
+    const redirectUri = `http://localhost:${port}${CALLBACK_PATH}`;
+    const state = randomBytes(32).toString('base64url');
 
     const params = new URLSearchParams([
       ['response_type', 'code'],
@@ -52,7 +58,10 @@ export class OAuthFlowService {
       ['scope', config.scopes.join(' ')],
       ['code_challenge', codeChallenge],
       ['code_challenge_method', 'S256'],
-      ['state', randomBytes(16).toString('hex')],
+      ['id_token_add_organizations', 'true'],
+      ['codex_cli_simplified_flow', 'true'],
+      ['state', state],
+      ['originator', CODEX_ORIGINATOR],
     ]);
 
     const authUrl = `${config.authorizeUrl}?${params}`;
@@ -60,6 +69,7 @@ export class OAuthFlowService {
     this.pendingFlow = {
       config,
       codeVerifier,
+      state,
       redirectUri,
       server,
       resolve: () => {},
@@ -92,33 +102,52 @@ export class OAuthFlowService {
   }
 
   private async startLoopbackServer(): Promise<{ port: number; server: Server }> {
-    return new Promise((resolve) => {
+    for (const port of CALLBACK_PORTS) {
+      try {
+        const server = await this.listenOnPort(port);
+        return { port, server };
+      } catch (err) {
+        this.logger.warn(`OAuth callback port ${port} unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    throw new Error(`OAuth callback ports unavailable: ${CALLBACK_PORTS.join(', ')}`);
+  }
+
+  private listenOnPort(port: number): Promise<Server> {
+    return new Promise((resolve, reject) => {
       const server = createServer((req, res) => this.handleCallback(req, res));
-      server.listen(0, '127.0.0.1', () => {
-        const addr = server.address();
-        const port = typeof addr === 'object' && addr ? addr.port : 0;
-        resolve({ port, server });
+      const onError = (err: Error) => {
+        server.close();
+        reject(err);
+      };
+
+      server.once('error', onError);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', onError);
+        resolve(server);
       });
     });
   }
 
   private async handleCallback(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!this.pendingFlow || !req.url?.startsWith('/callback')) {
+    if (!this.pendingFlow || !req.url?.startsWith(CALLBACK_PATH)) {
       res.writeHead(404);
       res.end();
       return;
     }
 
-    const url = new URL(req.url, `http://127.0.0.1`);
+    const url = new URL(req.url, 'http://localhost');
     const code = url.searchParams.get('code');
+    const state = url.searchParams.get('state');
     const error = url.searchParams.get('error');
     const flow = this.pendingFlow;
 
-    if (error || !code) {
+    if (error || !code || state !== flow.state) {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end('<html><body><h1>Authentication failed</h1><p>You can close this window.</p></body></html>');
       flow.server.close();
-      flow.reject(new Error(error || 'No authorization code received'));
+      flow.reject(new Error(error || (state !== flow.state ? 'Invalid OAuth state received' : 'No authorization code received')));
       this.clearPendingFlow(flow);
       return;
     }
@@ -162,9 +191,15 @@ export class OAuthFlowService {
     }
 
     const data = (await response.json()) as Record<string, unknown>;
+    if (typeof data.access_token !== 'string' || !data.access_token) {
+      throw new Error('Token exchange response did not include an access token');
+    }
+    if (typeof data.refresh_token !== 'string' || !data.refresh_token) {
+      throw new Error('Token exchange response did not include a refresh token');
+    }
     return {
-      accessToken: data.access_token as string,
-      refreshToken: data.refresh_token as string,
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
       expiresIn: data.expires_in as number | undefined,
       idToken: data.id_token as string | undefined,
     };

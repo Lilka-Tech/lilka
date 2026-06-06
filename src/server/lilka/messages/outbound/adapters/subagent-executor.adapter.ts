@@ -173,7 +173,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       presencePenalty: parentAgent?.presencePenalty ?? userSettings?.defaultPresencePenalty,
       frequencyPenalty: parentAgent?.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
       abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
-      model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
+      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
       ...(parentAgent?.reasoningEffort != null
         ? {
             providerOptions: {

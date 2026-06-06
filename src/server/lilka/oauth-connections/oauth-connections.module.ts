@@ -24,6 +24,6 @@ import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter
     OAuthConnectionRouter,
     OAuthProviderAdapter,
   ],
-  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService],
+  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService, OAuthModelDiscoveryService],
 })
 export class OAuthConnectionsModule {}

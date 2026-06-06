@@ -11,10 +11,10 @@ export type OAuthProviderConfig = {
 export const OPENAI_OAUTH_CONFIG: OAuthProviderConfig = {
   name: 'openai-account',
   displayName: 'OpenAI (Account)',
-  authorizeUrl: 'https://auth.openai.com/authorize',
+  authorizeUrl: 'https://auth.openai.com/oauth/authorize',
   tokenUrl: 'https://auth.openai.com/oauth/token',
   clientId: 'app_EMoamEEZ73f0CkXaXp7hrann',
-  scopes: ['openid', 'profile', 'email'],
+  scopes: ['openid', 'profile', 'email', 'offline_access', 'api.connectors.read', 'api.connectors.invoke'],
   codexBaseUrl: 'https://chatgpt.com/backend-api/codex',
 };
 

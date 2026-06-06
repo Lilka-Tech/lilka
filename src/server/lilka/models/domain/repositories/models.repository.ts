@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { EntityManager, In, Repository } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ModelEntity } from '../entities/model.entity';
 
 export type ModelCreatePayload = {
@@ -27,6 +28,13 @@ export type ModelCapabilityData = {
   outputModalities: string[];
 };
 
+export type AccountModelSyncData = {
+  id: string;
+  contextWindow?: number | null;
+  supportsTools?: boolean;
+  supportsStreaming?: boolean;
+};
+
 export type ModelTransactionalRepository = {
   findByProvider(providerId: string): Promise<ModelEntity[]>;
   createAndSave(data: ModelCreatePayload): Promise<ModelEntity>;
@@ -38,6 +46,8 @@ export class ModelsRepository {
   constructor(
     @InjectRepository(ModelEntity)
     private readonly repo: Repository<ModelEntity>,
+    @InjectRepository(ProviderEntity)
+    private readonly providerRepo: Repository<ProviderEntity>,
     @InjectPinoLogger(ModelsRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -179,5 +189,52 @@ export class ModelsRepository {
     this.logger.info(`Model with name ${name} ${result ? 'found' : 'not found'}`);
 
     return result;
+  }
+
+  async syncAccountProviderModels(providerName: string, baseUrl: string, models: AccountModelSyncData[]): Promise<void> {
+    if (models.length === 0) return;
+
+    this.logger.info(`Syncing ${models.length} account models for provider ${providerName}`);
+
+    let provider = await this.providerRepo.findOne({ where: { name: providerName } });
+    if (!provider) {
+      provider = await this.providerRepo.save(
+        this.providerRepo.create({
+          name: providerName,
+          baseUrl,
+        }),
+      );
+      this.logger.info(`Created OAuth account provider ${providerName}`);
+    } else if (provider.baseUrl !== baseUrl) {
+      await this.providerRepo.update(provider.id, { baseUrl });
+      provider.baseUrl = baseUrl;
+    }
+
+    const existing = await this.repo.find({ where: { provider: { id: provider.id as UUID } }, relations: ['provider'] });
+    const existingByName = new Map(existing.map((model) => [model.name, model]));
+
+    for (const accountModel of models) {
+      const current = existingByName.get(accountModel.id);
+      const data = {
+        provider: { id: provider.id } as ModelEntity['provider'],
+        name: accountModel.id,
+        supportsTools: accountModel.supportsTools ?? true,
+        supportsStreaming: accountModel.supportsStreaming ?? true,
+        contextWindow: accountModel.contextWindow ?? undefined,
+      };
+
+      if (!current) {
+        await this.repo.save(this.repo.create(data));
+        continue;
+      }
+
+      await this.repo.update(current.id, {
+        supportsTools: data.supportsTools,
+        supportsStreaming: data.supportsStreaming,
+        contextWindow: data.contextWindow,
+      });
+    }
+
+    this.logger.info(`Account models for provider ${providerName} synced`);
   }
 }

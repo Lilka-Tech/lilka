@@ -19,7 +19,7 @@ export class OAuthTokenRefreshService {
     try {
       const tokens = await this.refreshTokens(connection);
       const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : undefined;
-      await this.repo.updateTokens(connection.id, tokens.accessToken, tokens.refreshToken, expiresAt);
+      await this.repo.updateTokens(connection.id, tokens.accessToken, tokens.refreshToken, expiresAt, tokens.idToken);
       return tokens.accessToken;
     } catch (err) {
       this.logger.error(`Refresh failed for ${connection.providerName}: ${err}`);
@@ -37,11 +37,11 @@ export class OAuthTokenRefreshService {
     const config = getOAuthConfig(connection.providerName.replace('-account', ''));
     if (!config) throw new Error(`No OAuth config for ${connection.providerName}`);
 
-    const body = new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: connection.refreshToken,
-      client_id: config.clientId,
-    });
+    const body = new URLSearchParams([
+      ['grant_type', 'refresh_token'],
+      ['refresh_token', connection.refreshToken],
+      ['client_id', config.clientId],
+    ]);
 
     const response = await fetch(config.tokenUrl, {
       method: 'POST',
@@ -57,6 +57,7 @@ export class OAuthTokenRefreshService {
     return {
       accessToken: data.access_token as string,
       refreshToken: (data.refresh_token as string) || connection.refreshToken,
+      idToken: data.id_token as string | undefined,
       expiresIn: data.expires_in as number | undefined,
     };
   }

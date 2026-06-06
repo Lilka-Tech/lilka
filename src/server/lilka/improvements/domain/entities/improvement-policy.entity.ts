@@ -27,6 +27,12 @@ export class ImprovementPolicyEntity {
   @ZodColumn({ type: 'int', nullable: true, default: 10 }, z.number().int().positive().nullable().optional().default(10))
   inactivityTimeoutMinutes?: number | null;
 
+  @ZodColumn({ type: 'varchar', nullable: true, default: '*/2 * * * *' }, z.string().nullable().optional().default('*/2 * * * *'))
+  evaluationCronExpression?: string | null;
+
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  evaluationEnabled!: boolean;
+
   @CreateDateColumn()
   createdAt!: Date;
 

@@ -4,6 +4,7 @@ export type TaskStepMessageContext = {
   description?: string | null;
   agentId: string;
   agentName?: string | null;
+  agencyId?: string | null;
 };
 
 export abstract class StepContextContract {

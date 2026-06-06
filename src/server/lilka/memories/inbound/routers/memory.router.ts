@@ -3,9 +3,11 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import { CreateMemoryUseCase } from '../../domain/use-cases/create-memory.use-case';
 import { QueryMemoriesUseCase } from '../../domain/use-cases/query-memories.use-case';
+import { QueryMemoryProfilesUseCase } from '../../domain/use-cases/query-memory-profiles.use-case';
 import { QueryMemoryScopeSettingsUseCase } from '../../domain/use-cases/query-memory-scope-settings.use-case';
 import { UpdateMemoryUseCase } from '../../domain/use-cases/update-memory.use-case';
 import { UpdateMemoryScopeSettingUseCase } from '../../domain/use-cases/update-memory-scope-setting.use-case';
+import { UpsertMemoryProfileUseCase } from '../../domain/use-cases/upsert-memory-profile.use-case';
 import {
   type BuildMemoryContextInput,
   BuildMemoryContextResponseSchema,
@@ -13,14 +15,20 @@ import {
   type CreateMemoryInput,
   CreateMemorySchema,
   MemoryListResponseSchema,
+  MemoryProfileListResponseSchema,
+  MemoryProfileResponseSchema,
   MemoryResponseSchema,
   MemoryScopeSettingListResponseSchema,
   MemoryScopeSettingResponseSchema,
   type QueryMemoriesInput,
   QueryMemoriesSchema,
+  type QueryMemoryProfilesInput,
+  QueryMemoryProfilesSchema,
   type QueryMemoryScopeSettingsInput,
   QueryMemoryScopeSettingsSchema,
   toMemoryListResponse,
+  toMemoryProfileListResponse,
+  toMemoryProfileResponse,
   toMemoryResponse,
   toMemoryScopeSettingListResponse,
   toMemoryScopeSettingResponse,
@@ -28,6 +36,8 @@ import {
   UpdateMemorySchema,
   type UpdateMemoryScopeSettingInput,
   UpdateMemoryScopeSettingSchema,
+  type UpsertMemoryProfileInput,
+  UpsertMemoryProfileSchema,
 } from '../dtos/memory.dto';
 
 @Router()
@@ -37,6 +47,8 @@ export class MemoryRouter {
     private readonly logger: PinoLogger,
     private readonly queryMemoryScopeSettingsUseCase: QueryMemoryScopeSettingsUseCase,
     private readonly updateMemoryScopeSettingUseCase: UpdateMemoryScopeSettingUseCase,
+    private readonly queryMemoryProfilesUseCase: QueryMemoryProfilesUseCase,
+    private readonly upsertMemoryProfileUseCase: UpsertMemoryProfileUseCase,
     private readonly queryMemoriesUseCase: QueryMemoriesUseCase,
     private readonly createMemoryUseCase: CreateMemoryUseCase,
     private readonly updateMemoryUseCase: UpdateMemoryUseCase,
@@ -48,6 +60,20 @@ export class MemoryRouter {
     this.logger.info(`Querying memory scope settings ${JSON.stringify(input ?? {})}`);
     const settings = await this.queryMemoryScopeSettingsUseCase.execute(input);
     return toMemoryScopeSettingListResponse(settings);
+  }
+
+  @Query({ input: QueryMemoryProfilesSchema, output: MemoryProfileListResponseSchema })
+  async queryProfiles(@Input() input?: QueryMemoryProfilesInput) {
+    this.logger.info(`Querying memory profiles ${JSON.stringify(input ?? {})}`);
+    const profiles = await this.queryMemoryProfilesUseCase.execute(input);
+    return toMemoryProfileListResponse(profiles);
+  }
+
+  @Mutation({ input: UpsertMemoryProfileSchema, output: MemoryProfileResponseSchema })
+  async upsertProfile(@Input() input: UpsertMemoryProfileInput) {
+    this.logger.info(`Upserting memory profile ${JSON.stringify({ scopeType: input.scopeType, scopeId: input.scopeId })}`);
+    const profile = await this.upsertMemoryProfileUseCase.execute(input);
+    return toMemoryProfileResponse(profile);
   }
 
   @Mutation({ input: UpdateMemoryScopeSettingSchema, output: MemoryScopeSettingResponseSchema })

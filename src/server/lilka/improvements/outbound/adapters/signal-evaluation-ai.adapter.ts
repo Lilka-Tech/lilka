@@ -9,8 +9,9 @@ export class SignalEvaluationAiAdapter implements SignalEvaluationAiContract {
   constructor(private readonly aiPort: AiPort) {}
 
   async run(input: RunSignalEvaluationInput): Promise<void> {
+    const model = await this.aiPort.getModelInstanceAsync(input.config.model as AiModelConfig);
     const result = streamText({
-      model: this.aiPort.getModelInstance(input.config.model as AiModelConfig),
+      model,
       system: input.config.systemPrompt,
       messages: [{ role: 'user', content: input.userPrompt }],
       tools: input.tools as ToolSet,

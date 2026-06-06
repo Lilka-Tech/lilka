@@ -28,9 +28,10 @@ import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchem
 import { QueryImprovementPoliciesSchema, ImprovementPolicyListResponseSchema, UpdateImprovementPolicySchema, ImprovementPolicyResponseSchema, CreateImprovementSignalSchema, ImprovementSignalResponseSchema, QueryImprovementSignalsSchema, ImprovementSignalListResponseSchema, CreateImprovementProposalSchema, ImprovementProposalResponseSchema, QueryImprovementProposalsSchema, ImprovementProposalListResponseSchema, ProposalIdSchema, QueryImprovementRevisionsSchema, ImprovementRevisionListResponseSchema } from "../../../server/lilka/improvements/inbound/routers/../dtos/improvement.dto";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
-import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, QueryMemoryProfilesSchema, MemoryProfileListResponseSchema, UpsertMemoryProfileSchema, MemoryProfileResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { SubscriptionConversationStreamInput, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, TaskMessageStreamEventSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
+import { OAuthSupportedProvidersSchema, OAuthConnectionListSchema, InitOAuthFlowSchema, InitOAuthFlowResponseSchema, CompleteOAuthFlowSchema, CompleteOAuthFlowResponseSchema, DisconnectOAuthSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { QueryExportInput, QueryExportOutput, MutationImportPackageInput, MutationImportPackageOutput, MutationValidatePackageInput, MutationValidatePackageOutput } from "../../../server/lilka/packages/inbound/routers/../dtos/package.dto";
 import { ProjectListResponseSchema, QueryProjectByIdInput, ProjectDetailResponseSchema, MutationCreateProjectInput, MutationUpdateProjectInput, MutationDeleteProjectInput, DeleteProjectResponseSchema, MutationLinkAgentInput, MutationUnlinkAgentInput, MutationLinkAgencyInput, MutationUnlinkAgencyInput, MutationAddConversationInput, MutationRemoveConversationInput, SaveRemoteProjectsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { ProviderListResponseSchema, QueryProviderByIdSchema, ProviderResponseSchema, CreateProviderSchema, UpdateProviderSchema, DeleteProviderSchema, DeleteProviderResponseSchema, SyncAllModelsResultSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
@@ -380,6 +381,14 @@ const appRouter = t.router({
       .input(QueryMemoryScopeSettingsSchema)
       .output(MemoryScopeSettingListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryProfiles: publicProcedure
+      .input(QueryMemoryProfilesSchema)
+      .output(MemoryProfileListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    upsertProfile: publicProcedure
+      .input(UpsertMemoryProfileSchema)
+      .output(MemoryProfileResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateScopeSettings: publicProcedure
       .input(UpdateMemoryScopeSettingSchema)
       .output(MemoryScopeSettingResponseSchema)
@@ -436,6 +445,25 @@ const appRouter = t.router({
     deleteModel: publicProcedure
       .input(DeleteModelSchema)
       .output(z.object({ success: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  oAuthConnectionRouter: t.router({
+    oauthSupportedProviders: publicProcedure
+      .output(OAuthSupportedProvidersSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    oauthConnections: publicProcedure
+      .output(OAuthConnectionListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    initOAuthFlow: publicProcedure
+      .input(InitOAuthFlowSchema)
+      .output(InitOAuthFlowResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    completeOAuthFlow: publicProcedure
+      .input(CompleteOAuthFlowSchema)
+      .output(CompleteOAuthFlowResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    disconnectOAuth: publicProcedure
+      .input(DisconnectOAuthSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   packageRouter: t.router({

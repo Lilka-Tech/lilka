@@ -5,7 +5,8 @@ import { ImprovementRepository } from '../repositories/improvement.repository';
 export class QueryImprovementProposalsUseCase {
   constructor(private readonly repository: ImprovementRepository) {}
 
-  execute(input?: Parameters<ImprovementRepository['queryProposals']>[0]) {
-    return this.repository.queryProposals(input);
+  async execute(input?: Parameters<ImprovementRepository['queryProposals']>[0]) {
+    const proposals = await this.repository.queryProposals(input);
+    return proposals.filter((proposal) => proposal.targetType !== 'memory');
   }
 }

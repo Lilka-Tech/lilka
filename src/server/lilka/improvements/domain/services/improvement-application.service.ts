@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentImprovementTargetContract, MemoryImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
+import { AgentImprovementTargetContract, SkillFileImprovementTargetContract } from '../contracts/improvement-targets.contract';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { ImprovementRepository } from '../repositories/improvement.repository';
 
@@ -12,7 +12,6 @@ export class ImprovementApplicationService {
     private readonly repository: ImprovementRepository,
     private readonly agentTargets: AgentImprovementTargetContract,
     private readonly skillFileTargets: SkillFileImprovementTargetContract,
-    private readonly memoryTargets: MemoryImprovementTargetContract,
   ) {}
 
   async apply(proposal: ImprovementProposalEntity, appliedBy: 'auto' | 'user') {
@@ -47,15 +46,10 @@ export class ImprovementApplicationService {
       const file = await this.skillFileTargets.findById(proposal.targetId);
       return file ? { id: file.id, path: file.path, content: file.content } : null;
     }
-    if (proposal.targetType === ImprovementTargetType.MEMORY) {
-      if (!proposal.targetId) return null;
-      const memory = await this.memoryTargets.findById(proposal.targetId);
-      return memory ? this.toMemorySnapshot(memory) : null;
-    }
     return null;
   }
 
-  private async applyTarget(proposal: ImprovementProposalEntity): Promise<MemorySnapshot> {
+  private async applyTarget(proposal: ImprovementProposalEntity): Promise<ImprovementSnapshot> {
     const change = proposal.proposedChange;
     if (proposal.targetType === ImprovementTargetType.AGENT_PROMPT) {
       const systemPrompt = this.requiredString(change.systemPrompt, 'systemPrompt');
@@ -72,37 +66,10 @@ export class ImprovementApplicationService {
       return { id: file.id, path: file.path, content: file.content };
     }
 
-    if (proposal.targetType === ImprovementTargetType.MEMORY) {
-      if (proposal.targetId) {
-        const update = { id: proposal.targetId } as Parameters<MemoryImprovementTargetContract['update']>[0];
-        if (typeof change.title === 'string') update.title = change.title;
-        if (typeof change.content === 'string') update.content = change.content;
-        if (Array.isArray(change.tags)) update.tags = change.tags.filter((tag): tag is string => typeof tag === 'string');
-        if ('metadata' in change) update.metadata = this.objectOrNull(change.metadata);
-
-        const memory = await this.memoryTargets.update({
-          ...update,
-        });
-        return this.toMemorySnapshot(memory);
-      }
-
-      const memory = await this.memoryTargets.create({
-        scopeType: proposal.scopeType,
-        scopeId: proposal.scopeId ?? null,
-        title: this.requiredString(change.title, 'title'),
-        content: this.requiredString(change.content, 'content'),
-        memoryStrategyId: typeof change.memoryStrategyId === 'string' ? (change.memoryStrategyId as UUID) : null,
-        tags: Array.isArray(change.tags) ? change.tags.filter((tag): tag is string => typeof tag === 'string') : null,
-        metadata: this.objectOrNull(change.metadata),
-        source: `improvement:${proposal.id}`,
-      });
-      return this.toMemorySnapshot(memory);
-    }
-
     throw new BadRequestException(`Unsupported improvement target: ${proposal.targetType}`);
   }
 
-  private resolveRevisionTargetId(proposal: ImprovementProposalEntity, afterSnapshot: MemorySnapshot): UUID | null {
+  private resolveRevisionTargetId(proposal: ImprovementProposalEntity, afterSnapshot: ImprovementSnapshot): UUID | null {
     return proposal.targetId ?? (typeof afterSnapshot.id === 'string' ? afterSnapshot.id : null);
   }
 
@@ -110,52 +77,11 @@ export class ImprovementApplicationService {
     if (typeof value !== 'string' || value.trim().length === 0) throw new BadRequestException(`proposedChange.${field} is required`);
     return value;
   }
-
-  private objectOrNull(value: unknown): Record<string, unknown> | null | undefined {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
-    if (typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
-    return null;
-  }
-
-  private toMemorySnapshot(memory: {
-    id: UUID;
-    scopeType: string;
-    scopeId?: UUID | null;
-    memoryStrategyId?: UUID | null;
-    title: string;
-    content: string;
-    tags?: string[] | null;
-    metadata?: Record<string, unknown> | null;
-    active?: boolean;
-    source?: string | null;
-  }): MemorySnapshot {
-    return {
-      id: memory.id,
-      scopeType: memory.scopeType,
-      scopeId: memory.scopeId ?? null,
-      memoryStrategyId: memory.memoryStrategyId ?? null,
-      title: memory.title,
-      content: memory.content,
-      tags: memory.tags ?? null,
-      metadata: memory.metadata ?? null,
-      active: memory.active ?? true,
-      source: memory.source ?? null,
-    };
-  }
 }
 
-type MemorySnapshot = {
+type ImprovementSnapshot = {
   id: UUID;
-  scopeType?: string;
-  scopeId?: UUID | null;
-  memoryStrategyId?: UUID | null;
-  title?: string;
-  content?: string;
-  tags?: string[] | null;
-  metadata?: Record<string, unknown> | null;
-  active?: boolean;
-  source?: string | null;
   systemPrompt?: string | null;
   path?: string;
+  content?: string;
 };

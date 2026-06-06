@@ -32,6 +32,19 @@ const TABS: TopBarTabDef[] = [
   { id: 'runs', label: 'Execuções', icon: 'List' },
 ];
 
+const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch']);
+
+function getAgentRoleLabel(agent: AgentResponse): string {
+  if (agent.type === 'system') return 'sistema';
+  if (agent.type === 'acp') return 'ACP';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name)) return 'Lilka';
+  return 'usuário';
+}
+
+function isProtectedAgent(agent: AgentResponse): boolean {
+  return agent.type === 'system' || LILKA_ASSISTANT_NAMES.has(agent.name);
+}
+
 const titleStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -114,6 +127,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
     },
   });
   const saveLabel = saveController.status === 'saving' ? 'Salvando...' : saveController.status === 'saved' ? 'Salvo' : 'Salvar alterações';
+  const protectedAgent = isProtectedAgent(agent);
 
   const handleDuplicate = () => {
     duplicateAgent.mutate(buildAgentDuplicateInput(agent));
@@ -129,9 +143,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
             <div style={titleTextStyle}>
               <div style={titleNameRowStyle}>
                 <div style={titleNameStyle}>{agent.name}</div>
-                {agent.type === 'system' && <Chip>sistema</Chip>}
-                {agent.type === 'acp' && <Chip>ACP</Chip>}
-                {agent.type === 'internal' && <Chip>v1</Chip>}
+                <Chip>{getAgentRoleLabel(agent)}</Chip>
               </div>
               <div style={titleDescriptionStyle}>{agent.description || 'Sem descrição configurada.'}</div>
             </div>
@@ -144,7 +156,7 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
           <div style={topBarRightStyle}>
             <div style={headerStatsStyle}>
               <Stat label="skills" value={(agent.skills ?? []).length} />
-              <Stat label="ferramentas" value={(agent.toolPermissions ?? []).length} />
+              <Stat label="ferramentas" value={(agent.toolCallPermissions ?? []).length} />
               <Stat label="modelo" value={agent.model?.name ?? 'Sem modelo'} />
             </div>
             <div style={actionGroupStyle}>
@@ -161,8 +173,12 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
               <Button
                 size="sm"
                 leftIcon={<Icon name="Copy" size="sm" />}
-                disabled={duplicateAgent.isPending}
-                title={duplicateAgent.error?.message ?? 'Cria uma cópia editável deste agente'}
+                disabled={duplicateAgent.isPending || protectedAgent}
+                title={
+                  protectedAgent
+                    ? 'Built-ins e agentes de sistema não são duplicados por este fluxo.'
+                    : (duplicateAgent.error?.message ?? 'Cria uma cópia editável deste agente')
+                }
                 onClick={handleDuplicate}
               >
                 {duplicateAgent.isPending ? 'Duplicando...' : 'Duplicar'}
@@ -170,8 +186,8 @@ export function AgentConfigView({ agent, onSelectAgent, onOpenSkills, onRequestD
               <Button
                 size="sm"
                 leftIcon={<Icon name="Trash" size="sm" />}
-                disabled={isDeleting || !onRequestDelete}
-                title="Excluir agente"
+                disabled={isDeleting || !onRequestDelete || protectedAgent}
+                title={protectedAgent ? 'Built-ins e agentes de sistema não podem ser excluídos pela tela comum.' : 'Excluir agente'}
                 onClick={() => onRequestDelete?.(agent)}
               >
                 {isDeleting ? 'Excluindo...' : 'Excluir'}

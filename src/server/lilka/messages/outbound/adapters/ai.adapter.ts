@@ -91,7 +91,7 @@ export class AiAdapter implements AiContract {
     );
     const message = this.toModelMessages(parsedPrompt, historyWindow);
 
-    const result = this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
+    const result = await this.buildStreamResult(settings, message, model, tools, systemPrompt, providerOptions);
     this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
 
     const state = this.aiStreamMapper.createState();
@@ -117,7 +117,7 @@ export class AiAdapter implements AiContract {
         maxOutputTokens: 32,
         abortSignal: this.buildAbortSignal(params.userSettings.defaultTimeout, params.abortSignal),
       },
-      model: this.aiPort.getModelInstance(this.toAiModelConfig(params.model)),
+      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(params.model)),
       systemPrompt: 'Crie um titulo curto e direto para esta conversa. Responda apenas o titulo, sem aspas, sem pontuação extra.',
       messages: [{ role: 'user', content: params.userPrompt }],
       tools: {},
@@ -190,7 +190,7 @@ export class AiAdapter implements AiContract {
     return yield* stream;
   }
 
-  private buildStreamResult(
+  private async buildStreamResult(
     settings: CallSettings,
     message: ModelMessage[],
     model: ModelEntity,
@@ -200,7 +200,7 @@ export class AiAdapter implements AiContract {
   ) {
     return this.aiStreamMapper.buildStreamResult({
       settings,
-      model: this.aiPort.getModelInstance(this.toAiModelConfig(model)),
+      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
       providerOptions,
       systemPrompt,
       messages: message,

@@ -4,6 +4,7 @@ import { type FindOptionsWhere, type QueryDeepPartialEntity, Repository } from '
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryEntryEntity } from '../entities/memory-entry.entity';
+import { MemoryProfileEntity } from '../entities/memory-profile.entity';
 import { MemoryScopeSettingEntity } from '../entities/memory-scope-setting.entity';
 
 export type MemoryScope = {
@@ -16,21 +17,24 @@ export class MemoryRepository {
   constructor(
     @InjectRepository(MemoryEntryEntity)
     private readonly memoryRepo: Repository<MemoryEntryEntity>,
+    @InjectRepository(MemoryProfileEntity)
+    private readonly profileRepo: Repository<MemoryProfileEntity>,
     @InjectRepository(MemoryScopeSettingEntity)
     private readonly settingRepo: Repository<MemoryScopeSettingEntity>,
   ) {}
 
   queryMemories(input: MemoryScope & { active?: boolean; query?: string; search?: string; take?: number }): Promise<MemoryEntryEntity[]> {
     const searchTerm = input.query ?? input.search;
-    return this.memoryRepo
+    const query = this.memoryRepo
       .createQueryBuilder('memory')
       .where('memory.scopeType = :scopeType', { scopeType: input.scopeType })
       .andWhere(input.scopeId === null || input.scopeId === undefined ? 'memory.scopeId IS NULL' : 'memory.scopeId = :scopeId', { scopeId: input.scopeId })
       .andWhere(input.active === undefined ? '1 = 1' : 'memory.active = :active', { active: input.active })
       .andWhere(searchTerm ? '(memory.title LIKE :query OR memory.content LIKE :query)' : '1 = 1', { query: `%${searchTerm}%` })
-      .orderBy('memory.updatedAt', 'DESC')
-      .take(input.take ?? 50)
-      .getMany();
+      .orderBy('memory.updatedAt', 'DESC');
+
+    if (input.take) query.take(input.take);
+    return query.getMany();
   }
 
   findMemoryById(id: UUID): Promise<MemoryEntryEntity | null> {
@@ -48,6 +52,37 @@ export class MemoryRepository {
 
   async deleteMemory(id: UUID): Promise<void> {
     await this.memoryRepo.delete(id);
+  }
+
+  findProfile(scope: MemoryScope): Promise<MemoryProfileEntity | null> {
+    return this.profileRepo.findOne({
+      where: { scopeType: scope.scopeType, scopeId: scope.scopeId ?? null } as FindOptionsWhere<MemoryProfileEntity>,
+    });
+  }
+
+  queryProfiles(input?: Partial<MemoryScope>): Promise<MemoryProfileEntity[]> {
+    return this.profileRepo.find({
+      where: {
+        ...(input?.scopeType ? { scopeType: input.scopeType } : {}),
+        ...(input?.scopeId !== undefined ? { scopeId: input.scopeId ?? null } : {}),
+      } as FindOptionsWhere<MemoryProfileEntity>,
+      order: { updatedAt: 'DESC' },
+    });
+  }
+
+  async upsertProfile(data: Partial<MemoryProfileEntity> & MemoryScope): Promise<MemoryProfileEntity> {
+    const existing = await this.findProfile(data);
+    if (existing) {
+      await this.profileRepo.update(existing.id, {
+        content: data.content ?? existing.content,
+        active: data.active ?? existing.active,
+        source: data.source === undefined ? existing.source : data.source,
+        updatedBy: data.updatedBy === undefined ? existing.updatedBy : data.updatedBy,
+        version: existing.version + 1,
+      } as QueryDeepPartialEntity<MemoryProfileEntity>);
+      return (await this.profileRepo.findOneBy({ id: existing.id })) as MemoryProfileEntity;
+    }
+    return this.profileRepo.save(this.profileRepo.create({ ...data, scopeId: data.scopeId ?? null, content: data.content ?? '', active: data.active ?? true }));
   }
 
   findScopeSetting(scope: MemoryScope): Promise<MemoryScopeSettingEntity | null> {

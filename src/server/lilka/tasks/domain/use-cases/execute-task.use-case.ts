@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { AgencyContract } from '../contracts/agency.contract';
 import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
@@ -14,6 +15,7 @@ import { TaskAbortRegistryService } from '../services/task-abort-registry.servic
 import { TaskDependencyService } from '../services/task-dependency.service';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
+import { accumulateStepUsage } from '../services/task-usage.helper';
 import type { AgentVersionSnapshot, TaskUpdatePayload } from '../types/task.types';
 import type { ExecutableAgencyStep, ExecutionRuntime } from './types';
 
@@ -130,6 +132,7 @@ export class ExecuteTaskUseCase {
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
   ): Promise<string> {
+    if (task.type === TaskType.AGENT) return this.runAgentExecution(task, usage, abortSignal);
     if (!task.agencyId) throw new Error(`Task ${task.id} has no agencyId`);
 
     const agency = await this.agencyService.queryAgencyById(task.agencyId);
@@ -170,6 +173,62 @@ export class ExecuteTaskUseCase {
       await persist({ stepExecutions });
     }
     return finalOutput;
+  }
+
+  private async runAgentExecution(
+    task: TaskEntity,
+    usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
+    abortSignal: AbortSignal,
+  ): Promise<string> {
+    if (!task.agentId) throw new Error(`Agent task ${task.id} has no agentId`);
+    const startedAt = new Date().toISOString();
+    const stepId = `agent:${task.agentId}`;
+    const stepExecutions: NonNullable<TaskEntity['stepExecutions']> = [
+      ...(task.stepExecutions ?? []),
+      {
+        stepId,
+        stepName: 'Agent task',
+        agentId: task.agentId,
+        agentName: null,
+        input: task.input ?? '',
+        status: 'running',
+        attempt: 1,
+        startedAt,
+      },
+    ];
+    await this.repo.update({ id: task.id, stepExecutions });
+
+    try {
+      const result = await this.messageService.generateStepMessage({
+        taskId: task.id,
+        stepId: null,
+        agentId: task.agentId,
+        stepName: 'Agent task',
+        input: task.input ?? '',
+        inputSource: 'user-input',
+        context: task.context ?? undefined,
+        abortSignal,
+      });
+      accumulateStepUsage(result.usage, usage);
+
+      stepExecutions[stepExecutions.length - 1] = {
+        ...stepExecutions[stepExecutions.length - 1],
+        output: result.output,
+        status: 'completed',
+        completedAt: new Date().toISOString(),
+      };
+      await this.repo.update({ id: task.id, stepExecutions });
+      return result.output;
+    } catch (error) {
+      stepExecutions[stepExecutions.length - 1] = {
+        ...stepExecutions[stepExecutions.length - 1],
+        output: error instanceof Error ? error.message : String(error),
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+      };
+      await this.repo.update({ id: task.id, stepExecutions });
+      throw error;
+    }
   }
 
   private snapshotTaskUpdatePayload(taskId: string, input: Omit<TaskUpdatePayload, 'id'>): TaskUpdatePayload {

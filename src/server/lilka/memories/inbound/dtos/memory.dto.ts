@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type { MemoryEntryEntity } from '../../domain/entities/memory-entry.entity';
+import type { MemoryProfileEntity } from '../../domain/entities/memory-profile.entity';
 import type { MemoryScopeSettingEntity } from '../../domain/entities/memory-scope-setting.entity';
 
 const JsonRecordSchema = z.record(z.string(), z.unknown());
@@ -11,18 +12,24 @@ export const MemoryScopeSchema = z.object({
 });
 
 export const QueryMemoryScopeSettingsSchema = MemoryScopeSchema.partial().optional();
+export const QueryMemoryProfilesSchema = MemoryScopeSchema.partial().optional();
 
 export const UpdateMemoryScopeSettingSchema = MemoryScopeSchema.extend({
   memoryStrategyId: z.uuid().nullable().optional(),
   enabled: z.boolean().optional(),
-  maxContextEntries: z.number().int().positive().max(100).optional(),
   config: JsonRecordSchema.nullable().optional(),
+});
+
+export const UpsertMemoryProfileSchema = MemoryScopeSchema.extend({
+  content: z.string().max(100_000),
+  active: z.boolean().optional(),
+  source: z.string().nullable().optional(),
+  updatedBy: z.string().nullable().optional(),
 });
 
 export const QueryMemoriesSchema = MemoryScopeSchema.extend({
   active: z.boolean().optional(),
   query: z.string().optional(),
-  take: z.number().int().positive().max(100).optional(),
 });
 
 export const CreateMemorySchema = MemoryScopeSchema.extend({
@@ -73,6 +80,20 @@ export const MemoryResponseSchema = z.object({
 
 export const MemoryListResponseSchema = z.array(MemoryResponseSchema);
 
+export const MemoryProfileResponseSchema = z.object({
+  id: z.uuid(),
+  scopeType: z.enum(MemoryScopeType),
+  scopeId: z.string().nullable(),
+  content: z.string(),
+  active: z.boolean(),
+  version: z.number(),
+  source: z.string().nullable().optional(),
+  updatedBy: z.string().nullable().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+export const MemoryProfileListResponseSchema = z.array(MemoryProfileResponseSchema);
+
 export const MemoryScopeSettingResponseSchema = z.object({
   id: z.uuid(),
   scopeType: z.enum(MemoryScopeType),
@@ -89,12 +110,15 @@ export const MemoryScopeSettingListResponseSchema = z.array(MemoryScopeSettingRe
 export const BuildMemoryContextResponseSchema = z.object({ context: z.string() });
 
 export type QueryMemoryScopeSettingsInput = z.infer<typeof QueryMemoryScopeSettingsSchema>;
+export type QueryMemoryProfilesInput = z.infer<typeof QueryMemoryProfilesSchema>;
 export type UpdateMemoryScopeSettingInput = z.infer<typeof UpdateMemoryScopeSettingSchema>;
 export type QueryMemoriesInput = z.infer<typeof QueryMemoriesSchema>;
 export type CreateMemoryInput = z.infer<typeof CreateMemorySchema>;
 export type UpdateMemoryInput = z.infer<typeof UpdateMemorySchema>;
+export type UpsertMemoryProfileInput = z.infer<typeof UpsertMemoryProfileSchema>;
 export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;
 export type MemoryResponse = z.infer<typeof MemoryResponseSchema>;
+export type MemoryProfileResponse = z.infer<typeof MemoryProfileResponseSchema>;
 export type MemoryScopeSettingResponse = z.infer<typeof MemoryScopeSettingResponseSchema>;
 
 export function toMemoryResponse(entity: MemoryEntryEntity): MemoryResponse {
@@ -118,12 +142,31 @@ export function toMemoryListResponse(entities: MemoryEntryEntity[]): MemoryRespo
   return entities.map((entity) => toMemoryResponse(entity));
 }
 
+export function toMemoryProfileResponse(entity: MemoryProfileEntity): MemoryProfileResponse {
+  return {
+    id: entity.id,
+    scopeType: entity.scopeType,
+    scopeId: entity.scopeId ?? null,
+    content: entity.content,
+    active: entity.active,
+    version: entity.version,
+    source: entity.source ?? null,
+    updatedBy: entity.updatedBy ?? null,
+    createdAt: entity.createdAt,
+    updatedAt: entity.updatedAt,
+  };
+}
+
+export function toMemoryProfileListResponse(entities: MemoryProfileEntity[]): MemoryProfileResponse[] {
+  return entities.map((entity) => toMemoryProfileResponse(entity));
+}
+
 export function toMemoryScopeSettingResponse(entity: MemoryScopeSettingEntity): MemoryScopeSettingResponse {
   return {
     id: entity.id,
     scopeType: entity.scopeType,
     scopeId: entity.scopeId ?? null,
-    memoryStrategyId: null,
+    memoryStrategyId: entity.memoryStrategyId ?? null,
     enabled: entity.enabled,
     maxContextEntries: entity.maxContextEntries,
     config: entity.config ?? null,

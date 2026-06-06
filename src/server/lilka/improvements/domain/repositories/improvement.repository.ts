@@ -40,20 +40,50 @@ export class ImprovementRepository {
       where: { scopeType: scope.scopeType, scopeId: scope.scopeId ?? null } as FindOptionsWhere<ImprovementPolicyEntity>,
     });
     if (scoped) return scoped;
-    return this.policyRepo.create({ scopeType: scope.scopeType, scopeId: scope.scopeId ?? null, mode: ImprovementPolicyMode.REQUEST_REVIEW });
+    if (scope.scopeType !== MemoryScopeType.USER || scope.scopeId) {
+      const global = await this.policyRepo.findOne({
+        where: { scopeType: MemoryScopeType.USER, scopeId: null } as unknown as FindOptionsWhere<ImprovementPolicyEntity>,
+      });
+      if (global) return global;
+    }
+    return this.policyRepo.create({
+      scopeType: scope.scopeType,
+      scopeId: scope.scopeId ?? null,
+      mode: ImprovementPolicyMode.REQUEST_REVIEW,
+      inactivityTimeoutMinutes: 10,
+      evaluationCronExpression: '*/2 * * * *',
+      evaluationEnabled: true,
+    });
   }
 
-  async upsertPolicy(input: ImprovementScope & { mode: ImprovementPolicyMode; inactivityTimeoutMinutes?: number | null }): Promise<ImprovementPolicyEntity> {
+  async upsertPolicy(
+    input: ImprovementScope & {
+      mode: ImprovementPolicyMode;
+      inactivityTimeoutMinutes?: number | null;
+      evaluationCronExpression?: string | null;
+      evaluationEnabled?: boolean;
+    },
+  ): Promise<ImprovementPolicyEntity> {
     const existing = await this.policyRepo.findOne({
       where: { scopeType: input.scopeType, scopeId: input.scopeId ?? null } as FindOptionsWhere<ImprovementPolicyEntity>,
     });
     if (existing) {
       const update: Partial<ImprovementPolicyEntity> = { mode: input.mode };
       if (input.inactivityTimeoutMinutes !== undefined) update.inactivityTimeoutMinutes = input.inactivityTimeoutMinutes;
+      if (input.evaluationCronExpression !== undefined) update.evaluationCronExpression = input.evaluationCronExpression;
+      if (input.evaluationEnabled !== undefined) update.evaluationEnabled = input.evaluationEnabled;
       await this.policyRepo.update(existing.id, update);
       return (await this.policyRepo.findOneBy({ id: existing.id })) as ImprovementPolicyEntity;
     }
-    return this.policyRepo.save(this.policyRepo.create({ ...input, scopeId: input.scopeId ?? null }));
+    return this.policyRepo.save(
+      this.policyRepo.create({
+        ...input,
+        scopeId: input.scopeId ?? null,
+        inactivityTimeoutMinutes: input.inactivityTimeoutMinutes ?? 10,
+        evaluationCronExpression: input.evaluationCronExpression ?? '*/2 * * * *',
+        evaluationEnabled: input.evaluationEnabled ?? true,
+      }),
+    );
   }
 
   createSignal(data: Partial<ImprovementSignalEntity>): Promise<ImprovementSignalEntity> {
