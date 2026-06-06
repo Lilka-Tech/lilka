@@ -1,14 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { FileChangeEvent } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
-
-type FileChangeEvent = {
-  subscriberId: string;
-  filePath: string;
-  event: 'add' | 'change';
-};
 
 @Injectable()
 export class FireFileWatchTriggerUseCase {
@@ -30,6 +25,11 @@ export class FireFileWatchTriggerUseCase {
 
     if (!trigger.agencyId) {
       this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping file-watch trigger with no agencyId');
+      return;
+    }
+
+    if (!trigger.folderPath) {
+      this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping file-watch trigger with no folderPath');
       return;
     }
 

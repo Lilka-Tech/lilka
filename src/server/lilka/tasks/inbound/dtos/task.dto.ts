@@ -56,6 +56,7 @@ export namespace TaskDto {
     type: TaskTypeEnum,
     input: z.string().optional(),
     agencyId: z.uuid().optional(),
+    agentId: z.uuid().optional(),
     stepId: z.uuid().optional(),
     commandId: z.uuid().optional(),
     targetStepId: z.uuid().optional(),

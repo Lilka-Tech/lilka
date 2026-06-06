@@ -8,6 +8,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { McpTransport, normalizeMcpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 export interface WorkspaceAgencySummary {
   id: string;
@@ -67,7 +68,7 @@ export interface WorkspaceMcpSummary {
 
 export interface WorkspaceTriggerSummary {
   id: string;
-  type: 'file-watch' | 'cron' | 'conversation-end' | 'task-complete' | 'error-detected';
+  type: TriggerType;
   name: string | null;
   folderPath: string | null;
   agencyId: string | null;
@@ -163,9 +164,9 @@ export class WorkspaceToolsMappers {
   mapTriggerSummary(trigger: TriggerEntity): WorkspaceTriggerSummary {
     return {
       id: trigger.id,
-      type: trigger.type ?? 'file-watch',
+      type: trigger.type ?? TriggerType.FILE_WATCH,
       name: trigger.name ?? null,
-      folderPath: trigger.folderPath,
+      folderPath: trigger.folderPath ?? null,
       agencyId: trigger.agencyId ?? null,
       isActive: trigger.isActive,
       watchForAdditions: trigger.watchForAdditions,
