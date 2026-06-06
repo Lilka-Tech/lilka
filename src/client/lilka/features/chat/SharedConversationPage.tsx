@@ -36,11 +36,11 @@ export function SharedConversationPage() {
   }
 
   return (
-    <div style={rootStyle}>
+    <main style={rootStyle} aria-label="Conversa compartilhada">
       <div style={headerStyle}>
         <Icon name="Chat" size="md" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>Conversa compartilhada</div>
+          <h1 style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)', margin: 0 }}>Conversa compartilhada</h1>
           <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>token {rawToken.slice(0, 8)}...</div>
         </div>
       </div>
@@ -52,15 +52,15 @@ export function SharedConversationPage() {
           </Button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
 function Fallback({ title, message }: { title: string; message: string }) {
   return (
-    <div style={{ ...rootStyle, alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center' }}>
-      <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--lk-fg)' }}>{title}</div>
+    <main style={{ ...rootStyle, alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center' }} aria-label={title}>
+      <h1 style={{ fontSize: 16, fontWeight: 600, color: 'var(--lk-fg)', margin: 0 }}>{title}</h1>
       <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{message}</div>
-    </div>
+    </main>
   );
 }

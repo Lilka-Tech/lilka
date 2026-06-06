@@ -11,7 +11,7 @@ export interface PickerEntry {
   avatar: string;
 }
 
-export const GENERAL_ASSISTANT_AGENT_NAMES = ['Assistente Geral', 'General Assistant'] as const;
+export const GENERAL_ASSISTANT_AGENT_NAMES = ['Assistente Geral', 'Lilka', 'General Assistant'] as const;
 export const TURBO_AGENT_NAMES = ['Turbo'] as const;
 
 const AGENT_GLYPHS = ['A', 'AI', 'L', 'LM', 'AG'];

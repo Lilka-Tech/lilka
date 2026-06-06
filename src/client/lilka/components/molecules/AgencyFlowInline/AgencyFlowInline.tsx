@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Dot } from '../../atoms/Dot';
 import { Icon } from '../../atoms/Icon';
 
@@ -17,74 +16,180 @@ export interface AgencyFlowInlineProps {
   metrics?: { duration: string };
 }
 
+const agencyFlowShellStyle = {
+  margin: 0,
+  padding: '10px 12px',
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  flexWrap: 'wrap',
+  minWidth: 0,
+  minInlineSize: 0,
+  overflow: 'hidden',
+} as const;
+
+const visuallyHiddenStyle = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
+
+const agencyNameStyle = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  minWidth: 0,
+  maxWidth: 'min(36ch, 100%)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
+const agentListStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 6,
+  flexWrap: 'wrap',
+  minWidth: 0,
+  flex: '1 1 220px',
+  listStyle: 'none',
+  margin: 0,
+  padding: 0,
+} as const;
+
+const connectorStyle = {
+  width: 20,
+  minWidth: 12,
+  height: 1,
+  flex: '0 0 auto',
+} as const;
+
+const emptyAgentStyle = {
+  padding: '3px 8px',
+  borderRadius: 999,
+  background: 'var(--lk-bg-3)',
+  color: 'var(--lk-fg-3)',
+  fontSize: 11,
+  fontWeight: 600,
+  minHeight: 24,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 5,
+  maxWidth: '100%',
+} as const;
+
+const metricStyle = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  fontFamily: 'var(--lk-ff-mono)',
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  maxWidth: '24ch',
+} as const;
+
 /**
- * AgencyFlowInline — horizontal agency progress strip with chip-per-agent
+ * AgencyFlowInline - horizontal agency progress strip with chip-per-agent
  * and connector lines. Mirrors mock `AgencyFlowInline` (chat-mode.jsx:157-184).
  */
 export function AgencyFlowInline({ agencyName, agents, activeIdx, metrics }: AgencyFlowInlineProps) {
+  const normalizedAgencyName = agencyName.trim() || 'Agência sem nome';
+  const normalizedAgents = agents.map((agent) => agent.trim()).filter(Boolean);
+  const boundedActiveIdx = Math.max(-1, Math.min(activeIdx, normalizedAgents.length));
+  const hasAgents = normalizedAgents.length > 0;
+  const agencyStatus =
+    boundedActiveIdx >= normalizedAgents.length
+      ? 'concluída'
+      : boundedActiveIdx >= 0
+        ? `${boundedActiveIdx + 1} de ${normalizedAgents.length}`
+        : 'aguardando início';
+
   return (
-    <div
-      style={{
-        padding: '10px 12px',
-        background: 'var(--lk-bg-2)',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 8,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        flexWrap: 'wrap',
-      }}
-    >
-      <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)' }} />
-      <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{agencyName}</span>
-      <div style={{ flex: 1, minWidth: 8 }} />
+    <fieldset style={agencyFlowShellStyle}>
+      <legend style={visuallyHiddenStyle}>
+        Fluxo da agência {normalizedAgencyName}: {hasAgents ? agencyStatus : 'sem agentes configurados'}
+      </legend>
+      <Icon name="Agency" size="sm" style={{ color: 'var(--lk-accent)', flex: '0 0 auto' }} />
+      <span style={agencyNameStyle} title={normalizedAgencyName}>
+        {normalizedAgencyName}
+      </span>
 
-      {agents.map((a, i) => {
-        const done = i < activeIdx;
-        const active = i === activeIdx;
-        const chipBg = active ? 'var(--lk-run-soft)' : done ? 'var(--lk-ok-soft)' : 'var(--lk-bg-3)';
-        const chipFg = active ? 'var(--lk-run)' : done ? 'var(--lk-ok)' : 'var(--lk-fg-3)';
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: agents list is stable per render
-          <Fragment key={i}>
-            {i > 0 && (
-              <div
-                style={{
-                  width: 20,
-                  height: 1,
-                  background: i <= activeIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
-                }}
-              />
-            )}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '3px 8px',
-                borderRadius: 999,
-                background: chipBg,
-                color: chipFg,
-                fontSize: 11,
-                fontWeight: 600,
-              }}
-            >
-              {done ? <Icon name="Check" size="sm" /> : active ? <Dot status="run" /> : <Dot status="idle" />}
-              {a}
-            </div>
-          </Fragment>
-        );
-      })}
+      {hasAgents ? (
+        <ul style={agentListStyle}>
+          {normalizedAgents.map((agentName, index) => {
+            const done = index < boundedActiveIdx;
+            const active = index === boundedActiveIdx;
+            const chipBg = active ? 'var(--lk-run-soft)' : done ? 'var(--lk-ok-soft)' : 'var(--lk-bg-3)';
+            const chipFg = active ? 'var(--lk-run)' : done ? 'var(--lk-ok)' : 'var(--lk-fg-3)';
+            const statusLabel = done ? 'concluído' : active ? 'em execução' : 'aguardando';
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: agents list is stable per render
+              <li key={`${index}-${agentName}`} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                {index > 0 && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      ...connectorStyle,
+                      background: index <= boundedActiveIdx ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
+                    }}
+                  />
+                )}
+                <div
+                  title={`${agentName}: ${statusLabel}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: chipBg,
+                    color: chipFg,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    minHeight: 24,
+                    minWidth: 0,
+                    maxWidth: 'min(28ch, 100%)',
+                  }}
+                >
+                  {done ? <Icon name="Check" size="sm" /> : active ? <Dot status="run" /> : <Dot status="idle" />}
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName}</span>
+                </div>
+              </li>
+            );
+          })}
 
-      <div
-        style={{
-          width: 20,
-          height: 1,
-          background: activeIdx >= agents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
-        }}
-      />
+          <li
+            aria-hidden="true"
+            style={{
+              ...connectorStyle,
+              background: boundedActiveIdx >= normalizedAgents.length ? 'var(--lk-ok)' : 'var(--lk-border-strong)',
+            }}
+          />
+        </ul>
+      ) : (
+        <div style={agentListStyle}>
+          <span style={emptyAgentStyle} title="Nenhum agente configurado">
+            <Dot status="idle" />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Sem agentes</span>
+          </span>
+        </div>
+      )}
 
-      {metrics && <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{metrics.duration}</div>}
-    </div>
+      {metrics && (
+        <div style={metricStyle} title={`Duração: ${metrics.duration}`}>
+          {metrics.duration}
+        </div>
+      )}
+    </fieldset>
   );
 }

@@ -36,14 +36,14 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'pretty' }}>{title}</div>
             {subtitle && (
-              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', marginTop: 2, lineHeight: 1.45, overflowWrap: 'anywhere', textWrap: 'pretty' }}>
                 {subtitle}
               </div>
             )}
           </div>
-          {right}
+          {right && <div style={{ flexShrink: 0, minWidth: 0 }}>{right}</div>}
         </div>
       )}
       <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div>

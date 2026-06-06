@@ -168,7 +168,7 @@ export class PackageResourceAdapter implements PackageResourceContract {
     return {
       name: agent.name,
       description: agent.description,
-      systemPrompt: agent.systemPrompt,
+      systemPrompt: agent.systemPrompt ?? '',
       temperature: agent.temperature ?? null,
       maxTokens: agent.maxTokens ?? null,
       topP: agent.topP ?? null,

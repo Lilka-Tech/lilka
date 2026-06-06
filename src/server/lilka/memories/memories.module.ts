@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { McpsModule } from '../mcps/mcps.module';
-import { MemoryStrategiesModule } from '../memory-strategies/memory-strategies.module';
 import { MemoryEntryEntity } from './domain/entities/memory-entry.entity';
 import { MemoryScopeSettingEntity } from './domain/entities/memory-scope-setting.entity';
 import { MemoryRepository } from './domain/repositories/memory.repository';
@@ -15,7 +13,7 @@ import { UpdateMemoryScopeSettingUseCase } from './domain/use-cases/update-memor
 import { MemoryRouter } from './inbound/routers/memory.router';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MemoryEntryEntity, MemoryScopeSettingEntity]), MemoryStrategiesModule, McpsModule],
+  imports: [TypeOrmModule.forFeature([MemoryEntryEntity, MemoryScopeSettingEntity])],
   providers: [
     MemoryRouter,
     MemoryRepository,
@@ -27,6 +25,6 @@ import { MemoryRouter } from './inbound/routers/memory.router';
     UpdateMemoryUseCase,
     BuildMemoryContextUseCase,
   ],
-  exports: [MemoryRepository, BuildMemoryContextUseCase, CreateMemoryUseCase, UpdateMemoryUseCase],
+  exports: [MemoryRepository, BuildMemoryContextUseCase, CreateMemoryUseCase, UpdateMemoryUseCase, QueryMemoriesUseCase],
 })
 export class MemoriesModule {}

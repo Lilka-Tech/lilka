@@ -1,8 +1,8 @@
 import type { Attachment } from '@client/lilka/hooks/useAttachments';
 import type React from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { cn } from '@/client/lilka/lib/utils';
-import { FileAttachmentChip } from '../../molecules/FileAttachmentChip';
 
 export interface ChatInputProps {
   value: string;
@@ -13,6 +13,15 @@ export interface ChatInputProps {
   disabled?: boolean;
   placeholder?: string;
   inputModalities?: string[] | null;
+}
+
+function cleanAttachmentName(name: string): string {
+  return name.trim() || 'Arquivo sem nome';
+}
+
+function cleanAttachmentExtension(extension?: string): string | null {
+  const cleanExtension = extension?.trim().replace(/^\./u, '').toLowerCase();
+  return cleanExtension || null;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -26,29 +35,40 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   inputModalities,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const inputId = useId();
+  const textOnlyNoticeId = `${inputId}-text-only`;
+
+  const resizeTextarea = useCallback((textarea: HTMLTextAreaElement) => {
+    textarea.style.height = '0';
+    textarea.style.height = `${Math.max(textarea.scrollHeight, 44)}px`;
+  }, []);
 
   useEffect(() => {
-    if (!value && textareaRef.current) {
+    if (!textareaRef.current) return;
+    if (!value) {
       textareaRef.current.style.height = '';
+      return;
     }
-  }, [value]);
+    resizeTextarea(textareaRef.current);
+  }, [resizeTextarea, value]);
 
   const hasAttachments = attachments.length > 0;
-  const canSend = (value.trim() || hasAttachments) && !disabled;
+  const hasMessage = value.trim().length > 0;
+  const canSend = (hasMessage || hasAttachments) && !disabled;
   const supportsNonTextInput = !inputModalities || inputModalities.some((m) => m === 'image' || m === 'audio' || m === 'video');
+  const sendDisabledCopy = disabled ? 'Entrada desativada' : 'Digite uma mensagem ou anexe um arquivo para enviar';
 
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       onChange(e.target.value);
-      const textarea = e.target;
-      textarea.style.height = '0';
-      textarea.style.height = `${Math.max(textarea.scrollHeight, 24)}px`;
+      resizeTextarea(e.target);
     },
-    [onChange],
+    [onChange, resizeTextarea],
   );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (e.nativeEvent.isComposing) return;
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         if (canSend) onSend();
@@ -60,22 +80,50 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div className="flex flex-col border-t border-border bg-bg">
       {hasAttachments && (
-        <div className="flex max-h-[80px] flex-wrap gap-2 overflow-y-auto border-b border-border px-4 py-2">
-          {attachments.map((attachment) => (
-            <FileAttachmentChip
-              key={attachment.id}
-              name={attachment.name}
-              extension={attachment.extension}
-              onRemove={() => onRemoveAttachment(attachment.id)}
-            />
-          ))}
-        </div>
+        <ul className="m-0 flex max-h-28 list-none flex-wrap gap-2 overflow-y-auto border-b border-border px-3 py-2 sm:px-4" aria-label="Anexos da mensagem">
+          {attachments.map((attachment) => {
+            const displayName = cleanAttachmentName(attachment.name);
+            const displayExtension = cleanAttachmentExtension(attachment.extension);
+            const attachmentLabel = displayExtension ? `${displayName}, ${displayExtension}` : displayName;
+            return (
+              <li
+                key={attachment.id}
+                className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-border bg-surface py-1 pr-1 pl-2 text-xs text-fg sm:max-w-[320px]"
+                title={attachmentLabel}
+              >
+                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" dir="auto">
+                  {displayName}
+                </span>
+                {displayExtension ? (
+                  <span
+                    className="max-w-16 flex-shrink-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-[var(--radius-xs)] bg-bg px-1.5 py-0.5 font-mono text-[10px] text-fg-subtle"
+                    aria-hidden="true"
+                  >
+                    {displayExtension}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border-0 bg-transparent p-0 text-fg-subtle transition duration-fast ease-out hover:bg-bg hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => onRemoveAttachment(attachment.id)}
+                  disabled={disabled}
+                  aria-label={`Remover anexo ${displayName}`}
+                  title={`Remover anexo ${displayName}`}
+                >
+                  <Icon name="X" size="sm" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      <div className={cn('flex w-full items-end gap-3 bg-bg px-4 py-3 transition duration-fast ease-out', 'focus-within:bg-surface/40')}>
+      <div
+        className={cn('flex w-full min-w-0 items-end gap-2 bg-bg px-3 py-3 transition duration-fast ease-out sm:gap-3 sm:px-4', 'focus-within:bg-surface/40')}
+      >
         <textarea
           ref={textareaRef}
           className={cn(
-            'max-h-[30vh] min-h-[24px] flex-1 resize-none overflow-y-auto border-none bg-transparent font-sans text-sm leading-[1.6] text-fg outline-none',
+            'max-h-[30vh] min-h-11 flex-1 resize-none overflow-y-auto border-none bg-transparent py-2 font-sans text-sm leading-[1.6] text-fg outline-none',
             'placeholder:text-fg-subtle disabled:opacity-50',
           )}
           value={value}
@@ -84,44 +132,35 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
+          aria-label="Mensagem"
+          aria-describedby={!supportsNonTextInput && attachments.length === 0 ? textOnlyNoticeId : undefined}
+          aria-keyshortcuts="Enter Shift+Enter"
         />
         {!supportsNonTextInput && attachments.length === 0 && (
           <span
-            className="self-center whitespace-nowrap rounded-sm border border-border px-2 py-[2px] font-mono text-[10px] tracking-[0.04em] text-fg-subtle"
-            title="Este agente só aceita texto como input"
+            id={textOnlyNoticeId}
+            className="min-h-11 max-w-24 self-center overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border px-2 py-3 text-[11px] text-fg-subtle sm:max-w-none"
+            title="Este agente aceita apenas mensagens de texto"
           >
-            texto
+            Somente texto
           </span>
         )}
         <div className="flex flex-shrink-0 items-center">
           <button
             type="button"
             className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-md border border-border bg-transparent text-accent transition duration-fast ease-out',
+              'flex h-11 w-11 items-center justify-center rounded-md border border-border bg-transparent text-accent transition duration-fast ease-out',
               'hover:enabled:border-accent hover:enabled:accent-glow hover:enabled:bg-surface',
               'disabled:cursor-not-allowed disabled:opacity-30 disabled:text-fg-subtle',
               'cursor-pointer',
             )}
             onClick={onSend}
             disabled={!canSend}
-            title="Enviar"
-            aria-label="Enviar"
+            title={canSend ? 'Enviar mensagem (Enter)' : sendDisabledCopy}
+            aria-label={canSend ? 'Enviar mensagem' : sendDisabledCopy}
+            aria-keyshortcuts="Enter"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 19V5" />
-              <path d="m5 12 7-7 7 7" />
-            </svg>
+            <Icon name="Send" size="sm" aria-hidden="true" />
           </button>
         </div>
       </div>

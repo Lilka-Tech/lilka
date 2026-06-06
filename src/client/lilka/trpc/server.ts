@@ -23,13 +23,12 @@ import { CommandListResponseSchema, QueryCommandByIdSchema, CommandResponseSchem
 import { QueryConversationsSchema, ConversationListResponseSchema, QueryConversationByIdSchema, ConversationResponseSchema, CreateConversationSchema, UpdateConversationSchema, DeleteConversationSchema, DeleteConversationResponseSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ListDirectorySchema, FilesystemListResponseSchema, ReadFileSchema, FilesystemResponseSchema, GetFileStatSchema, SearchFilesSchema, DiffFilesSchema, WriteFileSchema, DeleteFileSchema, CreateDirectorySchema, DeleteDirectorySchema, MovePathSchema, CopyPathSchema, RestoreFilesystemStateSchema, FilesystemRestoreResponseSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { CreateVersioningSchema, VersioningResponseSchema, ListVersionsSchema, VersioningListResponseSchema, GetVersionSchema } from "../../../server/lilka/filesystem-versioning/inbound/routers/../dtos/filesystem-versioning.dto";
-import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema, FolderChangeEventResponseSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
+import { FilesystemWatcherListResponseSchema, QueryWatcherByIdSchema, FilesystemWatcherResponseSchema, CreateWatcherSchema, UpdateWatcherSchema, DeleteWatcherSchema, SubscribeFolderChangesSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, StatusInputSchema, StatusResponseSchema, StageFileInputSchema, StageResponseSchema, UnstageFileInputSchema, UnstageResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { QueryImprovementPoliciesSchema, ImprovementPolicyListResponseSchema, UpdateImprovementPolicySchema, ImprovementPolicyResponseSchema, CreateImprovementSignalSchema, ImprovementSignalResponseSchema, QueryImprovementSignalsSchema, ImprovementSignalListResponseSchema, CreateImprovementProposalSchema, ImprovementProposalResponseSchema, QueryImprovementProposalsSchema, ImprovementProposalListResponseSchema, ProposalIdSchema, QueryImprovementRevisionsSchema, ImprovementRevisionListResponseSchema } from "../../../server/lilka/improvements/inbound/routers/../dtos/improvement.dto";
 import { SubscribeLspSchema, LspMessageResponseSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { McpListResponseSchema, QueryMcpByIdSchema, McpResponseSchema, CreateMcpSchema, UpdateMcpSchema, DeleteMcpSchema, ConnectMcpSchema, DisconnectMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { QueryMemoryScopeSettingsSchema, MemoryScopeSettingListResponseSchema, UpdateMemoryScopeSettingSchema, MemoryScopeSettingResponseSchema, QueryMemoriesSchema, MemoryListResponseSchema, CreateMemorySchema, MemoryResponseSchema, UpdateMemorySchema, BuildMemoryContextSchema, BuildMemoryContextResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { MemoryStrategyListResponseSchema, UpdateMemoryStrategySchema, MemoryStrategyResponseSchema } from "../../../server/lilka/memory-strategies/inbound/routers/../dtos/memory-strategy.dto";
 import { SubscriptionConversationStreamInput, UpdateMessageInputSchema, SubscriptionTaskMessageStreamInput, TaskMessageStreamEventSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ModelListResponseSchema, QueryModelByIdSchema, ModelResponseSchema, QueryModelsByProviderSchema, CreateModelSchema, UpdateModelSchema, DeleteModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { QueryExportInput, QueryExportOutput, MutationImportPackageInput, MutationImportPackageOutput, MutationValidatePackageInput, MutationValidatePackageOutput } from "../../../server/lilka/packages/inbound/routers/../dtos/package.dto";
@@ -283,7 +282,6 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     subscribeFolderChanges: publicProcedure
       .input(SubscribeFolderChangesSchema)
-      .output(FolderChangeEventResponseSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   gitStatusRouter: t.router({
@@ -402,15 +400,6 @@ const appRouter = t.router({
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  memoryStrategyRouter: t.router({
-    queryStrategies: publicProcedure
-      .output(MemoryStrategyListResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateStrategy: publicProcedure
-      .input(UpdateMemoryStrategySchema)
-      .output(MemoryStrategyResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     generateConversationStream: publicProcedure

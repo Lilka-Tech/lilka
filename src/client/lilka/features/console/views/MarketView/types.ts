@@ -1,10 +1,11 @@
-// @ts-nocheck
+export type ListingType = 'agent' | 'agency' | 'skill' | 'theme' | 'iconTheme';
+
 export interface ListingSummary {
   id: string;
   sellerId: string | null;
   sellerName: string | null;
   sellerAvatarUrl: string | null;
-  type: string;
+  type: ListingType;
   title: string;
   description: string;
   tags: string[];

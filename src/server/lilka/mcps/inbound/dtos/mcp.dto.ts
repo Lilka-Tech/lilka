@@ -72,7 +72,11 @@ export const DisconnectMcpSchema = z.object({
 export const McpToolResponseSchema = McpToolSchema;
 export const McpResponseSchema = McpSchemas.full.extend({
   transport: z.preprocess((transport) => (transport === LEGACY_SSE_MCP_TRANSPORT ? McpTransport.STREAMABLE_HTTP : transport), z.enum(McpTransport)),
-  tools: z.array(McpToolResponseSchema).optional(),
+  command: z.string().nullable().optional(),
+  args: z.array(z.string()).nullable().optional(),
+  url: z.string().nullable().optional(),
+  envData: z.record(z.string(), z.string()).nullable().optional(),
+  tools: z.array(McpToolResponseSchema).nullable().optional(),
 });
 export const McpListResponseSchema = z.array(McpResponseSchema);
 

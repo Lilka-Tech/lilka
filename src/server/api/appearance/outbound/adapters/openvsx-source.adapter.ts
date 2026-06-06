@@ -51,7 +51,7 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
 
   async listThemes(query: string, limit: number): Promise<AppearanceSourceThemeResult[]> {
     const extensions = await this.searchExtensions(query, limit, 'Themes');
-    return extensions.map((extension) => this.toThemeListing(extension));
+    return extensions.filter((extension) => !looksLikeIconOnlyExtension(extension)).map((extension) => this.toThemeListing(extension));
   }
 
   async listIcons(query: string, limit: number): Promise<AppearanceSourceIconResult[]> {
@@ -266,12 +266,34 @@ export class OpenVsxSourceAdapter extends AppearanceSourceContract {
 
 function themePathCandidates(path: string): string[] {
   const normalized = path.replace(/^\.\//, '');
-  return [normalized, `extension/${normalized}`, joinVsixPath('extension', normalized)];
+  const candidates = [normalized, `extension/${normalized}`, joinVsixPath('extension', normalized)];
+  if (normalized.endsWith('.modified.json')) {
+    const sourcePath = normalized.replace(/\.modified\.json$/, '.json');
+    candidates.push(sourcePath, `extension/${sourcePath}`, joinVsixPath('extension', sourcePath));
+  }
+  return candidates;
 }
 
 function looksLikeIconExtension(extension: OpenVsxExtensionSummary): boolean {
-  const label = `${extension.displayName ?? ''} ${extension.name} ${extension.description ?? ''}`.toLowerCase();
-  return label.includes('icon');
+  return extensionText(extension).includes('icon') || extensionCategories(extension).some((category) => category.includes('icon'));
+}
+
+function looksLikeIconOnlyExtension(extension: OpenVsxExtensionSummary): boolean {
+  const categories = extensionCategories(extension);
+  const hasIconCategory = categories.some((category) => category.includes('icon'));
+  const hasColorThemeCategory = categories.some((category) => category === 'themes' || category.includes('color'));
+  if (hasIconCategory && !hasColorThemeCategory) return true;
+
+  const label = extensionText(extension);
+  return label.includes('icon') && !label.includes('color theme') && !label.includes('syntax theme');
+}
+
+function extensionText(extension: OpenVsxExtensionSummary): string {
+  return `${extension.displayName ?? ''} ${extension.name} ${extension.description ?? ''}`.toLowerCase();
+}
+
+function extensionCategories(extension: OpenVsxExtensionSummary): string[] {
+  return (extension.categories ?? []).map((category) => category.toLowerCase());
 }
 
 function parseOpenVsxRef(ref: string): { namespace: string; name: string } | null {
@@ -305,13 +327,18 @@ function isOpenVsxSearchResult(value: unknown): value is OpenVsxSearchResult {
           typeof extension.name === 'string' &&
           typeof extension.version === 'string' &&
           isOptionalString(extension.displayName) &&
-          isOptionalString(extension.description),
+          isOptionalString(extension.description) &&
+          isOptionalStringArray(extension.categories),
       ))
   );
 }
 
 function isOptionalString(value: unknown): value is string | undefined {
   return value === undefined || typeof value === 'string';
+}
+
+function isOptionalStringArray(value: unknown): value is string[] | undefined {
+  return value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'));
 }
 
 function isVsixPackageJson(value: unknown): value is VsixPackageJson {

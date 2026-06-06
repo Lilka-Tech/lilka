@@ -31,7 +31,8 @@ export class StepTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'List all steps of a specific agency. Returns id, name, description, order (position in sequence), ' +
-          'agentId (assigned agent), parentId (if it is a parallel step) and subAgencyId (attached sub-agency). ' +
+          'agentId (assigned agent), parentId (if it is a parallel step), subAgencyId (attached sub-agency), ' +
+          'numberOfReexecutions, isQualityGate, returnToStepId and maxRetries. ' +
           'Use this to inspect an agency structure before modifying it.',
         parametersSchema: {
           type: 'object',
@@ -49,6 +50,11 @@ export class StepTools {
         description:
           'Create a new step inside an agency. Steps are executed sequentially by their order. ' +
           'Each step receives the output of the previous step as input and must have an assigned agent (agentId). ' +
+          'A step can also be a quality gate: set isQualityGate=true, provide an agentId for the reviewer, ' +
+          'set returnToStepId to an earlier root step, and set maxRetries if needed. When the quality gate output is not approved, ' +
+          'the task loops back to returnToStepId with the gate feedback until it passes or maxRetries is reached. ' +
+          'For non-gate steps, numberOfReexecutions controls repeated execution of the same step before moving forward. ' +
+          'Use subAgencyId when this step should run another agency, or parentId when creating a parallel child manually. ' +
           'CORRECT FLOW: 1) create agents with create_agent, 2) create the agency with create_agency, 3) create steps with create_step using the agent and agency IDs. ' +
           'The step with order=0 is the first to execute (receives the initial user input).',
         parametersSchema: {
@@ -65,6 +71,32 @@ export class StepTools {
               type: 'string',
               description: 'ID of the agent that will execute this step. Get it from create_agent or list_agents. Without an agent, the step cannot execute.',
             },
+            subAgencyId: {
+              type: 'string',
+              description: 'Optional ID of an agency to execute as a nested sub-agency for this step instead of a direct agent step.',
+            },
+            parentId: {
+              type: 'string',
+              description: 'Optional parent step ID when creating a parallel child. Prefer add_parallel_step for ordinary parallel branches.',
+            },
+            numberOfReexecutions: {
+              type: 'number',
+              description:
+                'For normal non-quality-gate steps, how many times to execute this step before continuing. Quality gates ignore this and execute once per attempt.',
+            },
+            isQualityGate: {
+              type: 'boolean',
+              description: 'Set true for a review/validation step that can approve the current output or request changes. Requires agentId and returnToStepId.',
+            },
+            returnToStepId: {
+              type: 'string',
+              description:
+                'For quality gates, ID of an earlier root step to loop back to when the gate requests changes. Must point to a lower-order non-parallel step.',
+            },
+            maxRetries: {
+              type: 'number',
+              description: 'For quality gates, maximum number of failed gate attempts before bypassing and continuing. Valid range is 1-10.',
+            },
             description: {
               type: 'string',
               description: 'Description of what this step does and which output it produces for the next step',
@@ -77,15 +109,39 @@ export class StepTools {
           name,
           order,
           agentId,
+          subAgencyId,
+          parentId,
+          numberOfReexecutions,
+          isQualityGate,
+          returnToStepId,
+          maxRetries,
           description,
         }: {
           agencyId: string;
           name: string;
           order?: number;
           agentId?: string;
+          subAgencyId?: string;
+          parentId?: string;
+          numberOfReexecutions?: number;
+          isQualityGate?: boolean;
+          returnToStepId?: string;
+          maxRetries?: number;
           description?: string;
         }) => {
-          const step = await this.createStepUseCase.execute({ agencyId, name, order, agentId, description });
+          const step = await this.createStepUseCase.execute({
+            agencyId,
+            name,
+            order,
+            agentId,
+            subAgencyId,
+            parentId,
+            numberOfReexecutions,
+            isQualityGate,
+            returnToStepId,
+            maxRetries,
+            description,
+          });
           return WorkspaceToolResultHelper.build('step', 'created', {
             id: step.id,
             name: step.name,
@@ -140,16 +196,35 @@ export class StepTools {
         name: 'update_step',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Update an existing step. Lets you change name, description, assigned agent, sub-agency and number of re-executions. Use list_steps to find the ID.',
+          'Update an existing step. Lets you change name, description, order, assigned agent, parent/parallel placement, sub-agency, number of re-executions, ' +
+          'and quality-gate loop settings. Use list_steps to find IDs. To add a feedback loop, update the reviewer step with isQualityGate=true, ' +
+          'agentId set to a review agent, returnToStepId set to an earlier root step, and maxRetries set to the allowed retry count.',
         parametersSchema: {
           type: 'object',
           properties: {
             id: { type: 'string', description: 'ID of the step to update' },
             name: { type: 'string', description: 'New name' },
             description: { type: 'string', description: 'New description' },
+            order: { type: 'number', description: 'New sequential order. Quality gates must remain after their returnToStepId target.' },
             agentId: { type: 'string', description: 'ID of the new agent to assign' },
             subAgencyId: { type: 'string', description: 'ID of the sub-agency to attach' },
-            numberOfReexecutions: { type: 'number', description: 'Number of times the step should be re-executed' },
+            parentId: { type: 'string', description: 'Parent step ID for a parallel child, or null through the API to make it a root step.' },
+            numberOfReexecutions: {
+              type: 'number',
+              description: 'For normal non-quality-gate steps, number of times the step should be re-executed before continuing.',
+            },
+            isQualityGate: {
+              type: 'boolean',
+              description: 'Set true to make this a quality gate/review step. On rejection, execution loops back to returnToStepId with feedback.',
+            },
+            returnToStepId: {
+              type: 'string',
+              description: 'Earlier root step ID to return to when this quality gate fails. Required when isQualityGate is true.',
+            },
+            maxRetries: {
+              type: 'number',
+              description: 'Maximum failed quality-gate attempts before bypassing and continuing. Valid range is 1-10.',
+            },
           },
           required: ['id'],
         },
@@ -157,24 +232,39 @@ export class StepTools {
           id,
           name,
           description,
+          order,
           agentId,
           subAgencyId,
+          parentId,
           numberOfReexecutions,
+          isQualityGate,
+          returnToStepId,
+          maxRetries,
         }: {
           id: string;
           name?: string;
           description?: string;
+          order?: number;
           agentId?: string;
           subAgencyId?: string | null;
+          parentId?: string | null;
           numberOfReexecutions?: number;
+          isQualityGate?: boolean;
+          returnToStepId?: string | null;
+          maxRetries?: number;
         }) => {
           const step = await this.updateStepUseCase.execute({
             id,
             name,
             description,
+            order,
             agentId,
             subAgencyId,
+            parentId,
             numberOfReexecutions,
+            isQualityGate,
+            returnToStepId,
+            maxRetries,
           });
           return WorkspaceToolResultHelper.build('step', 'updated', { id: step?.id, name: step?.name });
         },

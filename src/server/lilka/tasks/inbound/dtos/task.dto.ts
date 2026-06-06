@@ -47,6 +47,11 @@ export namespace TaskDto {
       isCurrent: z.boolean(),
     })
     .strict();
+  export const WorkspaceContext = z
+    .object({
+      currentPath: z.string().optional(),
+    })
+    .strict();
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
@@ -55,6 +60,7 @@ export namespace TaskDto {
     commandId: z.uuid().optional(),
     targetStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
+    context: WorkspaceContext.optional(),
     autoStart: z.boolean().optional(),
   });
   export const UpdateInput = z.object({
@@ -117,6 +123,7 @@ export namespace TaskDto {
       agencyVersionId: z.string().nullable().optional(),
       agencyVersionLabel: z.string().nullable().optional(),
       agentVersions: AgentVersionSnapshot.array().nullish(),
+      context: WorkspaceContext.nullish(),
       tokensIn: z.number().nullable().optional(),
       tokensOut: z.number().nullable().optional(),
       costUsd: z.number().nullable().optional(),

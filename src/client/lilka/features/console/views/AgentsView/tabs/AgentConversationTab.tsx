@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ChatComposer } from '@/client/lilka/features/chat/components/ChatComposer';
 import { MessagesList } from '@/client/lilka/features/chat/components/MessagesList';
 import { uploadAttachments } from '@/client/lilka/features/chat/uploadAttachments';
@@ -40,6 +42,7 @@ const rootStyle: CSSProperties = {
 };
 
 const threadStyle: CSSProperties = {
+  flex: 1,
   minWidth: 0,
   minHeight: 0,
   display: 'flex',
@@ -51,24 +54,12 @@ const loadingStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
-};
-
-const emptyStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
   padding: 24,
-  textAlign: 'center',
 };
 
 const compactHeaderStyle: CSSProperties = {
-  margin: '16px auto 0',
-  width: 'min(720px, calc(100% - 40px))',
+  margin: 'clamp(10px, 3vw, 16px) auto 0',
+  width: 'min(720px, calc(100% - 24px))',
   border: '1px solid var(--lk-border)',
   background: 'color-mix(in srgb, var(--lk-panel) 76%, transparent)',
   borderRadius: 10,
@@ -78,6 +69,7 @@ const compactHeaderStyle: CSSProperties = {
   gap: 10,
   minWidth: 0,
   boxShadow: 'var(--lk-sh-1)',
+  flexWrap: 'wrap',
 };
 
 const compactMetaStyle: CSSProperties = {
@@ -87,7 +79,10 @@ const compactMetaStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   fontSize: 10.5,
   fontFamily: 'var(--lk-ff-mono)',
-  flexShrink: 0,
+  flex: '1 1 180px',
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
+  minWidth: 0,
 };
 
 const metaPillStyle: CSSProperties = {
@@ -95,6 +90,13 @@ const metaPillStyle: CSSProperties = {
   alignItems: 'center',
   gap: 4,
   whiteSpace: 'nowrap',
+};
+
+const textClampStyle: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
 };
 
 type ClientConversationListItem = Omit<ConversationListItemResponse, 'createdAt' | 'updatedAt'> & {
@@ -157,7 +159,13 @@ export function AgentConversationTab({ agent, selectedConversationId, onSelectCo
       {selectedConversation ? (
         <AgentConversationThread conversation={selectedConversation} agent={agent} />
       ) : (
-        <div style={loadingStyle}>{createError ?? (create.isPending ? 'Criando conversa…' : 'Preparando conversa…')}</div>
+        <div style={loadingStyle}>
+          {createError ? (
+            <EmptyState icon="Chat" title="Não foi possível preparar a conversa" description={createError} tone="error" density="inline" role="alert" />
+          ) : (
+            <InlineStatus compact>{create.isPending ? 'Criando conversa para este agente.' : 'Preparando conversa deste agente.'}</InlineStatus>
+          )}
+        </div>
       )}
     </div>
   );
@@ -166,7 +174,7 @@ export function AgentConversationTab({ agent, selectedConversationId, onSelectCo
 function AgentConversationThread({ conversation, agent }: { conversation: ClientConversationListItem; agent: ConversationAgent }) {
   const { messages, streaming, send, error, isLoading } = useConversationStream({ conversationId: conversation.id, agentId: agent.id });
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const promptFileCandidates = useRootPromptFileCandidates('code');
+  const promptFileCandidates = useRootPromptFileCandidates('code', { includeGitIgnoredFilter: false });
 
   const fullConversation = useMemo<ConversationResponse>(
     () =>
@@ -190,11 +198,23 @@ function AgentConversationThread({ conversation, agent }: { conversation: Client
     <div style={threadStyle}>
       <CompactAgentChatHeader agent={agent} />
       {messages.length === 0 && !streaming ? (
-        <div style={emptyStyle}>Comece uma conversa. O histórico pode ser retomado em Runs.</div>
+        <EmptyState
+          icon="Chat"
+          title="Teste este agente em conversa"
+          description="Envie uma mensagem para validar o prompt, o modelo e as capacidades configuradas. As execuções continuam aparecendo na aba Execuções."
+          density="fill"
+          role="status"
+        />
       ) : (
         <MessagesList conversation={fullConversation} streaming={streaming} />
       )}
-      {(error || uploadError) && <div style={{ padding: '0 20px 8px', color: 'var(--lk-danger)', fontSize: 12 }}>{error?.message ?? uploadError}</div>}
+      {(error || uploadError) && (
+        <div style={{ padding: '0 20px 8px' }}>
+          <InlineStatus tone="error" compact>
+            {error?.message ?? uploadError}
+          </InlineStatus>
+        </div>
+      )}
       <ChatComposer
         disabled={isLoading || streaming !== null}
         fileCandidates={promptFileCandidates}
@@ -209,24 +229,30 @@ function AgentConversationThread({ conversation, agent }: { conversation: Client
 }
 
 function CompactAgentChatHeader({ agent }: { agent: ConversationAgent }) {
+  const toolsCount = (agent.toolCallPermissions ?? agent.toolPermissions ?? []).length;
+  const description = agent.description?.trim() || 'Sem descrição para orientar quando usar este agente.';
+  const modelName = agent.model?.name?.trim() || 'Sem modelo';
+
   return (
     <div style={compactHeaderStyle}>
       <EntityIdentityBadge kind="agent" name={agent.name} emoji={agent.emoji} size="sm" />
       <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div title={agent.name} style={{ ...textClampStyle, fontSize: 12.5, fontWeight: 650, color: 'var(--lk-fg)' }}>
             {agent.name}
           </div>
           <span style={{ color: 'var(--lk-fg-4)', fontSize: 10.5, fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>v1</span>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
-          {agent.description}
+        <div title={description} style={{ ...textClampStyle, fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>
+          {description}
         </div>
       </div>
       <div style={compactMetaStyle}>
         <span style={metaPillStyle}>skills {(agent.skills ?? []).length}</span>
-        <span style={metaPillStyle}>tools {(agent.toolPermissions ?? []).length}</span>
-        <span style={{ ...metaPillStyle, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>modelo {agent.model?.name ?? '—'}</span>
+        <span style={metaPillStyle}>ferramentas {toolsCount}</span>
+        <span title={`modelo ${modelName}`} style={{ ...metaPillStyle, maxWidth: '100%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          modelo {modelName}
+        </span>
       </div>
     </div>
   );

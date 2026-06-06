@@ -148,6 +148,58 @@ describe('marketView mappers', () => {
     expect(items[0]?.type).toBe('theme');
   });
 
+  it('prefers icon catalog items when OpenVSX returns the same marketplace id as a theme and icon', () => {
+    const items = buildMarketItems({
+      agencyEntries: [],
+      skills: [],
+      themeEntries: [
+        {
+          marketplaceId: 'openvsx:castrogusttavo.symbols',
+          name: 'Symbols',
+          description: 'A simple file icon theme for VS Code',
+          source: 'openvsx',
+          publisherId: 'openvsx',
+          downloadCount: 10,
+          status: 'published',
+          publishedAt: '2024-01-01T00:00:00.000Z',
+        },
+      ],
+      iconEntries: [
+        {
+          marketplaceId: 'openvsx:castrogusttavo.symbols',
+          name: 'Symbols',
+          description: 'A simple file icon theme for VS Code',
+          source: 'openvsx',
+          publisherId: 'openvsx',
+          downloadCount: 10,
+          status: 'published',
+          publishedAt: '2024-01-01T00:00:00.000Z',
+        },
+      ],
+      localInstallState: {
+        installedSkillRefs: new Set<string>(),
+        installedThemeMarketplaceIds: new Set<string>(),
+        installedIconMarketplaceIds: new Set<string>(),
+        activeThemeMarketplaceId: null,
+        activeIconMarketplaceId: null,
+      },
+      agencyEnabled: false,
+      skillsEnabled: false,
+      themesEnabled: true,
+      iconsEnabled: true,
+      skillsError: false,
+      themesError: false,
+      iconsError: false,
+      filter: 'all',
+      search: '',
+      sort: 'recent',
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0]?.type).toBe('iconTheme');
+    expect(items[0]?.appearanceMarketplaceId).toBe('openvsx:castrogusttavo.symbols');
+  });
+
   it('matches search text against tags', () => {
     const items = buildMarketItems({
       agencyEntries: [],

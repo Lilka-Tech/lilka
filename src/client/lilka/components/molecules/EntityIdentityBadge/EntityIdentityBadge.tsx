@@ -19,6 +19,13 @@ const SIZE_MAP: Record<EntityIdentityBadgeSize, { box: number; radius: number; f
   lg: { box: 44, radius: 10, font: 20 },
 };
 
+const ENTITY_KIND_LABEL: Record<EntityIdentityKind, string> = {
+  agent: 'Agente',
+  agency: 'Agência',
+};
+
+const EMPTY_ENTITY_NAME = 'sem nome';
+
 export function entityIdentityColor(kind: EntityIdentityKind): { background: string; foreground: string; border: string } {
   if (kind === 'agency') {
     return {
@@ -34,14 +41,29 @@ export function entityIdentityColor(kind: EntityIdentityKind): { background: str
   };
 }
 
+function firstGrapheme(value: string): string {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    const [segment] = segmenter.segment(value);
+    return segment?.segment ?? '';
+  }
+
+  return [...value][0] ?? '';
+}
+
+function normalizeEntityName(name: string): string {
+  return name.trim().replace(/\s+/gu, ' ');
+}
+
 export function entityIdentityLabel(name: string, emoji?: string | null): string {
   const trimmedEmoji = emoji?.trim();
-  if (trimmedEmoji) return [...trimmedEmoji][0] ?? trimmedEmoji;
-  const words = name.trim().split(/\s+/u).filter(Boolean);
+  if (trimmedEmoji) return firstGrapheme(trimmedEmoji) || trimmedEmoji;
+  const words = normalizeEntityName(name).split(/\s+/u).filter(Boolean);
   if (words.length === 0) return 'L';
-  const first = [...(words[0] ?? '')][0] ?? '';
-  const second = [...(words[1] ?? '')][0] ?? '';
-  return `${first}${second || [...(words[0] ?? '')][1] || ''}`.toUpperCase();
+  const first = firstGrapheme(words[0] ?? '');
+  const second = firstGrapheme(words[1] ?? '');
+  const fallbackSecond = firstGrapheme((words[0] ?? '').slice(first.length));
+  return `${first}${second || fallbackSecond}`.toLocaleUpperCase('pt-BR');
 }
 
 export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, style }: EntityIdentityBadgeProps) {
@@ -49,15 +71,19 @@ export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, sty
   const color = entityIdentityColor(kind);
   const label = entityIdentityLabel(name, emoji);
   const isEmoji = Boolean(emoji?.trim());
+  const displayName = normalizeEntityName(name) || EMPTY_ENTITY_NAME;
+  const accessibleLabel = title ?? `${ENTITY_KIND_LABEL[kind]} ${displayName}`;
 
   return (
     <span
       role="img"
-      aria-label={title ?? `${kind === 'agency' ? 'Agência' : 'Agente'} ${name}`}
-      title={title}
+      aria-label={accessibleLabel}
+      title={title ?? displayName}
       style={{
         width: dimensions.box,
         height: dimensions.box,
+        minWidth: dimensions.box,
+        minHeight: dimensions.box,
         borderRadius: dimensions.radius,
         background: color.background,
         color: color.foreground,
@@ -65,11 +91,13 @@ export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, sty
         display: 'inline-grid',
         placeItems: 'center',
         flexShrink: 0,
+        overflow: 'hidden',
         fontSize: isEmoji ? Math.round(dimensions.font * 1.15) : dimensions.font,
         fontWeight: 800,
         lineHeight: 1,
         fontFamily: isEmoji ? 'var(--lk-ff)' : 'var(--lk-ff-mono)',
         textTransform: isEmoji ? 'none' : 'uppercase',
+        userSelect: 'none',
         ...style,
       }}
     >

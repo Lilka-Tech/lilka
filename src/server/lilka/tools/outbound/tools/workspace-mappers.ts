@@ -42,6 +42,11 @@ export interface WorkspaceStepSummary {
   agentName: string | null;
   subAgencyId: string | null;
   subAgencyName: string | null;
+  numberOfReexecutions: number | null;
+  isQualityGate: boolean;
+  returnToStepId: string | null;
+  returnToStepName: string | null;
+  maxRetries: number;
 }
 
 export interface WorkspaceSkillSummary {
@@ -62,10 +67,10 @@ export interface WorkspaceMcpSummary {
 
 export interface WorkspaceTriggerSummary {
   id: string;
-  type: 'file-watch' | 'cron';
+  type: 'file-watch' | 'cron' | 'conversation-end' | 'task-complete' | 'error-detected';
   name: string | null;
   folderPath: string | null;
-  agencyId: string;
+  agencyId: string | null;
   isActive: boolean;
   watchForAdditions: boolean;
   watchForModifications: boolean;
@@ -127,6 +132,11 @@ export class WorkspaceToolsMappers {
       agentName: step.agent?.name ?? null,
       subAgencyId: step.subAgency?.id ?? null,
       subAgencyName: step.subAgency?.name ?? null,
+      numberOfReexecutions: step.numberOfReexecutions ?? null,
+      isQualityGate: step.isQualityGate,
+      returnToStepId: step.returnToStep?.id ?? step.returnToStepId ?? null,
+      returnToStepName: step.returnToStep?.name ?? null,
+      maxRetries: step.maxRetries,
     };
   }
 
@@ -156,7 +166,7 @@ export class WorkspaceToolsMappers {
       type: trigger.type ?? 'file-watch',
       name: trigger.name ?? null,
       folderPath: trigger.folderPath,
-      agencyId: trigger.agencyId,
+      agencyId: trigger.agencyId ?? null,
       isActive: trigger.isActive,
       watchForAdditions: trigger.watchForAdditions,
       watchForModifications: trigger.watchForModifications,

@@ -20,6 +20,8 @@ import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAtta
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
@@ -33,6 +35,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 
 export interface CoworkChatPanelProps {
   fileCandidates?: PromptFileCandidate[];
+  currentPath?: string;
   onClose: () => void;
   onActionSettled?: () => void;
 }
@@ -64,6 +67,7 @@ const asideStyle: CSSProperties = {
   borderLeft: '1px solid var(--lk-border)',
   display: 'flex',
   flexDirection: 'column',
+  minWidth: 0,
   minHeight: 0,
   position: 'relative',
 };
@@ -76,6 +80,7 @@ const headerStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   boxSizing: 'border-box',
+  minWidth: 0,
 };
 
 const messagesScroller: CSSProperties = {
@@ -85,11 +90,16 @@ const messagesScroller: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 16,
+  minWidth: 0,
+  minHeight: 0,
+  overflowWrap: 'anywhere',
 };
 
 const composerWrap: CSSProperties = {
   padding: 12,
   borderTop: '1px solid var(--lk-border)',
+  flexShrink: 0,
+  minWidth: 0,
 };
 
 const composerRow: CSSProperties = {
@@ -100,7 +110,12 @@ const composerRow: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
   padding: 6,
+  minWidth: 0,
 };
+
+function clampPanelWidth(width: number): number {
+  return Math.min(COWORK_CHAT_MAX_WIDTH, Math.max(COWORK_CHAT_MIN_WIDTH, Math.round(width)));
+}
 
 function titleFromPrompt(text: string): string {
   const firstLine = text
@@ -126,7 +141,7 @@ function titleFromPrompt(text: string): string {
  *     `useConversationStream`.
  *
  */
-export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled }: CoworkChatPanelProps) {
+export function CoworkChatPanel({ fileCandidates = [], currentPath, onClose, onActionSettled }: CoworkChatPanelProps) {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const { conversations, create } = useConversations({ surface: 'cowork' });
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
@@ -183,7 +198,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   const [assistIndex, setAssistIndex] = useState(0);
   const assist = usePromptAssist({ value: composerText, fileCandidates });
   const assistOpen = assist.isOpen && assistIndex < assist.options.length;
-  const panelWidth = Math.min(COWORK_CHAT_MAX_WIDTH, Math.max(COWORK_CHAT_MIN_WIDTH, Math.round(panelSizes.coworkChatSide ?? 380)));
+  const panelWidth = clampPanelWidth(panelSizes.coworkChatSide ?? 380);
 
   const handleSend = async () => {
     const raw = composerText.trim();
@@ -239,7 +254,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
     const onMove = (event: PointerEvent) => {
       const start = resizeStartRef.current;
       if (!start) return;
-      setPanelSize('coworkChatSide', Math.min(COWORK_CHAT_MAX_WIDTH, Math.max(COWORK_CHAT_MIN_WIDTH, Math.round(start.width + start.x - event.clientX))));
+      setPanelSize('coworkChatSide', clampPanelWidth(start.width + start.x - event.clientX));
     };
     const onUp = () => {
       resizeStartRef.current = null;
@@ -258,7 +273,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
   }, [resizing, setPanelSize]);
 
   const startResize = useCallback(
-    (event: ReactPointerEvent<HTMLHRElement>) => {
+    (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
       resizeStartRef.current = { x: event.clientX, width: panelWidth };
       setResizing(true);
@@ -266,6 +281,29 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
       document.body.style.userSelect = 'none';
     },
     [panelWidth],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const step = event.shiftKey ? 40 : 16;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setPanelSize('coworkChatSide', clampPanelWidth(panelWidth + step));
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setPanelSize('coworkChatSide', clampPanelWidth(panelWidth - step));
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        setPanelSize('coworkChatSide', COWORK_CHAT_MIN_WIDTH);
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        setPanelSize('coworkChatSide', COWORK_CHAT_MAX_WIDTH);
+      }
+    },
+    [panelWidth, setPanelSize],
   );
 
   const handleDrop = useCallback(
@@ -339,24 +377,35 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
     >
-      <hr
+      {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
+      <div
+        role="separator"
         tabIndex={0}
         aria-label="Redimensionar chat"
         aria-orientation="vertical"
-        title="Arraste para redimensionar"
+        aria-valuemin={COWORK_CHAT_MIN_WIDTH}
+        aria-valuemax={COWORK_CHAT_MAX_WIDTH}
+        aria-valuenow={panelWidth}
+        aria-valuetext={`${panelWidth} pixels de largura`}
+        title="Arraste ou use setas, Home e End para redimensionar"
         onPointerDown={startResize}
+        onKeyDown={handleResizeKeyDown}
         style={{
           position: 'absolute',
           top: 0,
-          left: -4,
+          left: -22,
           bottom: 0,
-          width: 8,
+          width: 44,
+          height: '100%',
           margin: 0,
           padding: 0,
           border: 0,
-          background: resizing ? 'var(--lk-accent)' : 'color-mix(in srgb, var(--lk-border-strong) 55%, transparent)',
+          background: resizing
+            ? 'linear-gradient(to right, transparent 21px, var(--lk-accent) 21px, var(--lk-accent) 23px, transparent 23px)'
+            : 'linear-gradient(to right, transparent 21px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 21px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 22px, transparent 22px)',
           cursor: 'col-resize',
           zIndex: 3,
+          touchAction: 'none',
         }}
       />
       <div style={headerStyle}>
@@ -378,6 +427,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
           targetKind={conversation.kind as PickerKind}
           targetId={conversation.targetId as string}
           targetName={selectedTarget?.name ?? conversation.targetName ?? 'Assistente'}
+          currentPath={currentPath}
           pendingSend={pendingSend}
           onPendingSendConsumed={() => setPendingSend(null)}
           onSettled={onActionSettled}
@@ -402,9 +452,9 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
             </div>
           )}
           {attachmentFeedback && (
-            <div style={{ color: 'var(--lk-warn)', fontSize: 12, marginBottom: 8 }} role="status">
+            <InlineStatus tone="warning" compact style={{ marginBottom: 8 }}>
               {attachmentFeedback}
-            </div>
+            </InlineStatus>
           )}
           <div style={composerRow}>
             <input
@@ -419,14 +469,16 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
               disabled={composerDisabled}
               style={{
                 flex: 1,
+                minWidth: 0,
                 border: 0,
                 background: 'transparent',
                 outline: 'none',
                 fontSize: 12.5,
-                padding: '4px 2px',
+                minHeight: 44,
+                padding: '10px 2px',
                 color: 'var(--lk-fg)',
               }}
-              aria-label="Mensagem"
+              aria-label="Mensagem para o agente"
             />
             <Button
               variant="primary"
@@ -434,7 +486,7 @@ export function CoworkChatPanel({ fileCandidates = [], onClose, onActionSettled 
               iconOnly
               onClick={() => void handleSend()}
               disabled={composerDisabled || (composerText.trim().length === 0 && attachments.length === 0)}
-              aria-label="Enviar"
+              aria-label="Enviar mensagem"
             >
               <Icon name="Send" size="sm" />
             </Button>
@@ -450,6 +502,7 @@ interface ActiveStreamProps {
   targetKind: PickerKind;
   targetId: string;
   targetName: string;
+  currentPath?: string;
   pendingSend: PendingSend | null;
   onPendingSendConsumed: () => void;
   onSettled?: () => void;
@@ -466,7 +519,7 @@ interface PendingSend {
  * conversation and drains pending sends from the parent. Rendered with a
  * `key={conversationId}` so switching targets remounts cleanly.
  */
-function ActiveStream({ conversationId, targetKind, targetId, targetName, pendingSend, onPendingSendConsumed, onSettled }: ActiveStreamProps) {
+function ActiveStream({ conversationId, targetKind, targetId, targetName, currentPath, pendingSend, onPendingSendConsumed, onSettled }: ActiveStreamProps) {
   const consumedNonceRef = useRef<number | null>(null);
   const taskId = useMemo(() => {
     if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -474,7 +527,13 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
-  const { messages, streaming, send, error } = useConversationStream({ conversationId, agentId: targetId, taskId });
+  const workspaceContext = useMemo(() => (currentPath ? { currentPath } : undefined), [currentPath]);
+  const { messages, streaming, send, error } = useConversationStream({
+    conversationId,
+    agentId: targetId,
+    taskId,
+    context: workspaceContext,
+  });
 
   const assistantEntry = useMemo(() => buildEntry({ id: targetId, name: targetName, role: '', kind: targetKind }), [targetId, targetKind, targetName]);
 
@@ -492,7 +551,13 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
   return (
     <div style={messagesScroller}>
       {messages.length === 0 && !streaming && (
-        <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Pergunte algo sobre os arquivos abertos.</div>
+        <EmptyState
+          icon="Chat"
+          title="Comece pelo contexto da pasta"
+          description="Pergunte sobre os arquivos abertos ou arraste um arquivo para anexar antes de enviar."
+          density="fill"
+          role="status"
+        />
       )}
 
       {messages.map((msg, i) => {
@@ -538,9 +603,9 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
       )}
 
       {error && (
-        <div role="alert" style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-          {error.message}
-        </div>
+        <InlineStatus tone="error" title="Não foi possível atualizar o chat" compact>
+          {error.message || 'Verifique a conexão e tente enviar a mensagem novamente.'}
+        </InlineStatus>
       )}
     </div>
   );
@@ -549,10 +614,13 @@ function ActiveStream({ conversationId, targetKind, targetId, targetName, pendin
 function EmptyStream() {
   return (
     <div style={{ ...messagesScroller, minHeight: 0, justifyContent: 'center', textAlign: 'center' }}>
-      <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>Chat de organização</div>
-      <div style={{ color: 'var(--lk-fg-3)', fontSize: 12.5, lineHeight: 1.5 }}>
-        Arraste arquivos para adicionar contexto ou peça uma ação para a pasta aberta.
-      </div>
+      <EmptyState
+        icon="FolderOpen"
+        title="Chat de organização"
+        description="Escolha um agente e envie uma pergunta sobre a pasta aberta. Arquivos arrastados entram como contexto."
+        density="fill"
+        role="status"
+      />
     </div>
   );
 }
@@ -569,9 +637,11 @@ function TargetSummary({ kind, name, emoji }: { kind: PickerKind | null; name: s
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <EntityIdentityBadge kind={kind} name={name} emoji={emoji} size="sm" />
-      <div style={{ minWidth: 0 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{kind === 'agency' ? 'Task workflow' : 'Chat com agente'}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {kind === 'agency' ? 'Fluxo de tarefa' : 'Chat com agente'}
+        </div>
       </div>
     </div>
   );

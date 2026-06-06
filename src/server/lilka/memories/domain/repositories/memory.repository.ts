@@ -20,21 +20,21 @@ export class MemoryRepository {
     private readonly settingRepo: Repository<MemoryScopeSettingEntity>,
   ) {}
 
-  queryMemories(input: MemoryScope & { active?: boolean; query?: string; take?: number }): Promise<MemoryEntryEntity[]> {
+  queryMemories(input: MemoryScope & { active?: boolean; query?: string; search?: string; take?: number }): Promise<MemoryEntryEntity[]> {
+    const searchTerm = input.query ?? input.search;
     return this.memoryRepo
       .createQueryBuilder('memory')
-      .leftJoinAndSelect('memory.memoryStrategy', 'memoryStrategy')
       .where('memory.scopeType = :scopeType', { scopeType: input.scopeType })
       .andWhere(input.scopeId === null || input.scopeId === undefined ? 'memory.scopeId IS NULL' : 'memory.scopeId = :scopeId', { scopeId: input.scopeId })
       .andWhere(input.active === undefined ? '1 = 1' : 'memory.active = :active', { active: input.active })
-      .andWhere(input.query ? '(memory.title LIKE :query OR memory.content LIKE :query)' : '1 = 1', { query: `%${input.query}%` })
+      .andWhere(searchTerm ? '(memory.title LIKE :query OR memory.content LIKE :query)' : '1 = 1', { query: `%${searchTerm}%` })
       .orderBy('memory.updatedAt', 'DESC')
       .take(input.take ?? 50)
       .getMany();
   }
 
   findMemoryById(id: UUID): Promise<MemoryEntryEntity | null> {
-    return this.memoryRepo.findOne({ where: { id }, relations: ['memoryStrategy'] });
+    return this.memoryRepo.findOne({ where: { id } });
   }
 
   createMemory(data: Partial<MemoryEntryEntity>): Promise<MemoryEntryEntity> {
@@ -46,10 +46,13 @@ export class MemoryRepository {
     return this.findMemoryById(id);
   }
 
+  async deleteMemory(id: UUID): Promise<void> {
+    await this.memoryRepo.delete(id);
+  }
+
   findScopeSetting(scope: MemoryScope): Promise<MemoryScopeSettingEntity | null> {
     return this.settingRepo.findOne({
       where: { scopeType: scope.scopeType, scopeId: scope.scopeId ?? null } as FindOptionsWhere<MemoryScopeSettingEntity>,
-      relations: ['memoryStrategy'],
     });
   }
 
@@ -59,7 +62,6 @@ export class MemoryRepository {
         ...(input?.scopeType ? { scopeType: input.scopeType } : {}),
         ...(input?.scopeId !== undefined ? { scopeId: input.scopeId ?? null } : {}),
       } as FindOptionsWhere<MemoryScopeSettingEntity>,
-      relations: ['memoryStrategy'],
       order: { updatedAt: 'DESC' },
     });
   }

@@ -108,6 +108,7 @@ export class TaskStepTraversalService {
           runtime.usage,
           runtime.abortSignal,
           runtime.completedStepIds.size === 0 && repeat === 0 ? 'user-input' : 'previous-step-output',
+          runtime.task.context ?? undefined,
         );
         await this.state.completeStep(runtime, step, currentInput, output, attempt);
         currentInput = output;
@@ -128,6 +129,7 @@ export class TaskStepTraversalService {
     usage: { tokensIn: number; tokensOut: number; costUsd: number | null },
     abortSignal: AbortSignal,
     inputSource: 'user-input' | 'previous-step-output' = 'previous-step-output',
+    context?: { currentPath?: string },
   ): Promise<string> {
     if (!step.agent?.id) throw new Error(`Step "${step.name}" has no agent configured.`);
     const result = await this.cancellationHandler.promiseWithAbort(
@@ -136,6 +138,7 @@ export class TaskStepTraversalService {
         stepId: step.id,
         input,
         inputSource,
+        context,
         abortSignal,
       }),
       taskId,

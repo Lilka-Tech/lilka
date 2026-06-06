@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ImprovementSignalType } from '@/server/shared/enums/improvements/improvement-signal-type.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import type {
@@ -10,6 +11,7 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AcpStreamAdapter } from '../../outbound/adapters/acp-stream.adapter';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ImprovementSignalContract } from '../contracts/improvement-signal.contract';
@@ -28,6 +30,7 @@ export class GenerateTaskStepMessageUseCase {
   constructor(
     private readonly userPromptParser: UserPromptParserService,
     private readonly aiContract: AiContract,
+    private readonly acpStream: AcpStreamAdapter,
     private readonly userSettingsService: UserSettingsContract,
     private readonly messagesRepository: MessagesRepository,
     private readonly agentService: AgentContract,
@@ -84,7 +87,7 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     const model = agent.model;
-    const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);
+    const attachmentParts = model ? await this.localAttachmentResolver.resolve(input.attachments ?? [], model) : [];
 
     const userSettings = await this.userSettingsService.getOrCreateDefault();
     const parsedPrompt = [
@@ -111,17 +114,28 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     try {
-      resultStream = this.aiContract.generateStream({
-        agent,
-        userSettings,
-        parsedPrompt,
-        history: [],
-        model,
-        context: input.context,
-        memoryContext,
-        taskId: input.taskId,
-        abortSignal: input.abortSignal,
-      });
+      const isAcpAgent = (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM) && agent.acpCommand;
+
+      if (isAcpAgent) {
+        resultStream = this.acpStream.generateStream({
+          agent,
+          history: [],
+          userPrompt: input.input,
+          abortSignal: input.abortSignal,
+        });
+      } else {
+        resultStream = this.aiContract.generateStream({
+          agent,
+          userSettings,
+          parsedPrompt,
+          history: [],
+          model: model!,
+          context: input.context,
+          memoryContext,
+          taskId: input.taskId,
+          abortSignal: input.abortSignal,
+        });
+      }
 
       const generation = await this.streamCollector.collect(
         resultStream,

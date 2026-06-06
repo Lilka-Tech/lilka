@@ -22,7 +22,6 @@ import { ImprovementsModule } from './improvements/improvements.module';
 import { LspModule } from './lsp/lsp.module';
 import { McpsModule } from './mcps/mcps.module';
 import { MemoriesModule } from './memories/memories.module';
-import { MemoryStrategiesModule } from './memory-strategies/memory-strategies.module';
 import type { PromptDirectiveFileMentionErrorCause } from './messages/domain/services/prompt-directive-resolver.service';
 import { MessagesModule } from './messages/messages.module';
 import { ModelsModule } from './models/models.module';
@@ -38,6 +37,7 @@ import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-per
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
+import { OAuthConnectionsModule } from './oauth-connections/oauth-connections.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
 
 const OrmModule = TypeOrmModule.forRoot({
@@ -74,11 +74,11 @@ const DomainModules = [
   GitStatusModule,
   LspModule,
   McpsModule,
-  MemoryStrategiesModule,
   MemoriesModule,
   ImprovementsModule,
   MessagesModule,
   ModelsModule,
+  OAuthConnectionsModule,
   PackagesModule,
   ProjectsModule,
   ProvidersModule,

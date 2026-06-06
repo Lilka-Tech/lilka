@@ -39,17 +39,23 @@ const asideStyle: CSSProperties = {
   overflowY: 'auto',
   flex: 1,
   minHeight: 0,
+  minWidth: 0,
   transition: 'background 180ms ease, border-color 180ms ease',
 };
 
 const groupHeaderStyle: CSSProperties = {
-  fontSize: 10,
-  textTransform: 'uppercase',
-  letterSpacing: '0.08em',
-  color: 'var(--lk-fg-4)',
-  fontWeight: 700,
-  padding: '8px 6px 4px',
-  marginBottom: 2,
+  fontSize: 11.5,
+  color: 'var(--lk-fg-3)',
+  fontWeight: 650,
+  padding: '8px 6px 6px',
+};
+
+const emptyFavoriteStyle: CSSProperties = {
+  padding: '8px',
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
 };
 
 /** Deep-equal segment comparison for the active-highlight. */
@@ -75,22 +81,28 @@ export function PlacesRail({
     <WorkspaceSidebar title="Cowork" icon="Cowork" ariaLabel="Lugares" width={260} minWidth={232} headerAccessory={headerAccessory}>
       <div style={asideStyle}>
         <PlaceGroup label="Favoritos">
-          {favorites.map((fav) => {
-            const active = segmentsEqual(fav.segments, activePathSegments);
-            return (
-              <PlaceButton
-                key={fav.segments.join('/')}
-                item={{
-                  name: fav.name,
-                  icon: favoriteIconFor?.(fav, active) ?? fav.icon,
-                  resolvedIcon: favoriteResolvedIconFor?.(fav),
-                  active,
-                  onSelect: () => onNavigate(fav.segments),
-                  onContextMenu: onFavoriteContextMenu ? (event) => onFavoriteContextMenu(fav, event) : undefined,
-                }}
-              />
-            );
-          })}
+          {favorites.length === 0 ? (
+            <div style={emptyFavoriteStyle} role="status">
+              Fixe pastas para voltar a elas rapidamente.
+            </div>
+          ) : (
+            favorites.map((fav) => {
+              const active = segmentsEqual(fav.segments, activePathSegments);
+              return (
+                <PlaceButton
+                  key={fav.segments.join('/')}
+                  item={{
+                    name: fav.name,
+                    icon: favoriteIconFor?.(fav, active) ?? fav.icon,
+                    resolvedIcon: favoriteResolvedIconFor?.(fav),
+                    active,
+                    onSelect: () => onNavigate(fav.segments),
+                    onContextMenu: onFavoriteContextMenu ? (event) => onFavoriteContextMenu(fav, event) : undefined,
+                  }}
+                />
+              );
+            })
+          )}
         </PlaceGroup>
       </div>
     </WorkspaceSidebar>
@@ -108,6 +120,7 @@ function PlaceGroup({ label, children }: { label: string; children: ReactNode })
 
 function PlaceButton({ item }: { item: PlaceItem }) {
   const color = item.accent ? 'var(--lk-accent)' : item.active ? 'var(--lk-fg)' : 'var(--lk-fg-2)';
+  const buttonTitle = item.count != null ? `${item.name} (${item.count})` : item.name;
   return (
     <button
       type="button"
@@ -119,11 +132,10 @@ function PlaceButton({ item }: { item: PlaceItem }) {
         display: 'flex',
         alignItems: 'center',
         gap: 8,
-        padding: '6px 8px',
-        paddingLeft: item.active ? 6 : 8,
+        minHeight: 44,
+        padding: '8px',
         borderRadius: 6,
-        border: 0,
-        borderLeft: item.active ? '2px solid var(--lk-accent)' : '2px solid transparent',
+        border: item.active ? '1px solid var(--lk-accent)' : '1px solid transparent',
         background: item.active ? 'color-mix(in oklab, var(--lk-accent) 10%, transparent)' : 'transparent',
         color,
         cursor: item.onSelect ? 'pointer' : 'default',
@@ -151,6 +163,8 @@ function PlaceButton({ item }: { item: PlaceItem }) {
         e.currentTarget.style.transform = 'scale(1)';
       }}
       aria-current={item.active ? 'page' : undefined}
+      aria-label={item.active ? `${item.name}, lugar aberto` : `Abrir ${item.name}`}
+      title={buttonTitle}
     >
       <FileSystemIconGlyph
         icon={item.icon}
@@ -158,8 +172,12 @@ function PlaceButton({ item }: { item: PlaceItem }) {
         isDirectory
         color={item.accent ? 'var(--lk-accent)' : item.active ? 'var(--lk-accent)' : 'var(--lk-fg-3)'}
       />
-      <span style={{ flex: 1 }}>{item.name}</span>
-      {item.count != null && <span style={{ fontSize: 10, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)' }}>{item.count}</span>}
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>
+      {item.count != null && (
+        <span style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', fontFamily: 'var(--lk-ff-mono)', flex: '0 0 auto' }} aria-hidden="true">
+          {item.count}
+        </span>
+      )}
     </button>
   );
 }

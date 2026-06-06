@@ -17,7 +17,7 @@ const rootStyle: CSSProperties = {
 };
 
 const ASIDE_OPEN_WIDTH = 308;
-const ASIDE_COLLAPSED_WIDTH = 40;
+const ASIDE_COLLAPSED_WIDTH = 44;
 
 const asideBaseStyle: CSSProperties = {
   position: 'fixed',
@@ -33,14 +33,16 @@ const asideBaseStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
-  transition: 'width 160ms ease',
 };
 
 const collapseToggleRow: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
-  padding: '6px 6px 0 6px',
+  justifyContent: 'space-between',
+  gap: 8,
+  padding: '8px 8px 6px 12px',
+  borderBottom: '1px solid var(--lk-border)',
+  minHeight: 44,
 };
 
 const collapsedColStyle: CSSProperties = {
@@ -48,7 +50,41 @@ const collapsedColStyle: CSSProperties = {
   flexDirection: 'column',
   alignItems: 'center',
   gap: 8,
-  paddingTop: 6,
+  padding: '8px 0',
+  borderBottom: '1px solid var(--lk-border)',
+  minHeight: 44,
+};
+
+const inspectorHeadingStyle: CSSProperties = {
+  minWidth: 0,
+  flex: 1,
+};
+
+const inspectorTitleStyle: CSSProperties = {
+  minWidth: 0,
+  fontSize: 12.5,
+  fontWeight: 650,
+  lineHeight: 1.3,
+  color: 'var(--lk-fg)',
+  overflowWrap: 'anywhere',
+  textWrap: 'pretty',
+};
+
+const inspectorHintStyle: CSSProperties = {
+  marginTop: 1,
+  minWidth: 0,
+  fontSize: 10.5,
+  lineHeight: 1.35,
+  color: 'var(--lk-fg-3)',
+  overflowWrap: 'anywhere',
+  textWrap: 'pretty',
+};
+
+const inspectorToggleButtonStyle: CSSProperties = {
+  flex: '0 0 44px',
+  width: 44,
+  minWidth: 44,
+  minHeight: 44,
 };
 
 export interface EditorTabProps {
@@ -72,10 +108,16 @@ export function EditorTab({ agencyId }: EditorTabProps) {
   const asideStyle: CSSProperties = {
     ...asideBaseStyle,
     width: inspectorCollapsed ? ASIDE_COLLAPSED_WIDTH : ASIDE_OPEN_WIDTH,
+    maxWidth: inspectorCollapsed ? ASIDE_COLLAPSED_WIDTH : 'calc(100vw - 12px)',
   };
 
   const inspector = (
-    <aside style={asideStyle} aria-label="Inspector do flow">
+    <aside
+      id="agency-flow-inspector"
+      style={asideStyle}
+      aria-label={inspectorCollapsed ? 'Inspector do flow recolhido' : undefined}
+      aria-labelledby={inspectorCollapsed ? undefined : 'agency-flow-inspector-title'}
+    >
       {inspectorCollapsed ? (
         <div style={collapsedColStyle}>
           <Button
@@ -83,27 +125,37 @@ export function EditorTab({ agencyId }: EditorTabProps) {
             size="sm"
             iconOnly
             leftIcon={<Icon name="ChevR" size="sm" style={{ transform: 'rotate(180deg)' }} />}
-            aria-label="Expandir inspector"
+            aria-label="Mostrar inspector do flow"
             aria-expanded={false}
+            aria-controls="agency-flow-inspector-panel"
             onClick={() => setInspectorCollapsed(false)}
-            data-tip="Expandir inspector"
+            data-tip="Mostrar inspector"
+            style={inspectorToggleButtonStyle}
           />
         </div>
       ) : (
         <>
           <div style={collapseToggleRow}>
+            <div style={inspectorHeadingStyle}>
+              <div id="agency-flow-inspector-title" style={inspectorTitleStyle}>
+                Inspector do flow
+              </div>
+              <div style={inspectorHintStyle}>{selectedNodeId ? 'Editando passo selecionado' : 'Selecione um passo ou crie o próximo'}</div>
+            </div>
             <Button
               variant="ghost"
               size="sm"
               iconOnly
               leftIcon={<Icon name="ChevR" size="sm" />}
-              aria-label="Colapsar inspector"
+              aria-label="Ocultar inspector do flow"
               aria-expanded={true}
+              aria-controls="agency-flow-inspector-panel"
               onClick={() => setInspectorCollapsed(true)}
-              data-tip="Colapsar inspector"
+              data-tip="Ocultar inspector"
+              style={inspectorToggleButtonStyle}
             />
           </div>
-          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div id="agency-flow-inspector-panel" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <InspectorPanel
               agencyId={agencyId}
               selectedStepId={selectedNodeId}

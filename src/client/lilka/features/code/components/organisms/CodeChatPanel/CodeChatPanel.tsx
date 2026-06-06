@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -18,6 +19,7 @@ import { PromptAssistPanel, usePromptAssist } from '@/client/lilka/components/mo
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { WorkLauncherMenu } from '@/client/lilka/components/molecules/WorkLauncherMenu';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { AgencyTaskWorkspace } from '@/client/lilka/features/task-workflow/components/AgencyTaskWorkspace';
 import { getFileContextDropResult, useAttachments } from '@/client/lilka/hooks/useAttachments';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -39,8 +41,10 @@ const asideStyle: CSSProperties = {
   borderLeft: '1px solid var(--lk-border)',
   display: 'flex',
   flexDirection: 'column',
+  minWidth: 0,
   minHeight: 0,
   position: 'relative',
+  maxWidth: '100%',
 };
 
 const headerStyle: CSSProperties = {
@@ -49,6 +53,9 @@ const headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
+  minWidth: 0,
+  flexShrink: 0,
+  overflow: 'hidden',
 };
 
 const messagesStyle: CSSProperties = {
@@ -58,11 +65,15 @@ const messagesStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 14,
+  minHeight: 0,
+  minWidth: 0,
 };
 
 const composerShellStyle: CSSProperties = {
   padding: 10,
   borderTop: '1px solid var(--lk-border)',
+  flexShrink: 0,
+  minWidth: 0,
 };
 
 const composerBoxStyle: CSSProperties = {
@@ -70,6 +81,13 @@ const composerBoxStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
   padding: 8,
+  minWidth: 0,
+};
+
+const touchIconButtonStyle: CSSProperties = {
+  width: 44,
+  minWidth: 44,
+  height: 44,
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -89,7 +107,9 @@ export interface CodeChatPanelProps {
  * the Spec-Driven flow visualiser and a composer with @file chips.
  */
 export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }: CodeChatPanelProps) {
-  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat();
+  const { projectRoot } = useProject();
+  const workspaceContext = useMemo(() => (projectRoot ? { currentPath: projectRoot } : undefined), [projectRoot]);
+  const { messages, isStreaming, selection, setSelection, sendMessage, clearMessages, stopGeneration } = useAgencyChat({ context: workspaceContext });
   const { panelSizes, setPanelSize } = useWorkspaceChrome();
   const { attachments, attachmentFeedback, addAttachments, removeAttachment, clearAttachments, serializeAttachments } = useAttachments();
   const [input, setInput] = useState('');
@@ -184,7 +204,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
   }, [dock, resizing, setPanelSize]);
 
   const startResize = useCallback(
-    (event: ReactPointerEvent<HTMLHRElement>) => {
+    (event: ReactPointerEvent<HTMLDivElement>) => {
       event.preventDefault();
       resizeStartRef.current = { x: event.clientX, y: event.clientY, size: dock === 'bottom' ? bottomHeight : sideWidth };
       setResizing(true);
@@ -192,6 +212,52 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
       document.body.style.userSelect = 'none';
     },
     [bottomHeight, dock, sideWidth],
+  );
+
+  const updateResizeSize = useCallback(
+    (nextSize: number) => {
+      setPanelSize(
+        dock === 'bottom' ? 'codeChatBottom' : 'codeChatSide',
+        clamp(
+          nextSize,
+          dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH,
+          dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH,
+        ),
+      );
+    },
+    [dock, setPanelSize],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const currentSize = dock === 'bottom' ? bottomHeight : sideWidth;
+      const step = event.shiftKey ? 40 : 20;
+      const min = dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH;
+      const max = dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH;
+      const growKey = dock === 'right' ? 'ArrowLeft' : 'ArrowRight';
+      const shrinkKey = dock === 'right' ? 'ArrowRight' : 'ArrowLeft';
+
+      if (event.key === 'Home') {
+        event.preventDefault();
+        updateResizeSize(min);
+        return;
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        updateResizeSize(max);
+        return;
+      }
+      if (dock === 'bottom' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        updateResizeSize(currentSize + (event.key === 'ArrowUp' ? step : -step));
+        return;
+      }
+      if (dock !== 'bottom' && (event.key === growKey || event.key === shrinkKey)) {
+        event.preventDefault();
+        updateResizeSize(currentSize + (event.key === growKey ? step : -step));
+      }
+    },
+    [bottomHeight, dock, sideWidth, updateResizeSize],
   );
 
   const selectAssistOption = useCallback(
@@ -260,7 +326,12 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
 
   const hasSelection = !!selection;
   const isAgencySelection = selection?.type === 'agency';
-  const composerPlaceholder = !hasSelection ? 'Escolha no seletor acima para começar.' : isAgencySelection ? '' : 'Diga ao agente o que fazer…  ⌘↵';
+  const resizeValueText = dock === 'bottom' ? `${bottomHeight} pixels de altura` : `${sideWidth} pixels de largura`;
+  const composerPlaceholder = !hasSelection
+    ? 'Escolha um agente para começar.'
+    : isAgencySelection
+      ? 'O fluxo da agência aparece acima.'
+      : 'Descreva a tarefa para o agente. Cmd+Enter envia.';
 
   return (
     <aside
@@ -270,6 +341,8 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
         ...asideStyle,
         width: dock === 'bottom' ? '100%' : sideWidth,
         height: dock === 'bottom' ? bottomHeight : undefined,
+        maxWidth: dock === 'bottom' ? '100%' : 'min(100%, 680px)',
+        maxHeight: dock === 'bottom' ? 'min(65vh, 520px)' : undefined,
         borderLeft: dock === 'right' ? '1px solid var(--lk-border)' : 0,
         borderRight: dock === 'left' ? '1px solid var(--lk-border)' : 0,
         borderTop: dock === 'bottom' ? '1px solid var(--lk-border)' : 0,
@@ -281,31 +354,44 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
     >
-      <hr
+      {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
+      <div
+        role="separator"
         tabIndex={0}
         aria-label="Redimensionar chat"
         aria-orientation={dock === 'bottom' ? 'horizontal' : 'vertical'}
+        aria-valuemin={dock === 'bottom' ? CODE_CHAT_BOTTOM_MIN_HEIGHT : CODE_CHAT_SIDE_MIN_WIDTH}
+        aria-valuemax={dock === 'bottom' ? CODE_CHAT_BOTTOM_MAX_HEIGHT : CODE_CHAT_SIDE_MAX_WIDTH}
+        aria-valuenow={dock === 'bottom' ? bottomHeight : sideWidth}
+        aria-valuetext={resizeValueText}
         title="Arraste para redimensionar"
         onPointerDown={startResize}
+        onKeyDown={handleResizeKeyDown}
         style={{
           position: 'absolute',
           top: dock === 'bottom' ? -4 : 0,
           left: dock === 'right' ? -4 : 0,
           right: dock === 'left' ? -4 : dock === 'bottom' ? 0 : undefined,
           bottom: dock === 'bottom' ? undefined : 0,
-          width: dock === 'bottom' ? undefined : 8,
-          height: dock === 'bottom' ? 8 : undefined,
+          width: dock === 'bottom' ? undefined : 10,
+          height: dock === 'bottom' ? 10 : undefined,
           margin: 0,
           padding: 0,
           border: 0,
-          background: resizing ? 'var(--lk-accent)' : 'color-mix(in srgb, var(--lk-border-strong) 55%, transparent)',
+          background: resizing
+            ? dock === 'bottom'
+              ? 'linear-gradient(to bottom, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
+              : 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)'
+            : dock === 'bottom'
+              ? 'linear-gradient(to bottom, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)'
+              : 'linear-gradient(to right, transparent 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 4px, color-mix(in srgb, var(--lk-border-strong) 55%, transparent) 5px, transparent 5px)',
           cursor: dock === 'bottom' ? 'row-resize' : 'col-resize',
           zIndex: 3,
         }}
       />
       <div style={headerStyle}>
         <TargetSummary selection={selection} />
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: 1, minWidth: 0 }} />
         <WorkLauncherMenu onStartChat={startChat} onStartTask={startTask} disabled={isStreaming} />
         {onClose && (
           <button
@@ -316,6 +402,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
             aria-controls="code-chat-panel"
             aria-expanded={true}
             onClick={onClose}
+            style={touchIconButtonStyle}
           >
             <Icon name={dock === 'left' ? 'PanelLeftClose' : dock === 'bottom' ? 'PanelBottomClose' : 'PanelRightClose'} size="sm" />
           </button>
@@ -328,7 +415,10 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
         <>
           <div style={messagesStyle}>
             {messages.length === 0 && !isStreaming && hasSelection && (
-              <div style={{ margin: 'auto', fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{`Converse com ${selection?.name}`}</div>
+              <div style={{ margin: 'auto', maxWidth: 260, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center', lineHeight: 1.5 }}>
+                Envie uma mensagem para <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600, overflowWrap: 'anywhere' }}>{selection?.name}</span> ou arraste
+                arquivos aqui para adicionar contexto.
+              </div>
             )}
 
             {messages.map((msg, i) => {
@@ -345,7 +435,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                   agentName={agentName}
                   agentColor={msg.isError ? 'var(--lk-err)' : deriveColor(agentId, 'agent')}
                   agentAvatar={msg.isError ? '⚠' : deriveAvatar(agentId, 'agent')}
-                  body={msg.content || (msg.isError ? 'Erro no stream.' : '…')}
+                  body={msg.content || (msg.isError ? 'Não conseguimos concluir a resposta. Tente enviar a mensagem novamente.' : 'Pensando...')}
                   tools={msg.toolCalls?.map((tc) => ({
                     name: tc.toolName,
                     input: JSON.stringify(tc.args ?? {}),
@@ -357,6 +447,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
 
             {isStreaming && (
               <div
+                role="status"
                 style={{
                   display: 'flex',
                   gap: 6,
@@ -365,6 +456,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                   borderRadius: 8,
                   border: '1px solid var(--lk-border)',
                   alignItems: 'center',
+                  minWidth: 0,
                 }}
               >
                 <span
@@ -389,16 +481,18 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                       animation: 'lk-pulse 1s ease-in-out infinite',
                     }}
                   />
-                  {selection?.name ? `${selection.name} rodando` : 'Rodando'}
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {selection?.name ? `${selection.name} em execução` : 'Em execução'}
+                  </span>
                 </span>
-                <div style={{ flex: 1 }} />
+                <div style={{ flex: 1, minWidth: 0 }} />
                 <button
                   type="button"
                   onClick={handleStop}
                   className="lk-btn lk-ghost lk-sm"
                   aria-label="Parar geração"
                   title="Parar geração"
-                  style={{ height: 22, color: 'var(--lk-err)' }}
+                  style={{ minHeight: 44, color: 'var(--lk-err)' }}
                 >
                   <Icon name="Stop" size="sm" />
                   Parar
@@ -449,10 +543,11 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                   color: 'var(--lk-fg)',
                   fontFamily: 'var(--lk-ff)',
                   lineHeight: 1.5,
+                  minHeight: 44,
                 }}
               />
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, minWidth: 0 }}>
                 <div style={{ flex: 1 }} />
                 {isStreaming ? (
                   <button
@@ -461,7 +556,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                     className="lk-btn lk-ghost lk-sm lk-icon"
                     aria-label="Parar geração"
                     title="Parar geração"
-                    style={{ width: 28, height: 24, color: 'var(--lk-err)' }}
+                    style={{ ...touchIconButtonStyle, color: 'var(--lk-err)' }}
                   >
                     <Icon name="Stop" size="sm" />
                   </button>
@@ -473,7 +568,7 @@ export function CodeChatPanel({ onActiveTargetChange, onClose, dock = 'right' }:
                     className="lk-btn lk-primary lk-sm lk-icon"
                     aria-label="Enviar mensagem"
                     title="Enviar mensagem (⌘↵)"
-                    style={{ width: 28, height: 24 }}
+                    style={touchIconButtonStyle}
                   >
                     <Icon name="Send" size="sm" />
                   </button>
@@ -492,18 +587,23 @@ function TargetSummary({ selection }: { selection: ReturnType<typeof useAgencyCh
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
         <Icon name="Chat" size="sm" />
-        <span>Sem alvo selecionado</span>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Sem agente selecionado</span>
       </div>
     );
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <EntityIdentityBadge kind={selection.type} name={selection.name} size="sm" />
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div
+          title={selection.name}
+          style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        >
           {selection.name}
         </div>
-        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{selection.type === 'agency' ? 'Task workflow' : 'Chat com agente'}</div>
+        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {selection.type === 'agency' ? 'Fluxo de tarefa' : 'Chat com agente'}
+        </div>
       </div>
     </div>
   );

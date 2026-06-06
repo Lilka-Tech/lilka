@@ -8,6 +8,8 @@ import {
   type StreamUiToolCall,
 } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { AgentMsgPart, AgentMsgToolCall } from '../components/molecules/AgentMsg';
 
 export type ConversationMessage = ConversationMessageInput;
@@ -44,6 +46,8 @@ export interface UseConversationStreamOptions {
   agentId?: string;
   /** Legacy prop kept optional for older call sites; conversation streams do not use it. */
   taskId?: string;
+  /** Workspace context sent to the model and used as default cwd for workspace tools. */
+  context?: WorkspaceContextInput;
 }
 
 export interface UseConversationStreamReturn {
@@ -74,11 +78,12 @@ export interface UseConversationStreamReturn {
  * Tool-call events are displayed in-flight and persisted by the backend on the
  * final assistant message.
  */
-export function useConversationStream({ conversationId, agentId }: UseConversationStreamOptions): UseConversationStreamReturn {
+export function useConversationStream({ conversationId, agentId, context }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
   const conversation = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId });
 
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
+  const [pendingUserMessage, setPendingUserMessage] = useState<ConversationMessage | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const subscriptionRef = useRef<{ id: number; unsubscribe: () => void; resolve: () => void } | null>(null);
   const streamIdRef = useRef(0);
@@ -97,6 +102,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
     current?.resolve();
     subscriptionRef.current = null;
     setStreaming(null);
+    setPendingUserMessage(null);
   }, []);
 
   const send = useCallback(
@@ -111,6 +117,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
       }
 
       setError(null);
+      setPendingUserMessage(buildPendingUserMessage(trimmed, attachments));
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
       setStreaming({ text: '', toolCalls: [], parts: [], agencySteps: [] });
@@ -127,18 +134,24 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
             utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
             utils.conversationRouter.queryConversations.invalidate(),
           ]).finally(() => {
+            if (streamIdRef.current === streamId) setPendingUserMessage(null);
             if (streamIdRef.current === streamId) setStreaming(null);
             resolve();
           });
         };
 
         const sub = trpcClient.messageRouter.generateConversationStream.subscribe(
-          { conversationId, userPrompt: trimmed, attachments, ...(agentId ? { agentId } : {}) },
+          { conversationId, userPrompt: trimmed, attachments, ...(agentId ? { agentId } : {}), ...(context ? { context } : {}) },
           {
             onData: (part) => {
               if (!part || typeof part !== 'object') return;
               const p = part as { type?: string } & Record<string, unknown>;
               if (p.type === 'conversation-created') return;
+              if (p.type === 'conversation-title-updated') {
+                void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId });
+                void utils.conversationRouter.queryConversations.invalidate();
+                return;
+              }
               if (p.type === 'step-start') {
                 const parsed = parseStreamUiEvent(p);
                 if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
@@ -164,7 +177,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
                 if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(streamState, parsed);
               } else if (p.type === 'error') {
                 const parsed = parseStreamUiEvent(p);
-                setError(new Error(parsed?.type === 'error' ? parsed.message : 'Erro na geração'));
+                setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : 'Erro na geração')));
                 settle();
                 return;
               } else {
@@ -178,7 +191,7 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
               });
             },
             onError: (err: unknown) => {
-              setError(new Error(extractStreamErrorMessage(err)));
+              setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
               settle();
             },
             onComplete: () => {
@@ -193,11 +206,11 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
         }
       });
     },
-    [agentId, cancel, conversationId, utils],
+    [agentId, cancel, context, conversationId, utils],
   );
 
   return {
-    messages: (conversation.data?.messages ?? []) as unknown as ConversationMessage[],
+    messages: mergePendingUserMessage((conversation.data?.messages ?? []) as unknown as ConversationMessage[], pendingUserMessage),
     streaming,
     error,
     isLoading: conversation.isLoading,
@@ -206,12 +219,39 @@ export function useConversationStream({ conversationId, agentId }: UseConversati
   };
 }
 
+function buildPendingUserMessage(userPrompt: string, attachments?: Array<{ id: string; name: string; mimeType: string; size: number }>): ConversationMessage {
+  return {
+    id: `pending-${Date.now()}` as ConversationMessage['id'],
+    role: MessageRole.USER,
+    content: [{ type: 'text', text: userPrompt }],
+    attachments,
+    createdAt: new Date(),
+  };
+}
+
+function mergePendingUserMessage(messages: ConversationMessage[], pending: ConversationMessage | null): ConversationMessage[] {
+  if (!pending) return messages;
+  const pendingText = messageText(pending);
+  const alreadyPersisted = messages.some((message) => message.role === MessageRole.USER && messageText(message) === pendingText);
+  return alreadyPersisted ? messages : [...messages, pending];
+}
+
+function messageText(message: ConversationMessage): string {
+  if (typeof message.content === 'string') return message.content;
+  return message.content
+    .map((part) => (part.type === 'text' ? part.text : (part.name ?? part.url ?? '')))
+    .join(' ')
+    .trim();
+}
+
 function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
   return {
     id: toolCall.id,
     name: toolCall.name,
     input: toolCall.input,
     out: toolCall.out,
+    status: inferToolStatus(toolCall.out),
+    errorMessage: inferToolErrorMessage(toolCall.out),
     agentName: toolCall.agentName,
     stepName: toolCall.stepName,
   };
@@ -269,4 +309,41 @@ function extractStreamErrorMessage(err: unknown): string {
     return e.shape?.message || e.data?.error?.message || e.message || 'Erro na geração';
   }
   return 'Erro na geração';
+}
+
+function formatStreamRecoveryMessage(rawMessage: string): string {
+  const message = rawMessage.trim() || 'Erro na geração';
+  const lower = message.toLowerCase();
+  const likelyWhy =
+    lower.includes('timeout') || lower.includes('timed out')
+      ? 'Provável causa: timeout, provider lento ou ferramenta local sem resposta.'
+      : lower.includes('unauthorized') || lower.includes('forbidden') || lower.includes('permission') || lower.includes('denied')
+        ? 'Provável causa: credencial, permissão de ferramenta ou provider não configurado.'
+        : lower.includes('model') || lower.includes('provider') || lower.includes('api key')
+          ? 'Provável causa: modelo ou provider incompleto na configuração do agente.'
+          : 'Provável causa: falha no stream, provider indisponível ou erro em uma ferramenta chamada pelo agente.';
+  return `A geração foi interrompida: ${message}. ${likelyWhy} Próximo passo: abra Logs para ver o evento completo, ajuste a configuração do agente ou da ferramenta e reenvie a mensagem.`;
+}
+
+function inferToolStatus(output: string | undefined): AgentMsgToolCall['status'] {
+  if (!output) return undefined;
+  const lower = output.toLowerCase();
+  if (lower.includes('denied') || lower.includes('permission')) return 'denied';
+  if (/\b(error|failed|failure|timeout|timed out|enoent|not found)\b/i.test(output)) return 'error';
+  return 'done';
+}
+
+function inferToolErrorMessage(output: string | undefined): string | undefined {
+  if (!output) return undefined;
+  try {
+    const parsed = JSON.parse(output) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      const error = record.error ?? record.message ?? record.errorText;
+      if (typeof error === 'string' && error.trim()) return error.trim();
+    }
+  } catch {
+    // Plain-text output is handled below.
+  }
+  return inferToolStatus(output) === 'error' || inferToolStatus(output) === 'denied' ? output.slice(0, 600) : undefined;
 }

@@ -46,7 +46,8 @@ export class AgencyTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Create a new agency (workflow). An agency is a pipeline of sequential steps where each step is executed by a specialized agent. ' +
-          'The output of one step feeds the next one. ' +
+          'The output of one step feeds the next one. Steps can also be parallel children, nested sub-agencies, repeated steps, or quality gates. ' +
+          'A quality gate is a reviewer step that can request changes and loop execution back to a previous step via returnToStepId. ' +
           'IMPORTANT: after creating the agency you MUST create the agents (create_agent) and the steps (create_step) so the agency is usable. ' +
           'An agency without steps is useless.',
         parametersSchema: {

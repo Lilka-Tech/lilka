@@ -1,9 +1,10 @@
-// @ts-nocheck
 import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { MiniFlowPreview } from '@/client/lilka/components/molecules/MiniFlowPreview';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import type { ListingSummary } from './types';
 
 type MarketplacePreviewItem = ListingSummary & {
@@ -15,6 +16,8 @@ type MarketplacePreviewItem = ListingSummary & {
   appearanceIconThemeId?: string;
   installUnavailableReason?: string;
 };
+
+const MARKETPLACE_OVERLAY_Z_INDEX = 70;
 
 export interface MarketplacePreviewDialogProps {
   item: MarketplacePreviewItem;
@@ -30,9 +33,9 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
-  padding: 16,
+  padding: 'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
   overflow: 'auto',
-  zIndex: 70,
+  zIndex: MARKETPLACE_OVERLAY_Z_INDEX,
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -45,9 +48,9 @@ const backdropButtonStyle: CSSProperties = {
 };
 
 const modalStyle: CSSProperties = {
-  width: 720,
-  maxWidth: '94vw',
-  maxHeight: 'calc(100dvh - 32px)',
+  width: 'min(720px, 100%)',
+  maxWidth: 'calc(100vw - 16px)',
+  maxHeight: 'calc(100dvh - 16px)',
   minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
@@ -56,8 +59,8 @@ const modalStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   position: 'relative',
-  zIndex: 1,
   overflow: 'hidden',
+  outline: 'none',
 };
 
 const labelStyle: CSSProperties = {
@@ -66,11 +69,12 @@ const labelStyle: CSSProperties = {
   textTransform: 'uppercase',
   letterSpacing: 0.6,
   fontWeight: 600,
+  overflowWrap: 'anywhere',
 };
 
 const metricGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 148px), 1fr))',
   gap: 10,
 };
 
@@ -92,6 +96,8 @@ const protectedStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   fontSize: 12,
   lineHeight: 1.45,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
 };
 
 const modalBodyStyle: CSSProperties = {
@@ -105,23 +111,49 @@ const modalBodyStyle: CSSProperties = {
 };
 
 export function MarketplacePreviewDialog({ item, isInstalling = false, installError, onClose, onInstall }: MarketplacePreviewDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    focusFirstDialogControl(dialog);
+
+    const onKey = (event: KeyboardEvent) => handleDialogKeydown(event, dialog, isInstalling, onClose);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previouslyFocused?.focus();
+    };
+  }, [isInstalling, onClose]);
+
   const isAppearanceSelection = Boolean(item.appearanceThemeId || item.appearanceIconThemeId);
+  const unavailableMessage = installError ?? item.installUnavailableReason;
   const actionLabel = item.active
     ? 'Ativo'
     : isAppearanceSelection
-      ? 'Aplicar'
+      ? 'Aplicar aparência'
       : item.installed
         ? 'Instalado'
         : item.type === 'theme' || item.type === 'iconTheme'
-          ? 'Instalar e aplicar'
-          : 'Instalar';
+          ? 'Instalar e aplicar aparência'
+          : `Instalar ${kindLabel(item.type)}`;
   const installDisabled = isInstalling || item.active === true || (!isAppearanceSelection && item.installed === true) || item.installable === false;
+  const descriptionId = unavailableMessage || isInstalling ? 'marketplace-preview-status' : undefined;
+  const sellerLabel = item.sellerName?.trim() || 'autor não informado';
 
   return (
     <div style={backdropStyle}>
-      <button type="button" aria-label="Fechar preview do marketplace" onClick={onClose} disabled={isInstalling} style={backdropButtonStyle} />
-      <div style={modalStyle} role="dialog" aria-modal="true" aria-label={`Preview de ${item.title}`}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+      <button type="button" aria-label="Fechar preview do marketplace" onClick={onClose} disabled={isInstalling} tabIndex={-1} style={backdropButtonStyle} />
+      <div
+        ref={dialogRef}
+        style={modalStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="marketplace-preview-title"
+        aria-describedby={descriptionId}
+        tabIndex={-1}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', flexWrap: 'wrap' }}>
           <Icon
             name={
               item.type === 'agency'
@@ -135,17 +167,29 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
                       : 'Sparkles'
             }
             size="sm"
+            aria-hidden="true"
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</div>
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>por {item.sellerName}</div>
+            <div
+              id="marketplace-preview-title"
+              style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={item.title}
+            >
+              Preview de {item.title}
+            </div>
+            <div
+              style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={sellerLabel}
+            >
+              por {sellerLabel}
+            </div>
           </div>
           <Chip tone={item.type === 'agency' ? 'accent' : 'default'} style={{ fontSize: 10, height: 18 }}>
             {kindLabel(item.type)}
           </Chip>
           {item.sourceLabel && <Chip style={{ fontSize: 10, height: 18 }}>{item.sourceLabel}</Chip>}
-          <Button size="sm" leftIcon={<Icon name="X" size="sm" />} onClick={onClose} disabled={isInstalling}>
-            Fechar
+          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar preview do marketplace" onClick={onClose} disabled={isInstalling}>
+            <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
 
@@ -160,13 +204,17 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
           >
             <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={labelStyle}>Descrição pública</div>
-              <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55 }}>{item.description}</div>
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
-                {item.tags.map((tag) => (
-                  <Chip key={tag} style={{ fontSize: 10 }}>
-                    {tag}
-                  </Chip>
-                ))}
+              <div style={{ fontSize: 13, color: 'var(--lk-fg-2)', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{item.description}</div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
+                {item.tags.length > 0 ? (
+                  item.tags.map((tag) => (
+                    <Chip key={tag} style={{ fontSize: 10, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={tag}>
+                      {tag}
+                    </Chip>
+                  ))
+                ) : (
+                  <Chip style={{ fontSize: 10 }}>sem tags públicas</Chip>
+                )}
               </div>
             </section>
 
@@ -180,13 +228,13 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
 
           <div style={metricGridStyle}>
             <Metric label="Uso" value={item.downloadCount} detail="instalações" />
-            <Metric label="Comentários" value={0} detail="públicos" />
+            <Metric label="Comentários" value={0} detail="nenhum publicado" />
             <Metric label="Fonte" value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
           </div>
 
           <div style={protectedStyle}>
             <Icon name="Lock" size="sm" />
-            <span>Prompts, steps, comandos, skills internas e pacote exportado ficam fechados no preview público.</span>
+            <span>O preview público não expõe prompts, steps, comandos, skills internas nem o pacote exportado.</span>
           </div>
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -201,45 +249,36 @@ export function MarketplacePreviewDialog({ item, isInstalling = false, installEr
                 background: 'var(--lk-bg-2)',
               }}
             >
-              Ainda não há comentários públicos para este listing.
+              Nenhum comentário público registrado para este listing.
             </div>
           </section>
 
-          {installError && (
-            <div
-              style={{
-                color: 'var(--lk-err)',
-                background: 'var(--lk-err-soft)',
-                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-                borderRadius: 8,
-                padding: 10,
-                fontSize: 12,
-              }}
-            >
-              {installError}
+          {isInstalling && (
+            <div id="marketplace-preview-status">
+              <InlineStatus icon="Download" compact>
+                Instalando este pacote. O preview fica aberto até o marketplace confirmar a operação.
+              </InlineStatus>
             </div>
           )}
-          {!installError && item.installable === false && item.installUnavailableReason && (
-            <div
-              style={{
-                color: 'var(--lk-err)',
-                background: 'var(--lk-err-soft)',
-                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
-                borderRadius: 8,
-                padding: 10,
-                fontSize: 12,
-              }}
-            >
-              {item.installUnavailableReason}
+          {!isInstalling && unavailableMessage && (
+            <div id="marketplace-preview-status">
+              <InlineStatus tone={installError ? 'error' : 'warning'} title={installError ? 'Não foi possível instalar' : 'Instalação indisponível'} compact>
+                {unavailableMessage}
+              </InlineStatus>
             </div>
           )}
         </div>
 
         <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 12, fontWeight: 600 }}>{item.sourceLabel ?? kindLabel(item.type)}</div>
+          <div
+            style={{ fontSize: 12, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={item.sourceLabel ?? kindLabel(item.type)}
+          >
+            {item.sourceLabel ?? kindLabel(item.type)}
+          </div>
           <div style={{ flex: 1 }} />
           <Button size="sm" onClick={onClose} disabled={isInstalling}>
-            Cancelar
+            Fechar preview
           </Button>
           <Button variant="primary" size="sm" leftIcon={<Icon name="Download" size="sm" />} onClick={() => onInstall(item)} disabled={installDisabled}>
             {isInstalling ? 'Instalando…' : actionLabel}
@@ -254,10 +293,56 @@ function Metric({ label, value, detail }: { label: string; value: ReactNode; det
   return (
     <div style={metricStyle}>
       <div style={labelStyle}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 650, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
-      <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1 }}>{detail}</div>
+      <div
+        style={{ fontSize: 16, fontWeight: 650, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+        title={String(value)}
+      >
+        {value}
+      </div>
+      <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflowWrap: 'anywhere' }}>{detail}</div>
     </div>
   );
+}
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
+}
+
+function focusFirstDialogControl(dialog: HTMLElement | null) {
+  window.setTimeout(() => {
+    const focusable = getFocusableElements(dialog);
+    (focusable[0] ?? dialog)?.focus();
+  }, 0);
+}
+
+function handleDialogKeydown(event: KeyboardEvent, dialog: HTMLElement | null, busy: boolean, onClose: () => void) {
+  if (event.key === 'Escape') {
+    if (!busy) onClose();
+    return;
+  }
+
+  if (event.key !== 'Tab') return;
+  const focusable = getFocusableElements(dialog);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    dialog?.focus();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function kindLabel(kind: ListingSummary['type']): string {

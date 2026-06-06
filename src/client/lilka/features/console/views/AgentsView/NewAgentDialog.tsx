@@ -1,6 +1,5 @@
 // @ts-nocheck
-import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -18,9 +17,8 @@ const dialogBackdropStyle: CSSProperties = {
 };
 
 const dialogStyle: CSSProperties = {
-  width: 640,
-  maxWidth: '94vw',
-  maxHeight: 'calc(100dvh - 32px)',
+  width: 'min(920px, 94vw)',
+  height: 'min(760px, calc(100dvh - 32px))',
   minHeight: 0,
   background: 'var(--lk-panel)',
   border: '1px solid var(--lk-border)',
@@ -52,6 +50,114 @@ const dialogBodyStyle: CSSProperties = {
   gap: 12,
 };
 
+const dialogHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 10,
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+};
+
+const dialogTitleStyle: CSSProperties = {
+  fontWeight: 600,
+  fontSize: 13,
+  color: 'var(--lk-fg)',
+  overflowWrap: 'anywhere',
+};
+
+const dialogDescriptionStyle: CSSProperties = {
+  marginTop: 3,
+  color: 'var(--lk-fg-3)',
+  fontSize: 12,
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
+};
+
+const dialogFooterStyle: CSSProperties = {
+  padding: 12,
+  borderTop: '1px solid var(--lk-border)',
+  display: 'flex',
+  gap: 8,
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
+};
+
+const fieldStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+  minWidth: 0,
+};
+
+const fieldLabelStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  textTransform: 'uppercase',
+  letterSpacing: 0.6,
+  fontWeight: 600,
+  overflowWrap: 'anywhere',
+};
+
+const controlStyle: CSSProperties = {
+  ...inputStyle,
+  minHeight: 44,
+  overflowWrap: 'anywhere',
+};
+
+const textAreaStyle: CSSProperties = {
+  ...controlStyle,
+  padding: '10px 12px',
+  minHeight: 86,
+  height: 'auto',
+  resize: 'vertical',
+  fontSize: 12,
+  lineHeight: 1.5,
+};
+
+const systemPromptStyle: CSSProperties = {
+  ...textAreaStyle,
+  minHeight: 150,
+};
+
+const dialogButtonStyle: CSSProperties = {
+  minHeight: 44,
+  minWidth: 44,
+  maxWidth: '100%',
+};
+
+const getFocusableElements = (container: HTMLElement) =>
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
+
+const focusFirstDialogControl = (container: HTMLElement | null, preferred?: HTMLElement | null) => {
+  if (!container) return;
+  const focusTarget = preferred ?? getFocusableElements(container)[0];
+  focusTarget?.focus();
+};
+
+const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTMLElement | null) => {
+  if (event.key !== 'Tab' || !container) return;
+  const focusableElements = getFocusableElements(container);
+  if (focusableElements.length === 0) {
+    event.preventDefault();
+    container.focus();
+    return;
+  }
+  const firstElement = focusableElements[0];
+  const lastElement = focusableElements.at(-1);
+  if (!lastElement) return;
+  if (event.shiftKey && document.activeElement === firstElement) {
+    event.preventDefault();
+    lastElement.focus();
+  } else if (!event.shiftKey && document.activeElement === lastElement) {
+    event.preventDefault();
+    firstElement.focus();
+  }
+};
+
 export interface NewAgentDialogProps {
   onClose: () => void;
   onCreated: (agentId: string) => void;
@@ -59,11 +165,20 @@ export interface NewAgentDialogProps {
 
 export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const utils = trpc.useUtils();
+  const dialogRef = useRef<HTMLFormElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
+  const [agentType, setAgentType] = useState<'internal' | 'acp' | 'system'>('internal');
   const [systemPrompt, setSystemPrompt] = useState('Você é um agente especializado. Responda de forma objetiva e útil.');
+  const [acpCommand, setAcpCommand] = useState('');
+  const [acpArgs, setAcpArgs] = useState('');
+  const [acpEnv, setAcpEnv] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isAcpType = agentType === 'acp' || agentType === 'system';
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -72,34 +187,45 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err.message || 'Erro ao criar agente.');
+      setErrorMessage(err.message || 'Não foi possível criar o agente.');
     },
   });
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !createAgent.isPending) onClose();
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => focusFirstDialogControl(dialogRef.current, nameInputRef.current));
+    return () => {
+      cancelAnimationFrame(frame);
+      const previousFocus = previousFocusRef.current;
+      if (previousFocus && document.contains(previousFocus)) previousFocus.focus();
+      previousFocusRef.current = null;
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [createAgent.isPending, onClose]);
+  }, []);
 
-  const handleSubmit = () => {
+  const handleSubmit = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (createAgent.isPending) return;
     setErrorMessage(null);
     const trimmedName = name.trim();
     const trimmedDescription = description.trim();
     const trimmedSystemPrompt = systemPrompt.trim();
+    const trimmedCommand = acpCommand.trim();
 
     if (!trimmedName) {
-      setErrorMessage('Nome é obrigatório.');
+      setErrorMessage('Digite um nome para criar o agente.');
+      nameInputRef.current?.focus();
       return;
     }
     if (!trimmedDescription) {
-      setErrorMessage('Descrição é obrigatória.');
+      setErrorMessage('Descreva quando este agente deve ser usado.');
       return;
     }
-    if (!trimmedSystemPrompt) {
-      setErrorMessage('System prompt é obrigatório.');
+    if (isAcpType && !trimmedCommand) {
+      setErrorMessage('Informe o comando de execução do agente ACP.');
+      return;
+    }
+    if (!isAcpType && !trimmedSystemPrompt) {
+      setErrorMessage('Adicione um prompt do sistema para orientar as respostas do agente.');
       return;
     }
 
@@ -107,70 +233,178 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
       name: trimmedName,
       emoji: emoji.trim() || undefined,
       description: trimmedDescription,
-      systemPrompt: trimmedSystemPrompt,
-      temperature: 0.7,
-      topP: 0.95,
-      maxTokens: 4096,
-      frequencyPenalty: 0,
+      type: agentType,
+      ...(isAcpType
+        ? {
+            acpCommand: trimmedCommand,
+            acpArgs: acpArgs.trim() || undefined,
+            acpEnv: acpEnv.trim() || undefined,
+          }
+        : {
+            systemPrompt: trimmedSystemPrompt,
+            temperature: 0.7,
+            topP: 0.95,
+            maxTokens: 4096,
+            frequencyPenalty: 0,
+          }),
     });
   };
 
+  const busy = createAgent.isPending;
+  const describedBy = errorMessage ? 'new-agent-dialog-description new-agent-dialog-error' : 'new-agent-dialog-description';
+
   return (
     <div style={dialogBackdropStyle}>
-      <button
-        type="button"
-        aria-label="Fechar diálogo"
-        onClick={() => !createAgent.isPending && onClose()}
-        disabled={createAgent.isPending}
-        style={backdropButtonStyle}
-      />
-      <div style={dialogStyle} role="dialog" aria-modal="true" aria-label="Novo agente">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name="Agents" size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Novo agente</div>
+      <button type="button" aria-hidden="true" tabIndex={-1} onClick={() => !busy && onClose()} disabled={busy} style={backdropButtonStyle} />
+      <form
+        ref={dialogRef}
+        onSubmit={handleSubmit}
+        style={dialogStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-agent-dialog-title"
+        aria-describedby={describedBy}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !busy) {
+            event.preventDefault();
+            onClose();
+            return;
+          }
+          trapDialogFocus(event, dialogRef.current);
+        }}
+      >
+        <div style={dialogHeaderStyle}>
+          <Icon name="Agents" size="sm" aria-hidden="true" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div id="new-agent-dialog-title" style={dialogTitleStyle}>
+              Novo agente
+            </div>
+            <div id="new-agent-dialog-description" style={dialogDescriptionStyle}>
+              Configure nome, descrição e prompt para criar um agente reutilizável no workspace.
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar diálogo" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
+            <Icon name="X" size="sm" aria-hidden="true" />
+          </Button>
         </div>
 
         <div style={dialogBodyStyle}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Redator técnico" style={inputStyle} />
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Tipo</span>
+            <select
+              value={agentType}
+              onChange={(e) => setAgentType(e.target.value as 'internal' | 'acp' | 'system')}
+              disabled={busy}
+              style={controlStyle}
+              aria-label="Tipo do agente"
+            >
+              <option value="internal">Interno (LLM)</option>
+              <option value="acp">ACP (Agent Command Protocol)</option>
+              <option value="system">Sistema (destaque)</option>
+            </select>
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
-            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} style={inputStyle} />
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Nome</span>
+            <input
+              ref={nameInputRef}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ex.: Redator técnico"
+              disabled={busy}
+              aria-invalid={errorMessage && !name.trim() ? true : undefined}
+              style={controlStyle}
+              maxLength={160}
+            />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Emoji</span>
+            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} disabled={busy} style={controlStyle} />
+          </label>
+          <label style={fieldStyle}>
+            <span style={fieldLabelStyle}>Descrição</span>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="O que este agente faz?"
-              style={{ ...inputStyle, padding: '10px 12px', minHeight: 86, height: 'auto', resize: 'vertical', fontSize: 12 }}
-            />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>System prompt</span>
-            <textarea
-              rows={6}
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              style={{ ...inputStyle, padding: '10px 12px', minHeight: 150, height: 'auto', resize: 'vertical', fontSize: 12, lineHeight: 1.5 }}
+              placeholder="Ex.: revisa PRs, escreve documentação e sugere testes."
+              disabled={busy}
+              aria-invalid={errorMessage && !description.trim() ? true : undefined}
+              style={textAreaStyle}
+              maxLength={1200}
             />
           </label>
 
-          {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
+          {isAcpType ? (
+            <>
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>Comando de execução</span>
+                <input
+                  value={acpCommand}
+                  onChange={(e) => setAcpCommand(e.target.value)}
+                  placeholder="Ex.: kiro-cli chat, codex"
+                  disabled={busy}
+                  aria-invalid={errorMessage && !acpCommand.trim() ? true : undefined}
+                  style={controlStyle}
+                />
+              </label>
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>Argumentos (JSON array, opcional)</span>
+                <input
+                  value={acpArgs}
+                  onChange={(e) => setAcpArgs(e.target.value)}
+                  placeholder='Ex.: ["--model", "sonnet"]'
+                  disabled={busy}
+                  style={controlStyle}
+                />
+              </label>
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>Variáveis de ambiente (JSON object, opcional)</span>
+                <input value={acpEnv} onChange={(e) => setAcpEnv(e.target.value)} placeholder='Ex.: {"API_KEY": "..."}' disabled={busy} style={controlStyle} />
+              </label>
+            </>
+          ) : (
+            <label style={fieldStyle}>
+              <span style={fieldLabelStyle}>Prompt do sistema</span>
+              <textarea
+                rows={6}
+                value={systemPrompt}
+                onChange={(e) => setSystemPrompt(e.target.value)}
+                disabled={busy}
+                aria-invalid={errorMessage && !systemPrompt.trim() ? true : undefined}
+                style={systemPromptStyle}
+              />
+            </label>
+          )}
+
+          {errorMessage && (
+            <div
+              id="new-agent-dialog-error"
+              role="alert"
+              style={{
+                color: 'var(--lk-err)',
+                background: 'var(--lk-err-soft)',
+                border: '1px solid color-mix(in oklab, var(--lk-err) 35%, transparent)',
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 12,
+                lineHeight: 1.45,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
         </div>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button size="sm" onClick={onClose} disabled={createAgent.isPending}>
+        <div style={dialogFooterStyle}>
+          <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
             Cancelar
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={handleSubmit} disabled={createAgent.isPending}>
-            {createAgent.isPending ? 'Criando...' : 'Criar agente'}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" disabled={busy} style={dialogButtonStyle}>
+            {busy ? 'Criando agente...' : 'Criar agente'}
           </Button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

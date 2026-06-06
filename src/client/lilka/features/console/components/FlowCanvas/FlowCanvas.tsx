@@ -354,7 +354,8 @@ function PipelineRail({
   onAddStep?: () => void;
 }) {
   const railItemBase: CSSProperties = {
-    height: 34,
+    height: 44,
+    minHeight: 44,
     borderRadius: 7,
     border: '1px solid var(--lk-border)',
     background: 'var(--lk-bg)',
@@ -463,7 +464,8 @@ function InlineAddButton({ label, onClick }: { label: string; onClick?: () => vo
       type="button"
       onClick={onClick}
       style={{
-        height: 28,
+        height: 44,
+        minHeight: 44,
         borderRadius: 7,
         border: '1px dashed var(--lk-border-strong)',
         background: 'var(--lk-bg-2)',

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 
@@ -13,18 +13,19 @@ export interface DrawerShellProps {
 }
 
 const backdropStyle: CSSProperties = {
-  position: 'absolute',
+  position: 'fixed',
   inset: 0,
   background: 'oklch(0.2 0.01 300 / 0.35)',
   display: 'flex',
   justifyContent: 'flex-end',
-  zIndex: 60,
+  zIndex: 74,
+  overflow: 'hidden',
 };
 
 const panelStyle: CSSProperties = {
-  width: 560,
-  maxWidth: '95vw',
-  height: '100%',
+  width: 'min(560px, calc(100vw - 16px))',
+  maxWidth: '100vw',
+  height: '100dvh',
   background: 'var(--lk-panel)',
   borderLeft: '1px solid var(--lk-border)',
   display: 'flex',
@@ -32,6 +33,8 @@ const panelStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-pop)',
   position: 'relative',
   zIndex: 1,
+  minWidth: 0,
+  outline: 'none',
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -44,24 +47,37 @@ const backdropButtonStyle: CSSProperties = {
 };
 
 export function DrawerShell({ title, icon, ariaLabel, closeBackdropLabel, onClose, actions, children }: DrawerShellProps) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus();
+    return () => previouslyFocused?.focus();
+  }, []);
+
   return (
     <div style={backdropStyle}>
       <button type="button" aria-label={closeBackdropLabel} onClick={onClose} style={backdropButtonStyle} />
-      <div style={panelStyle} role="dialog" aria-modal="true" aria-label={ariaLabel}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
+      <div ref={panelRef} style={panelStyle} role="dialog" aria-modal="true" aria-label={ariaLabel} aria-labelledby={titleId} tabIndex={-1}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
           <Icon name={icon} size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>{title}</div>
+          <div id={titleId} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 13 }}>
+            {title}
+          </div>
           <div style={{ flex: 1 }} />
           {actions}
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
+          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={`Fechar ${title.toLowerCase()}`} />
         </div>
         {children}
       </div>

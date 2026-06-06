@@ -9,7 +9,8 @@ export type TriggerCreateData = {
   type: TriggerType;
   name?: string;
   folderPath?: string;
-  agencyId: string;
+  agencyId?: string;
+  agentId?: string;
   isActive: boolean;
   watchForAdditions?: boolean;
   watchForModifications?: boolean;
@@ -23,7 +24,8 @@ export type TriggerUpdateData = {
   type?: TriggerType;
   name?: string | null;
   folderPath?: string | null;
-  agencyId?: string;
+  agencyId?: string | null;
+  agentId?: string | null;
   isActive?: boolean;
   watchForAdditions?: boolean;
   watchForModifications?: boolean;
@@ -37,6 +39,7 @@ const UPDATABLE_FIELDS = [
   'name',
   'folderPath',
   'agencyId',
+  'agentId',
   'isActive',
   'watchForAdditions',
   'watchForModifications',
@@ -59,6 +62,10 @@ export class TriggerRepository {
     const result = this.repo.find();
     this.logger.info('completed');
     return result;
+  }
+
+  findByType(type: TriggerType): Promise<TriggerEntity[]> {
+    return this.repo.find({ where: { type, isActive: true } });
   }
 
   findById(id: string): Promise<TriggerEntity | null> {

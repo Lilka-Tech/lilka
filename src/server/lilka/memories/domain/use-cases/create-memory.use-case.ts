@@ -6,7 +6,6 @@ import { MemoryRepository } from '../repositories/memory.repository';
 export type CreateMemoryInput = {
   scopeType: MemoryScopeType;
   scopeId?: string | null;
-  memoryStrategyId?: string | null;
   title: string;
   content: string;
   tags?: string[] | null;
@@ -23,7 +22,6 @@ export class CreateMemoryUseCase {
     return this.repository.createMemory({
       ...input,
       scopeId: (input.scopeId ?? null) as UUID | null,
-      memoryStrategyId: (input.memoryStrategyId ?? null) as UUID | null | undefined,
       active: input.active ?? true,
     });
   }

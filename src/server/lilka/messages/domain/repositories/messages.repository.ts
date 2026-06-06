@@ -71,14 +71,15 @@ export class MessagesRepository {
   }
 
   async createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+    const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
-      `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: result.text.length, streamParts: result.streamParts.length })}`,
+      `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
     );
 
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
-      content: result.text,
-      output: result.text,
+      content: normalizedText,
+      output: normalizedText,
       streamParts: result.streamParts,
       usage: result.usage,
       finishReason: result.finishReason,
@@ -111,14 +112,15 @@ export class MessagesRepository {
   }
 
   async createAssistantTaskMessage(taskId: UUID, stepId: UUID, result: AssistantGenerationResult): Promise<MessageEntity> {
+    const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
-      `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: result.text.length, streamParts: result.streamParts.length })}`,
+      `Creating assistant task message: ${JSON.stringify({ taskId, stepId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
     );
 
     const message = await this.messageRepo.save({
       role: MessageRole.ASSISTANT,
-      content: result.text,
-      output: result.text,
+      content: normalizedText,
+      output: normalizedText,
       streamParts: result.streamParts,
       usage: result.usage,
       finishReason: result.finishReason,
@@ -167,5 +169,9 @@ export class MessagesRepository {
       .map((part) => (part.type === 'text' ? part.text : part.textPreview || part.url || part.name || ''))
       .join(' ')
       .trim();
+  }
+
+  private normalizeAssistantText(text: string): string {
+    return text.trim().length > 0 ? text : '';
   }
 }

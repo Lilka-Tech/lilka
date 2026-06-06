@@ -1,6 +1,7 @@
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import {
   type GitStatusEntry,
@@ -63,6 +64,7 @@ const gridColumnStyle: CSSProperties = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const COWORK_HIDDEN_PATHS_STORAGE_KEY = 'lilka:cowork:hiddenPaths';
+const DEFAULT_COWORK_PATH_SEGMENTS = ['~', 'Documents'];
 
 type CoworkGitStatusResponse = {
   root: string;
@@ -155,13 +157,12 @@ function filterBySearch(files: EnrichedFile[], query: string): EnrichedFile[] {
  *   │ │             │ │ Hoje / Ontem…  │ │      │ │
  *   └─┴─────────────┴─┴────────────────┴─┴──────┴─┘
  *
- * Boot: starts without opening a folder. The user explicitly picks a place
- * from the rail before Cowork asks the backend to list files.
+ * Boot: starts in Documents, matching the primary Finder-like workspace.
  */
 export function CoworkPage() {
-  const [pathSegments, setPathSegments] = useState<string[]>([]);
-  const [history, setHistory] = useState<string[][]>([]);
-  const [historyIdx, setHistoryIdx] = useState(-1);
+  const [pathSegments, setPathSegments] = useState<string[]>(DEFAULT_COWORK_PATH_SEGMENTS);
+  const [history, setHistory] = useState<string[][]>([DEFAULT_COWORK_PATH_SEGMENTS]);
+  const [historyIdx, setHistoryIdx] = useState(0);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<CoworkViewMode>('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -473,35 +474,36 @@ export function CoworkPage() {
   const filesColumn = (() => {
     if (pathSegments.length === 0) {
       return (
-        <div
-          style={{
-            maxWidth: 460,
-            width: 'min(460px, 100%)',
-            margin: '56px auto',
-            padding: 24,
-            boxSizing: 'border-box',
-            textAlign: 'center',
-            color: 'var(--lk-fg-3)',
-            fontSize: 12.5,
-            lineHeight: 1.55,
-          }}
-        >
-          <div style={{ display: 'inline-flex', color: 'var(--lk-accent)', marginBottom: 10 }}>
-            <Icon name="Folder" size="lg" />
-          </div>
-          <div style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Escolha uma origem para organizar</div>
-          <div>Use Favoritos para abrir uma pasta. Depois selecione arquivos para comparar, favoritar, pré-visualizar ou enviar contexto ao chat.</div>
-        </div>
+        <EmptyState
+          icon="Folder"
+          title="Escolha uma origem para organizar"
+          description="Use Favoritos para abrir uma pasta. Depois selecione arquivos para comparar, favoritar, pré-visualizar ou enviar contexto ao chat."
+          density="fill"
+          role="status"
+        />
       );
     }
     if (folderEntries.isLoading) {
-      return <div style={{ padding: 32, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando pasta…</div>;
+      return (
+        <EmptyState
+          icon="Refresh"
+          title="Carregando pasta"
+          description="Lendo arquivos, pastas e estado Git para montar a visualização do Cowork."
+          density="fill"
+          role="status"
+        />
+      );
     }
     if (folderEntries.isError) {
       return (
-        <div role="alert" style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-          Não foi possível abrir <code>{fullPath}</code>: {folderEntries.error?.message ?? 'erro desconhecido'}
-        </div>
+        <EmptyState
+          icon="Folder"
+          title="Não foi possível abrir esta pasta"
+          description={`${fullPath}: ${folderEntries.error?.message ?? 'erro desconhecido'}`}
+          tone="error"
+          density="fill"
+          role="alert"
+        />
       );
     }
     if (!folderEntries.data) return null;
@@ -548,7 +550,8 @@ export function CoworkPage() {
         onFavoriteContextMenu={openFavoriteMenu}
       />
 
-      <div className="lk-cowork-main" style={mainColumnStyle}>
+      <main className="lk-cowork-main" style={mainColumnStyle} aria-label="Arquivos do Cowork">
+        <h1 className="lk-sr-only">Cowork</h1>
         <CoworkHeader
           pathSegments={pathSegments}
           onNavigate={navigate}
@@ -586,10 +589,10 @@ export function CoworkPage() {
             )}
           </div>
         </div>
-      </div>
+      </main>
 
       {chatOpen ? (
-        <CoworkChatPanel fileCandidates={chatFileCandidates} onClose={() => setChatOpen(false)} onActionSettled={reloadFolder} />
+        <CoworkChatPanel fileCandidates={chatFileCandidates} currentPath={fullPath} onClose={() => setChatOpen(false)} onActionSettled={reloadFolder} />
       ) : (
         <CoworkChatCollapsedRail onOpen={() => setChatOpen(true)} />
       )}

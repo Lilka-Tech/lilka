@@ -22,16 +22,19 @@ export interface AgencyTaskWorkspaceProps {
 
 const rootStyle: CSSProperties = {
   flex: 1,
+  minWidth: 0,
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
+  overflow: 'hidden',
 };
 
 const formStyle: CSSProperties = {
   margin: 12,
   display: 'flex',
   flexDirection: 'column',
+  minWidth: 0,
 };
 
 const ticketListStyle: CSSProperties = {
@@ -39,6 +42,7 @@ const ticketListStyle: CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   padding: '0 12px 12px',
+  minWidth: 0,
 };
 
 const workflowStyle: CSSProperties = {
@@ -49,6 +53,7 @@ const workflowStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 8,
+  minWidth: 0,
 };
 
 export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
@@ -66,7 +71,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
   });
 
   return (
-    <section style={rootStyle} aria-label="Tasks da agência">
+    <section style={rootStyle} aria-label="Tarefas da agência">
       <div style={formStyle}>
         <AgencyTaskCreateForm
           agencyId={agencyId}
@@ -80,8 +85,8 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
       </div>
 
       <div style={ticketListStyle}>
-        {isLoading && tasks.length === 0 && <EmptyBlock text="Carregando tasks..." />}
-        {!isLoading && tasks.length === 0 && <EmptyBlock text="Nenhuma task criada para esta agência." />}
+        {isLoading && tasks.length === 0 && <EmptyBlock text="Carregando tarefas da agência..." />}
+        {!isLoading && tasks.length === 0 && <EmptyBlock text="Nenhuma tarefa criada para esta agência. Crie a primeira tarefa acima." />}
         {tasks.slice(0, 5).map((task) => (
           <AgencyTaskTicketCard
             key={task.id}
@@ -101,10 +106,24 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
 
       {activeTask && (
         <div style={workflowStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 700, textTransform: 'uppercase' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              fontSize: 11,
+              color: 'var(--lk-fg-3)',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              minWidth: 0,
+            }}
+          >
             <Icon name="Git" size="sm" />
-            Workflow da task
-            <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)' }}>{toShortId(activeTask.id)}</span>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Fluxo da tarefa</span>
+            <span style={{ marginLeft: 'auto', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-4)', overflowWrap: 'anywhere' }}>
+              {toShortId(activeTask.id)}
+            </span>
           </div>
           {progressLines.length > 0 && (
             <LiveProgress
@@ -115,7 +134,7 @@ export function AgencyTaskWorkspace({ agencyId }: AgencyTaskWorkspaceProps) {
               }))}
             />
           )}
-          {steps.length === 0 ? <EmptyBlock text="Nenhum passo definido para esta agência." /> : <TaskWorkflowSteps task={activeTask} columns={columns} />}
+          {steps.length === 0 ? <EmptyBlock text="Esta agência ainda não tem etapas no fluxo." /> : <TaskWorkflowSteps task={activeTask} columns={columns} />}
         </div>
       )}
     </section>
@@ -142,22 +161,27 @@ function AgencyTaskTicketCard({
   const status = mapTaskStatus(task.status);
   const canCancel = status === 'running' || status === 'queued';
   const canRetry = status === 'error' || status === 'skipped';
+  const currentStatusColor = statusColor(status);
 
   return (
     <div
       style={{
         border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-        borderLeft: `4px solid ${statusColor(status)}`,
         borderRadius: 8,
         background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-        boxShadow: active ? '0 0 0 2px var(--lk-accent-ring)' : 'var(--lk-sh-1)',
+        boxShadow: active ? '0 0 0 2px var(--lk-accent-ring)' : `inset 0 0 0 1px color-mix(in oklab, ${currentStatusColor} 18%, transparent)`,
+        minWidth: 0,
+        overflow: 'hidden',
       }}
     >
       <button
         type="button"
         onClick={onSelect}
+        aria-pressed={active}
+        aria-label={`Selecionar tarefa ${taskLabel(task, agencyName || 'Tarefa')}`}
         style={{
           width: '100%',
+          minHeight: 44,
           padding: 10,
           border: 0,
           background: 'transparent',
@@ -169,26 +193,36 @@ function AgencyTaskTicketCard({
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35 }}>{taskLabel(task, agencyName || 'Task')}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+              {taskLabel(task, agencyName || 'Tarefa')}
+            </div>
             <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
               <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
-              {task.agencyVersionLabel && <span>{task.agencyVersionLabel}</span>}
+              {task.agencyVersionLabel && <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{task.agencyVersionLabel}</span>}
             </div>
           </div>
-          <StatusChip status={status} />
+          <span style={{ flexShrink: 0 }}>
+            <StatusChip status={status} />
+          </span>
         </div>
       </button>
       {(canCancel || canRetry) && (
-        <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px' }}>
+        <div style={{ display: 'flex', gap: 6, padding: '0 10px 10px', flexWrap: 'wrap' }}>
           {canCancel && (
-            <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => onCancel(task.id)}>
+            <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => onCancel(task.id)} aria-label={`Cancelar tarefa ${toShortId(task.id)}`}>
               <Icon name="X" size="sm" /> Cancelar
             </Button>
           )}
           {canRetry && (
-            <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => onRetry(task.id)}>
-              <Icon name="Refresh" size="sm" /> Re-rodar
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isActionPending}
+              onClick={() => onRetry(task.id)}
+              aria-label={`Executar tarefa novamente ${toShortId(task.id)}`}
+            >
+              <Icon name="Refresh" size="sm" /> Executar novamente
             </Button>
           )}
         </div>
@@ -211,13 +245,13 @@ function TaskWorkflowSteps({
   }>;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
       {columns.map((column) => {
         const execution = column.executions.find((item) => item.taskId === task.id);
         const status = execution?.status ?? 'queued';
         return (
-          <div key={column.stepId} style={{ display: 'flex', gap: 8 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 2 }}>
+          <div key={column.stepId} style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 2, flexShrink: 0 }}>
               <span
                 style={{
                   width: 10,
@@ -232,18 +266,35 @@ function TaskWorkflowSteps({
             <div style={{ flex: 1, minWidth: 0, border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 9 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div
+                    style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    title={column.stepName}
+                  >
                     {column.stepName}
                   </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div
+                    style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    title={column.agentName ?? 'Sem agente'}
+                  >
                     {column.agentName ?? 'Sem agente'} · #{column.order}
                   </div>
                 </div>
-                <StatusChip status={status} />
+                <span style={{ flexShrink: 0 }}>
+                  <StatusChip status={status} />
+                </span>
               </div>
               {(execution?.input || execution?.output) && (
                 <div
-                  style={{ marginTop: 7, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-2)', whiteSpace: 'pre-wrap', maxHeight: 86, overflow: 'auto' }}
+                  style={{
+                    marginTop: 7,
+                    fontSize: 11.5,
+                    lineHeight: 1.45,
+                    color: 'var(--lk-fg-2)',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                    maxHeight: 86,
+                    overflow: 'auto',
+                  }}
                 >
                   {execution.output ?? execution.input}
                 </div>
@@ -258,7 +309,18 @@ function TaskWorkflowSteps({
 
 function EmptyBlock({ text }: { text: string }) {
   return (
-    <div style={{ padding: 14, border: '1px dashed var(--lk-border)', borderRadius: 8, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>
+    <div
+      style={{
+        padding: 14,
+        border: '1px dashed var(--lk-border)',
+        borderRadius: 8,
+        color: 'var(--lk-fg-3)',
+        fontSize: 12,
+        lineHeight: 1.45,
+        textAlign: 'center',
+        overflowWrap: 'anywhere',
+      }}
+    >
       {text}
     </div>
   );

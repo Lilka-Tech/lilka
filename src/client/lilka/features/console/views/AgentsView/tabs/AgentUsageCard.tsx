@@ -1,5 +1,7 @@
 // @ts-nocheck
 import { Card } from '@/client/lilka/components/molecules/Card';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgentUsageCardProps {
@@ -18,35 +20,40 @@ export function AgentUsageCard({ agentId }: AgentUsageCardProps) {
   const runs = data?.executions ?? 0;
   const tokens = data?.tokensTotal ?? 0;
   const empty = !usageQuery.isLoading && runs === 0;
+  const formatter = new Intl.NumberFormat('pt-BR');
 
   return (
     <Card title="Uso (últimos 7 dias)" pad={false}>
-      <div style={{ padding: '14px 16px 10px' }}>
-        <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: -0.5 }}>{usageQuery.isLoading ? '…' : runs.toLocaleString()}</div>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>execuções</div>
-      </div>
-      {!empty && !usageQuery.isLoading && (
-        <div style={{ display: 'flex', gap: 12, padding: '0 16px 14px', fontSize: 11, color: 'var(--lk-fg-3)' }}>
-          <span>
-            <strong style={{ color: 'var(--lk-fg-2)' }}>{tokens.toLocaleString()}</strong> tokens
-          </span>
+      {usageQuery.isLoading ? (
+        <div style={{ padding: 12 }}>
+          <InlineStatus compact>Carregando uso dos últimos 7 dias.</InlineStatus>
         </div>
-      )}
-      {empty && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0 16px 16px',
-            height: 60,
-            fontSize: 11,
-            color: 'var(--lk-fg-4)',
-            fontStyle: 'italic',
-          }}
-        >
-          Nenhuma execução neste intervalo.
+      ) : usageQuery.isError ? (
+        <div style={{ padding: 12 }}>
+          <InlineStatus tone="error" compact>
+            Não foi possível carregar o uso deste agente. {usageQuery.error?.message ?? 'Tente atualizar a Console.'}
+          </InlineStatus>
         </div>
+      ) : empty ? (
+        <EmptyState
+          icon="Clock"
+          title="Sem execuções recentes"
+          description="Quando este agente executar tasks, o total de execuções e tokens dos últimos 7 dias aparece aqui."
+          density="inline"
+          role="status"
+        />
+      ) : (
+        <>
+          <div style={{ padding: '14px 16px 10px' }}>
+            <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: 0 }}>{formatter.format(runs)}</div>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>execuções</div>
+          </div>
+          <div style={{ display: 'flex', gap: 12, padding: '0 16px 14px', fontSize: 11, color: 'var(--lk-fg-3)', flexWrap: 'wrap' }}>
+            <span>
+              <strong style={{ color: 'var(--lk-fg-2)' }}>{formatter.format(tokens)}</strong> tokens
+            </span>
+          </div>
+        </>
       )}
     </Card>
   );

@@ -1,6 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { TaskImprovementSignalContract } from '../contracts/improvement-signal.contract';
 import type { TaskEntity } from '../entities/task.entity';
@@ -14,6 +17,7 @@ export class UpdateTaskUseCase {
     @InjectPinoLogger(UpdateTaskUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly improvementSignals?: TaskImprovementSignalContract,
+    @Optional() private readonly fireEventTrigger?: FireEventTriggerUseCase,
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
@@ -24,6 +28,9 @@ export class UpdateTaskUseCase {
         this.logger.warn(`error=Task ${data.id} not found for update`);
       } else {
         await this.captureStepValidationSignals(task, data);
+        if (data.status === TaskStatus.COMPLETED) {
+          this.fireEventTrigger?.execute(TriggerType.TASK_COMPLETE, `Task ${task.id} completed.`).catch(() => {});
+        }
       }
       this.logger.info(`completed`);
       return task;

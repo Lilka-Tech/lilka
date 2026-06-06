@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { SkillResponseSchema, toSkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -25,6 +26,10 @@ const AgentToolCallPermissionInputSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const CreateAgentSchema = AgentSchemas.create.extend({
+  type: z.enum(AgentType).default(AgentType.INTERNAL),
+  acpCommand: z.string().nullable().optional(),
+  acpArgs: z.string().nullable().optional(),
+  acpEnv: z.string().nullable().optional(),
   modelId: UuidSchema.optional(),
   skillIds: z.array(UuidSchema).optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
@@ -38,11 +43,12 @@ export const UpdateAgentSchema = z
     AgentSchemas.patch
       .omit({
         id: true,
-        model: true,
-        skills: true,
-        toolCallPermissions: true,
       })
       .extend({
+        type: z.enum(AgentType).optional(),
+        acpCommand: z.string().nullable().optional(),
+        acpArgs: z.string().nullable().optional(),
+        acpEnv: z.string().nullable().optional(),
         modelId: UuidSchema.nullable().optional(),
         skillIds: z.array(UuidSchema).optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
@@ -67,10 +73,14 @@ export const AgentToolCallPermissionResponseSchema = z.object({
 
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
+  type: z.enum(AgentType),
   name: z.string().min(1),
   description: z.string().min(1),
   emoji: z.string().nullable().optional(),
-  systemPrompt: z.string().min(1),
+  systemPrompt: z.string().nullable().optional(),
+  acpCommand: z.string().nullable().optional(),
+  acpArgs: z.string().nullable().optional(),
+  acpEnv: z.string().nullable().optional(),
   toolUseMode: AgentSchemas.full.shape.toolUseMode,
   skillUseMode: AgentSchemas.full.shape.skillUseMode,
   mcpUseMode: AgentSchemas.full.shape.mcpUseMode,
@@ -104,10 +114,14 @@ export type AgentToolCallPermissionInput = z.infer<typeof AgentToolCallPermissio
 export function toAgentResponse(entity: AgentEntity): AgentResponse {
   return {
     id: entity.id,
+    type: entity.type,
     name: entity.name,
     description: entity.description,
     emoji: entity.emoji ?? null,
-    systemPrompt: entity.systemPrompt,
+    systemPrompt: entity.systemPrompt ?? null,
+    acpCommand: entity.acpCommand ?? null,
+    acpArgs: entity.acpArgs ?? null,
+    acpEnv: entity.acpEnv ?? null,
     toolUseMode: entity.toolUseMode,
     skillUseMode: entity.skillUseMode,
     mcpUseMode: entity.mcpUseMode,

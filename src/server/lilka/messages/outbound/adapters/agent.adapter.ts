@@ -14,7 +14,7 @@ export class AgentAdapter implements AgentContract {
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
   ) {}
 
-  async queryAgentById(id: string): Promise<AgentEntity & { model: ModelEntity }> {
+  async queryAgentById(id: string): Promise<AgentEntity & { model: ModelEntity | null }> {
     this.logger.info(`id=${id}`);
     try {
       const agent = await this.queryAgentByIdUseCase.execute(id as UUID);
@@ -22,12 +22,13 @@ export class AgentAdapter implements AgentContract {
         this.logger.info(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
-      if (!agent.model) {
+      const isAcp = agent.type === 'acp' || agent.type === 'system';
+      if (!agent.model && !isAcp) {
         this.logger.info(`completed (model not found)`);
         throw new Error(`Agent ${id} has no model configured`);
       }
       this.logger.info(`completed`);
-      return agent as AgentEntity & { model: ModelEntity };
+      return agent as AgentEntity & { model: ModelEntity | null };
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error(`error=${error.message}`);

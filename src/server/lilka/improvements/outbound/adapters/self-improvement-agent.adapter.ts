@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import { type SelfImprovementAgent, SelfImprovementAgentContract } from '../../domain/contracts/self-improvement-agent.contract';
-import { SELF_IMPROVEMENT_AGENT_NAME } from '../seed/self-improvement-agent.seed';
+import { IMPROVEMENT_MANAGER_AGENT_NAME } from '../seed/self-improvement-agent.seed';
 
 @Injectable()
 export class SelfImprovementAgentAdapter implements SelfImprovementAgentContract {
@@ -10,7 +10,9 @@ export class SelfImprovementAgentAdapter implements SelfImprovementAgentContract
 
   async query(): Promise<SelfImprovementAgent | null> {
     const agents = await this.agentRepository.findAllAgents();
-    return agents.find((agent) => agent.name === SELF_IMPROVEMENT_AGENT_NAME) ?? null;
+    const agent = agents.find((a) => a.name === IMPROVEMENT_MANAGER_AGENT_NAME);
+    if (!agent || !agent.systemPrompt) return null;
+    return agent as unknown as SelfImprovementAgent;
   }
 
   toModelConfig(model: NonNullable<SelfImprovementAgent['model']>): AiModelConfig {

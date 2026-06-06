@@ -19,7 +19,6 @@ import {
   DeleteWatcherSchema,
   FilesystemWatcherListResponseSchema,
   FilesystemWatcherResponseSchema,
-  FolderChangeEventResponseSchema,
   QueryWatcherByIdSchema,
   SubscribeFolderChangesSchema,
   UpdateWatcherSchema,
@@ -96,11 +95,10 @@ export class FilesystemWatcherRouter {
 
   @Subscription({
     input: SubscribeFolderChangesSchema,
-    output: FolderChangeEventResponseSchema,
   })
   async *subscribeFolderChanges(@Input() input: SubscribeFolderChangesInput, @Options() options: ProcedureOptions) {
     this.logger.info(`Subscribing folder changes for path ${input.path}`);
 
-    yield* this.subscribeFolderChangesUseCase.execute(input.path, options.signal);
+    yield* this.subscribeFolderChangesUseCase.execute(input.path, options.signal, { recursive: input.recursive ?? false });
   }
 }

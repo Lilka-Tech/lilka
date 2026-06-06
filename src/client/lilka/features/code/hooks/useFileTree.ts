@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { matchesGitIgnorePatterns, normalizeGitIgnorePath, toGitIgnoreRelativePath } from '@/client/lilka/features/workspace-files/gitIgnorePathMatcher';
 import { trpcClient } from '@/client/lilka/service';
 
@@ -99,8 +99,24 @@ export function filterCodeExplorerProtectedNodes(
     .map((node) => (node.children ? { ...node, children: filterCodeExplorerProtectedNodes(node.children, options, isGitIgnoredPath) } : node));
 }
 
+export function sortCodeExplorerNodes(nodes: FileNode[]): FileNode[] {
+  return [...nodes]
+    .sort((left, right) => {
+      if (left.isDirectory !== right.isDirectory) return left.isDirectory ? -1 : 1;
+      return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
+    })
+    .map((node) => (node.children ? { ...node, children: sortCodeExplorerNodes(node.children) } : node));
+}
+
 export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVisibilityOptions = {}) {
   const [tree, setTree] = useState<FileNode[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const treeRef = useRef<FileNode[]>([]);
+
+  useEffect(() => {
+    treeRef.current = tree;
+  }, [tree]);
 
   const loadDirectory = useCallback(
     async (dirPath: string): Promise<FileNode[]> => {
@@ -112,15 +128,63 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
           isDirectory: entry.isDirectory,
           isExpanded: false,
         }))
-        .filter((entry) => isCodeExplorerVisiblePath(entry.path, visibilityOptions, rootPath));
+        .filter((entry) => isCodeExplorerVisiblePath(entry.path, visibilityOptions, rootPath))
+        .sort((left, right) => {
+          if (left.isDirectory !== right.isDirectory) return left.isDirectory ? -1 : 1;
+          return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true });
+        });
     },
     [rootPath, visibilityOptions],
   );
 
   const loadRoot = useCallback(async () => {
     if (!rootPath) return;
-    const nodes = await loadDirectory(rootPath);
-    setTree(nodes);
+    setIsLoading(true);
+    setError(null);
+    try {
+      const nodes = await loadDirectory(rootPath);
+      setTree(nodes);
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error(String(err)));
+      setTree([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [rootPath, loadDirectory]);
+
+  const refreshTree = useCallback(async () => {
+    if (!rootPath) return;
+    setIsLoading(true);
+    setError(null);
+
+    const refreshExpandedNodes = async (nextNodes: FileNode[], previousNodes: FileNode[]): Promise<FileNode[]> => {
+      const previousByPath = new Map(previousNodes.map((node) => [node.path, node]));
+
+      return Promise.all(
+        nextNodes.map(async (node) => {
+          const previousNode = previousByPath.get(node.path);
+          if (!node.isDirectory || !previousNode?.isExpanded) return node;
+
+          const children = await loadDirectory(node.path);
+          return {
+            ...node,
+            isExpanded: true,
+            isLoading: false,
+            children: await refreshExpandedNodes(children, previousNode.children ?? []),
+          };
+        }),
+      );
+    };
+
+    try {
+      const previousTree = treeRef.current;
+      const nodes = await loadDirectory(rootPath);
+      setTree(await refreshExpandedNodes(nodes, previousTree));
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error(String(err)));
+    } finally {
+      setIsLoading(false);
+    }
   }, [rootPath, loadDirectory]);
 
   const toggleDirectory = useCallback(
@@ -133,19 +197,33 @@ export function useFileTree(rootPath: string, visibilityOptions: CodeExplorerVis
         });
       setTree((prev) => updateNode(prev));
 
-      const children = await loadDirectory(nodePath);
-      setTree((prev) => {
-        const setChildren = (nodes: FileNode[]): FileNode[] =>
-          nodes.map((node) => {
-            if (node.path === nodePath) return { ...node, children, isLoading: false };
-            if (node.children) return { ...node, children: setChildren(node.children) };
-            return node;
-          });
-        return setChildren(prev);
-      });
+      try {
+        setError(null);
+        const children = await loadDirectory(nodePath);
+        setTree((prev) => {
+          const setChildren = (nodes: FileNode[]): FileNode[] =>
+            nodes.map((node) => {
+              if (node.path === nodePath) return { ...node, children, isLoading: false };
+              if (node.children) return { ...node, children: setChildren(node.children) };
+              return node;
+            });
+          return setChildren(prev);
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error(String(err)));
+        setTree((prev) => {
+          const clearLoading = (nodes: FileNode[]): FileNode[] =>
+            nodes.map((node) => {
+              if (node.path === nodePath) return { ...node, isExpanded: false, isLoading: false };
+              if (node.children) return { ...node, children: clearLoading(node.children) };
+              return node;
+            });
+          return clearLoading(prev);
+        });
+      }
     },
     [loadDirectory],
   );
 
-  return { tree, loadRoot, toggleDirectory };
+  return { tree, isLoading, error, loadRoot, refreshTree, toggleDirectory };
 }

@@ -21,6 +21,7 @@ export class ConversationTitleService {
     this.logger.info(`input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length })}`);
     try {
       const agent = await this.agentService.queryAgentById(input.agentId);
+      if (!agent.model) return null;
       const userSettings = await this.userSettingsService.getOrCreateDefault();
       const title = await this.aiContract.generateConversationTitle({
         agent,

@@ -21,17 +21,21 @@ const inlineBoxStyle: CSSProperties = {
   flex: '0 0 14px',
   display: 'inline-grid',
   placeItems: 'center',
+  overflow: 'hidden',
 };
 
 const tileBoxStyle: CSSProperties = {
   width: 64,
   height: 80,
+  minWidth: 64,
+  minHeight: 80,
   borderRadius: 8,
   display: 'grid',
   placeItems: 'center',
   position: 'relative',
   boxShadow: 'var(--lk-sh-2, 0 1px 2px rgba(0,0,0,.12))',
   border: '1px solid var(--lk-border)',
+  overflow: 'hidden',
 };
 
 const injectedFontFaces = new Set<string>();
@@ -83,6 +87,7 @@ export function FileSystemIconGlyph({
   const resolvedColor = color ?? (isDirectory ? 'var(--lk-accent)' : 'var(--lk-fg-4)');
   const fallbackIcon = icon ?? iconFromLabel(resolvedIcon?.label, isDirectory);
   const resolvedIconSize = variant === 'tile' ? 30 : 12;
+  const iconLabel = resolvedIcon?.label?.trim() || (isDirectory ? 'Pasta' : 'Arquivo');
 
   useEffect(() => {
     if (resolvedIcon) injectFontFace(resolvedIcon);
@@ -108,23 +113,32 @@ export function FileSystemIconGlyph({
     );
 
   if (variant === 'tile') {
+    const tileStyle: CSSProperties = {
+      ...tileBoxStyle,
+      background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-3)',
+      borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
+      color: resolvedColor,
+      ...style,
+    };
+
+    if (children) {
+      return (
+        <div title={iconLabel} style={tileStyle}>
+          {glyph}
+          {children}
+        </div>
+      );
+    }
+
     return (
-      <div
-        style={{
-          ...tileBoxStyle,
-          background: selected ? 'var(--lk-accent-soft)' : 'var(--lk-bg-3)',
-          color: resolvedColor,
-          ...style,
-        }}
-      >
+      <div role="img" aria-label={iconLabel} title={iconLabel} style={tileStyle}>
         {glyph}
-        {children}
       </div>
     );
   }
 
   return (
-    <span style={{ ...inlineBoxStyle, color: resolvedColor, ...style }} aria-hidden="true">
+    <span style={{ ...inlineBoxStyle, color: resolvedColor, ...style }} aria-hidden="true" title={iconLabel}>
       {glyph}
     </span>
   );

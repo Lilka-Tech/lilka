@@ -4,6 +4,7 @@ import { type StreamTrackingState, useStreamEventHandler } from '@/client/lilka/
 import { trpc } from '@/client/lilka/service';
 import type { ChatMessageWithChunks } from '@/client/lilka/types';
 import { executeStream, type StreamController, type StreamEvent } from '@/client/lilka/utils/stream';
+import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import type { EntitySelection } from '../types';
@@ -103,7 +104,8 @@ export interface AgencyProgressStep {
   feedback?: string;
 }
 
-export function useAgencyChat() {
+export function useAgencyChat(options: { context?: WorkspaceContextInput } = {}) {
+  const { context } = options;
   const storedState = useRef<StoredCodeChatState | null>(null);
   if (!storedState.current) storedState.current = readStoredCodeChatState();
 
@@ -389,6 +391,7 @@ export function useAgencyChat() {
             type: TaskType.AGENCY,
             agencyId: selection.id,
             input: prompt,
+            ...(context ? { context } : {}),
             autoStart: false,
           });
           if (!task) throw new Error('Task creation failed');
@@ -423,6 +426,7 @@ export function useAgencyChat() {
             taskId: currentTaskId,
             userPrompt: prompt,
             agentId: selection.id,
+            ...(context ? { context } : {}),
           },
           onChunk: streamHandler.handleChunk,
           onStreamEvent: streamHandler.handleStreamEvent,
@@ -447,7 +451,7 @@ export function useAgencyChat() {
         setIsStreaming(false);
       }
     },
-    [selection, agencyQuery.data, createTask, streamHandler, addErrorMessage, cancelTaskById, liveTaskProgress.reset],
+    [selection, agencyQuery.data, createTask, context, streamHandler, addErrorMessage, cancelTaskById, liveTaskProgress.reset],
   );
 
   const clearMessages = useCallback(() => {

@@ -46,10 +46,12 @@ export type CreateTaskInput = {
   type: TaskType;
   input?: string;
   agencyId?: string;
+  agentId?: string;
   stepId?: string;
   commandId?: string;
   targetStepId?: string;
   dependsOnTaskId?: string;
+  context?: { currentPath?: string };
   autoStart?: boolean;
 };
 

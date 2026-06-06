@@ -9,6 +9,7 @@ type AgentSidebarItem = {
   name: string;
   description?: string | null;
   emoji?: string | null;
+  type?: string;
 };
 
 export interface AgentsSidebarProps {
@@ -17,13 +18,20 @@ export interface AgentsSidebarProps {
   onSelectAgent: (id: string) => void | Promise<void>;
   onNewAgent: () => void;
   isLoading?: boolean;
-  conversationCountByAgentId?: Record<string, number>;
 }
 
-export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent, isLoading, conversationCountByAgentId }: AgentsSidebarProps) {
+export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
 
-  const sorted = useMemo(() => [...agents].sort((a, b) => a.name.localeCompare(b.name)), [agents]);
+  const sorted = useMemo(() => {
+    const typeOrder = { system: 0, acp: 1, internal: 2 };
+    return [...agents].sort((a, b) => {
+      const orderA = typeOrder[a.type as keyof typeof typeOrder] ?? 2;
+      const orderB = typeOrder[b.type as keyof typeof typeOrder] ?? 2;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.name.localeCompare(b.name);
+    });
+  }, [agents]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,29 +64,24 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, onNewAgent
 
       {/* Agent list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {filtered.map((agent) => {
-          const conversationCount = conversationCountByAgentId?.[agent.id] ?? 0;
-          const meta =
-            conversationCount > 0 ? `${conversationCount} conversa${conversationCount === 1 ? '' : 's'}` : agent.description || 'Sem conversas ainda';
-          return (
-            <EntityListItem
-              key={agent.id}
-              emoji={agent.emoji}
-              fallbackEmoji="🤖"
-              name={agent.name}
-              typeLabel="Agente"
-              meta={meta}
-              active={agent.id === activeAgentId}
-              onClick={() => onSelectAgent(agent.id)}
-            />
-          );
-        })}
+        {filtered.map((agent) => (
+          <EntityListItem
+            key={agent.id}
+            emoji={agent.emoji}
+            fallbackEmoji="🤖"
+            fallbackIcon="Agents"
+            showAvatar={false}
+            name={agent.name}
+            active={agent.id === activeAgentId}
+            onClick={() => onSelectAgent(agent.id)}
+          />
+        ))}
 
         {isLoading && filtered.length === 0 && <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
 
         {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhum agente encontrado.' : 'Nenhum agente ainda.'}
+          <div style={{ padding: 16, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
+            {query ? 'Nenhum agente encontrado.' : 'Nenhum agente ainda. Crie um agente para definir modelo, instruções, skills e permissões.'}
           </div>
         )}
       </div>

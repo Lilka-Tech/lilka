@@ -23,6 +23,7 @@ export type OpenVsxExtensionSummary = {
   description?: string;
   version: string;
   files?: { download?: string };
+  categories?: string[];
 };
 
 export abstract class AppearanceSourceContract {

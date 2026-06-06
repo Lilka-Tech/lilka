@@ -1,9 +1,12 @@
 // @ts-nocheck
+import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 type ModelItem = {
@@ -17,6 +20,48 @@ type ModelGroup = {
   key: string;
   providerName: string;
   models: ModelItem[];
+};
+
+const addModelGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+  alignItems: 'end',
+  gap: 8,
+  padding: 10,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-sm)',
+  background: 'var(--lk-bg-2)',
+  minWidth: 0,
+};
+
+const fieldLabelStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+};
+
+const fieldLabelTextStyle: CSSProperties = {
+  fontSize: 11,
+  color: 'var(--lk-fg-3)',
+  fontWeight: 600,
+};
+
+const textBreakStyle: CSSProperties = {
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+};
+
+const modelMetaStyle: CSSProperties = {
+  ...textBreakStyle,
+  fontSize: 10.5,
+  color: 'var(--lk-fg-3)',
+};
+
+const formatContextWindow = (contextWindow?: number | null) => {
+  if (!contextWindow || contextWindow <= 0) return 'contexto não informado';
+  return `${new Intl.NumberFormat('pt-BR').format(contextWindow)} tokens`;
 };
 
 export function ModelsTab() {
@@ -44,7 +89,8 @@ export function ModelsTab() {
 
   const availableProviders = providers.data ?? [];
   const selectedProviderId = providerId || availableProviders[0]?.id || '';
-  const canCreate = selectedProviderId && modelName.trim() && !createModel.isPending;
+  const canCreate = Boolean(selectedProviderId && modelName.trim() && !createModel.isPending);
+  const hasModelQueryError = models.isError || providers.isError;
   const modelGroups = useMemo<ModelGroup[]>(() => {
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
@@ -82,8 +128,12 @@ export function ModelsTab() {
   }, [availableProviders, models.data]);
 
   const saveModel = async () => {
-    await createModel.mutateAsync({ providerId: selectedProviderId, name: modelName.trim() });
-    setModelName('');
+    try {
+      await createModel.mutateAsync({ providerId: selectedProviderId, name: modelName.trim() });
+      setModelName('');
+    } catch {
+      // Mutation state renders the recovery message below.
+    }
   };
 
   return (
@@ -98,31 +148,58 @@ export function ModelsTab() {
         </Button>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1.4fr auto',
-          gap: 8,
-          padding: 10,
-          border: '1px solid var(--lk-border)',
-          borderRadius: 'var(--lk-r-sm)',
-          background: 'var(--lk-bg-2)',
-        }}
-      >
-        <select value={selectedProviderId} onChange={(e) => setProviderId(e.target.value)} style={inputStyle}>
-          {availableProviders.map((provider) => (
-            <option key={provider.id} value={provider.id}>
-              {provider.name}
-            </option>
-          ))}
-        </select>
-        <input placeholder="modelo: gpt-4o, llama3.2, meu-modelo" value={modelName} onChange={(e) => setModelName(e.target.value)} style={inputStyle} />
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={saveModel} leftIcon={<Icon name="Plus" size="sm" />}>
-          Adicionar
+      <div style={addModelGridStyle}>
+        <label style={fieldLabelStyle}>
+          <span style={fieldLabelTextStyle}>Provider</span>
+          <select value={selectedProviderId} onChange={(e) => setProviderId(e.target.value)} disabled={availableProviders.length === 0} style={inputStyle}>
+            {availableProviders.length === 0 ? <option value="">Nenhum provider configurado</option> : null}
+            {availableProviders.map((provider) => (
+              <option key={provider.id} value={provider.id}>
+                {provider.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={fieldLabelStyle}>
+          <span style={fieldLabelTextStyle}>Modelo</span>
+          <input placeholder="modelo: gpt-4o, llama3.2, meu-modelo" value={modelName} onChange={(e) => setModelName(e.target.value)} style={inputStyle} />
+        </label>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canCreate}
+          onClick={() => void saveModel()}
+          leftIcon={<Icon name="Plus" size="sm" />}
+          style={{ justifySelf: 'stretch', minWidth: 0, width: '100%' }}
+        >
+          {createModel.isPending ? 'Adicionando...' : 'Adicionar modelo'}
         </Button>
       </div>
 
-      {models.isLoading ? <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando...</div> : null}
+      {models.isLoading || providers.isLoading ? <InlineStatus compact>Carregando modelos e providers configurados.</InlineStatus> : null}
+      {hasModelQueryError ? (
+        <InlineStatus tone="error" compact>
+          Não foi possível carregar modelos ou providers. Atualize a Console depois de verificar o servidor local.
+        </InlineStatus>
+      ) : null}
+      {syncAll.isError ? (
+        <InlineStatus tone="error" compact>
+          Não foi possível sincronizar os modelos. {syncAll.error?.message ?? 'Tente novamente depois de revisar o provider.'}
+        </InlineStatus>
+      ) : syncAll.isSuccess ? (
+        <InlineStatus tone="success" compact>
+          Sincronização concluída. A lista de modelos foi atualizada.
+        </InlineStatus>
+      ) : null}
+      {createModel.isError ? (
+        <InlineStatus tone="error" compact>
+          Não foi possível adicionar o modelo. {createModel.error?.message ?? 'Revise o provider selecionado e o nome informado.'}
+        </InlineStatus>
+      ) : createModel.isSuccess ? (
+        <InlineStatus tone="success" compact>
+          Modelo adicionado. A lista será atualizada com o provider vinculado.
+        </InlineStatus>
+      ) : null}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {modelGroups.map((group) => {
@@ -157,11 +234,14 @@ export function ModelsTab() {
                   textAlign: 'left',
                   width: '100%',
                   color: 'inherit',
+                  minWidth: 0,
                 }}
               >
                 <Icon name="ChevR" size="sm" style={{ color: 'var(--lk-fg-3)', transform: expanded ? 'rotate(90deg)' : undefined }} />
                 <Icon name="Tool" size="sm" />
-                <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600 }}>{group.providerName}</div>
+                <div title={group.providerName} style={{ ...textBreakStyle, flex: 1, fontSize: 12.5, fontWeight: 600 }}>
+                  {group.providerName}
+                </div>
                 <Chip tone="default">{group.models.length} modelos</Chip>
               </button>
 
@@ -176,13 +256,16 @@ export function ModelsTab() {
                         gap: 10,
                         padding: '8px 10px',
                         borderTop: index === 0 ? 'none' : '1px solid var(--lk-border)',
+                        minWidth: 0,
                       }}
                     >
                       <Icon name="Model" size="sm" />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 500 }}>{m.name}</div>
-                        <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
-                          {m.contextWindow ? `${m.contextWindow} tokens` : 'generic'}
+                        <div title={m.name} style={{ ...textBreakStyle, fontSize: 12.5, fontWeight: 500 }}>
+                          {m.name}
+                        </div>
+                        <div className="lk-mono" title={formatContextWindow(m.contextWindow)} style={modelMetaStyle}>
+                          {formatContextWindow(m.contextWindow)}
                         </div>
                       </div>
                     </div>
@@ -191,8 +274,13 @@ export function ModelsTab() {
             </div>
           );
         })}
-        {(models.data ?? []).length === 0 && !models.isLoading ? (
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Nenhum modelo. Configure um provider na aba ao lado.</div>
+        {(models.data ?? []).length === 0 && !models.isLoading && !hasModelQueryError ? (
+          <EmptyState
+            icon="Model"
+            title="Nenhum modelo configurado"
+            description="Configure um provider e sincronize os modelos disponíveis, ou adicione um modelo manualmente pelo formulário acima."
+            density="inline"
+          />
         ) : null}
       </div>
     </div>

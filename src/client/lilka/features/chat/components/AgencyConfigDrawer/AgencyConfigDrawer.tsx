@@ -92,26 +92,34 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
   return (
     <>
       <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando…</div>}
+        {agencyQuery.isLoading && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Carregando configuração da agência.</div>}
+        {agencyQuery.isError && (
+          <div style={{ border: '1px solid var(--lk-err)', borderRadius: 8, padding: 12, color: 'var(--lk-err)', fontSize: 12, lineHeight: 1.5 }}>
+            Não foi possível carregar a configuração. Feche o painel e tente abrir a agência novamente.
+          </div>
+        )}
 
         {agency && (
           <>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Nome da agência</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} aria-invalid={errorMessage === 'Nome é obrigatório.'} />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Emoji</span>
-              <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} />
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Ícone opcional</span>
+              <input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={16} style={inputStyle} placeholder="Emoji ou símbolo curto" />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>Descrição</span>
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+                Descrição da agência
+              </span>
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={errorMessage === 'Descrição é obrigatória.'}
                 style={{ ...inputStyle, padding: '10px 12px', minHeight: 110, height: 'auto', resize: 'vertical', fontSize: 12 }}
               />
             </label>
@@ -123,11 +131,11 @@ export function AgencyConfigPanel({ agencyId, onSaved }: AgencyConfigDrawerProps
       </div>
 
       <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <Button size="sm" disabled={updateAgency.isPending} onClick={handleDiscard}>
-          Descartar
+        <Button size="sm" disabled={updateAgency.isPending || !agency} onClick={handleDiscard}>
+          Descartar alterações
         </Button>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending}>
-          {updateAgency.isPending ? 'Salvando…' : 'Salvar'}
+        <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={handleSave} disabled={updateAgency.isPending || !agency}>
+          {updateAgency.isPending ? 'Salvando...' : 'Salvar configuração'}
         </Button>
       </div>
     </>

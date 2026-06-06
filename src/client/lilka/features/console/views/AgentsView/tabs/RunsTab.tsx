@@ -5,22 +5,85 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
-import { useConversations } from '@/client/lilka/hooks/useConversations';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 
 export interface RunsTabProps {
   agent: AgentResponse;
-  onContinueConversation?: (conversationId: string) => void;
 }
 
 const rootStyle: CSSProperties = {
   height: '100%',
   overflow: 'auto',
   padding: 20,
+  minWidth: 0,
 };
+
+const tableShellStyle: CSSProperties = {
+  width: '100%',
+  overflowX: 'auto',
+};
+
+const cardBodyStyle: CSSProperties = {
+  padding: 12,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+};
+
+const cellStyle: CSSProperties = {
+  padding: '10px 14px',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+};
+
+const runTableResponsiveCss = `
+@media (max-width: 560px) {
+  .lk-agent-runs-table {
+    min-width: 0 !important;
+  }
+
+  .lk-agent-runs-table thead {
+    display: none;
+  }
+
+  .lk-agent-runs-table,
+  .lk-agent-runs-table tbody,
+  .lk-agent-runs-table tr,
+  .lk-agent-runs-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .lk-agent-runs-table tbody {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .lk-agent-runs-table tr {
+    border: 1px solid var(--lk-divider) !important;
+    border-radius: 8px;
+    background: var(--lk-panel);
+  }
+
+  .lk-agent-runs-table td {
+    box-sizing: border-box;
+    padding: 7px 10px !important;
+  }
+
+  .lk-agent-runs-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--lk-fg-4);
+    font: 700 10px/1.3 var(--lk-ff);
+  }
+}
+`;
 
 function mapTaskStatus(s: TaskResponse['status']): StatusKind {
   if (s === 'pending') return 'queued';
@@ -45,21 +108,17 @@ function toRelative(createdAt: Date | string): string {
 }
 
 function formatTokens(n: number | null | undefined): string {
-  if (n == null) return '—';
+  if (n == null) return 'Sem dados';
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
 function formatDuration(ms: number | null | undefined): string {
-  if (ms == null) return '—';
+  if (ms == null) return 'Sem dados';
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
   return `${Math.floor(ms / 60_000)}m${Math.floor((ms % 60_000) / 1000)}s`;
-}
-
-function sortConversations(conversations: ConversationListItemResponse[]): ConversationListItemResponse[] {
-  return [...conversations].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 }
 
 /**
@@ -69,11 +128,10 @@ function sortConversations(conversations: ConversationListItemResponse[]): Conve
  * execution pipeline (ExecuteTaskUseCase writes them when the stream emits
  * `finish` with usage).
  */
-export function RunsTab({ agent, onContinueConversation }: RunsTabProps) {
+export function RunsTab({ agent }: RunsTabProps) {
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery();
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
-  const { conversations } = useConversations({ surface: 'chat' });
 
   const stepIdsForAgent = useMemo(() => {
     const data = stepsQuery.data?.data ?? [];
@@ -91,97 +149,103 @@ export function RunsTab({ agent, onContinueConversation }: RunsTabProps) {
     return tasks.filter((t) => (t.agentId && t.agentId === agent.id) || (t.stepId && stepIdsForAgent.has(t.stepId)));
   }, [tasksQuery.data, stepIdsForAgent, agent.id]);
 
-  const agentConversations = useMemo(
-    () => sortConversations(conversations.filter((conversation) => conversation.kind === 'agent' && conversation.targetId === agent.id)),
-    [agent.id, conversations],
-  );
+  const isLoadingRuns = tasksQuery.isLoading || stepsQuery.isLoading;
+  const blockingError = tasksQuery.isError
+    ? 'Não foi possível carregar execuções. Atualize a Console depois de verificar o serviço local de tasks.'
+    : stepsQuery.isError
+      ? 'Não foi possível carregar os passos do agente. A lista de execuções pode ficar incompleta sem esse vínculo.'
+      : null;
 
   return (
     <div style={rootStyle}>
-      <div style={{ marginBottom: 14 }}>
-        <Card title="Conversas recentes" subtitle="Retome qualquer conversa deste agente sem sair da tela de gerenciamento">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {agentConversations.length === 0 && <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhuma conversa para este agente ainda.</div>}
-            {agentConversations.map((conversation) => (
-              <div
-                key={conversation.id}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr) auto',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 10px',
-                  border: '1px solid var(--lk-border)',
-                  borderRadius: 8,
-                  background: 'var(--lk-bg)',
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {conversation.title}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{toRelative(conversation.updatedAt)}</div>
-                </div>
-                <Button size="sm" leftIcon={<Icon name="Chat" size="sm" />} onClick={() => onContinueConversation?.(conversation.id)}>
-                  Continuar
-                </Button>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
+      <style>{runTableResponsiveCss}</style>
       <Card pad={false}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-          <thead>
-            <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
-              {['ID', 'Quando', 'Agência', 'Status', 'Tokens', 'Duração', ''].map((h) => (
-                <th
-                  key={h}
-                  style={{
-                    textAlign: 'left',
-                    padding: '10px 14px',
-                    fontSize: 10.5,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    color: 'var(--lk-fg-3)',
-                    fontWeight: 600,
-                  }}
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {runs.length === 0 && (
-              <tr>
-                <td colSpan={7} style={{ padding: 24, textAlign: 'center', color: 'var(--lk-fg-3)', fontSize: 12 }}>
-                  Nenhum run pra este agente ainda.
-                </td>
-              </tr>
-            )}
-            {runs.map((r) => {
-              const tokensTotal = (r.tokensIn ?? 0) + (r.tokensOut ?? 0);
-              return (
-                <tr key={r.id} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
-                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5 }}>{r.id.slice(0, 8)}</td>
-                  <td style={{ padding: '10px 14px', color: 'var(--lk-fg-3)' }}>{toRelative(r.createdAt)}</td>
-                  <td style={{ padding: '10px 14px' }}>{r.agencyId ? (agencyMap.get(r.agencyId) ?? '—') : '—'}</td>
-                  <td style={{ padding: '10px 14px' }}>
-                    <StatusChip status={mapTaskStatus(r.status)} />
-                  </td>
-                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
-                    {formatTokens(tokensTotal > 0 ? tokensTotal : null)}
-                  </td>
-                  <td style={{ padding: '10px 14px', fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>{formatDuration(r.durationMs)}</td>
-                  <td style={{ padding: '10px 14px' }}>
-                    <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="ChevR" size="sm" />} aria-label="Abrir run" />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        {isLoadingRuns ? (
+          <div style={cardBodyStyle}>
+            <InlineStatus compact>Carregando execuções deste agente, incluindo tasks vinculadas aos seus passos.</InlineStatus>
+          </div>
+        ) : blockingError ? (
+          <div style={cardBodyStyle}>
+            <InlineStatus tone="error" compact>
+              {blockingError}
+            </InlineStatus>
+          </div>
+        ) : runs.length === 0 ? (
+          <EmptyState
+            icon="List"
+            title="Sem execuções para este agente"
+            description="Quando uma task usar este agente ou um dos passos dele, status, tokens e duração aparecem aqui."
+            role="status"
+          />
+        ) : (
+          <div style={cardBodyStyle}>
+            {agenciesQuery.isError ? (
+              <InlineStatus tone="warning" compact>
+                A lista de agências não carregou. As execuções continuam visíveis, mas alguns nomes podem aparecer como não carregados.
+              </InlineStatus>
+            ) : null}
+            <div style={tableShellStyle}>
+              <table className="lk-agent-runs-table" style={{ width: '100%', minWidth: 660, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
+                    {['ID', 'Quando', 'Agência', 'Status', 'Tokens', 'Duração', ''].map((h) => (
+                      <th
+                        key={h}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 14px',
+                          fontSize: 10.5,
+                          textTransform: 'uppercase',
+                          letterSpacing: 0,
+                          color: 'var(--lk-fg-3)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map((r) => {
+                    const tokensTotal = (r.tokensIn ?? 0) + (r.tokensOut ?? 0);
+                    return (
+                      <tr key={r.id} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
+                        <td data-label="ID" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5 }}>
+                          {r.id.slice(0, 8)}
+                        </td>
+                        <td data-label="Quando" style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
+                          {toRelative(r.createdAt)}
+                        </td>
+                        <td data-label="Agência" style={cellStyle}>
+                          {r.agencyId ? (agencyMap.get(r.agencyId) ?? 'Sem agência carregada') : 'Sem agência'}
+                        </td>
+                        <td data-label="Status" style={cellStyle}>
+                          <StatusChip status={mapTaskStatus(r.status)} />
+                        </td>
+                        <td data-label="Tokens" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
+                          {formatTokens(tokensTotal > 0 ? tokensTotal : null)}
+                        </td>
+                        <td data-label="Duração" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
+                          {formatDuration(r.durationMs)}
+                        </td>
+                        <td data-label="Ação" style={cellStyle}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            leftIcon={<Icon name="ChevR" size="sm" />}
+                            aria-label={`Abrir execução ${r.id.slice(0, 8)}`}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

@@ -65,6 +65,9 @@ export class TaskEntity {
   @Column('simple-json', { nullable: true })
   agentVersions?: AgentVersionSnapshot[] | null;
 
+  @Column('simple-json', { nullable: true })
+  context?: { currentPath?: string } | null;
+
   @Column('integer', { nullable: true })
   tokensIn?: number | null;
 

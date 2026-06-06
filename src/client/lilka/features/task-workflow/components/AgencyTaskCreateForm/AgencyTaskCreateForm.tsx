@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityIdentityBadge } from '@/client/lilka/components/molecules/EntityIdentityBadge';
@@ -31,21 +31,30 @@ const shellStyle: CSSProperties = {
 
 const fieldGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
   gap: 10,
 };
 
 const labelTextStyle: CSSProperties = {
   fontSize: 10.5,
-  color: 'var(--lk-fg-4)',
+  color: 'var(--lk-fg-3)',
   fontWeight: 700,
   textTransform: 'uppercase',
+  lineHeight: 1.35,
+};
+
+const helpTextStyle: CSSProperties = {
+  fontSize: 11.5,
+  lineHeight: 1.45,
+  color: 'var(--lk-fg-3)',
+  overflowWrap: 'anywhere',
 };
 
 const modeButtonStyle: CSSProperties = {
   flex: 1,
-  minWidth: 0,
-  height: 34,
+  minWidth: 'min(100%, 96px)',
+  minHeight: 44,
+  padding: '7px 10px',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   background: 'var(--lk-bg)',
@@ -54,9 +63,13 @@ const modeButtonStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 650,
   fontFamily: 'var(--lk-ff)',
+  lineHeight: 1.25,
+  textAlign: 'center',
+  overflowWrap: 'anywhere',
 };
 
 export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = false, onCreated, onError }: AgencyTaskCreateFormProps) {
+  const formId = useId();
   const utils = trpc.useUtils();
   const { agencyName, agencyEmoji, currentVersionLabel, tasks, steps, running, done, errored, refetch } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: false,
@@ -84,7 +97,7 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
       void refetch();
     },
     onError: (err) => {
-      const message = err.message ?? 'Erro ao criar task';
+      const message = err.message ?? 'Erro ao criar tarefa';
       setLocalError(message);
       onError?.(message);
     },
@@ -96,6 +109,12 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   const selectedInitialStep = steps.find((step) => step.id === stepId) ?? null;
   const canCreate = !disabled && !createTask.isPending && (startMode !== 'dependency' || Boolean(dependsOnTaskId));
   const hasDraft = Boolean(input.trim() || dependsOnTaskId || targetStepId || stepId || startMode !== 'auto');
+  const controlsDisabled = disabled || createTask.isPending;
+  const inputHelpId = `${formId}-input-help`;
+  const errorId = `${formId}-error`;
+  const dependencyHelpId = `${formId}-dependency-help`;
+  const targetStepHelpId = `${formId}-target-step-help`;
+  const initialStepHelpId = `${formId}-initial-step-help`;
 
   const submit = () => {
     if (!canCreate) return;
@@ -121,102 +140,132 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
   };
 
   return (
-    <div style={{ ...shellStyle, padding: compact ? 10 : 14, opacity: disabled ? 0.65 : 1 }}>
+    <div style={{ ...shellStyle, minWidth: 0, padding: compact ? 10 : 14, opacity: disabled ? 0.65 : 1 }} aria-busy={createTask.isPending}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <EntityIdentityBadge kind="agency" name={agencyName || 'Agência'} emoji={agencyEmoji} size="sm" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {agencyName || 'Agência'}
           </div>
-          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Workflow · {currentVersionLabel}</div>
+          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Fluxo · {currentVersionLabel}
+          </div>
         </div>
         {!compact && (
           <>
-            <Metric label="Run" value={running} />
-            <Metric label="Done" value={done} />
+            <Metric label="Exec." value={running} />
+            <Metric label="Feitas" value={done} />
             <Metric label="Erro" value={errored} />
           </>
         )}
       </div>
 
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={labelTextStyle}>Input principal</span>
+        <span style={labelTextStyle}>Entrada principal</span>
         <textarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Descreva o trabalho, contexto ou payload da task"
-          disabled={disabled || createTask.isPending}
-          style={{ ...inputStyle, height: 'auto', minHeight: compact ? 78 : 110, padding: '9px 10px', lineHeight: 1.45, resize: 'vertical' }}
+          placeholder="Contexto, comando ou dados para a tarefa"
+          disabled={controlsDisabled}
+          aria-describedby={localError ? `${inputHelpId} ${errorId}` : inputHelpId}
+          style={{ ...inputStyle, height: 'auto', minHeight: compact ? 88 : 112, padding: '9px 10px', lineHeight: 1.45, resize: 'vertical' }}
         />
+        <span id={inputHelpId} style={helpTextStyle}>
+          Pode ficar vazio; nesse caso a tarefa começa com o contexto da agência e da coluna selecionada.
+        </span>
       </label>
 
-      <div style={{ display: 'flex', gap: 6 }}>
-        <ModeButton label="Agora" active={startMode === 'auto'} onClick={() => setStartMode('auto')} />
-        <ModeButton label="Pausada" active={startMode === 'manual'} onClick={() => setStartMode('manual')} />
-        <ModeButton label="Esperar" active={startMode === 'dependency'} onClick={() => setStartMode('dependency')} />
-      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <legend style={{ ...labelTextStyle, marginBottom: 6 }}>Modo de início</legend>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <ModeButton label="Iniciar agora" active={startMode === 'auto'} disabled={controlsDisabled} onClick={() => setStartMode('auto')} />
+          <ModeButton label="Criar pausada" active={startMode === 'manual'} disabled={controlsDisabled} onClick={() => setStartMode('manual')} />
+          <ModeButton label="Aguardar tarefa" active={startMode === 'dependency'} disabled={controlsDisabled} onClick={() => setStartMode('dependency')} />
+        </div>
+      </fieldset>
 
       <div style={fieldGridStyle}>
         {startMode === 'dependency' && (
           <>
-            <Field label="Esperar task">
+            <Field label="Esperar tarefa" htmlFor={`${formId}-dependency`} help="A nova tarefa só começa depois desta referência." helpId={dependencyHelpId}>
               <select
-                aria-label="Esperar task"
+                id={`${formId}-dependency`}
                 value={dependsOnTaskId}
                 onChange={(event) => setDependsOnTaskId(event.target.value)}
-                disabled={disabled || createTask.isPending || dependencyOptions.length === 0}
+                disabled={controlsDisabled || dependencyOptions.length === 0}
+                aria-describedby={dependencyHelpId}
                 style={inputStyle}
               >
-                <option value="">{dependencyOptions.length === 0 ? 'Nenhuma task disponível' : 'Selecione uma task'}</option>
+                <option value="">{dependencyOptions.length === 0 ? 'Nenhuma tarefa disponível' : 'Selecione uma tarefa'}</option>
                 {dependencyOptions.map((task) => (
                   <option key={task.id} value={task.id}>
-                    {toShortId(task.id)} · {taskLabel(task, agencyName || 'Task')}
+                    {toShortId(task.id)} · {taskLabel(task, agencyName || 'Tarefa')}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Condição">
+            <Field
+              label="Condição"
+              htmlFor={`${formId}-target-step`}
+              help="Sem coluna marcada, a dependência espera a tarefa terminar."
+              helpId={targetStepHelpId}
+            >
               <select
-                aria-label="Condição da dependência"
+                id={`${formId}-target-step`}
                 value={targetStepId}
                 onChange={(event) => setTargetStepId(event.target.value)}
-                disabled={disabled || createTask.isPending || !dependsOnTaskId}
+                disabled={controlsDisabled || !dependsOnTaskId}
+                aria-describedby={targetStepHelpId}
                 style={inputStyle}
               >
-                <option value="">Task concluída</option>
+                <option value="">Tarefa concluída</option>
                 {steps.map((step) => (
                   <option key={step.id} value={step.id}>
-                    Step #{step.order} · {step.name}
+                    Etapa #{step.order} · {step.name}
                   </option>
                 ))}
               </select>
             </Field>
           </>
         )}
-        <Field label="Coluna inicial">
+        <Field
+          label="Coluna inicial"
+          htmlFor={`${formId}-initial-step`}
+          help="Escolha uma coluna para iniciar fora da primeira etapa."
+          helpId={initialStepHelpId}
+        >
           <select
-            aria-label="Coluna inicial"
+            id={`${formId}-initial-step`}
             value={stepId}
             onChange={(event) => setStepId(event.target.value)}
-            disabled={disabled || createTask.isPending}
+            disabled={controlsDisabled}
+            aria-describedby={initialStepHelpId}
             style={inputStyle}
           >
-            <option value="">Primeira coluna do workflow</option>
+            <option value="">Primeira coluna do fluxo</option>
             {steps.map((step) => (
               <option key={step.id} value={step.id}>
-                Step #{step.order} · {step.name}
+                Etapa #{step.order} · {step.name}
               </option>
             ))}
           </select>
         </Field>
       </div>
 
-      <div style={{ border: '1px solid var(--lk-border)', borderLeft: '4px solid var(--lk-accent)', borderRadius: 8, background: 'var(--lk-bg)', padding: 10 }}>
+      <div
+        style={{
+          border: '1px solid var(--lk-border)',
+          borderRadius: 8,
+          background: 'var(--lk-bg)',
+          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 18%, transparent)',
+          padding: 10,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Icon name={startMode === 'dependency' ? 'Git' : startMode === 'manual' ? 'Clock' : 'Play'} size="sm" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {input.trim() || agencyName || 'Nova task'}
+              {input.trim() || 'Tarefa sem entrada explícita'}
             </div>
             <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
               <span>{startModeLabel(startMode)}</span>
@@ -225,47 +274,62 @@ export function AgencyTaskCreateForm({ agencyId, disabled = false, compact = fal
               {selectedInitialStep && <span>coluna {selectedInitialStep.name}</span>}
             </div>
           </div>
-          <StatusChip status={startMode === 'dependency' || startMode === 'manual' ? 'queued' : 'running'} />
+          <span style={{ flexShrink: 0 }}>
+            <StatusChip status={startMode === 'dependency' || startMode === 'manual' ? 'queued' : 'running'} />
+          </span>
         </div>
       </div>
 
       {(localError || (startMode === 'dependency' && dependencyOptions.length === 0)) && (
-        <div role="alert" style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontSize: 12 }}>
-          {localError ?? 'Crie ou selecione uma task existente para usar dependência.'}
+        <div
+          id={errorId}
+          role="alert"
+          style={{ color: localError ? 'var(--lk-err)' : 'var(--lk-fg-2)', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+        >
+          {localError ?? 'Não há tarefas anteriores para aguardar. Crie uma tarefa sem dependência primeiro.'}
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button size="sm" disabled={!hasDraft || createTask.isPending} onClick={reset}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+        <Button size="sm" disabled={disabled || !hasDraft || createTask.isPending} onClick={reset}>
           Limpar
         </Button>
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={submit}>
-          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Criando...' : 'Criar task'}
+        <Button variant="primary" size="sm" disabled={!canCreate} onClick={submit} aria-describedby={localError ? errorId : undefined}>
+          <Icon name="Play" size="sm" /> {createTask.isPending ? 'Criando tarefa...' : 'Criar tarefa'}
         </Button>
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, htmlFor, help, helpId, children }: { label: string; htmlFor: string; help: string; helpId: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={labelTextStyle}>{label}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <label htmlFor={htmlFor} style={labelTextStyle}>
+        {label}
+      </label>
       {children}
+      <span id={helpId} style={helpTextStyle}>
+        {help}
+      </span>
     </div>
   );
 }
 
-function ModeButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function ModeButton({ label, active, disabled, onClick }: { label: string; active: boolean; disabled: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
       style={{
         ...modeButtonStyle,
         borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
         background: active ? 'var(--lk-accent-soft)' : 'var(--lk-bg)',
         color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.72 : 1,
       }}
     >
       {label}

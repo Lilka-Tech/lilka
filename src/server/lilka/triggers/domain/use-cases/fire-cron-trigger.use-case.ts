@@ -29,6 +29,19 @@ export class FireCronTriggerUseCase {
     }
 
     const input = `Cron trigger fired: ${event.cronExpression}`;
+
+    if (trigger.agentId) {
+      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input);
+      if (taskErr) {
+        this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agent task for cron trigger');
+        return;
+      }
+      if (task) this.taskExecution.executeSafely(task.id);
+      return;
+    }
+
+    if (!trigger.agencyId) return;
+
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');

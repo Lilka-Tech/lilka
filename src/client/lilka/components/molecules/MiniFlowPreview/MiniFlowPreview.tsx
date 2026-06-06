@@ -6,6 +6,7 @@ export interface MiniFlowPreviewProps {
 
 const VIEW_W = 260;
 const VIEW_H = 86;
+const MAX_PREVIEW_AGENTS = 5;
 
 type PreviewNode = {
   id: string;
@@ -22,26 +23,44 @@ type PreviewEdge = {
   to: string;
 };
 
+const svgStyle = {
+  display: 'block',
+  width: '100%',
+  maxWidth: '100%',
+  minWidth: 0,
+  height: VIEW_H,
+} as const;
+
 /**
- * MiniFlowPreview — compact SVG decoration of an agency flow for marketplace
+ * MiniFlowPreview - compact SVG decoration of an agency flow for marketplace
  * cards. Mirrors mock `MiniFlowPreview` (marketplace.jsx:114-129).
  */
 export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
-  const markerId = useId();
-  const safeCount = Math.max(1, Math.min(agentsCount, 5));
+  const svgId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const titleId = `${svgId}-title`;
+  const descId = `${svgId}-desc`;
+  const markerId = `${svgId}-marker`;
+  const safeCount = normalizeAgentsCount(agentsCount);
   const { nodes, edges } = buildPreview(safeCount);
   const centerById = new Map(nodes.map((node) => [node.id, { x: node.x + node.w / 2, y: node.y + node.h / 2 }]));
+  const agentLabel = safeCount === 0 ? 'sem agentes' : safeCount === 1 ? '1 agente' : `${safeCount} agentes`;
 
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       width="100%"
       height={VIEW_H}
-      style={{ display: 'block' }}
+      preserveAspectRatio="xMidYMid meet"
+      style={svgStyle}
       role="img"
-      aria-label={`Preview do flow com ${safeCount} agentes`}
+      aria-labelledby={`${titleId} ${descId}`}
     >
-      <title>Preview do flow com {safeCount} agentes</title>
+      <title id={titleId}>Preview do fluxo da agência</title>
+      <desc id={descId}>
+        {safeCount === 0
+          ? 'Fluxo público sem agentes configurados, conectando início e fim.'
+          : `Fluxo público com ${agentLabel}, início, etapas intermediárias e revisão final.`}
+      </desc>
       <defs>
         <marker id={markerId} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
           <path d="M0,0 L6,3 L0,6 Z" fill="var(--lk-fg-4)" />
@@ -67,7 +86,7 @@ export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
       {nodes.map((node) => {
         const isTerminal = node.tone === 'terminal';
         return (
-          <g key={node.id}>
+          <g key={node.id} aria-label={node.label}>
             <rect
               x={node.x}
               y={node.y}
@@ -87,6 +106,7 @@ export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
               fontSize={8.5}
               fontWeight={isTerminal ? 600 : 500}
               fontFamily="var(--lk-ff-mono)"
+              pointerEvents="none"
             >
               {node.label}
             </text>
@@ -95,6 +115,11 @@ export function MiniFlowPreview({ agentsCount }: MiniFlowPreviewProps) {
       })}
     </svg>
   );
+}
+
+function normalizeAgentsCount(agentsCount: number): number {
+  if (!Number.isFinite(agentsCount)) return 0;
+  return Math.max(0, Math.min(Math.floor(agentsCount), MAX_PREVIEW_AGENTS));
 }
 
 function buildPreview(count: number): { nodes: PreviewNode[]; edges: PreviewEdge[] } {
@@ -114,6 +139,16 @@ function buildPreview(count: number): { nodes: PreviewNode[]; edges: PreviewEdge
         { from: 'research', to: 'review' },
         { from: 'draft', to: 'review' },
       ],
+    };
+  }
+
+  if (count === 0) {
+    return {
+      nodes: [
+        { id: 'start', label: 'START', x: 62, y: 33, w: 42, h: 20, tone: 'terminal' },
+        { id: 'end', label: 'END', x: 156, y: 33, w: 42, h: 20, tone: 'terminal' },
+      ],
+      edges: [{ from: 'start', to: 'end' }],
     };
   }
 

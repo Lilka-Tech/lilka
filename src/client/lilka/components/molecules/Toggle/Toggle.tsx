@@ -8,7 +8,7 @@ export interface ToggleProps {
 }
 
 /**
- * Toggle — pill switch 30x18 with sliding 14x14 thumb.
+ * Toggle — 44x44 switch target with a 30x18 visual pill and 14x14 thumb.
  * Mirrors mock `Toggle` (agent-config.jsx:338-352).
  */
 export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: ToggleProps) {
@@ -17,42 +17,56 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
       type="button"
       role="switch"
       aria-checked={on}
-      aria-label={ariaLabel ?? label}
+      aria-label={ariaLabel ?? label ?? 'Alternar opção'}
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
       style={{
-        width: 30,
-        height: 18,
+        width: 44,
+        height: 44,
         borderRadius: 999,
-        background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
+        background: 'transparent',
         position: 'relative',
         cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'background .15s',
         border: 0,
         padding: 0,
         opacity: disabled ? 0.5 : 1,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
     >
       <span
+        aria-hidden="true"
         style={{
-          position: 'absolute',
-          top: 2,
-          left: on ? 14 : 2,
-          width: 14,
-          height: 14,
+          width: 30,
+          height: 18,
           borderRadius: 999,
-          background: '#fff',
-          transition: 'left .15s',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+          background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
+          position: 'relative',
+          transition: 'background .15s',
         }}
-      />
+      >
+        <span
+          style={{
+            position: 'absolute',
+            top: 2,
+            left: on ? 14 : 2,
+            width: 14,
+            height: 14,
+            borderRadius: 999,
+            background: '#fff',
+            transition: 'left .15s',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+          }}
+        />
+      </span>
     </button>
   );
 
   if (!label && !helpText) return control;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       {control}
       <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
         {label ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</span> : null}

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export interface SliderProps {
   label: string;
   value: number;
@@ -18,43 +20,65 @@ export interface SliderProps {
  * still focusable but values are not propagated.
  */
 export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, format, onChange }: SliderProps) {
-  const pct = ((value - min) / (max - min)) * 100;
+  const generatedId = useId();
+  const labelText = label.trim() || 'Controle deslizante';
+  const helpId = help ? `${generatedId}-help` : undefined;
+  const range = max - min;
+  const safeValue = Number.isFinite(value) ? value : min;
+  const boundedValue = Math.min(Math.max(safeValue, Math.min(min, max)), Math.max(min, max));
+  const pct = range === 0 ? 0 : Math.min(Math.max(((boundedValue - min) / range) * 100, 0), 100);
   const fmt = format ?? ((v: number) => v);
   return (
-    <div style={{ padding: '8px 0' }}>
+    <div style={{ minWidth: 0, padding: '8px 0' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 12,
           marginBottom: 6,
         }}
       >
-        <span style={{ fontSize: 12, fontWeight: 500 }}>{label}</span>
-        <span className="lk-mono" style={{ fontSize: 11.5, color: 'var(--lk-fg-2)' }}>
-          {fmt(value)}
+        <span style={{ minWidth: 0, overflowWrap: 'anywhere', fontSize: 12, fontWeight: 500 }} title={labelText}>
+          {labelText}
+        </span>
+        <span className="lk-mono" style={{ flexShrink: 0, fontSize: 11.5, color: 'var(--lk-fg-2)' }} title={String(fmt(boundedValue))}>
+          {fmt(boundedValue)}
         </span>
       </div>
       <div
         style={{
           position: 'relative',
-          height: 4,
-          background: 'var(--lk-bg-3)',
-          borderRadius: 999,
+          minHeight: 44,
+          display: 'flex',
+          alignItems: 'center',
         }}
       >
         <div
+          aria-hidden="true"
           style={{
             position: 'absolute',
+            right: 0,
             left: 0,
-            top: 0,
-            bottom: 0,
-            width: `${pct}%`,
-            background: 'var(--lk-accent)',
+            height: 4,
+            background: 'var(--lk-bg-3)',
             borderRadius: 999,
           }}
-        />
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: `${pct}%`,
+              background: 'var(--lk-accent)',
+              borderRadius: 999,
+            }}
+          />
+        </div>
         <div
+          aria-hidden="true"
           style={{
             position: 'absolute',
             left: `${pct}%`,
@@ -74,9 +98,11 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           min={min}
           max={max}
           step={step}
-          value={value}
+          value={boundedValue}
           onChange={(e) => onChange?.(Number(e.target.value))}
-          aria-label={label}
+          aria-label={labelText}
+          aria-describedby={helpId}
+          aria-valuetext={String(fmt(boundedValue))}
           style={{
             position: 'absolute',
             inset: 0,
@@ -88,7 +114,11 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
           }}
         />
       </div>
-      {help && <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4 }}>{help}</div>}
+      {help && (
+        <div id={helpId} style={{ overflowWrap: 'anywhere', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 4 }}>
+          {help}
+        </div>
+      )}
     </div>
   );
 }

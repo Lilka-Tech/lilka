@@ -28,6 +28,11 @@ export class FireFileWatchTriggerUseCase {
       return;
     }
 
+    if (!trigger.agencyId) {
+      this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping file-watch trigger with no agencyId');
+      return;
+    }
+
     const input = `File ${event.event === 'add' ? 'added' : 'modified'}: ${event.filePath}`;
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input);
     if (taskErr) {

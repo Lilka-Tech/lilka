@@ -1,9 +1,9 @@
-// @ts-nocheck
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { apiTrpc, trpc } from '@/client/lilka/service';
 
 export interface MarketplacePublishDialogProps {
@@ -27,6 +27,7 @@ type AppearanceIconEntityLike = {
 };
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const MARKETPLACE_OVERLAY_Z_INDEX = 70;
 
 const backdropStyle: CSSProperties = {
   position: 'fixed',
@@ -34,25 +35,9 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.45)',
   display: 'grid',
   placeItems: 'center',
-  padding: 16,
+  padding: 'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
   overflow: 'auto',
-  zIndex: 70,
-};
-
-const modalStyle: CSSProperties = {
-  width: 720,
-  maxWidth: '94vw',
-  maxHeight: 'calc(100dvh - 32px)',
-  minHeight: 0,
-  background: 'var(--lk-panel)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  boxShadow: 'var(--lk-sh-pop)',
-  display: 'flex',
-  flexDirection: 'column',
-  position: 'relative',
-  zIndex: 1,
-  overflow: 'hidden',
+  zIndex: MARKETPLACE_OVERLAY_Z_INDEX,
 };
 
 const backdropButtonStyle: CSSProperties = {
@@ -64,22 +49,72 @@ const backdropButtonStyle: CSSProperties = {
   padding: 0,
 };
 
+const modalStyle: CSSProperties = {
+  width: 'min(720px, 100%)',
+  maxWidth: 'calc(100vw - 16px)',
+  maxHeight: 'calc(100dvh - 16px)',
+  minHeight: 0,
+  background: 'var(--lk-panel)',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 10,
+  boxShadow: 'var(--lk-sh-pop)',
+  display: 'flex',
+  flexDirection: 'column',
+  position: 'relative',
+  overflow: 'hidden',
+  outline: 'none',
+};
+
 const labelStyle: CSSProperties = {
   fontSize: 11,
   color: 'var(--lk-fg-3)',
   textTransform: 'uppercase',
   letterSpacing: 0.6,
   fontWeight: 600,
+  overflowWrap: 'anywhere',
+};
+
+const fieldStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+  minWidth: 0,
+};
+
+const fieldsetStyle: CSSProperties = {
+  border: 0,
+  margin: 0,
+  padding: 0,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+};
+
+const fieldHelpStyle: CSSProperties = {
+  fontSize: 11.5,
+  color: 'var(--lk-fg-3)',
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
+};
+
+const fieldErrorStyle: CSSProperties = {
+  fontSize: 11.5,
+  color: 'var(--lk-err)',
+  lineHeight: 1.45,
+  overflowWrap: 'anywhere',
 };
 
 const typeTabsStyle: CSSProperties = {
   display: 'flex',
   gap: 2,
+  flexWrap: 'wrap',
   background: 'var(--lk-bg-2)',
   padding: 2,
   borderRadius: 6,
   border: '1px solid var(--lk-border)',
   alignSelf: 'flex-start',
+  minWidth: 0,
 };
 
 const modalBodyStyle: CSSProperties = {
@@ -92,7 +127,41 @@ const modalBodyStyle: CSSProperties = {
   overflowY: 'auto',
 };
 
+const modalHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+  flexWrap: 'wrap',
+};
+
+const modalTitleStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  fontWeight: 600,
+  fontSize: 13,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const modalFooterStyle: CSSProperties = {
+  padding: 12,
+  borderTop: '1px solid var(--lk-border)',
+  display: 'flex',
+  gap: 8,
+  justifyContent: 'flex-end',
+  flexWrap: 'wrap',
+};
+
+const controlStyle: CSSProperties = {
+  ...inputStyle,
+  minHeight: 44,
+};
+
 export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePublishDialogProps) {
+  const dialogRef = useRef<HTMLFormElement>(null);
   const utils = trpc.useUtils();
   const apiUtils = apiTrpc.useUtils();
   const trpcClient = trpc.useUtils().client;
@@ -103,6 +172,7 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   const [description, setDescription] = useState('');
   const [tagsRaw, setTagsRaw] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isPackaging, setIsPackaging] = useState(false);
   const [visualMode, setVisualMode] = useState<VisualPublishMode>('new');
   const [themeModeHint, setThemeModeHint] = useState<'dark' | 'light'>('dark');
@@ -126,21 +196,30 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
       void utils.appearanceIconRouter.queryAppearanceIcons.invalidate();
       void utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate();
       void utils.appearanceIconRouter.resolveAppearanceIcons.invalidate();
-      if (entry?.id) onPublished?.(entry.id);
+      const listingId = readString((entry as Record<string, unknown> | null | undefined)?.id, '');
+      if (listingId) onPublished?.(listingId);
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err.message ?? 'Erro ao publicar listing.');
+      setErrorMessage(err.message ?? 'Não foi possível publicar este listing.');
     },
   });
 
+  const busy = publishAgency.isPending || isPackaging;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !publishAgency.isPending && !isPackaging) onClose();
-    };
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    focusFirstDialogControl(dialogRef.current);
+
+    const onKey = (event: KeyboardEvent) => handleDialogKeydown(event, dialogRef.current, busyRef.current, onClose);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, publishAgency.isPending, isPackaging]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previouslyFocused?.focus();
+    };
+  }, [onClose]);
 
   const tags = useMemo(
     () =>
@@ -153,16 +232,18 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
   );
 
   const handleSubmit = async () => {
+    if (busy) return;
+    setSubmitAttempted(true);
     setErrorMessage(null);
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
     const trimmedEntityId = entityId.trim();
     const trimmedSemver = semver.trim();
     const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
-    if (!trimmedTitle) return setErrorMessage('Título é obrigatório.');
-    if (!trimmedDescription) return setErrorMessage('Descrição é obrigatória.');
-    if (!isVisualCreation && !trimmedEntityId) return setErrorMessage(`ID do ${type} a empacotar é obrigatório.`);
-    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Semver inválido (ex.: 1.0.0 ou 1.2.0-beta).');
+    if (!trimmedTitle) return setErrorMessage('Informe o título público do listing.');
+    if (!trimmedDescription) return setErrorMessage('Descreva o que este listing entrega para quem instalar.');
+    if (!isVisualCreation && !trimmedEntityId) return setErrorMessage(`Selecione o ${artifactLabel(type).toLowerCase()} que será empacotado.`);
+    if (!SEMVER_REGEX.test(trimmedSemver)) return setErrorMessage('Use uma versão semver, por exemplo 1.0.0 ou 1.2.0-beta.');
 
     setIsPackaging(true);
     try {
@@ -264,27 +345,63 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
     { id: 'iconTheme', label: 'Ícones' },
   ];
 
-  const busy = publishAgency.isPending || isPackaging;
   const busyLabel = isPackaging ? 'Empacotando…' : 'Publicando…';
+  const isVisualCreation = (type === 'theme' || type === 'iconTheme') && visualMode === 'new';
+  const trimmedTitle = title.trim();
+  const trimmedDescription = description.trim();
+  const trimmedEntityId = entityId.trim();
+  const trimmedSemver = semver.trim();
+  const showTitleError = submitAttempted && !trimmedTitle;
+  const showDescriptionError = submitAttempted && !trimmedDescription;
+  const showEntityError = submitAttempted && !isVisualCreation && !trimmedEntityId;
+  const showSemverError = submitAttempted && !SEMVER_REGEX.test(trimmedSemver);
+  const statusId = errorMessage || busy ? 'marketplace-publish-status' : undefined;
+  const describedBy = ['marketplace-publish-description', statusId].filter(Boolean).join(' ');
 
   return (
     <div style={backdropStyle}>
       <button
         type="button"
         aria-label="Fechar diálogo de publicação no marketplace"
-        onClick={() => !busy && onClose()}
+        onClick={onClose}
         disabled={busy}
+        tabIndex={-1}
         style={backdropButtonStyle}
       />
-      <div style={modalStyle} role="dialog" aria-modal="true" aria-label="Publicar no marketplace">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <Icon name="Plus" size="sm" />
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Publicar no marketplace</div>
+      <form
+        ref={dialogRef}
+        style={modalStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="marketplace-publish-title"
+        aria-describedby={describedBy}
+        tabIndex={-1}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit();
+        }}
+      >
+        <div style={modalHeaderStyle}>
+          <Icon name="Plus" size="sm" aria-hidden="true" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div id="marketplace-publish-title" style={modalTitleStyle}>
+              Publicar no marketplace
+            </div>
+            <div id="marketplace-publish-description" style={{ marginTop: 3, ...fieldHelpStyle }}>
+              Escolha o artefato, revise os dados públicos e envie um snapshot para o catálogo.
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar diálogo de publicação no marketplace" onClick={onClose} disabled={busy} type="button">
+            <Icon name="X" size="sm" aria-hidden="true" />
+          </Button>
         </div>
 
         <div style={modalBodyStyle}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Tipo</span>
+          <fieldset style={fieldsetStyle} disabled={busy}>
+            <legend id="marketplace-publish-type-label" style={labelStyle}>
+              Tipo de listing
+            </legend>
             <div style={typeTabsStyle}>
               {typeOptions.map((opt) => {
                 const active = opt.id === type;
@@ -292,18 +409,32 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setType(opt.id)}
+                    onClick={() => {
+                      setType(opt.id);
+                      setEntityId('');
+                      setErrorMessage(null);
+                    }}
+                    aria-pressed={active}
+                    aria-label={`Publicar ${opt.label.toLowerCase()}`}
+                    disabled={busy}
                     style={{
-                      padding: '4px 12px',
-                      height: 24,
+                      alignItems: 'center',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      minHeight: 44,
+                      padding: '8px 12px',
                       borderRadius: 4,
                       background: active ? 'var(--lk-panel)' : 'transparent',
                       border: 0,
                       color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                       fontSize: 11.5,
                       fontWeight: active ? 600 : 500,
-                      cursor: 'pointer',
+                      lineHeight: 1.25,
+                      textAlign: 'center',
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                      opacity: busy ? 0.55 : 1,
                       boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                      whiteSpace: 'normal',
                     }}
                   >
                     {opt.label}
@@ -311,11 +442,13 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 );
               })}
             </div>
-          </div>
+          </fieldset>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-              <span style={labelStyle}>{artifactLabel(type)} a empacotar</span>
+            <fieldset style={{ ...fieldsetStyle, flex: '1 1 260px' }}>
+              <legend id="marketplace-publish-artifact-label" style={labelStyle}>
+                {artifactLabel(type)} a empacotar
+              </legend>
               {(type === 'theme' || type === 'iconTheme') && (
                 <div style={typeTabsStyle}>
                   {[
@@ -327,18 +460,34 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setVisualMode(opt.id)}
+                        onClick={() => {
+                          setVisualMode(opt.id);
+                          setEntityId('');
+                          setErrorMessage(null);
+                        }}
+                        aria-pressed={active}
+                        aria-label={
+                          opt.id === 'new' ? `Criar novo ${artifactLabel(type).toLowerCase()}` : `Usar ${artifactLabel(type).toLowerCase()} existente`
+                        }
+                        disabled={busy}
                         style={{
-                          padding: '4px 12px',
-                          height: 24,
+                          alignItems: 'center',
+                          display: 'flex',
+                          justifyContent: 'center',
+                          minHeight: 44,
+                          padding: '8px 12px',
                           borderRadius: 4,
                           background: active ? 'var(--lk-panel)' : 'transparent',
                           border: 0,
                           color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
                           fontSize: 11.5,
                           fontWeight: active ? 600 : 500,
-                          cursor: 'pointer',
+                          lineHeight: 1.25,
+                          textAlign: 'center',
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                          opacity: busy ? 0.55 : 1,
                           boxShadow: active ? 'var(--lk-sh-1)' : 'none',
+                          whiteSpace: 'normal',
                         }}
                       >
                         {opt.label}
@@ -348,8 +497,22 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                 </div>
               )}
               {type === 'theme' && visualMode === 'existing' ? (
-                <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
-                  <option value="">Selecione um tema</option>
+                <select
+                  value={entityId}
+                  onChange={(event) => {
+                    setEntityId(event.target.value);
+                    setErrorMessage(null);
+                  }}
+                  disabled={busy || themesQuery.isLoading}
+                  aria-labelledby="marketplace-publish-artifact-label"
+                  aria-describedby={showEntityError ? 'marketplace-publish-entity-error' : 'marketplace-publish-description'}
+                  aria-invalid={showEntityError || undefined}
+                  required
+                  style={controlStyle}
+                >
+                  <option value="" disabled>
+                    {themesQuery.isLoading ? 'Carregando temas…' : 'Selecione um tema'}
+                  </option>
                   {((themesQuery.data ?? []) as Array<Record<string, unknown>>).map((theme) => (
                     <option key={readString(theme.id, '')} value={readString(theme.id, '')}>
                       {readString(theme.name, 'Tema')}
@@ -357,8 +520,22 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   ))}
                 </select>
               ) : type === 'iconTheme' && visualMode === 'existing' ? (
-                <select value={entityId} onChange={(event) => setEntityId(event.target.value)} style={inputStyle}>
-                  <option value="">Selecione um tema de ícones</option>
+                <select
+                  value={entityId}
+                  onChange={(event) => {
+                    setEntityId(event.target.value);
+                    setErrorMessage(null);
+                  }}
+                  disabled={busy || iconThemesQuery.isLoading}
+                  aria-labelledby="marketplace-publish-artifact-label"
+                  aria-describedby={showEntityError ? 'marketplace-publish-entity-error' : 'marketplace-publish-description'}
+                  aria-invalid={showEntityError || undefined}
+                  required
+                  style={controlStyle}
+                >
+                  <option value="" disabled>
+                    {iconThemesQuery.isLoading ? 'Carregando temas de ícones…' : 'Selecione um tema de ícones'}
+                  </option>
                   {((iconThemesQuery.data ?? []) as Array<Record<string, unknown>>).map((iconTheme) => (
                     <option key={readString(iconTheme.id, '')} value={readString(iconTheme.id, '')}>
                       {readString(iconTheme.name, 'Tema de ícones')}
@@ -366,83 +543,179 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
                   ))}
                 </select>
               ) : type === 'theme' || type === 'iconTheme' ? (
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>O artefato será criado com os dados abaixo.</div>
+                <div style={fieldHelpStyle}>Preencha os campos abaixo para gerar o artefato antes da publicação.</div>
               ) : (
-                <EntityPicker type={type} value={entityId} onChange={setEntityId} />
+                <EntityPicker
+                  type={type}
+                  value={entityId}
+                  onChange={(id) => {
+                    setEntityId(id);
+                    setErrorMessage(null);
+                  }}
+                  disabled={busy}
+                  invalid={showEntityError}
+                  labelledBy="marketplace-publish-artifact-label"
+                  describedBy={showEntityError ? 'marketplace-publish-entity-error' : 'marketplace-publish-description'}
+                />
               )}
-            </div>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '0 1 130px' }}>
+              {showEntityError && (
+                <div id="marketplace-publish-entity-error" role="alert" style={fieldErrorStyle}>
+                  Selecione o {artifactLabel(type).toLowerCase()} que será empacotado.
+                </div>
+              )}
+            </fieldset>
+            <label style={{ ...fieldStyle, flex: '1 1 130px' }}>
               <span style={labelStyle}>Semver</span>
               <input
                 value={semver}
-                onChange={(e) => setSemver(e.target.value)}
+                onChange={(e) => {
+                  setSemver(e.target.value);
+                  setErrorMessage(null);
+                }}
+                disabled={busy}
                 placeholder="1.0.0"
-                style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}
+                inputMode="text"
+                aria-describedby={showSemverError ? 'marketplace-publish-semver-error' : 'marketplace-publish-semver-help'}
+                aria-invalid={showSemverError || undefined}
+                required
+                style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
               />
+              <span id="marketplace-publish-semver-help" style={fieldHelpStyle}>
+                Use major.minor.patch, por exemplo 1.0.0.
+              </span>
+              {showSemverError && (
+                <span id="marketplace-publish-semver-error" role="alert" style={fieldErrorStyle}>
+                  Use uma versão semver, por exemplo 1.0.0 ou 1.2.0-beta.
+                </span>
+              )}
             </label>
           </div>
 
           {type === 'theme' && visualMode === 'new' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))', gap: 10 }}>
-              <ColorField label="Fundo" value={themeBackground} onChange={setThemeBackground} />
-              <ColorField label="Painel" value={themePanel} onChange={setThemePanel} />
-              <ColorField label="Texto" value={themeForeground} onChange={setThemeForeground} />
-              <ColorField label="Acento" value={themeAccent} onChange={setThemeAccent} />
-              <ColorField label="Borda" value={themeBorder} onChange={setThemeBorder} />
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={labelStyle}>Modo</span>
-                <select value={themeModeHint} onChange={(event) => setThemeModeHint(event.target.value as typeof themeModeHint)} style={inputStyle}>
-                  <option value="dark">dark</option>
-                  <option value="light">light</option>
-                </select>
-              </label>
-            </div>
+            <fieldset style={fieldsetStyle} disabled={busy}>
+              <legend style={labelStyle}>Tokens do tema</legend>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 96px), 1fr))', gap: 10 }}>
+                <ColorField label="Fundo" value={themeBackground} onChange={setThemeBackground} disabled={busy} />
+                <ColorField label="Painel" value={themePanel} onChange={setThemePanel} disabled={busy} />
+                <ColorField label="Texto" value={themeForeground} onChange={setThemeForeground} disabled={busy} />
+                <ColorField label="Acento" value={themeAccent} onChange={setThemeAccent} disabled={busy} />
+                <ColorField label="Borda" value={themeBorder} onChange={setThemeBorder} disabled={busy} />
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>Modo</span>
+                  <select
+                    value={themeModeHint}
+                    onChange={(event) => setThemeModeHint(event.target.value as typeof themeModeHint)}
+                    disabled={busy}
+                    style={controlStyle}
+                  >
+                    <option value="dark">Escuro</option>
+                    <option value="light">Claro</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
           )}
 
           {type === 'iconTheme' && visualMode === 'new' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
-              <SvgField label="Pasta" value={folderSvg} onChange={setFolderSvg} />
-              <SvgField label="Arquivo" value={fileSvg} onChange={setFileSvg} />
-              <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} />
-              <SvgField label=".json" value={jsonSvg} onChange={setJsonSvg} />
-            </div>
+            <fieldset style={fieldsetStyle} disabled={busy}>
+              <legend style={labelStyle}>SVGs do tema de ícones</legend>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
+                <SvgField label="Pasta" value={folderSvg} onChange={setFolderSvg} disabled={busy} />
+                <SvgField label="Arquivo" value={fileSvg} onChange={setFileSvg} disabled={busy} />
+                <SvgField label=".ts/.tsx" value={typescriptSvg} onChange={setTypescriptSvg} disabled={busy} />
+                <SvgField label=".json" value={jsonSvg} onChange={setJsonSvg} disabled={busy} />
+              </div>
+            </fieldset>
           )}
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Título</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Ex.: Analista de concorrência" style={inputStyle} />
+          <label style={fieldStyle}>
+            <span style={labelStyle}>Título público do listing</span>
+            <input
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setErrorMessage(null);
+              }}
+              disabled={busy}
+              maxLength={200}
+              placeholder="Ex.: Analista de concorrência"
+              aria-describedby={showTitleError ? 'marketplace-publish-title-error' : 'marketplace-publish-description'}
+              aria-invalid={showTitleError || undefined}
+              required
+              style={controlStyle}
+            />
+            {showTitleError && (
+              <span id="marketplace-publish-title-error" role="alert" style={fieldErrorStyle}>
+                Informe o título público do listing.
+              </span>
+            )}
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={labelStyle}>Descrição</span>
+          <label style={fieldStyle}>
+            <span style={labelStyle}>Descrição pública</span>
             <textarea
               rows={3}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="O que este listing entrega?"
-              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', resize: 'vertical', fontSize: 12 }}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                setErrorMessage(null);
+              }}
+              disabled={busy}
+              placeholder="Ex.: agente para análise de concorrência com prompt e metadados públicos."
+              aria-describedby={showDescriptionError ? 'marketplace-publish-description-error' : 'marketplace-publish-description'}
+              aria-invalid={showDescriptionError || undefined}
+              required
+              style={{ ...inputStyle, padding: '10px 12px', height: 'auto', minHeight: 78, resize: 'vertical', fontSize: 12, overflowWrap: 'anywhere' }}
             />
+            {showDescriptionError && (
+              <span id="marketplace-publish-description-error" role="alert" style={fieldErrorStyle}>
+                Descreva o que este listing entrega para quem instalar.
+              </span>
+            )}
           </label>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 220px' }}>
+            <label style={{ ...fieldStyle, flex: '1 1 220px' }}>
               <span style={labelStyle}>Tags (até 10, separadas por vírgula)</span>
-              <input value={tagsRaw} onChange={(e) => setTagsRaw(e.target.value)} placeholder="pesquisa, análise, vendas" style={inputStyle} />
+              <input
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+                disabled={busy}
+                placeholder="pesquisa, análise, vendas"
+                aria-describedby="marketplace-publish-tags-help"
+                style={controlStyle}
+              />
+              <span id="marketplace-publish-tags-help" style={fieldHelpStyle}>
+                As dez primeiras tags válidas serão enviadas.
+              </span>
             </label>
           </div>
 
-          {errorMessage && <div style={{ color: 'var(--lk-err)', fontSize: 12 }}>{errorMessage}</div>}
+          {busy && (
+            <div id="marketplace-publish-status">
+              <InlineStatus icon={isPackaging ? 'Box' : 'Market'} compact>
+                {isPackaging ? 'Gerando o pacote local antes da publicação.' : 'Enviando o listing para o marketplace.'}
+              </InlineStatus>
+            </div>
+          )}
+          {!busy && errorMessage && (
+            <div id="marketplace-publish-status">
+              <InlineStatus tone="error" title="Não foi possível publicar" compact>
+                {errorMessage}
+              </InlineStatus>
+            </div>
+          )}
         </div>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button size="sm" onClick={onClose} disabled={busy}>
+        <div style={modalFooterStyle}>
+          <Button size="sm" onClick={onClose} disabled={busy} type="button">
             Cancelar
           </Button>
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} onClick={() => void handleSubmit()} disabled={busy}>
-            {busy ? busyLabel : 'Publicar'}
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Check" size="sm" />} disabled={busy} type="submit">
+            {busy ? busyLabel : 'Publicar listing'}
           </Button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
@@ -452,25 +725,57 @@ export function MarketplacePublishDialog({ onClose, onPublished }: MarketplacePu
  * pedir o UUID raw do usuário; para skills (ainda não suportadas no
  * AgentAgencyPicker canônico) usa `skillRouter.querySkills` direto.
  */
-function EntityPicker({ type, value, onChange }: { type: ListingType; value: string; onChange: (id: string) => void }) {
+function EntityPicker({
+  type,
+  value,
+  onChange,
+  disabled = false,
+  invalid = false,
+  labelledBy,
+  describedBy,
+}: {
+  type: ListingType;
+  value: string;
+  onChange: (id: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  labelledBy?: string;
+  describedBy?: string;
+}) {
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: type === 'agent' });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: type === 'agency' });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: type === 'skill' });
 
   const options = (() => {
     if (type === 'agent')
-      return ((agentsQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({ id: readString(a.id, ''), label: readString(a.name, 'Agent') }));
+      return ((agentsQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({
+        id: readString(a.id, ''),
+        label: readString(a.name, 'Agente sem nome'),
+      }));
     if (type === 'agency')
-      return ((agenciesQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({ id: readString(a.id, ''), label: readString(a.name, 'Agency') }));
-    return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({ id: readString(s.id, ''), label: readString(s.name, 'Skill') }));
+      return ((agenciesQuery.data ?? []) as Array<Record<string, unknown>>).map((a) => ({
+        id: readString(a.id, ''),
+        label: readString(a.name, 'Agência sem nome'),
+      }));
+    return ((skillsQuery.data ?? []) as Array<Record<string, unknown>>).map((s) => ({ id: readString(s.id, ''), label: readString(s.name, 'Skill sem nome') }));
   })();
 
   const isLoading = type === 'agent' ? agentsQuery.isLoading : type === 'agency' ? agenciesQuery.isLoading : skillsQuery.isLoading;
+  const artifactName = artifactLabel(type).toLowerCase();
 
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={isLoading} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }}>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={disabled || isLoading}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid || undefined}
+      required
+      style={{ ...controlStyle, fontFamily: 'var(--lk-ff-mono)' }}
+    >
       <option value="" disabled>
-        {isLoading ? 'Carregando…' : options.length === 0 ? `Nenhum ${type} disponível` : `Selecione um ${type}…`}
+        {isLoading ? 'Carregando opções…' : options.length === 0 ? `Nenhum ${artifactName} disponível para empacotar` : `Selecione um ${artifactName}`}
       </option>
       {options.map((opt) => (
         <option key={opt.id} value={opt.id}>
@@ -481,20 +786,26 @@ function EntityPicker({ type, value, onChange }: { type: ListingType; value: str
   );
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function ColorField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <label style={fieldStyle}>
       <span style={labelStyle}>{label}</span>
-      <input type="color" value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, height: 34, padding: 4 }} />
+      <input type="color" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} style={{ ...controlStyle, padding: 4 }} />
     </label>
   );
 }
 
-function SvgField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function SvgField({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <label style={fieldStyle}>
       <span style={labelStyle}>{label}</span>
-      <textarea rows={4} value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, height: 92, padding: 8, fontSize: 11 }} />
+      <textarea
+        rows={4}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        style={{ ...inputStyle, height: 92, padding: 8, fontSize: 11, fontFamily: 'var(--lk-ff-mono)', overflowWrap: 'anywhere' }}
+      />
     </label>
   );
 }
@@ -654,6 +965,47 @@ function hexToRgb(value: string): { r: number; g: number; b: number } | null {
 
 function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
+}
+
+function focusFirstDialogControl(dialog: HTMLElement | null) {
+  window.setTimeout(() => {
+    const focusable = getFocusableElements(dialog);
+    (focusable[0] ?? dialog)?.focus();
+  }, 0);
+}
+
+function handleDialogKeydown(event: KeyboardEvent, dialog: HTMLElement | null, busy: boolean, onClose: () => void) {
+  if (event.key === 'Escape') {
+    if (!busy) onClose();
+    return;
+  }
+
+  if (event.key !== 'Tab') return;
+  const focusable = getFocusableElements(dialog);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    dialog?.focus();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function artifactLabel(type: ListingType): string {

@@ -1,21 +1,16 @@
 // @ts-nocheck
-import type { CSSProperties, KeyboardEvent } from 'react';
-import { useRef, useState } from 'react';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import type { CSSProperties } from 'react';
+import { useState } from 'react';
+import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ModelsTab } from '../SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from '../SettingsView/tabs/ProvidersTab';
 
 type AiTabId = 'models' | 'providers';
 
-interface AiTab {
-  id: AiTabId;
-  label: string;
-  icon: IconName;
-}
-
-const TABS: readonly AiTab[] = [
-  { id: 'models', label: 'Modelos', icon: 'Model' },
-  { id: 'providers', label: 'Providers', icon: 'Tool' },
+const TABS: readonly TopBarTabDef[] = [
+  { id: 'models', label: 'Modelos', icon: 'Model', panelId: 'ai-panel-models' },
+  { id: 'providers', label: 'Providers', icon: 'Tool', panelId: 'ai-panel-providers' },
 ];
 
 const rootStyle: CSSProperties = {
@@ -26,88 +21,39 @@ const rootStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 
-const headerStyle: CSSProperties = {
-  padding: '18px 22px 14px',
-  borderBottom: '1px solid var(--lk-border)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
+const panelShellStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  overflowX: 'hidden',
+  padding: 22,
 };
 
-const tabButtonStyle: CSSProperties = {
-  height: 32,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '0 10px',
-  border: 0,
-  borderRadius: 8,
-  fontSize: 12.5,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
-  cursor: 'pointer',
+const TAB_HELP: Record<AiTabId, string> = {
+  models: 'Sincronize modelos dos providers configurados ou registre nomes custom para uso em agentes.',
+  providers: 'Configure endpoints e credenciais que os modelos usam durante execução.',
 };
 
 export function AiView() {
   const [tab, setTab] = useState<AiTabId>('models');
-  const tabRefs = useRef<Map<AiTabId, HTMLButtonElement>>(new Map());
-
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentId: AiTabId) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    event.preventDefault();
-    const currentIndex = TABS.findIndex((item) => item.id === currentId);
-    const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % TABS.length : (currentIndex - 1 + TABS.length) % TABS.length;
-    const nextId = TABS[nextIndex].id;
-    setTab(nextId);
-    tabRefs.current.get(nextId)?.focus();
-  };
+  const activeTab = TABS.find((item) => item.id === tab);
 
   return (
-    <section style={rootStyle} aria-label="AI do Console">
-      <header style={headerStyle}>
-        <Icon name="Model" size="md" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 650 }}>AI</div>
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Modelos e providers de inferência.</div>
-        </div>
-      </header>
+    <section style={rootStyle} aria-label="AI do Agent Stack">
+      <TopBar
+        icon="Model"
+        title="AI"
+        subtitle="Modelos e providers usados por agentes e workflows."
+        tabs={TABS}
+        activeTab={tab}
+        onTabChange={(id) => setTab(id as AiTabId)}
+        ariaLabel="Seções de AI"
+      />
 
-      <div style={{ padding: '12px 22px 0', display: 'flex', gap: 4, borderBottom: '1px solid var(--lk-border)' }} role="tablist" aria-label="Seções de AI">
-        {TABS.map((item) => {
-          const active = item.id === tab;
-          const tabId = `ai-tab-${item.id}`;
-          const panelId = `ai-panel-${item.id}`;
-          return (
-            <button
-              key={item.id}
-              ref={(el) => {
-                if (el) tabRefs.current.set(item.id, el);
-                else tabRefs.current.delete(item.id);
-              }}
-              id={tabId}
-              type="button"
-              role="tab"
-              onClick={() => setTab(item.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, item.id)}
-              aria-controls={panelId}
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              style={{
-                ...tabButtonStyle,
-                background: active ? 'var(--lk-panel)' : 'transparent',
-                color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-                boxShadow: active ? 'var(--lk-sh-1)' : 'none',
-                marginBottom: 10,
-              }}
-            >
-              <Icon name={item.icon} size="sm" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div id={`ai-panel-${tab}`} role="tabpanel" aria-labelledby={`ai-tab-${tab}`} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 22 }}>
+      <div id={`ai-panel-${tab}`} role="tabpanel" aria-label={`${activeTab?.label ?? 'AI'} de AI`} style={panelShellStyle}>
+        <InlineStatus role="note" icon={tab === 'models' ? 'Model' : 'Tool'} style={{ marginBottom: 14, color: 'var(--lk-fg-2)' }}>
+          {TAB_HELP[tab]}
+        </InlineStatus>
         {tab === 'models' ? <ModelsTab /> : null}
         {tab === 'providers' ? <ProvidersTab /> : null}
       </div>

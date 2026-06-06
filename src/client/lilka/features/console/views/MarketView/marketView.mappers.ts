@@ -64,12 +64,14 @@ export type BuildMarketItemsInput = {
 };
 
 export function buildMarketItems(input: BuildMarketItemsInput): MarketItem[] {
-  const data = dedupeMarketItems([
-    ...toAgencyCatalogMarketItems(input.agencyEnabled ? input.agencyEntries : [], input.localInstallState),
-    ...toSkillCatalogMarketItems(input.skillsEnabled && !input.skillsError ? input.skills : [], input.localInstallState),
-    ...toAppearanceThemeCatalogMarketItems(input.themesEnabled && !input.themesError ? input.themeEntries : [], input.localInstallState),
-    ...toAppearanceIconCatalogMarketItems(input.iconsEnabled && !input.iconsError ? input.iconEntries : [], input.localInstallState),
-  ]);
+  const data = dedupeAppearanceCatalogItems(
+    dedupeMarketItems([
+      ...toAgencyCatalogMarketItems(input.agencyEnabled ? input.agencyEntries : [], input.localInstallState),
+      ...toSkillCatalogMarketItems(input.skillsEnabled && !input.skillsError ? input.skills : [], input.localInstallState),
+      ...toAppearanceThemeCatalogMarketItems(input.themesEnabled && !input.themesError ? input.themeEntries : [], input.localInstallState),
+      ...toAppearanceIconCatalogMarketItems(input.iconsEnabled && !input.iconsError ? input.iconEntries : [], input.localInstallState),
+    ]),
+  );
   const byTab = filterMarketItemsByTab(data, input.filter);
   const query = input.search.trim().toLowerCase();
   const filtered = query
@@ -160,8 +162,8 @@ export function toAppearanceThemeCatalogMarketItems(themes: AppearanceCatalogEnt
     sellerAvatarUrl: null,
     type: 'theme',
     title: theme.name,
-    description: theme.description || `Color theme from ${sourceLabel(theme.source)}.`,
-    tags: ['Catalog', sourceLabel(theme.source), 'apply'].slice(0, 10),
+    description: theme.description || `Tema de cores publicado por ${sourceLabel(theme.source)}.`,
+    tags: ['Catálogo', sourceLabel(theme.source), 'aplicável'].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: theme.status,
@@ -184,8 +186,8 @@ export function toAppearanceIconCatalogMarketItems(icons: AppearanceCatalogEntry
     sellerAvatarUrl: null,
     type: 'iconTheme',
     title: icon.name,
-    description: icon.description || `Icon theme from ${sourceLabel(icon.source)}.`,
-    tags: ['Catalog', sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
+    description: icon.description || `Tema de ícones publicado por ${sourceLabel(icon.source)}.`,
+    tags: ['Catálogo', sourceLabel(icon.source), 'Code', 'Cowork'].slice(0, 10),
     price: 0,
     currency: 'usd',
     status: icon.status,
@@ -207,6 +209,26 @@ export function dedupeMarketItems(items: MarketItem[]): MarketItem[] {
     seen.add(item.id);
     return true;
   });
+}
+
+export function dedupeAppearanceCatalogItems(items: MarketItem[]): MarketItem[] {
+  const byMarketplaceId = new Map<string, MarketItem>();
+  const duplicateThemeIds = new Set<string>();
+
+  for (const item of items) {
+    if ((item.type !== 'theme' && item.type !== 'iconTheme') || !item.appearanceMarketplaceId) continue;
+    const existing = byMarketplaceId.get(item.appearanceMarketplaceId);
+    if (!existing) {
+      byMarketplaceId.set(item.appearanceMarketplaceId, item);
+      continue;
+    }
+    const preferred = existing.type === 'iconTheme' ? existing : item.type === 'iconTheme' ? item : existing;
+    const discarded = preferred === existing ? item : existing;
+    byMarketplaceId.set(item.appearanceMarketplaceId, preferred);
+    if (discarded.type === 'theme') duplicateThemeIds.add(discarded.id);
+  }
+
+  return items.filter((item) => !duplicateThemeIds.has(item.id));
 }
 
 export function getListingTime(item: MarketItem): number {

@@ -39,18 +39,20 @@ const rootStyle: CSSProperties = {
 
 const headerStyle: CSSProperties = {
   minHeight: 52,
-  padding: '8px 20px',
+  padding: '8px clamp(12px, 4vw, 20px)',
   borderBottom: '1px solid var(--lk-border)',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
   boxSizing: 'border-box',
+  minWidth: 0,
 };
 
 const metricsBarStyle: CSSProperties = {
   display: 'flex',
-  gap: 14,
-  padding: '12px 20px',
+  flexWrap: 'wrap',
+  gap: '10px 14px',
+  padding: '12px clamp(12px, 4vw, 20px)',
   borderBottom: '1px solid var(--lk-border)',
   alignItems: 'center',
 };
@@ -59,7 +61,7 @@ const kanbanStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
   gap: 14,
-  padding: 20,
+  padding: 'clamp(12px, 4vw, 20px)',
   overflowX: 'auto',
   minHeight: 0,
   background: 'var(--lk-bg)',
@@ -104,6 +106,7 @@ const backdropButtonStyle: CSSProperties = {
 };
 
 const codeBlockStyle: CSSProperties = {
+  minWidth: 0,
   minHeight: 120,
   maxHeight: 220,
   overflow: 'auto',
@@ -125,17 +128,20 @@ const codeBlockStyle: CSSProperties = {
 const paneTabsBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  padding: '8px 18px',
+  padding: '8px clamp(10px, 3vw, 18px)',
   borderBottom: '1px solid var(--lk-border)',
   background: 'var(--lk-bg)',
   gap: 8,
   minHeight: 52,
+  minWidth: 0,
+  overflowX: 'auto',
+  flexWrap: 'wrap',
   boxSizing: 'border-box',
 };
 
 const paneTabBtnBase: CSSProperties = {
-  height: 36,
-  padding: '0 12px',
+  minHeight: 44,
+  padding: '0 14px',
   background: 'transparent',
   border: '1px solid transparent',
   borderRadius: 8,
@@ -146,21 +152,37 @@ const paneTabBtnBase: CSSProperties = {
   gap: 6,
   whiteSpace: 'nowrap',
   fontFamily: 'var(--lk-ff)',
+  flexShrink: 0,
+};
+
+const settingsTabBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '12px 16px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg)',
+  minHeight: 56,
+  boxSizing: 'border-box',
+  overflowX: 'auto',
+  minWidth: 0,
+};
+
+const settingsTabButtonStyle: CSSProperties = {
+  ...paneTabBtnBase,
+  height: 44,
 };
 
 /* ------------------------------------------------------------------ */
 /*  AgencyPaneTab type + persistence                                   */
 /* ------------------------------------------------------------------ */
 
-export type AgencyPaneTab = 'kanban' | 'flow' | 'task' | 'versions' | 'config' | 'json';
+export type AgencyPaneTab = 'kanban' | 'flow' | 'task' | 'config';
 
-const PANE_TABS: { id: AgencyPaneTab; label: string }[] = [
-  { id: 'kanban', label: 'Kanban' },
-  { id: 'flow', label: 'Fluxograma' },
-  { id: 'task', label: 'Nova task' },
-  { id: 'versions', label: 'Versões' },
-  { id: 'config', label: 'Configuração' },
-  { id: 'json', label: 'JSON' },
+const PANE_TABS: { id: Exclude<AgencyPaneTab, 'task'>; label: string; icon: 'Grid' | 'Split' | 'Settings' }[] = [
+  { id: 'kanban', label: 'Kanban', icon: 'Grid' },
+  { id: 'flow', label: 'Fluxograma', icon: 'Split' },
+  { id: 'config', label: 'Configuração', icon: 'Settings' },
 ];
 
 function paneTabStorageKey(agencyId: string): string {
@@ -170,7 +192,8 @@ function paneTabStorageKey(agencyId: string): string {
 export function readStoredPaneTab(agencyId: string): AgencyPaneTab {
   try {
     const raw = sessionStorage.getItem(paneTabStorageKey(agencyId));
-    if (raw === 'kanban' || raw === 'flow' || raw === 'task' || raw === 'versions' || raw === 'config' || raw === 'json') return raw;
+    if (raw === 'versions' || raw === 'json') return 'config';
+    if (raw === 'kanban' || raw === 'flow' || raw === 'task' || raw === 'config') return raw;
   } catch {
     /* sessionStorage unavailable */
   }
@@ -323,10 +346,21 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           </Button>
         )}
         {agencyEmoji && <span style={{ fontSize: 18 }}>{agencyEmoji}</span>}
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--lk-fg)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            minWidth: 0,
+            maxWidth: '100%',
+          }}
+        >
           {agencyName || 'Agência'}
         </span>
-        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)' }}>{currentVersionLabel}</span>
+        <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</span>
         <div style={{ flex: 1 }} />
       </div>
 
@@ -350,11 +384,21 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
                 fontWeight: active ? 600 : 500,
               }}
             >
+              <Icon name={t.icon} size="sm" />
               {t.label}
             </button>
           );
         })}
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: '1 1 20px' }} />
+        <Button
+          variant={paneTab === 'task' ? 'primary' : 'default'}
+          size="sm"
+          leftIcon={<Icon name="Plus" size="sm" />}
+          onClick={() => handlePaneTabChange('task')}
+          aria-pressed={paneTab === 'task'}
+        >
+          Nova task
+        </Button>
         <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={handleDeleteRequest}>
           Excluir
         </Button>
@@ -370,9 +414,6 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             <Metric label="Erros" value={errored} dot="err" />
             <Metric label="Passos" value={steps.length} />
             <div style={{ flex: 1 }} />
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => handlePaneTabChange('task')}>
-              Nova task
-            </Button>
           </div>
 
           {/* Kanban columns */}
@@ -401,24 +442,16 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {paneTab === 'flow' && <EditorTab agencyId={agencyId} />}
 
       {paneTab === 'task' && (
-        <div style={{ ...paneBodyStyle, padding: 20 }}>
-          <div style={{ maxWidth: 760, margin: '0 auto' }}>
+        <div style={{ ...paneBodyStyle, padding: 'clamp(12px, 4vw, 20px)' }}>
+          <div style={{ maxWidth: 760, margin: '0 auto', minWidth: 0 }}>
             <AgencyTaskCreateForm agencyId={agencyId} onCreated={() => refetch()} />
           </div>
         </div>
       )}
 
-      {paneTab === 'versions' && <VersionsTab agencyId={agencyId} />}
-
       {paneTab === 'config' && (
         <div style={paneBodyStyle}>
-          <AgencyConfigPanel agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
-        </div>
-      )}
-
-      {paneTab === 'json' && (
-        <div style={paneBodyStyle}>
-          <JsonPanel agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
+          <AgencySettingsPane agencyId={agencyId} onClose={() => handlePaneTabChange('kanban')} />
         </div>
       )}
 
@@ -457,6 +490,53 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
 /*  Metric                                                             */
 /* ------------------------------------------------------------------ */
 
+type AgencySettingsTab = 'details' | 'versions' | 'json';
+
+const AGENCY_SETTINGS_TABS: Array<{ id: AgencySettingsTab; label: string; icon: 'Settings' | 'Clock' | 'Code' }> = [
+  { id: 'details', label: 'Detalhes', icon: 'Settings' },
+  { id: 'versions', label: 'Versões', icon: 'Clock' },
+  { id: 'json', label: 'JSON', icon: 'Code' },
+];
+
+function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: () => void }) {
+  const [tab, setTab] = useState<AgencySettingsTab>('details');
+
+  return (
+    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div style={settingsTabBarStyle} role="tablist" aria-label="Configuração da agência">
+        {AGENCY_SETTINGS_TABS.map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              style={{
+                ...settingsTabButtonStyle,
+                borderColor: active ? 'var(--lk-accent)' : 'var(--lk-border)',
+                background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                color: active ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                fontSize: 12.5,
+                fontWeight: active ? 600 : 500,
+              }}
+            >
+              <Icon name={item.icon} size="sm" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }} role="tabpanel">
+        {tab === 'details' && <AgencyConfigPanel agencyId={agencyId} onClose={onClose} />}
+        {tab === 'versions' && <VersionsTab agencyId={agencyId} />}
+        {tab === 'json' && <JsonPanel agencyId={agencyId} onClose={onClose} />}
+      </div>
+    </div>
+  );
+}
+
 interface MetricProps {
   label: string;
   value: string | number;
@@ -466,7 +546,7 @@ interface MetricProps {
 
 function Metric({ label, value, dot, mono }: MetricProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 54 }}>
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {dot && <span className={`lk-dot lk-${dot}`} />}
@@ -543,18 +623,17 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
     <div style={drawerBackdropStyle}>
       <button type="button" aria-label="Fechar detalhes da execução" onClick={onClose} style={backdropButtonStyle} />
       <div style={drawerStyle} role="dialog" aria-modal="true" aria-label="Detalhes da execução do passo">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)' }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{context.card.taskLabel}</div>
-            <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontWeight: 600, fontSize: 13, overflowWrap: 'anywhere' }}>{context.card.taskLabel}</div>
+            <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
               {context.card.shortId} · passo atual {context.card.stepName} · agência {context.card.agencyVersionLabel ?? 'draft'}
             </div>
           </div>
-          <div style={{ flex: 1 }} />
           <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(12px, 3vw, 16px)', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
           {(context.task.status === 'running' || progressLines.length > 0) && (
             <Section title="Tempo real">
               <LiveProgress lines={progressLines} records={history} />
@@ -574,7 +653,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
           </Section>
 
           <Section title="Validação">
-            <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
               <select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)} style={inputStyle}>
                 <option value="pending">Pendente</option>
                 <option value="approved">Aprovado</option>
@@ -590,7 +669,7 @@ function StepExecutionDrawer({ context, isSaving, onSaveValidation, onClose }: S
           </Section>
         </div>
 
-        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <Button
             size="sm"
             leftIcon={<Icon name="Copy" size="sm" />}
@@ -661,11 +740,11 @@ function ExecutionHistory({ records }: { records: StepExecutionRecord[] }) {
               background: 'var(--lk-bg-2)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <StatusChip status={mapStepStatus(record.status)} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{record.stepName}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+                <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
                   {record.agentName ?? 'Sem agente'}
                   {record.attempt ? ` · tentativa ${record.attempt}` : ''}
                   {started ? ` · início ${started}` : ''}
@@ -674,13 +753,13 @@ function ExecutionHistory({ records }: { records: StepExecutionRecord[] }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8, minWidth: 0 }}>
               <div>
-                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Input</div>
+                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0 }}>Input</div>
                 <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.input || 'Sem input.'}</div>
               </div>
               <div>
-                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Output</div>
+                <div style={{ fontSize: 10, color: 'var(--lk-fg-4)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0 }}>Output</div>
                 <div style={{ ...codeBlockStyle, minHeight: 72, maxHeight: 140 }}>{record.output || 'Sem output.'}</div>
               </div>
             </div>
@@ -694,7 +773,7 @@ function ExecutionHistory({ records }: { records: StepExecutionRecord[] }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>{title}</div>
+      <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>{title}</div>
       {children}
     </div>
   );

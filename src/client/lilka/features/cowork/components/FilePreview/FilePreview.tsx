@@ -1,6 +1,8 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { getElectronAPI } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 import type { EnrichedFile } from '../../types';
@@ -16,7 +18,7 @@ const overlayStyle: CSSProperties = {
   zIndex: 90,
   display: 'grid',
   placeItems: 'center',
-  padding: 24,
+  padding: 16,
 };
 
 const backdropStyle: CSSProperties = {
@@ -31,8 +33,8 @@ const backdropStyle: CSSProperties = {
 const modalStyle: CSSProperties = {
   position: 'relative',
   zIndex: 1,
-  width: 'min(980px, calc(100vw - 48px))',
-  height: 'min(720px, calc(100vh - 48px))',
+  width: 'min(980px, calc(100vw - 32px))',
+  height: 'min(720px, calc(100vh - 32px))',
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
@@ -40,7 +42,7 @@ const modalStyle: CSSProperties = {
   borderRadius: 10,
   border: '1px solid var(--lk-border)',
   background: 'var(--lk-panel)',
-  boxShadow: 'var(--lk-sh-3, 0 20px 70px rgba(0,0,0,.32))',
+  boxShadow: 'var(--lk-sh-pop)',
   overflow: 'hidden',
 };
 
@@ -52,6 +54,8 @@ const headerStyle: CSSProperties = {
   padding: '10px 12px',
   borderBottom: '1px solid var(--lk-border)',
   flexShrink: 0,
+  minWidth: 0,
+  flexWrap: 'wrap',
 };
 
 const contentStyle: CSSProperties = {
@@ -65,11 +69,8 @@ const contentStyle: CSSProperties = {
 
 const emptyStateStyle: CSSProperties = {
   height: '100%',
-  display: 'grid',
-  placeItems: 'center',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12.5,
-  textAlign: 'center',
+  display: 'flex',
+  minWidth: 0,
 };
 
 const textExtensions = new Set([
@@ -124,6 +125,8 @@ function formatBytes(bytes?: number): string {
 
 export function FilePreview({ file, onClose }: FilePreviewProps) {
   const [openError, setOpenError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previewQuery = trpc.filesystemRouter.readFileBinary.useQuery({ path: file.path }, { enabled: !file.isDirectory, retry: false });
   const dataUrl = previewQuery.data ? `data:${previewQuery.data.mimeType};base64,${previewQuery.data.base64}` : null;
   const textPreview = useMemo(() => {
@@ -136,11 +139,36 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
   }, [file.name, previewQuery.data]);
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusableElements(panelRef.current);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previousFocus && document.contains(previousFocus)) previousFocus.focus();
+    };
   }, [onClose]);
 
   const handleOpenInApp = async () => {
@@ -158,38 +186,62 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
   };
 
   return (
-    <div style={overlayStyle} role="dialog" aria-modal="true" aria-label={`Pré-visualização de ${file.name}`}>
+    <div style={overlayStyle} role="dialog" aria-modal="true" aria-labelledby="cowork-file-preview-title">
       <button type="button" aria-label="Fechar pré-visualização" onClick={onClose} style={backdropStyle} />
-      <div style={modalStyle}>
+      <div ref={panelRef} style={modalStyle} tabIndex={-1}>
         <div style={headerStyle}>
           <Icon name="File" size="md" style={{ color: 'var(--lk-accent)' }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              id="cowork-file-preview-title"
+              style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={file.name}
+            >
               {file.name}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={`${formatBytes(file.size)} · ${previewQuery.data?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}`}
+            >
               {formatBytes(file.size)} · {previewQuery.data?.mimeType ?? file.mimeHint ?? 'tipo desconhecido'}
             </div>
           </div>
           <Button variant="default" size="sm" onClick={() => void handleOpenInApp()} leftIcon={<Icon name="Arrow" size="sm" />}>
             Abrir no app
           </Button>
-          <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Fechar">
+          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly onClick={onClose} aria-label="Fechar pré-visualização">
             <Icon name="X" size="sm" />
           </Button>
         </div>
 
         <div style={contentStyle}>
-          {previewQuery.isLoading && <div style={emptyStateStyle}>Carregando pré-visualização…</div>}
+          {previewQuery.isLoading && (
+            <div style={emptyStateStyle}>
+              <EmptyState
+                icon="Refresh"
+                title="Carregando pré-visualização"
+                description="Lendo o arquivo local para escolher o melhor renderizador disponível."
+                density="fill"
+                role="status"
+              />
+            </div>
+          )}
           {previewQuery.isError && (
-            <div style={emptyStateStyle} role="alert">
-              {previewQuery.error?.message ?? 'Não foi possível carregar o arquivo.'}
+            <div style={emptyStateStyle}>
+              <EmptyState
+                icon="File"
+                title="Não foi possível carregar a pré-visualização"
+                description={previewQuery.error?.message ?? 'Abra o arquivo no app para continuar.'}
+                tone="error"
+                density="fill"
+                role="alert"
+              />
             </div>
           )}
           {openError && (
-            <div role="alert" style={{ marginBottom: 10, color: 'var(--lk-fg-3)', fontSize: 12 }}>
-              {openError}
-            </div>
+            <InlineStatus tone="error" compact style={{ marginBottom: 10 }}>
+              Não foi possível abrir no app: {openError}
+            </InlineStatus>
           )}
           {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType.startsWith('image/') && (
             <img src={dataUrl} alt={file.name} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', margin: '0 auto', objectFit: 'contain' }} />
@@ -198,7 +250,7 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
             <iframe src={dataUrl} title={file.name} style={{ width: '100%', height: '100%', minHeight: 560, border: 0, background: 'white' }} />
           )}
           {!previewQuery.isLoading && !previewQuery.isError && dataUrl && previewQuery.data?.mimeType.startsWith('audio/') && (
-            <div style={emptyStateStyle}>
+            <div style={{ ...emptyStateStyle, alignItems: 'center', justifyContent: 'center' }}>
               {/* biome-ignore lint/a11y/useMediaCaption: local previews do not have caption sidecars. */}
               <audio src={dataUrl} controls style={{ width: 'min(520px, 100%)' }} />
             </div>
@@ -233,15 +285,33 @@ export function FilePreview({ file, onClose }: FilePreviewProps) {
             !previewQuery.data?.mimeType.startsWith('video/') &&
             textPreview === null && (
               <div style={emptyStateStyle}>
-                <div>
-                  <Icon name="File" size="lg" style={{ color: 'var(--lk-fg-4)', marginBottom: 10 }} />
-                  <div style={{ color: 'var(--lk-fg)', fontWeight: 600, marginBottom: 4 }}>{file.name}</div>
-                  <div>{previewQuery.data?.mimeType ?? 'Arquivo binário'}</div>
-                </div>
+                <EmptyState
+                  icon="File"
+                  title={file.name}
+                  description={`${previewQuery.data?.mimeType ?? 'Arquivo binário'} não tem pré-visualização embutida. Use Abrir no app para inspecionar o arquivo.`}
+                  density="fill"
+                  role="note"
+                />
               </div>
             )}
         </div>
       </div>
     </div>
   );
+}
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  const selector = [
+    'a[href]',
+    'button:not([disabled])',
+    'textarea:not([disabled])',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'audio[controls]',
+    'video[controls]',
+    'iframe',
+    '[tabindex]:not([tabindex="-1"])',
+  ].join(',');
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((element) => !element.hasAttribute('disabled'));
 }

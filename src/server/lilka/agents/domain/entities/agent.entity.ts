@@ -7,6 +7,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableStringSchema } from '@/server/shared/zod/zod.schema';
 
@@ -15,6 +16,9 @@ export class AgentEntity {
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
   id!: UUID;
+
+  @ZodColumn({ type: 'varchar', default: AgentType.INTERNAL }, z.enum(AgentType).default(AgentType.INTERNAL))
+  type!: AgentType;
 
   @ZodColumn({}, z.string().min(1))
   name!: string;
@@ -25,8 +29,17 @@ export class AgentEntity {
   @ZodColumn({ nullable: true }, NullableStringSchema)
   emoji?: string | null;
 
-  @ZodColumn({ type: 'text' }, z.string().min(1))
-  systemPrompt!: string;
+  @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
+  systemPrompt?: string | null;
+
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  acpCommand?: string | null;
+
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  acpArgs?: string | null;
+
+  @ZodColumn({ nullable: true }, NullableStringSchema)
+  acpEnv?: string | null;
 
   @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
   toolUseMode!: AgentCapabilityMode;

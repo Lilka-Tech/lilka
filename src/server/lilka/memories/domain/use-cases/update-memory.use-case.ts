@@ -8,7 +8,6 @@ export class UpdateMemoryUseCase {
 
   async execute(input: {
     id: UUID;
-    memoryStrategyId?: UUID | null;
     title?: string;
     content?: string;
     tags?: string[] | null;

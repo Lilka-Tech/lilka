@@ -95,16 +95,17 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
             key={project.id}
             emoji={project.emoji}
             fallbackEmoji="📁"
+            fallbackIcon="FolderOpen"
+            showAvatar={false}
             name={project.name}
-            typeLabel="Projeto"
             active={project.id === activeProjectId}
             onClick={() => onSelectProject(project.id)}
           />
         ))}
 
         {filtered.length === 0 && (
-          <div style={{ padding: 16, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? 'Nenhum projeto encontrado.' : 'Nenhum projeto ainda.'}
+          <div style={{ padding: 16, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
+            {query ? 'Nenhum projeto corresponde à busca.' : 'Use Novo projeto para criar o primeiro.'}
           </div>
         )}
       </div>

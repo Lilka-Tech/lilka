@@ -51,11 +51,20 @@ const CronCreateSchema = z.object({
   name: z.string().min(1).optional(),
   cronExpression: z.string().min(1),
   timezone: z.string().optional(),
-  agencyId: z.uuid(),
+  agencyId: z.uuid().optional(),
+  agentId: z.uuid().optional(),
   isActive: z.boolean().default(true),
 });
 
-export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreateSchema, CronCreateSchema]);
+const EventCreateSchema = z.object({
+  type: z.enum([TriggerType.CONVERSATION_END, TriggerType.TASK_COMPLETE, TriggerType.ERROR_DETECTED]),
+  name: z.string().min(1).optional(),
+  agencyId: z.uuid().optional(),
+  agentId: z.uuid().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const CreateTriggerSchema = z.discriminatedUnion('type', [FileWatchCreateSchema, CronCreateSchema, EventCreateSchema]);
 
 export const UpdateTriggerSchema = z
   .object({
@@ -63,7 +72,8 @@ export const UpdateTriggerSchema = z
     type: z.enum(TriggerType).optional(),
     name: z.string().min(1).nullable().optional(),
     folderPath: z.string().min(1).nullable().optional(),
-    agencyId: z.uuid().optional(),
+    agencyId: z.uuid().nullable().optional(),
+    agentId: z.uuid().nullable().optional(),
     isActive: z.boolean().optional(),
     watchForAdditions: z.boolean().optional(),
     watchForModifications: z.boolean().optional(),
@@ -99,7 +109,8 @@ export const TriggerResponseSchema = z.object({
   type: z.enum(TriggerType),
   name: z.string().nullable().optional(),
   folderPath: z.string().nullable().optional(),
-  agencyId: z.string(),
+  agencyId: z.string().nullable().optional(),
+  agentId: z.string().nullable().optional(),
   isActive: z.boolean(),
   watchForAdditions: z.boolean(),
   watchForModifications: z.boolean(),
@@ -122,7 +133,8 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     type: entity.type,
     name: entity.name ?? null,
     folderPath: entity.folderPath ?? null,
-    agencyId: entity.agencyId,
+    agencyId: entity.agencyId ?? null,
+    agentId: entity.agentId ?? null,
     isActive: entity.isActive,
     watchForAdditions: entity.watchForAdditions,
     watchForModifications: entity.watchForModifications,

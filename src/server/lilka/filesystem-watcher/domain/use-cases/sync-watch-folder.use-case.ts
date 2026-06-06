@@ -10,10 +10,10 @@ export class SubscribeFolderChangesUseCase {
     private readonly folderWatch: SyncWatchContract,
   ) {}
 
-  async *execute(folderPath: string, signal?: AbortSignal): AsyncGenerator<boolean> {
-    this.logger.info({ folderPath }, 'Subscribing folder changes');
+  async *execute(folderPath: string, signal?: AbortSignal, options?: { recursive?: boolean }): AsyncGenerator<boolean> {
+    this.logger.info({ folderPath, recursive: options?.recursive ?? false }, 'Subscribing folder changes');
 
-    yield* this.folderWatch.subscribe(folderPath, signal);
+    yield* this.folderWatch.subscribe(folderPath, signal, options);
 
     this.logger.info({ folderPath }, 'Folder changes subscription completed');
   }

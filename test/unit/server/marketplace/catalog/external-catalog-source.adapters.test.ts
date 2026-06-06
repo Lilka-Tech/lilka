@@ -247,6 +247,84 @@ describe('external catalog source adapters', () => {
     });
   });
 
+  it('resolves OpenVSX icon themes when contributed manifest points to a generated modified file', async () => {
+    const vsix = createVsix({
+      'extension/package.json': JSON.stringify({ contributes: { iconThemes: [{ label: 'Symbols', path: './src/symbol-icon-theme.modified.json' }] } }),
+      'extension/src/symbol-icon-theme.json': JSON.stringify({
+        iconDefinitions: { _ts: { iconPath: './icons/typescript.svg' } },
+        file: '_ts',
+        fileExtensions: { ts: '_ts' },
+      }),
+      'extension/src/icons/typescript.svg': '<svg />',
+    });
+    const httpClient = {
+      getJson: mock(async (url: string) => {
+        if (url.endsWith('/castrogusttavo/symbols/latest')) {
+          return {
+            namespace: 'castrogusttavo',
+            name: 'symbols',
+            displayName: 'Symbols',
+            description: 'A simple file icon theme for VS Code',
+            version: '1.0.0',
+            files: { download: 'https://cdn.test/symbols.vsix' },
+          };
+        }
+        return null;
+      }),
+      getArrayBuffer: mock(async () => vsix),
+    };
+    const adapter = new OpenVsxSourceAdapter(logger as any, { convert: mock() } as any, new VscodeIconConverter(), httpClient as any, env as any);
+
+    await expect(adapter.resolveIcon('openvsx:castrogusttavo.symbols')).resolves.toMatchObject({
+      ref: 'openvsx:castrogusttavo.symbols',
+      name: 'Symbols',
+      definition: { fileIcons: { '.ts': '_ts' }, folderIcons: {} },
+      assets: { _ts: `data:image/svg+xml;base64,${Buffer.from('<svg />').toString('base64')}` },
+    });
+  });
+
+  it('does not list OpenVSX icon-only extensions as color themes', async () => {
+    const httpClient = {
+      getJson: mock(async (url: string) => {
+        if (url.endsWith('/-/search')) {
+          return {
+            extensions: [
+              {
+                namespace: 'castrogusttavo',
+                name: 'symbols',
+                displayName: 'Symbols',
+                description: 'A simple file icon theme for VS Code',
+                version: '1.0.0',
+                categories: ['Icon Themes'],
+              },
+              {
+                namespace: 'acme',
+                name: 'night',
+                displayName: 'Night',
+                description: 'A color theme',
+                version: '1.0.0',
+                categories: ['Themes'],
+              },
+            ],
+          };
+        }
+        return null;
+      }),
+    };
+    const adapter = new OpenVsxSourceAdapter(logger as any, { convert: mock() } as any, new VscodeIconConverter(), httpClient as any, env as any);
+
+    await expect(adapter.listThemes('symbols', 10)).resolves.toEqual([
+      {
+        ref: 'openvsx:acme.night',
+        name: 'Night',
+        description: 'A color theme',
+        tokens: { [APPEARANCE_CATALOG_PLACEHOLDER_TOKEN]: '1' },
+        editor: null,
+        preview: null,
+      },
+    ]);
+  });
+
   it('returns null when OpenVSX theme resolution cannot download VSIX', async () => {
     const httpClient = {
       getJson: mock(async () => ({

@@ -19,6 +19,7 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     agencyVersionId: entity.agencyVersionId ?? null,
     agencyVersionLabel: entity.agencyVersionLabel ?? null,
     agentVersions: entity.agentVersions ?? null,
+    context: entity.context ?? null,
     tokensIn: entity.tokensIn ?? null,
     tokensOut: entity.tokensOut ?? null,
     costUsd: entity.costUsd ?? null,

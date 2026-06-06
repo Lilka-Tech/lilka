@@ -25,7 +25,9 @@ const STORAGE_KEY = 'lilka:code:explorerWidth';
 function readWidth(fallback: number): number {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return Number(stored);
+    if (!stored) return fallback;
+    const parsed = Number(stored);
+    return Number.isFinite(parsed) ? parsed : fallback;
   } catch {
     /* ignore */
   }
@@ -83,7 +85,7 @@ export function CodeExplorerPanel({
   }, [embedded, maxWidth, minWidth, resizing]);
 
   const startResize = useCallback(
-    (e: ReactPointerEvent<HTMLHRElement>) => {
+    (e: ReactPointerEvent<HTMLDivElement>) => {
       e.preventDefault();
       dragStartRef.current = { x: e.clientX, width };
       setResizing(true);
@@ -94,7 +96,17 @@ export function CodeExplorerPanel({
   );
 
   const handleResizeKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLHRElement>) => {
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Home') {
+        e.preventDefault();
+        setWidth(minWidth);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        setWidth(maxWidth);
+        return;
+      }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
       setWidth((w) => clamp(w + (e.key === 'ArrowRight' ? 16 : -16), minWidth, maxWidth));
@@ -103,12 +115,13 @@ export function CodeExplorerPanel({
   );
 
   const panelStyle: CSSProperties = {
-    width: embedded ? '100%' : width,
+    width: embedded ? '100%' : `clamp(${minWidth}px, ${width}px, min(${maxWidth}px, 100vw))`,
     flex: embedded ? 1 : undefined,
     flexShrink: 0,
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
+    minWidth: embedded ? 0 : minWidth,
     minHeight: 0,
     background: 'var(--lk-bg-2)',
     borderRight: embedded ? 0 : '1px solid var(--lk-border)',
@@ -128,11 +141,13 @@ export function CodeExplorerPanel({
   };
 
   const titleStyle: CSSProperties = {
-    fontSize: 10.5,
-    fontWeight: 700,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 12,
+    fontWeight: 650,
+    letterSpacing: 0,
     color: 'var(--lk-fg-3)',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   };
 
   const contentStyle: CSSProperties = {
@@ -152,9 +167,12 @@ export function CodeExplorerPanel({
     border: 0,
     margin: 0,
     padding: 0,
-    background: 'transparent',
+    background: resizing
+      ? 'linear-gradient(to right, transparent 3px, var(--lk-accent) 3px, var(--lk-accent) 5px, transparent 5px)'
+      : 'linear-gradient(to right, transparent 3px, color-mix(in srgb, var(--lk-border-strong) 45%, transparent) 3px, color-mix(in srgb, var(--lk-border-strong) 45%, transparent) 4px, transparent 4px)',
     cursor: 'col-resize',
     zIndex: 3,
+    transition: resizing ? 'none' : 'background 0.15s',
   };
   const hasHeader = Boolean(title || toolbar);
 
@@ -162,20 +180,23 @@ export function CodeExplorerPanel({
     <aside style={panelStyle} aria-label={ariaLabel ?? (title ? `${title} panel` : 'Code panel')}>
       {hasHeader && (
         <div style={headerStyle}>
-          {title && <span style={titleStyle}>{title}</span>}
+          {title && <span style={{ ...titleStyle, flexShrink: 0 }}>{title}</span>}
           {toolbar && <div style={{ flex: 1, minWidth: 0 }}>{toolbar}</div>}
         </div>
       )}
       <div style={contentStyle}>{children}</div>
       {!embedded && (
-        <hr
+        // biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role.
+        <div
+          role="separator"
           tabIndex={0}
           aria-label="Redimensionar painel"
           aria-orientation="vertical"
           aria-valuemin={minWidth}
           aria-valuemax={maxWidth}
           aria-valuenow={width}
-          title="Arraste para redimensionar"
+          aria-valuetext={`${width} pixels`}
+          title="Arraste ou use as setas para redimensionar"
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
           style={resizeHandleStyle}

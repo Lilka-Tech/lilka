@@ -1,4 +1,5 @@
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { trpc } from '@/client/lilka/service';
 import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -9,6 +10,9 @@ export type { PickerKind } from './AgentAgencyPicker.helpers';
 
 type PickerAgent = { id: string; name: string; description?: string | null; emoji?: string | null };
 type PickerAgency = { id: string; name: string; emoji?: string | null; steps?: unknown[] | null };
+
+const PICKER_BACKDROP_Z_INDEX = 129;
+const PICKER_PANEL_Z_INDEX = 130;
 
 export interface AgentAgencyPickerValue {
   kind: PickerKind;
@@ -29,12 +33,14 @@ export interface AgentAgencyPickerProps {
  * with name and kind. The popover keeps name search and direct selection.
  *
  * Mirrors mock `AgentAgencyPicker` (picker.jsx). Keeps the manual overlay
- * pattern (full-screen click-catcher + absolute panel) instead of the shadcn
- * popover so styling stays inside ``.
+ * pattern (full-screen click-catcher + fixed panel) instead of the shadcn
+ * popover so styling stays local while escaping clipped panes.
  */
 export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth = false }: AgentAgencyPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [floatingStyle, setFloatingStyle] = useState<CSSProperties | null>(null);
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
@@ -68,10 +74,48 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
 
   const triggerHeight = compact ? 36 : 40;
   const isLoading = agentsQuery.isLoading || agenciesQuery.isLoading;
+  const updateFloatingStyle = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const edgePadding = 8;
+    const gap = 6;
+    const maxPanelHeight = Math.max(180, Math.min(340, viewportHeight - edgePadding * 2 - triggerHeight - gap));
+    const preferredWidth = fullWidth ? Math.max(280, rect.width) : 320;
+    const width = Math.min(preferredWidth, viewportWidth - edgePadding * 2);
+    const left = Math.min(Math.max(edgePadding, rect.left), Math.max(edgePadding, viewportWidth - width - edgePadding));
+    const spaceBelow = viewportHeight - rect.bottom - edgePadding;
+    const spaceAbove = rect.top - edgePadding;
+    const placeAbove = spaceBelow < Math.min(240, maxPanelHeight) && spaceAbove > spaceBelow;
+    const top = placeAbove
+      ? Math.max(edgePadding, rect.top - gap - maxPanelHeight)
+      : Math.min(rect.bottom + gap, viewportHeight - edgePadding - maxPanelHeight);
+
+    setFloatingStyle({ position: 'fixed', top, left, width, maxHeight: maxPanelHeight, zIndex: PICKER_PANEL_Z_INDEX });
+  }, [fullWidth, triggerHeight]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setFloatingStyle(null);
+      return;
+    }
+
+    updateFloatingStyle();
+    window.addEventListener('resize', updateFloatingStyle);
+    window.addEventListener('scroll', updateFloatingStyle, true);
+    return () => {
+      window.removeEventListener('resize', updateFloatingStyle);
+      window.removeEventListener('scroll', updateFloatingStyle, true);
+    };
+  }, [open, updateFloatingStyle]);
 
   return (
     <div style={{ position: 'relative', width: fullWidth ? '100%' : undefined, minWidth: 0 }}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="lk-btn"
@@ -108,98 +152,102 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
         <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
       </button>
 
-      {open && (
-        <>
-          {/* Click-outside catcher */}
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Fechar seletor"
-            style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
-          />
-          <div
-            role="listbox"
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              left: 0,
-              width: fullWidth ? '100%' : 320,
-              minWidth: fullWidth ? 280 : undefined,
-              zIndex: 81,
-              background: 'var(--lk-panel)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 10,
-              boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
-              padding: 6,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
-            }}
-          >
-            <div style={{ position: 'relative', marginBottom: 2 }}>
-              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-              <input
-                /* biome-ignore lint/a11y/noAutofocus: popover input deserves immediate focus on open */
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar agente ou agência…"
-                style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
-              />
-            </div>
+      {open &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Fechar seletor"
+              style={{ position: 'fixed', inset: 0, zIndex: PICKER_BACKDROP_Z_INDEX, background: 'transparent', border: 0, padding: 0, cursor: 'default' }}
+            />
+            <div
+              role="listbox"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }
+              }}
+              style={{
+                ...floatingStyle,
+                visibility: floatingStyle ? 'visible' : 'hidden',
+                background: 'var(--lk-panel)',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 10,
+                boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',
+                padding: 6,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <div style={{ position: 'relative', marginBottom: 2, flex: '0 0 auto' }}>
+                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+                <input
+                  /* biome-ignore lint/a11y/noAutofocus: popover input deserves immediate focus on open */
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Buscar agente ou agência…"
+                  style={{ ...inputStyle, paddingLeft: 28, background: 'var(--lk-bg-2)', width: '100%' }}
+                />
+              </div>
 
-            <div style={{ maxHeight: 340, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1 }}>
-              {filtered.length === 0 && (
-                <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-                  {isLoading ? 'Carregando…' : 'Nenhum resultado.'}
-                </div>
-              )}
-              {filtered.map((x) => {
-                const active = value?.id === x.id && value?.kind === x.kind;
-                return (
-                  <button
-                    type="button"
-                    key={`${x.kind}:${x.id}`}
-                    onClick={() => {
-                      onChange({ kind: x.kind, id: x.id });
-                      setOpen(false);
-                    }}
-                    style={pickerRowStyle(active)}
-                  >
-                    <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontWeight: 600,
-                          fontSize: 12.5,
-                          color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {x.name}
+              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0 }}>
+                {filtered.length === 0 && (
+                  <div style={{ padding: 12, fontSize: 11.5, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
+                    {isLoading ? 'Carregando…' : 'Nenhum resultado.'}
+                  </div>
+                )}
+                {filtered.map((x) => {
+                  const active = value?.id === x.id && value?.kind === x.kind;
+                  return (
+                    <button
+                      type="button"
+                      key={`${x.kind}:${x.id}`}
+                      onClick={() => {
+                        onChange({ kind: x.kind, id: x.id });
+                        setOpen(false);
+                      }}
+                      style={pickerRowStyle(active)}
+                    >
+                      <EntityIdentityBadge kind={x.kind} name={x.name} emoji={x.emoji} size="sm" />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: 12.5,
+                            color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {x.name}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            color: 'var(--lk-fg-3)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {kindLabel(x.kind)} · {x.role}
+                        </div>
                       </div>
-                      <div
-                        style={{
-                          fontSize: 10.5,
-                          color: 'var(--lk-fg-3)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {kindLabel(x.kind)} · {x.role}
-                      </div>
-                    </div>
-                    {active && <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} />}
-                  </button>
-                );
-              })}
+                      {active && <Icon name="Check" size="sm" style={{ color: 'var(--lk-accent)' }} />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </>
-      )}
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
