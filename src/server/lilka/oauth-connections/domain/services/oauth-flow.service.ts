@@ -1,5 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { randomBytes, createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig, type OAuthProviderConfig } from '../config/oauth-providers.config';
@@ -45,15 +45,15 @@ export class OAuthFlowService {
     const { port, server } = await this.startLoopbackServer();
     const redirectUri = `http://127.0.0.1:${port}/callback`;
 
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: config.clientId,
-      redirect_uri: redirectUri,
-      scope: config.scopes.join(' '),
-      code_challenge: codeChallenge,
-      code_challenge_method: 'S256',
-      state: randomBytes(16).toString('hex'),
-    });
+    const params = new URLSearchParams([
+      ['response_type', 'code'],
+      ['client_id', config.clientId],
+      ['redirect_uri', redirectUri],
+      ['scope', config.scopes.join(' ')],
+      ['code_challenge', codeChallenge],
+      ['code_challenge_method', 'S256'],
+      ['state', randomBytes(16).toString('hex')],
+    ]);
 
     const authUrl = `${config.authorizeUrl}?${params}`;
 
@@ -71,19 +71,23 @@ export class OAuthFlowService {
   }
 
   waitForCallback(): Promise<OAuthTokens> {
-    if (!this.pendingFlow) return Promise.reject(new Error('No pending OAuth flow'));
+    const flow = this.pendingFlow;
+    if (!flow) return Promise.reject(new Error('No pending OAuth flow'));
 
     return new Promise((resolve, reject) => {
-      this.pendingFlow!.resolve = resolve;
-      this.pendingFlow!.reject = reject;
+      flow.resolve = resolve;
+      flow.reject = reject;
 
-      setTimeout(() => {
-        if (this.pendingFlow) {
-          this.pendingFlow.server.close();
-          this.pendingFlow = null;
-          reject(new Error('OAuth flow timed out (5 minutes)'));
-        }
-      }, 5 * 60 * 1000);
+      setTimeout(
+        () => {
+          if (this.pendingFlow === flow) {
+            flow.server.close();
+            this.pendingFlow = null;
+            reject(new Error('OAuth flow timed out (5 minutes)'));
+          }
+        },
+        5 * 60 * 1000,
+      );
     });
   }
 
@@ -108,45 +112,43 @@ export class OAuthFlowService {
     const url = new URL(req.url, `http://127.0.0.1`);
     const code = url.searchParams.get('code');
     const error = url.searchParams.get('error');
+    const flow = this.pendingFlow;
 
     if (error || !code) {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end('<html><body><h1>Authentication failed</h1><p>You can close this window.</p></body></html>');
-      this.pendingFlow.server.close();
-      this.pendingFlow.reject(new Error(error || 'No authorization code received'));
-      this.pendingFlow = null;
+      flow.server.close();
+      flow.reject(new Error(error || 'No authorization code received'));
+      this.clearPendingFlow(flow);
       return;
     }
 
     try {
-      const flow = this.pendingFlow;
-      const tokens = await this.exchangeCodeForTokens(code);
+      const tokens = await this.exchangeCodeForTokens(flow, code);
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end('<html><body><h1>Connected!</h1><p>You can close this window and return to Lilka.</p></body></html>');
       flow.server.close();
       flow.resolve(tokens);
-      this.pendingFlow = null;
+      this.clearPendingFlow(flow);
     } catch (err) {
-      const flow = this.pendingFlow!;
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end('<html><body><h1>Error</h1><p>Token exchange failed. Please try again.</p></body></html>');
       flow.server.close();
       flow.reject(err instanceof Error ? err : new Error(String(err)));
-      this.pendingFlow = null;
+      this.clearPendingFlow(flow);
     }
   }
 
-  private async exchangeCodeForTokens(code: string): Promise<OAuthTokens> {
-    const flow = this.pendingFlow!;
+  private async exchangeCodeForTokens(flow: PendingFlow, code: string): Promise<OAuthTokens> {
     const { config, codeVerifier, redirectUri } = flow;
 
-    const body = new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-      client_id: config.clientId,
-      code_verifier: codeVerifier,
-    });
+    const body = new URLSearchParams([
+      ['grant_type', 'authorization_code'],
+      ['code', code],
+      ['redirect_uri', redirectUri],
+      ['client_id', config.clientId],
+      ['code_verifier', codeVerifier],
+    ]);
 
     const response = await fetch(config.tokenUrl, {
       method: 'POST',
@@ -166,5 +168,11 @@ export class OAuthFlowService {
       expiresIn: data.expires_in as number | undefined,
       idToken: data.id_token as string | undefined,
     };
+  }
+
+  private clearPendingFlow(flow: PendingFlow): void {
+    if (this.pendingFlow === flow) {
+      this.pendingFlow = null;
+    }
   }
 }

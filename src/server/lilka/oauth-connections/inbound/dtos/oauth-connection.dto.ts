@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import type { OAuthConnectionEntity } from '../../domain/entities/oauth-connection.entity';
-import { OAUTH_PROVIDER_CONFIGS, type OAuthProviderConfig } from '../../domain/config/oauth-providers.config';
 
 export const InitOAuthFlowSchema = z.string().min(1);
 
@@ -27,22 +25,6 @@ export const CompleteOAuthFlowResponseSchema = z.object({
   models: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
-export const OAuthSupportedProvidersSchema = z.array(
-  z.object({ name: z.string(), displayName: z.string() }),
-);
+export const OAuthSupportedProvidersSchema = z.array(z.object({ name: z.string(), displayName: z.string() }));
 
 export type OAuthConnectionResponse = z.infer<typeof OAuthConnectionResponseSchema>;
-
-export function toOAuthConnectionResponse(entity: OAuthConnectionEntity): OAuthConnectionResponse {
-  const configs = Object.values(OAUTH_PROVIDER_CONFIGS) as OAuthProviderConfig[];
-  const config = configs.find((c) => c.name === entity.providerName);
-  return {
-    id: entity.id,
-    providerName: entity.providerName,
-    displayName: config?.displayName || entity.providerName,
-    userEmail: entity.userEmail ?? null,
-    userName: entity.userName ?? null,
-    status: entity.status,
-    createdAt: entity.createdAt.toISOString(),
-  };
-}

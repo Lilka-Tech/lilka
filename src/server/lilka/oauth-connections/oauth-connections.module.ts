@@ -7,6 +7,7 @@ import { OAuthModelDiscoveryService } from './domain/services/oauth-model-discov
 import { OAuthTokenRefreshService } from './domain/services/oauth-token-refresh.service';
 import { ConnectOAuthUseCase } from './domain/use-cases/connect-oauth.use-case';
 import { DisconnectOAuthUseCase } from './domain/use-cases/disconnect-oauth.use-case';
+import { OAuthConnectionFormatter } from './inbound/formatters/oauth-connection.formatter';
 import { OAuthConnectionRouter } from './inbound/routers/oauth-connection.router';
 import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter';
 
@@ -19,6 +20,7 @@ import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter
     OAuthModelDiscoveryService,
     ConnectOAuthUseCase,
     DisconnectOAuthUseCase,
+    OAuthConnectionFormatter,
     OAuthConnectionRouter,
     OAuthProviderAdapter,
   ],
