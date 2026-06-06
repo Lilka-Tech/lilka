@@ -32,6 +32,8 @@ export interface AgentMsgProps {
   compact?: boolean;
   /** Groups ordered parts by agent name for agency conversations. */
   groupByAgent?: boolean;
+  /** Hides avatar and agent name header — used when agent identity is irrelevant. */
+  hideIdentity?: boolean;
 }
 
 /**
@@ -53,11 +55,70 @@ export function AgentMsg({
   duration,
   compact = false,
   groupByAgent = false,
+  hideIdentity = false,
 }: AgentMsgProps) {
   const markdownComponents = buildMarkdownComponents(compact);
   const displayBody = stripInlineReasoningTags(messageContentToText(body));
   const renderParts = useMemo(() => buildRenderParts(parts, displayBody, tools), [parts, displayBody, tools]);
   const displayAgentName = agentName.trim() || 'Agente';
+
+  const content = (
+    <>
+      {groupByAgent && renderParts.some((part) => getPartAgentName(part)) ? (
+        <AgentPartGroups parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
+      ) : (
+        <OrderedParts parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
+      )}
+
+      {handoff && (
+        <div
+          style={{
+            marginTop: 8,
+            maxWidth: '100%',
+            padding: '4px 8px',
+            background: 'var(--lk-accent-soft)',
+            color: 'var(--lk-accent)',
+            borderRadius: 5,
+            fontSize: 11,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <Icon name="Split" size="sm" />
+          <span style={{ minWidth: 0 }} dir="auto">
+            {handoff}
+          </span>
+        </div>
+      )}
+
+      {(tokens || duration) && (
+        <div
+          style={{
+            marginTop: 6,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            fontSize: 10.5,
+            color: 'var(--lk-fg-3)',
+            fontFamily: 'var(--lk-ff-mono)',
+          }}
+        >
+          {duration && <span title={`Duração: ${duration}`}>{duration}</span>}
+          {tokens && <span title={`${tokens} tokens`}>{tokens} tok</span>}
+        </div>
+      )}
+    </>
+  );
+
+  if (hideIdentity) {
+    return (
+      <article aria-label="Resposta do assistente" style={{ minWidth: 0, maxWidth: '100%' }}>
+        <div style={{ minWidth: 0, maxWidth: '100%' }}>{content}</div>
+      </article>
+    );
+  }
 
   return (
     <article aria-label={`Resposta de ${displayAgentName}`} style={{ display: 'flex', gap: 12, minWidth: 0, maxWidth: '100%' }}>
@@ -91,52 +152,7 @@ export function AgentMsg({
           </span>
           <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>agente</Chip>
         </div>
-
-        {groupByAgent && renderParts.some((part) => getPartAgentName(part)) ? (
-          <AgentPartGroups parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
-        ) : (
-          <OrderedParts parts={renderParts} compact={compact} markdownComponents={markdownComponents} />
-        )}
-
-        {handoff && (
-          <div
-            style={{
-              marginTop: 8,
-              maxWidth: '100%',
-              padding: '4px 8px',
-              background: 'var(--lk-accent-soft)',
-              color: 'var(--lk-accent)',
-              borderRadius: 5,
-              fontSize: 11,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              overflowWrap: 'anywhere',
-            }}
-          >
-            <Icon name="Split" size="sm" />
-            <span style={{ minWidth: 0 }} dir="auto">
-              {handoff}
-            </span>
-          </div>
-        )}
-
-        {(tokens || duration) && (
-          <div
-            style={{
-              marginTop: 6,
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 10,
-              fontSize: 10.5,
-              color: 'var(--lk-fg-3)',
-              fontFamily: 'var(--lk-ff-mono)',
-            }}
-          >
-            {duration && <span title={`Duração: ${duration}`}>{duration}</span>}
-            {tokens && <span title={`${tokens} tokens`}>{tokens} tok</span>}
-          </div>
-        )}
+        {content}
       </div>
     </article>
   );

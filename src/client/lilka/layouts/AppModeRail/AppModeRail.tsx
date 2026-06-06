@@ -2,7 +2,6 @@ import type { CSSProperties, KeyboardEvent } from 'react';
 import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
-import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 
 interface AppModeNavItem {
@@ -24,47 +23,25 @@ export const APP_MODE_NAV_ITEMS: readonly AppModeNavItem[] = [
   { id: 'projects', label: 'Projects', icon: 'FolderOpen', path: '/projects' },
 ];
 
-const railStyle: CSSProperties = {
-  position: 'absolute',
-  left: 0,
-  top: 0,
-  bottom: 0,
-  width: 58,
-  zIndex: 120,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
-  padding: '8px 6px',
-  boxSizing: 'border-box',
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  overflow: 'visible',
-};
-
-const navStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 4,
-  overflow: 'visible',
-};
-
 const itemStyle: CSSProperties = {
-  width: 44,
-  height: 44,
+  minWidth: 52,
+  height: 'auto',
+  padding: '6px 8px 4px',
   borderWidth: 1,
   borderStyle: 'solid',
   borderColor: 'transparent',
   borderRadius: 12,
-  display: 'grid',
-  placeItems: 'center',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 3,
   background: 'transparent',
   color: 'var(--lk-fg-3)',
   cursor: 'pointer',
   transition: 'background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease',
-  transformOrigin: '50% 50%',
+  transformOrigin: '50% 100%',
+  fontFamily: 'inherit',
 };
 
 const activeItemStyle: CSSProperties = {
@@ -131,13 +108,14 @@ export function AppModeRail() {
   }, [goTo]);
 
   return (
-    <aside style={railStyle} aria-label="Navegação principal">
-      <nav style={navStyle}>
-        {APP_MODE_NAV_ITEMS.map((item, index) => {
-          const active = item.id === activeMode;
-          return (
-            <Tooltip key={item.id} label={item.label}>
+    <div className="lk-app-mode-dock-shell" data-auto-hide="true">
+      <aside className="lk-app-mode-dock" aria-label="Navegação principal">
+        <nav className="lk-app-mode-dock__nav">
+          {APP_MODE_NAV_ITEMS.map((item, index) => {
+            const active = item.id === activeMode;
+            return (
               <button
+                key={item.id}
                 className="lk-app-mode-dock-item"
                 type="button"
                 aria-label={`${item.label}. Atalho Alt+${index + 1}`}
@@ -150,11 +128,12 @@ export function AppModeRail() {
                 style={{ ...itemStyle, ...(active ? activeItemStyle : {}) }}
               >
                 <Icon name={item.icon} size="lg" style={{ width: 18, height: 18 }} />
+                <span className="lk-app-mode-dock-item__label">{item.label}</span>
               </button>
-            </Tooltip>
-          );
-        })}
-      </nav>
-    </aside>
+            );
+          })}
+        </nav>
+      </aside>
+    </div>
   );
 }

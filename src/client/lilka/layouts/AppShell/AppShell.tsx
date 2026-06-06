@@ -38,7 +38,6 @@ const routeContainerStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'row',
   boxSizing: 'border-box',
-  paddingLeft: 58,
 };
 const persistentSurfaceStyle: CSSProperties = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex' };
 const hiddenPersistentSurfaceStyle: CSSProperties = { ...persistentSurfaceStyle, display: 'none' };

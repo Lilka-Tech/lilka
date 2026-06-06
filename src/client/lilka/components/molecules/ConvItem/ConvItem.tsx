@@ -27,7 +27,8 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
   const safeTitle = title.trim() || 'Conversa sem título';
   const safeName = agentOrAgencyName.trim() || (kind === 'agency' ? 'Agência sem nome' : 'Agente sem nome');
   const safeWhen = when.trim() || 'sem atualização';
-  const kindLabel = kind === 'agency' ? 'agência' : 'agente';
+  const subtitle = kind === 'agency' ? `${safeName} · ${safeWhen}` : safeWhen;
+  const badgeName = kind === 'agency' ? safeName : safeTitle;
   const stateLabel = active ? ', conversa atual' : '';
 
   return (
@@ -36,8 +37,8 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
       data-conv-id={id}
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
-      aria-label={`${safeTitle}, ${kindLabel} ${safeName}, atualizado ${safeWhen}${stateLabel}`}
-      title={`${safeTitle} · ${safeName} · ${safeWhen}`}
+      aria-label={`${safeTitle}, atualizado ${safeWhen}${stateLabel}`}
+      title={`${safeTitle} · ${subtitle}`}
       style={{
         display: 'flex',
         gap: 8,
@@ -56,7 +57,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
         font: 'inherit',
       }}
     >
-      <EntityIdentityBadge kind={kind} name={safeName} emoji={emoji} size="xs" style={{ marginTop: 2 }} />
+      <EntityIdentityBadge kind={kind} name={badgeName} emoji={kind === 'agency' ? emoji : null} size="xs" style={{ marginTop: 2 }} />
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
@@ -79,7 +80,7 @@ export function ConvItem({ id, title, agentOrAgencyName, when, kind, emoji, acti
             whiteSpace: 'nowrap',
           }}
         >
-          {safeName} · {safeWhen}
+          {subtitle}
         </div>
       </div>
     </button>
